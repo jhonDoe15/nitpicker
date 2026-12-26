@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedCaseProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './exhaustive-union-predicate.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 type Errors = ReturnType<typeof partial>;
 
@@ -35,7 +35,7 @@ function partial(union: string) {
   return [{ messageId: 'partialUnionTest', data: { union } }];
 }
 
-tester.run('exhaustive-union-predicate', rule, {
+tester.run('exhaustive-union-predicate', {
   valid: [
     `${kind}export const f = (k: Kind) => k === 'a' || k === 'b' || k === 'c' || k === 'd';`,
     `${kind}export const f = (k: Kind) => k !== 'a' && k !== 'b' && k !== 'c' && k !== 'd';`,
@@ -46,6 +46,9 @@ tester.run('exhaustive-union-predicate', rule, {
     `${kind}export const f = (k: Kind) => k !== 'a' || k !== 'b';`,
     `${kind}export const f = (k: Kind) => k === 'a' && k === 'b';`,
     `${kind}export const f = (k: Kind) => k == 'a' || k == 'b';`,
+    `${kind}export const f = (k: Kind, rest: readonly Kind[]) => !rest.includes(k) || k === 'a';`,
+    `${kind}export const f = (all: { kind: Kind }[], i: number) => all[i].kind === 'a' || all[i].kind === 'b' || all[i].kind === 'c';`,
+    `${kind}const second = 'b' as const;\nexport function f(k: Kind) { switch (k) { case 'a': case second: case 'c': return true; default: return false; } }`,
     `${kind}export const f = (k: Kind) => { switch (k) { case 'a': case 'b': return true; case 'c': case 'd': return false; } };`,
     `${kind}export const f = (k: Kind) => ({ a: true, b: true, c: false, d: false })[k];`,
     `${kind}declare function get(): Kind;\nexport const f = () => get() === 'a' || get() === 'b';`,
@@ -199,4 +202,9 @@ tester.run('exhaustive-union-predicate', rule, {
       partial('`Kind`'),
     ),
   ],
+});
+
+typescriptRuleTester().run('exhaustive-union-predicate without type information', {
+  valid: [`${kind}export const f = (k: Kind) => k === 'a' || k === 'b' || k === 'c';`],
+  invalid: [],
 });

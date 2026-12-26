@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
-import { rule } from '../../../rules/concurrency/unbounded-fan-out.mts';
-import { typedProject } from '../typed-project.mts';
+import { typedProject } from '../test-support/typed-project.mts';
 
 const CALL =
   'declare const ids: string[];\nexport async function f() { return Promise.all(ids.map((id) => fetch(id))); }';
@@ -36,7 +35,7 @@ afterAll(() => {
 
 for (const { range, project } of projects) {
   const accepted = ACCEPTED.includes(range);
-  project.tester.run(`p-map ${range} in a CommonJS project`, rule, {
+  project.tester.run(`unbounded-fan-out: p-map ${range} in a CommonJS project`, {
     valid: [],
     invalid: [
       project.typed(CALL, [

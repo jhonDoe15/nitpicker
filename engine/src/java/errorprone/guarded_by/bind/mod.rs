@@ -5,7 +5,7 @@ pub mod text_env;
 pub mod tree_env;
 
 use self::ast::Ast;
-use super::lock::{Lock, LocalKey, Member};
+use super::lock::{LocalKey, Lock, Member};
 use crate::java::errorprone::Context;
 use crate::java::types::model::Type;
 
@@ -65,8 +65,19 @@ impl Sym {
     }
     pub fn member(&self) -> Option<Member> {
         match self {
-            Sym::Var(var) => Some(Member::Field { owner: var.owner.clone(), name: var.name.clone(), kind: var.ty.clone().unwrap_or(Type::Null), is_static: var.is_static }),
-            Sym::Method(method) => Some(Member::Method { owner: method.owner.clone(), name: method.name.clone(), parameters: method.parameters.clone(), returns: method.returns.clone(), is_static: method.is_static }),
+            Sym::Var(var) => Some(Member::Field {
+                owner: var.owner.clone(),
+                name: var.name.clone(),
+                kind: var.ty.clone().unwrap_or(Type::Null),
+                is_static: var.is_static,
+            }),
+            Sym::Method(method) => Some(Member::Method {
+                owner: method.owner.clone(),
+                name: method.name.clone(),
+                parameters: method.parameters.clone(),
+                returns: method.returns.clone(),
+                is_static: method.is_static,
+            }),
             Sym::Class(_) => None,
         }
     }
@@ -98,7 +109,12 @@ fn visit<'t>(env: &dyn Env<'t>, ast: &Ast<'t>) -> Option<Lock> {
     match ast {
         Ast::Paren(inner) => visit(env, inner),
         Ast::Ident(..) => ident(env, ast),
-        Ast::Call { object: None, name, nullary, .. } => {
+        Ast::Call {
+            object: None,
+            name,
+            nullary,
+            ..
+        } => {
             if !nullary {
                 return None;
             }
@@ -106,7 +122,12 @@ fn visit<'t>(env: &dyn Env<'t>, ast: &Ast<'t>) -> Option<Lock> {
             let base = normalize(env, &Sym::Method(method.clone()), None)?;
             select(&base, &Sym::Method(method))
         }
-        Ast::Call { object: Some(object), name, nullary, .. } => {
+        Ast::Call {
+            object: Some(object),
+            name,
+            nullary,
+            ..
+        } => {
             if !nullary {
                 return None;
             }
@@ -148,9 +169,12 @@ fn ident<'t>(env: &dyn Env<'t>, ast: &Ast<'t>) -> Option<Lock> {
     let Ast::Ident(name, _) = ast else { return None };
     match env.ident(ast)? {
         Sym::Var(var) => match var.kind {
-            VarKind::Local | VarKind::Parameter | VarKind::Binding => {
-                Some(Lock::Local { key: var.key.clone(), name: var.name.clone(), parameter: var.kind == VarKind::Parameter, kind: var.ty.clone() })
-            }
+            VarKind::Local | VarKind::Parameter | VarKind::Binding => Some(Lock::Local {
+                key: var.key.clone(),
+                name: var.name.clone(),
+                parameter: var.kind == VarKind::Parameter,
+                kind: var.ty.clone(),
+            }),
             VarKind::This => Some(Lock::This),
             VarKind::Field | VarKind::Super => {
                 let sym = Sym::Var(var);
@@ -175,7 +199,7 @@ fn select(base: &Lock, sym: &Sym) -> Option<Lock> {
 }
 
 /// The receiver of a select expression: type names for static members, `this`, or a path to an enclosing instance.
-fn normalize<'t>(env: &dyn Env<'t>, sym: &Sym, base: Option<Lock>) -> Option<Lock> {
+fn normalize(env: &dyn Env<'_>, sym: &Sym, base: Option<Lock>) -> Option<Lock> {
     if sym.is_static() {
         return Some(Lock::Type(sym.owner().to_string()));
     }
@@ -198,7 +222,7 @@ fn normalize<'t>(env: &dyn Env<'t>, sym: &Sym, base: Option<Lock>) -> Option<Loc
 }
 
 /// `this.outer$.outer$`: from an instance of the current class out to the lexically enclosing class `enclosing`.
-fn qualified_this<'t>(env: &dyn Env<'t>, enclosing: &str) -> Option<Lock> {
+fn qualified_this(env: &dyn Env<'_>, enclosing: &str) -> Option<Lock> {
     let index = env.context().resolver.index;
     let mut lock = Lock::This;
     let mut current = env.this_class().to_string();

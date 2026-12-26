@@ -17,7 +17,9 @@ const DEPTH: usize = 32;
 
 /// PMD's `getConstValue`: the value of a compile-time constant expression.
 pub fn const_value(ctx: &Ctx, id: u32) -> Value {
-    Ok(value(ctx, id, DEPTH)?.filter(|(_, constant)| *constant).map(|(found, _)| found))
+    Ok(value(ctx, id, DEPTH)?
+        .filter(|(_, constant)| *constant)
+        .map(|(found, _)| found))
 }
 
 /// PMD's `getConstFoldingResult().getValue()`: also follows final locals and instance fields.
@@ -51,13 +53,17 @@ fn real<T: std::fmt::Display + std::fmt::LowerExp>(value: T, size: f64, nan: boo
     }
     let text = format!("{value:e}");
     let (digits, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    let digits = if digits.contains('.') { digits.to_string() } else { format!("{digits}.0") };
+    let digits = if digits.contains('.') {
+        digits.to_string()
+    } else {
+        format!("{digits}.0")
+    };
     format!("{digits}E{exponent}")
 }
 
-fn number(found: Option<(Const, bool)>) -> Option<(Constant, bool)> {
+fn number(found: Option<&(Const, bool)>) -> Option<(Constant, bool)> {
     match found {
-        Some((Const::Number(number), constant)) => Some((number, constant)),
+        Some((Const::Number(number), constant)) => Some((*number, *constant)),
         _ => None,
     }
 }
@@ -70,54 +76,54 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
         Some(kid) => value(ctx, kid, depth - 1),
         None => Ok(None),
     };
-    let literal_value = |found: Option<Const>| found.map(|found| (found, true));
     Ok(match ctx.name(id) {
-        "StringLiteral" => literal_value(Some(Const::Text(ctx.text(id, "ConstValue")))),
-        "NumericLiteral" => literal_value(literal(ctx, id).map(Const::Number)),
-        "CharLiteral" => literal_value(
-            char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))),
-        ),
-        "BooleanLiteral" => literal_value(Some(Const::Number(Constant::Bool(ctx.flag(id, "True"))))),
         "VariableAccess" => return variable(ctx, id, depth),
         "FieldAccess" => return field(ctx, id, depth),
-        "UnaryExpression" => number(operand(0)?).and_then(|(found, constant)| {
+        "UnaryExpression" => number(operand(0)?.as_ref()).and_then(|(found, constant)| {
             unary(&ctx.text(id, "Operator"), found).map(|found| (Const::Number(found), constant))
         }),
-        "CastExpression" => {
-            let Some((found, constant)) = operand(1)? else { return Ok(None) };
-            let Some(kind) = ctx.nth(id, 0) else { return Ok(None) };
-            let cast_value = if ctx.is(kind, "PrimitiveType") {
-                number(Some((found, constant)))
-                    .and_then(|(found, _)| cast(&ctx.text(kind, "Kind"), found))
-                    .map(Const::Number)
-            } else if ctx.type_is_exactly(kind, "java.lang.String") {
-                written(&found).map(Const::Text)
-            } else {
-                None
-            };
-            cast_value.map(|found| (found, constant))
-        }
+        "CastExpression" => operand(1)?.and_then(|value| cast_value(ctx, ctx.nth(id, 0)?, value)),
         "InfixExpression" => match (operand(0)?, operand(1)?) {
             (Some((left, one)), Some((right, other))) => {
                 joined(&ctx.text(id, "Operator"), left, right)?.map(|found| (found, one && other))
             }
             _ => None,
         },
-        "ConditionalExpression" => match operand(0)? {
-            Some((condition, first)) => match (operand(1)?, operand(2)?) {
-                (Some((then, second)), Some((otherwise, third))) => {
-                    let constant = first && second && third;
-                    Some(match condition {
-                        Const::Number(Constant::Bool(true)) => (then, constant),
-                        _ => (otherwise, constant),
-                    })
-                }
-                _ => None,
-            },
-            None => None,
-        },
-        _ => None,
+        "ConditionalExpression" => {
+            let Some((condition, first)) = operand(0)? else {
+                return Ok(None);
+            };
+            let (Some((then, second)), Some((otherwise, third))) = (operand(1)?, operand(2)?) else {
+                return Ok(None);
+            };
+            let is_met = matches!(condition, Const::Number(Constant::Bool(true)));
+            Some((if is_met { then } else { otherwise }, first && second && third))
+        }
+        _ => literal_value(ctx, id).map(|found| (found, true)),
     })
+}
+
+fn literal_value(ctx: &Ctx, id: u32) -> Option<Const> {
+    match ctx.name(id) {
+        "StringLiteral" => Some(Const::Text(ctx.text(id, "ConstValue"))),
+        "NumericLiteral" => literal(ctx, id).map(Const::Number),
+        "CharLiteral" => char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))),
+        "BooleanLiteral" => Some(Const::Number(Constant::Bool(ctx.flag(id, "True")))),
+        _ => None,
+    }
+}
+
+fn cast_value(ctx: &Ctx, kind: u32, value: (Const, bool)) -> Option<(Const, bool)> {
+    let constant = value.1;
+    let found = if ctx.is(kind, "PrimitiveType") {
+        let (found, _) = number(Some(&value))?;
+        cast(&ctx.text(kind, "Kind"), found).map(Const::Number)
+    } else if ctx.type_is_exactly(kind, "java.lang.String") {
+        written(&value.0).map(Const::Text)
+    } else {
+        None
+    };
+    found.map(|found| (found, constant))
 }
 
 fn joined(operator: &str, left: Const, right: Const) -> Value {
@@ -142,7 +148,9 @@ fn variable(ctx: &Ctx, access: u32, depth: usize) -> Folded {
         .parent(variable)
         .filter(|declarator| ctx.is(*declarator, "VariableDeclarator"))
         .and_then(|declarator| ctx.nth(declarator, 1));
-    let Some(initializer) = initializer else { return Ok(None) };
+    let Some(initializer) = initializer else {
+        return Ok(None);
+    };
     let constant_field = ctx.flag(variable, "Field") && ctx.flag(variable, "Static");
     Ok(value(ctx, initializer, depth - 1)?.map(|(found, constant)| (found, constant && constant_field)))
 }
@@ -158,26 +166,27 @@ fn field(ctx: &Ctx, access: u32, depth: usize) -> Folded {
         .parent(variable)
         .filter(|declarator| ctx.is(*declarator, "VariableDeclarator"))
         .and_then(|declarator| ctx.nth(declarator, 1));
-    let Some(initializer) = initializer else { return Ok(None) };
+    let Some(initializer) = initializer else {
+        return Ok(None);
+    };
     Ok(value(ctx, initializer, depth - 1)?.filter(|(_, constant)| *constant))
 }
 
 fn outside(ctx: &Ctx, access: u32) -> Option<(Const, bool)> {
     use crate::java::types::expr::Binding;
+    use crate::java::types::model::Type;
     let source = ctx.tree.nodes[access as usize].source?;
     let resolver = ctx.machine.resolver;
     let name = ctx.text(access, "Name");
-    let field = match ctx.name(access) {
-        "VariableAccess" => match resolver.binding(source, &name)? {
+    let field = if ctx.name(access) == "VariableAccess" {
+        match resolver.binding(source, &name)? {
             Binding::Field(_, _, field) => field,
             Binding::Local(_) => return None,
-        },
-        _ => {
-            let owner = ctx.type_of(ctx.nth(access, 0)?)?;
-            resolver.index.field(&owner.erased().name(), &name)?.1
         }
+    } else {
+        let owner = ctx.type_of(ctx.nth(access, 0)?)?;
+        resolver.index.field(&owner.erased().name(), &name)?.1
     };
-    use crate::java::types::model::Type;
     let found = match (&field.constant, field.number, &field.kind) {
         (Some(text), _, _) => Const::Text(text.clone()),
         (None, Some(number), Type::Primitive(kind)) => Const::Number(match *kind {

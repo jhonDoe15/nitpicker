@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import {
-  plainTextRegexes as untypedPlainTextRegexes,
-  unquotedRegexValues as untypedUnquotedRegexValues,
-} from './regex-values.mts';
-
-const plainTextRegexes: Check<Subjected> = untypedPlainTextRegexes;
-const unquotedRegexValues: Check<Subjected> = untypedUnquotedRegexValues;
+import type { Check, Subjected } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { plainTextRegexes, unquotedRegexValues } from './regex-values.mts';
 
 function found(check: Check<Subjected>, lines: string[]) {
   const source = `class Routes {\n${lines.map((line: string) => `    ${line}`).join('\n')}\n}\n`;
@@ -125,5 +120,37 @@ describe('plainTextRegexes', () => {
     ['a regex held elsewhere', 'fun clean(text: String) = text.replace(WORDS, "")'],
   ])('allows %s', (_name, line) => {
     expect(found(plainTextRegexes, [line])).toEqual([]);
+  });
+});
+
+describe('regex arguments and patterns at the edges', () => {
+  it.each([
+    ['a constructor without a pattern', 'val empty = Regex()', []],
+    ['a number', 'fun route() = Regex("^/" + 1)', []],
+    [
+      'a constant declared without a value',
+      'val prefix: String\n    fun route() = Regex("^/" + prefix)',
+      ['prefix'],
+    ],
+  ])('reads %s', (_name, line, subjects) => {
+    expect(found(unquotedRegexValues, [line]).map(([, subject]) => subject)).toEqual(subjects);
+  });
+
+  it.each([
+    ['a split with no argument', 'fun parts(text: String) = text.split()', []],
+    [
+      'a unicode escape and an unknown escape',
+      String.raw`fun parts(text: String) = text.split(Regex("\u0061\q"))`,
+      [],
+    ],
+    [
+      'a unicode escape of a plain letter',
+      String.raw`fun parts(text: String) = text.split(Regex("\u0061"))`,
+      [[2, 'a']],
+    ],
+  ])('judges %s', (_name, line, expected) => {
+    expect(
+      found(plainTextRegexes, [line]).map(([at, subject]) => [at, String(subject).at(-1)]),
+    ).toEqual(expected);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tempProjects } from '../test-support/temp-projects.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { productionPolicyConfigFor } from './production-policy.mts';
 import { securityFactsFor, securityRules } from './security-facts.mts';
@@ -29,7 +29,7 @@ function secretRuleIds(filename: string, code: string) {
 
 describe('security facts', () => {
   it.each(['vue', 'svelte', 'preact', 'solid-js', '@angular/core', 'react'])(
-    'treats a %s project as browser code, so fetch needs no timeout',
+    'checks fetch only in the server code of a %s project',
     (name) => {
       const facts = securityFactsFor(projectWith(manifest({ [name]: '1.0.0' })), production);
 
@@ -38,7 +38,7 @@ describe('security facts', () => {
         securityRules({ react: false, security: facts }),
         'nitpicker/require-http-timeout',
       );
-      expect(fieldOf(listOf(timeoutRule)[1], 'fetch')).toBe(false);
+      expect(fieldOf(listOf(timeoutRule)[1], 'fetch')).toBe('server-code');
     },
   );
 
@@ -83,6 +83,27 @@ describe('security facts', () => {
     });
 
     expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios', 'fetch']);
+  });
+
+  it('finds the default of an axios instance loaded with require', () => {
+    const root = projectWith({
+      ...manifest({ axios: '1.0.0' }),
+      'src/http.js': "const http = require('axios');\nhttp.defaults.timeout = 5_000;\n",
+    });
+
+    expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios']);
+  });
+
+  it('passes the SQL library and the YAML major to their rules', () => {
+    const rules = securityRules({ react: false, security: { sqlLibrary: 'pg', yamlMajor: 3 } });
+
+    expect([
+      rules['nitpicker/no-sql-string-building'],
+      rules['nitpicker/no-unsafe-deserialization'],
+    ]).toEqual([
+      ['error', { sqlLibrary: 'pg' }],
+      ['error', { yamlMajor: 3 }],
+    ]);
   });
 
   it('ignores a zero timeout, other objects and test files', () => {

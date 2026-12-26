@@ -6,7 +6,9 @@ use super::hierarchy::{declared_method, formals, overrides};
 use super::method_call_checks::erased_subtype;
 use super::naming::effectively_private;
 use super::symbol_key::{declared_key, reference_key};
-use crate::engine::source::{named_children, parent, walk};
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::outermost_ancestor;
+use crate::engine::source::{named_children, walk};
 use crate::java::types::model::Type;
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
@@ -66,13 +68,24 @@ fn argument(context: &Context, node: Node) -> Argument {
         }
     }
     if node.kind() == "wildcard" {
-        let lower = crate::engine::source::children(node).iter().any(|part| part.kind() == "super");
-        let bound = named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("comment")).and_then(|part| context.resolver.type_node(part));
+        let lower = crate::engine::source::children(node)
+            .iter()
+            .any(|part| part.kind() == "super");
+        let bound = named_children(node)
+            .into_iter()
+            .rev()
+            .find(|part| !part.kind().ends_with("comment"))
+            .and_then(|part| context.resolver.type_node(part));
         return Argument::Wildcard(if lower { None } else { bound });
     }
     if node.kind() == "annotated_type" {
-        let written = named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("annotation") && !part.kind().ends_with("comment"));
-        return written.map_or(Argument::Other, |written| Argument::Annotated(Box::new(argument(context, written))));
+        let written = named_children(node)
+            .into_iter()
+            .rev()
+            .find(|part| !part.kind().ends_with("annotation") && !part.kind().ends_with("comment"));
+        return written.map_or(Argument::Other, |written| {
+            Argument::Annotated(Box::new(argument(context, written)))
+        });
     }
     match context.resolver.type_node(node) {
         Some(kind) => Argument::Known(kind),
@@ -109,12 +122,22 @@ fn function_arguments<'t>(context: &Context, parameter: Node<'t>) -> Option<Vec<
         return None;
     }
     let arguments = parts.iter().find(|part| part.kind() == "type_arguments")?;
-    Some(named_children(*arguments).into_iter().filter(|part| !part.kind().ends_with("comment")).map(|part| (part, argument(context, part))).collect())
+    Some(
+        named_children(*arguments)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .map(|part| (part, argument(context, part)))
+            .collect(),
+    )
 }
 
 fn is_function_of_numbers(context: &Context, parameter: Node) -> bool {
-    function_arguments(context, parameter)
-        .is_some_and(|arguments| arguments.len() == 2 && arguments.iter().any(|(node, found)| argument_is_number(context, *node, found)))
+    function_arguments(context, parameter).is_some_and(|arguments| {
+        arguments.len() == 2
+            && arguments
+                .iter()
+                .any(|(node, found)| argument_is_number(context, *node, found))
+    })
 }
 
 /// The key of the mapping table: the type arguments as `Type#toString` prints them, when they are boxes or a variable `T`.
@@ -123,7 +146,9 @@ fn mapping_key(arguments: &[(Node, Argument)]) -> Option<String> {
         .iter()
         .map(|(_, found)| match found {
             Argument::Variable(name, _) if name == "T" => Some("T"),
-            Argument::Known(Type::Class(name, shown)) if shown.is_empty() && BOXES.contains(&name.as_str()) => name.rsplit('.').next(),
+            Argument::Known(Type::Class(name, shown)) if shown.is_empty() && BOXES.contains(&name.as_str()) => {
+                name.rsplit('.').next()
+            }
             _ => None,
         })
         .collect();
@@ -133,50 +158,70 @@ fn mapping_key(arguments: &[(Node, Argument)]) -> Option<String> {
 fn mapped_function(context: &Context, parameter: Node) -> Option<&'static str> {
     let arguments = function_arguments(context, parameter)?;
     let key = mapping_key(&arguments)?;
-    METHOD_MAPPINGS.iter().find(|(shown, _)| *shown == key).map(|(_, mapped)| *mapped)
+    METHOD_MAPPINGS
+        .iter()
+        .find(|(shown, _)| *shown == key)
+        .map(|(_, mapped)| *mapped)
 }
 
 /// Whether a lambda given to a call has a type `Function<..>` with a number among its arguments.
 fn lambda_of_numbers(context: &Context, lambda: Node) -> bool {
-    let Some(Type::Class(name, arguments)) = context.resolver.type_of(lambda) else { return false };
+    let Some(Type::Class(name, arguments)) = context.resolver.type_of(lambda) else {
+        return false;
+    };
     name == FUNCTION && arguments.len() == 2 && arguments.iter().any(|found| is_number(context, lambda, found))
 }
 
 fn top_level_class(node: Node) -> Option<Node> {
-    let mut found = None;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if super::shape::is_class(at) {
-            found = Some(at);
-        }
-        current = parent(at);
-    }
-    found
+    outermost_ancestor(node, super::shape::is_class)
 }
-
 fn call_arguments(call: Node) -> Vec<Node> {
     super::shape::arguments(call)
 }
 
 /// Every call of the method inside its top-level class meets the conditions.
 fn calls_meet_conditions(context: &Context, method: Node) -> bool {
-    let Some((origin, declared)) = declared_method(context, method) else { return false };
-    let Some(top) = top_level_class(method) else { return false };
+    let Some((origin, declared)) = declared_method(context, method) else {
+        return false;
+    };
+    let Some(top) = top_level_class(method) else {
+        return false;
+    };
     let constructor = method.kind() != "method_declaration";
     let mut calls: Vec<Node> = Vec::new();
     walk(top, |node| match node.kind() {
-        "method_invocation" if !constructor && node.child_by_field_name("name").is_some_and(|name| context.text(name) == declared.name) => calls.push(node),
+        "method_invocation"
+            if !constructor
+                && node
+                    .child_by_field_name("name")
+                    .is_some_and(|name| context.text(name) == declared.name) =>
+        {
+            calls.push(node);
+        }
         "explicit_constructor_invocation" if constructor => calls.push(node),
         _ => {}
     });
-    calls.into_iter().filter(|call| calls_method(context, *call, &origin.name, declared)).all(|call| {
-        call_arguments(call).into_iter().any(|argument| argument.kind() == "lambda_expression" && lambda_of_numbers(context, argument))
-    })
+    calls
+        .into_iter()
+        .filter(|call| calls_method(context, *call, &origin.name, declared))
+        .all(|call| {
+            call_arguments(call)
+                .into_iter()
+                .any(|argument| argument.kind() == "lambda_expression" && lambda_of_numbers(context, argument))
+        })
 }
 
 fn calls_method(context: &Context, call: Node, owner: &str, declared: &crate::java::types::model::Method) -> bool {
-    let resolved = if call.kind() == "method_invocation" { context.resolver.resolve_call(call) } else { context.resolver.resolve_delegation(call) };
-    resolved.is_some_and(|resolved| resolved.declaring == owner && resolved.method.name == declared.name && resolved.method.parameters == declared.parameters)
+    let resolved = if call.kind() == "method_invocation" {
+        context.resolver.resolve_call(call)
+    } else {
+        context.resolver.resolve_delegation(call)
+    };
+    resolved.is_some_and(|resolved| {
+        resolved.declaring == owner
+            && resolved.method.name == declared.name
+            && resolved.method.parameters == declared.parameters
+    })
 }
 
 fn parameter_name<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> {
@@ -184,18 +229,30 @@ fn parameter_name<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> 
 }
 
 fn apply_fixes(context: &Context, method: Node, parameter: Node, mapped: &str, fix: Fix) -> Fix {
-    let Some((_, applied)) = APPLY_MAPPINGS.iter().find(|(shown, _)| *shown == mapped) else { return fix };
-    let Some(declared) = declared_key(context, parameter) else { return fix };
+    let Some((_, applied)) = APPLY_MAPPINGS.iter().find(|(shown, _)| *shown == mapped) else {
+        return fix;
+    };
+    let Some(declared) = declared_key(context, parameter) else {
+        return fix;
+    };
     let mut fix = fix;
     let mut selects: Vec<(usize, usize, String)> = Vec::new();
     walk(method, |node| {
-        if node.kind() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "apply") {
+        if node.kind() != "method_invocation"
+            || node
+                .child_by_field_name("name")
+                .is_none_or(|name| context.text(name) != "apply")
+        {
             return;
         }
-        let Some(receiver) = node.child_by_field_name("object") else { return };
+        let Some(receiver) = node.child_by_field_name("object") else {
+            return;
+        };
         if reference_key(context, receiver).is_some_and(|key| key == declared) {
             let name = parameter_name(context, parameter).unwrap_or_default();
-            let end = node.child_by_field_name("name").map_or(node.end_byte(), |name| name.end_byte());
+            let end = node
+                .child_by_field_name("name")
+                .map_or(node.end_byte(), |name| name.end_byte());
             selects.push((node.start_byte(), end, format!("{name}.{applied}")));
         }
     });
@@ -206,21 +263,37 @@ fn apply_fixes(context: &Context, method: Node, parameter: Node, mapped: &str, f
 }
 
 pub fn lambda_functional_interface(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration") || !effectively_private(method) || overrides(context, method) {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration")
+        || !effectively_private(method)
+        || overrides(context, method)
+    {
         return;
     }
-    let parameters: Vec<Node> = formals(method).into_iter().filter(|parameter| is_function_of_numbers(context, *parameter)).collect();
+    let parameters: Vec<Node> = formals(method)
+        .into_iter()
+        .filter(|parameter| is_function_of_numbers(context, *parameter))
+        .collect();
     if parameters.is_empty() || !calls_meet_conditions(context, method) {
         return;
     }
     let mut fix = Fix::new();
     for parameter in parameters {
-        let Some(mapped) = mapped_function(context, parameter) else { continue };
+        let Some(mapped) = mapped_function(context, parameter) else {
+            continue;
+        };
         let function = mapped.rsplit('.').next().unwrap_or(mapped);
         let name = parameter_name(context, parameter).unwrap_or_default();
-        fix = fix.and(parameter.start_byte(), parameter.end_byte(), format!("{function} {name}")).with_imports();
+        fix = fix
+            .and(
+                parameter.start_byte(),
+                parameter.end_byte(),
+                format!("{function} {name}"),
+            )
+            .with_imports();
         fix = apply_fixes(context, method, parameter, mapped, fix);
     }
-    let at = method.child_by_field_name("name").map_or(method.start_byte(), |name| name.start_byte());
+    let at = method
+        .child_by_field_name("name")
+        .map_or(method.start_byte(), |name| name.start_byte());
     context.report_fixed(NAME, method, at, MESSAGE, &[fix]);
 }

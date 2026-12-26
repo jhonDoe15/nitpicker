@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { dynamicUris as untypedDynamicUris } from './uri-parsing.mts';
-
-const dynamicUris: Check<Ruled> = untypedDynamicUris;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { dynamicUris } from './uri-parsing.mts';
 
 const IMPORTS =
   'import java.net.URI\nimport java.net.URISyntaxException\nimport java.net.URLDecoder\n\n';
@@ -88,6 +86,10 @@ describe('dynamicUris', () => {
       '    return URI.create(HOME)\n}\n\nprivate const val HOME = "https://shop.example/"\n\nfun other() {',
     ],
     ['a local literal', '    val home = "https://shop.example/"\n    return URI.create(home)'],
+    [
+      'a local literal ended by a semicolon',
+      '    val home = "https://shop.example/";\n    return URI.create(home)',
+    ],
     ['the encoding constructor', '    return URI("https", "shop.example", path, null)'],
     [
       'a try that catches IllegalArgumentException',
@@ -142,6 +144,30 @@ describe('dynamicUris', () => {
     expect(found('    return URLDecoder.decode(text, "UTF-8")', 'import java.net.URI\n\n')).toEqual(
       [],
     );
+  });
+
+  it('passes a constant declared on a last line without a newline', () => {
+    const source = `${IMPORTS}fun link() = URI.create(HOME)\nconst val HOME = "https://shop.example/"`;
+    expect(dynamicUris(scanKotlinSource(source))).toEqual([]);
+  });
+
+  it('passes a local declared on a last line without a newline', () => {
+    const source = `${IMPORTS}fun link() = URI.create(home)\nval home = "https://shop.example/"`;
+    expect(dynamicUris(scanKotlinSource(source))).toEqual([]);
+  });
+
+  it('flags both calls that build from the same name', () => {
+    expect(found('    return listOf(URI.create(path), URI.create(path))')).toEqual([1, 1]);
+  });
+
+  it('flags a call that is the whole body of an expression function', () => {
+    const source = `${IMPORTS}fun link(text: String) = URI.create(text)\n`;
+    const offsets = dynamicUris(scanKotlinSource(source)).map(({ offset }) => offset);
+    expect(offsets).toEqual([source.indexOf('URI.create')]);
+  });
+
+  it('still flags a call that follows a stray closing brace', () => {
+    expect(found('    return URI.create(text)', `${IMPORTS}}\n`)).toEqual([1]);
   });
 
   it('flags URI.create when the whole package is imported', () => {

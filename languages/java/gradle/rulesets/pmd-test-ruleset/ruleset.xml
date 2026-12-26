@@ -24,6 +24,9 @@
 | .[ancestor::ClassBody or ancestor::EnumBody or ancestor::RecordBody][not(ModifierList/Annotation[@SimpleName = 'Nested'])]
 | .[ClassBody/MethodDeclaration/ModifierList/Annotation[matches(@SimpleName, '(Test|Tests)$') or @SimpleName = ('TestTemplate', 'TestFactory')]
                                                         [not(matches(@SimpleName, '^(Before|After)'))]]
+| .[ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')
+                               or pmd-java:typeIs('org.springframework.boot.test.context.TestConfiguration')]
+    or nitpicker:supportClass()]
 ]]></value>
       </property>
     </properties>

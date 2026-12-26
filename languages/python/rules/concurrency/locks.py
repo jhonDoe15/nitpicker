@@ -2,6 +2,7 @@ import ast
 import re
 
 from checks.common import dotted_name, last_name
+from nodes.values import keyword_value
 
 MUTEX_CONSTRUCTORS = {
     "asyncio.Lock",
@@ -33,10 +34,6 @@ def capacity_argument(call, keyword):
     if call.args:
         return call.args[0]
     return keyword_value(call, keyword)
-
-
-def keyword_value(call, keyword):
-    return next((item.value for item in call.keywords if item.arg == keyword), None)
 
 
 def is_one(value):

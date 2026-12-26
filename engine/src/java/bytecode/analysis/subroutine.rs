@@ -1,8 +1,10 @@
 //! ASM's `Subroutine` and `Analyzer.findSubroutines`: which `jsr` subroutine each node belongs to, the locals a
 //! subroutine uses, and the `jsr` nodes that call it, so that a `ret` returns to the node after each caller.
 use super::{Analysed, Unanalyzable};
-use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, LOOKUPSWITCH, RET, RETURN, TABLESWITCH};
-use crate::java::bytecode::code::{Code, Operand};
+use crate::java::bytecode::code::opcodes::{
+    ATHROW, DLOAD, DSTORE, GOTO, IINC, IRETURN, JSR, LLOAD, LOOKUPSWITCH, LSTORE, RET, RETURN, TABLESWITCH,
+};
+use crate::java::bytecode::code::{Code, Insn, Operand};
 use std::collections::{HashSet, VecDeque};
 
 /// ASM's `Subroutine`: `start` is the node a `jsr` jumps to, `None` for the method body itself.
@@ -15,7 +17,11 @@ pub(super) struct Subroutine {
 
 impl Subroutine {
     pub fn new(start: Option<u32>, max_locals: usize, caller: Option<u32>) -> Subroutine {
-        Subroutine { start, locals_used: vec![false; max_locals], callers: caller.into_iter().collect() }
+        Subroutine {
+            start,
+            locals_used: vec![false; max_locals],
+            callers: caller.into_iter().collect(),
+        }
     }
 
     /// `Subroutine.merge`: adds the locals the other one uses and, for the same subroutine, its callers.
@@ -41,9 +47,24 @@ impl Subroutine {
     /// Marks the local a load, store or `iinc` of a subroutine touches, and the second slot of a long or double.
     pub fn uses(&mut self, var: usize, wide: bool) -> Analysed<()> {
         for slot in [Some(var), wide.then_some(var + 1)].into_iter().flatten() {
-            *self.locals_used.get_mut(slot).ok_or(Unanalyzable("Error at instruction: local outside max_locals"))? = true;
+            *self
+                .locals_used
+                .get_mut(slot)
+                .ok_or(Unanalyzable("Error at instruction: local outside max_locals"))? = true;
         }
         Ok(())
+    }
+
+    /// Marks the locals an instruction of the subroutine touches.
+    pub fn marks(&mut self, insn: &Insn) -> Analysed<()> {
+        match insn.operand {
+            Operand::Var(var) => {
+                let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
+                self.uses(usize::from(var), wide)
+            }
+            Operand::Iinc { var, .. } if insn.opcode == IINC => self.uses(usize::from(var), false),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -54,51 +75,68 @@ const FALL_OFF: Unanalyzable = Unanalyzable("Execution can fall off the end of t
 /// no locals and cost no allocation per node.
 pub(super) fn find(code: &Code, handlers: &[Vec<u32>]) -> Analysed<Vec<Option<Subroutine>>> {
     let max_locals = usize::from(code.max_locals);
-    let mut found: Vec<Option<Subroutine>> = vec![None; code.nodes.len()];
-    let mut jsrs = VecDeque::new();
-    walk(code, handlers, 0, &Subroutine::new(None, 0, None), &mut found, &mut jsrs)?;
+    let mut walk = Walk {
+        code,
+        handlers,
+        found: vec![None; code.nodes.len()],
+        jsrs: VecDeque::new(),
+    };
+    walk.follow(0, &Subroutine::new(None, 0, None))?;
     let mut started = HashSet::new();
-    while let Some(jsr) = jsrs.pop_front() {
-        let Some(Operand::Jump(start)) = code.nodes[jsr as usize].insn().map(|insn| &insn.operand) else { continue };
+    while let Some(jsr) = walk.jsrs.pop_front() {
+        let Some(Operand::Jump(start)) = code.nodes[jsr as usize].insn().map(|insn| &insn.operand) else {
+            continue;
+        };
         if started.insert(*start) {
             let subroutine = Subroutine::new(Some(*start), max_locals, Some(jsr));
-            walk(code, handlers, *start as usize, &subroutine, &mut found, &mut jsrs)?;
+            walk.follow(*start as usize, &subroutine)?;
         }
     }
-    for slot in &mut found {
+    for slot in &mut walk.found {
         if slot.as_ref().is_some_and(|subroutine| subroutine.start.is_none()) {
             *slot = None;
         }
     }
-    Ok(found)
+    Ok(walk.found)
 }
 
-/// `Analyzer.findSubroutine`: gives every node control reaches from `start` without a `jsr` the subroutine, and
-/// collects the `jsr` nodes on the way. A switch's default target is followed first and to the end, as ASM's
-/// recursive call does; the nested list of pending nodes stands in for that recursion.
-fn walk(
-    code: &Code,
-    handlers: &[Vec<u32>],
-    start: usize,
-    subroutine: &Subroutine,
-    found: &mut [Option<Subroutine>],
-    jsrs: &mut VecDeque<u32>,
-) -> Analysed<()> {
-    let mut pending: Vec<Vec<usize>> = vec![vec![start]];
-    while let Some(top) = pending.last_mut() {
-        let Some(index) = top.pop() else {
-            pending.pop();
-            continue;
-        };
-        let slot = found.get_mut(index).ok_or(FALL_OFF)?;
-        if slot.is_some() {
-            continue;
+struct Walk<'c> {
+    code: &'c Code,
+    handlers: &'c [Vec<u32>],
+    found: Vec<Option<Subroutine>>,
+    jsrs: VecDeque<u32>,
+}
+
+impl Walk<'_> {
+    /// `Analyzer.findSubroutine`: gives every node control reaches from `start` without a `jsr` the subroutine, and
+    /// collects the `jsr` nodes on the way. A switch's default target is followed first and to the end, as ASM's
+    /// recursive call does; the nested list of pending nodes stands in for that recursion.
+    fn follow(&mut self, start: usize, subroutine: &Subroutine) -> Analysed<()> {
+        let mut pending: Vec<Vec<usize>> = vec![vec![start]];
+        while let Some(top) = pending.last_mut() {
+            let Some(index) = top.pop() else {
+                pending.pop();
+                continue;
+            };
+            let slot = self.found.get_mut(index).ok_or(FALL_OFF)?;
+            if slot.is_some() {
+                continue;
+            }
+            *slot = Some(subroutine.clone());
+            if let Some(default) = self.next(index, top) {
+                pending.push(vec![default]);
+            }
         }
-        *slot = Some(subroutine.clone());
+        Ok(())
+    }
+
+    /// Adds the nodes control goes to from a node, and gives the default target of a switch.
+    fn next(&mut self, index: usize, top: &mut Vec<usize>) -> Option<usize> {
+        let code = self.code;
         let insn = code.nodes[index].insn();
         let mut default = None;
         match insn.map(|insn| (insn.opcode, &insn.operand)) {
-            Some((JSR, _)) => jsrs.push_back(index as u32),
+            Some((JSR, _)) => self.jsrs.push_back(index as u32),
             Some((_, Operand::Jump(target))) => top.push(*target as usize),
             Some((_, Operand::Switch(switch))) => {
                 default = Some(switch.default as usize);
@@ -106,14 +144,15 @@ fn walk(
             }
             _ => {}
         }
-        top.extend(handlers[index].iter().map(|block| code.try_catch[*block as usize].handler as usize));
-        let stops = matches!(insn.map(|insn| insn.opcode), Some(GOTO | RET | TABLESWITCH | LOOKUPSWITCH | IRETURN..=RETURN | ATHROW));
+        let blocks = self.handlers[index].iter();
+        top.extend(blocks.map(|block| code.try_catch[*block as usize].handler as usize));
+        let stops = matches!(
+            insn.map(|insn| insn.opcode),
+            Some(GOTO | RET | TABLESWITCH | LOOKUPSWITCH | IRETURN..=RETURN | ATHROW)
+        );
         if !stops {
             top.push(index + 1);
         }
-        if let Some(default) = default {
-            pending.push(vec![default]);
-        }
+        default
     }
-    Ok(())
 }

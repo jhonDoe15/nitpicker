@@ -1,11 +1,10 @@
-import { TESTS_FAILED_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
+import { TESTS_FAILED_SKIPPED_RULE, hash } from '../../../../../shared/rules/finding-parts.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { Layout } from '../../typed/head-policy.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
 import type { MutationOutcome, MutationReport } from '../typed/mutation.mts';
-import { exceptionMatcher } from '../typed/policy.mts';
-import { hash } from '../typed/repository.mts';
-import { mutationTargets } from '../runners/mutation-scope.mts';
+import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
+import { mutationTargets } from '../runners/scope/mutation-scope.mts';
 import { sourceLineShifts } from './line-shifts.mts';
 import { MAX_TESTED_MODULES, testedSourceModules } from './tested-modules.mts';
 import {
@@ -52,7 +51,7 @@ async function weakenedTestsFindings(
   const scope = { ...mutationScope, lineShifts: sourceLineShifts(options) };
   const baseOptions: QualityAreaOptions = {
     ...options,
-    projectRoot: options.baselineRoot ?? options.projectRoot,
+    projectRoot: String(options.baselineRoot),
     snapshot: 'base',
   };
   const base = await mutationReport(baseOptions, baseMutationTargets(headReport, scope));

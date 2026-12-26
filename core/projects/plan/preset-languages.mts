@@ -1,5 +1,12 @@
+import { DEFAULT_PRESET } from '../../languages/language-table.mts';
 import { JVM_MARKERS } from '../discovery/jvm-builds.mts';
 import { PYTHON_PROJECT_MARKERS } from '../discovery/python-projects.mts';
+import {
+  PRESET_LIST,
+  PRESET_DESCRIPTORS,
+  isPresetId,
+  type PresetId,
+} from '../../../shared/languages/presets.mts';
 
 export type Language = {
   readonly name: string;
@@ -7,32 +14,33 @@ export type Language = {
   readonly markers: readonly string[];
 };
 
-export const DEFAULT_PRESET = 'typescript';
 const SCRIPT_MARKERS = ['package.json'];
-export const LANGUAGES: readonly Language[] = [
-  { name: 'TypeScript', file: /\.(?:ts|tsx|mts|cts)$/u, markers: SCRIPT_MARKERS },
-  { name: 'JavaScript', file: /\.(?:js|jsx|mjs|cjs)$/u, markers: SCRIPT_MARKERS },
-  { name: 'Python', file: /\.py$/u, markers: PYTHON_PROJECT_MARKERS },
-  { name: 'Java', file: /\.java$/u, markers: JVM_MARKERS },
-  { name: 'Kotlin', file: /\.kts?$/u, markers: JVM_MARKERS },
-  { name: 'Go', file: /\.go$/u, markers: ['go.mod'] },
-  { name: 'Rust', file: /\.rs$/u, markers: ['Cargo.toml'] },
-];
-const SCRIPT_LANGUAGES = ['TypeScript', 'JavaScript'];
-const CHECKED: Readonly<Record<string, readonly string[]>> = {
-  typescript: SCRIPT_LANGUAGES,
-  javascript: SCRIPT_LANGUAGES,
-  python: ['Python'],
-  java: ['Java'],
-  kotlin: ['Java', 'Kotlin'],
-  go: ['Go'],
-  rust: ['Rust'],
+const MARKERS: Readonly<Record<PresetId, readonly string[]>> = {
+  typescript: SCRIPT_MARKERS,
+  javascript: SCRIPT_MARKERS,
+  python: PYTHON_PROJECT_MARKERS,
+  java: JVM_MARKERS,
+  kotlin: JVM_MARKERS,
+  go: ['go.mod'],
+  rust: ['Cargo.toml'],
 };
+export const LANGUAGES: readonly Language[] = PRESET_LIST.map(({ id, title, file }) => ({
+  name: title,
+  file,
+  markers: MARKERS[id],
+}));
+
 export function checkedLanguages(preset: string | undefined): readonly string[] {
-  return CHECKED[preset ?? DEFAULT_PRESET] ?? [];
+  const id = preset ?? DEFAULT_PRESET;
+  return isPresetId(id)
+    ? PRESET_DESCRIPTORS[id].checks.map((checked) => PRESET_DESCRIPTORS[checked].title)
+    : [];
 }
 
 export function presetChecksFile(preset: string | undefined, file: string): boolean {
-  const checked = checkedLanguages(preset);
-  return LANGUAGES.some(({ name, file: pattern }) => checked.includes(name) && pattern.test(file));
+  const id = preset ?? DEFAULT_PRESET;
+  return (
+    isPresetId(id) &&
+    PRESET_DESCRIPTORS[id].checks.some((checked) => PRESET_DESCRIPTORS[checked].file.test(file))
+  );
 }

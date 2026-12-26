@@ -1,14 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
-import { run } from '../execution/python-process.mts';
+import { begin, run } from '../execution/processes/python-process.mts';
 import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { isFinding } from '../typed/report/finding-guards.mts';
+import { isFinding } from '../typed/views/finding-guards.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
+import type { AllowedEntry } from '../../rules/filters/typed/allowed-form-types.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { collectionOptions } from '../configuration/pytest/collection-options.mts';
 import { readPytestConfig } from '../configuration/pytest/pytest-config.mts';
@@ -18,6 +19,7 @@ import { startedPythonFiles } from '../../rules/started-files/started-files.mts'
 import { designFiles } from './design/design-files.mts';
 import { designDistributions } from './design/design-distributions.mts';
 import { boundaryRoots, detectLibraries } from '../../rules/libraries/project-libraries.mts';
+import { pythonBehaviours } from '../../libraries/behaviours/python-behaviours.mts';
 import { dropGeneratedFindings } from '../../libraries/generated-files.mts';
 import {
   featureRoleContract,
@@ -29,16 +31,16 @@ export const ALLOWANCES_REPORT = 'rules-allowances.json';
 const REGEXES_REPORT = 'rules-regexes.json';
 const RULES_FAILED_RULE = 'rules-failed';
 const GENERATED_EXEMPT_RULES = ['forwarding-method-alias'];
-const FILE_LIST = 'python-files.txt';
+const PYTHON_MAJOR = 3;
+const FILE_LIST = 'rule-files.txt';
 const OPTIONS_FILE = 'rule-options.json';
 const RULES_SCRIPT = path.resolve(
   fileURLToPath(new URL('../', import.meta.url)),
   '../rules/nitpicker_rules.py',
 );
 
-function minimumPython(projectRoot: string): [number, number] | undefined {
-  const [, major, minor] = /^py(\d)(\d+)$/u.exec(detectTargetVersion(projectRoot)) ?? [];
-  return major === undefined ? undefined : [Number(major), Number(minor)];
+function minimumPython(projectRoot: string): [number, number] {
+  return [PYTHON_MAJOR, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
 }
 
 export function readTestFiles(reportRoot: string): string[] {
@@ -53,16 +55,20 @@ export function readRegexSites(reportRoot: string): string {
   return existsSync(file) ? readFileSync(file, 'utf8') : '[]';
 }
 
+const parseAllowances: (text: string) => {
+  readonly supportFiles?: string[];
+  readonly allowed?: readonly AllowedEntry[];
+} = JSON.parse;
+
 export function readAllowances(reportRoot: string): {
   supportFiles: string[];
-  allowed: readonly unknown[];
+  allowed: readonly AllowedEntry[];
 } {
   const file = path.join(reportRoot, ALLOWANCES_REPORT);
-  const read = existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : {};
-  return {
-    supportFiles: textsOf(fieldOf(read, 'supportFiles')),
-    allowed: listOf(fieldOf(read, 'allowed')),
-  };
+  const { supportFiles = [], allowed = [] } = existsSync(file)
+    ? parseAllowances(readFileSync(file, 'utf8'))
+    : {};
+  return { supportFiles, allowed };
 }
 
 export function pythonSources(context: ToolContext): string[] {
@@ -118,12 +124,13 @@ function rulesOptions(
     boundaryRoots: boundaryRoots(detectLibraries(projectRoot)),
     modules: Object.fromEntries(modules.map(({ file, module }) => [file, module])),
     contractFaces: contractFaces(sources, layout),
+    libraryBehaviours: pythonBehaviours(projectRoot),
     ...packageFacts,
     entryModules: [...new Set([...packageFacts.entryModules, ...started.modules])].toSorted(byText),
   };
 }
 
-export function checkRules(context: ToolContext): void {
+export function beginRules(context: ToolContext): () => void {
   const list = path.join(context.reportRoot, FILE_LIST);
   const options = path.join(context.reportRoot, OPTIONS_FILE);
   const sources = pythonSources(context);
@@ -138,12 +145,14 @@ export function checkRules(context: ToolContext): void {
       distributions: designDistributions(context.projectRoot, design),
     }),
   );
-  run(
-    context,
-    ['python', '-I', RULES_SCRIPT, list, path.join(context.reportRoot, RULES_REPORT), options],
-    { rule: RULES_FAILED_RULE },
-  );
-  withoutGeneratedFindings(path.join(context.reportRoot, RULES_REPORT), context.projectRoot);
+  const report = path.join(context.reportRoot, RULES_REPORT);
+  const finish = begin(context, ['python', '-I', RULES_SCRIPT, list, report, options], {
+    rule: RULES_FAILED_RULE,
+  });
+  return () => {
+    finish();
+    withoutGeneratedFindings(report, context.projectRoot);
+  };
 }
 
 function withoutGeneratedFindings(report: string, projectRoot: string): void {

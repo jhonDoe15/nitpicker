@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule, taggedForm as untypedTaggedForm } from './no-sql-string-building.mts';
+import { taggedForm } from './test-support/tagged-form.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-sql-typed-')));
 writeFileSync(
@@ -28,8 +28,6 @@ mkdirSync(path.join(root, 'src'));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
-
-const taggedForm: (library?: string) => string = untypedTaggedForm;
 const tester = typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root });
 const header = 'declare const pool: { query(text: string): unknown };\n';
 type Errors = { messageId: string; data: Record<string, string> }[];
@@ -55,7 +53,7 @@ const built = [
   { messageId: 'sqlBuilt', data: { kind: 'a template literal', tagged: taggedForm() } },
 ];
 
-tester.run('no-sql-string-building with types', rule, {
+tester.run('no-sql-string-building with types', {
   valid: [
     typed(
       'export const page = (limit: number) => pool.query(`SELECT * FROM users LIMIT ${limit}`);',
@@ -123,6 +121,31 @@ tester.run('no-sql-string-building with types', rule, {
     ),
     typed(
       'export const many = (ids: string[]) => pool.query(`SELECT * FROM users WHERE id IN (${ids.join(",")})`);',
+      built,
+    ),
+  ],
+});
+
+const builders =
+  'declare class SelectQueryBuilder { where(text: string): unknown }\n' +
+  'declare const selection: SelectQueryBuilder;\n' +
+  'declare const users: { where(text: string): unknown };\n' +
+  'declare const loose: any;\n';
+const clause = (receiver: string) =>
+  `${builders}export const find = (id: string) => ${receiver}.where(\`id = \${id}\`);`;
+
+tester.run('no-sql-string-building on typed lists and builders', {
+  valid: [
+    typed(clause('users')),
+    typed(clause('loose')),
+    typed(
+      'export const many = (ids: (number | boolean)[]) => pool.query(`SELECT * FROM users WHERE id IN (${ids.join()})`);',
+    ),
+  ],
+  invalid: [
+    typed(clause('selection'), built),
+    typed(
+      'export const many = (ids: string[]) => pool.query(`SELECT * FROM users WHERE id IN (${Array.from(new Set(ids)).join()})`);',
       built,
     ),
   ],

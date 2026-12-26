@@ -20,12 +20,12 @@ fn is_negate(run: &Run, id: Id) -> bool {
 fn not(run: &mut Run, id: Id) -> String {
     let raw = run.raw(id);
     let mut characters = raw.chars();
-    let first = characters.next().map(String::from).unwrap_or_default();
+    let first = characters.next().map_or_default(String::from);
     let second = characters.next();
     let rest: String = characters.collect();
     match run.pattern.node(id).kind {
         Kind::CharacterClass | Kind::ExpressionCharacterClass => first + &rest,
-        _ => first + &second.map(|second| second.to_lowercase().to_string()).unwrap_or_default() + &rest,
+        _ => first + &second.map_or_default(|second| second.to_lowercase().to_string()) + &rest,
     }
 }
 
@@ -34,10 +34,11 @@ fn operands(run: &Run, expression: Id) -> Vec<Id> {
     let mut found = Vec::new();
     let mut operand = expression;
     while run.pattern.node(operand).kind == Kind::ClassIntersection {
-        found.insert(0, run.pattern.children(operand)[1]);
+        found.push(run.pattern.children(operand)[1]);
         operand = run.pattern.children(operand)[0];
     }
-    found.insert(0, operand);
+    found.push(operand);
+    found.reverse();
     found
 }
 
@@ -50,10 +51,8 @@ pub fn check(run: &mut Run) {
             Kind::CharacterClass => {
                 conjunction(run, id);
             }
-            Kind::ExpressionCharacterClass => {
-                if !disjunction(run, id) && !subtraction(run, id) {
-                    expressions(run, id);
-                }
+            Kind::ExpressionCharacterClass if !disjunction(run, id) && !subtraction(run, id) => {
+                expressions(run, id);
             }
             _ => {}
         }
@@ -61,14 +60,22 @@ pub fn check(run: &mut Run) {
 }
 
 /// `reportWhenFixedIsCompatible`: reports when the fixed text is one class element with the same set.
-fn compatible(run: &mut Run, report: Id, target: Id, message: &str, fixed: String) -> bool {
+fn compatible(run: &mut Run, report: Id, target: Id, message: &str, fixed: &str) -> bool {
     let set = run.analysis.set(target);
-    let Some(parsed) = ast::parse(&fixed, false, true) else { return false };
-    let [alternative] = parsed.children(0) else { return false };
-    let [only] = parsed.children(*alternative) else { return false };
+    let Some(parsed) = ast::parse(fixed, false, true) else {
+        return false;
+    };
+    let [alternative] = parsed.children(0) else {
+        return false;
+    };
+    let [only] = parsed.children(*alternative) else {
+        return false;
+    };
     let kind = parsed.node(*only).kind;
-    if matches!(kind, Kind::Assertion(_) | Kind::Quantifier | Kind::CapturingGroup | Kind::Group | Kind::Backreference)
-    {
+    if matches!(
+        kind,
+        Kind::Assertion(_) | Kind::Quantifier | Kind::CapturingGroup | Kind::Group | Kind::Backreference
+    ) {
         return false;
     }
     let Some(converted) = element::unicode_set(&parsed, *only, run.flags) else {
@@ -91,7 +98,7 @@ fn conjunction(run: &mut Run, class: Id) -> bool {
     let fixed: Vec<String> = elements.iter().map(|element| not(run, *element)).collect();
     let caret = if run.pattern.node(class).negate { "" } else { "^" };
     let message = "This character class can be converted to the negation of a conjunction using De Morgan's laws.";
-    compatible(run, class, class, message, format!("[{caret}{}]", fixed.join("&&")))
+    compatible(run, class, class, message, &format!("[{caret}{}]", fixed.join("&&")))
 }
 
 /// `toNegationOfDisjunction`: `[[^a]&&[^b]]` is `[^ab]`.
@@ -109,16 +116,30 @@ fn disjunction(run: &mut Run, class: Id) -> bool {
     };
     if negated.len() == all.len() {
         let caret = if negate { "" } else { "^" };
-        return compatible(run, class, class, &message("character class"), format!("[{caret}{fixed}]"));
+        return compatible(
+            run,
+            class,
+            class,
+            &message("character class"),
+            &format!("[{caret}{fixed}]"),
+        );
     }
     if negated.len() < 2 {
         return false;
     }
-    let Some(report) = negated.last().and_then(|last| run.pattern.parent(*last)) else { return false };
+    let Some(report) = negated.last().and_then(|last| run.pattern.parent(*last)) else {
+        return false;
+    };
     let mut tests = vec![format!("[^{fixed}]")];
     tests.extend(others.iter().map(|other| run.raw(*other)));
     let caret = if negate { "^" } else { "" };
-    compatible(run, report, class, &message("expression"), format!("[{caret}{}]", tests.join("&&")))
+    compatible(
+        run,
+        report,
+        class,
+        &message("expression"),
+        &format!("[{caret}{}]", tests.join("&&")),
+    )
 }
 
 /// `toSubtraction`: `[a&&[^b]]` is `[a--b]`.
@@ -128,9 +149,14 @@ fn subtraction(run: &mut Run, class: Id) -> bool {
         return false;
     }
     let all = operands(run, expression);
-    let Some(&negated) = all.iter().find(|operand| is_negate(run, **operand)) else { return false };
-    let others: Vec<String> =
-        all.iter().filter(|operand| **operand != negated).map(|operand| run.raw(*operand)).collect();
+    let Some(&negated) = all.iter().find(|operand| is_negate(run, **operand)) else {
+        return false;
+    };
+    let others: Vec<String> = all
+        .iter()
+        .filter(|operand| **operand != negated)
+        .map(|operand| run.raw(*operand))
+        .collect();
     let mut left = others.join("&&");
     if others.len() >= 2 {
         left = format!("[{left}]");
@@ -142,7 +168,7 @@ fn subtraction(run: &mut Run, class: Id) -> bool {
         expression,
         class,
         "This expression can be converted to the subtraction.",
-        format!("[{caret}{left}--{right}]"),
+        &format!("[{caret}{left}--{right}]"),
     )
 }
 
@@ -150,7 +176,10 @@ fn subtraction(run: &mut Run, class: Id) -> bool {
 fn expressions(run: &mut Run, class: Id) {
     let mut operand = run.pattern.children(class)[0];
     let mut right: Option<Id> = None;
-    while matches!(run.pattern.node(operand).kind, Kind::ClassIntersection | Kind::ClassSubtraction) {
+    while matches!(
+        run.pattern.node(operand).kind,
+        Kind::ClassIntersection | Kind::ClassSubtraction
+    ) {
         intersection(run, operand, right, class);
         right = Some(run.pattern.children(operand)[1]);
         operand = run.pattern.children(operand)[0];
@@ -182,6 +211,6 @@ fn intersection(run: &mut Run, expression: Id, outer_right: Option<Id>, class: I
         expression,
         class,
         "This expression can be converted to the intersection.",
-        format!("{before}{fixed}{after}"),
+        &format!("{before}{fixed}{after}"),
     )
 }

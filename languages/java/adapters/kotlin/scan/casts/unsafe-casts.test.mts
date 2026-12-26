@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { unsafeCasts as untypedUnsafeCasts } from './unsafe-casts.mts';
-
-const unsafeCasts: Check<Ruled> = untypedUnsafeCasts;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { unsafeCasts } from './unsafe-casts.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -41,5 +39,13 @@ describe('unsafeCasts', () => {
       ['UnsafeCastOperator', 1],
       ['UnsafeCastOperator', 3],
     ]);
+  });
+});
+
+describe('a cast to a function type', () => {
+  it('is reported, since no plain target name follows the operator', () => {
+    const scanned = scanKotlinSource('val handler = value as (Int) -> Unit\n');
+
+    expect(unsafeCasts(scanned).map(({ offset }) => lineOf(scanned, offset))).toEqual([1]);
   });
 });

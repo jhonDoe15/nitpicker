@@ -5,6 +5,24 @@ nitpicker's own console renderer for a fixed sample of findings, and a test chec
 (`npm run gen:checks` rewrites them), so they show the current layout. [Using nitpicker](usage.md)
 is the reference for every flag and report.
 
+## What it catches
+
+Each of these looks fine in review. nitpicker reports all of them:
+
+| Code                                                   | What goes wrong                                                     | What to write                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------ |
+| `limit \|\| DEFAULT_LIMIT`                             | A limit of `0` becomes the default.                                 | `limit ?? DEFAULT_LIMIT`                         |
+| `template.replace('{name}', name)`                     | A name that contains `$&` is expanded instead of inserted.          | `template.replace('{name}', () => name)`         |
+| `posts.toSorted((a, b) => (a.time > b.time ? -1 : 1))` | Equal times never compare as equal, so their order is not reliable. | `posts.toSorted((a, b) => b.time - a.time)`      |
+| `stored.orElse(http.getForObject(...))` (Java)         | The request is sent even when the value is already there.           | `stored.orElseGet(() -> http.getForObject(...))` |
+| `pool.begin()` with no `commit()` (Rust, sqlx)         | The function returns `Ok`, and the write is rolled back.            | `tx.commit().await?` before `Ok(())`             |
+| `expect(result).toBeDefined()`                         | The test passes for almost any result, including a wrong one.       | `expect(result).toEqual({ id: 1, name: 'Ada' })` |
+
+Depending on the language, nitpicker also checks what a line cannot show: a database call made
+once per item of a loop through two helper functions, a function that has grown too complex, a copy of
+code that already exists, a module that reaches into another one's internals, and changed code that no
+test would notice breaking (mutation testing).
+
 ## Check a change
 
 `npx nitpicker` compares your checkout (committed, staged, unstaged and untracked changes) with the
@@ -52,10 +70,29 @@ npm install --save-dev nitpicker typescript @types/node
 npx nitpicker
 ```
 
-A failing run lists each violated rule once, with its advice, the places and the `exceptions` entry
-that would accept it, in the order to fix them (format, type check, lint, structure, then tests,
-coverage, CRAP and mutation). This is the sample of the [README](../README.md): one new file with a
-swallowed error, a cast and a test that cannot fail.
+Until the package is on npm, put the URL of the release tarball in place of `nitpicker`: see
+[From a GitHub release](usage.md#from-a-github-release).
+
+A failing run lists its findings by file and function, top to bottom, with the advice and the rule of
+each; findings about tests and style come last in each function. The sample is one new file with a swallowed error, a cast and a test that cannot
+fail. The file is `src/main/features/greeting/adapters/load-names.ts`, and the only assertion of its test is
+`expect(names.length >= 0).toBe(true)`:
+
+```ts
+import { readFile } from 'node:fs/promises';
+
+export async function loadNames(path: string): Promise<string[]> {
+  try {
+    const text = await readFile(path, 'utf8');
+    const data = JSON.parse(text) as { names: string[] };
+    return data.names;
+  } catch {
+    return [];
+  }
+}
+```
+
+nitpicker fails the change:
 
 <!-- example:typescript-failing -->
 
@@ -64,18 +101,15 @@ $ npx nitpicker
 Quality gate summary
 ✖ 4 new enforceable violations
   by area: lint 3 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
-    src/main/features/greeting/adapters/load-names.ts:8:5
-    If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  eslint-lint/nitpicker/no-handwritten-boundary-guard: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.
-    src/main/features/greeting/adapters/load-names.ts:6:18
-    If this is intended, add {"rule":"nitpicker/no-handwritten-boundary-guard","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  mutation/mutant-survived: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.
-    src/main/features/greeting/adapters/load-names.ts:9
-    If this is intended, add {"rule":"mutant-survived","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  eslint-lint/no-restricted-syntax: Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed.
-    src/main/features/greeting/adapters/load-names.ts:6:18
-    If this is intended, add {"rule":"no-restricted-syntax","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+  src/main/features/greeting/adapters/load-names.ts
+    loadNames (lines 3-11)
+      line 6: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed. [eslint-lint/nitpicker/no-handwritten-boundary-guard]
+      line 8: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. [eslint-errors/nitpicker/no-silent-catch]
+      Tests:
+        line 9: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears. [mutation/mutant-survived]
+      Style:
+        line 6: Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed. [eslint-lint/no-restricted-syntax]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Full diagnostics: reports/quality/diff/combined/report.txt
 ```
 
@@ -105,9 +139,9 @@ class with an unused field:
 $ npx nitpicker
 Quality gate summary
 ✖ 1 new enforceable violation
-  pmd/UnusedPrivateField: Avoid unused private fields such as total.
-    src/main/java/shop/Order.java:7:21
-    If this is intended, add {"rule":"pmd/UnusedPrivateField","paths":["src/main/java/shop/Order.java"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+  src/main/java/shop/Order.java
+    line 7: Avoid unused private fields such as total. [pmd/UnusedPrivateField]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Full diagnostics: reports/quality/diff/combined/report.txt
 ```
 
@@ -127,9 +161,10 @@ on one kind of finding. The summary says so, and the exit code is not a pass:
 $ npx nitpicker --analyzer eslint-errors
 Quality gate summary
 ✖ 1 new enforceable violation
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
-    src/main/features/greeting/adapters/load-names.ts:8:5
-    If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+  src/main/features/greeting/adapters/load-names.ts
+    loadNames (lines 3-11)
+      line 8: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. [eslint-errors/nitpicker/no-silent-catch]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Ran only: eslint-errors. Run nitpicker without --analyzer before you finish.
 Full diagnostics: reports/quality/diff/combined/report.txt
 ```
@@ -150,12 +185,12 @@ $ npx nitpicker --rule no-silent-catch
 Quality gate summary
 ✖ 2 new enforceable violations
   by area: lint 1 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
-    src/main/features/greeting/adapters/load-names.ts:8:5
-    If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  mutation/mutant-survived: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.
-    src/main/features/greeting/adapters/load-names.ts:9
-    If this is intended, add {"rule":"mutant-survived","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+  src/main/features/greeting/adapters/load-names.ts
+    loadNames (lines 3-11)
+      line 8: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. [eslint-errors/nitpicker/no-silent-catch]
+      Tests:
+        line 9: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears. [mutation/mutant-survived]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Full diagnostics: reports/quality/diff/combined/report.txt
 
 Findings matching --rule no-silent-catch:
@@ -165,7 +200,7 @@ eslint-errors/nitpicker/no-silent-catch src/main/features/greeting/adapters/load
 ```
 
 `--details` prints every finding with its full message, one entry per place, instead of grouping them
-by rule:
+by file and function:
 
 <!-- example:details -->
 
@@ -224,7 +259,7 @@ npx nitpicker rules
 
 ## Decide on an exception
 
-Every finding ends with the `exceptions` entry that would accept it. It names the rule, the paths and
+In `report.txt` and with `--details`, every finding ends with the `exceptions` entry that would accept it. It names the rule, the paths and
 a `reason` for a reviewer to fill in. Fix the code when the advice fits. Use an entry only when the
 code is right despite the rule, for example when the rule says dropping the error is fine only when
 it is intended and it is. Review sees the entry, and every report lists it. A coding agent never adds

@@ -1,12 +1,14 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { parseYaml as untypedParseYaml } from '../../tooling/yaml/yaml-documents.mts';
+import { parseYaml } from '../../tooling/yaml/yaml-documents.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
+import { readOptional } from '../../../shared/filesystem.mts';
+import { chainOf } from '../../../shared/traversal.mts';
 import { runGit } from '../../diff/git/repository/command.mts';
-import { declaresUvWorkspace as untypedDeclaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
+import { declaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
+import { CARGO_MANIFEST, declaresCargoWorkspace } from '../discovery/cargo/cargo-manifest.mts';
 import { inspectRepository } from './inspect.mts';
-import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
 import type { Inspection, PlanProject } from '../project-types.mts';
 
 type Parsed = { readonly value: unknown; readonly error?: unknown };
@@ -14,16 +16,12 @@ type TextReader = (file: string) => string | undefined;
 
 export type EnclosingMember = Inspection & { readonly member: PlanProject };
 
-const parseYaml: (text: string) => unknown = untypedParseYaml;
-const chainOf: (start: string, next: (current: string) => string | undefined) => string[] =
-  untypedChainOf;
-const declaresUvWorkspace: (text: string) => boolean = untypedDeclaresUvWorkspace;
-
 const DECLARATION_FILES = [
   CONFIG_FILE_NAME,
   'package.json',
   'pnpm-workspace.yaml',
   'pyproject.toml',
+  CARGO_MANIFEST,
   'nx.json',
   'angular.json',
   'settings.gradle',
@@ -39,7 +37,7 @@ function parsed(parse: (text: string) => unknown, text: string): Parsed {
 }
 
 function listsProjects(text: string): boolean {
-  const projects = fieldOf(parsed(JSON.parse, text).value, 'projects');
+  const projects = fieldOf(parsed(JSON.parse, withoutByteOrderMark(text)).value, 'projects');
   return Array.isArray(projects) && projects.length > 0;
 }
 
@@ -69,6 +67,7 @@ const DECLARES: Readonly<Record<string, (text: string) => boolean>> = {
   'package.json': hasWorkspaces,
   'pnpm-workspace.yaml': listsPackages,
   'pyproject.toml': declaresUvWorkspace,
+  [CARGO_MANIFEST]: declaresCargoWorkspace,
   'nx.json': () => true,
   'angular.json': listsAngularProjects,
   'settings.gradle': includesBuilds,
@@ -83,13 +82,7 @@ function declaresProjects(readText: TextReader): boolean {
 }
 
 function textIn(directory: string): TextReader {
-  return (file) => {
-    const full = path.resolve(directory, file);
-    if (!full.startsWith(directory + path.sep)) {
-      return undefined;
-    }
-    return existsSync(full) ? readFileSync(full, 'utf8') : undefined;
-  };
+  return (file) => readOptional(directory, file);
 }
 
 function enclosingFolders(projectRoot: string): string[] {

@@ -20,37 +20,42 @@ const MOD: i32 = 37;
 /// `HashMap`, but the order does not change its result: a token is in one group only, and every mark, pair and
 /// merge of a match stays among the tokens of the group whose window the match starts with.
 fn groups(code: &Code, window: usize) -> Vec<Vec<u32>> {
-    let ids = &code.ids;
-    let last_mod = (0..window).fold(1i32, |acc, _| acc.wrapping_mul(MOD));
-    let mut hashed: Vec<(i32, u32)> = Vec::with_capacity(ids.len());
-    let mut last_hash = 0i32;
-    let mut i = ids.len() as isize - 1;
-    while i >= 0 {
-        let at = i as usize;
-        if ids[at] != 0 {
-            let last = ids[at + window];
-            last_hash = MOD.wrapping_mul(last_hash).wrapping_add(ids[at]).wrapping_sub(last_mod.wrapping_mul(last));
-            hashed.push((last_hash, at as u32));
-        } else {
-            last_hash = 0;
-            let end = (i - window as isize + 1).max(0);
-            while i > end {
-                let token = ids[i as usize - 1];
-                last_hash = MOD.wrapping_mul(last_hash).wrapping_add(token);
-                if token == 0 {
-                    break;
-                }
-                i -= 1;
-            }
-        }
-        i -= 1;
-    }
+    let mut hashed = hashes(&code.ids, window);
     hashed.par_sort_unstable();
     hashed
         .chunk_by(|a, b| a.0 == b.0)
         .filter(|group| group.len() > 1)
         .map(|group| group.iter().map(|&(_, at)| at).collect())
         .collect()
+}
+
+/// The rolling hash of every window that fits in its file, from the last to the first.
+fn hashes(ids: &[i32], window: usize) -> Vec<(i32, u32)> {
+    let add = |hash: i32, id: i32| MOD.wrapping_mul(hash).wrapping_add(id);
+    let last_mod = (0..window).fold(1i32, |acc, _| acc.wrapping_mul(MOD));
+    let mut hashed: Vec<(i32, u32)> = Vec::with_capacity(ids.len());
+    let mut last_hash = 0i32;
+    let mut left = ids.len();
+    while left > 0 {
+        let at = left - 1;
+        left = at;
+        if ids[at] != 0 {
+            last_hash = add(last_hash, ids[at]).wrapping_sub(last_mod.wrapping_mul(ids[at + window]));
+            hashed.push((last_hash, at as u32));
+            continue;
+        }
+        let before = &ids[(at + 1).saturating_sub(window).min(at)..at];
+        let whole = before
+            .iter()
+            .rposition(|id| *id == 0)
+            .map_or(before.len(), |zero| before.len() - zero - 1);
+        last_hash = before[before.len() - whole..]
+            .iter()
+            .rev()
+            .fold(0, |hash, id| add(hash, *id));
+        left -= whole;
+    }
+    hashed
 }
 
 struct Collector<'a> {
@@ -73,8 +78,17 @@ const MATRIX_MARKS: usize = 8192;
 
 impl Pairs {
     fn new(marks: &[u32]) -> Pairs {
-        let bits = if marks.len() <= MATRIX_MARKS { vec![0; (marks.len() * marks.len()).div_ceil(64)] } else { Vec::new() };
-        Pairs { marks: marks.to_vec(), bits, wide: HashSet::new(), lowest: marks.to_vec() }
+        let bits = if marks.len() <= MATRIX_MARKS {
+            vec![0; (marks.len() * marks.len()).div_ceil(64)]
+        } else {
+            Vec::new()
+        };
+        Pairs {
+            marks: marks.to_vec(),
+            bits,
+            wide: HashSet::new(),
+            lowest: marks.to_vec(),
+        }
     }
 
     fn contains(&self, a: usize, b: usize) -> bool {
@@ -114,37 +128,43 @@ impl Collector<'_> {
     /// (whose pair extends to the left, so PMD passes over it) are jumped as a whole, and once direct comparing
     /// has cost as much as the rest of the code, the lengths of all pairs with `first` come from one Z array.
     fn collect(&mut self, marks: &[u32]) {
-        let before: Vec<i32> = marks.iter().map(|&mark| if mark == 0 { 0 } else { self.ids[mark as usize - 1] }).collect();
+        let before: Vec<i32> = marks
+            .iter()
+            .map(|&mark| if mark == 0 { 0 } else { self.ids[mark as usize - 1] })
+            .collect();
         let mut run_end = vec![marks.len(); marks.len()];
         for at in (0..marks.len().saturating_sub(1)).rev() {
-            run_end[at] = if before[at] == before[at + 1] { run_end[at + 1] } else { at + 1 };
+            run_end[at] = if before[at] == before[at + 1] {
+                run_end[at + 1]
+            } else {
+                at + 1
+            };
         }
         let mut i = 0;
         while i + 1 < marks.len() {
-            let first = marks[i];
-            let near = marks.partition_point(|&mark| i64::from(mark) - i64::from(first) < i64::from(self.window));
-            let skipped = near.max(i + 1) - (i + 1);
-            let leftward = if first == 0 { 0 } else { before[i] };
-            let mut lengths = Lengths::new(self.ids, first);
-            let mut j = i + 1 + skipped;
+            let near = marks.partition_point(|&mark| i64::from(mark) - i64::from(marks[i]) < i64::from(self.window));
+            let start = near.max(i + 1);
+            let mut lengths = Lengths::new(self.ids, marks[i]);
+            let mut j = start;
             while j < marks.len() {
-                if leftward != 0 && before[j] == leftward {
+                if before[i] != 0 && before[j] == before[i] {
                     j = run_end[j];
                     continue;
                 }
-                let second = marks[j];
-                if self.seen.contains(i, j) {
-                    j += 1;
-                    continue;
-                }
-                let dupes = lengths.common(second);
-                let diff = i64::from(first) - i64::from(second);
-                if dupes >= self.window && diff + i64::from(dupes) < 1 {
-                    self.report((first, i), (second, j), dupes);
+                if !self.seen.contains(i, j) {
+                    self.pair((marks[i], i), (marks[j], j), &mut lengths);
                 }
                 j += 1;
             }
-            i += skipped + 1;
+            i = start;
+        }
+    }
+
+    fn pair(&mut self, first: (u32, usize), second: (u32, usize), lengths: &mut Lengths) {
+        let dupes = lengths.common(second.0);
+        let diff = i64::from(first.0) - i64::from(second.0);
+        if dupes >= self.window && diff + i64::from(dupes) < 1 {
+            self.report(first, second, dupes);
         }
     }
 
@@ -158,12 +178,21 @@ impl Collector<'_> {
     /// finds the same one: with as many tokens any other mark merges, a longer match holds the pair when a mark
     /// starts before it close enough, a shorter one is replaced when a mark starts inside the new pair.
     fn meet(found: &Match, first: u32, second: u32, dupes: u32) -> Meeting {
-        let other_than_first = |low: u32, high: u32| low <= high && found.marks.range(low..=high).any(|&mark| mark != first);
+        let other_than_first =
+            |low: u32, high: u32| low <= high && found.marks.range(low..=high).any(|&mark| mark != first);
         if dupes == found.tokens {
-            if found.marks.iter().any(|&mark| mark != first) { Meeting::Same } else { Meeting::Apart }
+            if found.marks.iter().any(|&mark| mark != first) {
+                Meeting::Same
+            } else {
+                Meeting::Apart
+            }
         } else if found.tokens > dupes {
             let low = (second + dupes).saturating_sub(found.tokens);
-            if second > 0 && other_than_first(low, second - 1) { Meeting::Inside } else { Meeting::Apart }
+            if second > 0 && other_than_first(low, second - 1) {
+                Meeting::Inside
+            } else {
+                Meeting::Apart
+            }
         } else if other_than_first(second + 1, second + dupes - found.tokens) {
             Meeting::Covers
         } else {
@@ -196,7 +225,10 @@ impl Collector<'_> {
                 Meeting::Apart => index += 1,
             }
         }
-        matches.push(Match { tokens: dupes, marks: BTreeSet::from([first, second]) });
+        matches.push(Match {
+            tokens: dupes,
+            marks: BTreeSet::from([first, second]),
+        });
         self.tree.insert(lowest, matches);
         self.register(first_place, second_place);
     }
@@ -212,7 +244,12 @@ struct Lengths<'a> {
 
 impl<'a> Lengths<'a> {
     fn new(ids: &'a [i32], first: u32) -> Lengths<'a> {
-        Lengths { ids, first, spent: 0, z: None }
+        Lengths {
+            ids,
+            first,
+            spent: 0,
+            z: None,
+        }
     }
 
     fn common(&mut self, second: u32) -> u32 {
@@ -239,7 +276,11 @@ fn z_array(ids: &[i32]) -> Vec<u32> {
     let mut z = vec![0u32; ids.len()];
     let (mut left, mut right) = (0usize, 0usize);
     for at in 1..ids.len() {
-        let mut length = if at < right { (z[at - left] as usize).min(right - at) } else { 0 };
+        let mut length = if at < right {
+            (z[at - left] as usize).min(right - at)
+        } else {
+            0
+        };
         while at + length < ids.len() && same(length, at + length) {
             length += 1;
         }
@@ -264,9 +305,17 @@ pub fn find(code: &Code, window: usize) -> Vec<Match> {
     let mut matches: Vec<(u32, Match)> = groups
         .par_iter()
         .flat_map_iter(|marks| {
-            let mut collector = Collector { ids: &code.ids, window: window as u32, tree: BTreeMap::new(), seen: Pairs::new(marks) };
+            let mut collector = Collector {
+                ids: &code.ids,
+                window: window as u32,
+                tree: BTreeMap::new(),
+                seen: Pairs::new(marks),
+            };
             collector.collect(marks);
-            collector.tree.into_iter().flat_map(|(key, matches)| matches.into_iter().map(move |found| (key, found)))
+            collector
+                .tree
+                .into_iter()
+                .flat_map(|(key, matches)| matches.into_iter().map(move |found| (key, found)))
         })
         .collect();
     matches.sort_by_key(|(key, found)| (std::cmp::Reverse(found.tokens), found.marks.first().copied(), *key));

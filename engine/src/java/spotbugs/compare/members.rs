@@ -3,16 +3,26 @@ use super::values::{Frame, Walk};
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
-const CLASSES: &[&str] = &["class_declaration", "record_declaration", "enum_declaration", "interface_declaration", "local_class_declaration"];
+const CLASSES: &[&str] = &[
+    "class_declaration",
+    "record_declaration",
+    "enum_declaration",
+    "interface_declaration",
+    "local_class_declaration",
+];
 
 /// A public or protected method or constructor; a method of an interface unless it is private.
 fn visible(member: Node) -> bool {
     use crate::java::helpers::has_modifier;
-    let interface = parent(member).and_then(parent).is_some_and(|holder| matches!(holder.kind(), "interface_declaration" | "annotation_type_declaration"));
-    has_modifier(member, "public") || has_modifier(member, "protected") || (interface && !has_modifier(member, "private"))
+    let interface = parent(member)
+        .and_then(parent)
+        .is_some_and(|holder| matches!(holder.kind(), "interface_declaration" | "annotation_type_declaration"));
+    has_modifier(member, "public")
+        || has_modifier(member, "protected")
+        || (interface && !has_modifier(member, "private"))
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     /// The members of a class declared in code: each method on its own, locals around read from `val$` fields.
     pub fn class_body(&mut self, body: Node<'a>) {
         let saved = (std::mem::take(&mut self.env), self.frame, self.public);
@@ -33,12 +43,17 @@ impl<'c, 'a> Walk<'c, 'a> {
                 if let Some(parameters) = member.child_by_field_name("parameters") {
                     for parameter in named_children(parameters) {
                         let named = parameter.child_by_field_name("name").or_else(|| {
-                            children(parameter).into_iter().find(|child| child.kind() == "variable_declarator").and_then(|declarator| declarator.child_by_field_name("name"))
+                            children(parameter)
+                                .into_iter()
+                                .find(|child| child.kind() == "variable_declarator")
+                                .and_then(|declarator| declarator.child_by_field_name("name"))
                         });
                         let Some(name) = named else { continue };
                         let generic = super::super::observed::generic_parameter(context, name, context.text(name));
                         let kind = match context.resolver.binding(name, context.text(name)) {
-                            Some(crate::java::types::expr::Binding::Local(_)) if generic => Some(crate::java::types::model::Type::Variable(String::new())),
+                            Some(crate::java::types::expr::Binding::Local(_)) if generic => {
+                                Some(crate::java::types::model::Type::Variable(String::new()))
+                            }
                             Some(crate::java::types::expr::Binding::Local(kind)) => kind,
                             _ => None,
                         };
@@ -54,7 +69,10 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.statement(member);
             }
             "static_initializer" => {
-                for block in named_children(member).into_iter().filter(|child| child.kind() == "block") {
+                for block in named_children(member)
+                    .into_iter()
+                    .filter(|child| child.kind() == "block")
+                {
                     self.statement(block);
                 }
             }

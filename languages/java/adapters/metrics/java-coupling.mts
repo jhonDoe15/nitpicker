@@ -1,27 +1,27 @@
+import type { CycleFeatures } from '../../guards/typed/cycle-types.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { outerClass as untypedOuterClass } from '../../ingest/class-names.mts';
-import { buildCouplingReport, evaluateCoupling } from '../../../../shared/rules/coupling.mts';
+import { outerClass } from '../../ingest/class-names.mts';
+import {
+  buildCouplingReport,
+  evaluateCoupling,
+} from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoleContract,
   PUBLIC_FACES,
 } from '../../../../shared/rules/features/feature-roles.mts';
-import { cycleFindings as untypedCycleFindings } from '../../guards/cycles.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { cycleFindings } from '../../guards/cycles.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import type {
   CouplingEdge,
-  CouplingFeatures,
   CouplingOptions,
   CouplingProject,
   CouplingReport,
   FeatureRole,
 } from './java-coupling-types.mts';
-
-function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
-  return findingsOf(callUntyped(untyped, ...args));
-}
-
-const outerClass: (className: string) => string = untypedOuterClass;
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { classFile, sourceLocator } from '../source-locator/source-locator.mts';
+import { jointSourceRoots } from './other-languages/joint-roots.mts';
 
 const COUPLING_TOOL = 'coupling';
 const JDEPS_REPORT = 'jdeps.txt';
@@ -34,7 +34,7 @@ export function parseJdeps(text: string): CouplingEdge[] {
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s+(\S+)\s+->\s+(\S+)(?:\s|$)/.exec(line);
     if (match !== null) {
-      edges.push({ source: match[1] ?? '', target: match[2] ?? '' });
+      edges.push({ source: present(match[1]), target: present(match[2]) });
     }
   }
   return edges;
@@ -92,7 +92,7 @@ export function analyzeJavaCoupling({
 
 export function readCouplingFindings(
   reportRoot: string,
-  { projectRoot, sourceRoots, kotlin, files, layout, features }: CouplingProject,
+  { projectRoot, sourceRoots, kotlin, files, otherLanguages, layout, features }: CouplingProject,
 ): JavaFinding[] {
   const jdeps = path.join(reportRoot, JDEPS_REPORT);
   const classList = path.join(reportRoot, JDEPS_CLASSES);
@@ -100,20 +100,18 @@ export function readCouplingFindings(
     return [];
   }
   const classes = readFileSync(classList, 'utf8').split(/\r?\n/).filter(Boolean);
+  const roots = jointSourceRoots(projectRoot, sourceRoots);
+  const locate = sourceLocator(projectRoot, roots);
   function fileOf(className: string): string {
-    const known =
-      kotlin?.fileOf.get(className) ??
-      features?.classFiles?.get(className) ??
-      files?.get(className);
-    if (known !== undefined) {
-      return known;
-    }
-    const relative = `${className.replaceAll('.', '/')}.java`;
-    const candidates = sourceRoots.map((root) => `${root}/${relative}`);
+    const known = [kotlin?.fileOf, features?.classFiles, otherLanguages, files]
+      .map((fileOfClass) => fileOfClass?.get(className))
+      .find((file) => file !== undefined);
+    return known ?? classFile(className, { locate, sourceRoots: roots });
+  }
+  function hasFile(className: string): boolean {
     return (
-      candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ??
-      candidates[0] ??
-      relative
+      otherLanguages?.has(className) !== true ||
+      existsSync(path.join(projectRoot, fileOf(className)))
     );
   }
   const fileModules = fileRepresentatives(
@@ -126,10 +124,16 @@ export function readCouplingFindings(
   }
   const edges = parseJdeps(readFileSync(jdeps, 'utf8'));
   const report = analyzeJavaCoupling({ classes, edges, fileOf, moduleOf, layout });
+  const withoutFile = new Set(
+    classes
+      .map(moduleOf)
+      .filter((module) => !hasFile(module))
+      .map(fileOf),
+  );
   return [
     ...evaluateCoupling(report, COUPLING_TOOL),
-    ...packageCycles({ reportRoot, classes, edges, moduleOf, fileOf }, features),
-  ];
+    ...packageCycles({ reportRoot, classes, edges, moduleOf, fileOf, hasFile }, features),
+  ].filter((finding) => !withoutFile.has(finding.path));
 }
 
 function fileRepresentatives(
@@ -150,8 +154,9 @@ function fileRepresentatives(
   for (const [file, names] of byFile) {
     const stem = path.basename(file, path.extname(file));
     const sorted = names.toSorted();
-    const representative =
-      sorted.find((name) => name.slice(name.lastIndexOf('.') + 1) === stem) ?? sorted[0] ?? '';
+    const representative = present(
+      sorted.find((name) => name.slice(name.lastIndexOf('.') + 1) === stem) ?? sorted[0],
+    );
     for (const name of names) {
       representatives.set(name, representative);
     }
@@ -180,18 +185,19 @@ function packageCycles(
     edges,
     moduleOf,
     fileOf,
+    hasFile,
   }: {
     readonly reportRoot: string;
     readonly classes: readonly string[];
     readonly edges: readonly CouplingEdge[];
     readonly moduleOf: (className: string) => string;
     readonly fileOf: (className: string) => string;
+    readonly hasFile: (className: string) => boolean;
   },
-  features: CouplingFeatures | undefined,
+  features: CycleFeatures | undefined,
 ): JavaFinding[] {
   const permitted = permittedEdges(reportRoot);
   return cycleFindings(
-    untypedCycleFindings,
     {
       modules: [...new Set(classes.map(moduleOf))],
       edges: edges
@@ -199,6 +205,7 @@ function packageCycles(
         .map((edge) => ({ source: moduleOf(edge.source), target: moduleOf(edge.target) })),
       packageOf,
       fileOf,
+      hasFile,
     },
     COUPLING_TOOL,
     features,

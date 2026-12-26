@@ -1,10 +1,17 @@
 //! `isBooleanUse` and `isCountTest`: a value read only as a yes or no, or a count only compared with zero or one.
-use crate::typescript::rules::query_rows::loaded::outer_of;
+use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
+use crate::wording::mirrored_comparison;
+use std::borrow::Cow;
 
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
-const TESTS: [&str; 4] = ["IfStatement", "WhileStatement", "DoWhileStatement", "ConditionalExpression"];
+const TESTS: [&str; 4] = [
+    "IfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "ConditionalExpression",
+];
 
 fn count_tests(operator: &str) -> Option<f64> {
     match operator {
@@ -14,23 +21,18 @@ fn count_tests(operator: &str) -> Option<f64> {
     }
 }
 
-fn mirrored(operator: &str) -> &str {
-    match operator {
-        ">" => "<",
-        "<" => ">",
-        ">=" => "<=",
-        "<=" => ">=",
-        other => other,
-    }
-}
-
 fn is_absent(node: Node) -> bool {
     let target = unwrapped(node);
-    (target.is("Literal") && target.text("raw").as_deref() == Some("null")) || (target.is("Identifier") && target.name().as_deref() == Some("undefined"))
+    (target.is("Literal") && target.text("raw").as_deref() == Some("null"))
+        || (target.is("Identifier") && target.name().as_deref() == Some("undefined"))
 }
 
 fn other_side<'v>(binary: Node<'v>, outer: Node<'v>) -> Option<Node<'v>> {
-    if binary.node("left") == Some(outer) { binary.node("right") } else { binary.node("left") }
+    if binary.node("left") == Some(outer) {
+        binary.node("right")
+    } else {
+        binary.node("left")
+    }
 }
 
 pub fn is_boolean_use(site: Node) -> bool {
@@ -43,7 +45,9 @@ pub fn is_boolean_use(site: Node) -> bool {
         return parent.text("operator").as_deref() == Some("!");
     }
     let boolean = parent.is("CallExpression")
-        && parent.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
+        && parent
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
         && parent.nodes("arguments").first() == Some(&outer);
     let operator = parent.text("operator");
     let absent = parent.is("BinaryExpression")
@@ -54,10 +58,18 @@ pub fn is_boolean_use(site: Node) -> bool {
 
 pub fn is_count_test(site: Node) -> bool {
     let outer = outer_of(site);
-    let Some(parent) = outer.parent().filter(|parent| parent.is("BinaryExpression")) else { return is_boolean_use(site) };
-    let Some(other) = other_side(parent, outer).map(unwrapped) else { return false };
-    let written = parent.text("operator").map(|operator| operator.into_owned()).unwrap_or_default();
-    let operator = if parent.node("left") == Some(outer) { written.as_str() } else { mirrored(&written) };
+    let Some(parent) = outer.parent().filter(|parent| parent.is("BinaryExpression")) else {
+        return is_boolean_use(site);
+    };
+    let Some(other) = other_side(parent, outer).map(unwrapped) else {
+        return false;
+    };
+    let written = parent.text("operator").map_or_default(Cow::into_owned);
+    let operator = if parent.node("left") == Some(outer) {
+        written.as_str()
+    } else {
+        mirrored_comparison(&written)
+    };
     let tested = count_tests(operator);
     match (other.is("Literal"), tested, other.get("value")) {
         (true, Some(wanted), Value::Number(number)) => number == wanted,

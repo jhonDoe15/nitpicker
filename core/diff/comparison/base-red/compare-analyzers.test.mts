@@ -52,6 +52,7 @@ function comparedRuns(
   baseFindings: readonly Finding[],
   headFindings: readonly Finding[],
   changedLines: ReadonlyMap<string, TouchedEntry> = new Map(),
+  baseToHeadRenames = new Map<string, string>(),
 ) {
   const toolErrors: ReportEntry[] = [];
   const { outcomes, notes } = compareAnalyzers({
@@ -59,6 +60,7 @@ function comparedRuns(
     baseRun: run(baseFindings),
     headRun: run(headFindings),
     toolErrors,
+    baseToHeadRenames,
     touchedCode: { changedLines, isStrictRule: () => false, testsRemoved: false },
   });
   return { result: resultOf(outcomes), notes, toolErrors };
@@ -329,5 +331,132 @@ describe('a head whose tests fail in one module while the analyzer keeps its oth
 
   it('blocks the comparison as before when the failing tests are the analyzer own tool error', () => {
     expect(comparedSides([PMD], [{ ...headFailure, tool: 'java' }, PMD, NEW_PMD]).new).toEqual([]);
+  });
+});
+
+const CRASHED: Finding = {
+  tool: 'java',
+  rule: 'rule-crashed',
+  path: 'src/B.java',
+  identity: 'rule-crashed:shorter-condition',
+  message: '`shorter-condition` crashed.',
+  classification: 'tool-error',
+};
+
+describe('a rule that crashed on one function', () => {
+  it('keeps the comparison of the other findings and the error of the head', () => {
+    const { result, toolErrors } = comparedRuns(
+      [LEGACY],
+      [LEGACY, COMPILE_ERROR, CRASHED],
+      new Map(),
+    );
+
+    expect({
+      new: result.newFindings.map(({ rule }) => rule),
+      unchanged: result.unchangedFindings.map(({ rule }) => rule),
+      toolErrors: toolErrors.map(({ snapshot, rule }) => `${textOf(snapshot)} ${textOf(rule)}`),
+    }).toEqual({
+      new: ['compile-error'],
+      unchanged: ['UnusedPrivateField'],
+      toolErrors: ['head rule-crashed'],
+    });
+  });
+
+  it('is no error when only the base had it, and what the base did not check is not new', () => {
+    const inCrashedFile = { ...COMPILE_ERROR, rule: 'shorter-condition', path: 'src/B.java' };
+
+    const { result, notes, toolErrors } = comparedRuns([LEGACY, CRASHED], [LEGACY, inCrashedFile]);
+
+    expect({
+      new: result.newFindings,
+      unchanged: result.unchangedFindings.length,
+      notes: notes.map(({ rule }) => rule),
+      toolErrors,
+    }).toEqual({ new: [], unchanged: 2, notes: ['rule-crashed'], toolErrors: [] });
+  });
+
+  it('still counts a finding of another rule as new', () => {
+    const { result } = comparedRuns([CRASHED], [{ ...COMPILE_ERROR, path: 'src/B.java' }]);
+
+    expect(result.newFindings.map(({ rule }) => rule)).toEqual(['compile-error']);
+  });
+
+  it('does not count a near duplicate as new when only the base skipped a pair', () => {
+    const skipped = { ...CRASHED, identity: 'rule-crashed:near-duplicate' };
+    const pair = { ...COMPILE_ERROR, rule: 'near-duplicate', path: 'src/C.java' };
+
+    const { result } = comparedRuns([skipped], [pair]);
+
+    expect(result.newFindings).toEqual([]);
+  });
+
+  it('does not count a near duplicate elsewhere as new when the engine crashed on the base', () => {
+    const skipped = { ...CRASHED, identity: 'rule-crashed:engine' };
+    const pair = { ...COMPILE_ERROR, rule: 'near-duplicate', path: 'src/C.java' };
+
+    expect(comparedRuns([skipped], [pair]).result.newFindings).toEqual([]);
+  });
+
+  it.each([
+    ['the project', 'src/B.java', []],
+    ['module app', 'app/B.java', []],
+    ['module app', 'lib/B.java', ['LongMethod']],
+  ])('reads a detekt crash in %s when it compares a finding in %s', (where, file, expected) => {
+    const crash = { ...CRASHED, tool: 'detekt', path: '.', identity: `rule-crashed:${where}` };
+    const found = { ...COMPILE_ERROR, tool: 'detekt', rule: 'LongMethod', path: file };
+
+    const { result } = comparedRuns([crash], [found]);
+
+    expect(result.newFindings.map(({ rule }) => rule)).toEqual(expected);
+  });
+
+  it('follows a rename of the file the base crashed on', () => {
+    const found = { ...COMPILE_ERROR, rule: 'shorter-condition', path: 'src/Moved.java' };
+    const renames = new Map([['src/B.java', 'src/Moved.java']]);
+
+    const { result } = comparedRuns([CRASHED], [found], undefined, renames);
+
+    expect(result.newFindings).toEqual([]);
+  });
+});
+
+describe('an engine step that failed, of a tool of the analyzer', () => {
+  const failed: Finding = {
+    tool: 'structure',
+    rule: 'engine-unavailable',
+    path: '.',
+    identity: 'engine-unavailable:rust-structure',
+    message: 'The structure checks did not run.',
+    classification: 'tool-error',
+  };
+  const structure = { ...COMPILE_ERROR, tool: 'structure', rule: 'too-long' };
+  const clippy = { ...COMPILE_ERROR, tool: 'clippy', rule: 'unwrap_used', identity: 'unwrap' };
+  const compared = (base: readonly Finding[], head: readonly Finding[]) => {
+    const { result, toolErrors } = comparedRuns(base, head);
+    return {
+      new: result.newFindings.map(({ rule }) => rule),
+      toolErrors: toolErrors.map(({ snapshot }) => textOf(snapshot)),
+    };
+  };
+
+  it('keeps the other findings when it failed on both sides', () => {
+    expect(compared([failed], [failed, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['base', 'head'],
+    });
+  });
+
+  it("does not count the tool's findings as new when it failed on the base only", () => {
+    expect(compared([failed], [structure, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['base'],
+    });
+  });
+
+  it('keeps the other findings when it failed on the head only', () => {
+    expect(compared([structure], [failed, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['head'],
+    });
   });
 });

@@ -12,18 +12,16 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import {
-  createSnapshot,
-  defineRecipes,
-  runRecipes,
-  writeTexts,
-} from '../test-support/engine-views.mts';
+import { defineRecipes, runRecipes } from '../test-support/engine-views.mts';
+import { createSnapshot } from '../engine/edits/snapshot.mts';
+import { writeTexts } from '../engine/write-texts.mts';
 import type { FixWriter } from '../typed/fix-types.mts';
 import type { JournalEntry } from './journal-types.mts';
 import { dryRun } from './dry-run.mts';
 import { createJournal, journalWriter } from './journal.mts';
 import { journalPath } from './journal-file.mts';
 import { applyPatch, treeOf } from './test-support/tree.mts';
+import { directWriter } from '../engine/writer.mts';
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -90,7 +88,7 @@ function sample() {
   return root;
 }
 
-function fixTree(root: string, writer?: FixWriter) {
+function fixTree(root: string, writer: FixWriter = directWriter(root)) {
   const files = Object.keys(FILES).map((name) => ({ path: name }));
   return runRecipes({
     projectRoot: root,
@@ -104,23 +102,23 @@ function fixTree(root: string, writer?: FixWriter) {
   });
 }
 
-function dry(root: string, run: (writer: FixWriter) => unknown) {
+async function dry(root: string, run: (writer: FixWriter) => unknown) {
   const journal = createJournal(root);
   return dryRun({
     repositoryRoot: root,
     journal,
-    run: () => run(journalWriter(journal)),
+    run: () => Promise.resolve(run(journalWriter(journal))),
   });
 }
 
 describe('dryRun', () => {
-  it('leaves the tree as it was and gives a patch that makes the tree a real run makes', () => {
+  it('leaves the tree as it was and gives a patch that makes the tree a real run makes', async () => {
     const root = sample();
     const real = temporaryRoot('nitpicker-dry-run-real-');
     cpSync(root, real, { recursive: true });
     const before = treeOf(root);
 
-    const outcome = dry(root, (writer) => fixTree(root, writer));
+    const outcome = await dry(root, (writer) => fixTree(root, writer));
 
     expect(treeOf(root)).toEqual(before);
     expect(existsSync(path.join(root, 'created'))).toBe(false);
@@ -151,7 +149,7 @@ describe('dryRun', () => {
     applyPatch(root, patchFile);
     expect(treeOf(root)).toEqual(treeOf(real));
   });
-  it('records the tool of a whole-file write, and keeps paths relative to the repository root', () => {
+  it('records the tool of a whole-file write, and keeps paths relative to the repository root', async () => {
     const repository = temporaryRoot('nitpicker-dry-run-nested-');
     mkdirSync(path.join(repository, 'app'));
     writeFileSync(path.join(repository, 'app/a.txt'), 'a  b\n');
@@ -159,11 +157,13 @@ describe('dryRun', () => {
     const bytes = readFileSync(path.join(projectRoot, 'a.txt'));
     const journal = createJournal(projectRoot);
 
-    const outcome = dryRun({
+    const outcome = await dryRun({
       repositoryRoot: repository,
       journal,
       run: () =>
-        writeTexts(journalWriter(journal), [{ name: 'a.txt', bytes, text: 'a b\n' }], 'squeeze'),
+        Promise.resolve(
+          writeTexts(journalWriter(journal), [{ name: 'a.txt', bytes, text: 'a b\n' }], 'squeeze'),
+        ),
     });
 
     expect(outcome.fixes).toEqual([{ tool: 'squeeze', safety: 'safe', files: ['app/a.txt'] }]);
@@ -174,7 +174,7 @@ describe('dryRun', () => {
     expect(headers).toEqual(['--- a/app/a.txt', '+++ b/app/a.txt']);
     expect(readFileSync(path.join(projectRoot, 'a.txt'), 'utf8')).toBe('a  b\n');
   });
-  it('lists every finding one fix repairs once, and not the same one twice', () => {
+  it('lists every finding one fix repairs once, and not the same one twice', async () => {
     const { root } = createGitRepository({ 'a.txt': 'quiet\n' });
     const journal = createJournal(root);
     const first = { ...finding('a.txt'), line: 1 };
@@ -193,10 +193,11 @@ describe('dryRun', () => {
       },
     ];
 
-    const outcome = dryRun({
+    const outcome = await dryRun({
       repositoryRoot: root,
       journal,
-      run: () => journalWriter(journal).apply(createSnapshot(root, ['a.txt']), entries),
+      run: () =>
+        Promise.resolve(journalWriter(journal).apply(createSnapshot(root, ['a.txt']), entries)),
     });
 
     expect(outcome.fixes).toEqual([
@@ -209,7 +210,7 @@ describe('dryRun', () => {
       },
     ]);
   });
-  it('puts a path an untrack edit removed back into the git index', () => {
+  it('puts a path an untrack edit removed back into the git index', async () => {
     const { root } = createGitRepository({ '.env': 'A=1\n', 'a.txt': 'a\n' });
     const journal = createJournal(root);
     const entries: JournalEntry[] = [
@@ -225,13 +226,14 @@ describe('dryRun', () => {
     ];
     let during: string | undefined;
 
-    const outcome = dryRun({
+    const outcome = await dryRun({
       repositoryRoot: root,
       journal,
       run: () => {
         const snapshot = createSnapshot(root, ['.env']);
         journalWriter(journal).apply(snapshot, entries);
         during = fixtureGit(root, ['ls-files']);
+        return Promise.resolve();
       },
     });
 
@@ -246,56 +248,56 @@ describe('dryRun', () => {
       },
     ]);
   });
-  it('restores the tree when the run throws', () => {
+  it('restores the tree when the run throws', async () => {
     const root = sample();
     const before = treeOf(root);
 
-    expect(() =>
+    await expect(
       dry(root, (writer) => {
         fixTree(root, writer);
         throw new Error('boom');
       }),
-    ).toThrow('boom');
+    ).rejects.toThrow('boom');
     expect(treeOf(root)).toEqual(before);
     expect(existsSync(path.join(root, 'created'))).toBe(false);
   });
-  it('gives an empty patch when nothing changes', () => {
+  it('gives an empty patch when nothing changes', async () => {
     const root = sample();
 
-    const outcome = dry(root, () => 'nothing');
+    const outcome = await dry(root, () => 'nothing');
 
     expect(outcome.patch.length).toBe(0);
     expect(outcome.fixes).toEqual([]);
   });
-  it('restores a read-only file and keeps its mode', () => {
+  it('restores a read-only file and keeps its mode', async () => {
     const root = sample();
     chmodSync(path.join(root, 'sub/a.txt'), 0o444);
     const before = treeOf(root);
 
-    dry(root, (writer) => fixTree(root, writer));
+    await dry(root, (writer) => fixTree(root, writer));
 
     expect(treeOf(root)).toEqual(before);
     expect(statSync(path.join(root, 'sub/a.txt')).mode & 0o777).toBe(0o444);
   });
-  it('leaves a file the user edited during the run as the user wrote it', () => {
+  it('leaves a file the user edited during the run as the user wrote it', async () => {
     const root = sample();
     const edited = path.join(root, 'sub/a.txt');
 
-    expect(() =>
+    await expect(
       dry(root, (writer) => {
         fixTree(root, writer);
         writeFileSync(edited, 'LOUD one\nmy own line\n');
       }),
-    ).toThrow(/sub\/a\.txt.*changed while the dry run ran/u);
+    ).rejects.toThrow(/sub\/a\.txt.*changed while the dry run ran/u);
 
     expect(readFileSync(edited, 'utf8')).toBe('LOUD one\nmy own line\n');
     expect(readFileSync(path.join(root, 'sub/b.txt'), 'utf8')).toBe('quiet two\n');
   });
-  it('puts the files back that an interrupted dry run left changed, on the next run', () => {
+  it('puts the files back that an interrupted dry run left changed, on the next run', async () => {
     const root = sample();
     const record = path.join(temporaryRoot('nitpicker-dry-run-record-'), 'journal.json');
     const fixed: Record<string, Buffer> = {};
-    dry(root, (writer) => {
+    await dry(root, (writer) => {
       fixTree(root, writer);
       copyFileSync(journalPath(root), record);
       for (const name of ['sub/a.txt', 'sub/b.txt']) {
@@ -308,7 +310,7 @@ describe('dryRun', () => {
     }
     writeFileSync(path.join(root, 'sub/b.txt'), 'LOUD two\nand more\n');
 
-    const outcome = dry(root, () => 'nothing');
+    const outcome = await dry(root, () => 'nothing');
 
     expect(outcome.recovered).toHaveLength(2);
     expect(outcome.recovered[1]).toBe(
@@ -318,10 +320,10 @@ describe('dryRun', () => {
     expect(readFileSync(path.join(root, 'sub/b.txt'), 'utf8')).toBe('LOUD two\nand more\n');
     expect(existsSync(journalPath(root))).toBe(false);
   });
-  it('removes its record when the run ends', () => {
+  it('removes its record when the run ends', async () => {
     const root = sample();
 
-    dry(root, (writer) => fixTree(root, writer));
+    await dry(root, (writer) => fixTree(root, writer));
 
     expect(existsSync(journalPath(root))).toBe(false);
   });

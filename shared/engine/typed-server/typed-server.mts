@@ -1,18 +1,20 @@
 import { type Server, type Socket, createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
-import {
-  admissionMemoryMegabytes,
-  sharedCompilerLimitMegabytes,
-} from '../../processes/memory/node-heap.mts';
-import { type Semaphore, pendingLease } from '../../processes/memory/memory-lease.mts';
+import { serverLeaseCap } from '../../processes/memory/available-memory.mts';
+import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
+import type { LastingLease, Semaphore } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
   removeSocketFolder,
 } from '../../processes/sockets/local-socket.mts';
 import type { Environment } from '../../processes/environment.mts';
-import { type Engine, type Served, type State, accept } from './typed-queue.mts';
+import { sizedReservation } from './size/reservation.mts';
+import type { Measure } from './size/size-watch.mts';
+import { treeResidentMegabytes } from './size/tree-size.mts';
+import { accept, withdrawAsking } from './typed-queue.mts';
+import { type Engine, type Served, type State, emptyState } from './typed-state.mts';
 
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
@@ -24,6 +26,8 @@ const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
 const SERVER_PROCESS_MEGABYTES = 512;
+const CALL_SHARE = 2;
+const SAMPLE_MS = 2000;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -36,7 +40,10 @@ export type TypedServerOptions = {
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
-  readonly memory?: Semaphore | undefined;
+  readonly memory?: (Semaphore & Partial<LastingLease>) | undefined;
+  readonly calls?: number;
+  readonly measure?: Measure | undefined;
+  readonly sampleMs?: number;
 };
 
 type Listening = {
@@ -67,12 +74,17 @@ function ended(engine: Engine | undefined): Promise<void> {
 
 async function closeAll(state: State, { server, sockets, folder }: Listening): Promise<void> {
   state.closed = true;
+  withdrawAsking(state);
   const { engine, running } = state;
   state.engine = undefined;
-  if (running !== undefined) {
-    clearTimeout(running.timer);
+  for (const { timer, release } of running.values()) {
+    clearTimeout(timer);
+    release();
+  }
+  if (running.size > 0) {
     engine?.child.kill();
   }
+  running.clear();
   const results = await Promise.allSettled([
     ended(engine),
     closeServer(server, sockets),
@@ -90,32 +102,45 @@ function compilerEnvironment(environment: Environment, megabytes: number): Envir
     : environment;
 }
 
-function reservation(memory: Semaphore | undefined, compilerMegabytes: number): Served['reserve'] {
-  return memory === undefined
-    ? undefined
-    : () =>
-        pendingLease(
-          memory,
-          Math.min(
-            compilerMegabytes + SERVER_PROCESS_MEGABYTES,
-            Math.floor(admissionMemoryMegabytes() / 2),
-          ),
-        );
+function reservation(
+  memory: TypedServerOptions['memory'],
+  compilerMegabytes: number,
+): Served['reserve'] {
+  if (memory === undefined) {
+    return undefined;
+  }
+  const lasting = { acquire: memory.acquireLasting ?? memory.acquire };
+  const floor = compilerMegabytes + SERVER_PROCESS_MEGABYTES;
+  return () => sizedReservation(lasting, { floor, cap: serverLeaseCap(floor) });
+}
+
+function measuring(options: TypedServerOptions): Measure | undefined {
+  return options.measure ?? (process.platform === 'linux' ? treeResidentMegabytes : undefined);
 }
 
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
   const compilerMegabytes = options.memoryMegabytes ?? sharedCompilerLimitMegabytes();
   return {
-    state: { queue: [], running: undefined, engine: undefined, closed: false },
+    state: emptyState(),
+    room: {
+      calls: options.calls ?? availableParallelism(),
+      memory: options.memory,
+      megabytes: Math.floor(compilerMegabytes / CALL_SHARE),
+    },
     binary,
     arguments: options.arguments ?? [SERVE],
     environment: compilerEnvironment(environment, compilerMegabytes),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
     reserve: reservation(options.memory, compilerMegabytes),
+    measure: measuring(options),
+    sampleMs: options.sampleMs ?? SAMPLE_MS,
   };
 }
 
-/** Starts one engine server that runs the typed checks of every project in a run, one call at a time. */
+/**
+ * Starts one engine server that runs the typed checks of every project in a run, several calls at once, each
+ * on a compiler of its own: one call whenever it is free, each further one once the run's ledger leases room for it.
+ */
 export async function startTypedServer(
   environment: Environment,
   options: TypedServerOptions = {},

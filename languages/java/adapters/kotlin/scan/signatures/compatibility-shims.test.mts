@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { compatibilityShims as untypedCompatibilityShims } from './compatibility-shims.mts';
-
-const compatibilityShims: Check<Subjected> = untypedCompatibilityShims;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { compatibilityShims } from './compatibility-shims.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -21,6 +19,11 @@ describe('compatibilityShims', () => {
       [[1, '@Deprecated']],
     ],
     ['a class', '@Deprecated("gone")\nclass Old\n', [[1, '@Deprecated']]],
+    [
+      'an enum entry, which has no declaration keyword',
+      'enum class Color { @Deprecated("x") RED, GREEN }\n',
+      [[1, '@Deprecated']],
+    ],
     [
       'a type alias of a type of the file',
       'class Order\n\ntypealias Purchase = Order\n',

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { linkSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf } from '../../shared/values/readers.mts';
+import { processIdentity } from './lock-owner/process-identity.mts';
 
 export type FileLock =
   | { readonly acquired: true; readonly release: () => void }
@@ -10,6 +11,7 @@ export type FileLock =
 type LockOwner = {
   readonly pid?: number;
   readonly isAlive?: (pid: number) => boolean;
+  readonly identityOf?: (pid: number) => string | undefined;
 };
 
 const LOCK_ATTEMPTS = 5;
@@ -32,7 +34,7 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
-function pause(milliseconds: number): void {
+export function pause(milliseconds: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, milliseconds);
 }
 
@@ -41,34 +43,34 @@ function parsePid(text: string): number | undefined {
   return Number.isInteger(pid) && pid > 0 ? pid : undefined;
 }
 
-function readHolderPid(lockPath: string): number | undefined {
+type Holder = { readonly pid: number; readonly identity: string | undefined };
+
+function readHolder(lockPath: string): Holder | undefined {
   for (const attempt of attempts(READ_ATTEMPTS)) {
     if (attempt > 0) {
       pause(PARTIAL_READ_WAIT_MS);
     }
-    const pid = parsePid(readFileSync(lockPath, 'utf8'));
+    const [first = '', identity] = readFileSync(lockPath, 'utf8').split(/\r?\n/u);
+    const pid = parsePid(first);
     if (pid !== undefined) {
-      return pid;
+      return { pid, identity };
     }
   }
   return undefined;
 }
 
 function siblingFile(lockPath: string, suffix: string): string {
-  const directory = path.dirname(path.resolve(lockPath));
-  const full = path.resolve(directory, `${path.basename(lockPath)}.${suffix}`);
-  if (path.dirname(full) !== directory) {
-    throw new Error(`${suffix} does not name a file next to ${lockPath}`);
-  }
-  return full;
+  return `${path.resolve(lockPath)}.${suffix}`;
 }
 
-function createLockFile(lockPath: string, pid: number): boolean {
+function createLockFile(lockPath: string, { pid, identityOf }: Required<LockOwner>): boolean {
   const written = siblingFile(
     lockPath,
     `${String(pid)}-${randomBytes(SUFFIX_BYTES).toString('hex')}`,
   );
-  writeFileSync(written, `${String(pid)}\n`, { flag: 'wx' });
+  const identity = identityOf(pid);
+  const second = identity === undefined ? '' : `${identity}\n`;
+  writeFileSync(written, `${String(pid)}\n${second}`, { flag: 'wx' });
   try {
     linkSync(written, lockPath);
     return true;
@@ -82,13 +84,21 @@ function createLockFile(lockPath: string, pid: number): boolean {
   }
 }
 
-function readLiveHolder(
-  lockPath: string,
-  { pid, isAlive }: Required<LockOwner>,
-): number | undefined {
+/** A live process that reuses the id of an ended holder is not that holder. */
+export function isSameLiveProcess(
+  { pid, identity }: Holder,
+  { isAlive, identityOf }: Pick<Required<LockOwner>, 'isAlive' | 'identityOf'>,
+): boolean {
+  const current = identity === undefined || identity === '' ? undefined : identityOf(pid);
+  return isAlive(pid) && (current === undefined || current === identity);
+}
+
+function readLiveHolder(lockPath: string, owner: Required<LockOwner>): number | undefined {
   try {
-    const holder = readHolderPid(lockPath);
-    return holder !== undefined && holder !== pid && isAlive(holder) ? holder : undefined;
+    const holder = readHolder(lockPath);
+    const held =
+      holder !== undefined && holder.pid !== owner.pid && isSameLiveProcess(holder, owner);
+    return held ? holder.pid : undefined;
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {
       return undefined;
@@ -122,7 +132,7 @@ function heldLock(lockPath: string, pid: number): FileLock {
 
 function removeStaleLock(lockPath: string, owner: Required<LockOwner>): void {
   const guardPath = siblingFile(lockPath, 'steal');
-  if (!createLockFile(guardPath, owner.pid)) {
+  if (!createLockFile(guardPath, owner)) {
     if (readLiveHolder(guardPath, owner) === undefined) {
       rmSync(guardPath, { force: true });
     } else {
@@ -141,16 +151,17 @@ function removeStaleLock(lockPath: string, owner: Required<LockOwner>): void {
 
 export function acquireFileLock(
   lockPath: string,
-  { pid = process.pid, isAlive = isProcessAlive }: LockOwner = {},
+  { pid = process.pid, isAlive = isProcessAlive, identityOf = processIdentity }: LockOwner = {},
 ): FileLock {
+  const owner = { pid, isAlive, identityOf };
   for (const attempt of attempts(LOCK_ATTEMPTS)) {
     if (attempt > 0) {
-      removeStaleLock(lockPath, { pid, isAlive });
+      removeStaleLock(lockPath, owner);
     }
-    if (createLockFile(lockPath, pid)) {
+    if (createLockFile(lockPath, owner)) {
       return heldLock(lockPath, pid);
     }
-    const holder = readLiveHolder(lockPath, { pid, isAlive });
+    const holder = readLiveHolder(lockPath, owner);
     if (holder !== undefined) {
       return { acquired: false, holder };
     }

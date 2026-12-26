@@ -246,4 +246,75 @@ fun main(args: Array<String>) {
       'ResetTest.toggles@24',
     ]);
   });
+
+  it('reports the redirect, not the restore of a saved value', () => {
+    const text = `${HEAD}class RestoreTest {
+    @Test
+    fun restores() {
+        val saved = System.out
+        System.setOut(printer)
+        runner.run()
+        System.setOut(saved)
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(utc)
+        TimeZone.setDefault(zone)
+        val old = System.getProperty("a")
+        System.setProperty("b", "1")
+        System.setProperty("a", old)
+    }
+}
+`;
+
+    expect(leaks(text)).toHaveLength(4);
+  });
+
+  it('reports a saved value that is put back into another property', () => {
+    const text = `${HEAD}class RestoreTest {
+    @Test
+    fun restores() {
+        val saved = Locale.getDefault()
+        TimeZone.setDefault(other)
+        TimeZone.setDefault(saved)
+    }
+}
+`;
+
+    expect(leaks(text)).toEqual(['RestoreTest.restores@14', 'RestoreTest.restores@15']);
+  });
+
+  it('reads a listener receiver only from a call that names one', () => {
+    const text = `${HEAD}class BareTest {
+    @Test
+    fun bare() {
+        execute { System.setProperty("a", "b") }
+        use { Locale.setDefault(Locale.US) }
+    }
+}
+`;
+
+    expect(leaks(text)).toEqual(['BareTest.bare@13', 'BareTest.bare@14']);
+  });
+
+  it.each([
+    { declared: '', imported: 'io.library.Config', expected: [] },
+    { declared: 'package demo\n', imported: 'demo.other.Config', expected: ['RootTest.change@6'] },
+    { declared: 'package demo\n', imported: 'other.Config', expected: [] },
+    {
+      declared: 'package io.github.alice.tool\n',
+      imported: 'io.github.alice.other.Config',
+      expected: ['RootTest.change@6'],
+    },
+    { declared: 'package io.github.alice.tool\n', imported: 'io.github.bob.Config', expected: [] },
+  ])('owns the statics of its own root for $imported', ({ declared, imported, expected }) => {
+    const text = `${declared}import ${imported}
+class RootTest {
+    @org.junit.jupiter.api.Test
+    fun change() {
+        Config.level = 2
+    }
+}
+`;
+
+    expect(leaks(text)).toEqual(expected);
+  });
 });

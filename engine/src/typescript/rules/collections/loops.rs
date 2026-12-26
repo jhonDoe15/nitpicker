@@ -4,22 +4,49 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
 
-const LOOPS: [&str; 5] = ["ForOfStatement", "ForInStatement", "ForStatement", "WhileStatement", "DoWhileStatement"];
+const LOOPS: [&str; 5] = [
+    "ForOfStatement",
+    "ForInStatement",
+    "ForStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const ITERATION_METHODS: [&str; 14] = [
-    "map", "forEach", "flatMap", "filter", "reduce", "some", "every", "find", "findIndex", "reduceRight", "findLast", "findLastIndex", "sort",
+    "map",
+    "forEach",
+    "flatMap",
+    "filter",
+    "reduce",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "reduceRight",
+    "findLast",
+    "findLastIndex",
+    "sort",
     "toSorted",
 ];
 
 fn is_loop_body(parent: Node, child: Node) -> bool {
-    ["body", "test", "update"].iter().any(|key| parent.node(key) == Some(child))
+    ["body", "test", "update"]
+        .iter()
+        .any(|key| parent.node(key) == Some(child))
 }
 
-fn is_iteration_callback(types: &RefCell<Types>, function: Node) -> Option<bool> {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return Some(false) };
+/// `isIterationCallback`: whether an argument is what an iteration method runs for each item.
+pub fn is_iteration_callback(types: &RefCell<Types>, function: Node) -> Option<bool> {
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return Some(false);
+    };
     let arguments = call.nodes("arguments");
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
-    let (Some(callee), true) = (callee, arguments.contains(&function)) else { return Some(false) };
-    let (Some(object), Some(property)) = (callee.node("object"), callee.node("property")) else { return Some(false) };
+    let (Some(callee), true) = (callee, arguments.contains(&function)) else {
+        return Some(false);
+    };
+    let (Some(object), Some(property)) = (callee.node("object"), callee.node("property")) else {
+        return Some(false);
+    };
     let method = property.name();
     let maps_from = method.as_deref() == Some("from")
         && object.name().is_some_and(|name| name == "Array")

@@ -3,7 +3,8 @@
 use super::dollar_guards::has_dollar_guard;
 use super::replacement_values::is_safe_replacement;
 use crate::typescript::rules::Context;
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+use crate::typescript::rules::support::nodes::callee_name;
+
 use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::view::Node;
 
@@ -15,11 +16,14 @@ fn message(method: &str, value: &str) -> String {
     )
 }
 
-fn replacement_of<'v>(call: Node<'v>) -> Option<(Node<'v>, Node<'v>, String)> {
+fn replacement_of(call: Node<'_>) -> Option<(Node<'_>, Node<'_>, String)> {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    let method = callee_name_of(callee).filter(|method| method == "replace" || method == "replaceAll")?;
+    let method = callee_name(callee).filter(|method| method == "replace" || method == "replaceAll")?;
     let arguments = call.nodes("arguments");
-    let replacement = arguments.get(1).copied().filter(|replacement| arguments.len() == 2 && !replacement.is("SpreadElement"))?;
+    let replacement = arguments
+        .get(1)
+        .copied()
+        .filter(|replacement| arguments.len() == 2 && !replacement.is("SpreadElement"))?;
     Some((callee.node("object")?, replacement, method))
 }
 
@@ -39,11 +43,19 @@ fn expands(scope: &Scope, object: Node, replacement: Node) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let scope = Scope { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let scope = Scope {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((object, replacement, method)) = replacement_of(node) else { continue };
+        let Some((object, replacement, method)) = replacement_of(node) else {
+            continue;
+        };
         if expands(&scope, object, replacement) {
             let value = &scope.text[replacement.start() as usize..replacement.end() as usize];
             found.push((replacement.start(), replacement.end(), message(&method, value)));

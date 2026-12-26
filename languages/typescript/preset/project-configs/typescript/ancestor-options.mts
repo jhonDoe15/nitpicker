@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { configFileNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
-import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
+import { libNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
+import { ambientFilesOf } from './ambient/ambient-files.mts';
+import { coveringAncestorTsconfig, nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
 
 const JSX_NAMES: ReadonlyMap<number, string> = new Map([
   [1, 'preserve'],
@@ -12,16 +13,10 @@ const JSX_NAMES: ReadonlyMap<number, string> = new Map([
   [5, 'react-jsxdev'],
 ]);
 
-const LIB_FILE = /^lib\.(.+)\.d\.ts$/u;
-
-const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
-
-const AMBIENT_BLOCK = /^declare\s+(?:global\b|module\s+['"])/mu;
-
 function ancestorOptions(file: string): Record<string, unknown> {
   const { options } = parsedTsconfig(file);
   const jsx = options.jsx === undefined ? undefined : JSX_NAMES.get(options.jsx);
-  const lib = options.lib?.map((name) => path.basename(name).replace(LIB_FILE, '$1'));
+  const lib = libNames(file);
   return {
     ...(jsx === undefined ? {} : { jsx }),
     ...(options.jsxImportSource === undefined ? {} : { jsxImportSource: options.jsxImportSource }),
@@ -43,23 +38,28 @@ export function withAncestorSourceOptions(text: string, projectDirectory: string
   return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
 }
 
-function isAmbient(file: string): boolean {
-  return DECLARATION_FILE.test(file) || AMBIENT_BLOCK.test(readFileSync(file, 'utf8'));
+/** The parent tsconfig whose ambient files a project without a tsconfig of its own is checked with. */
+export function ambientAncestor(projectDirectory: string): string | undefined {
+  const covering = coveringAncestorTsconfig(projectDirectory);
+  return covering === undefined
+    ? nearestAncestorTsconfig(projectDirectory)
+    : path.resolve(projectDirectory, covering.extended);
 }
 
-export function ancestorAmbientFiles(projectDirectory: string, ancestor: string): string[] {
+/** The parent tsconfig's ambient files outside the project, in the order in which that tsconfig loads them. */
+export function ancestorAmbientFiles(
+  projectDirectory: string,
+  environment?: Environment,
+): string[] {
+  const ancestor = ambientAncestor(projectDirectory);
+  if (ancestor === undefined) {
+    return [];
+  }
   const directory = path.resolve(projectDirectory);
-  return configFileNames(path.resolve(directory, ancestor))
+  return ambientFilesOf(ancestor, environment)
     .map((file) => path.relative(directory, file))
     .filter((relative) => relative.startsWith(`..${path.sep}`))
-    .filter((relative) => isAmbient(path.join(directory, relative)))
-    .map((relative) => relative.split(path.sep).join('/'))
-    .toSorted();
-}
-
-export function nearestAncestorAmbientFiles(projectDirectory: string): string[] {
-  const ancestor = nearestAncestorTsconfig(projectDirectory);
-  return ancestor === undefined ? [] : ancestorAmbientFiles(projectDirectory, ancestor);
+    .map((relative) => relative.split(path.sep).join('/'));
 }
 
 export function withRootFiles(text: string, files: readonly string[]): string {

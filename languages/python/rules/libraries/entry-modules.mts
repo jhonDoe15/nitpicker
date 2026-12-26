@@ -1,4 +1,4 @@
-import { globMatcher } from '../../adapters/typed/runner/exception-views.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 
 export function entryFilesOf(sources: readonly string[], globs: readonly string[]): string[] {
   const matchers = globs.map((glob) => globMatcher(glob));

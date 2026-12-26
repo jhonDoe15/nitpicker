@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import type { ShownValues } from '../typed/reporting.mts';
 import {
-  type ShownValues,
   formattedValue,
-  stripAnsi,
   valuesInMessage,
-} from '../typed/reporting.mts';
+} from '../../../../../shared/rules/failing-tests/failing-tests.mts';
+import { stripAnsi } from '../../../../../shared/rules/console/ansi.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 
 export type ReportedAssertion = {
@@ -46,8 +46,13 @@ export function firstLine(message: unknown): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
+  return shortened(line);
+}
+
+function shortened(line: string): string {
+  const characters = Array.from(line);
+  return characters.length > MAX_ASSERTION_LINE_LENGTH
+    ? `${characters.slice(0, MAX_ASSERTION_LINE_LENGTH).join('')}…`
     : line;
 }
 
@@ -148,9 +153,7 @@ function blockMessage(block: string): string {
   if (line === undefined) {
     return '';
   }
-  return line.length > MAX_ASSERTION_LINE_LENGTH
-    ? `${line.slice(0, MAX_ASSERTION_LINE_LENGTH)}…`
-    : line;
+  return shortened(line);
 }
 
 export function unhandledErrors(output: unknown): UnhandledError[] {
@@ -160,7 +163,7 @@ export function unhandledErrors(output: unknown): UnhandledError[] {
     const end = headers[index + 1]?.index ?? text.length;
     const block = text.slice(header.index + header[0].length, end);
     return {
-      kind: (header[1] ?? '').toLowerCase(),
+      kind: String(header[1]).toLowerCase(),
       message: blockMessage(block),
       file: ORIGIN_PATTERN.exec(block)?.[1],
     };
@@ -222,10 +225,12 @@ function lineInFile(message: unknown, testFile: unknown, projectRoot: string): n
 
 function detailValues(detail: unknown): DetailValues | undefined {
   const values = fieldOf(detail, 'matcherResult') ?? detail;
-  if (values === null || typeof values !== 'object' || !('expected' in values)) {
-    return undefined;
-  }
-  if (!('actual' in values)) {
+  if (
+    values === null ||
+    typeof values !== 'object' ||
+    !('expected' in values) ||
+    !('actual' in values)
+  ) {
     return undefined;
   }
   return fieldOf(detail, 'formatted') === true

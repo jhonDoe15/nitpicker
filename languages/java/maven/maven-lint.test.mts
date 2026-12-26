@@ -9,7 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY, readPinnedTools } from '../catalog/java-build.mts';
 import { runFormat } from './format/maven-format.mts';
-import { FORMAT_ERRORS, FORMAT_FILES } from '../adapters/reporting/format-findings.mts';
+import { FORMAT_ERRORS } from '../adapters/reporting/format-findings.mts';
+import { FORMAT_FILES } from '../adapters/reporting/skips/refuted-formatter.mts';
 import { javaFiles, writeCheckstyleSetup } from './maven-lint.mts';
 import { toolDependencies } from './maven-tools.mts';
 
@@ -45,6 +46,11 @@ const GOOGLE_CHECKS_13 = [
   '    <module name="MethodName">',
   '      <property name="format"',
   '          value="^(?![a-z]$)[a-z][a-z0-9]*$"/>',
+  '    </module>',
+  '    <module name="IllegalTokenText">',
+  '      <property name="tokens" value="STRING_LITERAL, CHAR_LITERAL, TEXT_BLOCK_CONTENT"/>',
+  '      <property name="format"',
+  String.raw`          value="\\u00(09|0(a|A)|5(C|c))|\\(0(10|11)|134)"/>`,
   '    </module>',
   '    <module name="TodoComment">',
   '      <property name="id" value="TodoFormat"/>',
@@ -87,6 +93,23 @@ describe('nitpickerCheckstyleConfig', () => {
         ),
       ),
     ).toEqual([true, true]);
+  });
+
+  it('takes an illegal escape only when its backslash is not itself escaped', () => {
+    const [, format = ''] =
+      /<module name="IllegalTokenText">[\s\S]*?name="format"\s+value="([^"]*)"/u.exec(config) ?? [];
+    const illegal = new RegExp(format.replaceAll('&lt;', '<'), 'u');
+
+    expect(
+      [
+        String.raw`"\u0009"`,
+        String.raw`"\\u0009"`,
+        String.raw`"\\\u0009"`,
+        String.raw`"\011"`,
+        String.raw`"\\011"`,
+        String.raw`"\\\011"`,
+      ].map((literal) => illegal.test(literal)),
+    ).toEqual([true, false, true, true, false, true]);
   });
 
   it('names the module it cannot find', () => {
@@ -277,7 +300,7 @@ describe('runFormat', () => {
     formatterFlags?: readonly string[],
   ): string[] {
     const { reportDir, module } = formatProject(`cat "\${1#@}"`);
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle, formatterFlags });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle, formatterFlags });
     return readFileSync(path.join(reportDir, 'format.txt'), 'utf8').split('\n').filter(keep);
   }
 
@@ -285,7 +308,7 @@ describe('runFormat', () => {
     const { source, reportDir, module } = formatProject(
       'echo "$PWD/src/main/java/demo/A.java:2:1: error: bad" >&2\nexit 1',
     );
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle: 'google' });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle: 'google' });
 
     expect(readFileSync(path.join(reportDir, FORMAT_ERRORS), 'utf8')).toBe(
       `${source}:2:1: error: bad`,
@@ -294,7 +317,7 @@ describe('runFormat', () => {
 
   it('records how many Java files the format check read', () => {
     const { reportDir, module } = formatProject('exit 0');
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle: 'palantir' });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle: 'palantir' });
 
     expect(readFileSync(path.join(reportDir, FORMAT_FILES), 'utf8')).toBe('1');
   });

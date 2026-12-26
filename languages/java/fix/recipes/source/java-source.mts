@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import {
   depthsOf,
   maskedOf,
@@ -8,6 +8,7 @@ import {
   type Method,
   type TypeBlock,
 } from './java-text.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 type ImportLine = {
   readonly fqn: string;
@@ -34,7 +35,7 @@ const PACKAGE = /^\s*package\s+([\w.]+)\s*;[ \t]*\r?\n?/mu;
 
 function importsOf(code: string): ImportLine[] {
   return [...code.matchAll(IMPORT)].map((found) => {
-    const fqn = found[2] ?? '';
+    const fqn = textOf(found[2]);
     return {
       fqn,
       simple: fqn.slice(fqn.lastIndexOf('.') + 1),

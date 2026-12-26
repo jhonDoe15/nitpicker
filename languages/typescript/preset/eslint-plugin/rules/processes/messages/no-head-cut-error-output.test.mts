@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-head-cut-error-output.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'headCut' }] };
 }
 
-tester.run('no-head-cut-error-output', rule, {
+tester.run('no-head-cut-error-output', {
   valid: [
     `throw new Error(\`build failed: \${result.stderr.slice(-4000)}\`);`,
     `throw new Error(\`build failed: \${stderr.slice(0, 2000)} … \${stderr.slice(-2000)}\`);`,
@@ -34,5 +33,26 @@ tester.run('no-head-cut-error-output', rule, {
     invalid('logger.error(`compile failed`, { output: buildStderr.slice(0, 3000) });'),
     invalid('const head = result.stdout.slice(0, LIMIT); throw new ToolError(head);'),
     invalid(`throw new Error(\`failed: \${stderr.slice(0, 4000)}\`);`),
+  ],
+});
+
+tester.run('no-head-cut-error-output wrapped output', {
+  valid: [
+    'const head = stderr.slice(0, 500); throw new Error("x");',
+    'const { length } = stderr.slice(0, 500); throw new Error(String(length));',
+    'throw new Error(stderr[cut](0, 500));',
+    'throw new Error(stderr.slice(0, -500));',
+    'throw new Error(stderr.slice(0, ...rest));',
+    'show(stderr.slice(0, 500));',
+    'const parts = [stderr.slice(0, 500)];',
+    'report["error"](stderr.slice(0, 500));',
+  ],
+  invalid: [
+    invalid('throw new Error(String(stderr).slice(0, 500));'),
+    invalid('throw stderr.slice(0, 500);'),
+    invalid('throw new Error(stderr!.slice(0, 500));'),
+    invalid('throw new Error(result["stderr"] ? output.stderr.toString().slice(0, 500) : "");'),
+    invalid('throw new Error(stderr.slice(0, offsets[0]()));'),
+    invalid('factory()(stderr); reject(stderr.slice(0, 500));'),
   ],
 });

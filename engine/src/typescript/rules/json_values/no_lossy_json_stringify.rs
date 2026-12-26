@@ -9,17 +9,34 @@ use crate::typescript::types::tables::type_flags;
 use std::collections::HashSet;
 
 const RULE: &str = "no-lossy-json-stringify";
-const LOSSY_CLASSES: [&str; 7] = ["Map", "Set", "WeakMap", "WeakSet", "RegExp", "ReadonlyMap", "ReadonlySet"];
+const LOSSY_CLASSES: [&str; 7] = [
+    "Map",
+    "Set",
+    "WeakMap",
+    "WeakSet",
+    "RegExp",
+    "ReadonlyMap",
+    "ReadonlySet",
+];
 const MAX_DEPTH: usize = 3;
 const MAX_PROPERTIES: usize = 30;
 
 fn message(kind: &str) -> String {
-    format!("JSON.stringify gets a value whose type holds a {kind}: a bigint throws, and a Map, Set or RegExp becomes `{{}}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.")
+    format!(
+        "JSON.stringify gets a value whose type holds a {kind}: a bigint throws, and a Map, Set or RegExp becomes `{{}}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer."
+    )
 }
 
 fn is_json_stringify(callee: Node) -> bool {
-    let named = |field: &str, name: &str| callee.node(field).is_some_and(|node| node.name().as_deref() == Some(name));
-    callee.is("MemberExpression") && !callee.flag("computed") && named("object", "JSON") && named("property", "stringify")
+    let named = |field: &str, name: &str| {
+        callee
+            .node(field)
+            .is_some_and(|node| node.name().as_deref() == Some(name))
+    };
+    callee.is("MemberExpression")
+        && !callee.flag("computed")
+        && named("object", "JSON")
+        && named("property", "stringify")
 }
 
 fn has_replacer(arguments: &[Node]) -> bool {
@@ -40,7 +57,11 @@ impl Walk<'_> {
     fn element_types(&mut self, kind: &Type) -> Vec<Type> {
         let name = self.symbol_name(kind);
         let list = matches!(name.as_deref(), Some("Array" | "ReadonlyArray")) || self.types.is_tuple_type(kind);
-        if list && Types::is_reference(kind) { self.types.type_arguments(kind) } else { Vec::new() }
+        if list && Types::is_reference(kind) {
+            self.types.type_arguments(kind)
+        } else {
+            Vec::new()
+        }
     }
 
     fn member_types(&mut self, kind: &Type) -> Vec<Type> {
@@ -67,12 +88,18 @@ impl Walk<'_> {
         if kind.flags & type_flags::OBJECT == 0 {
             return None;
         }
-        self.symbol_name(kind).filter(|name| LOSSY_CLASSES.contains(&name.as_str()))
+        self.symbol_name(kind)
+            .filter(|name| LOSSY_CLASSES.contains(&name.as_str()))
     }
 
     fn children(&mut self, kind: &Type, depth: usize) -> Vec<(Type, usize)> {
         if kind.flags & type_flags::UNION_OR_INTERSECTION != 0 {
-            return self.types.parts(kind).iter().map(|part| (part.clone(), depth)).collect();
+            return self
+                .types
+                .parts(kind)
+                .iter()
+                .map(|part| (part.clone(), depth))
+                .collect();
         }
         if kind.flags & type_flags::OBJECT == 0 || self.types.property(kind, "toJSON").is_some() {
             return Vec::new();
@@ -101,22 +128,30 @@ impl Walk<'_> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
         let arguments = call.nodes("arguments");
-        let Some(value) = arguments.first().copied() else { continue };
-        if !call.node("callee").is_some_and(is_json_stringify) || has_replacer(&arguments) || value.is("SpreadElement") {
+        let Some(value) = arguments.first().copied() else {
+            continue;
+        };
+        if !call.node("callee").is_some_and(is_json_stringify) || has_replacer(&arguments) || value.is("SpreadElement")
+        {
             continue;
         }
         let mut types = types.borrow_mut();
         let kind = types.type_at(value.start(), value.end());
-        let lossy = match kind {
-            Some(kind) => Walk { types: &mut types, at: (value.start(), value.end()) }.lossy(kind),
-            None => {
-                types.refuse("no type for a stringified value");
-                None
+        let lossy = if let Some(kind) = kind {
+            Walk {
+                types: &mut types,
+                at: (value.start(), value.end()),
             }
+            .lossy(kind)
+        } else {
+            types.refuse("no type for a stringified value");
+            None
         };
         if types.refused.is_some() {
             return;

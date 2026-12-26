@@ -1,6 +1,10 @@
 {
   "reports": [
     ["select * from users limit 20", ["page:LIMIT 20"]],
+    ["select \"id\" from users limit 5", ["page:LIMIT 5"]],
+    ["select \"name\" from users limit 5", ["page:LIMIT 5"]],
+    ["select(id) from users limit 1", ["page:LIMIT 1"]],
+    ["(select id from users limit 5)", ["page:LIMIT 5"]],
     ["SELECT id FROM users OFFSET 40", ["page:OFFSET 40"]],
     ["select id from users fetch first 10 rows only", ["page:FETCH FIRST"]],
     ["select id from users where org = \u0000 limit \u0000", ["page:LIMIT ?"]],
@@ -15,9 +19,27 @@
     ["select jsonb_agg(distinct tag) from tags", ["aggregate:jsonb_agg(...)"]],
     ["select id from users where org = ? limit :size", ["page:LIMIT :SIZE"]],
     ["select * from t where id in (\u0000) limit 5", ["page:LIMIT 5"]],
-    ["select array_agg(x) from t where id in (\u0000)", ["aggregate:array_agg(...)"]]
+    ["select array_agg(x) from t where id in (\u0000)", ["aggregate:array_agg(...)"]],
+    ["select * from users where id = $1 limit 2", ["page:LIMIT 2"]],
+    ["select * from users where org_id = $1 limit 1", ["page:LIMIT 1"]],
+    ["select * from users where id = $1 or parent = $1 limit 1", ["page:LIMIT 1"]],
+    ["select * from users where id = $1 limit 1 offset 3", ["page:LIMIT 1"]],
+    ["select * from users where id > $1 limit 1", ["page:LIMIT 1"]],
+    ["select * from users where id = parent limit 1", ["page:LIMIT 1"]],
+    ["select * from users u, posts p where u.id = $1 limit 1", ["page:LIMIT 1"]],
+    [
+      "select * from users u join posts p on p.author = u.id where u.id = $1 limit 1",
+      ["page:LIMIT 1"]
+    ]
   ],
   "allows": [
+    "select * from users where id = $1 limit 1",
+    "select * from users where id = %s limit 1",
+    "select * from users where id = %(id)s limit 1",
+    "select * from users where id = :id and active = true limit 1",
+    "select * from shop.users as u where u.active and u.\"id\" = $1::uuid limit 1",
+    "select * from \u0000 where `id` = \u0000 fetch first 1 rows only",
+    "select id from users where (name \u0000) limit 5",
     "select * from users order by created_at desc, id limit 20",
     "select id from users order by id offset 40 fetch next 10 rows only",
     "select 1 from users where email = $1 limit 1",

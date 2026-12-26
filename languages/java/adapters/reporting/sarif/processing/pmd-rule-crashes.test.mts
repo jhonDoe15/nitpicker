@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-values.mts';
+import { type JavaFinding } from '../../../typed/java-values.mts';
 import {
   PMD_LOG,
   pmdLogRuleCrashes,
@@ -14,15 +14,15 @@ const ROOT = '/work/halo';
 const directories: string[] = [];
 
 function notes(log: string): JavaFinding[] {
-  return findingsOf(callUntyped(pmdRuleCrashNotes, log, ROOT));
+  return pmdRuleCrashNotes(log, ROOT);
 }
 
 function loggedNotes(reportRoot: string): JavaFinding[] {
-  return findingsOf(callUntyped(pmdLogRuleCrashes, reportRoot, ROOT));
+  return pmdLogRuleCrashes(reportRoot, ROOT);
 }
 
 function loggedFiles(reportRoot: string): unknown[] {
-  const files: unknown = callUntyped(pmdLoggedCrashFiles, reportRoot, ROOT);
+  const files: unknown = pmdLoggedCrashFiles(reportRoot, ROOT);
   return files instanceof Set ? [...files] : [];
 }
 
@@ -107,5 +107,16 @@ describe('pmdRuleCrashNotes', () => {
       ['A.java'],
     ]);
     expect(loggedFiles(reportRoot)).toEqual([path.resolve(ROOT, 'A.java')]);
+  });
+});
+
+describe('a crash in a file outside the project', () => {
+  it('keeps the whole path', () => {
+    const [found] = notes(warning('CloseResource', '/elsewhere/B.java'));
+
+    expect([found?.path, found?.message?.split(':')[1]]).toEqual([
+      '/elsewhere/B.java',
+      ' B.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.',
+    ]);
   });
 });

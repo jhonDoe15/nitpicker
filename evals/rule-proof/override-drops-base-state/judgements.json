@@ -1,0 +1,22 @@
+{
+  "08bcb70b91f6": {
+    "verdict": "true",
+    "reason": "The override answers from enrichedConfig, so AbstractConfig.used is never filled and the inherited unused() lists keys the connector did read."
+  },
+  "acdf58003db0": {
+    "verdict": "true",
+    "reason": "The override keeps the class loader in its own field without calling super, so the proxy that the inherited getObject() builds for early references uses the default loader instead of the one given."
+  },
+  "3bc984631466": {
+    "verdict": "true",
+    "reason": "The override keeps the class loader in its own field without calling super, so the inherited prepare() loads attribute and parameter types with the default loader instead of the one given."
+  },
+  "77d9e9ebda1c": {
+    "verdict": "true",
+    "reason": "close() only closes the wrapped action, so the interrupted flag stays false and the inherited run() still executes the action after it was closed."
+  },
+  "b7f395ab9083": {
+    "verdict": "true",
+    "reason": "With the super call removed only the bean factory gets the new value, and the inherited getApplicationStartup() and refresh keep using the default."
+  }
+}

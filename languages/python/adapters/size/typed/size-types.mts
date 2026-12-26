@@ -1,5 +1,3 @@
-import { classLimitFindings as untypedClassLimits } from '../../../../../shared/rules/size/class-limits.mts';
-import { folderDepthFindings as untypedFolderDepth } from '../../../../../shared/rules/size/folder-depth.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import type {
   ClassEntry,
@@ -27,27 +25,9 @@ export type DepthOptions = {
   readonly exceptions?: readonly unknown[];
   readonly tests?: readonly Pick<OtherModule, 'file' | 'kind'>[];
   readonly sourceRoots?: readonly string[];
-  readonly rootModules?: readonly PythonModule[];
+  readonly rootModules?: readonly PythonModule[] | undefined;
 };
 export type ClassLimitOptions = {
   readonly thresholds?: Readonly<Record<string, unknown>> | undefined;
   readonly exceptions?: readonly unknown[] | undefined;
 };
-
-type FolderDepthOptions = {
-  analyzerName: string;
-  limit: number;
-  exceptions: readonly unknown[] | undefined;
-  wording: { subject: string; below: string; advice: (limit: number) => string };
-  depthOf: (entry: DepthEntry) => number;
-};
-
-export const folderDepthFindings: (
-  entries: readonly DepthEntry[],
-  options: FolderDepthOptions,
-) => SizeFinding[] = untypedFolderDepth;
-
-export const classLimitFindings: (
-  classes: readonly (ClassEntry & { readonly inheritanceDepth: number | undefined })[],
-  options: { analyzerName: string } & ClassLimitOptions,
-) => SizeFinding[] = untypedClassLimits;

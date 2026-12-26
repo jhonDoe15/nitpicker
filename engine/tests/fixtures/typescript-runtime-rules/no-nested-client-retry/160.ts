@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); let index = 0; function current() { return MODELS[index]; } for (let i = 0; i < 3; i++) { try { answer = await client.responses.create({ model: current() }); break; } catch (error) { if (error.status !== 429) throw error; index += 1; } }

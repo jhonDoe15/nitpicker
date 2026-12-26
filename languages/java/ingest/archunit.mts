@@ -7,21 +7,24 @@ import {
 } from '../../../shared/ingest/report-records.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
-const problemOf: (testCase: XmlElement) => { problem: XmlElement } | undefined = testCaseProblem;
-
 type ArchunitOptions = {
   readonly tool?: string;
   readonly resolvePath?: (className: string, fileName: string | undefined) => string | undefined;
+  readonly publicUser?: PublicUser;
 };
+
+export type PublicUser = (className: string) => string | undefined;
 
 type Context = {
   readonly tool: string;
   readonly resolvePath: (className: string, fileName: string | undefined) => string | undefined;
   readonly unique: (identity: string) => string;
+  readonly publicUser: PublicUser;
 };
 
 type Report = Context & {
   readonly rule: string;
+  readonly stated: string;
   readonly testClass: string;
   readonly testPath: string | undefined;
 };
@@ -30,6 +33,7 @@ type Violation = {
   count: number;
   sample: string;
   fileName: string | undefined;
+  line: number | undefined;
 };
 
 type ArchunitFinding = {
@@ -40,10 +44,15 @@ type ArchunitFinding = {
   readonly message: string;
   readonly classification: 'enforceable';
   readonly symbol?: string;
+  readonly location?: { readonly line: number };
 };
 
 const VIOLATION = /^([A-Z][A-Za-z ]*?) <((?:[^<>]|<\w+>)+)>/;
-const SOURCE_REFERENCE = /\s+in \(([^():]+\.(?:java|kt|groovy)):\d+\)\s*$/;
+const SOURCE_REFERENCE = /\s+in \(([^():]+\.(?:java|kt|groovy)):(\d+)\)\s*$/;
+const RULE_TEXT = /Rule '([\s\S]+?)' was violated \(/;
+const TARGET =
+  /> (?:calls (?:method|constructor)|(?:gets|sets|accesses) (?:static )?field) <([\w$.]+)\.[\w$<>]+[(>]/;
+const ACCESS_RULE = /\b(?:packages?|layers?|slices?|modules?|internal)\b/iu;
 const MEMBER_KINDS = new Set(['Method', 'Field', 'Lambda']);
 
 export function ingestArchunit(
@@ -59,6 +68,7 @@ export function ingestArchunit(
     tool: options.tool ?? 'archunit',
     resolvePath: options.resolvePath ?? (() => undefined),
     unique: createIdentityCounter(),
+    publicUser: options.publicUser ?? (() => undefined),
   };
   return {
     findings: suites.flatMap((suite) =>
@@ -69,18 +79,28 @@ export function ingestArchunit(
   };
 }
 
+function statedRule(failureText: string): string {
+  return (RULE_TEXT.exec(failureText)?.[1] ?? '').replaceAll(/\s+/g, ' ');
+}
+
 function testCaseFindings(
   { suite, testCase }: { suite: XmlElement; testCase: XmlElement },
   context: Context,
 ): ArchunitFinding[] {
-  const failure = problemOf(testCase)?.problem;
-  if (failure === undefined) return [];
+  const failure = testCaseProblem(testCase)?.problem;
+  if (failure === undefined) {
+    return [];
+  }
   const rule = testCase.attrs['name'] || 'archunit';
   const testClass = testCase.attrs['classname'] ?? suite.attrs['name'] ?? '';
   const testPath = context.resolvePath(testClass, undefined);
-  const violations = parseViolations(failure.attrs['message'] ?? '');
-  const report: Report = { ...context, rule, testClass, testPath };
-  if (violations.size === 0) return missingViolationFindings(report);
+  const failureText = failure.attrs['message'] ?? '';
+  const violations = parseViolations(failureText);
+  const stated = statedRule(failureText);
+  const report: Report = { ...context, rule, stated, testClass, testPath };
+  if (violations.size === 0) {
+    return missingViolationFindings(report);
+  }
   return [...violations].flatMap(([className, violation]) =>
     violationFinding(className, violation, report),
   );
@@ -109,10 +129,11 @@ function missingViolationFindings({
 
 function violationFinding(
   className: string,
-  { count, sample, fileName }: Violation,
-  { tool, rule, testPath, resolvePath, unique }: Report,
+  { count, sample, fileName, line }: Violation,
+  { tool, rule, stated, testPath, resolvePath, unique, publicUser }: Report,
 ): ArchunitFinding[] {
-  const filePath = resolvePath(className, fileName) ?? testPath;
+  const ownPath = resolvePath(className, fileName);
+  const filePath = ownPath ?? testPath;
   return filePath === undefined
     ? []
     : [
@@ -121,11 +142,40 @@ function violationFinding(
           rule,
           path: filePath,
           identity: unique(className),
-          message: `ArchUnit rule ${rule} violated by ${className} (${String(count)} violation${count === 1 ? '' : 's'}): ${sample}`,
+          message: [
+            `ArchUnit rule ${rule} violated by ${className}`,
+            ` (${String(count)} violation${count === 1 ? '' : 's'}): ${sample}`,
+            statedText(stated),
+            alternative({ className, sample, stated }, publicUser),
+          ].join(''),
           classification: 'enforceable',
           symbol: className,
+          ...(ownPath === undefined || line === undefined ? {} : { location: { line } }),
         },
       ];
+}
+
+function statedText(stated: string): string {
+  return stated === '' ? '' : `. The rule: ${stated.replace(/\.$/u, '')}`;
+}
+
+type Offence = { readonly className: string; readonly sample: string; readonly stated: string };
+
+function isOutside(className: string, target: string): boolean {
+  const [, , ...reversed] = target.split('.').toReversed();
+  const above = reversed.toReversed().join('.');
+  return above !== '' && !className.startsWith(`${above}.`);
+}
+
+function alternative({ className, sample, stated }: Offence, publicUser: PublicUser): string {
+  const target = TARGET.exec(sample)?.[1];
+  if (target === undefined || !ACCESS_RULE.test(stated) || !isOutside(className, target)) {
+    return '';
+  }
+  const user = publicUser(target);
+  return user === undefined
+    ? ''
+    : `. ${user} already uses ${target.slice(target.lastIndexOf('.') + 1)}: look there for a public method to call instead`;
 }
 
 function parseViolations(message: string): Map<string, Violation> {
@@ -145,12 +195,18 @@ function parseViolations(message: string): Map<string, Violation> {
       count: 0,
       sample: line.replace(SOURCE_REFERENCE, ''),
       fileName: undefined,
+      line: lineIn(reference?.[2]),
     };
     entry.count += 1;
     entry.fileName ??= reference?.[1];
     violations.set(className, entry);
   }
   return violations;
+}
+
+function lineIn(text: string | undefined): number | undefined {
+  const line = Number(text ?? 0);
+  return line > 0 ? line : undefined;
 }
 
 function ownerClass(kind: string, subject: string): string | undefined {

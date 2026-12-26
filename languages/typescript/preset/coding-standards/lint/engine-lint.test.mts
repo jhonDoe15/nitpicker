@@ -2,8 +2,10 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { lintWithEngine } from './engine-lint.mts';
 import { parseOutcome } from './parse-failures.mts';
+import { lintReport } from '../../../../../shared/engine/report/test-support/written-report.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-lint-')));
 afterAll(() => {
@@ -12,7 +14,7 @@ afterAll(() => {
 
 const file = (name: string) => path.join(root, 'src', name);
 
-function stubEngine(name: string, rows: readonly unknown[], status = 0): string {
+function stubEngine(name: string, rows: readonly (readonly unknown[])[], status = 0): string {
   const stub = path.join(root, name);
   writeFileSync(
     stub,
@@ -22,7 +24,7 @@ function stubEngine(name: string, rows: readonly unknown[], status = 0): string 
       '  if [ "$1" = "--out" ]; then out="$2"; fi',
       '  shift',
       'done',
-      `echo '${JSON.stringify(rows)}' > "$out"`,
+      `echo '${JSON.stringify(lintReport(rows))}' > "$out"`,
       `exit ${String(status)}`,
     ].join('\n'),
   );
@@ -134,20 +136,42 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
         },
         { filePath: file('b.ts'), messages: [] },
       ],
-      unparsed: [file('c.ts')],
+      unparsed: [{ file: file('c.ts'), reason: '' }],
     });
   });
 
-  it('gives no answer when the engine fails or is missing', async () => {
+  it('lints nothing and notes a failure when the engine fails', async () => {
     const failing = stubEngine('failing.sh', [], 1);
 
-    expect(await lintWithEngine(request(failing, ['src/b.ts']))).toBeUndefined();
-    expect(await lintWithEngine(request(path.join(root, 'missing'), ['src/b.ts']))).toBeUndefined();
+    const { value, failures } = await withEngineNotices(() =>
+      lintWithEngine(request(failing, ['src/b.ts'])),
+    );
+
+    expect(value).toEqual({ results: [], unparsed: [] });
+    expect(
+      failures.map(({ rule, classification, message }) => [rule, classification, message]),
+    ).toEqual([
+      [
+        'engine-unavailable',
+        'tool-error',
+        'The coding-standards rules did not run: the engine failed: typescript-lint ended with status 1. ' +
+          'nitpicker does not start ESLint or oxlint in their place; install or fix the engine to check them.',
+      ],
+    ]);
   });
 
-  it('leaves the files to ESLint when a rule does not run on the engine', async () => {
+  it('lints nothing and notes it when the engine is missing', async () => {
+    const missing = request(path.join(root, 'missing'), ['src/b.ts']);
+
+    const { value, runNotes, failures } = await withEngineNotices(() => lintWithEngine(missing));
+
+    expect([value, runNotes.length, failures]).toEqual([{ results: [], unparsed: [] }, 1, []]);
+  });
+
+  it('fails when a rule does not run on the engine', async () => {
     const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
-    expect(await lintWithEngine(request(working, ['src/b.ts'], configs))).toBeUndefined();
+
+    await expect(lintWithEngine(request(working, ['src/b.ts'], configs))).rejects.toThrow('eqeqeq');
   });
 
   it('reports nothing when no file has an enabled rule', async () => {
@@ -159,8 +183,6 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
 });
 
 describe('parseOutcome', () => {
-  const parsedFiles: unknown[] = [];
-
   function configured(config: unknown) {
     return { calculateConfigForFile: (): Promise<unknown> => Promise.resolve(config) };
   }
@@ -194,6 +216,7 @@ describe('parseOutcome', () => {
 
   it('accepts a file the parser reads', async () => {
     const target = written('ok.ts', 'export {};');
+    const parsedFiles: unknown[] = [];
     const language = languageWith((parsedFile) => {
       parsedFiles.push(parsedFile);
       return { ok: true };
@@ -216,6 +239,7 @@ describe('parseOutcome', () => {
 
   it('strips a byte order mark and reports the parser errors as fatal messages', async () => {
     const target = written('broken.ts', '\ufeffexport const = ;');
+    const parsedFiles: unknown[] = [];
     const language = languageWith((parsedFile) => {
       parsedFiles.push(parsedFile);
       return { ok: false, errors: [{ message: 'Unexpected token', line: 1, column: 14 }, {}] };
@@ -245,12 +269,14 @@ describe('parseOutcome', () => {
         ],
       },
     });
-    expect(parsedFiles.at(-1)).toEqual({
-      path: target,
-      physicalPath: target,
-      body: 'export const = ;',
-      rawBody: '\ufeffexport const = ;',
-      bom: true,
-    });
+    expect(parsedFiles).toEqual([
+      {
+        path: target,
+        physicalPath: target,
+        body: 'export const = ;',
+        rawBody: '\ufeffexport const = ;',
+        bom: true,
+      },
+    ]);
   });
 });

@@ -1,9 +1,10 @@
-//! `path-operands.mts`: whether a compared value is a file system path or a URI authority, how sure the name makes
-//! that, and whether it was case folded.
+//! Whether a compared value is a file system path or a URI authority, how sure the name makes that, and whether it
+//! was case folded.
 use super::{PATH_CALLS, PATH_OBJECTS};
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, unwrap};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::urls::values::{CONSTANT_NAME, quasi_raw};
+use crate::typescript::rules::urls::values::quasi_raw;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -37,7 +38,8 @@ struct Names {
 
 static NAMES: LazyLock<Names> = LazyLock::new(|| Names {
     folding: Regex::new(r"(?i)normali[sz]|canonical|fold|lower|equal|same").expect("pattern"),
-    strong_path: Regex::new(r"(?:Dir|Directory|Root|Cwd|Folder|FilePath|Filepath|Filename)$|^(?:cwd|dir|dirname)$").expect("pattern"),
+    strong_path: Regex::new(r"(?:Dir|Directory|Root|Cwd|Folder|FilePath|Filepath|Filename)$|^(?:cwd|dir|dirname)$")
+        .expect("pattern"),
     weak_path: Regex::new(r"(?i)path$").expect("pattern"),
     authority: Regex::new(r"(?i)(?:authority|host|hostname)$").expect("pattern"),
     strong_authority: Regex::new(r"(?i)authority$").expect("pattern"),
@@ -45,22 +47,25 @@ static NAMES: LazyLock<Names> = LazyLock::new(|| Names {
 });
 
 fn operand<'s>(kind: Kind, strong: bool, name: &str) -> Operand<'s> {
-    Operand { kind, strong, folded: false, foreign: false, name: name.to_string(), owner: None }
-}
-
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name()).map(|name| name.into_owned()).unwrap_or_default()
+    Operand {
+        kind,
+        strong,
+        folded: false,
+        foreign: false,
+        name: name.to_string(),
+        owner: None,
+    }
 }
 
 fn path_call(callee: Node) -> bool {
     if callee.is("Identifier") {
-        return PATH_CALLS.contains(&name(Some(callee)).as_str());
+        return PATH_CALLS.contains(&name_or_empty(Some(callee)).as_str());
     }
     if !callee.is("MemberExpression") || callee.flag("computed") {
         return false;
     }
-    let method = name(callee.node("property"));
-    let owner = name(callee.node("object"));
+    let method = name_or_empty(callee.node("property"));
+    let owner = name_or_empty(callee.node("object"));
     (PATH_METHODS.contains(&method.as_str()) && PATH_OBJECTS.contains(&owner.as_str()))
         || PATH_CALLS.contains(&method.as_str())
         || (method == "cwd" && owner == "process")
@@ -68,11 +73,12 @@ fn path_call(callee: Node) -> bool {
 
 fn folding_call(callee: Node) -> bool {
     if callee.is("MemberExpression") && !callee.flag("computed") {
-        let method = name(callee.node("property"));
+        let method = name_or_empty(callee.node("property"));
         return FOLDING_METHODS.contains(&method.as_str())
-            || (NAMES.folding.is_match(&method) && !PATH_OBJECTS.contains(&name(callee.node("object")).as_str()));
+            || (NAMES.folding.is_match(&method)
+                && !PATH_OBJECTS.contains(&name_or_empty(callee.node("object")).as_str()));
     }
-    callee.is("Identifier") && NAMES.folding.is_match(&name(Some(callee)))
+    callee.is("Identifier") && NAMES.folding.is_match(&name_or_empty(Some(callee)))
 }
 
 fn by_name<'s>(name: &str) -> Option<Operand<'s>> {
@@ -90,21 +96,35 @@ fn by_name<'s>(name: &str) -> Option<Operand<'s>> {
 }
 
 fn is_foreign_owner(owner: Node) -> bool {
-    !owner.is("ThisExpression") && !owner.is("MetaProperty") && !(owner.is("Identifier") && NATIVE_OWNERS.contains(&name(Some(owner)).as_str()))
+    !owner.is("ThisExpression")
+        && !owner.is("MetaProperty")
+        && !(owner.is("Identifier") && NATIVE_OWNERS.contains(&name_or_empty(Some(owner)).as_str()))
 }
 
-fn by_property<'s>(node: Node<'s>) -> Option<Operand<'s>> {
-    let property = if node.flag("computed") { String::new() } else { name(node.node("property")) };
+fn by_property(node: Node<'_>) -> Option<Operand<'_>> {
+    let property = if node.flag("computed") {
+        String::new()
+    } else {
+        name_or_empty(node.node("property"))
+    };
     if node.node("object").is_some_and(|object| object.is("MetaProperty")) {
         return (property == "dirname" || property == "filename").then(|| operand(Kind::Path, true, &property));
     }
-    if property == "fsPath" { Some(operand(Kind::Path, true, &property)) } else { by_name(&property) }
+    if property == "fsPath" {
+        Some(operand(Kind::Path, true, &property))
+    } else {
+        by_name(&property)
+    }
 }
 
-fn by_member<'s>(node: Node<'s>) -> Option<Operand<'s>> {
+fn by_member(node: Node<'_>) -> Option<Operand<'_>> {
     let found = by_property(node)?;
     let object = node.node("object")?;
-    Some(Operand { foreign: is_foreign_owner(object), owner: Some(object), ..found })
+    Some(Operand {
+        foreign: is_foreign_owner(object),
+        owner: Some(object),
+        ..found
+    })
 }
 
 enum Step<'s> {
@@ -120,20 +140,27 @@ fn template_step(value: Node) -> Step {
     }
 }
 
-fn call_step<'s>(value: Node<'s>) -> Step<'s> {
-    let Some(callee) = value.node("callee") else { return Step::Found(None) };
+fn call_step(value: Node<'_>) -> Step<'_> {
+    let Some(callee) = value.node("callee") else {
+        return Step::Found(None);
+    };
     if folding_call(callee) {
-        return Step::Found(Some(Operand { folded: true, ..operand(Kind::Path, false, "") }));
+        return Step::Found(Some(Operand {
+            folded: true,
+            ..operand(Kind::Path, false, "")
+        }));
     }
     Step::Found(path_call(callee).then(|| operand(Kind::Path, true, "")))
 }
 
-fn operand_step<'s>(value: Node<'s>) -> Step<'s> {
+fn operand_step(value: Node<'_>) -> Step<'_> {
     match value.kind() {
         "ChainExpression" => value.node("expression").map_or(Step::Found(None), Step::Next),
-        "Identifier" => Step::Found(by_name(&name(Some(value)))),
+        "Identifier" => Step::Found(by_name(&name_or_empty(Some(value)))),
         "MemberExpression" => Step::Found(by_member(value)),
-        "BinaryExpression" if value.text("operator").as_deref() == Some("+") => value.node("left").map_or(Step::Found(None), Step::Next),
+        "BinaryExpression" if value.text("operator").as_deref() == Some("+") => {
+            value.node("left").map_or(Step::Found(None), Step::Next)
+        }
         "TemplateLiteral" => template_step(value),
         "CallExpression" => call_step(value),
         _ => Step::Found(None),

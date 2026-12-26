@@ -1,19 +1,12 @@
-import type { PackageAnalyzer } from '../diff/typed/analyzer-types.mts';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
-import { withDefaultAnalyzerParallelism as untypedWithDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import {
-  applyLayout,
-  configuredAnalyzers as untypedConfiguredAnalyzers,
-} from '../diff/configured-analyzers.mts';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../head-policy.mts';
+import { applyLayout, configuredAnalyzers } from '../diff/configured-analyzers.mts';
+import { resolveHeadPolicy, withHeadPolicyFileAsync } from '../head-policy.mts';
 import { writeProjectFiles } from '../test-support/temporary-projects.mts';
 
 type Names = {
@@ -37,17 +30,6 @@ type CounterNames = {
 };
 
 type Numbers = readonly [string, string, string, string, string];
-
-type NamedAnalyzer = PackageAnalyzer;
-
-const withDefaultAnalyzerParallelism: <Result>(run: () => Result) => Result =
-  untypedWithDefaultAnalyzerParallelism;
-const configuredAnalyzers: (environment: Record<string, string>) => NamedAnalyzer[] =
-  untypedConfiguredAnalyzers;
-const withHeadPolicyFile: <Result>(
-  policy: unknown,
-  run: (headPolicyFile: string) => Result,
-) => Result = untypedWithHeadPolicyFile;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 const temporaryRoots: string[] = [];
@@ -120,6 +102,14 @@ function tableTest(prefix: string): string {
       `  { input: '${prefix}${String(index)}', expected: ${String(index * 3)}, ok: true },`,
   ).join('\n');
   return `const CASES = [\n${rows}\n];\n\nexport const ${prefix}Cases = CASES;\n`;
+}
+
+function caseTable(prefix: string, names: readonly string[]): string {
+  const rows = names.map(
+    (name) =>
+      `  { name: '${name}', code: \`\${${prefix}} ${name}()\`, errors: ${prefix}Errors('${name}') },`,
+  );
+  return `import { ${prefix}, ${prefix}Errors, run } from './${prefix}.js';\n\nrun([\n${rows.join('\n')}\n]);\n`;
 }
 
 function importList(names: readonly string[]): string {
@@ -258,17 +248,19 @@ const FILES = {
   ]),
   'test/tables/first.test.ts': tableTest('alpha'),
   'test/tables/second.test.ts': tableTest('beta'),
+  'test/cases/first.test.ts': caseTable('drizzle', SHAPE_NAMES),
+  'test/cases/second.test.ts': caseTable('kysely', OTHER_NAMES),
   'test/helpers/first.test.ts': `import { it } from 'vitest';\n\n${grading(ORIGINAL, ['90', '50', '60', '3'])}\nit('works', () => {});\n`,
   'test/helpers/second.test.ts': `import { it } from 'vitest';\n\n${grading(RENAMED, ['80', '40', '70', '9'])}\nit('works', () => {});\n`,
 };
 
-function enforceable(run: ReturnType<typeof analyze>): Finding[] {
+function enforceable(run: Awaited<ReturnType<typeof analyze>>): Finding[] {
   return (run.reports.get('duplicates')?.findings ?? []).filter(
     (finding) => finding.classification === 'enforceable',
   );
 }
 
-function analyze(
+async function analyze(
   files: Readonly<Record<string, string>>,
   config: Readonly<Record<string, unknown>> = {},
 ) {
@@ -280,22 +272,24 @@ function analyze(
   const analyzers = applyLayout(configuredAnalyzers({}), policy, {}).filter(
     ({ name }) => name === 'duplicates',
   );
-  return withDefaultAnalyzerParallelism(() =>
-    withHeadPolicyFile(policy, (headPolicyFile) =>
-      runAnalyzers({
-        analyzers,
-        projectRoot,
-        policyRoot: projectRoot,
-        toolRoot: packageRoot,
-        liveProjectRoot: packageRoot,
-        snapshot: 'head',
-        baselineRoot: undefined,
-        baselineMovesFile: undefined,
-        mutationScope: undefined,
-        logRoot: undefined,
-        runTasks: undefined,
-        headPolicyFile,
-      }),
+  return await withDefaultAnalyzerParallelism(() =>
+    withHeadPolicyFileAsync(
+      policy,
+      async (headPolicyFile) =>
+        await runAnalyzers({
+          analyzers,
+          projectRoot,
+          policyRoot: projectRoot,
+          toolRoot: packageRoot,
+          liveProjectRoot: packageRoot,
+          snapshot: 'head',
+          baselineRoot: undefined,
+          baselineMovesFile: undefined,
+          mutationScope: undefined,
+          logRoot: undefined,
+          runTasks: undefined,
+          headPolicyFile,
+        }),
     ),
   );
 }
@@ -308,9 +302,9 @@ afterAll(() => {
 
 let cachedFindings: { findings: Finding[]; toolErrors: unknown[] } | undefined;
 
-function foundClones() {
+async function foundClones() {
   if (cachedFindings === undefined) {
-    const run = analyze(FILES);
+    const run = await analyze(FILES);
 
     cachedFindings = { findings: enforceable(run), toolErrors: run.toolErrors };
   }
@@ -358,12 +352,18 @@ function expectedClone({
 }
 
 describe('clones whose names and literals were renamed', () => {
-  it('runs without a tool error', () => {
-    expect(foundClones().toolErrors).toEqual([]);
+  beforeAll(async () => {
+    await foundClones();
   });
 
-  it('reports the copy-pasted function with every local renamed', () => {
-    const clone = foundClones().findings.find(({ path: file }) => file === 'src/renamed/first.ts');
+  it('runs without a tool error', async () => {
+    expect((await foundClones()).toolErrors).toEqual([]);
+  });
+
+  it('reports the copy-pasted function with every local renamed', async () => {
+    const clone = (await foundClones()).findings.find(
+      ({ path: file }) => file === 'src/renamed/first.ts',
+    );
 
     expect(clone).toEqual(
       expectedClone({
@@ -377,8 +377,10 @@ describe('clones whose names and literals were renamed', () => {
     );
   });
 
-  it('reports a component that repeats its logic although the markup differs', () => {
-    const clone = foundClones().findings.find(({ path: file }) => file === 'src/logic/first.tsx');
+  it('reports a component that repeats its logic although the markup differs', async () => {
+    const clone = (await foundClones()).findings.find(
+      ({ path: file }) => file === 'src/logic/first.tsx',
+    );
 
     expect(clone).toEqual(
       expectedClone({
@@ -392,8 +394,8 @@ describe('clones whose names and literals were renamed', () => {
     );
   });
 
-  it('points a clone between two test files at a helper or a table', () => {
-    const clone = foundClones().findings.find(
+  it('points a clone between two test files at a helper or a table', async () => {
+    const clone = (await foundClones()).findings.find(
       ({ path: file }) => file === 'test/helpers/first.test.ts',
     );
 
@@ -410,8 +412,8 @@ describe('clones whose names and literals were renamed', () => {
     );
   });
 
-  it('stays quiet for short functions, imports, generated files, tables, mappers and markup', () => {
-    expect(foundClones().findings.map(({ path: file }) => file)).toEqual([
+  it('stays quiet for short functions, imports, generated files, tables, mappers and markup', async () => {
+    expect((await foundClones()).findings.map(({ path: file }) => file)).toEqual([
       'src/logic/first.tsx',
       'src/renamed/first.ts',
       'test/helpers/first.test.ts',
@@ -420,8 +422,8 @@ describe('clones whose names and literals were renamed', () => {
 });
 
 describe('the exclude route for a clone', () => {
-  it('lifts a clone when its files are excluded', () => {
-    const run = analyze(FILES, { exclude: ['src/renamed/**', 'src/logic/**', 'test/**'] });
+  it('lifts a clone when its files are excluded', async () => {
+    const run = await analyze(FILES, { exclude: ['src/renamed/**', 'src/logic/**', 'test/**'] });
 
     expect(run.toolErrors).toEqual([]);
     expect(enforceable(run)).toEqual([]);
@@ -433,7 +435,7 @@ describe('a project whose checkout sits under a folder the scan skips', () => {
     vi.unstubAllEnvs();
   });
 
-  it('still reports the plain copy and the renamed one', () => {
+  it('still reports the plain copy and the renamed one', async () => {
     const skipped = path.join(mkdtempSync(path.join(tmpdir(), 'nitpicker-outer-')), 'build');
     temporaryRoots.push(path.dirname(skipped));
     mkdirSync(skipped);
@@ -443,7 +445,7 @@ describe('a project whose checkout sits under a folder the scan skips', () => {
       (_, index) => `  total += values[${String(index)}] * ${String(index + 3)};`,
     );
     const copied = `export function sum(values: number[]): number {\n  let total = 0;\n${lines.join('\n')}\n  return total;\n}\n`;
-    const run = analyze({
+    const run = await analyze({
       'src/renamed/first.ts': pricing(ORIGINAL, ['0', '0', '100', '1000', '10']),
       'src/renamed/second.ts': pricing(RENAMED, ['1', '2', '10', '5000', '50']),
       'src/copied/first.ts': copied,

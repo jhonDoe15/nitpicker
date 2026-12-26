@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { unlessRefuted } from './java-format.mts';
+import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
+import { javaFormat, unlessRefuted } from './java-format.mts';
 
 const FORMATTED = 'class A {}\n';
 
@@ -21,6 +22,14 @@ const SOURCES = new Map([
   ['C.java', 'class C {}\r\n'],
   ['D.java', 'class D {}\n'],
 ]);
+
+describe('javaFormat', () => {
+  it('refuses a style that is no Java formatter', () => {
+    const request = { classpath: [], java: 'java', executeFixCommand: () => '' };
+
+    expect(() => javaFormat({ ...request, style: 'tabs' })).toThrow('tabs is not a Java formatter');
+  });
+});
 
 describe('unlessRefuted', () => {
   it('formats when the formatter changes half of the files or fewer', () => {
@@ -77,5 +86,16 @@ describe('unlessRefuted', () => {
       ]),
     );
     expect(notes()).toHaveLength(1);
+  });
+});
+
+describe('readWorkspaceFile', () => {
+  it('refuses what a formatter wrote in another encoding', () => {
+    expect(() =>
+      withWorkspace((directory) => {
+        writeWorkspaceFile(directory, 'A.java', new Uint8Array([0xff, 0xfe]));
+        return readWorkspaceFile(directory, 'A.java');
+      }),
+    ).toThrow('The formatter wrote A.java in an encoding other than UTF-8');
   });
 });

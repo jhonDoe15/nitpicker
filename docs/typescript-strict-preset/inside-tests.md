@@ -56,7 +56,8 @@ alone.
 
 The `duplicates` check also runs jscpd over a copy of the sources where every name, string, number and
 comment is the same token, with at least 100 tokens and 5 lines, so a copy-pasted function whose
-locals and literals were renamed fails too (`duplicate-clone`, identity starting `renamed:`).
+locals and literals were renamed fails too (`duplicate-clone`, identity starting `renamed:`), except when it is a
+table of rows with the same columns and other contents.
 Imports and re-exports, `interface`, `type` and `enum` declarations, literal-only objects and
 arrays, field declarations and JSX markup (tags, attributes, text and plain `{name}` holders) are
 left out of that copy, and so are generated files, so test tables, import lists and components that
@@ -92,7 +93,11 @@ counts code of another workspace package.
 - `nitpicker/hermetic-git-in-tests`: every git process a test-area file starts passes an `env`
   object, written in that file, that sets `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`. Same-file
   `const` objects and spreads count. An imported env object does not, because the rule cannot see
-  it. Keep the git helper in one fixture file so the env is written once.
+  it. Keep the git helper in one fixture file so the env is written once. The autofix also
+  unsets the inherited `GIT_` variables after a `...process.env` spread, when it adds `env`, and for
+  `execa`, which merges `process.env` in by itself, so a git hook's `GIT_DIR` does not redirect the
+  test's git commands. It offers no fix when a `GIT_` key or another spread stands before
+  `...process.env`, and it does not see an inherited environment under another name.
 - `nitpicker/no-node-process-per-test`: no Node process per test. That covers `process.execPath`,
   `node`, `npx`/`npm`/`pnpm`/`yarn`/`bunx`/`tsx`/`ts-node`, a `node_modules/.bin` path, and `fork`.
   Import the function instead. Start the application as a process only through the `AppProcess`
@@ -106,7 +111,18 @@ counts code of another workspace package.
 - `nitpicker/no-fixed-sleep-synchronization` (existing, extended): besides `await sleep()` and
   `await new Promise((resolve) => setTimeout(resolve, n))`, it also flags
   `setTimeout(() => resolve(), n)`, `await setTimeout(n)` from `node:timers/promises` and
-  `scheduler.wait(n)`. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
+  `scheduler.wait(n)`, and a call named `sleep`, `delay` or `pause` (also as the start of the name,
+  `sleepMs` or `delaySeconds`) with one positive number, alone, or (not `pause`) on an imported object or on `Bun`. A timer the test
+  joins in `Promise.all`, keeps and awaits, or returns is a sleep too, and so is a `setTimeout` whose
+  callback asserts while the test waits for `done`, or is `done` itself (a timer that calls `done`
+  with an error is a limit). A helper of the file that returns the timer is
+  reported once, at its timer, when a test waits for it. A sleep in a function handed to other code
+  (an argument, an object property, an array element, a returned function, a local function passed by
+  name, a class member or a generator) plays slow work and is silent, unless an assertion follows it
+  in that function and the function is no `vi.fn` or mock; callbacks of the runner and of `act`
+  still count as the test. The forms without `await new Promise` or `await sleep()` are silent in a
+  file that uses fake timers that replace `setTimeout`. An awaited sleep in a polling loop (`while`,
+  `do`, or a `for` that tests more than its counter or leaves early) is silent too. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
   pointed at Testing Library's `waitFor` or `jest.advanceTimersByTimeAsync`, a `node:test` project
   at an awaited event or `mock.timers.tick`, a Mocha project at a fake clock). It also flags waits
   on wall-clock time. A timeout-based negative assertion, `expect(waitFor(...)).rejects`,
@@ -140,6 +156,8 @@ counts code of another workspace package.
   (`beforeAll`, `beforeEach`, `afterAll`, `afterEach`, and `before`/`after`), `vi.setConfig`,
   `jest.setTimeout`, and Mocha's `this.timeout(n)` and chained `.timeout(n)`. A timeout that is not a constant written in the file is also reported. There is
   no e2e exemption; a genuinely long suite needs an exception in the config file.
+  A hook name that the file declares or imports from a module that is not a test runner counts
+  only when it is given a function.
 - `nitpicker/no-test-retry`: no retry in test code, so a flaky test cannot pass on a later attempt.
   It reports a `retry`/`retries` option on `it`/`test`/`describe`/`suite` (any argument position,
   so Vitest, Cypress and Playwright), `vi.setConfig({ retry })`, `jest.retryTimes(n)`, Mocha
@@ -159,7 +177,7 @@ counts code of another workspace package.
   test runner's `requireActual`/`importActual` with a fixed module path (a path built with `${...}`
   is not followed; names destructured from the loaded module count as its names). When the
   constant changes, such a test keeps checking the old value, or a boundary test stops testing the
-  boundary: use the name (`MAX_LENGTH + 1`). Not reported: the numbers -1 to 2,
+  boundary: use the name (`MAX_LENGTH + 1`). Not reported: integers from -10 to 10,
   strings shorter than 3 characters, a literal whose statement names the constant
   (`expect(MAX_ITEMS).toBe(50)` pins a value that is a contract, which is the allowed form), test
   names, property keys, types, module paths, and constants of the files the layout counts as tests,
@@ -252,6 +270,20 @@ counts code of another workspace package.
   `toContainEqual(...)`, also through `.resolves`/`.rejects` and `expect.soft`. A fragment passes
   even when the rest of the output is wrong. Assert the whole output with `toEqual` or `toBe`. A
   negated assertion (`.not.toContain`) is allowed, and so is `toContain` with a non-text argument.
+  Membership in a list is allowed too: `toContain` with text on an array literal, on a call that builds
+  an array (`map`, `filter`, `flatMap`, `sort`, `toSorted`, `reverse`, `toReversed`, `Array.from`,
+  `Array.of`, `Object.keys`, `values`, `entries`) or on a name declared with an array type, and the same
+  in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
+  reported: the lines of a text are still the text. A name, member or call also counts as a
+  list when a type, a value or a function of this file or of another project file shows it: an alias or
+  interface with an array type, a variable that starts as an array, or a function that declares or returns one.
+  The list may be a member of an object or an item of another list, at any depth (`report.rows[0].ids`,
+  `const { ids } = reportOf(x)`), through interfaces with what they extend, joined types, `Record`, `Partial`,
+  `Pick`, `Omit` and the like. Named, default and namespace imports, re-exports and `export *` are followed;
+  `export * as name` is not.
+  Still reported, so declare the type: a member that a function makes from the pieces of a `split`, a `let` that
+  starts without a value and a type, in a JavaScript file also a variable that is set again, a property of an object
+  literal with a spread or a computed key, and a value whose type comes from an installed package.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric
@@ -292,7 +324,7 @@ counts code of another workspace package.
   value under test (`assert(true)`, `assert.strictEqual(1, 1)`) can never fail and is reported too.
   The negated failure checks Chai offers (`.not.throw()`, `.not.be.rejected`) are allowed. The
   `should` style is not checked. `nitpicker/no-partial-output-assertion` also rejects `toMatch` with a string or a
-  pattern that is not anchored `^...$` (`assert.match` and Chai's `match` with an unanchored
+  pattern that is not anchored `^...$` on every top-level alternative, or that has the `m` flag (`assert.match` and Chai's `match` with an unanchored
   pattern too); an anchored pattern pins the whole value.
 - `nitpicker/no-weak-assertion` (not strict) rejects the other spellings of a weak check, in test
   files of the TypeScript and JavaScript presets alike:
@@ -318,7 +350,11 @@ counts code of another workspace package.
     `not.toBeUndefined` stay with `vitest/no-restricted-matchers`, and `assert.ok(x)` on a value
     that is not a `.length` or `.size` is not reported.
 - `nitpicker/no-shared-test-state`: no `let` with a value at module level or directly in a `describe`
-  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`.
+  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`. A `const` array, object, `Map` or `Set` declared there is reported too when one test changes it
+  (a mutating method, a property or element write, `delete`, also through a function of the file)
+  and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it, or the tests empty it themselves, first or
+  in a `finally`. A memo cache that a helper fills (it looks the key up and returns what it finds) is
+  not reported.
 - `nitpicker/no-copy-pasted-tests`: three `it`/`test` calls in one block whose callbacks are the same
   once literals are ignored are reported from the third on. Write one `it.each` table (on
   `node:test` and Mocha, one `for...of` over the cases with an `it` per case).
@@ -366,6 +402,19 @@ counts code of another workspace package.
   not checked, and in a Cypress spec (one that uses `cy`) storage and cookies are not checked,
   since Cypress clears them before each test.
   The allowed forms are `vi.stubEnv`, `vi.stubGlobal`, `vi.spyOn` and fake timers, restored as above.
+- `nitpicker/no-undefined-orm-filter`: a `client.model.deleteMany` or `updateMany` written in an
+  `after`, `afterAll` or `afterEach` callback, whose `where` reads a `let` or `var` that is declared
+  without a value (or as `undefined`) and assigned only in setup hooks or tests. Teardown runs even
+  when that step fails; the client then drops the `undefined` condition and the write matches rows it
+  should leave. Reported for the name itself, `name?.id`, nested relation and operator filters and a
+  `const where = {...}`. Silent when the write sits in a condition on the name, or the teardown uses
+  the name earlier for anything but another bulk filter (a check, an assertion, a `delete` by it), and
+  for array elements such as `{ in: [id] }` (the client rejects `undefined` there) and `name.id`
+  (reading it throws). Also silent for a teardown in a `describe` when the file's, or an outer
+  `describe`'s, `before` or `beforeAll` assigns the name outside a `try`: if it fails, Vitest and Mocha
+  skip the nested hooks (Jest runs them, a case this gives up). `node:test` runs them after a
+  file-level `before`, so a file that imports it is still reported there. Not checked: a teardown passed by name (`afterAll(cleanup)`), a client model
+  held in a variable, and writes outside teardown.
 - `nitpicker/no-uncleared-shared-mock`: a mock created once for several tests (at module level, in a
   `describe` callback, in `vi.hoisted`, or the exports of a module mocked with `vi.mock`/`jest.mock`)
   keeps its calls from one test to the next. When a test then checks how often or in which order it
@@ -375,16 +424,22 @@ counts code of another workspace package.
   test's own, so `toHaveBeenLastCalledWith` is not counted. The rule reports such a mock when two or
   more tests use it (an `it.each` with two or more rows counts as two; a use in
   `beforeEach`/`beforeAll` or in a top-level helper counts for the tests that run it). Clear it in
-  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` and the other
-  `*AllMocks` calls, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
+  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` or
+  `vi.resetAllMocks()`, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
   `node:test`), give it a new `vi.fn()` in `beforeEach`, or create it inside the test. A clear in a
   hook or helper whose target the rule cannot name (a loop over mocks) counts as clearing every
   mock. The rule is off for the folders whose runner clears mocks itself: a Vitest or Jest config
-  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks`, `mockReset` or
-  `restoreMocks` (to anything but `false`), a setup file or module the config names (followed
+  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks` or `mockReset`
+  (to anything but `false`), a setup file or module the config names (followed
   through its imports) that clears mocks, `react-scripts` (and CRACO or `react-app-rewired`), which
   reset mocks by default, and a config that builds on a shared config, a preset or a project alias
   (`@/`, `~/`, `#`) that cannot be read, since that one may clear them.
+  What a runner does by itself depends on its version, which the rule reads from the installed package,
+  the lockfile or `package.json`. Vitest 5 clears every mock before each test, so a Vitest mock is
+  reported only below 5 (a Vitest 5 config with `clearMocks: false` is missed), and not when the version
+  is unknown. `restoreAllMocks()` and the `restoreMocks` setting clear the calls only below Vitest 4.
+  From Vitest 4 and in every Jest version a mock keeps them, also one made with `spyOn`; so does a mock
+  after `mock.reset()` or `mock.restoreAll()` of `node:test`.
 - `nitpicker/no-worker-state-in-concurrent-tests`: concurrent tests (`it.concurrent`,
   `describe.concurrent`, `{ concurrent: true }`, or every test when the root Vitest config, or a
   project with its own `root`, sets `test.sequence.concurrent: true`) run interleaved in one worker,
@@ -397,6 +452,34 @@ counts code of another workspace package.
   `{ concurrent: false }` opt a block or test out, and a project that sets
   `sequence.concurrent: false` anywhere turns the config flag off. Run the tests that change such
   state in sequence, or keep the state inside the test.
+- `nitpicker/no-moving-image-in-tests`: a container of `testcontainers` or `@testcontainers/*` is not
+  started from a published image (an official one such as `postgres`, or a well known vendor one such as
+  `confluentinc/cp-kafka`) with no tag or ending in `:latest`: the registry decides which version runs.
+  The name is a string given to `new ...Container(image)` or to `super(image)` in a subclass, directly or
+  through a `const` of the file. Any other tag, a digest, any other image name (the project may build it
+  itself), a name built at run time and a constant of another file are fine, and so is a file that mocks
+  `testcontainers`. Containers started outside test and setup files are not checked.
+- `nitpicker/no-unhandled-request-passthrough`: a `setupServer()` server of `msw/node`, created in the
+  file or imported from a project module, does not `listen()` in test or setup code without
+  `onUnhandledRequest`, or with `'warn'` or `'bypass'`: a request no handler matches goes to the real
+  network, and the test passes or fails with that service. `'error'`, a function, options built
+  elsewhere, a server or setup that listens for `request:unhandled` or handles `http.all('*')`, and a
+  file that imports `supertest` (its own requests would fail) pass.
+- `nitpicker/no-inherited-git-environment`: in test code (a `test`, `tests`, `test-support`, `testing`,
+  `__tests__` or `e2e` folder, or a `.test.`, `.spec.` or `.e2e.` file), `git` does not change a repository in another
+  folder (`cwd`, `-C`, `cd` or `git init <path>`) with the caller's environment. Under a git hook `GIT_DIR` and
+  `GIT_INDEX_FILE` are set, and git then ignores the folder and writes to the real repository: a fixture's `git init`,
+  `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
+  writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
+  dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), options the file does not spell
+  out, and a Node `env` that does not spread `process.env` (execa adds it unless `extendEnv: false`). Each call is
+  judged by its own `env`: it passes when the object, a constant or function of the file behind it, or a later
+  `delete env.GIT_DIR` removes or sets git's variables, and when the command itself does (`env -u GIT_DIR git init`).
+  Another call of the file that passes a plain environment is still reported. The whole file passes only when it
+  cleans its own process: it removes or sets git's variables on `process.env`, stubs them with `stubEnv`, or calls a
+  function such as `scrubGitEnvironment()` as a statement. Not seen: tagged templates
+  (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
+  the call, or switch the rule off for those tests).
 - `nitpicker/no-fixed-port-in-tests`: a test, hook or `describe` body does not start a server on a fixed
   port: `listen(<port>)` or `listen({ port: <port> })` on any server, and `new WebSocketServer({ port })`
   (`WebSocket.Server` too), with a port from 1 to 65535 written in the file (a literal or a same-file
@@ -642,12 +725,14 @@ counts code of another workspace package.
   file is always reported.
 - `nitpicker/no-production-imports-in-setup-files`: a setup file may not import production code (a
   setup file runs before every test file, so calls made there would count as covered). The setup
-  files come from the runner's own config: Vitest's or Vite's `setupFiles` and `globalSetup`, Jest's
-  `setupFiles`, `setupFilesAfterEnv`, `globalSetup` and `globalTeardown` (in `jest.config.*` or the
-  `jest` key of `package.json`, `<rootDir>/` read as the config's `rootDir`), Mocha's `require` and
-  `file` (in `.mocharc.*`, the `mocha` key of `package.json`, or the test script's `--require` and
-  `--file`), and the `--import`/`--require`/`--test-global-setup` preloads of a `node --test`
-  script, also inside `NODE_OPTIONS`. The test scripts are `test`, the `test:*` scripts and the
+  files come from the runner's own config: Vitest's or Vite's `setupFiles`, Jest's `setupFiles` and
+  `setupFilesAfterEnv` (in `jest.config.*` or the `jest` key of `package.json`, `<rootDir>/` read as
+  the config's `rootDir`), Mocha's `require` and `file` (in `.mocharc.*`, the `mocha` key of
+  `package.json`, or the test script's `--require` and `--file`), and the `--import`/`--require`
+  preloads of a `node --test` script, also inside `NODE_OPTIONS`. Global setup files may import
+  production code, because coverage does not count what they run: Vitest's `globalSetup`, Jest's
+  `globalSetup` and `globalTeardown`, and Node's `--test-global-setup`. With
+  `--test-isolation=none` Node counts it, so there the file is checked. The test scripts are `test`, the `test:*` scripts and the
   scripts they run (`npm run test:unit`). The configs of Vitest and Jest `projects` named by a path
   or a `dir/*` glob are read for their packages. An entry without an extension counts when it names
   a project file or a folder with an `index` file. Commented-out keys are ignored. They are read

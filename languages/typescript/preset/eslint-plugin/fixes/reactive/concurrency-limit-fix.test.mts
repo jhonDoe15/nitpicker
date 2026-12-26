@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/concurrency/reactive/unbounded-reactive-fan-out.mts';
 
 const RX = 'import { forkJoin, from, merge, mergeMap, mergeAll, map, flatMap } from "rxjs";\n';
 const OPERATORS =
@@ -30,7 +29,7 @@ function operatorCase(prefix: string, body: string, output: string, operator = '
   };
 }
 
-typescriptRuleTester().run('unbounded-reactive-fan-out suggestions', rule, {
+typescriptRuleTester().run('unbounded-reactive-fan-out suggestions', {
   valid: [],
   invalid: [
     operatorCase(

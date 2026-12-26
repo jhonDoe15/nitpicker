@@ -3,18 +3,21 @@
 //! `media-has-caption`, with their default options.
 use super::Tag;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
-use crate::typescript::rules::jsx_a11y::props::{Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_value};
-use crate::typescript::rules::jsx_a11y::traits::labels::{accessible_text, has_accessible_child, is_js_space};
+use crate::typescript::rules::jsx_a11y::props::{
+    Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_value,
+};
+use crate::typescript::rules::jsx_a11y::traits::labels::{accessible_text, has_accessible_child};
 use crate::typescript::rules::jsx_a11y::traits::roles::is_presentation_role;
 use crate::typescript::rules::jsx_a11y::traits::state::is_hidden;
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 
 const AMBIGUOUS: [&str; 5] = ["click here", "here", "link", "a link", "learn more"];
-const DOCS: &str = "Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md";
+const DOCS: &str =
+    "Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md";
 const AREA: &str = "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.";
-const IMAGE_INPUT: &str =
-    "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.";
+const IMAGE_INPUT: &str = "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.";
 
 pub fn opening(run: &mut Run, tag: &Tag) {
     run.attempt("jsx-a11y/alt-text", |run| alt_text(run, tag));
@@ -80,7 +83,11 @@ fn alt_text(run: &mut Run, tag: &Tag) -> Checked {
             if has_label(tag)? || get_prop(attributes, "alt")?.map(alt_given).transpose()? == Some(true) {
                 return Ok(());
             }
-            if kind == "area" { AREA.into() } else { IMAGE_INPUT.into() }
+            if kind == "area" {
+                AREA.into()
+            } else {
+                IMAGE_INPUT.into()
+            }
         }
         _ => return Ok(()),
     };
@@ -99,34 +106,55 @@ fn missing_alt(tag: &Tag) -> Result<Option<String>, Unsure> {
     for name in ["aria-label", "aria-labelledby"] {
         if let Some(prop) = get_prop(attributes, name)? {
             return Ok((!has_value(Some(prop))?).then(|| {
-                format!("The {name} attribute must have a value. The alt attribute is preferred over {name} for images.")
+                format!(
+                    "The {name} attribute must have a value. The alt attribute is preferred over {name} for images."
+                )
             }));
         }
     }
-    Ok(Some(format!("{} elements must have an alt prop, either with meaningful text, or an empty string for decorative images.", tag.kind()?)))
+    Ok(Some(format!(
+        "{} elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+        tag.kind()?
+    )))
 }
 
 fn anchor_content(run: &mut Run, tag: &Tag) -> Checked {
-    if tag.kind()? != "a" || has_accessible_child(parent(tag)?)? || has_any_prop(&tag.attributes, &["title", "aria-label"])? {
+    if tag.kind()? != "a"
+        || has_accessible_child(parent(tag)?)?
+        || has_any_prop(&tag.attributes, &["title", "aria-label"])?
+    {
         return Ok(());
     }
-    run.report("jsx-a11y/anchor-has-content", tag.node, "Anchors must have content and the content must be accessible by a screen reader.".into());
+    run.report(
+        "jsx-a11y/anchor-has-content",
+        tag.node,
+        "Anchors must have content and the content must be accessible by a screen reader.".into(),
+    );
     Ok(())
 }
 
 fn heading_content(run: &mut Run, tag: &Tag) -> Checked {
     let kind = tag.kind()?;
-    if !["h1", "h2", "h3", "h4", "h5", "h6"].contains(&kind) || has_accessible_child(parent(tag)?)? || is_hidden(kind, &tag.attributes)? {
+    if !["h1", "h2", "h3", "h4", "h5", "h6"].contains(&kind)
+        || has_accessible_child(parent(tag)?)?
+        || is_hidden(kind, &tag.attributes)?
+    {
         return Ok(());
     }
-    run.report("jsx-a11y/heading-has-content", tag.node, "Headings must have content and the content must be accessible by a screen reader.".into());
+    run.report(
+        "jsx-a11y/heading-has-content",
+        tag.node,
+        "Headings must have content and the content must be accessible by a screen reader.".into(),
+    );
     Ok(())
 }
 
 fn has_redundant_word(text: &str) -> bool {
     let words = ["image", "photo", "picture"];
     if text.chars().any(|character| ('\u{20}'..='\u{7f}').contains(&character)) {
-        return text.split(is_js_space).any(|word| words.contains(&word.to_lowercase().as_str()));
+        return text
+            .split(is_space)
+            .any(|word| words.contains(&word.to_lowercase().as_str()));
     }
     let lower = text.to_lowercase();
     words.iter().any(|word| lower.contains(word))
@@ -137,14 +165,17 @@ fn redundant_alt(run: &mut Run, tag: &Tag) -> Checked {
     if kind != "img" {
         return Ok(());
     }
-    let Some(alt) = get_prop(&tag.attributes, "alt")? else { return Ok(()) };
+    let Some(alt) = get_prop(&tag.attributes, "alt")? else {
+        return Ok(());
+    };
     let value = literal_prop_value(Some(alt))?;
     let visible = !is_hidden(kind, &tag.attributes)?;
     if let V::Str(text) = value
         && visible
         && has_redundant_word(&text)
     {
-        let message = "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use \
+        let message = "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need \
+                       to use \
                        the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.";
         run.report("jsx-a11y/img-redundant-alt", tag.node, message.into());
     }
@@ -156,8 +187,8 @@ fn ambiguous_text(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     let message = format!(
-        "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"{}\" are ambiguous and do \
-         not provide enough context.",
+        "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"{}\" are \
+         ambiguous and do not provide enough context.",
         AMBIGUOUS.join("\", \"")
     );
     run.report("jsx-a11y/anchor-ambiguous-text", tag.node, message);
@@ -166,7 +197,11 @@ fn ambiguous_text(run: &mut Run, tag: &Tag) -> Checked {
 
 fn html_lang(run: &mut Run, tag: &Tag) -> Checked {
     if tag.kind()? == "html" && !prop_value(get_prop(&tag.attributes, "lang")?)?.truthy() {
-        run.report("jsx-a11y/html-has-lang", tag.node, "<html> elements must have the lang prop.".into());
+        run.report(
+            "jsx-a11y/html-has-lang",
+            tag.node,
+            "<html> elements must have the lang prop.".into(),
+        );
     }
     Ok(())
 }
@@ -176,14 +211,19 @@ fn iframe_title(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     if !matches!(prop_value(get_prop(&tag.attributes, "title")?)?, V::Str(title) if !title.is_empty()) {
-        run.report("jsx-a11y/iframe-has-title", tag.node, "<iframe> elements must have a unique title property.".into());
+        run.report(
+            "jsx-a11y/iframe-has-title",
+            tag.node,
+            "<iframe> elements must have a unique title property.".into(),
+        );
     }
     Ok(())
 }
 
 /// `/^\W*?javascript:/`.
 fn is_script_href(text: &str) -> bool {
-    text.trim_start_matches(|character: char| !(character.is_ascii_alphanumeric() || character == '_')).starts_with("javascript:")
+    text.trim_start_matches(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+        .starts_with("javascript:")
 }
 
 fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
@@ -194,16 +234,19 @@ fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
     let href = prop_value(get_prop(attributes, "href")?)?;
     let spread = attributes.iter().any(|attribute| attribute.is("JSXSpreadAttribute"));
     let on_click = get_prop(attributes, "onClick")?.is_some();
-    let prefer_button = format!("Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. {DOCS}");
+    let prefer_button = format!(
+        "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. {DOCS}"
+    );
     if href.is_nullish() {
         if !spread {
             let message = if on_click {
                 prefer_button
             } else {
                 format!(
-                    "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href \
-                     value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with \
-                     appropriate styles. {DOCS}"
+                    "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, \
+                     navigable address as the href \
+                     value. If you cannot provide an href, but still need the element to resemble a link, use a button \
+                     and change it with appropriate styles. {DOCS}"
                 )
             };
             run.report("jsx-a11y/anchor-is-valid", tag.node, message);
@@ -217,9 +260,10 @@ fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
         prefer_button
     } else {
         format!(
-            "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you \
-             cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate \
-             styles. {DOCS}"
+            "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the \
+             href value. If you \
+             cannot provide a valid href, but still need the element to resemble a link, use a button and change it \
+             with appropriate styles. {DOCS}"
         )
     };
     run.report("jsx-a11y/anchor-is-valid", tag.node, message);
@@ -227,11 +271,17 @@ fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
 }
 
 fn caption(run: &mut Run, node: Node, tag: &Tag) -> Checked {
-    if !["audio", "video"].contains(&tag.kind()?) || literal_prop_value(get_prop(&tag.attributes, "muted")?)? == V::Bool(true) {
+    if !["audio", "video"].contains(&tag.kind()?)
+        || literal_prop_value(get_prop(&tag.attributes, "muted")?)? == V::Bool(true)
+    {
         return Ok(());
     }
     let mut tracks = Vec::new();
-    for child in node.nodes("children").into_iter().filter(|child| child.is("JSXElement")) {
+    for child in node
+        .nodes("children")
+        .into_iter()
+        .filter(|child| child.is("JSXElement"))
+    {
         let opening = child.node("openingElement").ok_or(Unsure)?;
         if element_type(opening)? == "track" {
             tracks.push(opening);
@@ -249,7 +299,11 @@ fn caption(run: &mut Run, node: Node, tag: &Tag) -> Checked {
         }
     }
     if !captioned {
-        run.report("jsx-a11y/media-has-caption", tag.node, "Media elements such as <audio> and <video> must have a <track> for captions.".into());
+        run.report(
+            "jsx-a11y/media-has-caption",
+            tag.node,
+            "Media elements such as <audio> and <video> must have a <track> for captions.".into(),
+        );
     }
     Ok(())
 }

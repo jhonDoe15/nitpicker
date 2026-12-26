@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readPinnedTools } from '../../../../catalog/java-build.mts';
-import { javaCommand } from '../../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../../maven/maven-command.mts';
 import { hostAsmTool, resolveTools } from '../../../../maven/maven-tools.mts';
 import { PLAIN_TOOL, type HostedTool } from '../../config/host-config.mts';
 import { hostedRun, type HostedRun } from '../../client/host-client.mts';
@@ -16,6 +16,7 @@ const PROBE = `package probe;
 
 public final class Probe {
   private static int runs;
+  private static byte[][] held;
 
   public static void main(String[] args) throws Exception {
     runs++;
@@ -44,6 +45,13 @@ public final class Probe {
       case "pool" -> java.util.concurrent.CompletableFuture.runAsync(() -> System.out.println(
           Thread.currentThread().getContextClassLoader() == Probe.class.getClassLoader()
               && Thread.currentThread().getContextClassLoader().getResource("probe/Probe.class") != null)).join();
+      case "fill" -> held = new byte[Integer.parseInt(args[1])][1 << 20];
+      case "collections" -> {
+        held = null;
+        System.out.println(java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream()
+            .filter(bean -> bean.getName().equals("G1 Old Generation"))
+            .mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionCount).sum());
+      }
       default -> throw new IllegalArgumentException(args[0]);
     }
   }
@@ -93,8 +101,9 @@ export function startProbeHost(maven: string | undefined): ProbeHost {
   if (compiled.status !== 0) {
     throw new Error(compiled.stderr);
   }
-  const pinned: unknown = readPinnedTools();
-  const tools: unknown = resolveTools({
+  const pinned = readPinnedTools();
+  const tools = resolveTools({
+    mutationOff: false,
     projectRoot: work,
     maven,
     pinned,

@@ -9,15 +9,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { runQualityDiff } from '../../../core/diff/comparison/run-diff.mts';
 import {
-  defaultLayout as untypedDefaultLayout,
-  prettierPrecedence as untypedPrettierPrecedence,
-  readHeadPolicy as untypedReadHeadPolicy,
-  readLayout as untypedReadLayout,
+  defaultLayout,
+  prettierPrecedence,
+  readHeadPolicy,
+  readLayout,
   resolveHeadPolicy as untypedResolveHeadPolicy,
-  typecheckEngine as untypedTypecheckEngine,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
+  typecheckEngine,
+  withHeadPolicyFile,
 } from './head-policy.mts';
 import { useTemporaryProjects } from './test-support/temporary-projects.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type Section = Readonly<Record<string, unknown>>;
 type PolicySections = {
@@ -25,26 +26,14 @@ type PolicySections = {
   readonly tools?:
     { readonly prettier?: Section | undefined; readonly jscpd?: Section | undefined } | undefined;
   readonly duplicates?: Section | undefined;
+  readonly rules?: unknown;
   readonly frameworks?: Section | undefined;
   readonly customRules?: Section | undefined;
 };
-type Environment = NodeJS.ProcessEnv;
-
-const defaultLayout: Readonly<Record<string, readonly string[]>> = untypedDefaultLayout;
 const resolveHeadPolicy: (
   config?: Readonly<Record<string, unknown>>,
   projectRoot?: string,
 ) => PolicySections = untypedResolveHeadPolicy;
-const withHeadPolicyFile: (policy: object, operation: (policyFile: string) => void) => void =
-  untypedWithHeadPolicyFile;
-const readHeadPolicy: (environment?: Environment) => PolicySections = untypedReadHeadPolicy;
-const readLayout: (environment?: Environment) => {
-  readonly entryPoints: readonly string[];
-  readonly duplicateSkippedFolders: readonly string[] | undefined;
-} = untypedReadLayout;
-const prettierPrecedence: (environment?: Environment) => readonly string[] =
-  untypedPrettierPrecedence;
-const typecheckEngine: (environment?: Environment) => string = untypedTypecheckEngine;
 
 const probeRunnerPath = path.join(
   import.meta.dirname,
@@ -113,6 +102,13 @@ describe('head policy reader', () => {
       expect(readHeadPolicy({ NITPICKER_POLICY: policyFile })).toEqual(
         policyWithDefaults(libraryOverrides),
       );
+    });
+  });
+
+  it('hands on the settings of single rules', () => {
+    const rules = { 'failed-read-as-empty': { accept: ['log'] } };
+    withHeadPolicyFile(resolveHeadPolicy({ rules }), (policyFile) => {
+      expect(readHeadPolicy({ NITPICKER_POLICY: policyFile }).rules).toEqual(rules);
     });
   });
 
@@ -219,7 +215,7 @@ describe('head policy delivery', () => {
     gitTemplateRoot = createGitTemplate();
   });
 
-  it('shows the head policy to a runner child process on both the base and head runs', () => {
+  it('shows the head policy to a runner child process on both the base and head runs', async () => {
     const root = realpathSync(temporaryDirectory());
     const logPath = path.join(root, 'probe.log');
     const repository = path.join(root, 'repo');
@@ -250,7 +246,7 @@ describe('head policy delivery', () => {
       },
     };
 
-    runQualityDiff({
+    await runQualityDiff({
       repositoryRoot: repository,
       projectRelativePath: '.',
       headProjectRoot: repository,
@@ -281,7 +277,7 @@ const { emptyProject: temporaryDirectory, projectWith } = useTemporaryProjects(
 );
 
 const gitFixtureEnvironment = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };

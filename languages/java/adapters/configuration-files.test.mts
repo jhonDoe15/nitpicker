@@ -21,10 +21,8 @@ function resourceFiles(directory: string): string[] {
     );
 }
 
-const modulePathOf: (target: string) => string = checkoutModulePath;
-
 function staticImports(file: string): string[] {
-  const source = readFileSync(modulePathOf(path.join(packageRoot, file)), 'utf8');
+  const source = readFileSync(checkoutModulePath(path.join(packageRoot, file)), 'utf8');
   return [...source.matchAll(STATIC_IMPORT)].map(([, specifier]) =>
     path.relative(packageRoot, path.resolve(packageRoot, path.dirname(file), specifier ?? '')),
   );
@@ -45,7 +43,7 @@ describe('Java analyzer configuration files', () => {
     const expected = [
       'languages/java/adapters/java-runner.mjs',
       'languages/java/adapters/java-analyzer.mjs',
-      'languages/java/adapters/kotlin/rules/kotlin-literals.mts',
+      'languages/java/source/kotlin/kotlin-literals.mts',
       ...resourceFiles('languages/java/gradle'),
       ...resourceFiles('languages/java/detekt'),
     ];
@@ -54,6 +52,7 @@ describe('Java analyzer configuration files', () => {
   });
 
   it('hash every rule, task, guard and lint file, so changing one invalidates cached findings', () => {
+    const hashed = configurationFiles();
     const unhashed = [
       'languages/java/gradle/rules',
       'languages/java/gradle/tasks',
@@ -66,7 +65,7 @@ describe('Java analyzer configuration files', () => {
     ]
       .flatMap((directory) => resourceFiles(directory))
       .filter((file) => !(/\.test\.m[jt]s$/u.test(file) || file.includes('test-support')))
-      .filter((file) => !isHashed(file, configurationFiles()));
+      .filter((file) => !isHashed(file, hashed));
 
     expect(unhashed).toEqual([]);
   });

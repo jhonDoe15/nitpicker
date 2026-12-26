@@ -2,10 +2,16 @@
 //! (`if (a == b) {}`, a loop whose body only breaks out of it), one in code javac drops for a constant condition,
 //! and the update of a `for` loop whose body never reaches it leave none.
 use super::super::Context;
+use crate::engine::nodes::sitter::ancestor_until;
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
-const LOOPS: &[&str] = &["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
+const LOOPS: &[&str] = &[
+    "while_statement",
+    "do_statement",
+    "for_statement",
+    "enhanced_for_statement",
+];
 
 /// Where control goes after a statement: `after` a statement, or `continue` of a loop.
 #[derive(PartialEq, Clone, Copy)]
@@ -28,17 +34,29 @@ fn back(node: Node) -> bool {
 /// Whether javac emits no code for a statement.
 fn empty(context: &Context, node: Node) -> bool {
     match node.kind() {
-        ";" | "empty_statement" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => true,
+        ";"
+        | "empty_statement"
+        | "class_declaration"
+        | "interface_declaration"
+        | "enum_declaration"
+        | "record_declaration" => true,
         kind if kind.ends_with("comment") => true,
         "block" => named_children(node).into_iter().all(|part| empty(context, part)),
-        "labeled_statement" => named_children(node).into_iter().skip(1).all(|part| empty(context, part)),
+        "labeled_statement" => named_children(node)
+            .into_iter()
+            .skip(1)
+            .all(|part| empty(context, part)),
         "local_variable_declaration" => {
             let mut cursor = node.walk();
             let declarators: Vec<Node> = node.children_by_field_name("declarator", &mut cursor).collect();
-            declarators.iter().all(|declarator| declarator.child_by_field_name("value").is_none())
+            declarators
+                .iter()
+                .all(|declarator| declarator.child_by_field_name("value").is_none())
         }
         "if_statement" => match super::super::folds::fixed(context, node.child_by_field_name("condition")) {
-            Some(test) => node.child_by_field_name(if test { "consequence" } else { "alternative" }).is_none_or(|branch| empty(context, branch)),
+            Some(test) => node
+                .child_by_field_name(if test { "consequence" } else { "alternative" })
+                .is_none_or(|branch| empty(context, branch)),
             None => false,
         },
         _ => false,
@@ -46,25 +64,63 @@ fn empty(context: &Context, node: Node) -> bool {
 }
 
 fn last_of(context: &Context, holder: Node) -> Option<usize> {
-    named_children(holder).into_iter().filter(|part| !empty(context, *part)).next_back().map(|last| last.id())
+    named_children(holder)
+        .into_iter()
+        .rfind(|part| !empty(context, *part))
+        .map(|last| last.id())
 }
 
 fn after(context: &Context, node: Node) -> Point {
-    let Some(holder) = parent(node) else { return Point::After(node.id()) };
+    let Some(holder) = parent(node) else {
+        return Point::After(node.id());
+    };
     match holder.kind() {
         "labeled_statement" | "expression_statement" => after(context, holder),
-        "if_statement" if holder.child_by_field_name("condition").is_none_or(|condition| condition.id() != node.id()) => after(context, holder),
-        kind if LOOPS.contains(&kind) && holder.child_by_field_name("body").is_some_and(|body| body.id() == node.id()) => {
-            if back(holder) { Point::Back(holder.id()) } else { Point::Continue(holder.id()) }
+        "if_statement"
+            if holder
+                .child_by_field_name("condition")
+                .is_none_or(|condition| condition.id() != node.id()) =>
+        {
+            after(context, holder)
         }
-        "block" if parent(holder).is_some_and(|outer| !outer.kind().ends_with("_declaration") && outer.kind() != "lambda_expression") => {
-            if last_of(context, holder) == Some(node.id()) { after(context, holder) } else { Point::After(node.id()) }
+        kind if LOOPS.contains(&kind)
+            && holder
+                .child_by_field_name("body")
+                .is_some_and(|body| body.id() == node.id()) =>
+        {
+            if back(holder) {
+                Point::Back(holder.id())
+            } else {
+                Point::Continue(holder.id())
+            }
+        }
+        "block"
+            if parent(holder).is_some_and(|outer| {
+                !outer.kind().ends_with("_declaration") && outer.kind() != "lambda_expression"
+            }) =>
+        {
+            if last_of(context, holder) == Some(node.id()) {
+                after(context, holder)
+            } else {
+                Point::After(node.id())
+            }
         }
         "switch_block_statement_group" => {
             let block = parent(holder);
-            let last_group = block.is_some_and(|block| named_children(block).into_iter().filter(|part| part.kind() == "switch_block_statement_group").next_back().is_some_and(|group| group.id() == holder.id()));
+            let last_group = block.is_some_and(|block| {
+                named_children(block)
+                    .into_iter()
+                    .rfind(|part| part.kind() == "switch_block_statement_group")
+                    .is_some_and(|group| group.id() == holder.id())
+            });
             match block.and_then(parent) {
-                Some(switch) if last_group && last_of(context, holder) == Some(node.id()) && matches!(switch.kind(), "switch_statement" | "switch_expression") => after(context, switch),
+                Some(switch)
+                    if last_group
+                        && last_of(context, holder) == Some(node.id())
+                        && matches!(switch.kind(), "switch_statement" | "switch_expression") =>
+                {
+                    after(context, switch)
+                }
                 _ => Point::After(node.id()),
             }
         }
@@ -73,17 +129,38 @@ fn after(context: &Context, node: Node) -> Point {
 }
 
 fn target_of(context: &Context, jump: Node) -> Point {
-    let label = named_children(jump).into_iter().find(|part| part.kind() == "identifier").map(|label| context.text(label).to_string());
+    let label = named_children(jump)
+        .into_iter()
+        .find(|part| part.kind() == "identifier")
+        .map(|label| context.text(label).to_string());
     let mut at = parent(jump);
     while let Some(node) = at {
-        let labelled = node.kind() == "labeled_statement" && named_children(node).first().is_some_and(|name| Some(context.text(*name).to_string()) == label);
+        let labelled = node.kind() == "labeled_statement"
+            && named_children(node)
+                .first()
+                .is_some_and(|name| Some(context.text(*name).to_string()) == label);
         let breaks = jump.kind() == "break_statement";
-        if label.is_none() && (LOOPS.contains(&node.kind()) || (breaks && matches!(node.kind(), "switch_statement" | "switch_expression"))) {
-            return if breaks { after(context, node) } else if back(node) { Point::Code } else { Point::Continue(node.id()) };
+        if label.is_none()
+            && (LOOPS.contains(&node.kind())
+                || (breaks && matches!(node.kind(), "switch_statement" | "switch_expression")))
+        {
+            return if breaks {
+                after(context, node)
+            } else if back(node) {
+                Point::Code
+            } else {
+                Point::Continue(node.id())
+            };
         }
         if labelled {
             let inner = named_children(node).into_iter().nth(1).unwrap_or(node);
-            return if breaks { after(context, node) } else if back(inner) { Point::Code } else { Point::Continue(inner.id()) };
+            return if breaks {
+                after(context, node)
+            } else if back(inner) {
+                Point::Code
+            } else {
+                Point::Continue(inner.id())
+            };
         }
         at = parent(node);
     }
@@ -96,7 +173,11 @@ fn leads(context: &Context, branch: Option<Node>, follow: Point) -> Point {
     match branch.kind() {
         ";" | "empty_statement" => follow,
         _ if empty(context, branch) => follow,
-        "block" => leads(context, named_children(branch).into_iter().find(|part| !empty(context, *part)), Point::Code),
+        "block" => leads(
+            context,
+            named_children(branch).into_iter().find(|part| !empty(context, *part)),
+            Point::Code,
+        ),
         "break_statement" | "continue_statement" => target_of(context, branch),
         _ => Point::Code,
     }
@@ -104,24 +185,28 @@ fn leads(context: &Context, branch: Option<Node>, follow: Point) -> Point {
 
 /// Whether the statement is inside a `finally` block, which javac copies to each way out of the `try`.
 fn finally(node: Node) -> bool {
-    let mut at = parent(node);
-    while let Some(holder) = at {
-        match holder.kind() {
-            "finally_clause" => return true,
-            "lambda_expression" | "class_body" => return false,
-            _ => at = parent(holder),
-        }
-    }
-    false
+    ancestor_until(node, &["finally_clause"], &["lambda_expression", "class_body"]).is_some()
 }
-
 /// The outcome javac knows a condition has without testing it, as it folds `&&`, `||` and `!` of constants.
 pub fn known(context: &Context, node: Node) -> Option<bool> {
     let operator = node.child_by_field_name("operator").map(|operator| operator.kind());
-    let sides = || (node.child_by_field_name("left").and_then(|left| known(context, left)), node.child_by_field_name("right").and_then(|right| known(context, right)));
+    let sides = || {
+        (
+            node.child_by_field_name("left").and_then(|left| known(context, left)),
+            node.child_by_field_name("right")
+                .and_then(|right| known(context, right)),
+        )
+    };
     match (node.kind(), operator) {
-        ("parenthesized_expression", _) => known(context, named_children(node).into_iter().find(|part| !part.kind().ends_with("comment"))?),
-        ("unary_expression", _) if context.text(node).starts_with('!') => known(context, node.child_by_field_name("operand")?).map(|value| !value),
+        ("parenthesized_expression", _) => known(
+            context,
+            named_children(node)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))?,
+        ),
+        ("unary_expression", _) if context.text(node).starts_with('!') => {
+            known(context, node.child_by_field_name("operand")?).map(|value| !value)
+        }
         ("binary_expression", Some("&&")) => match sides() {
             (Some(false), _) | (_, Some(false)) => Some(false),
             (Some(true), Some(true)) => Some(true),
@@ -140,7 +225,11 @@ pub fn known(context: &Context, node: Node) -> Option<bool> {
 pub fn dead(context: &Context, comparison: Node) -> bool {
     let mut node = comparison;
     while let Some(holder) = parent(node) {
-        let is = |field: &str| holder.child_by_field_name(field).is_some_and(|part| part.id() == node.id());
+        let is = |field: &str| {
+            holder
+                .child_by_field_name(field)
+                .is_some_and(|part| part.id() == node.id())
+        };
         let operator = holder.child_by_field_name("operator").map(|operator| operator.kind());
         let skipped = match holder.kind() {
             "lambda_expression" | "class_body" => return false,
@@ -150,10 +239,15 @@ pub fn dead(context: &Context, comparison: Node) -> bool {
                 _ => false,
             },
             "if_statement" => {
-                let test = holder.child_by_field_name("condition").and_then(|condition| known(context, condition));
+                let test = holder
+                    .child_by_field_name("condition")
+                    .and_then(|condition| known(context, condition));
                 (is("consequence") && test == Some(false)) || (is("alternative") && test == Some(true))
             }
-            "block" | "constructor_body" => named_children(holder).into_iter().take_while(|part| part.id() != node.id()).any(|part| left(context, part)),
+            "block" | "constructor_body" => named_children(holder)
+                .into_iter()
+                .take_while(|part| part.id() != node.id())
+                .any(|part| left(context, part)),
             _ => false,
         };
         if skipped {
@@ -169,7 +263,12 @@ fn left(context: &Context, statement: Node) -> bool {
     if statement.kind() != "if_statement" {
         return false;
     }
-    let Some(test) = statement.child_by_field_name("condition").and_then(|condition| known(context, condition)) else { return false };
+    let Some(test) = statement
+        .child_by_field_name("condition")
+        .and_then(|condition| known(context, condition))
+    else {
+        return false;
+    };
     let taken = statement.child_by_field_name(if test { "consequence" } else { "alternative" });
     taken.is_some_and(exits)
 }
@@ -177,7 +276,10 @@ fn left(context: &Context, statement: Node) -> bool {
 fn exits(node: Node) -> bool {
     match node.kind() {
         "return_statement" | "throw_statement" => true,
-        "block" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).next_back().is_some_and(exits),
+        "block" => named_children(node)
+            .into_iter()
+            .rfind(|part| !part.kind().ends_with("comment"))
+            .is_some_and(exits),
         _ => false,
     }
 }
@@ -188,19 +290,32 @@ pub fn idle(context: &Context, comparison: Node) -> bool {
     loop {
         let Some(holder) = parent(node) else { return false };
         let last = holder.kind() == "binary_expression"
-            && holder.child_by_field_name("right").is_some_and(|right| right.id() == node.id())
-            && holder.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
-        let first = holder.kind() == "binary_expression" && holder.child_by_field_name("left").is_some_and(|left| left.id() == node.id());
+            && holder
+                .child_by_field_name("right")
+                .is_some_and(|right| right.id() == node.id())
+            && holder
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
+        let first = holder.kind() == "binary_expression"
+            && holder
+                .child_by_field_name("left")
+                .is_some_and(|left| left.id() == node.id());
         let operator = holder.child_by_field_name("operator").map(|operator| operator.kind());
         let fixed = super::super::folds::fixed(context, holder.child_by_field_name("right"));
         if first && matches!((operator, fixed), (Some("&&"), Some(false)) | (Some("||"), Some(true))) {
             return true;
         }
-        if holder.kind() == "parenthesized_expression" || last || (holder.kind() == "unary_expression" && context.text(holder).starts_with('!')) {
+        if holder.kind() == "parenthesized_expression"
+            || last
+            || (holder.kind() == "unary_expression" && context.text(holder).starts_with('!'))
+        {
             node = holder;
             continue;
         }
-        if holder.child_by_field_name("condition").is_none_or(|condition| condition.id() != node.id()) {
+        if holder
+            .child_by_field_name("condition")
+            .is_none_or(|condition| condition.id() != node.id())
+        {
             return false;
         }
         return match holder.kind() {
@@ -208,10 +323,21 @@ pub fn idle(context: &Context, comparison: Node) -> bool {
                 let follow = after(context, holder);
                 let alternative = holder.child_by_field_name("alternative");
                 let then = leads(context, holder.child_by_field_name("consequence"), follow);
-                let then = if alternative.is_some() && matches!(then, Point::Back(_)) { Point::Code } else { then };
+                let then = if alternative.is_some() && matches!(then, Point::Back(_)) {
+                    Point::Code
+                } else {
+                    then
+                };
                 then != Point::Code && then == leads(context, alternative, follow) && !finally(holder)
             }
-            "while_statement" | "for_statement" => leads(context, holder.child_by_field_name("body"), Point::Continue(holder.id())) == after(context, holder) && !finally(holder),
+            "while_statement" | "for_statement" => {
+                leads(
+                    context,
+                    holder.child_by_field_name("body"),
+                    Point::Continue(holder.id()),
+                ) == after(context, holder)
+                    && !finally(holder)
+            }
             _ => false,
         };
     }
@@ -220,7 +346,10 @@ pub fn idle(context: &Context, comparison: Node) -> bool {
 fn ends(node: Node) -> bool {
     match node.kind() {
         "break_statement" | "return_statement" | "throw_statement" => true,
-        "block" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).next_back().is_some_and(ends),
+        "block" => named_children(node)
+            .into_iter()
+            .rfind(|part| !part.kind().ends_with("comment"))
+            .is_some_and(ends),
         _ => false,
     }
 }
@@ -229,7 +358,12 @@ fn continues(node: Node) -> bool {
     match node.kind() {
         "continue_statement" => true,
         "lambda_expression" | "class_body" => false,
-        kind if LOOPS.contains(&kind) => named_children(node).into_iter().any(|part| part.kind() != "block" && continues(part)) || node.child_by_field_name("body").is_some_and(labelled_continue),
+        kind if LOOPS.contains(&kind) => {
+            named_children(node)
+                .into_iter()
+                .any(|part| part.kind() != "block" && continues(part))
+                || node.child_by_field_name("body").is_some_and(labelled_continue)
+        }
         _ => named_children(node).into_iter().any(continues),
     }
 }
@@ -251,8 +385,12 @@ pub fn unreached(comparison: Node) -> bool {
             return false;
         }
         let tail = match node.kind() {
-            "for_statement" => children(node).iter().enumerate().any(|(index, child)| child.id() == inner.id() && node.field_name_for_child(index as u32) == Some("update")),
-            "do_statement" => node.child_by_field_name("condition").is_some_and(|condition| condition.id() == inner.id()),
+            "for_statement" => children(node).iter().enumerate().any(|(index, child)| {
+                child.id() == inner.id() && node.field_name_for_child(index as u32) == Some("update")
+            }),
+            "do_statement" => node
+                .child_by_field_name("condition")
+                .is_some_and(|condition| condition.id() == inner.id()),
             _ => false,
         };
         if tail {

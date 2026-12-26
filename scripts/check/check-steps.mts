@@ -1,13 +1,17 @@
+import { ENGINE_WARNINGS_CHECK } from './engine-warnings.mts';
+
 export const TEST_RESULTS = 'reports/test-results';
 
-const RECORDED_RESULTS = [
-  '--coverage',
-  '--coverage.reporter=json',
-  `--coverage.reportsDirectory=${TEST_RESULTS}`,
-  '--reporter=default',
-  '--reporter=json',
-  `--outputFile.json=${TEST_RESULTS}/test-report.json`,
-];
+export function recordedResults(directory: string): string[] {
+  return [
+    '--coverage',
+    '--coverage.reporter=json',
+    `--coverage.reportsDirectory=${directory}`,
+    '--reporter=default',
+    '--reporter=json',
+    `--outputFile.json=${directory}/test-report.json`,
+  ];
+}
 
 export type CheckStep = {
   readonly name: string;
@@ -21,6 +25,7 @@ export function checkSteps(
 ): CheckStep[] {
   const whole = testArguments.length === 0;
   return [
+    ...(whole ? [{ name: 'engine-warnings', args: ENGINE_WARNINGS_CHECK, environment }] : []),
     {
       name: 'tests',
       args: [
@@ -28,7 +33,7 @@ export function checkSteps(
         'run',
         '--config',
         'vitest.config.mts',
-        ...(whole ? RECORDED_RESULTS : testArguments),
+        ...(whole ? recordedResults(TEST_RESULTS) : testArguments),
       ],
       environment,
     },

@@ -1,6 +1,8 @@
 import type { Rule } from 'eslint';
-import testingLibrary from 'eslint-plugin-testing-library';
 import { ruleNamed } from '../../../typed/rule-views.mts';
+import { policyPlugin } from '../../../registry/policy-plugins.mts';
+
+const testingLibrary = policyPlugin('eslint-plugin-testing-library');
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];

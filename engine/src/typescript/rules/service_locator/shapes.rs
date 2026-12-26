@@ -34,8 +34,18 @@ pub fn depth_first(root: &At) -> Vec<At> {
 
 fn inner_of(expression: &At) -> Option<At> {
     match expression.kind() {
-        k::PARENTHESIZED_EXPRESSION | k::AS_EXPRESSION | k::SATISFIES_EXPRESSION | k::NON_NULL_EXPRESSION | k::TYPE_ASSERTION_EXPRESSION => expression.child("expression"),
-        k::BINARY_EXPRESSION if expression.child("operatorToken").is_some_and(|operator| operator.is(k::COMMA_TOKEN)) => expression.child("right"),
+        k::PARENTHESIZED_EXPRESSION
+        | k::AS_EXPRESSION
+        | k::SATISFIES_EXPRESSION
+        | k::NON_NULL_EXPRESSION
+        | k::TYPE_ASSERTION_EXPRESSION => expression.child("expression"),
+        k::BINARY_EXPRESSION
+            if expression
+                .child("operatorToken")
+                .is_some_and(|operator| operator.is(k::COMMA_TOKEN)) =>
+        {
+            expression.child("right")
+        }
         _ => None,
     }
 }
@@ -54,7 +64,10 @@ pub fn is_wrapper(node: &At) -> bool {
 }
 
 fn is_function_literal(node: &At) -> bool {
-    matches!(node.kind(), k::ARROW_FUNCTION | k::FUNCTION_EXPRESSION | k::CLASS_EXPRESSION)
+    matches!(
+        node.kind(),
+        k::ARROW_FUNCTION | k::FUNCTION_EXPRESSION | k::CLASS_EXPRESSION
+    )
 }
 
 /// `functionLiteralOf`: the expression when it is a function or class literal, or the first one among the
@@ -77,9 +90,13 @@ pub fn function_literal_of(expression: &At) -> Option<At> {
 
 fn function_of(declaration: &At) -> Option<At> {
     match declaration.kind() {
-        k::FUNCTION_DECLARATION | k::METHOD_DECLARATION | k::GET_ACCESSOR => declaration.child("body").map(|_| declaration.clone()),
+        k::FUNCTION_DECLARATION | k::METHOD_DECLARATION | k::GET_ACCESSOR => {
+            declaration.child("body").map(|_| declaration.clone())
+        }
         k::CLASS_DECLARATION => Some(declaration.clone()),
-        k::VARIABLE_DECLARATION | k::PROPERTY_ASSIGNMENT | k::PROPERTY_DECLARATION => function_literal_of(&declaration.child("initializer")?),
+        k::VARIABLE_DECLARATION | k::PROPERTY_ASSIGNMENT | k::PROPERTY_DECLARATION => {
+            function_literal_of(&declaration.child("initializer")?)
+        }
         k::EXPORT_ASSIGNMENT => function_literal_of(&declaration.child("expression")?),
         _ => None,
     }
@@ -91,7 +108,11 @@ pub fn is_reference_expression(node: &At) -> bool {
 
 /// `nameOf`: the identifier, or the member name of a property access.
 pub fn name_of(node: &At) -> Option<At> {
-    if node.is(k::IDENTIFIER) { Some(node.clone()) } else { node.child("name") }
+    if node.is(k::IDENTIFIER) {
+        Some(node.clone())
+    } else {
+        node.child("name")
+    }
 }
 
 pub fn is_call_like(node: &At) -> bool {
@@ -109,7 +130,10 @@ fn is_callback_position(node: &At) -> bool {
     }
     parent.is(k::PROPERTY_ACCESS_EXPRESSION)
         && parent.child("expression").is_some_and(|object| object.same(node))
-        && parent.child("name").and_then(|name| name.text()).is_some_and(|name| FUNCTION_METHODS.contains(&name.as_str()))
+        && parent
+            .child("name")
+            .and_then(|name| name.text())
+            .is_some_and(|name| FUNCTION_METHODS.contains(&name.as_str()))
 }
 
 /// `referenceOf`: the name an expression calls, passes on or reads through a getter.
@@ -144,12 +168,15 @@ pub fn aliased_symbol_at(types: &mut Types, node: &At) -> Option<Rc<Symbol>> {
 
 fn declarations_of(types: &mut Types, symbol: Option<Rc<Symbol>>) -> Vec<At> {
     let resolved = types.unaliased(symbol);
-    let handles = resolved.map(|symbol| symbol.declarations.clone()).unwrap_or_default();
+    let handles = resolved.map_or_default(|symbol| symbol.declarations.clone());
     handles.iter().filter_map(|handle| At::of(types, handle)).collect()
 }
 
 fn aliased_symbol_of(types: &mut Types, declaration: &At) -> Option<Rc<Symbol>> {
-    let initializer = declaration.child("initializer").filter(|_| declaration.is(k::VARIABLE_DECLARATION)).map(|initializer| unwrap_expression(&initializer))?;
+    let initializer = declaration
+        .child("initializer")
+        .filter(|_| declaration.is(k::VARIABLE_DECLARATION))
+        .map(|initializer| unwrap_expression(&initializer))?;
     let name = name_of(&initializer).filter(|_| is_reference_expression(&initializer))?;
     symbol_of(types, &name)
 }
@@ -177,7 +204,11 @@ fn aliased_declarations(types: &mut Types, symbol: Option<Rc<Symbol>>) -> Vec<At
 /// `functionsOfSymbol`: the functions and classes a symbol stands for; an access counts getters only.
 pub fn functions_of_symbol(types: &mut Types, symbol: Option<Rc<Symbol>>, mode: Mode) -> Vec<At> {
     let declarations = aliased_declarations(types, symbol);
-    declarations.iter().filter(|declaration| mode != Mode::Access || declaration.is(k::GET_ACCESSOR)).filter_map(function_of).collect()
+    declarations
+        .iter()
+        .filter(|declaration| mode != Mode::Access || declaration.is(k::GET_ACCESSOR))
+        .filter_map(function_of)
+        .collect()
 }
 
 /// `functionsOf`.
@@ -194,7 +225,9 @@ fn constructor_parts(class: &At) -> Vec<At> {
             parts.extend(member.child("body"));
             continue;
         }
-        let initializer = member.child("initializer").filter(|_| member.is(k::PROPERTY_DECLARATION) && !member.table.has_modifier(member.index, k::STATIC_KEYWORD));
+        let initializer = member.child("initializer").filter(|_| {
+            member.is(k::PROPERTY_DECLARATION) && !member.table.has_modifier(member.index, k::STATIC_KEYWORD)
+        });
         parts.extend(initializer.filter(|initializer| function_literal_of(initializer).is_none()));
     }
     parts
@@ -209,5 +242,9 @@ pub fn body_parts(function: &At) -> Vec<At> {
     if is_class(function) {
         return constructor_parts(function);
     }
-    function.listed("parameters").into_iter().chain(function.child("body")).collect()
+    function
+        .listed("parameters")
+        .into_iter()
+        .chain(function.child("body"))
+        .collect()
 }

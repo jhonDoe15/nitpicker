@@ -4,7 +4,8 @@ import type {
   StringLiteral,
   TextPart,
 } from '../../typed/unbound-types.mts';
-import { escapeRegExp } from '../../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+
 const OPENERS: Readonly<Record<string, string>> = { '(': ')', '{': '}', '[': ']', '<': '>' };
 const CLOSERS = new Set([')', '}', ']', '>']);
 const LITERAL = /"""([\s\S]*?)"""|"((?:\\.|[^"\\\n])*)"/gu;
@@ -18,7 +19,7 @@ function depthChange(character: string, { open, close }: BracketPair): number {
 }
 
 export function closingIndex(text: string, start: number): number {
-  const pair: BracketPair = { open: text[start] ?? '', close: OPENERS[text[start] ?? ''] };
+  const pair: BracketPair = { open: text.charAt(start), close: OPENERS[text.charAt(start)] };
   if (pair.close === undefined) {
     return text.length;
   }
@@ -35,7 +36,7 @@ export function closingIndex(text: string, start: number): number {
 }
 
 function isCloser(text: string, index: number, angles: boolean): boolean {
-  const character = text[index] ?? '';
+  const character = text.charAt(index);
   if (character === '>') {
     return angles && text[index - 1] !== '-';
   }
@@ -50,14 +51,15 @@ export function topLevelParts(
   const angles = options.angles !== false;
   const first: TextPart = { start: 0, text: '' };
   const parts: TextPart[] = [first];
+  let last = first;
   let depth = 0;
   for (const [index, character] of Array.from(text).entries()) {
     const opens = character in OPENERS && (angles || character !== '<');
     depth = Math.max(0, depth + (opens ? 1 : 0) - (isCloser(text, index, angles) ? 1 : 0));
     if (depth === 0 && separators.includes(character)) {
-      parts.push({ start: index + 1, text: '' });
+      last = { start: index + 1, text: '' };
+      parts.push(last);
     } else {
-      const last = parts.at(-1) ?? first;
       last.text += character;
     }
   }
@@ -69,7 +71,7 @@ export function lineAt(text: string, offset: number): number {
 }
 
 function blockLines(match: RegExpExecArray): StringLiteral[] {
-  const lines = (match[1] ?? '').split('\n');
+  const lines = String(match[1]).split('\n');
   return lines.map((line, index) => ({
     value: line.trim(),
     offset: match.index + TEXT_BLOCK_OPEN + lines.slice(0, index).join('\n').length + index,
@@ -82,7 +84,7 @@ export function stringLiterals(text: string): StringLiteral[] {
     match[1] === undefined
       ? [
           {
-            value: match[2] ?? '',
+            value: String(match[2]),
             offset: match.index,
             continued: text.slice(0, match.index).trimEnd().endsWith('+'),
           },

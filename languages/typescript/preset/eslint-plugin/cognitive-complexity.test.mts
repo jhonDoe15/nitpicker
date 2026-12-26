@@ -1,13 +1,12 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from './test-support/rule-tester.mts';
-import { rule as cognitiveComplexity } from './rules/analysis/cognitive-complexity.mts';
 
 const ruleTester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
 const complexityOf = (value: string) => [{ messageId: 'tooComplex', data: { value, max: '0' } }];
-ruleTester.run('cognitive-complexity', cognitiveComplexity, {
+ruleTester.run('cognitive-complexity', {
   valid: [
     { code: 'function plain(a: number) { return a + 1; }', options: [0] },
     { code: 'function one(a: boolean) { if (a) { return 1; } return 2; }', options: [1] },

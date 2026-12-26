@@ -1,10 +1,12 @@
-//! `drizzle-tables.mts`: Drizzle `pgTable` foreign keys (`.references(...)`, `foreignKey(...)`) that no index,
-//! unique column or primary key starts with.
-use crate::typescript::rules::persistence::orm_bindings::{names_own_class, object_of, properties_of, static_key_name, value_of};
-use crate::typescript::rules::support::scope::Scopes;
+//! Drizzle `pgTable` foreign keys (`.references(...)`, `foreignKey(...)`) that no index, unique column or primary key
+//! starts with.
+use crate::typescript::rules::persistence::orm_bindings::{
+    names_own_class, object_of, properties_of, static_key_name, value_of,
+};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::{definitions, library_binding};
-use crate::typescript::rules::support::scope::DefKind;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const DRIZZLE: &[&str] = &["drizzle-orm"];
@@ -35,13 +37,22 @@ enum Namer {
 
 impl Namer {
     fn of(parameter: Option<Node>) -> Namer {
-        if let Some(name) = parameter.filter(|parameter| parameter.is("Identifier")).and_then(|parameter| parameter.name()) {
+        if let Some(name) = parameter
+            .filter(|parameter| parameter.is("Identifier"))
+            .and_then(|parameter| parameter.name())
+        {
             return Namer::Parameter(name.into_owned());
         }
-        let properties = parameter.filter(|parameter| parameter.is("ObjectPattern")).map(|pattern| pattern.nodes("properties")).unwrap_or_default();
+        let properties = parameter
+            .filter(|parameter| parameter.is("ObjectPattern"))
+            .map_or_default(|pattern| pattern.nodes("properties"));
         let mut locals = HashMap::new();
         for property in properties.into_iter().filter(|property| property.is("Property")) {
-            if let Some(local) = property.node("value").filter(|value| value.is("Identifier")).and_then(|value| value.name()) {
+            if let Some(local) = property
+                .node("value")
+                .filter(|value| value.is("Identifier"))
+                .and_then(|value| value.name())
+            {
                 locals.insert(local.into_owned(), static_key_name(property));
             }
         }
@@ -51,11 +62,21 @@ impl Namer {
     fn name(&self, node: Node) -> Option<String> {
         match self {
             Namer::Parameter(parameter) => {
-                let object = node.node("object").filter(|object| node.is("MemberExpression") && object.is("Identifier"))?;
-                if object.name().as_deref() == Some(parameter.as_str()) { static_key_name(node) } else { None }
+                let object = node
+                    .node("object")
+                    .filter(|object| node.is("MemberExpression") && object.is("Identifier"))?;
+                if object.name().as_deref() == Some(parameter.as_str()) {
+                    static_key_name(node)
+                } else {
+                    None
+                }
             }
             Namer::Locals(locals) => {
-                if node.is("Identifier") { locals.get(node.name()?.as_ref()).cloned().flatten() } else { None }
+                if node.is("Identifier") {
+                    locals.get(node.name()?.as_ref()).cloned().flatten()
+                } else {
+                    None
+                }
             }
         }
     }
@@ -66,7 +87,9 @@ fn is_function(node: Option<Node>) -> bool {
 }
 
 fn method_name(call: Node) -> Option<String> {
-    call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(static_key_name)
+    call.node("callee")
+        .filter(|callee| callee.is("MemberExpression"))
+        .and_then(static_key_name)
 }
 
 fn method_is(call: Node, names: &[&str]) -> bool {
@@ -78,9 +101,13 @@ fn chain_of(expression: Option<Node>) -> Vec<Node> {
     let mut calls = Vec::new();
     let mut next = expression;
     while let Some(node) = next.filter(|node| node.is("CallExpression")) {
-        calls.insert(0, node);
-        next = node.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+        calls.push(node);
+        next = node
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"));
     }
+    calls.reverse();
     calls
 }
 
@@ -89,7 +116,10 @@ fn returned(callback: Node) -> Option<Node> {
     if !body.is("BlockStatement") {
         return Some(body);
     }
-    body.nodes("body").into_iter().find(|statement| statement.is("ReturnStatement")).and_then(|statement| statement.node("argument"))
+    body.nodes("body")
+        .into_iter()
+        .find(|statement| statement.is("ReturnStatement"))
+        .and_then(|statement| statement.node("argument"))
 }
 
 fn columns_of(nodes: &[Option<Node>], namer: &Namer) -> Columns {
@@ -97,7 +127,10 @@ fn columns_of(nodes: &[Option<Node>], namer: &Namer) -> Columns {
         .iter()
         .map(|node| {
             let base = chain_of(*node).into_iter().next();
-            let modified = base.filter(|base| method_is(*base, &MODIFIERS)).and_then(|base| base.node("callee")).and_then(|callee| callee.node("object"));
+            let modified = base
+                .filter(|base| method_is(*base, &MODIFIERS))
+                .and_then(|base| base.node("callee"))
+                .and_then(|callee| callee.node("object"));
             modified.or(*node).and_then(|unwrapped| namer.name(unwrapped))
         })
         .collect()
@@ -105,7 +138,9 @@ fn columns_of(nodes: &[Option<Node>], namer: &Namer) -> Columns {
 
 fn is_leading_cover(index: &Columns, columns: &[String]) -> bool {
     let lead = &index[..columns.len().min(index.len())];
-    columns.iter().all(|column| lead.iter().any(|entry| entry.as_deref() == Some(column.as_str())))
+    columns
+        .iter()
+        .all(|column| lead.iter().any(|entry| entry.as_deref() == Some(column.as_str())))
 }
 
 struct Tables<'c, 'a, 's> {
@@ -129,8 +164,14 @@ impl<'s> Tables<'_, '_, 's> {
         }
         let binding = library_binding(self.scopes, base, DRIZZLE)?;
         match member {
-            None => binding.name.or_else(|| base.name().map(|name| name.into_owned())),
-            Some(member) => if binding.name.is_none() { static_key_name(member) } else { None },
+            None => binding.name.or_else(|| base.name().map(Cow::into_owned)),
+            Some(member) => {
+                if binding.name.is_none() {
+                    static_key_name(member)
+                } else {
+                    None
+                }
+            }
         }
     }
 
@@ -138,7 +179,8 @@ impl<'s> Tables<'_, '_, 's> {
     fn initializer(&self, identifier: Node<'s>) -> Option<Node<'s>> {
         let found = definitions(self.scopes, identifier)?;
         let [definition] = found.as_slice() else { return None };
-        let plain = definition.kind == DefKind::Variable && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
+        let plain =
+            definition.kind == DefKind::Variable && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
         if plain { definition.node.node("init") } else { None }
     }
 
@@ -147,16 +189,24 @@ impl<'s> Tables<'_, '_, 's> {
             Some(node) if node.is("Identifier") => self.initializer(node),
             _ => node,
         };
-        created.filter(|created| created.is("CallExpression")).is_some_and(|created| self.imported_name(created.node("callee")).as_deref() == Some(name))
+        created
+            .filter(|created| created.is("CallExpression"))
+            .is_some_and(|created| self.imported_name(created.node("callee")).as_deref() == Some(name))
     }
 
     fn is_table(&self, call: Node<'s>) -> bool {
         let callee = call.node("callee");
-        if self.imported_name(callee).is_some_and(|name| TABLES.contains(&name.as_str())) || self.created_by(callee, "pgTableCreator") {
+        if self
+            .imported_name(callee)
+            .is_some_and(|name| TABLES.contains(&name.as_str()))
+            || self.created_by(callee, "pgTableCreator")
+        {
             return true;
         }
         callee.is_some_and(|callee| {
-            callee.is("MemberExpression") && static_key_name(callee).as_deref() == Some("table") && self.created_by(callee.node("object"), "pgSchema")
+            callee.is("MemberExpression")
+                && static_key_name(callee).as_deref() == Some("table")
+                && self.created_by(callee.node("object"), "pgSchema")
         })
     }
 
@@ -172,7 +222,9 @@ impl<'s> Tables<'_, '_, 's> {
 
     fn builder_facts(&self, expression: Option<Node<'s>>, namer: &Namer) -> Facts<'s> {
         let chain = chain_of(expression);
-        let Some((first, rest)) = chain.split_first() else { return Facts::default() };
+        let Some((first, rest)) = chain.split_first() else {
+            return Facts::default();
+        };
         let builder = self.imported_name(first.node("callee"));
         let is = |names: &[&str]| builder.as_deref().is_some_and(|builder| names.contains(&builder));
         if is(&INDEX_BUILDERS) {
@@ -186,42 +238,77 @@ impl<'s> Tables<'_, '_, 's> {
                 (None, Some(using)) => using.list("arguments").into_iter().skip(1).collect(),
                 (None, None) => Vec::new(),
             };
-            return Facts { indexes: vec![columns_of(&listed, namer)], foreign_keys: Vec::new() };
+            return Facts {
+                indexes: vec![columns_of(&listed, namer)],
+                foreign_keys: Vec::new(),
+            };
         }
         if !is(&KEY_BUILDERS) {
             return Facts::default();
         }
         let columns = self.listed_columns(*first, namer);
         if builder.as_deref() == Some(PRIMARY_KEY) {
-            Facts { indexes: vec![columns], foreign_keys: Vec::new() }
+            Facts {
+                indexes: vec![columns],
+                foreign_keys: Vec::new(),
+            }
         } else {
-            Facts { indexes: Vec::new(), foreign_keys: vec![(*first, columns)] }
+            Facts {
+                indexes: Vec::new(),
+                foreign_keys: vec![(*first, columns)],
+            }
         }
     }
 
     fn extra_entries(&self, config: Option<Node<'s>>) -> Vec<Facts<'s>> {
-        let Some(callback) = self.maybe_value(config).filter(|callback| is_function(Some(*callback))) else { return Vec::new() };
+        let Some(callback) = self.maybe_value(config).filter(|callback| is_function(Some(*callback))) else {
+            return Vec::new();
+        };
         let namer = Namer::of(callback.list("params").first().copied().flatten());
         let body = returned(callback);
-        let mut entries: Vec<Option<Node>> = body.filter(|body| body.is("ArrayExpression")).map(|body| body.list("elements")).unwrap_or_default();
+        let mut entries: Vec<Option<Node>> = body
+            .filter(|body| body.is("ArrayExpression"))
+            .map_or_default(|body| body.list("elements"));
         if let Some(object) = body.filter(|body| body.is("ObjectExpression")) {
-            entries.extend(properties_of(self.scopes, Some(object)).values().map(|property| property.node("value")));
+            entries.extend(
+                properties_of(self.scopes, Some(object))
+                    .values()
+                    .map(|property| property.node("value")),
+            );
         }
-        entries.into_iter().map(|node| self.builder_facts(node, &namer)).collect()
+        entries
+            .into_iter()
+            .map(|node| self.builder_facts(node, &namer))
+            .collect()
     }
 
     fn column_facts(&self, columns: Option<Node<'s>>) -> Vec<Facts<'s>> {
         let value = self.maybe_value(columns);
-        let object = if is_function(value) { value.and_then(returned) } else { value };
+        let object = if is_function(value) {
+            value.and_then(returned)
+        } else {
+            value
+        };
         let properties = properties_of(self.scopes, object_of(self.scopes, object));
         let mut found = Vec::new();
         for property in properties.values() {
-            let Some(name) = static_key_name(property) else { continue };
+            let Some(name) = static_key_name(property) else {
+                continue;
+            };
             let chain = chain_of(property.node("value"));
             if chain.iter().any(|call| method_is(*call, &KEYED_COLUMN)) {
-                found.push(Facts { indexes: vec![vec![Some(name)]], foreign_keys: Vec::new() });
-            } else if let Some(references) = chain.iter().find(|call| method_name(**call).as_deref() == Some("references")) {
-                found.push(Facts { indexes: Vec::new(), foreign_keys: vec![(*references, vec![Some(name)])] });
+                found.push(Facts {
+                    indexes: vec![vec![Some(name)]],
+                    foreign_keys: Vec::new(),
+                });
+            } else if let Some(references) = chain
+                .iter()
+                .find(|call| method_name(**call).as_deref() == Some("references"))
+            {
+                found.push(Facts {
+                    indexes: Vec::new(),
+                    foreign_keys: vec![(*references, vec![Some(name)])],
+                });
             }
         }
         found
@@ -241,10 +328,16 @@ pub fn unindexed_table_keys<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Vec<
     let indexes: Vec<&Columns> = facts.iter().flat_map(|fact| fact.indexes.iter()).collect();
     let mut found = Vec::new();
     for (node, keys) in facts.iter().flat_map(|fact| fact.foreign_keys.iter()) {
-        let named: Option<Vec<String>> = keys.iter().map(|key| key.clone().filter(|key| !key.is_empty())).collect();
+        let named: Option<Vec<String>> = keys
+            .iter()
+            .map(|key| key.clone().filter(|key| !key.is_empty()))
+            .collect();
         let Some(named) = named else { continue };
         if !indexes.iter().any(|index| is_leading_cover(index, &named)) {
-            found.push(TableKey { node: *node, columns: named });
+            found.push(TableKey {
+                node: *node,
+                columns: named,
+            });
         }
     }
     found

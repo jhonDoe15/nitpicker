@@ -7,11 +7,17 @@ fn single(unit: u16) -> Option<char> {
 }
 
 fn upper_of(unit: u16) -> String {
-    single(unit).map_or_else(|| String::from_utf16_lossy(&[unit]), |character| character.to_uppercase().collect())
+    single(unit).map_or_else(
+        || String::from_utf16_lossy(&[unit]),
+        |character| character.to_uppercase().collect(),
+    )
 }
 
 fn lower_of(unit: u16) -> String {
-    single(unit).map_or_else(|| String::from_utf16_lossy(&[unit]), |character| character.to_lowercase().collect())
+    single(unit).map_or_else(
+        || String::from_utf16_lossy(&[unit]),
+        |character| character.to_lowercase().collect(),
+    )
 }
 
 /// `name[at] === name[at].toUpperCase()`; a lone surrogate half is its own upper case.
@@ -90,8 +96,20 @@ pub fn matches(format: usize, name: &[u16]) -> bool {
 
 /// Letters newer than the Unicode tables of TypeScript's scanner, which it does not take as identifier characters.
 const NEWER_LETTERS: [(u16, u16); 15] = [
-    (0x0558, 0x0558), (0x058B, 0x058C), (0x088F, 0x088F), (0x0C5C, 0x0C5C), (0x0CDC, 0x0CDC), (0x1C89, 0x1C8A), (0x208F, 0x208F),
-    (0x209D, 0x209F), (0xA7CB, 0xA7CF), (0xA7D2, 0xA7D2), (0xA7D4, 0xA7D4), (0xA7DA, 0xA7DD), (0xA7E2, 0xA7E2), (0xA7F1, 0xA7F1),
+    (0x0558, 0x0558),
+    (0x058B, 0x058C),
+    (0x088F, 0x088F),
+    (0x0C5C, 0x0C5C),
+    (0x0CDC, 0x0CDC),
+    (0x1C89, 0x1C8A),
+    (0x208F, 0x208F),
+    (0x209D, 0x209F),
+    (0xA7CB, 0xA7CF),
+    (0xA7D2, 0xA7D2),
+    (0xA7D4, 0xA7D4),
+    (0xA7DA, 0xA7DD),
+    (0xA7E2, 0xA7E2),
+    (0xA7F1, 0xA7F1),
     (0xAB6C, 0xAB6D),
 ];
 const NEWER_MARKS: [(u16, u16); 4] = [(0x05C8, 0x05C9), (0x0897, 0x0897), (0x0B53, 0x0B54), (0x1ACF, 0x1AF0)];
@@ -110,6 +128,8 @@ fn continues(unit: u16) -> bool {
 
 /// `requiresQuoting(name)` with the latest language version: each UTF-16 unit must start or continue an identifier.
 pub fn requires_quoting(name: &[u16]) -> bool {
-    let Some((first, rest)) = name.split_first() else { return true };
+    let Some((first, rest)) = name.split_first() else {
+        return true;
+    };
     !starts(*first) || !rest.iter().all(|unit| continues(*unit))
 }

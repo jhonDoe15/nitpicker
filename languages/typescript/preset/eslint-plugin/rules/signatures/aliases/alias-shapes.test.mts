@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../no-parameter-mutation.mts';
 
 const project = typedTsProject('nitpicker-parameter-aliases-', {
   typeScriptOnly: true,
@@ -24,7 +23,7 @@ const LET_ALIAS = [
   '}',
 ].join('\n');
 
-project.tester.run('no-parameter-mutation aliases', rule, {
+project.tester.run('no-parameter-mutation aliases', {
   valid: [
     typed(
       'export function f(items: string[]) { items = grow(items); return items; }\nfunction grow(list: string[]) { ' +
@@ -140,6 +139,13 @@ project.tester.run('no-parameter-mutation aliases', rule, {
       'export function f(defaults: { lib: { entry: string } }, options: { lib: { entry: string } }) { const merged ' +
         '= withDefaults(defaults, options); merged.lib.entry = "x"; return merged; }\nfunction withDefaults<T>(a: T, ' +
         'b: T): T { return { ...a, ...b }; }',
+      'propertyWrite',
+      'merged.lib.entry',
+    ),
+    flagged(
+      'export function f(options: { lib: { entry: string } }) { const merged = named({ name: "x" }, options); ' +
+        'merged.lib.entry = "x"; return merged; }\nfunction named<T>({ name }: { name: string }, b: T): T { ' +
+        'log(name); return { ...b }; }',
       'propertyWrite',
       'merged.lib.entry',
     ),

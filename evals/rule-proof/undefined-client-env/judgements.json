@@ -1,0 +1,158 @@
+{
+  "e25ceba185de": {
+    "verdict": "true",
+    "reason": "A client component calls the helper, which looks the name up as process.env[name]. The fix writes the variable out."
+  },
+  "94858d24981e": {
+    "verdict": "true",
+    "reason": "A client component calls the helper, which looks the name up as process.env[name]. The fix writes the variable out."
+  },
+  "5ee224939a91": {
+    "verdict": "true",
+    "reason": "A client component calls the helper, which looks the name up as process.env[name]. The fix writes the variable out."
+  },
+  "3fa91a2cef49": {
+    "verdict": "true",
+    "reason": "A client component calls the helper, which looks the name up as process.env[name]. The fix writes the variable out."
+  },
+  "974fec0eea7d": {
+    "verdict": "true",
+    "reason": "A client page compares a private variable, so the comparison is always false in the browser. The fix gives it the public prefix."
+  },
+  "43e84b84b7ce": {
+    "verdict": "true",
+    "reason": "The client component requests `undefined/...`. The fix gives the variable the public prefix."
+  },
+  "1717c19a68f1": {
+    "verdict": "true",
+    "reason": "The client component requests `undefined/...`. The fix gives the variable the public prefix."
+  },
+  "7b2c06e6552e": {
+    "verdict": "true",
+    "reason": "The client component requests `undefined/...`. The fix gives the variable the public prefix."
+  },
+  "84ab1506a5a2": {
+    "verdict": "true",
+    "reason": "Vite leaves the name out of import.meta.env, so the payment key is always missing. The fix gives it the VITE_ prefix."
+  },
+  "b6ef9da60075": {
+    "verdict": "true",
+    "reason": "Vite leaves the name out of import.meta.env, so the payment key is always missing. The fix gives it the VITE_ prefix."
+  },
+  "7bb217705aca": {
+    "verdict": "true",
+    "reason": "The client component configures the chat with the text `undefined`."
+  },
+  "12b226cac7f2": {
+    "verdict": "true",
+    "reason": "Pages build links with this helper in the browser, where the variable is missing, so a deployed app links to localhost."
+  },
+  "71b993c8fe8b": {
+    "verdict": "true",
+    "reason": "Pages build links with this helper in the browser, where the variable is missing, so a deployed app links to localhost."
+  },
+  "411c90e3191d": {
+    "verdict": "unrelated",
+    "reason": "Reports how the key is spelled."
+  },
+  "55b2253977c5": {
+    "verdict": "unrelated",
+    "reason": "Reports how the key is spelled."
+  },
+  "58bf5ebd1b1d": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "9ceee4b1436b": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "b77220ded095": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "f41ba4eb4aa1": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "f142eac9e946": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "6821b0ec57bc": {
+    "verdict": "unrelated",
+    "reason": "Reports every read of the environment outside the composition root, also one that works in the browser, and says nothing about this one being undefined there."
+  },
+  "29be18c51653": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "cc0802c7d05e": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "ce51f842b456": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "d6c364984bed": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "df8c590e7f2f": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "6cc80699d22f": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no type definitions for the environment."
+  },
+  "1ea4078c5a42": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no Node types, so the operand has no type."
+  },
+  "faa62ef42c16": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no Node types, so the operand has no type."
+  },
+  "c9f4442748f6": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no Node types, so the operand has no type."
+  },
+  "90cda729873b": {
+    "verdict": "unrelated",
+    "reason": "The gate copy has no Node types, so the operand has no type."
+  },
+  "11ce382b0b38": {
+    "verdict": "unrelated",
+    "reason": "Reports fetching in an effect."
+  },
+  "23eca33a2e93": {
+    "verdict": "unrelated",
+    "reason": "Reports fetching in an effect."
+  },
+  "e85c064504ae": {
+    "verdict": "unrelated",
+    "reason": "Reports fetching in an effect."
+  },
+  "5667431824cf": {
+    "verdict": "unrelated",
+    "reason": "Reports a request without a timeout."
+  },
+  "b75a59750617": {
+    "verdict": "unrelated",
+    "reason": "Reports a request without a timeout."
+  },
+  "7640f4e39eca": {
+    "verdict": "unrelated",
+    "reason": "Reports a request without a timeout."
+  },
+  "d9b5826fbfb3": {
+    "verdict": "unrelated",
+    "reason": "Reports the use of this."
+  },
+  "c59e423c8771": {
+    "verdict": "true",
+    "reason": "The client component imports the settings object, so the module loads in the browser, where the computed lookup of this public name is undefined and throws."
+  }
+}

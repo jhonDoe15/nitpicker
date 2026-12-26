@@ -62,7 +62,7 @@ describe('facts the engine rules get from the project', () => {
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
       'no-interval-polling-in-tests.fixture=false',
       ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
-      'no-multiple-collection-joins.joins-by-default=true',
+      'no-multiple-collection-joins.load-strategy=version-default',
       ...[
         'no-query-per-parent',
         'no-remote-call-in-transaction',
@@ -92,6 +92,7 @@ describe('facts the engine rules get from the project', () => {
       'no-unatomic-writes.orms=[]',
       'no-unatomic-writes.opens-transactions=[]',
       'no-unsafe-deserialization.yaml-major=',
+      'no-uncoerced-request-input.casts-only=',
       'no-untrimmed-request-text.global-trimmer=false',
       'no-route-without-auth.entries=[]',
       'no-sql-string-building.sql-library=',
@@ -123,6 +124,7 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.fake-clock=`vi.useFakeTimers()` and `vi.setSystemTime(...)`',
       'no-real-time-random-or-network.fix-random=`vi.spyOn(Math, "random")`',
       'no-real-time-random-or-network.network=false',
+      'no-uncleared-shared-mock.restores-all=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
       'no-unused-dom-environment.runnable=false',
@@ -130,6 +132,7 @@ describe('facts the engine rules get from the project', () => {
       'no-raised-test-timeout.test-ceiling=10000',
       'no-raised-test-timeout.hook-ceiling=10000',
       'require-test-process-timeout.timeout=10000',
+      'no-boolean-flag-parameter.jsdoc=false',
       `untested-round-trip.root=${directory}`,
       'no-comments.jsdoc-types=false',
       'no-comments.suppressions-only=false',
@@ -157,8 +160,10 @@ describe('facts the engine rules get from the project', () => {
       expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
       'no-ui-framework-in-domain.through-shared={}',
       'no-sequential-independent-reads.orms=[]',
+      'release-listeners-on-close.composition-root=false',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
+      testSourcesSetting('unbounded-fan-out'),
       'react-single-styling-approach.approach=',
       'effect-no-manual-error-tag.effect=false',
       'effect-no-manual-tag-comparison.effect=false',
@@ -412,17 +417,5 @@ describe('conditions the engine asks about', () => {
         'src/i18n.ts': 'export const options = { interpolation: { escapeValue: false } };\n',
       }),
     ]).toEqual([false, true, false]);
-  });
-
-  it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {
-    const supports = ENGINE_PLUGIN_RULES.get('no-boolean-flag-parameter')?.supports;
-
-    expect([
-      supports?.([]),
-      supports?.([null]),
-      supports?.([{}]),
-      supports?.([{ jsdoc: false }]),
-      supports?.([{ jsdoc: true }]),
-    ]).toEqual([true, true, true, true, false]);
   });
 });

@@ -3,6 +3,7 @@ import { quickSummary } from './summary.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import type { ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { present } from '../../shared/near-duplicates/tree/nodes.mts';
 
 type Invocation = ReturnType<ProfiledAnalyzer['createInvocation']>;
 
@@ -11,9 +12,7 @@ type Profile = {
   readonly analyzerNames?: readonly string[];
 };
 
-const summaryOf: (skipped: readonly string[]) => unknown = quickSummary;
-
-const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'test-console'];
+const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'rust-tests', 'test-console'];
 
 const JVM_SKIPPED_TOOLS = ['tests', 'jacoco', 'crap', 'pit', 'test-runtime'];
 
@@ -68,15 +67,21 @@ export function withoutTestRun(analyzers: readonly ProfiledAnalyzer[]): {
   readonly analyzers: readonly ProfiledAnalyzer[];
   readonly skipped: readonly string[];
 } {
-  const changed = analyzers.filter(
-    (analyzer) =>
-      analyzer.custom !== true && analyzer.quick !== true && QUICK_SKIPPED_TOOLS.has(analyzer.name),
+  const changed = new Set(
+    analyzers.filter(
+      (analyzer) =>
+        analyzer.custom !== true &&
+        analyzer.quick !== true &&
+        QUICK_SKIPPED_TOOLS.has(analyzer.name),
+    ),
   );
   return {
     analyzers: analyzers.map((analyzer) =>
-      changed.includes(analyzer) ? quickAnalyzer(analyzer) : analyzer,
+      changed.has(analyzer) ? quickAnalyzer(analyzer) : analyzer,
     ),
-    skipped: [...new Set(changed.flatMap(({ name }) => QUICK_SKIPPED_TOOLS.get(name) ?? []))],
+    skipped: [
+      ...new Set([...changed].flatMap(({ name }) => present(QUICK_SKIPPED_TOOLS.get(name)))),
+    ],
   };
 }
 
@@ -143,6 +148,6 @@ export function applyRunProfile(
   const skipped = skippedChecks(selectedAnalyzers(analyzers, analyzerNames));
   return {
     analyzers: analyzers.filter((analyzer) => !isSkipped(analyzer)).map(quickAnalyzer),
-    quick: summaryOf([...new Set(skipped)]),
+    quick: quickSummary([...new Set(skipped)]),
   };
 }

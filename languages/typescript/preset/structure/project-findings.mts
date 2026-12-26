@@ -1,5 +1,6 @@
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import { readHeadPolicy, readLayout, reuseFindings } from './typed/rule-views.mts';
+import { readHeadPolicy, readLayout } from '../head-policy.mts';
+import { reuseFindings } from './reuse/reuse-findings.mts';
 import { typescriptClassLimitFindings } from './classes/class-limit-findings.mts';
 import { componentStoryFindings } from './component-stories.mts';
 import { typescriptFileLimitFindings } from './limits/file-limits.mts';
@@ -20,7 +21,7 @@ export function typescriptStructureProjectFindings(
     readonly analyzerName: string;
     readonly snapshot: string;
     readonly baselineRoot?: string | undefined;
-    readonly baselinePaths?: unknown;
+    readonly baselinePaths?: ReadonlyMap<string, string> | undefined;
   },
   environment: NodeJS.ProcessEnv = process.env,
 ): Finding[] {

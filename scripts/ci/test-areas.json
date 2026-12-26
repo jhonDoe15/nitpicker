@@ -7,7 +7,8 @@
     "nitpicker.config.json",
     ".github/workflows/**",
     "scripts/ci/**",
-    "scripts/test-shards/**"
+    "scripts/test-shards/**",
+    "scripts/test-coverage/e2e/**"
   ],
   "runAllRoots": ["vitest.config.mts"],
   "setupFiles": {
@@ -27,8 +28,15 @@
       "reason": "The eval tests run the scenarios without naming each one."
     },
     {
+      "id": "rule-proof",
+      "paths": ["evals/rule-proof/**", "evals/java-classes/**"],
+      "tests": ["scripts/rule-proof/**/*.test.*"],
+      "reason": "Pinned cases that the rule proof tool runs by hand; its manifest test reads every proof.json and judgements.json."
+    },
+    {
       "id": "maintainer-tools",
       "paths": [
+        ".git-blame-ignore-revs",
         ".github/dependabot.yml",
         ".pre-commit-hooks.yaml",
         "scripts/errorprone-skip/skip-compare.mts",
@@ -36,14 +44,25 @@
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/issues/score-labels-cli.mts",
+        "scripts/process-log/summarize-cli.mts",
+        "scripts/release/engine-recording/cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
-        "scripts/rule-cost/**",
-        "scripts/rule-plugins/**",
-        "scripts/shard-weights/**",
-        "evals/flow-model/census/run.mts"
+        "scripts/rule-plugins/**"
       ],
       "none": true,
       "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
+    },
+    {
+      "id": "platforms-native-tools",
+      "paths": ["scripts/platforms/native-tools.mts"],
+      "workflow": "platforms",
+      "reason": "The old-glibc and musl jobs of the platforms workflow run this probe; no unit test imports it."
+    },
+    {
+      "id": "platforms-gradle-mirror",
+      "paths": [".github/maven-central-mirror.gradle"],
+      "workflow": "platforms",
+      "reason": "The oldest-versions job of the platforms workflow copies this Gradle init script; no test reads it."
     },
     {
       "id": "python-constraints",
@@ -58,13 +77,80 @@
       "reason": "The container and installed-package jobs build and run these; no unit test reads them."
     },
     {
+      "id": "doc-links",
+      "paths": ["docs/**", "spec/**", "skills/**", "*.md"],
+      "tests": ["scripts/root-tests/doc-links.test.mts"],
+      "reason": "The test follows the links of every page and lists the pages at run time."
+    },
+    {
       "id": "prose",
       "paths": ["skills/**", "docs/**", "**/*.md", "LICENSE", "NOTICE", ".github/release-notes/**"],
       "none": true,
-      "reason": "Prose that no test reads, unless a test names the file or its folder in a path literal."
+      "reason": "Prose that no test but the link test reads, unless a test names the file or its folder in a path literal."
     }
   ],
   "computedImports": [
+    {
+      "file": "languages/java/builds/reuse-ahead/reuse-ahead.integration.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(process.argv[1])"],
+      "loads": ["languages/java/builds/reuse-ahead/reuse-ahead.mts"],
+      "reason": "A script held in a string literal; the test runs it in a process of its own and passes it this one module."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/keyed-rejections.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/fix/project/edits/project-edits.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/fix/project/model/project-model-reads.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(Name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/entries/loaded-folders.test.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "import(path.join(folder, name))",
+        "import(new URL(job, jobs).href)",
+        "import(path.join(jobs, job))",
+        "import(path.join(jobs, name))",
+        "import(process.argv[2] ?? '')"
+      ],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/entries/loaded/loaded-packages.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PAD)", "import(pad)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/report/loaded-by-name.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PADS[0] ?? '')", "import(name)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/fix/dead-code/knip-fix-step.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(PADS[process.argv[2]])"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/go/adapters/near-duplicates/units.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (_ \"embed\"; . \"math\"; \"example.com/shop/v2\" )"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
     {
       "file": "core/diff/execution/processes/hosted-requests.mts",
       "kind": "repo-files",
@@ -192,9 +278,18 @@
     {
       "file": "languages/typescript/adapters/oxlint/plan/configs/config-resolver.mts",
       "kind": "repo-files",
-      "calls": ["import(configModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"],
+      "calls": [
+        "import(metadataConfigModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"
+      ],
       "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
       "reason": "Loads its config path argument: the ESLint wrapper config of this repository in production (oxlint-plan.mts), a test's own temporary config in tests."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-config/registry/lazy-loading.mts",
+      "kind": "repo-files",
+      "calls": ["import(source.url)"],
+      "loads": ["languages/typescript/preset/eslint-plugin/**", "!**/*.test.*"],
+      "reason": "Preloads a lazy policy rule's module: an installed ESLint plugin package, or a nitpicker rule module."
     },
     {
       "file": "languages/typescript/adapters/oxlint/plan/rule-listing.test.mts",
@@ -227,10 +322,22 @@
       "reason": "Loads knip's JSON reporter, resolved from the knip that runs (knip-run.mts)."
     },
     {
-      "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/scope/hosted-run.test.mts",
+      "kind": "package",
+      "calls": ["import(file)"],
+      "reason": "Source text of the fake config loader the test writes; it loads the config files of the test's own scratch trees."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/runs/scope/loaded-knip.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(path.join(dist, file)).href)"],
+      "reason": "Loads createOptions, run, the config loader and the resolver caches from the installed knip's dist folder."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts",
       "kind": "repo-files",
       "calls": [
-        "import(`${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
+        "import(`${pathToFileURL(checkoutModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
       ],
       "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
       "reason": "Loads a policy module by repository path (preset analyzers, the Stryker config) under the policy root, which is this repository's tree or a snapshot of it."
@@ -261,7 +368,7 @@
       "reason": "Loads the URL entry-points-runner passes: the preset entry-points analyzer under the policy root."
     },
     {
-      "file": "languages/typescript/adapters/typed/prettier-layers.mts",
+      "file": "languages/typescript/adapters/typed/checks/prettier-layers.mts",
       "kind": "package",
       "calls": ["import(url)"],
       "reason": "Loads the URL its caller passes: prettier's index.mjs from resolveTool('prettier')."
@@ -270,8 +377,8 @@
       "file": "languages/typescript/fix/project/dead-files/dead-file-guard.mts",
       "kind": "repo-files",
       "calls": [
-        "require(modulePath('../edits/declines.mjs'))",
-        "require(modulePath('../model/project-model.mjs'))"
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../edits/declines.mjs', import.meta.url))))",
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../model/project-model.mjs', import.meta.url))), )"
       ],
       "loads": [
         "languages/typescript/fix/project/model/project-model.m?s",
@@ -295,7 +402,7 @@
     {
       "file": "languages/typescript/fix/project/lazy-recipe.mts",
       "kind": "repo-files",
-      "calls": ["require(modulePath(module))"],
+      "calls": ["require(fileURLToPath(checkoutModuleUrl(new URL(module, import.meta.url))), )"],
       "loads": ["languages/typescript/fix/project/**", "!**/*.test.*"],
       "reason": "Loads a recipe module named relative to this module by project-recipes.mts."
     },
@@ -374,21 +481,24 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
+      "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/environment/dom-evidence.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
       "file": "languages/typescript/preset/eslint-plugin/rules/tree-sitter/no-unknown-tree-sitter-field.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
-      "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.mts",
-      "kind": "not-a-call",
-      "calls": ["import(pathToFileURL(file).href)"],
-      "reason": "The text of a rule message, not a call."
-    },
-    {
       "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.test.mts",
       "kind": "not-a-call",
       "calls": [
+        "import(path['join'](root, 'x.mjs'))",
+        "import(a)",
+        "import(node.path.join(root, \"x.mjs\"))",
         "import(base - offset)",
         "import(resolve(root, 'x.mjs'))",
         "import(configPath)",
@@ -595,9 +705,18 @@
     {
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
-      "calls": ["import(pathToFileURL(opened).href)"],
-      "loads": ["core/reference/generate.m?s"],
-      "reason": "Loads core/reference/generate.mts, or its emitted .mjs."
+      "calls": [
+        "import(pathToFileURL(referenceModuleFile(repositoryRoot, STRIPS_TYPES)).href)",
+        "import(pathToFileURL(RULE_META_SOURCE).href)"
+      ],
+      "loads": ["core/reference/generate.m?s", "scripts/reference/rule-meta/rule-meta.mts"],
+      "reason": "Loads core/reference/generate.mts, or its emitted .mjs, and the lint policy rule data generator."
+    },
+    {
+      "file": "scripts/reference/rule-meta/rule-meta.mts",
+      "kind": "package",
+      "calls": ["import(source.url)"],
+      "reason": "Reads the meta of the installed ESLint plugin and parser packages."
     },
     {
       "file": "shared/messages/troubleshooting.test.mts",
@@ -618,7 +737,7 @@
       "file": "shared/unused-api/unused-api-policy.mts",
       "kind": "not-a-call",
       "calls": [
-        "import (a published package or library counts its own tests as callers, so it is not judged)"
+        "import (a published package or library counts its own tests as callers, so it is not judged; an export a Gradle script calls by name is used)"
       ],
       "reason": "Prose in a rule description string, not a call."
     },
@@ -635,7 +754,28 @@
       "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "file": "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
+      "kind": "repo-files",
+      "calls": ["import(REGISTER_HOOKS)"],
+      "loads": ["languages/typescript/adapters/dependency-graph/cruiser-hooks/register.mts"],
+      "reason": "Registers the dependency-cruiser loader hooks once per host, by the URL cruiser-process.mts builds."
+    },
+    {
+      "file": "languages/java/builds/host/calls/node-calls.mts",
+      "kind": "repo-files",
+      "calls": ["import(request.url)"],
+      "loads": ["languages/java/**", "!**/*.test.*"],
+      "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
+    },
+    {
+      "file": "languages/java/builds/host/calls/node-calls.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(`${NODE_CALLS}?entry`)", "import(`${NODE_CALLS}?failing`)"],
+      "loads": ["languages/java/builds/host/calls/node-calls.mts"],
+      "reason": "Loads node-calls.mts afresh under a query string, so each test runs the call server entry in a module of its own."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.integration.test.mts",
       "kind": "repo-files",
       "calls": ["import(workerData.module)"],
       "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],
@@ -646,6 +786,51 @@
       "kind": "package",
       "calls": ["require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'))"],
       "reason": "Loads the source code fixer of the installed eslint package."
+    },
+    {
+      "file": "languages/python/adapters/project-tools/ruff/resolved/ruff-settings.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (${codes})", "import (F401)"],
+      "reason": "Ruff settings output held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/architecture/entry/command-entries.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(script)"],
+      "loads": [
+        "languages/typescript/preset/architecture/public-contract-usage.mts",
+        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts"
+      ],
+      "reason": "Runs the two architecture commands it names in constants."
+    },
+    {
+      "file": "languages/typescript/preset/architecture/entry/report-scripts.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(script)"],
+      "loads": [
+        "languages/typescript/preset/test-runtime/report.mts",
+        "languages/typescript/preset/entry-points/report.mts"
+      ],
+      "reason": "Runs the two report commands it names in constants."
+    },
+    {
+      "file": "languages/typescript/preset/test-pins/policy/vitest-config-inputs.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(CONFIG)"],
+      "loads": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
+      "reason": "Loads the preset quality Vitest config by a URL held in a constant."
+    },
+    {
+      "file": "languages/typescript/preset/test-runtime/test-runtime-policy.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
     }
   ],
   "languageGates": [

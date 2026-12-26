@@ -14,8 +14,10 @@ import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
+import { SPOTBUGS_NOTICE } from '../../builds/test-support/engine-writing.mts';
 import { runSpotbugs } from './spotbugs-run.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { omittedDetectorNames } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
 const roots: string[] = [];
@@ -43,7 +45,13 @@ type Scenario = {
   readonly compiled?: boolean;
   readonly generated?: boolean;
   readonly listed?: string;
-  readonly engine?: { readonly fails: boolean; readonly alone: boolean };
+  readonly engine?: {
+    readonly fails: boolean;
+    readonly alone: boolean;
+    readonly handsBack?: boolean;
+    readonly jvm?: boolean;
+  };
+  readonly leftBecause?: string;
 };
 
 function engineScript(file: string, marker: string): void {
@@ -53,7 +61,9 @@ function engineScript(file: string, marker: string): void {
       `#!${process.execPath}`,
       "const fs = require('node:fs');",
       "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
-      'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
+      "const unparsed = process.env.FAKE_ENGINE_HANDS_BACK === 'yes' ? ['/src/A.java'] : [];",
+      "const handBacks = unparsed.map((file) => ({ file, rules: ['*'], reason: 'unparsed' }));",
+      'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ schemaVersion: 1, findings: [], handBacks }));',
       `fs.writeFileSync(${JSON.stringify(marker)}, 'done');`,
     ].join('\n'),
   );
@@ -115,6 +125,7 @@ function analyzed(scenario: Scenario = {}): Run {
     tools: { spotbugs: ['spotbugs.jar'], spotbugsPlugins: ['plugin.jar'] },
     configs: scenario.configs ?? {},
     spawn,
+    leftBecause: scenario.leftBecause,
     ...(scenario.auxClasspath === undefined
       ? {}
       : { auxClasspath: scenario.auxClasspath(classes, basedir) }),
@@ -126,7 +137,9 @@ function analyzed(scenario: Scenario = {}): Run {
             environment: {
               JAVA_HOME: path.join(basedir, 'jdk'),
               NITPICKER_ENGINE: engineFile,
+              NITPICKER_SPOTBUGS_JVM: scenario.engine.jvm === false ? '' : '1',
               FAKE_ENGINE_FAILS: scenario.engine.fails ? 'yes' : 'no',
+              FAKE_ENGINE_HANDS_BACK: scenario.engine.handsBack === true ? 'yes' : 'no',
               ...(scenario.engine.alone
                 ? { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' }
                 : {}),
@@ -153,6 +166,10 @@ function valueAfter(tokens: readonly string[] | undefined, flag: string): string
 
 function reportOf(run: Run): string {
   return readFileSync(path.join(run.reportDir, 'spotbugs.sarif'), 'utf8');
+}
+
+function noticeOf(run: Run): unknown {
+  return parseJson(readFileSync(path.join(run.reportDir, 'engine-notice-spotbugs.json'), 'utf8'));
 }
 
 describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
@@ -244,14 +261,53 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
       ]);
     });
 
-    it('runs SpotBugs again without the engine arguments when the engine failed', () => {
+    it('starts no SpotBugs beside a working engine by default', () => {
+      const run = analyzed({ engine: { fails: false, alone: false, jvm: false } });
+
+      expect(run.engineRan).toBe(true);
+      expect(run.spotbugsRuns).toEqual([]);
+    });
+
+    it('runs SpotBugs once, without the engine detectors, when the engine failed', () => {
       const run = analyzed({ engine: { fails: true, alone: false } });
+
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(between(run.spotbugsRuns[0], '-pluginList', '-exclude')).not.toEqual([
+        '-pluginList',
+        'plugin.jar',
+        '-omitVisitors',
+        omittedDetectorNames([]).join(','),
+      ]);
+    });
+
+    it('runs SpotBugs again with only the deliberate drops when the engine hands the module back', () => {
+      const run = analyzed({ engine: { fails: false, alone: false, handsBack: true } });
 
       expect(run.spotbugsRuns).toHaveLength(2);
       expect(between(run.spotbugsRuns[1], '-pluginList', '-exclude')).toEqual([
         '-pluginList',
         'plugin.jar',
+        '-omitVisitors',
+        omittedDetectorNames([]).join(','),
       ]);
+    });
+
+    it('runs SpotBugs once with only the deliberate drops when an engine that ran alone hands back', () => {
+      const run = analyzed({ engine: { fails: false, alone: true, handsBack: true } });
+
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(between(run.spotbugsRuns[0], '-pluginList', '-exclude')).toEqual([
+        '-pluginList',
+        'plugin.jar',
+        '-omitVisitors',
+        omittedDetectorNames([]).join(','),
+      ]);
+    });
+
+    it('runs no SpotBugs when an engine that ran alone failed', () => {
+      const run = analyzed({ engine: { fails: true, alone: true } });
+
+      expect(run.spotbugsRuns).toEqual([]);
     });
 
     it('does not start an engine when the project declares its own SpotBugs arguments', () => {
@@ -269,6 +325,28 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
         '-pluginList',
         'plugin.jar',
       ]);
+      expect(noticeOf(run)).toEqual({
+        ...SPOTBUGS_NOTICE,
+        reason: 'the run uses SpotBugs settings of the project',
+        failed: false,
+        ranInstead: true,
+      });
+    });
+
+    it('notes the reason the caller gives and starts no engine', () => {
+      const run = analyzed({
+        engine: { fails: false, alone: false },
+        leftBecause: 'of the weather',
+      });
+
+      expect(run.engineRan).toBe(false);
+      expect(run.spotbugsRuns).toHaveLength(1);
+      expect(noticeOf(run)).toEqual({
+        ...SPOTBUGS_NOTICE,
+        reason: 'of the weather',
+        failed: false,
+        ranInstead: true,
+      });
     });
   });
 
@@ -289,12 +367,25 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
       expect(reportOf(run)).toBe(EMPTY_SARIF);
     });
 
-    it('writes the empty report for an engine that already failed alone', () => {
-      const run = analyzed({ generated: true, engine: { fails: true, alone: true } });
+    it('writes the empty report when an engine that ran alone hands back nothing to analyze', () => {
+      const run = analyzed({
+        generated: true,
+        engine: { fails: false, alone: true, handsBack: true },
+      });
 
-      expect(run.engineRan).toBe(false);
+      expect(run.engineRan).toBe(true);
       expect(run.spotbugsRuns).toEqual([]);
       expect(reportOf(run)).toBe(EMPTY_SARIF);
+    });
+
+    it('writes an empty SpotBugs report for an engine that already failed alone', () => {
+      const run = analyzed({ generated: true, engine: { fails: true, alone: true } });
+
+      expect(run.spotbugsRuns).toEqual([]);
+      expect(parseJson(reportOf(run))).toEqual({
+        version: '2.1.0',
+        runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+      });
     });
   });
 });

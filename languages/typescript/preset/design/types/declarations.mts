@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { ts } from '../syntax/typed.mts';
+import { depthFirst, ts } from '../syntax/typed.mts';
+import { syntaxChildren } from '../../syntax/children.mts';
 import type { OwnedFile, State, TypeEntry, TypeFact, TypeKind } from '../design-types.mts';
 import { isFunctionValue } from '../syntax/function-values.mts';
 import { heritageClausesOf, lineOf } from '../syntax/nodes.mts';
@@ -9,6 +10,119 @@ import { scopedStatements } from '../syntax/scopes.mts';
 import { enumMemberNames, literalCases } from './enum-cases.mts';
 import { moduleFields, propertyFields } from './fields.mts';
 import { entryOfSymbol } from './type-lookup.mts';
+
+type Wrapper =
+  | TypeScript.ParenthesizedExpression
+  | TypeScript.AsExpression
+  | TypeScript.NonNullExpression
+  | TypeScript.SatisfiesExpression
+  | TypeScript.TypeAssertion;
+
+function hasDecorators(node: TypeScript.Node): boolean {
+  return ts.canHaveDecorators(node) && (ts.getDecorators(node)?.length ?? 0) > 0;
+}
+
+function isDecorated(node: TypeScript.Node): boolean {
+  return Array.from(depthFirst(node, syntaxChildren)).some(hasDecorators);
+}
+
+function assigns(statement: TypeScript.Statement): boolean {
+  if (!ts.isExpressionStatement(statement)) {
+    return false;
+  }
+  const { expression } = statement;
+  if (ts.isCallExpression(expression)) {
+    return (
+      expression.expression.kind === ts.SyntaxKind.SuperKeyword && expression.arguments.length === 0
+    );
+  }
+  return (
+    ts.isBinaryExpression(expression) &&
+    expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isIdentifier(expression.right)
+  );
+}
+
+function isWrapper(value: TypeScript.Expression): value is Wrapper {
+  return (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isNonNullExpression(value) ||
+    ts.isSatisfiesExpression(value) ||
+    ts.isTypeAssertionExpression(value)
+  );
+}
+
+function isBuilt(value: TypeScript.Expression | undefined): boolean {
+  const pending = value === undefined ? [] : [value];
+  for (const current of pending) {
+    if (isWrapper(current)) {
+      pending.push(current.expression);
+    } else {
+      return ts.isNewExpression(current) || ts.isCallExpression(current);
+    }
+  }
+  return false;
+}
+
+function isDeprecated(node: TypeScript.Node): boolean {
+  return node
+    .getSourceFile()
+    .text.slice(node.getFullStart(), node.getStart())
+    .includes('@deprecated');
+}
+
+function isStatic(member: TypeScript.PropertyDeclaration): boolean {
+  return member.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.StaticKeyword) ?? false;
+}
+
+function memberAdds(member: TypeScript.ClassElement): boolean {
+  if (isDeprecated(member)) {
+    return true;
+  }
+  if (ts.isPropertyDeclaration(member)) {
+    return isStatic(member) || isBuilt(member.initializer);
+  }
+  if (ts.isConstructorDeclaration(member)) {
+    return !(member.body?.statements.every(assigns) ?? true);
+  }
+  if (ts.isMethodDeclaration(member)) {
+    return member.body === undefined;
+  }
+  return ts.isClassStaticBlockDeclaration(member);
+}
+
+function classAdds(node: TypeScript.ClassDeclaration): boolean {
+  return (
+    (node.heritageClauses?.length ?? 0) > 0 ||
+    isDecorated(node) ||
+    isDeprecated(node) ||
+    node.members.some(memberAdds)
+  );
+}
+
+function isPlain(statement: TypeScript.Statement): boolean {
+  if (ts.isExportDeclaration(statement)) {
+    return statement.moduleSpecifier === undefined;
+  }
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.every(({ initializer }) =>
+      isFunctionValue(initializer),
+    );
+  }
+  if (ts.isFunctionDeclaration(statement)) {
+    return statement.body !== undefined;
+  }
+  return (
+    ts.isImportDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement)
+  );
+}
+
+function moduleAdds(source: TypeScript.SourceFile): boolean {
+  return !source.statements.every((statement) => isPlain(statement) && !isDeprecated(statement));
+}
 
 type Described = { kind: TypeKind; cases?: string[] };
 
@@ -153,10 +267,17 @@ function fieldsOf(state: State, entry: TypeEntry) {
   if (entry.kind === 'module' && ts.isSourceFile(entry.node)) {
     return moduleFields(
       entry.node,
-      state.registry.exportedByFile.get(entry.node.fileName) ?? new Set(),
+      new Set(state.registry.exportedByFile.get(entry.node.fileName)),
     );
   }
   return entry.kind === 'enum' ? [] : propertyFields(state, entry);
+}
+
+function isAdorned({ node }: TypeEntry): boolean {
+  if (ts.isSourceFile(node)) {
+    return moduleAdds(node);
+  }
+  return ts.isClassDeclaration(node) && classAdds(node);
 }
 
 export function typeFact(state: State, entry: TypeEntry): TypeFact {
@@ -172,5 +293,6 @@ export function typeFact(state: State, entry: TypeEntry): TypeFact {
     ...(fields.length === 0 ? {} : { fields }),
     ...(supertypes.length === 0 ? {} : { supertypes }),
     ...(entry.cases === undefined ? {} : { cases: entry.cases }),
+    ...(isAdorned(entry) ? { adorned: true } : {}),
   };
 }

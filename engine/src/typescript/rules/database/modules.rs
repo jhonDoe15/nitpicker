@@ -1,9 +1,14 @@
-//! `orm-modules.mts`: the ORM a file imports, the local names it binds to ORM exports, and the callee and
-//! receiver shapes the ORM option rules read.
+//! The ORM a file imports, the local names it binds to ORM exports, and the callee and receiver shapes the ORM option
+//! rules read.
 use crate::typescript::rules::security_values::{defs, member_name, static_key, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::writes::imports::loaded_module;
+use regex::Regex;
+use std::borrow::Cow;
+use std::sync::LazyLock;
+
+pub static SEQUELIZE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)sequelize").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Family {
@@ -14,7 +19,12 @@ pub enum Family {
 }
 
 const FAMILIES: [Family; 4] = [Family::TypeOrm, Family::Sequelize, Family::MikroOrm, Family::Drizzle];
-const SEQUELIZE_MODULES: [&str; 4] = ["sequelize", "sequelize-typescript", "@sequelize/core", "@nestjs/sequelize"];
+const SEQUELIZE_MODULES: [&str; 4] = [
+    "sequelize",
+    "sequelize-typescript",
+    "@sequelize/core",
+    "@nestjs/sequelize",
+];
 const FORM_LENGTH: usize = 40;
 
 fn matches(family: Family, source: &str) -> bool {
@@ -49,52 +59,101 @@ fn imported_name(specifier: Node) -> Option<String> {
         return Some("*".to_string());
     }
     let imported = specifier.node("imported")?;
-    if imported.is("Identifier") { imported.name().map(|name| name.into_owned()) } else { imported.text("value").map(|value| value.into_owned()) }
+    if imported.is("Identifier") {
+        imported.name().map(Cow::into_owned)
+    } else {
+        imported.text("value").map(Cow::into_owned)
+    }
 }
 
 fn pattern_bindings(pattern: Node, source: &str) -> Vec<(String, OrmBinding)> {
     if pattern.is("Identifier") {
-        return pattern.name().map(|name| (name.into_owned(), OrmBinding { source: source.to_string(), imported: Some("*".to_string()) })).into_iter().collect();
+        return pattern
+            .name()
+            .map(|name| {
+                (
+                    name.into_owned(),
+                    OrmBinding {
+                        source: source.to_string(),
+                        imported: Some("*".to_string()),
+                    },
+                )
+            })
+            .into_iter()
+            .collect();
     }
-    let properties = if pattern.is("ObjectPattern") { pattern.nodes("properties") } else { Vec::new() };
+    let properties = if pattern.is("ObjectPattern") {
+        pattern.nodes("properties")
+    } else {
+        Vec::new()
+    };
     properties
         .into_iter()
         .filter(|property| property.is("Property"))
         .filter_map(|property| {
             let value = property.node("value").filter(|value| value.is("Identifier"))?;
-            Some((value.name()?.into_owned(), OrmBinding { source: source.to_string(), imported: static_key(property) }))
+            Some((
+                value.name()?.into_owned(),
+                OrmBinding {
+                    source: source.to_string(),
+                    imported: static_key(property),
+                },
+            ))
         })
         .collect()
 }
 
 fn statement_bindings(statement: Node) -> Vec<(String, OrmBinding)> {
     if statement.is("ImportDeclaration") {
-        let source = statement.node("source").and_then(|source| source.text("value")).map(|value| value.into_owned()).unwrap_or_default();
+        let source = statement
+            .node("source")
+            .and_then(|source| source.text("value"))
+            .map_or_default(Cow::into_owned);
         return statement
             .nodes("specifiers")
             .into_iter()
             .filter_map(|specifier| {
                 let local = specifier.node("local")?.name()?.into_owned();
-                Some((local, OrmBinding { source: source.clone(), imported: imported_name(specifier) }))
+                Some((
+                    local,
+                    OrmBinding {
+                        source: source.clone(),
+                        imported: imported_name(specifier),
+                    },
+                ))
             })
             .collect();
     }
     if statement.is("TSImportEqualsDeclaration") {
-        let reference = statement.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"));
+        let reference = statement
+            .node("moduleReference")
+            .filter(|reference| reference.is("TSExternalModuleReference"));
         let source = reference.and_then(|reference| string_value(reference.node("expression")));
-        let local = statement.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
+        let local = statement.node("id").and_then(|id| id.name()).map(Cow::into_owned);
         return match (source, local) {
-            (Some(source), Some(local)) => vec![(local, OrmBinding { source, imported: Some("*".to_string()) })],
+            (Some(source), Some(local)) => vec![(
+                local,
+                OrmBinding {
+                    source,
+                    imported: Some("*".to_string()),
+                },
+            )],
             _ => Vec::new(),
         };
     }
-    let declarators = if statement.is("VariableDeclaration") { statement.nodes("declarations") } else { Vec::new() };
+    let declarators = if statement.is("VariableDeclaration") {
+        statement.nodes("declarations")
+    } else {
+        Vec::new()
+    };
     declarators
         .into_iter()
-        .flat_map(|declarator| match (loaded_module(declarator.node("init")), declarator.node("id")) {
-            (Some(source), Some(id)) => pattern_bindings(id, &source),
-            _ => Vec::new(),
-        })
+        .flat_map(
+            |declarator| match (loaded_module(declarator.node("init")), declarator.node("id")) {
+                (Some(source), Some(id)) => pattern_bindings(id, &source),
+                _ => Vec::new(),
+            },
+        )
         .collect()
 }
 
@@ -102,7 +161,13 @@ fn statements_of(program: Node) -> Vec<Node> {
     program
         .nodes("body")
         .into_iter()
-        .map(|statement| if statement.is("ExportNamedDeclaration") { statement.node("declaration").unwrap_or(statement) } else { statement })
+        .map(|statement| {
+            if statement.is("ExportNamedDeclaration") {
+                statement.node("declaration").unwrap_or(statement)
+            } else {
+                statement
+            }
+        })
         .collect()
 }
 
@@ -115,8 +180,16 @@ impl<'c, 'a, 's> ModuleScope<'c, 'a, 's> {
                 None => bindings.push((local, binding)),
             }
         }
-        let families = FAMILIES.into_iter().filter(|family| bindings.iter().any(|(_, binding)| matches(*family, &binding.source))).collect();
-        ModuleScope { scopes, text, bindings, families }
+        let families = FAMILIES
+            .into_iter()
+            .filter(|family| bindings.iter().any(|(_, binding)| matches(*family, &binding.source)))
+            .collect();
+        ModuleScope {
+            scopes,
+            text,
+            bindings,
+            families,
+        }
     }
 
     pub fn has(&self, family: Family) -> bool {
@@ -129,7 +202,10 @@ impl<'c, 'a, 's> ModuleScope<'c, 'a, 's> {
     }
 
     pub fn binding(&self, name: &str) -> Option<&OrmBinding> {
-        self.bindings.iter().find(|(local, _)| local == name).map(|(_, binding)| binding)
+        self.bindings
+            .iter()
+            .find(|(local, _)| local == name)
+            .map(|(_, binding)| binding)
     }
 
     /// `ormLocals(scope, name)` with the name itself added.
@@ -137,7 +213,9 @@ impl<'c, 'a, 's> ModuleScope<'c, 'a, 's> {
         let mut locals: Vec<String> = self
             .bindings
             .iter()
-            .filter(|(_, binding)| orm_family_of(&binding.source).is_some() && binding.imported.as_deref() == Some(name))
+            .filter(|(_, binding)| {
+                orm_family_of(&binding.source).is_some() && binding.imported.as_deref() == Some(name)
+            })
             .map(|(local, _)| local.clone())
             .collect();
         locals.push(name.to_string());
@@ -167,9 +245,16 @@ impl<'c, 'a, 's> ModuleScope<'c, 'a, 's> {
         if !target.is("Identifier") {
             return None;
         }
-        let definition = defs(self.scopes, target).into_iter().next().filter(|definition| definition.kind == DefKind::Variable)?;
+        let definition = defs(self.scopes, target)
+            .into_iter()
+            .next()
+            .filter(|definition| definition.kind == DefKind::Variable)?;
         let init = unwrapped(definition.node.node("init")?);
-        if init.is("AwaitExpression") { init.node("argument").map(unwrapped) } else { Some(init) }
+        if init.is("AwaitExpression") {
+            init.node("argument").map(unwrapped)
+        } else {
+            Some(init)
+        }
     }
 }
 
@@ -187,21 +272,28 @@ pub fn root_name(node: Node) -> Option<String> {
             None => break,
         }
     }
-    if current.is("Identifier") { current.name().map(|name| name.into_owned()) } else { None }
+    if current.is("Identifier") {
+        current.name().map(Cow::into_owned)
+    } else {
+        None
+    }
 }
 
 /// `calleeLabel`: `name` or `owner.name` of what a call or construction calls.
 pub fn callee_label(call: Node) -> Option<String> {
     let callee = unwrapped(call.node("callee")?);
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if !callee.is("MemberExpression") {
         return None;
     }
     let owner = callee.node("object").map(unwrapped);
     let name = member_name(callee)?;
-    match owner.filter(|owner| owner.is("Identifier")).and_then(|owner| owner.name()) {
+    match owner
+        .filter(|owner| owner.is("Identifier"))
+        .and_then(|owner| owner.name())
+    {
         Some(owner) => Some(format!("{owner}.{name}")),
         None => Some(name),
     }

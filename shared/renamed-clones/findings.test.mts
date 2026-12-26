@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../test-support/temp-projects.mts';
+import { sameSides, seededClones } from '../clone-pairs/test-support/seeded-clones.mts';
 import { renamedClones, renamedFindings, withoutRenamedCopies } from './findings.mts';
 import { present } from '../near-duplicates/tree/nodes.mts';
 import { isRepeatingShape } from './repetition.mts';
@@ -205,5 +206,47 @@ describe('clones that only repeat one or two statements', () => {
         syntax: 'python',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('plain clones next to many renamed ones', () => {
+  it('drops the same plain clones as comparing each with every renamed clone', () => {
+    const plain = seededClones(2_000, 30, 17);
+    const renamed = seededClones(2_000, 30, 19);
+    const expected = plain.filter((clone) => !renamed.some((other) => sameSides(clone, other)));
+
+    expect(expected.length).toBeLessThan(plain.length);
+    expect(withoutRenamedCopies(plain, renamed)).toEqual(expected);
+  });
+});
+
+describe('renamed clones without source text', () => {
+  const clone = (file: string, line: number, other: string, fragment?: string) => ({
+    first: { file, line },
+    second: { file: other, line: 90 },
+    lines: 3,
+    ...(fragment === undefined ? {} : { fragment }),
+  });
+
+  it('orders by both files, then shape, then line, keeping unreadable clones', () => {
+    const clones = [
+      clone('b.ts', 1, 'c.ts'),
+      clone('a.ts', 20, 'c.ts', 'x = y'),
+      clone('a.ts', 1, 'd.ts', 'a = b'),
+      clone('a.ts', 9, 'c.ts', 'a = b'),
+      clone('a.ts', 2, 'c.ts', 'a = b'),
+    ];
+
+    const found = renamedClones(clones, { projectRoot: '/nowhere', syntax: 'typescript' });
+
+    expect(
+      found.map(({ first, second, original }) => [first.file, first.line, second.file, original]),
+    ).toEqual([
+      ['a.ts', 2, 'c.ts', ''],
+      ['a.ts', 9, 'c.ts', ''],
+      ['a.ts', 20, 'c.ts', ''],
+      ['a.ts', 1, 'd.ts', ''],
+      ['b.ts', 1, 'c.ts', ''],
+    ]);
   });
 });

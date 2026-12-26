@@ -11,10 +11,12 @@ import { textOf } from '../../../shared/values/readers.mts';
 import { MAX_PASSES } from './run-recipes.mts';
 import { defineRecipes, runRecipes } from '../test-support/engine-views.mts';
 import type { PlanFile, RecipeSpec } from '../test-support/engine-views.mts';
+import { directWriter } from './writer.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
 const RULE = { tool: 'demo', rule: 'shout' };
+const DISK_FULL = 'a.txt: disk full';
 
 type RunOptions = {
   readonly changed?: Readonly<Record<string, true>>;
@@ -71,6 +73,7 @@ function run(root: string, recipes: readonly RecipeSpec[], options: RunOptions =
   const { changed, ...rest } = options;
   return runRecipes({
     projectRoot: root,
+    writer: directWriter(root),
     files: Object.keys(changed ?? { 'a.txt': true }).map((name) => ({ path: name })),
     recipes: defineRecipes(recipes),
     preset: 'java',
@@ -386,5 +389,50 @@ describe('runRecipes', () => {
       },
     ]);
     expect(existsSync(path.join(elsewhere, 'New.java'))).toBe(false);
+  });
+});
+
+describe('runRecipes failures', () => {
+  function run(overrides: Pick<RecipeSpec, 'plan'>, errors: readonly string[] = []) {
+    const root = temporaryRoot('nitpicker-run-recipes-');
+    writeFiles(root, { 'a.txt': 'quiet\n' });
+    return runRecipes({
+      projectRoot: root,
+      files: [{ path: 'a.txt' }],
+      recipes: defineRecipes([recipe(overrides)]),
+      preset: 'java',
+      selectedRules: undefined,
+      accepts: () => true,
+      writer: {
+        projectRoot: root,
+        apply: () => ({ applied: [], changedMeanwhile: [], errors: [...errors] }),
+      },
+      inputs: undefined,
+    });
+  }
+
+  it('reports a recipe whose plan lists no fixes', () => {
+    const { toolErrors } = run({
+      plan: () => Object.defineProperty({ fixes: [] }, 'fixes', { value: undefined }),
+    });
+
+    expect(toolErrors).toEqual([
+      {
+        tool: 'fix-recipe demo',
+        snapshot: 'fix',
+        message: fixFailure('recipe demo returned no fixes list'),
+      },
+    ]);
+  });
+  it('reports the files the writer could not write', () => {
+    const { toolErrors } = run({ plan: () => ({ fixes: [] }) }, [DISK_FULL]);
+
+    expect(toolErrors).toEqual([
+      {
+        tool: 'fix-apply',
+        snapshot: 'fix',
+        message: fixFailure(`--fix could not write ${DISK_FULL}`),
+      },
+    ]);
   });
 });

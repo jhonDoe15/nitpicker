@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FileMap } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { trackedFiles } from '../../tracked-files.mts';
+import { useTempProjects } from '../../../test-support/temp-projects.mts';
+import { sqlcSchemaFiles } from './sqlc-schemas.mts';
 import { foreignKeyIndexFindings, migratesForeignKeys } from '../foreign-key-index.mts';
 import { yamlDocuments } from '../../../../core/tooling/yaml/yaml-documents.mts';
 
@@ -109,5 +111,22 @@ describe('foreign keys in sqlc schema files', () => {
     });
 
     expect(migratesForeignKeys(projectRoot, files, parseYaml)).toBe(true);
+  });
+});
+
+describe('sqlc schema files', () => {
+  const project = useTempProjects('nitpicker-sqlc-');
+
+  it('matches a glob against folders and passes over configs it cannot read', () => {
+    const root = project({
+      'sqlc.yaml': 'sql:\n  - schema: db/*\n',
+      'a/sqlc.json': '{',
+    });
+    const files = ['sqlc.yaml', 'a/sqlc.json', 'b/sqlc.yaml', 'db/schema/001.sql'];
+
+    expect(sqlcSchemaFiles(root, files, yamlDocuments)).toEqual({
+      checked: ['db/schema/001.sql'],
+      mysql: new Set(),
+    });
   });
 });

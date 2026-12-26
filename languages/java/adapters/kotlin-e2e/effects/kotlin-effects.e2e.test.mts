@@ -8,19 +8,16 @@ import {
   KOTLIN_EFFECTS,
   KOTLIN_EFFECTS_FIXTURE,
 } from '../../effects/test-support/effects-projects.mts';
-import {
-  effectsSummary,
-  loadConfig,
-  readEffectsFindings,
-  sourceFileOf,
-  sourceLocator,
-} from './test-support/kotlin-effects-views.mts';
+import { effectsSummary } from './test-support/kotlin-effects-views.mts';
+import { loadConfig } from '../../../../../core/configuration/config.mts';
+import { readEffectsFindings } from '../../effects/test-support/located-findings.mts';
+import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
+import { startGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 
 await loadLanguages(['java']);
 
@@ -70,9 +67,9 @@ describe.skipIf(!enabled)('the effects engine on a Kotlin project', () => {
     if (result.status !== 0) {
       throw new Error(`Gradle failed: ${result.stderr}`);
     }
-    finishGradleEffects([path.join(projectRoot, 'build', 'nitpicker')], {
+    startGradleEffects([path.join(projectRoot, 'build', 'nitpicker')], {
       environment: process.env,
-    });
+    })();
   }, 180_000);
 
   afterAll(() => {

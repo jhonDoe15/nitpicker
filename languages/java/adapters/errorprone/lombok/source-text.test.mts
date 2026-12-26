@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compiledSources, sourceReader } from './source-text.mts';
+import { compiledSources, projectSources, sourceReader, type SourceLists } from './source-text.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -76,5 +76,47 @@ describe('sourceReader', () => {
       '/a/O.java',
       '/a/T.java',
     ]);
+  });
+
+  it('reads argument files with CRLF line endings', () => {
+    const root = reportRootWith({});
+    writeFileSync(
+      path.join(root, 'errorprone/main.args'),
+      '-encoding\r\nutf-8\r\n--sources\r\n/a/A.java\r\n',
+    );
+
+    expect(compiledSources(root)).toStrictEqual(['/a/A.java']);
+  });
+});
+
+describe('projectSources', () => {
+  it('keys a file it did not compile without an encoding', () => {
+    const { keyOf } = projectSources([reportRootWith({ 'main.args': ['-encoding'] })]);
+
+    expect(keyOf('A.java')).toBe('\0A.java');
+  });
+
+  it('reads the source list of each report root once for all modules of a run', () => {
+    const [first, second] = ['/a/A.java', '/b/B.java'].map((file) =>
+      reportRootWith({ 'main.args': ['--sources', file] }),
+    );
+    const lists: SourceLists = new Map();
+    const reportRoots = [String(first), String(second)];
+    const { sources } = projectSources(reportRoots, lists);
+    for (const root of reportRoots) rmSync(root, { recursive: true });
+
+    expect(projectSources(reportRoots.toReversed(), lists).sources).toEqual(sources.toReversed());
+    expect(projectSources(reportRoots).sources).toEqual([]);
+  });
+});
+
+describe('a report root without argument files', () => {
+  it('compiled nothing and reads any file as UTF-8', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-source-text-'));
+    roots.push(root);
+    const file = path.join(root, 'A.java');
+    writeFileSync(file, 'é');
+
+    expect([compiledSources(root), sourceReader(root)(file)]).toEqual([[], 'é']);
   });
 });

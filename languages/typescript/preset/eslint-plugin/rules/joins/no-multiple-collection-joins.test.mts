@@ -1,28 +1,57 @@
-import { randomUUID } from 'node:crypto';
-import { rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { rmSync } from 'node:fs';
 import { afterAll } from 'vitest';
-import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-multiple-collection-joins.mts';
+import { typescriptRuleTester, type TypedRuleTester } from '../../test-support/rule-tester.mts';
+import {
+  caseIn,
+  crossed,
+  type JoinCase,
+  type JoinCaseWithErrors,
+  type JoinError,
+} from './test-support/join-cases.mts';
 import { ormProject } from './test-support/orm-stubs.mts';
 
 const MANIFEST = JSON.stringify({ dependencies: { '@mikro-orm/core': '^6.0.0' } });
 const root = ormProject();
 const selectInConfig = ormProject({
   'package.json': MANIFEST,
-  'mikro-orm.config.ts': "export default { loadStrategy: 'select-in' };",
+  'mikro-orm.config.ts':
+    "/* loadStrategy: 'joined' */ export default { loadStrategy: 'select-in' };",
 });
+const CORE = 'node_modules/@mikro-orm/core/package.json';
 const version5 = ormProject({
   'package.json': MANIFEST,
-  'node_modules/@mikro-orm/core/package.json': JSON.stringify({ version: '5.9.8' }),
+  [CORE]: JSON.stringify({ version: '5.9.8' }),
+});
+const version7 = ormProject({
+  'package.json': MANIFEST,
+  [CORE]: JSON.stringify({ version: '7.2.16' }),
+});
+const mongo = ormProject({
+  'package.json': JSON.stringify({ dependencies: { '@mikro-orm/mongodb': '^6.0.0' } }),
+  'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
+});
+const noVersion = ormProject({ 'package.json': MANIFEST, [CORE]: '{}' });
+const joinedConfig = ormProject({
+  'package.json': MANIFEST,
+  [CORE]: JSON.stringify({ version: '7.2.16' }),
+  'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
 });
 afterAll(() => {
-  for (const projectRoot of [root, selectInConfig, version5]) {
+  const versions = [version5, version7, noVersion];
+  for (const projectRoot of [root, selectInConfig, joinedConfig, mongo, ...versions]) {
     rmSync(projectRoot, { recursive: true, force: true });
   }
 });
 
-const tester = typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root });
+function typedTester(projectRoot: string): TypedRuleTester {
+  return typescriptRuleTester({
+    project: './tsconfig.json',
+    tsconfigRootDir: projectRoot,
+    disallowAutomaticSingleRunInference: true,
+  });
+}
+
+const tester = typedTester(root);
 
 const TYPEORM = [
   "import { EntityManager, Repository } from 'typeorm';",
@@ -36,32 +65,9 @@ const MIKRO = [
   "import { Author } from './entities';",
   'declare const em: EntityManager;',
   'declare const authors: EntityRepository<Author>;',
+  'declare function pick(): LoadStrategy;',
 ].join('\n');
 const SEQUELIZE = "import { Invoice, Line } from './entities';";
-
-type JoinError = {
-  messageId: string;
-  data: { first: string; second: string };
-  suggestions?: { messageId: string; output: string }[];
-};
-type JoinCase = { filename: string; code: string };
-type JoinCaseWithErrors = JoinCase & { errors: JoinError[] };
-type CaseSource = { header: string; body: string };
-
-function caseIn(projectRoot: string, source: CaseSource & { errors?: undefined }): JoinCase;
-function caseIn(
-  projectRoot: string,
-  source: CaseSource & { errors: JoinError[] },
-): JoinCaseWithErrors;
-function caseIn(
-  projectRoot: string,
-  { header, body, errors }: CaseSource & { errors?: JoinError[] | undefined },
-): JoinCase | JoinCaseWithErrors {
-  const code = `${header}\nexport async function run() {\n${body}\n}\n`;
-  const filename = path.join(projectRoot, `src/case-${randomUUID()}.ts`);
-  writeFileSync(filename, code);
-  return { filename, code, ...(errors === undefined ? {} : { errors }) };
-}
 
 function typed(header: string, body: string): JoinCase;
 function typed(header: string, body: string, errors: JoinError[]): JoinCaseWithErrors;
@@ -69,10 +75,6 @@ function typed(header: string, body: string, errors?: JoinError[]): JoinCase | J
   return errors === undefined
     ? caseIn(root, { header, body })
     : caseIn(root, { header, body, errors });
-}
-
-function crossed(messageId: string, first: string, second: string): JoinError[] {
-  return [{ messageId, data: { first, second } }];
 }
 
 function suggested(
@@ -85,7 +87,7 @@ function suggested(
   return errors.map((error) => ({ ...error, suggestions: [{ messageId, output: text }] }));
 }
 
-tester.run('no-multiple-collection-joins', rule, {
+tester.run('no-multiple-collection-joins', {
   valid: [
     typed(
       TYPEORM,
@@ -140,6 +142,10 @@ tester.run('no-multiple-collection-joins', rule, {
     typed(
       MIKRO,
       "return em.find(Author, {}, { populate: ['books', 'mentor'], strategy: LoadStrategy.JOINED });",
+    ),
+    typed(
+      MIKRO,
+      "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: pick() });",
     ),
     typed(
       SEQUELIZE,
@@ -220,6 +226,11 @@ tester.run('no-multiple-collection-joins', rule, {
     ),
     typed(
       MIKRO,
+      "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: undefined });",
+      crossed('mikroOrm', 'books', 'prizes'),
+    ),
+    typed(
+      MIKRO,
       "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
       crossed('mikroOrm', 'books', 'prizes'),
     ),
@@ -249,24 +260,56 @@ tester.run('no-multiple-collection-joins', rule, {
 for (const [name, projectRoot] of [
   ['a project whose MikroORM config selects in by default', selectInConfig],
   ['a project on MikroORM 5, which selects in by default', version5],
+  ['a project on MikroORM 7, which balances by default', version7],
+  ['a project whose MikroORM version cannot be read', noVersion],
 ] satisfies [string, string][]) {
-  typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: projectRoot }).run(
-    name,
-    rule,
-    {
-      valid: [
-        caseIn(projectRoot, {
-          header: MIKRO,
-          body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
-        }),
-      ],
-      invalid: [
-        caseIn(projectRoot, {
-          header: MIKRO,
-          body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
-          errors: crossed('mikroOrm', 'books', 'prizes'),
-        }),
-      ],
-    },
-  );
+  typedTester(projectRoot).run(`no-multiple-collection-joins: ${name}`, {
+    valid: [
+      caseIn(projectRoot, {
+        header: MIKRO,
+        body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+      }),
+    ],
+    invalid: [
+      caseIn(projectRoot, {
+        header: MIKRO,
+        body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
+        errors: crossed('mikroOrm', 'books', 'prizes'),
+      }),
+    ],
+  });
 }
+
+typedTester(joinedConfig).run('no-multiple-collection-joins: MikroORM 7 joining by default', {
+  valid: [
+    caseIn(joinedConfig, {
+      header: MIKRO,
+      body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
+    }),
+  ],
+  invalid: [
+    caseIn(joinedConfig, {
+      header: MIKRO,
+      body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+      errors: suggested(
+        MIKRO,
+        "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
+        crossed('mikroOrm', 'books', 'prizes'),
+        'selectIn',
+      ),
+    }),
+  ],
+});
+
+typedTester(mongo).run('no-multiple-collection-joins: MikroORM 6 on MongoDB', {
+  valid: [
+    "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+    "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
+  ].map((body) => caseIn(mongo, { header: MIKRO, body })),
+  invalid: [],
+});
+
+typescriptRuleTester().run('no-multiple-collection-joins without types', {
+  valid: ["em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });"],
+  invalid: [],
+});

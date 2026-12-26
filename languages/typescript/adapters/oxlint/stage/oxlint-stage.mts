@@ -10,15 +10,18 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ancestorDirectories, pathInside } from '../../../../../shared/filesystem.mts';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { withoutRejectedOptions } from '../../typecheck/removed-options/inherited-config.mts';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts';
 import { materializedDirectory } from './oxlint-inline-config.mts';
 import { stageConfigOptions } from './oxlint-paths.mts';
+
+const TSCONFIG = 'tsconfig.json';
 
 export type StageConfig = {
   readonly configPath: string;
@@ -26,6 +29,8 @@ export type StageConfig = {
   readonly files: readonly string[];
   readonly typeAware: boolean;
 };
+
+type WrittenConfig = StageConfig & { readonly loadsPlugins: boolean };
 
 type OxlintConfig = {
   readonly plugins: readonly string[];
@@ -37,7 +42,7 @@ type OxlintConfig = {
 
 const ts = typescriptApi();
 
-const STAGE_DIRECTORY = '.nitpicker-oxlint';
+export const STAGE_DIRECTORY = '.nitpicker-oxlint';
 
 export function hideNestedTypeScriptConfigs(
   stage: string,
@@ -50,7 +55,7 @@ export function hideNestedTypeScriptConfigs(
       projectRoot,
       relativeDirectory: directory,
     });
-    unlinkSync(path.join(stageDirectory, 'tsconfig.json'));
+    unlinkSync(path.join(stageDirectory, TSCONFIG));
   }
 }
 
@@ -58,7 +63,7 @@ function nestedConfigDirectories(projectRoot: string, files: readonly string[]):
   const directories = new Set(files.flatMap((file) => relativeAncestors(path.posix.dirname(file))));
   return [...directories]
     .sort()
-    .filter((directory) => existsSync(path.join(projectRoot, directory, 'tsconfig.json')));
+    .filter((directory) => existsSync(path.join(projectRoot, directory, TSCONFIG)));
 }
 
 function relativeAncestors(directory: string): string[] {
@@ -72,19 +77,18 @@ export type Stage = {
 };
 
 export function createStage(projectRoot: string, projectConfigPath: string | undefined): Stage {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-')));
+  const root = realpathSync(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-oxlint-')));
   try {
     const stage =
       projectConfigPath === undefined ? root : mirroredAncestors(root, path.resolve(projectRoot));
     for (const entry of readdirSync(projectRoot)) {
-      if (projectConfigPath !== undefined && entry === 'tsconfig.json') continue;
+      if (projectConfigPath !== undefined && entry === TSCONFIG) {
+        continue;
+      }
       symlinkSync(path.join(projectRoot, entry), path.join(stage, entry));
     }
     if (projectConfigPath !== undefined) {
-      writeFileSync(
-        path.join(stage, 'tsconfig.json'),
-        lintTypeScriptConfig(projectConfigPath, stage),
-      );
+      writeFileSync(path.join(stage, TSCONFIG), lintTypeScriptConfig(projectConfigPath, stage));
     }
     mkdirSync(path.join(stage, STAGE_DIRECTORY));
     return { root, stage };
@@ -131,10 +135,10 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
     projectConfigPath,
     readFileSync(projectConfigPath, 'utf8'),
   );
-  const config = fieldsOf(parsed.config);
   if (parsed.error !== undefined) {
     throw new Error(`Lint TypeScript config ${projectConfigPath} is not valid JSON`);
   }
+  const config = withoutRejectedOptions(fieldsOf(parsed.config), projectConfigPath);
   const rebased = {
     ...config,
     ...(config['extends'] === undefined
@@ -154,6 +158,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       ...compilerOptions,
       ...Object.fromEntries(unset.map((option) => [option, null])),
       noEmit: true,
+      checkers: 1,
     },
   });
 }
@@ -176,7 +181,7 @@ export function writeStageConfigs({
 }: {
   readonly stage: string;
   readonly translation: Translation;
-}): StageConfig[] {
+}): WrittenConfig[] {
   const bridge = checkoutModuleUrl(new URL('../oxlint-bridge.mjs', import.meta.url)).href;
   const jsPlugins = translation.plugins.map((plugin) => {
     writeFileSync(
@@ -200,7 +205,8 @@ export function writeStageConfigs({
     const config = stageConfig(partition, pluginsUsedBy(partition, plugins));
     writeFileSync(configPath, JSON.stringify(config, null, 2));
     writeFileSync(nativeConfigPath, JSON.stringify(nativeConfig(config, bridgedRulePrefixes)));
-    return { configPath, nativeConfigPath, files: partition.files, typeAware };
+    const loadsPlugins = config.jsPlugins.length > 0;
+    return { configPath, nativeConfigPath, files: partition.files, typeAware, loadsPlugins };
   });
 }
 

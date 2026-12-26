@@ -8,27 +8,68 @@ export const STORED_LISTINGS_VARIABLE = 'NITPICKER_PROJECT_LISTINGS';
 
 export const STORED_LISTINGS_OFF = 'off';
 
-const FORMAT = 1;
+const FORMAT = 3;
+const IGNORE_FILE = '.gitignore';
 
 export type StampedListing = {
   readonly tree: TreeListing;
   readonly folders: string[];
+  readonly digests: string[];
+  readonly rootFolders: string[];
   readonly paths: string[];
+  readonly places: string[];
   readonly times: number[];
   readonly stampedAt: number;
+  /** When the files were last read from git, which looks that only move times leave as it was. */
+  readonly listedAt: number;
 };
+
+export function latestOf(
+  own: StampedListing | undefined,
+  stored: StampedListing | undefined,
+): StampedListing | undefined {
+  if (own === undefined || stored === undefined) {
+    return own ?? stored;
+  }
+  return stored.listedAt > own.listedAt ? stored : own;
+}
 
 export type ListingStore = {
   readonly read: (top: string) => StampedListing | undefined;
   readonly write: (top: string, listing: StampedListing) => void;
 };
 
-export function stampedPaths(top: string, tree: TreeListing, folders: readonly string[]): string[] {
-  const ignoreFiles = tree.files.filter((file) => path.posix.basename(file) === IGNORE_FILE);
-  return [
-    ...[...folders, ...ignoreFiles].map((relative) => path.join(top, ...relative.split('/'))),
-    ...tree.gitPaths,
-  ];
+function isIgnoreFile(file: string): boolean {
+  return file === IGNORE_FILE || file.endsWith(`/${IGNORE_FILE}`);
+}
+
+export function absoluteIn(top: string, relative: string): string {
+  return relative === '.' ? top : `${top}${path.sep}${relative.replaceAll('/', path.sep)}`;
+}
+
+type StampedPlaces = Pick<StampedListing, 'paths' | 'places'>;
+
+/**
+ * What a listing stamps: its folders first, then the ignore files, then the files of git, each with
+ * the folder it speaks for.
+ */
+export function stampedPlaces(
+  top: string,
+  tree: TreeListing,
+  folders: readonly string[],
+): StampedPlaces {
+  const ignoreFiles = tree.files.filter(isIgnoreFile);
+  return {
+    paths: [
+      ...[...folders, ...ignoreFiles].map((relative) => absoluteIn(top, relative)),
+      ...tree.gitPaths,
+    ],
+    places: [
+      ...folders,
+      ...ignoreFiles.map((file) => path.posix.dirname(file)),
+      ...tree.gitPaths.map(() => '.'),
+    ],
+  };
 }
 
 const NO_STORE: ListingStore = { read: () => undefined, write: () => undefined };
@@ -49,17 +90,28 @@ function itemsIn<Item>(
   return Array.isArray(value) && items.every(accepts) ? items.filter(accepts) : undefined;
 }
 
-const TEXT_LISTS = ['files', 'links', 'submodules', 'gitPaths', 'folders'];
-const IGNORE_FILE = '.gitignore';
+const TEXT_LISTS = [
+  'files',
+  'links',
+  'submodules',
+  'gitPaths',
+  'folders',
+  'digests',
+  'rootFolders',
+] as const;
+type TextLists = Readonly<Record<(typeof TEXT_LISTS)[number], string[]>>;
 
 function isStoredFor(record: unknown, top: string): boolean {
   return fieldOf(record, 'format') === FORMAT && fieldOf(record, 'top') === top;
 }
 
-function textListsOf(record: unknown): string[][] | undefined {
-  const lists = TEXT_LISTS.map((name) => itemsIn(fieldOf(record, name), isText));
-  const read = lists.filter((list) => list !== undefined);
-  return read.length === lists.length ? read : undefined;
+function textListsOf(record: unknown): TextLists | undefined {
+  const [files, links, submodules, gitPaths, folders, digests, rootFolders] = TEXT_LISTS.map(
+    (name) => itemsIn(fieldOf(record, name), isText),
+  );
+  return files && links && submodules && gitPaths && folders && digests && rootFolders
+    ? { files, links, submodules, gitPaths, folders, digests, rootFolders }
+    : undefined;
 }
 
 function listingOf(record: unknown, top: string): StampedListing | undefined {
@@ -69,13 +121,18 @@ function listingOf(record: unknown, top: string): StampedListing | undefined {
   if (lists === undefined || times === undefined || typeof stampedAt !== 'number') {
     return undefined;
   }
-  const [files = [], links = [], submodules = [], gitPaths = [], folders = []] = lists;
+  const { files, links, submodules, gitPaths, folders, digests, rootFolders } = lists;
   const tree = { files, links: new Set(links), submodules: new Set(submodules), gitPaths };
-  const paths = stampedPaths(top, tree, folders);
-  return times.length === paths.length ? { tree, folders, paths, times, stampedAt } : undefined;
+  const { paths, places } = stampedPlaces(top, tree, folders);
+  return times.length === paths.length && digests.length === folders.length
+    ? { tree, folders, digests, rootFolders, paths, places, times, stampedAt, listedAt: stampedAt }
+    : undefined;
 }
 
-function recordOf(top: string, { tree, folders, times, stampedAt }: StampedListing): object {
+function recordOf(
+  top: string,
+  { tree, folders, digests, rootFolders, times, stampedAt }: StampedListing,
+): object {
   return {
     format: FORMAT,
     top,
@@ -84,6 +141,8 @@ function recordOf(top: string, { tree, folders, times, stampedAt }: StampedListi
     submodules: [...tree.submodules],
     gitPaths: tree.gitPaths,
     folders,
+    digests,
+    rootFolders,
     times,
     stampedAt,
   };

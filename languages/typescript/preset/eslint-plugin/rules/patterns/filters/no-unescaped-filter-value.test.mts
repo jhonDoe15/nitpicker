@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unescaped-filter-value.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, value: string, operator: string) {
   return { code, errors: [{ messageId: 'unescapedValue', data: { value, operator } }] };
 }
 
-tester.run('no-unescaped-filter-value', rule, {
+tester.run('no-unescaped-filter-value', {
   valid: [
     'export const a = (p: string, n: string) => prisma.dataset.findMany({ where: { projectId: p, name: { startsWith: escapeSqlLikePattern(n) + " (copy" } } });',
     'export const a = (n: string) => prisma.dataset.findMany({ where: { name: { contains: "draft" } } });',
@@ -33,6 +32,9 @@ tester.run('no-unescaped-filter-value', rule, {
     `export const a = (n: string) => Like(\`%\${escapeLike(n)}%\`);`,
     'export const a = (n: string) => like(table.name, "a%");',
     'export const a = (n: string) => ({ [Op.eq]: n });',
+    'export const a = (n: string) => ({ [Other.iLike]: n });',
+    'export const a = (n: string) => ({ [pick()]: n });',
+    'export const a = ({ startsWith }: { startsWith: string }) => startsWith;',
     'export const a = (n: number) => ({ $like: 5 });',
     'export const q = { startsWith: "x" };',
     'export const f = (s: string) => ({ contains: s });',
@@ -102,5 +104,36 @@ tester.run('no-unescaped-filter-value', rule, {
     ),
     flagged(`export const a = (n: string) => ({ [Op.iLike]: \`%\${n}%\` });`, 'n', 'Op.iLike'),
     flagged('export const a = (n: string) => ({ $regex: n });', 'n', '$regex'),
+  ],
+});
+
+tester.run('no-unescaped-filter-value with unnamed callees and combined values', {
+  valid: [
+    'export const a = (n: string) => client[method]({ where: { name: { contains: n } } });',
+    'export const a = (n: string) => tags[0]`select 1 where name like ${n}`;',
+    'export const a = (n: string) => sql`\\u = ${n}`;',
+    'export const a = (n: string) => factory()(n);',
+  ],
+  invalid: [
+    flagged(
+      'export const a = (n: string, on: boolean) => prisma.user.findMany({ where: { name: { contains: on ? n : "" } } });',
+      'n',
+      'contains',
+    ),
+    flagged(
+      'export const a = (i: { q?: string }) => prisma.user.findMany({ where: { name: { contains: i?.q } } });',
+      'i?.q',
+      'contains',
+    ),
+    flagged(
+      'export const a = (x: string, y: string, z: string) => like(table.name, `${x + y}-${z}`);',
+      'x',
+      'like',
+    ),
+    flagged(
+      'export const a = (x: string, y: string) => like(table.name, x + `-${y}`);',
+      'x',
+      'like',
+    ),
   ],
 });

@@ -21,8 +21,10 @@ import {
   parseSarif,
   anyString,
   enforceable,
+  EXCEPTION_HINT,
+  exceptionRoutes,
   pythonExceptionRoute,
-  reportedGroups,
+  reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
 import { helpUriProblems } from '../../../../../shared/reference/test-support/help-uris.mts';
@@ -37,7 +39,7 @@ const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end', () => {
   let project: string;
   let violation: GateResult;
-  beforeAll(() => {
+  beforeAll(async () => {
     project = fixtureRepository(GATE_PACKAGES);
     commitBranch(project, 'clean', {
       'src/demo/greeter.py': GREETER_HI,
@@ -46,11 +48,11 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
     commitBranch(project, 'moved', { 'src/demo/legacy.py': LEGACY_MOVED });
     commitBranch(project, 'violation', { 'src/demo/bad.py': VIOLATION });
     commitBranch(project, 'type-error', { 'src/demo/typed.py': TYPE_ERROR });
-    violation = gate(project, 'violation');
+    violation = await gate(project, 'violation');
   });
   afterAll(removeRepositories);
-  it('passes a change that alters behaviour: base tests run against base code, not the editable head install', () => {
-    const result = gate(project, 'clean');
+  it('passes a change that alters behaviour: base tests run against base code, not the editable head install', async () => {
+    const result = await gate(project, 'clean');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('summary.json').overallStatus).toBe('completed');
@@ -61,8 +63,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
     expect(mutation.version).toMatch(/^mutmut@3\.[\d.]+;pytest@[\d.]+;pytest-django@missing$/);
     expect(python.unchanged).toBeGreaterThan(0);
   });
-  it('keeps the legacy violation baselined when its line moves', () => {
-    const result = gate(project, 'moved');
+  it('keeps the legacy violation baselined when its line moves', async () => {
+    const result = await gate(project, 'moved');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(
@@ -107,38 +109,36 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
       'ruff/F401 src/demo/bad.py:1',
       'ruff-format/format src/demo/bad.py',
     ]);
-    expect(reportedGroups(violation.text)).toEqual([
-      [
-        'mypy/no-untyped-def: Function is missing a type annotation. ' +
-          'Fix the type; inline ignores are banned.',
-        'src/demo/bad.py:4:1',
-        pythonExceptionRoute('no-untyped-def', 'src/demo/bad.py'),
-      ],
-      [
-        'ruff/F401: `sys` imported but unused.',
-        'src/demo/bad.py:1:8',
-        pythonExceptionRoute('F401', 'src/demo/bad.py'),
-      ],
-      [
-        'ruff-format/format: ' +
-          'File is not formatted with ruff (detected; set "python.formatter" if wrong). ' +
-          RUFF_FORMAT_ADVICE,
-        'src/demo/bad.py',
-      ],
+    expect(reportedLines(violation.text)).toEqual([
+      'src/demo/bad.py',
+      'line 1: `sys` imported but unused. [ruff/F401]',
+      'Style:',
+      'File is not formatted with ruff (detected; set "python.formatter" if wrong). ' +
+        `${RUFF_FORMAT_ADVICE} [ruff-format/format]`,
+      'f (lines 4-5)',
+      'line 4: Function is missing a type annotation. Fix the type; inline ignores are banned. ' +
+        '[mypy/no-untyped-def]',
+      EXCEPTION_HINT,
+    ]);
+    expect(exceptionRoutes(violation)).toEqual([
+      pythonExceptionRoute('F401', 'src/demo/bad.py:1:8'),
+      pythonExceptionRoute('no-untyped-def', 'src/demo/bad.py:4:1'),
     ]);
   });
-  it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', () => {
-    const result = gate(project, 'type-error');
+  it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', async () => {
+    const result = await gate(project, 'type-error');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['mypy return-value typed.py']);
-    expect(reportedGroups(result.text)).toEqual([
-      [
-        'mypy/return-value: Incompatible return value type (got "int", expected "str"). ' +
-          'Fix the type; inline ignores are banned.',
-        'src/demo/typed.py:2:12',
-        pythonExceptionRoute('return-value', 'src/demo/typed.py'),
-      ],
+    expect(reportedLines(result.text)).toEqual([
+      'src/demo/typed.py',
+      'double (lines 1-2)',
+      'line 2: Incompatible return value type (got "int", expected "str"). ' +
+        'Fix the type; inline ignores are banned. [mypy/return-value]',
+      EXCEPTION_HINT,
+    ]);
+    expect(exceptionRoutes(result)).toEqual([
+      pythonExceptionRoute('return-value', 'src/demo/typed.py:2:12'),
     ]);
   });
   it('reports line coverage as a descriptive finding', () => {

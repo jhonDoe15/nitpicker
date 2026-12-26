@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { readPinnedTools } from '../../catalog/java-build.mts';
+import { type PinnedTools, readPinnedTools } from '../../catalog/java-build.mts';
 import { runMaven, TEST_RERUNS_OFF } from '../../maven/maven-command.mts';
-import { type ReactorModule, lifecycleArgs, readReactor } from '../../maven/maven-project.mts';
+import { lifecycleArgs, readReactor } from '../../maven/maven-project.mts';
+import type { Classpaths, MavenModule } from '../../maven/typed/maven-values.mts';
 import {
   moduleClasspaths,
   parseDependencyList,
@@ -19,17 +20,14 @@ import { copyTestResults } from '../../maven/results/maven-test-results.mts';
 import { ingestArchunit } from '../../ingest/archunit.mts';
 import { ingestJacoco } from '../../ingest/coverage-reports/jacoco.mts';
 import { ingestPit } from '../../ingest/pit.mts';
-import { sourceFileOf, sourceLocator } from '../reporting/kotlin-reports.mts';
-import type { ToolClasspaths } from '../../maven/typed/kotlin-types.mts';
+import { sourceFileOf, sourceLocator } from '../source-locator/source-locator.mts';
 import { findingsOf, type JavaFinding, type JavaPolicy } from '../typed/java-values.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { readSlowTestFindings } from '../test-times/slow-tests.mts';
 
-type PinnedTools = object;
-type FixtureModule = ReactorModule;
 type Fixture = {
-  readonly module: FixtureModule;
-  readonly classpaths: { readonly testRuntime: readonly unknown[] };
+  readonly module: MavenModule;
+  readonly classpaths: Pick<Classpaths, 'testRuntime'>;
 };
 type FixtureContext = Fixture & {
   readonly reportDir: string;
@@ -39,23 +37,6 @@ type FixtureContext = Fixture & {
   readonly policy: JavaPolicy;
   readonly mutations: boolean;
 };
-
-const pinnedTools: () => PinnedTools = readPinnedTools;
-const reactorOf = readReactor;
-const dependenciesOf = parseDependencyList;
-const classpathsOf = moduleClasspaths;
-const lifecycleOf = lifecycleArgs;
-const jacocoPluginOf: (pinned: PinnedTools, modules: FixtureModule[]) => string = jacocoPlugin;
-const toolsFor: (request: {
-  readonly projectRoot: string;
-  readonly maven: string;
-  readonly pinned: PinnedTools;
-  readonly launcherVersions: string[];
-  readonly extraTools: undefined;
-  readonly spawn: undefined;
-  readonly timeoutMs: undefined;
-}) => ToolClasspaths = resolveTools;
-
 const CLOCK_SLACK_MS = 2000;
 
 function readReport(directory: string, name: string): string {
@@ -77,15 +58,15 @@ function buildFixture(
     maven,
     args: ['--quiet', `${MAVEN_PLUGINS.help}:effective-pom`, `-Doutput=${effectivePom}`],
   });
-  const modules = reactorOf(projectRoot, readFileSync(effectivePom, 'utf8'));
+  const modules = readReactor(projectRoot, readFileSync(effectivePom, 'utf8'));
   runMaven({
     projectRoot,
     maven,
     args: [
       '--quiet',
-      `${jacocoPluginOf(pinned, modules)}:prepare-agent`,
+      `${jacocoPlugin(pinned, modules)}:prepare-agent`,
       `-Djacoco.destFile=${path.join(reportDir, 'jacoco.exec')}`,
-      ...lifecycleOf(modules),
+      ...lifecycleArgs(modules),
       '-Dmaven.test.failure.ignore=true',
       ...TEST_RERUNS_OFF,
       `${MAVEN_PLUGINS.dependency}:list`,
@@ -97,16 +78,18 @@ function buildFixture(
   if (module === undefined) {
     throw new Error('Maven reactor has no modules');
   }
-  const dependencies = dependenciesOf(
+  const dependencies = parseDependencyList(
     readFileSync(path.join(reportDir, 'dependencies.txt'), 'utf8'),
   );
-  return { module, classpaths: classpathsOf(module, dependencies) };
+  return { module, classpaths: moduleClasspaths(module, dependencies) };
 }
 
 function measureFixture(context: FixtureContext): void {
   const { module, classpaths, reportDir, pinned, maven, since, mutations } = context;
   const launcher = junitLauncherVersion(classpaths.testRuntime);
-  const tools = toolsFor({
+  const tools = resolveTools({
+    quick: false,
+    mutationOff: false,
     projectRoot: module.basedir,
     maven,
     pinned,
@@ -116,7 +99,13 @@ function measureFixture(context: FixtureContext): void {
     timeoutMs: undefined,
   });
   const isArchunit = archunitMatcher(module.archunitIncludes);
-  const { testsRan } = collectTestResults({ module, reportDir, since, isArchunit });
+  const { testsRan } = collectTestResults({
+    retriesPass: false,
+    module,
+    reportDir,
+    since,
+    isArchunit,
+  });
   copyTestResults({ module, reportDir, since, isArchunit });
   runJacocoReport({
     module,
@@ -127,7 +116,7 @@ function measureFixture(context: FixtureContext): void {
     testsRan,
   });
   if (mutations) {
-    runPit({ module, reportDir, tools, classpaths, isArchunit });
+    runPit({ module, reportDir, tools, classpaths, configs: undefined, isArchunit });
   }
 }
 
@@ -172,7 +161,7 @@ export function mavenFrameworkFindings(
   }: { maven: string; policy?: JavaPolicy; mutations?: true | false; reportDir?: string },
 ): JavaFinding[] {
   mkdirSync(reportDir, { recursive: true });
-  const pinned = pinnedTools();
+  const pinned = readPinnedTools();
   const since = Date.now() - CLOCK_SLACK_MS;
   const context = {
     ...buildFixture(projectRoot, { maven, reportDir, pinned }),

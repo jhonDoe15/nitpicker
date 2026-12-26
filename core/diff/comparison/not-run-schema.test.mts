@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFinding } from './test-support/parsed-findings.mts';
+import { parseFinding } from './finding-schema.mts';
 import { findingsSchemaErrors } from './test-support/findings-schema-check.mts';
 
 const VALID = {

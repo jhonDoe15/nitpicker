@@ -4,24 +4,20 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import { engineRegistryPart } from './engine/engine-registry.mts';
-import { type TypedPlan, engineAnswer, runTypedPlan } from './engine/typed-plans.mts';
+import { type TypedPlan, engineAnswer } from './engine/typed-plans.mts';
+import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import { registryData } from './engine/registry-data.mts';
 import { type ProgramRequest, createProjectProgram } from './program.mts';
-import {
-  type AnalysisLayout,
-  collectReferences,
-  collectTargets,
-  createContext,
-  declaresCheckable,
-  exceptionMatcher,
-  isReactProject,
-  isAnalyzedFile,
-  loadPackages,
-  readHeadPolicy,
-  readLayout,
-  registerWrapperAliases,
-  registryDataFindings,
-} from './analysis-views.mts';
+import type { AnalysisLayout } from './analysis-views.mts';
+import { exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { readLayout, readHeadPolicy } from '../head-policy.mts';
+import { collectReferences } from './references/references.mts';
+import { collectTargets, registerWrapperAliases } from './syntax/declarations.mts';
+import { createContext, isAnalyzedFile } from './context.mts';
+import { declaresCheckable } from './syntax/candidates.mts';
+import { isReactProject } from '../eslint-config/scope-support.mts';
+import { loadPackages } from './workspace/packages.mts';
+import { registryDataFindings } from './findings.mts';
 
 const ts = typescriptApi();
 
@@ -85,6 +81,9 @@ export function unusedApiPlan({
   return {
     part: engine?.part,
     finish(result) {
+      if (isUnanswered(result)) {
+        return [];
+      }
       const { registry, owned } = engineAnswer(engine, result) ?? nodeRegistry(request, react);
       return registryDataFindings(registry, {
         owned,
@@ -93,8 +92,4 @@ export function unusedApiPlan({
       });
     },
   };
-}
-
-export function analyzeUnusedApi(request: Request): Finding[] {
-  return runTypedPlan(unusedApiPlan(request), request.environment);
 }

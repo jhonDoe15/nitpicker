@@ -1,25 +1,22 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
-import { text } from 'node:stream/consumers';
-import { removeQuietly } from '../../cleanup/remove-quietly.mts';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
+import { evictIdle } from './host-eviction.mts';
+import { POLL_MS, rounds, hasFile, modifiedAt, until } from './host-polling.mts';
 import {
-  BUSY,
   READY,
   SOCKET,
   forgetHost,
   hostFile,
   hostPid,
   isHostProcess,
-  isLeased,
-  readyAge,
   stopHost,
-  takeLease,
 } from '../config/host-files.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
-import { fieldOf, numberOr, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 type Launch = {
   readonly java: string;
@@ -27,85 +24,51 @@ type Launch = {
   readonly classpath: string;
   readonly owner: number;
   readonly maxHosts: number;
+  readonly cwd: string;
 };
-type Job = {
+export type Job = {
   readonly dir: string;
   readonly key: string;
   readonly launch: Launch;
   readonly request: readonly string[];
   readonly timeoutMs: number;
+  readonly waitWhenBusy: boolean;
+  readonly endsAt: number;
 };
-type Outcome =
+export type Outcome =
   | {
       readonly kind: 'result';
       readonly status: number;
       readonly stdout: string;
       readonly stderr: string;
     }
-  | { readonly kind: 'timeout' | 'crashed' | 'stale' }
+  | { readonly kind: 'timeout' | 'crashed' }
+  | { readonly kind: 'stale'; readonly pid: number | undefined }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 const START_TIMEOUT_MS = 60_000;
-const POLL_MS = 25;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
-const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
-
-function liveHosts(job: Job): string[] {
-  const keys = readdirSync(job.dir)
-    .filter((name) => name.endsWith(READY))
-    .map((name) => name.slice(0, -READY.length));
-  const live = keys.filter((key) => isHostProcess(hostPid(job.dir, key)));
-  for (const key of keys.filter((candidate) => !live.includes(candidate))) {
-    forgetHost(job.dir, key);
-  }
-  return live.filter((key) => key !== job.key);
-}
-
-function evictIdle(job: Job): void {
-  const hosts = liveHosts(job);
-  const idle = hosts
-    .filter((key) => !(existsSync(hostFile(job.dir, key, BUSY)) || isLeased(job.dir, key)))
-    .toSorted((left, right) => readyAge(job.dir, left) - readyAge(job.dir, right));
-  let live = hosts.length;
-  for (const key of idle) {
-    if (live < job.launch.maxHosts) {
-      return;
-    }
-    stopHost(job.dir, key);
-    live -= 1;
-  }
-}
-
-function until(done: () => boolean, timeoutMs: number): Promise<boolean> {
-  if (done()) {
-    return Promise.resolve(true);
-  }
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const finished = done();
-      if (finished || Date.now() - started >= timeoutMs) {
-        clearInterval(timer);
-        resolve(finished);
-      }
-    }, POLL_MS);
-  });
-}
+const HOST_FLAGS = [
+  '-XX:+UseG1GC',
+  '-XX:MaxHeapFreeRatio=30',
+  '-XX:MinHeapFreeRatio=10',
+  '-XX:+ExitOnOutOfMemoryError',
+];
 
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
-  await until(() => exited() || existsSync(ready), START_TIMEOUT_MS);
-  return existsSync(ready);
+  await until(async () => exited() || (await hasFile(ready)), START_TIMEOUT_MS);
+  return await hasFile(ready);
 }
 
 async function startHost(job: Job): Promise<boolean> {
   evictIdle(job);
-  const { java, jvmArgs, classpath, owner } = job.launch;
+  const { java, jvmArgs, classpath, owner, cwd } = job.launch;
   const child = spawn(
     java,
     [...jvmArgs, ...HOST_FLAGS, '-cp', classpath, HOST_MAIN_CLASS, job.dir, job.key, String(owner)],
-    { detached: true, stdio: 'ignore', cwd: job.dir },
+    { detached: true, stdio: 'ignore', cwd },
   );
   let exited = false;
   child.on('exit', () => {
@@ -119,13 +82,21 @@ async function startHost(job: Job): Promise<boolean> {
   return ready;
 }
 
-async function ensureHost(job: Job): Promise<boolean> {
-  const ready = hostFile(job.dir, job.key, READY);
-  if (isHostProcess(hostPid(job.dir, job.key))) {
+function hostRuns(job: Job): boolean {
+  return isHostProcess(hostPid(job.dir, job.key));
+}
+
+async function replaceDeadHost(job: Job): Promise<boolean> {
+  if (hostRuns(job)) {
     return true;
   }
-  if (existsSync(ready)) {
-    forgetHost(job.dir, job.key);
+  forgetHost(job.dir, job.key);
+  return await startHost(job);
+}
+
+export async function ensureHost(job: Job): Promise<boolean> {
+  if (hostRuns(job)) {
+    return true;
   }
   const lock = hostFile(job.dir, job.key, LOCK);
   if (
@@ -136,24 +107,25 @@ async function ensureHost(job: Job): Promise<boolean> {
     return waitForOther(job, lock);
   }
   try {
-    return await startHost(job);
+    return await replaceDeadHost(job);
   } finally {
     removeQuietly(lock);
   }
 }
 
-function lockReleased(lock: string): boolean {
-  const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+async function lockReleased(lock: string): Promise<boolean> {
+  const info = await modifiedAt(lock);
+  const age = Date.now() - (info?.mtimeMs ?? Date.now());
   if (age > STALE_LOCK_MS) {
     removeQuietly(lock);
     return true;
   }
-  return !existsSync(lock);
+  return info === undefined;
 }
 
 async function waitForOther(job: Job, lock: string): Promise<boolean> {
   await until(() => lockReleased(lock), START_TIMEOUT_MS);
-  return existsSync(hostFile(job.dir, job.key, READY)) && isHostProcess(hostPid(job.dir, job.key));
+  return hostRuns(job);
 }
 
 type Conversation = {
@@ -210,10 +182,11 @@ function sendRequest(job: Job, conversation: Conversation): void {
   conversation.timer = setTimeout(() => {
     stopHost(job.dir, job.key);
     finish(conversation, { kind: 'timeout' });
-  }, job.timeoutMs);
+  }, job.endsAt - Date.now());
 }
 
 function talk(job: Job): Promise<Outcome> {
+  const pid = hostPid(job.dir, job.key);
   return new Promise((resolve) => {
     const conversation: Conversation = {
       socket: connect(hostFile(job.dir, job.key, SOCKET)),
@@ -224,7 +197,7 @@ function talk(job: Job): Promise<Outcome> {
       timer: undefined,
     };
     function closed(): void {
-      finish(conversation, conversation.started ? { kind: 'crashed' } : { kind: 'stale' });
+      finish(conversation, conversation.started ? { kind: 'crashed' } : { kind: 'stale', pid });
     }
     conversation.socket.on('connect', () => {
       sendRequest(job, conversation);
@@ -243,42 +216,42 @@ async function converse(job: Job): Promise<Outcome> {
     : { kind: 'unavailable', reason: 'the host did not start' };
 }
 
-async function exchange(job: Job): Promise<Outcome> {
-  const first = await converse(job);
+function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
+  return job.waitWhenBusy && outcome.kind === 'unavailable' && outcome.reason === 'busy';
+}
+
+async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
+  let outcome = await converse(job);
+  for (const pause of rounds(deadline - Date.now()).map(() => POLL_MS)) {
+    if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
+      break;
+    }
+    await sleep(pause);
+    outcome = await converse(job);
+  }
+  return outcome;
+}
+
+export async function converseWhenFree(job: Job): Promise<Outcome> {
+  return await converseBefore(job, job.endsAt - job.timeoutMs / 2);
+}
+
+function stopStaleHost(job: Job, pid: number | undefined): void {
+  if (pid !== undefined && hostPid(job.dir, job.key) === pid) {
+    stopHost(job.dir, job.key);
+  }
+}
+
+export async function exchange(job: Job): Promise<Outcome> {
+  const first = await converseWhenFree(job);
   if (first.kind !== 'stale') {
     return first;
   }
-  stopHost(job.dir, job.key);
-  const second = await converse(job);
+  stopStaleHost(job, first.pid);
+  const second = await converseWhenFree(job);
   if (second.kind !== 'stale') {
     return second;
   }
-  stopHost(job.dir, job.key);
+  stopStaleHost(job, second.pid);
   return { kind: 'unavailable', reason: 'the host did not answer' };
-}
-
-function jobOf(input: string): Job {
-  const value: unknown = JSON.parse(input);
-  const launch = fieldOf(value, 'launch');
-  return {
-    dir: textOf(fieldOf(value, 'dir')),
-    key: textOf(fieldOf(value, 'key')),
-    launch: {
-      java: textOf(fieldOf(launch, 'java')),
-      jvmArgs: textsOf(fieldOf(launch, 'jvmArgs')),
-      classpath: textOf(fieldOf(launch, 'classpath')),
-      owner: numberOr(fieldOf(launch, 'owner'), 0),
-      maxHosts: numberOr(fieldOf(launch, 'maxHosts'), 1),
-    },
-    request: textsOf(fieldOf(value, 'request')),
-    timeoutMs: numberOr(fieldOf(value, 'timeoutMs'), START_TIMEOUT_MS),
-  };
-}
-
-const job = jobOf(await text(process.stdin));
-const lease = takeLease(job.dir, job.key);
-try {
-  process.stdout.write(JSON.stringify(await exchange(job)));
-} finally {
-  removeQuietly(lease);
 }

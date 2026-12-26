@@ -1,9 +1,13 @@
 //! `react-controlled-input` and `react-field-has-label`: form fields that are controlled and uncontrolled at once or
 //! cannot be edited, and fields without a label.
-use super::jsx::{attribute_named, element_name, has_spread, is_button_like_input_type, is_field_element, is_fixed_value_input_type, literal_of, literal_units};
+use super::jsx::{
+    attribute_named, element_name, has_spread, is_button_like_input_type, is_field_element, is_fixed_value_input_type,
+    literal_of, literal_units,
+};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -15,10 +19,13 @@ const UNLABELLED: &str = "Label this field: wrap it in `<label>`, give it an `id
 const CHANGE_ATTRIBUTES: [&str; 3] = ["onChange", "readOnly", "disabled"];
 const ARIA_LABELS: [&str; 2] = ["aria-label", "aria-labelledby"];
 
-static LABEL_COMPONENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][0-9A-Za-z_]*Label$|^Label$").expect("pattern"));
+static LABEL_COMPONENT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Z][0-9A-Za-z_]*Label$|^Label$").expect("pattern"));
 
 fn openings<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
-    context.estree.map(|(view, _)| view.nodes().filter(|node| node.is("JSXOpeningElement")).collect()).unwrap_or_default()
+    context
+        .estree
+        .map_or_default(|(view, _)| view.nodes().filter(|node| node.is("JSXOpeningElement")).collect())
 }
 
 fn has(opening: Node, name: &str) -> bool {
@@ -27,7 +34,8 @@ fn has(opening: Node, name: &str) -> bool {
 
 fn needs_handler(opening: Node) -> bool {
     let is_input = element_name(opening).as_deref() == Some("input");
-    let value = has(opening, "value") && !(is_input && is_fixed_value_input_type(literal_of(attribute_named(opening, "type"))));
+    let value =
+        has(opening, "value") && !(is_input && is_fixed_value_input_type(literal_of(attribute_named(opening, "type"))));
     value || (is_input && has(opening, "checked"))
 }
 
@@ -51,18 +59,25 @@ struct LabelTargets {
 fn is_label_element(opening: Node) -> bool {
     let name = opening.node("name");
     let last = match name.filter(|name| name.is("JSXMemberExpression")) {
-        Some(member) => member.node("property").and_then(|property| property.name()).map(|name| name.into_owned()),
+        Some(member) => member
+            .node("property")
+            .and_then(|property| property.name())
+            .map(Cow::into_owned),
         None => element_name(opening),
     };
     last.is_some_and(|last| last == "label" || LABEL_COMPONENT.is_match(&last))
 }
 
 fn is_inside_label(opening: Node) -> bool {
-    opening.ancestors().any(|ancestor| ancestor.is("JSXElement") && ancestor.node("openingElement").is_some_and(is_label_element))
+    opening
+        .ancestors()
+        .any(|ancestor| ancestor.is("JSXElement") && ancestor.node("openingElement").is_some_and(is_label_element))
 }
 
 fn id_pointed_to(opening: Node, targets: &LabelTargets) -> bool {
-    let Some(id) = attribute_named(opening, "id") else { return false };
+    let Some(id) = attribute_named(opening, "id") else {
+        return false;
+    };
     match literal_units(literal_of(Some(id))) {
         None => true,
         Some(units) => targets.dynamic || targets.ids.contains(&units),
@@ -70,12 +85,19 @@ fn id_pointed_to(opening: Node, targets: &LabelTargets) -> bool {
 }
 
 fn is_labelled(opening: Node, targets: &LabelTargets) -> bool {
-    let button_like = element_name(opening).as_deref() == Some("input") && is_button_like_input_type(literal_of(attribute_named(opening, "type")));
-    has_spread(opening) || button_like || ARIA_LABELS.iter().any(|name| has(opening, name)) || id_pointed_to(opening, targets) || is_inside_label(opening)
+    let button_like = element_name(opening).as_deref() == Some("input")
+        && is_button_like_input_type(literal_of(attribute_named(opening, "type")));
+    has_spread(opening)
+        || button_like
+        || ARIA_LABELS.iter().any(|name| has(opening, name))
+        || id_pointed_to(opening, targets)
+        || is_inside_label(opening)
 }
 
 fn record_label_target(opening: Node, targets: &mut LabelTargets) {
-    let Some(html_for) = attribute_named(opening, "htmlFor") else { return };
+    let Some(html_for) = attribute_named(opening, "htmlFor") else {
+        return;
+    };
     match literal_units(literal_of(Some(html_for))) {
         Some(units) => {
             targets.ids.insert(units);

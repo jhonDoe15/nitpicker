@@ -116,7 +116,7 @@ describe('ESLint snapshot isolation and failures', () => {
     expect(existsSync(path.join(projectRoot, 'node_modules/baseline-marker.txt'))).toBe(true);
     expect(existsSync(path.join(policyRoot, 'node_modules'))).toBe(false);
   });
-  it('uses dependencies prepared for a changed package manifest', () => {
+  it('uses dependencies prepared for a changed package manifest', async () => {
     const packageJson = {
       name: 'fixture',
       version: '1.0.0',
@@ -138,7 +138,7 @@ describe('ESLint snapshot isolation and failures', () => {
     });
     commit(repository.root, 'change package manifest');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [
         fixtureAnalyzer('eslint-lint', 'eslint.config.mjs', {
           eslintCliPath: fakeEslintCliPath,
@@ -197,7 +197,7 @@ describe('ESLint snapshot isolation and failures', () => {
     ).toThrow(new Error('--project-root must be inside a generated quality-diff worktree'));
     expect(existsSync(path.join(untrustedRoot, 'node_modules'))).toBe(false);
   });
-  it('rejects analyzer patterns that can leave the snapshot', () => {
+  it('rejects analyzer patterns that can leave the snapshot', async () => {
     const repository = createRepository({
       ...policyFiles(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -205,7 +205,7 @@ describe('ESLint snapshot isolation and failures', () => {
     writeFiles(repository.root, { 'head.txt': 'head\n' });
     commit(repository.root, 'create head');
 
-    const report = runQualityDiff(
+    const report = await runQualityDiff(
       comparisonOptions(repository, [
         fixtureAnalyzer('eslint-lint', 'eslint.config.mjs', {
           patterns: ['../outside.ts'],
@@ -216,12 +216,12 @@ describe('ESLint snapshot isolation and failures', () => {
     expect(fieldAt(report.summary, 'overallStatus')).toBe('tool-error');
     expect(report.toolErrors).toHaveLength(2);
     expect(fieldAt(report.toolErrors, 0, 'message')).toEqual(
-      `eslint-lint crashed with exit 2: ESLint differential adapter failed: --pattern must stay within the analyzed snapshot. ${String(linkSentence('typescriptToolFails'))}`,
+      `eslint-lint crashed with exit 2: ESLint differential adapter failed: --pattern must stay within the analyzed snapshot. ${linkSentence('typescriptToolFails')}`,
     );
   });
   it.each(['malformed', 'configuration-error', 'crash', 'timeout'])(
     'reports ESLint %s as a tool error',
-    (mode) => {
+    async (mode) => {
       const repository = createRepository({
         ...policyFiles(),
         'src/main/source.ts': 'export const source = true;\n',
@@ -229,7 +229,7 @@ describe('ESLint snapshot isolation and failures', () => {
       writeFiles(repository.root, { 'head.txt': 'head\n' });
       commit(repository.root, 'create head');
 
-      const report = runQualityDiff(
+      const report = await runQualityDiff(
         comparisonOptions(repository, [
           fixtureAnalyzer('eslint-lint', 'eslint.config.mjs', {
             eslintCliPath: fakeEslintCliPath,

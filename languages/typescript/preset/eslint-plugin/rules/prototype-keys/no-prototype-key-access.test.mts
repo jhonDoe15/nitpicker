@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-prototype-key-access.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,8 +10,12 @@ function lookup(code: string) {
   return { code, errors: [{ messageId: 'lookup' }] };
 }
 
-tester.run('no-prototype-key-access', rule, {
+tester.run('no-prototype-key-access', {
   valid: [
+    'import name from "./name"; const table = { a: 1 }; export const has = () => name in table;',
+    'for (const { a } of Object.keys(source)) { target[a] = 1; }',
+    'for (const [[a]] of Object.keys(source)) { target[a] = 1; }',
+    'Object.keys(source).forEach(() => { target[1] = 1; });',
     'function copy(source: Rec) { const out: Rec = {}; for (const key of Object.keys(source)) { out[key] = ' +
       'source[key]; } return out; }',
     'function merge(target: Rec, source: Rec) { for (const key of Object.keys(source)) { if (key === "__proto__" || ' +
@@ -54,8 +57,20 @@ tester.run('no-prototype-key-access', rule, {
     'const overrides = { a: 1 }; const used = ["a", "b"].filter((lang) => lang in overrides);',
     'for (const key of Object.keys(source)) { cache[key] = cache[key] + 1; }',
     'for (const key in source) { if (key === "__proto__") continue; target[key] = merge(target[key], source[key]); }',
+    'const table = { "__proto__": null, a: 1 }; function has(name: string) { return name in table; }',
+    'const table = { a: 1 }; function has() { return undeclared in table; }',
+    'const table = { a: 1 }; import name from "n"; const ok = name in table;',
+    'const table = { a: 1 }; enum E { "a-b", c = a in table ? 1 : 0 }',
+    'let item; for (item of items) { total += item; }',
+    'run((a: Rec, b: Rec) => { for (const key in b) { a[key] = walk(a[key], b[key]); } });',
   ],
   invalid: [
+    lookup('const table = { a: 1 }; const used = ["a"][pick()]((lang) => lang in table);'),
+    ...['log[format()]();', 'helper.call(target, key);', 'hasOwn();'].map((statement) =>
+      write(
+        `for (const key in source) { ${statement} target[key] = merge(target[key], source[key]); }`,
+      ),
+    ),
     write(
       'for (const key of Object.keys(source)) { target[key] = merge(target[key], source[key]); }',
     ),

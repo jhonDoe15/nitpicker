@@ -1,3 +1,4 @@
+import { javaPolicyOf } from '../typed/java-values.mts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,14 +8,10 @@ import { parseRunnerArguments } from '../../../../core/tooling/runner-arguments.
 import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
 import { readOptions } from '../options/java-read-options.mts';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
-import { configureJavaAnalyzer } from '../java-policy.mts';
 import { comparisonMutationPlan } from '../../builds/change-scope/mutation-plan.mts';
-import { withoutPitTools as untypedWithoutPitTools } from '../../maven/quick/maven-quick.mts';
-
-const withoutPitTools: (
-  tools: Record<string, unknown[]>,
-  options: { readonly mutationOff: boolean },
-) => Record<string, unknown[]> = untypedWithoutPitTools;
+import { withoutPitTools } from '../../maven/quick/maven-quick.mts';
+import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
+import { JAVA_CONFIGURATION } from '../java-policy.mts';
 
 const HYGIENE = { name: 'hygiene' };
 const roots: string[] = [];
@@ -50,7 +47,7 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
 
   it('adds --mutation off to the runner, in the configuration hash', () => {
     const analyzer = createJavaAnalyzer();
-    const off = configureJavaAnalyzer(analyzer, { mutationOff: true });
+    const off = configureRunnerAnalyzer(analyzer, { mutationOff: true }, JAVA_CONFIGURATION);
     const { args } = off.createInvocation({ projectRoot: '.', toolRoot: '.' });
 
     expect(args.slice(args.indexOf('--mutation'), args.indexOf('--mutation') + 2)).toEqual([
@@ -99,7 +96,7 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
 
   it('reads the never-returns list only when it is a list', () => {
     expect(readOptions({ neverReturns: ['fail'] })['neverReturns']).toEqual(['fail']);
-    expect(readOptions({ neverReturns: 'fail' })['neverReturns']).toEqual([]);
+    expect(readOptions(javaPolicyOf({ neverReturns: 'fail' }))['neverReturns']).toEqual([]);
   });
 
   it('plans no mutation of the changed code', () => {

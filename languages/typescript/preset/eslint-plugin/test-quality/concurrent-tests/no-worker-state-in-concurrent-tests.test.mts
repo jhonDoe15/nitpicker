@@ -1,4 +1,3 @@
-import { rule } from './no-worker-state-in-concurrent-tests.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -8,8 +7,15 @@ const state = (what: string) => ({ messageId: 'workerState', data: { what } });
 const timers = state('fake timers');
 const OTHER = "  it('sends', async () => { await send(); });";
 
-tester.run('no-worker-state-in-concurrent-tests', rule, {
+tester.run('no-worker-state-in-concurrent-tests', {
   valid: [
+    lines(
+      IMPORTS,
+      "describe.concurrent('billing', () => {",
+      "  it('a', async () => { let total = 0; total = await run(); delete cache.total; });",
+      OTHER,
+      '});',
+    ),
     lines(
       IMPORTS,
       "describe('billing', () => {",

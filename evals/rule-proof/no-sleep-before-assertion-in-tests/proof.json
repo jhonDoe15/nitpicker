@@ -1,0 +1,54 @@
+{
+  "issue": 4509,
+  "language": "rust",
+  "rules": ["no-sleep-before-assertion-in-tests"],
+  "expect": "Reports a test that sleeps a fixed time and then asserts. No wrong reports.",
+  "cases": [
+    {
+      "name": "vector-elasticsearch-refresh",
+      "kind": "fix",
+      "repo": "https://github.com/vectordotdev/vector",
+      "commit": "d3e7947bc9d8fe7ddbcf1b97f0a1e2cfe14d5c29",
+      "fixed": "e51b05dbc8142759883b53c009bc7ef639b7ffcd",
+      "files": ["Cargo.toml", "src/sinks/elasticsearch.rs"],
+      "at": [
+        {
+          "file": "src/sinks/elasticsearch.rs",
+          "lines": [111, 111]
+        }
+      ]
+    },
+    {
+      "name": "crates-io-rate-limit",
+      "kind": "fix",
+      "repo": "https://github.com/rust-lang/crates.io",
+      "commit": "4ab8b12cdddb9fcf6194ac8051e3d4d8e4e4e4e9",
+      "fixed": "e18cacb1db3f88243a99a04b52244ab1fcba0783",
+      "files": ["Cargo.toml", "src/tests/krate/publish/rate_limit.rs"],
+      "at": [
+        {
+          "file": "src/tests/krate/publish/rate_limit.rs",
+          "lines": [297, 297]
+        }
+      ]
+    },
+    {
+      "name": "atuin-daemon-interrupt",
+      "kind": "sample",
+      "repo": "https://github.com/atuinsh/atuin",
+      "commit": "817f0213326f2d196fdad853a8f8b4942f432181",
+      "files": [
+        "Cargo.toml",
+        "crates/atuin-daemon/Cargo.toml",
+        "crates/atuin-daemon/tests/interrupt.rs"
+      ]
+    },
+    {
+      "name": "vector-loki-and-reflector",
+      "kind": "sample",
+      "repo": "https://github.com/vectordotdev/vector",
+      "commit": "a95afb8c281820c77e3fb974d17041442ac321dd",
+      "files": ["Cargo.toml", "src/sinks/loki/integration_tests.rs", "src/kubernetes/reflector.rs"]
+    }
+  ]
+}

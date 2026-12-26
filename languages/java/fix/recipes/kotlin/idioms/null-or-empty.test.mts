@@ -78,3 +78,16 @@ describe('useOrEmptyRecipe', () => {
     expect(fix(`${text}\n`)).toBe(`${text}\n`);
   });
 });
+
+describe('null-or-empty rewrite after an earlier line', () => {
+  const run = (text: string): string => applyRecipe(useIsNullOrEmptyRecipe, text);
+  it('rewrites a check that stands on its own line', () => {
+    expect(run('fun f(s: String?): Boolean {\n    log()\n    s == null || s.isEmpty()\n}\n')).toBe(
+      'fun f(s: String?): Boolean {\n    log()\n    s.isNullOrEmpty()\n}\n',
+    );
+  });
+  it('keeps a check that continues the line above', () => {
+    const text = 'fun f(a: Boolean, s: String?) = a &&\n    s == null || s.isEmpty()\n';
+    expect(run(text)).toBe(text);
+  });
+});

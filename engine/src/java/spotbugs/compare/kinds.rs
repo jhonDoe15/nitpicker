@@ -41,7 +41,11 @@ pub fn of_call(found: &Call, instance: bool) -> Option<Kind> {
         return None;
     }
     if found.declaring == super::values::STRING {
-        return Some(if found.method.name == "intern" { Kind::Static } else { Kind::Dynamic });
+        return Some(if found.method.name == "intern" {
+            Kind::Static
+        } else {
+            Kind::Dynamic
+        });
     }
     (instance && found.method.name == "toString" && found.method.parameters.is_empty()).then_some(Kind::Dynamic)
 }
@@ -66,7 +70,10 @@ pub fn priority(left: Option<Kind>, right: Option<Kind>, public: bool) -> Option
     if sides.contains(&Some(Parameter)) {
         return Some((PARAMETER, if public { 1 } else { 2 }));
     }
-    let fixed = sides.iter().filter(|side| matches!(side, Some(Literal | Static))).count();
+    let fixed = sides
+        .iter()
+        .filter(|side| matches!(side, Some(Literal | Static)))
+        .count();
     match fixed {
         2 if sides == [Some(Literal), Some(Literal)] => None,
         1 => Some((STRINGS, 3)),
@@ -78,7 +85,7 @@ pub const STRINGS: &str = "ES_COMPARING_STRINGS_WITH_EQ";
 pub const PARAMETER: &str = "ES_COMPARING_PARAMETER_STRING_WITH_EQ";
 
 /// Whether a value of this type may be a `String`: `String` itself or one of its supertypes, a type variable too.
-pub fn holds_string(context: &Context, kind: &Option<Type>) -> bool {
+pub fn holds_string(context: &Context, kind: Option<&Type>) -> bool {
     match kind {
         Some(Type::Variable(_)) => true,
         Some(Type::Class(name, _)) => context.resolver.index.is_subtype(super::values::STRING, name),
@@ -86,6 +93,6 @@ pub fn holds_string(context: &Context, kind: &Option<Type>) -> bool {
     }
 }
 
-pub fn is_string(kind: &Option<Type>) -> bool {
+pub fn is_string(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if name == super::values::STRING)
 }

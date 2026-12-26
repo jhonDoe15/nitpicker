@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-boolean-flag-parameter.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/orders/send-order.ts';
@@ -11,13 +10,16 @@ function flagged(name: string, owner: string) {
   };
 }
 
-tester.run('no-boolean-flag-parameter', rule, {
+tester.run('no-boolean-flag-parameter', {
   valid: [
+    'register(function (urgent: boolean) { if (urgent) { run(); } });',
     'export class Mailer implements Sender { send(urgent: boolean) { if (urgent) { run(); } } }',
     'export class Mailer extends Base { send(urgent: boolean) { if (urgent) { run(); } } }',
     'export class Mailer { static create(urgent: boolean) { if (urgent) { run(); } } }',
     'export const api = { get urgent() { return 1; }, send(order: Order) { run(order); } };',
     'const api = { send(urgent: boolean) { if (urgent) { run(); } } };',
+    'export const send = wrap((urgent: boolean) => { if (urgent) { run(); } });',
+    'export const api = { send: [(urgent: boolean) => { if (urgent) { run(); } }] };',
     'export function send(urgent: boolean) { run() && urgent; }',
     'export function send(order: Order, options: { urgent: boolean }) { if (options.urgent) { run(); } }',
     'export function send(order: Order, urgent: boolean) { return queue(order, urgent); }',
@@ -52,6 +54,10 @@ tester.run('no-boolean-flag-parameter', rule, {
     },
     {
       code: 'export const api = { send: (urgent: boolean) => { if (urgent) { run(); } } };',
+      errors: [flagged('urgent', 'send')],
+    },
+    {
+      code: 'export default { send(urgent: boolean) { if (urgent) { run(); } } };',
       errors: [flagged('urgent', 'send')],
     },
     {
@@ -116,4 +122,21 @@ tester.run('no-boolean-flag-parameter', rule, {
       errors: [flagged('urgent', 'send')],
     },
   ].map((test) => ({ filename, ...test })),
+});
+
+tester.run('no-boolean-flag-parameter member keys and JSDoc tags', {
+  valid: [
+    {
+      filename,
+      code: "export class Mailer { static ['x' + suffix](urgent: boolean) { if (urgent) { run(); } } }",
+    },
+  ],
+  invalid: [
+    {
+      filename,
+      options: [{ jsdoc: true }],
+      code: 'export class Mailer { /** @param {boolean} urgent */ send(urgent) { if (urgent) { run(); } } }',
+      errors: [flagged('urgent', 'send')],
+    },
+  ],
 });

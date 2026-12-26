@@ -1,9 +1,10 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
-import { lazy as untypedLazy } from '../../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 import {
-  cycleText as untypedCycleText,
-  memberCycles as untypedMemberCycles,
+  cycleText,
+  memberCycles,
 } from '../../../../shared/rules/generated-members/member-cycles.mts';
 import { offsetOf } from '../../adapters/review-rules/java-sources.mts';
 import {
@@ -22,6 +23,7 @@ import type {
   MemberKind,
   ProjectClass,
 } from './member-types.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 type MemberEdge = {
   from: string;
@@ -33,7 +35,6 @@ type MemberEdge = {
   line: number;
   many: boolean;
 };
-type Cycle = readonly MemberEdge[];
 type Generated = { klass: ProjectClass; included: (field: JavaField) => boolean };
 type Closing = { text: string; kinds: MemberKind[] };
 type Model = { project: () => JavaProject; closing: () => Map<string, Closing> };
@@ -41,18 +42,12 @@ type MemberFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly location?: { readonly line: number; readonly column?: number } | undefined;
+  readonly message?: string | undefined;
+  readonly location?: { readonly line?: number; readonly column?: number } | undefined;
 };
 type Filter = <Finding extends MemberFinding>(finding: Finding, model: Model) => Finding[];
-
-const lazy: <T>(read: () => T) => () => T = untypedLazy;
-const memberCycles: (edges: MemberEdge[]) => { edge: MemberEdge; cycle: Cycle }[] =
-  untypedMemberCycles;
-const cycleText: (cycle: Cycle, edge: MemberEdge) => string = untypedCycleText;
 const KINDS: readonly MemberKind[] = ['toString', 'equals'];
 
-export { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE };
 export const GENERIC_CYCLE = 'a cycle of fields';
 export const GENERIC_MEMBERS = 'The generated toString, equals and hashCode';
 export const GENERIC_EXCLUDE = '@ToString.Exclude and @EqualsAndHashCode.Exclude';
@@ -133,23 +128,25 @@ function cycleFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
     .flatMap((klass) => klass.fields)
     .filter((field) => field.line === line && (named === undefined || field.name === named));
   const closing = fields
-    .map((field) => model.closing().get(fieldKey(source.file, line ?? 0, field.name)))
+    .map((field) => model.closing().get(fieldKey(source.file, field.line, field.name)))
     .find((found) => found !== undefined);
   if (closing === undefined) {
     return [];
   }
   const members = closing.kinds.map((kind) => MEMBERS[kind]);
-  const message = finding.message
-    .replace(GENERIC_MEMBERS, `The generated ${members.map(({ label }) => label).join(', ')}`)
-    .replace(GENERIC_CYCLE, `the cycle ${closing.text}`)
-    .replace(GENERIC_EXCLUDE, members.map(({ allowed }) => allowed).join(' and '));
+  const message = textOf(finding.message)
+    .replace(GENERIC_MEMBERS, () => `The generated ${members.map(({ label }) => label).join(', ')}`)
+    .replace(GENERIC_CYCLE, () => `the cycle ${closing.text}`)
+    .replace(GENERIC_EXCLUDE, () => members.map(({ allowed }) => allowed).join(' and '));
   return [{ ...finding, message }];
 }
 
 function classAt(source: JavaSource, line: number): JavaClass | undefined {
-  return source.classes
-    .filter((klass) => klass.line <= line && klass.extendsName !== undefined)
-    .toSorted((left, right) => right.line - left.line)[0];
+  const above = source.classes.filter(
+    (klass) => klass.line <= line && klass.extendsName !== undefined,
+  );
+  const nearest = above.reduce((last, klass) => Math.max(last, klass.line), 0);
+  return above.find((klass) => klass.line === nearest);
 }
 
 function superFinding<Finding extends MemberFinding>(finding: Finding, model: Model): Finding[] {
@@ -164,11 +161,16 @@ function superFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   if (known === undefined || !equalsWithoutSuper(known, contextOf(known))) {
     return [];
   }
-  const parent = resolveClass(klass.extendsName ?? '', { project, source, klass });
+  const parent = resolveClass(String(klass.extendsName), { project, source, klass });
   const declaring = parent === undefined ? undefined : fieldDeclaringClass(parent, project);
   return declaring === undefined
     ? []
-    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, declaring.name) }];
+    : [
+        {
+          ...finding,
+          message: textOf(finding.message).replace(GENERIC_SUPERCLASS, () => declaring.name),
+        },
+      ];
 }
 
 const FILTERS: Record<string, Filter> = {
@@ -190,6 +192,8 @@ export function withGeneratedMembers<Finding extends MemberFinding>(
   const project = lazy(() => readJavaProject(path.resolve(projectRoot)));
   const model: Model = { project, closing: lazy(() => closingFields(project())) };
   return findings.flatMap((finding) =>
-    isGeneratedMemberRule(finding) ? (FILTERS[finding.rule]?.(finding, model) ?? []) : [finding],
+    isGeneratedMemberRule(finding)
+      ? required(FILTERS[finding.rule], `filter of ${finding.rule}`)(finding, model)
+      : [finding],
   );
 }

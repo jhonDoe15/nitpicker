@@ -7,12 +7,11 @@ import {
   CONSTANT_PATTERN_FACTORIES,
   REUSABLE_CONSTRUCTORS,
   REUSABLE_FACTORIES,
-  REUSABLE_OBJECT_MESSAGE,
   REUSABLE_RESULT_TYPES,
   SETUP_ANNOTATIONS,
   SETUP_METHODS,
-  STORING_CALLS,
 } from '../../../../../messages/reuse/reusable-objects.mts';
+import { REUSABLE_OBJECT_MESSAGE, STORING_CALLS } from './test-support/reusable-object-texts.mts';
 
 function byText(left: string, right: string) {
   return left.localeCompare(right);
@@ -70,7 +69,7 @@ describe('ReusableObjectPerCall: the Java rule and the shared type list agree', 
 
   it('calls the listed factories', () => {
     const expected = REUSABLE_FACTORIES.flatMap(([type, names]) =>
-      (Array.isArray(names) ? names : []).map((name: string) => `${String(type)}#${name}`),
+      (Array.isArray(names) ? names : []).map((name: string) => `${type}#${name}`),
     ).sort(byText);
 
     expect(factoryPairs()).toEqual(expected);

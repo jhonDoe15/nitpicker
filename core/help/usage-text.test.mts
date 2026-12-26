@@ -7,7 +7,6 @@ import { CACHE_PUBLISH_OPTIONS } from '../command/cache.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { AGGREGATE_OPTIONS } from '../diff/sharding/arguments.mts';
-import { INIT_OPTIONS } from '../init/init-arguments.mts';
 import { packageVersion } from './package-version.mts';
 import {
   AGGREGATE_FLAGS,
@@ -18,12 +17,10 @@ import {
   INIT_USAGE_TEXT,
 } from './usage-text.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
-import { docsUrl as untypedDocsUrl } from '../../shared/messages/docs-url.mts';
+import { docsUrl } from '../../shared/messages/docs-url.mts';
 import { loadLanguages } from '../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
-
-const docsUrl: (page: string, anchor: undefined) => string | undefined = untypedDocsUrl;
 const { temporaryRoot, createGitRepository } = useGitFixtures();
 const MANIFEST = new URL('../../package.json', import.meta.url);
 const PAIRED: Readonly<Record<string, string[]>> = {
@@ -41,6 +38,7 @@ const EXPECTED_USAGE_HEAD = [
   '       nitpicker cache publish [--analyzer <name>]... [--shard-count <n> --shard-index <i>] [--help]',
   '       nitpicker changelog [<version>]',
   '       nitpicker base [--base <ref>]',
+  '       nitpicker doctor [--help]',
   '       nitpicker projects [--base <ref>] [--all] [--project <path>]... [--json] [--help]',
   '       nitpicker show [--all] [--rule <substring>]... [--path <path>] [--details] [--output <dir>]',
   '       nitpicker explain <tool/rule>...',
@@ -53,6 +51,7 @@ const EXPECTED_USAGE_HEAD = [
   '  nitpicker cache publish  Upload the findings of HEAD to the remote cache.',
   '  nitpicker changelog      Print what changed in a version, from the changelog of the package.',
   '  nitpicker base           Print the base ref a run would compare with.',
+  '  nitpicker doctor         Check what a run would find, replace or skip, without running it.',
   '  nitpicker projects       List the projects of a monorepo and the ones a run would check.',
   '  nitpicker show           Print the summary of the last run again, filtered, without running anything.',
   '  nitpicker explain        Print what the rule reference says about the rules named.',
@@ -179,10 +178,10 @@ function runIn(currentProjectRoot: string, ...cliArguments: string[]) {
   return runWith({ currentProjectRoot }, ...cliArguments);
 }
 
-function runWith(cli: object, ...cliArguments: string[]) {
+async function runWith(cli: object, ...cliArguments: string[]) {
   let stdoutText = '';
   let stderrText = '';
-  const exitCode = runCli({
+  const exitCode = await runCli({
     ...cli,
     arguments_: cliArguments,
     stdout: { write: (text: string) => (stdoutText += text) },
@@ -237,8 +236,12 @@ function sampleArguments(flag: string) {
 }
 
 describe('nitpicker --help', () => {
-  it('prints the usage, commands, flags, analyzers, exit codes, reports and examples, and exits 0', () => {
-    expect(run('--help')).toEqual({ exitCode: 0, stdoutText: EXPECTED_USAGE, stderrText: '' });
+  it('prints the usage, commands, flags, analyzers, exit codes, reports and examples, and exits 0', async () => {
+    expect(await run('--help')).toEqual({
+      exitCode: 0,
+      stdoutText: EXPECTED_USAGE,
+      stderrText: '',
+    });
   });
 
   it.each([
@@ -250,21 +253,21 @@ describe('nitpicker --help', () => {
     ['show'],
     ['explain'],
     ['rules'],
-  ])('takes -h as --help after %j', (...command) => {
-    const help = run(...command, '--help');
+  ])('takes -h as --help after %j', async (...command) => {
+    const help = await run(...command, '--help');
 
-    expect(run(...command, '-h')).toEqual(help);
+    expect(await run(...command, '-h')).toEqual(help);
     expect(help.exitCode).toBe(0);
   });
 
-  it('lists the analyzers of the preset the config names, and uses one in the example', () => {
+  it('lists the analyzers of the preset the config names, and uses one in the example', async () => {
     const root = projectWith('{ "preset": "java" }', { 'pom.xml': '<project/>\n' });
     const java = ['Analyzers of the java preset (for --analyzer):', '  java, repository-hygiene'];
 
-    expect(runIn(root, '--help').stdoutText).toBe(expectedUsage(java, 'java'));
+    expect((await runIn(root, '--help')).stdoutText).toBe(expectedUsage(java, 'java'));
   });
 
-  it('leaves out disabled analyzers and lists custom ones', () => {
+  it('leaves out disabled analyzers and lists custom ones', async () => {
     const root = projectWith(
       JSON.stringify({
         preset: 'go',
@@ -275,10 +278,10 @@ describe('nitpicker --help', () => {
     );
     const go = ['Analyzers of the go preset (for --analyzer):', '  go, mutation, house-rules'];
 
-    expect(runIn(root, '--help').stdoutText).toBe(expectedUsage(go, 'go'));
+    expect((await runIn(root, '--help')).stdoutText).toBe(expectedUsage(go, 'go'));
   });
 
-  it('lists the analyzers of the project a run would check, not of a config further up', () => {
+  it('lists the analyzers of the project a run would check, not of a config further up', async () => {
     const { root } = createGitRepository({
       'nitpicker.config.json': '{ "preset": "go" }',
       'go.mod': 'module example.com/help\n',
@@ -290,15 +293,15 @@ describe('nitpicker --help', () => {
     ];
 
     expect({
-      top: runIn(root, '--help').stdoutText,
-      app: runIn(path.join(root, 'packages/app'), '--help').stdoutText,
-      byPath: runWith({ workingDirectory: root }, 'packages/app', '--help').stdoutText,
+      top: (await runIn(root, '--help')).stdoutText,
+      app: (await runIn(path.join(root, 'packages/app'), '--help')).stdoutText,
+      byPath: (await runWith({ workingDirectory: root }, 'packages/app', '--help')).stdoutText,
     }).toEqual({ top: expectedUsage(go, 'go'), app: EXPECTED_USAGE, byPath: EXPECTED_USAGE });
   });
 
-  it('still prints the help when the config cannot be read, and says why the analyzers are missing', () => {
+  it('still prints the help when the config cannot be read, and says why the analyzers are missing', async () => {
     const root = projectWith('{ "preset": ');
-    const { exitCode, stdoutText } = runIn(root, '--help');
+    const { exitCode, stdoutText } = await runIn(root, '--help');
 
     const reason = parseError('{ "preset": ');
 
@@ -323,6 +326,7 @@ describe('nitpicker --help', () => {
       'nitpicker cache publish',
       'nitpicker changelog',
       'nitpicker base',
+      'nitpicker doctor',
       'nitpicker projects',
       'nitpicker show',
       'nitpicker explain',
@@ -332,7 +336,7 @@ describe('nitpicker --help', () => {
 
   it('lists exactly the flags each command parses', () => {
     expect(flagNames(FLAGS)).toEqual(COMPARISON_OPTIONS.toSorted());
-    expect(flagNames(INIT_FLAGS)).toEqual(INIT_OPTIONS.toSorted());
+    expect(flagNames(INIT_FLAGS)).toEqual(['--agents-md', '--ci', '--help']);
     expect(flagNames(AGGREGATE_FLAGS)).toEqual(AGGREGATE_OPTIONS.toSorted());
     expect(flagNames(CACHE_PUBLISH_FLAGS)).toEqual(CACHE_PUBLISH_OPTIONS.toSorted());
   });
@@ -350,32 +354,32 @@ describe('nitpicker --help', () => {
 });
 
 describe('the help of each command', () => {
-  it('describes the init flags in init --help', () => {
+  it('describes the init flags in init --help', async () => {
     expect(INIT_USAGE_TEXT).toBe(EXPECTED_INIT_USAGE);
-    expect(run('init', '--help')).toEqual({
+    expect(await run('init', '--help')).toEqual({
       exitCode: 0,
       stdoutText: EXPECTED_INIT_USAGE,
       stderrText: '',
     });
   });
 
-  it('names the public command in aggregate --help', () => {
-    expect(run('aggregate', '--help')).toEqual({
+  it('names the public command in aggregate --help', async () => {
+    expect(await run('aggregate', '--help')).toEqual({
       exitCode: 0,
       stdoutText: EXPECTED_AGGREGATE_USAGE,
       stderrText: '',
     });
   });
 
-  it('prints the help of cache publish and exits 0', () => {
+  it('prints the help of cache publish and exits 0', async () => {
     const expected = { exitCode: 0, stdoutText: EXPECTED_CACHE_PUBLISH_USAGE, stderrText: '' };
 
-    expect(run('cache', 'publish', '--help')).toEqual(expected);
-    expect(run('cache', '--help')).toEqual(expected);
+    expect(await run('cache', 'publish', '--help')).toEqual(expected);
+    expect(await run('cache', '--help')).toEqual(expected);
   });
 
-  it('refuses a flag that cache publish does not take', () => {
-    expect(run('cache', 'publish', '--rule', 'x')).toEqual({
+  it('refuses a flag that cache publish does not take', async () => {
+    expect(await run('cache', 'publish', '--rule', 'x')).toEqual({
       exitCode: 2,
       stdoutText: '',
       stderrText:
@@ -386,10 +390,10 @@ describe('the help of each command', () => {
 });
 
 describe('nitpicker --version', () => {
-  it('prints the version of package.json', () => {
+  it('prints the version of package.json', async () => {
     const version = fieldOf(JSON.parse(readFileSync(MANIFEST, 'utf8')), 'version');
 
-    expect(run('--version')).toEqual({
+    expect(await run('--version')).toEqual({
       exitCode: 0,
       stdoutText: `${textOf(version)}\n`,
       stderrText: '',
@@ -404,9 +408,9 @@ describe('nitpicker --version', () => {
     expect(packageVersion(root)).toBe('9.9.9');
   });
 
-  it('is accepted next to other flags and loses to --help', () => {
-    expect(run('--all', '--version').stdoutText).toBe(`${packageVersion()}\n`);
-    expect(run('--help', '--version').stdoutText).toBe(EXPECTED_USAGE);
-    expect(run('-h', '--version').stdoutText).toBe(EXPECTED_USAGE);
+  it('is accepted next to other flags and loses to --help', async () => {
+    expect((await run('--all', '--version')).stdoutText).toBe(`${packageVersion()}\n`);
+    expect((await run('--help', '--version')).stdoutText).toBe(EXPECTED_USAGE);
+    expect((await run('-h', '--version')).stdoutText).toBe(EXPECTED_USAGE);
   });
 });

@@ -2,8 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { runMaven } from '../../maven-command.mts';
 import { readInside as untypedReadInside } from '../../../../../shared/conventions/read-inside.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
-import { messageOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
+import { messageOf } from '../../../../../shared/values/readers.mts';
 import type { ToolchainContext } from '../../typed/toolchain-types.mts';
 
 type MavenHome = { readonly home?: string | undefined; readonly failure?: string };
@@ -23,7 +22,7 @@ function words(text: string): string[] {
 
 function argumentWords({ projectRoot, environment }: ToolchainContext): string[] {
   return [
-    ...words(optionalText(callUntyped(untypedReadInside, projectRoot, MAVEN_CONFIG, 'utf8')) ?? ''),
+    ...words(untypedReadInside(projectRoot, MAVEN_CONFIG, 'utf8') ?? ''),
     ...words(environment['MAVEN_ARGS'] ?? ''),
   ];
 }
@@ -42,7 +41,7 @@ function optionValue(given: readonly string[], names: readonly string[]): string
 
 function mavenHome(context: ToolchainContext): MavenHome {
   try {
-    const output = textOf(callUntyped(runMaven, { ...context, args: ['--version'] }));
+    const output = runMaven({ ...context, args: ['--version'] });
     return { home: MAVEN_HOME_LINE.exec(output)?.[1]?.trim() };
   } catch (error) {
     return { failure: messageOf(error) };

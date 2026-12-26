@@ -1,5 +1,5 @@
-//! `project-index.mts`: how many iterations over each flagged type the project's sources guard, which of them read
-//! deleted items on purpose, and the helpers that return the narrowed type.
+//! How many iterations over each flagged type the project's sources guard, which of them read deleted items on
+//! purpose, and the helpers that return the narrowed type.
 use super::flags::flag_of;
 use super::including::{CallSites, NodeKey, key_of, names_of_owners, receives_including_deleted, record_call};
 use super::iterations::{Iteration, iterations_in};
@@ -17,8 +17,12 @@ use std::sync::LazyLock;
 const MIN_ITERATIONS: usize = 5;
 const MIN_SHARE: f64 = 0.8;
 
-pub static TEST_PATH: LazyLock<Regex> =
-    LazyLock::new(|| js_pattern(r"(?:^|/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)/|\.(?:test|spec)\.[^/]+$", false));
+pub static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| {
+    js_pattern(
+        r"(?:^|/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)/|\.(?:test|spec)\.[^/]+$",
+        false,
+    )
+});
 
 struct Entry {
     name: &'static str,
@@ -73,23 +77,43 @@ pub fn build(types: &mut Types) -> Index {
     let mut intended = HashSet::new();
     let mut entries: Vec<(String, Entry)> = Vec::new();
     for each in &all {
-        let passed = each.slot.as_ref().is_some_and(|slot| receives_including_deleted(slot, &sites));
+        let passed = each
+            .slot
+            .as_ref()
+            .is_some_and(|slot| receives_including_deleted(slot, &sites));
         if each.includes_deleted || passed {
             intended.insert(key_of(&each.node));
             continue;
         }
-        let at = entries.iter().position(|(key, _)| *key == each.flag.key).unwrap_or_else(|| {
-            entries.push((each.flag.key.clone(), Entry { name: each.flag.name, alias: None, total: 0, guarded: 0 }));
-            entries.len() - 1
-        });
+        let at = entries
+            .iter()
+            .position(|(key, _)| *key == each.flag.key)
+            .unwrap_or_else(|| {
+                entries.push((
+                    each.flag.key.clone(),
+                    Entry {
+                        name: each.flag.name,
+                        alias: None,
+                        total: 0,
+                        guarded: 0,
+                    },
+                ));
+                entries.len() - 1
+            });
         let entry = &mut entries[at].1;
         entry.total += 1;
         entry.guarded += usize::from(each.guarded);
         if entry.alias.is_none() && each.flag.narrowed {
-            entry.alias = each.flag.alias.clone();
+            entry.alias.clone_from(&each.flag.alias);
         }
     }
-    Index { files, by_file, entries, intended, helpers: None }
+    Index {
+        files,
+        by_file,
+        entries,
+        intended,
+        helpers: None,
+    }
 }
 
 /// `narrowedHelper`: a call returning an array of the narrowed element type, by the callee's name.
@@ -115,7 +139,9 @@ impl Index {
             let keys: HashSet<String> = self.entries.iter().map(|(key, _)| key.clone()).collect();
             each_file(types, &self.files, |types, root| {
                 for node in descendants(&root).iter().filter(|node| node.is(k::CALL_EXPRESSION)) {
-                    let Some((key, name)) = narrowed_helper(types, node).filter(|(key, _)| keys.contains(key)) else { continue };
+                    let Some((key, name)) = narrowed_helper(types, node).filter(|(key, _)| keys.contains(key)) else {
+                        continue;
+                    };
                     let at = counts.iter().position(|(known, _)| *known == key).unwrap_or_else(|| {
                         counts.push((key.clone(), Vec::new()));
                         counts.len() - 1
@@ -141,11 +167,20 @@ impl Index {
         let (name, alias, share) = (entry.name, entry.alias.clone(), percent(entry.guarded, entry.total));
         let helpers = self.helpers(types);
         let mut best: Option<&(String, usize)> = None;
-        for each in helpers.iter().find(|(known, _)| known == key).map(|(_, named)| named.as_slice()).unwrap_or_default() {
+        for each in helpers
+            .iter()
+            .find(|(known, _)| known == key)
+            .map_or_default(|(_, named)| named.as_slice())
+        {
             if best.is_none_or(|top| each.1 > top.1) {
                 best = Some(each);
             }
         }
-        Some(Followed { name, alias, helper: best.map(|(name, _)| name.clone()), share })
+        Some(Followed {
+            name,
+            alias,
+            helper: best.map(|(name, _)| name.clone()),
+            share,
+        })
     }
 }

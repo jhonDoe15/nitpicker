@@ -6,8 +6,8 @@ import { HEAD_POLICY_ENV } from '../../../shared/head-policy.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { parseArguments } from '../../typescript/adapters/quality-areas/arguments.mts';
-import { runQualityArea } from '../../typescript/adapters/quality-areas-runner.mts';
-import { resolveHeadPolicy } from '../../typescript/adapters/dependency-graph/typed/head-policy-views.mts';
+import { runQualityAreaReport } from '../../typescript/adapters/quality-areas-runner.mts';
+import { resolveHeadPolicy } from '../../typescript/preset/head-policy.mts';
 
 const originalPolicy = process.env[HEAD_POLICY_ENV];
 const temporaryRoots: string[] = [];
@@ -65,7 +65,7 @@ async function measuredFiles(config: Readonly<Record<string, unknown>>): Promise
     ],
     process.env,
   );
-  const findings = await runQualityArea(options);
+  const { findings } = await runQualityAreaReport(options);
   const summary = findings.find(({ identity }) => identity === 'summary:files');
   return fieldOf(fieldOf(summary, 'metric'), 'value');
 }

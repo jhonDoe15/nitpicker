@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { isStrictRule } from '../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule } from '../comparison/snapshots/strict-rules.mts';
 import { compareFindings } from '../comparison/test-support/typed-compare.mts';
 import { withEditedLineReason } from '../comparison/positions/touched-lines.mts';
 import type {
@@ -13,12 +13,10 @@ import type {
   TouchedEntry,
   TrackedFinding,
 } from '../comparison/model/finding-types.mts';
-import {
-  type ChangedFile,
-  changedFile,
-  parseChangedLines,
-  readChangedLines,
-} from './test-support/projects/changed-lines-views.mts';
+import { changedFile } from './test-support/projects/changed-lines-views.mts';
+import type { ChangedFile } from './line-types.mts';
+import { parseChangedLines, readChangedLines } from './patches/changed-lines.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -226,7 +224,12 @@ describe('changed line ranges', () => {
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
         cwd: root,
         encoding: 'utf8',
-        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+        timeout: 30_000,
+        env: {
+          ...environmentWithoutGit(),
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
       }).trim();
     copyGitTemplate(gitTemplateRoot, root);
     mkdirSync(path.join(root, 'src'));

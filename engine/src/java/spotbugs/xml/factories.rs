@@ -41,7 +41,10 @@ pub const XSLT_TRANSFORM: &str = "XXE_XSLT_TRANSFORM_FACTORY";
 pub const SCHEMA: &str = "XXE_SCHEMA_FACTORY";
 pub const VALIDATOR: &str = "XXE_VALIDATOR";
 
-const TRANSFORMERS: &[&str] = &["javax.xml.transform.TransformerFactory", "javax.xml.transform.sax.SAXTransformerFactory"];
+const TRANSFORMERS: &[&str] = &[
+    "javax.xml.transform.TransformerFactory",
+    "javax.xml.transform.sax.SAXTransformerFactory",
+];
 const SCHEMA_FACTORY: &str = "javax.xml.validation.SchemaFactory";
 const VALIDATOR_CLASS: &str = "javax.xml.validation.Validator";
 
@@ -76,20 +79,32 @@ fn last_flag(context: &Context, node: Node) -> Option<bool> {
     if let Some(value) = constant_flag(context, node) {
         return Some(value);
     }
-    let operator = || node.child_by_field_name("operator").map(|operator| context.text(operator));
+    let operator = || {
+        node.child_by_field_name("operator")
+            .map(|operator| context.text(operator))
+    };
     match node.kind() {
         "ternary_expression" => last_flag(context, node.child_by_field_name("alternative")?),
         "unary_expression" if operator() == Some("!") => Some(false),
-        "binary_expression" if matches!(operator(), Some("&&" | "||" | "==" | "!=" | "<" | "<=" | ">" | ">=")) => Some(false),
+        "binary_expression" if matches!(operator(), Some("&&" | "||" | "==" | "!=" | "<" | "<=" | ">" | ">=")) => {
+            Some(false)
+        }
         _ => None,
     }
 }
 
 fn settings(context: &Context, nodes: &[Node], marks: &[(usize, Node, Load)]) -> Settings {
     let mut set = Settings::default();
-    for (index, call) in nodes.iter().copied().enumerate().filter(|(_, node)| node.kind() == "method_invocation") {
-        let Some(name) = call.child_by_field_name("name").map(|written| context.text(written)) else { continue };
-        let given = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+    for (index, call) in nodes
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, node)| node.kind() == "method_invocation")
+    {
+        let Some(name) = call.child_by_field_name("name").map(|written| context.text(written)) else {
+            continue;
+        };
+        let given = call.child_by_field_name("arguments").map_or_default(named_children);
         if given.len() != 2 {
             continue;
         }
@@ -105,7 +120,10 @@ fn settings(context: &Context, nodes: &[Node], marks: &[(usize, Node, Load)]) ->
             },
             "setAttribute" => {
                 let empty = text(last) == Some("");
-                for (wanted, flag) in [(DTD, &mut set.transform_dtd), (STYLESHEET, &mut set.transform_stylesheet)] {
+                for (wanted, flag) in [
+                    (DTD, &mut set.transform_dtd),
+                    (STYLESHEET, &mut set.transform_stylesheet),
+                ] {
                     let named_before = text(before) == Some(wanted);
                     if named_before || text(last) == Some(wanted) {
                         *flag = named_before && empty;
@@ -124,7 +142,10 @@ fn settings(context: &Context, nodes: &[Node], marks: &[(usize, Node, Load)]) ->
 
 /// The class a call names in the class file: the class written before a static call or the type of the value.
 fn owner(context: &Context, own: &str, call: Node) -> Option<String> {
-    if let Some(Receiver::Static(class)) = call.child_by_field_name("object").and_then(|object| context.resolver.receiver(object)) {
+    if let Some(Receiver::Static(class)) = call
+        .child_by_field_name("object")
+        .and_then(|object| context.resolver.receiver(object))
+    {
         return Some(class);
     }
     written_owner(context, own, call)
@@ -159,18 +180,36 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
             let shown = format!("{simple}.newInstance(...)");
             let found: Vec<(&'static str, u8, String, Vec<String>)> = match name {
                 "newInstance" => [
-                    (DTD_TRANSFORM, set.transform_dtd, format!("The use of {shown} (TransformerFactory) is vulnerable to XML External Entity attacks")),
-                    (XSLT_TRANSFORM, set.transform_stylesheet, format!("The use of {shown} is vulnerable to XSLT External Entity attacks")),
+                    (
+                        DTD_TRANSFORM,
+                        set.transform_dtd,
+                        format!("The use of {shown} (TransformerFactory) is vulnerable to XML External Entity attacks"),
+                    ),
+                    (
+                        XSLT_TRANSFORM,
+                        set.transform_stylesheet,
+                        format!("The use of {shown} is vulnerable to XSLT External Entity attacks"),
+                    ),
                 ]
                 .into_iter()
                 .filter(|(_, safe, _)| !set.transform_secure && !safe)
                 .map(|(pattern, _, message)| (pattern, 2, message, vec![shown.clone()]))
                 .collect(),
                 "newSchema" if !set.secure && !(set.dtd && set.schema) => {
-                    vec![(SCHEMA, 1, "XML schema processing is vulnerable to XML External Entity attacks".to_string(), Vec::new())]
+                    vec![(
+                        SCHEMA,
+                        1,
+                        "XML schema processing is vulnerable to XML External Entity attacks".to_string(),
+                        Vec::new(),
+                    )]
                 }
                 "validate" if !set.secure && !(set.dtd && set.schema) => {
-                    vec![(VALIDATOR, 1, "XML validation is vulnerable to XML External Entity attacks".to_string(), Vec::new())]
+                    vec![(
+                        VALIDATOR,
+                        1,
+                        "XML validation is vulnerable to XML External Entity attacks".to_string(),
+                        Vec::new(),
+                    )]
                 }
                 _ => Vec::new(),
             };
@@ -179,7 +218,15 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
                     continue;
                 }
                 seen.push((pattern, line));
-                context.report_listed(pattern, call, line, message, place::function(&method.label), priority, arguments);
+                context.report_listed(
+                    pattern,
+                    call,
+                    line,
+                    message,
+                    place::function(&method.label),
+                    priority,
+                    arguments,
+                );
             }
         }
     }

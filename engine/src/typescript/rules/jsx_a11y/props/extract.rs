@@ -6,6 +6,7 @@ use super::nonnull;
 use super::value::{Got, Unsure, V, binary, joined};
 use crate::typescript::rules::support::static_value::coerce::int32;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::fmt::Write as _;
 
 const MAX_DEPTH: usize = 200;
 
@@ -103,17 +104,24 @@ fn element(node: Node, depth: usize) -> Got {
     }
     let children = node.nodes("children");
     let inner = || -> Result<String, Unsure> {
-        let values: Result<Vec<V>, Unsure> = children.iter().map(|child| match child.kind() {
-            "JSXElement" | "JSXFragment" => element(*child, depth + 1),
-            "JSXExpressionContainer" => extract(*child, depth + 1),
-            "JSXText" => Ok(V::Str(text_of(*child, "raw")?)),
-            "Literal" => literal(*child),
-            _ => Err(Unsure),
-        }).collect();
+        let values: Result<Vec<V>, Unsure> = children
+            .iter()
+            .map(|child| match child.kind() {
+                "JSXElement" | "JSXFragment" => element(*child, depth + 1),
+                "JSXExpressionContainer" => extract(*child, depth + 1),
+                "JSXText" => Ok(V::Str(text_of(*child, "raw")?)),
+                "Literal" => literal(*child),
+                _ => Err(Unsure),
+            })
+            .collect();
         Ok(joined(&values?, ""))
     };
     if node.is("JSXFragment") {
-        return Ok(V::Str(if children.is_empty() { "<></>".into() } else { format!("<>{}</>", inner()?) }));
+        return Ok(V::Str(if children.is_empty() {
+            "<></>".into()
+        } else {
+            format!("<>{}</>", inner()?)
+        }));
     }
     let opening = node.node("openingElement").ok_or(Unsure)?;
     let name = opening.node("name").ok_or(Unsure)?;
@@ -122,7 +130,11 @@ fn element(node: Node, depth: usize) -> Got {
         "JSXNamespacedName" => "[object Object]".into(),
         _ => "undefined".into(),
     };
-    Ok(V::Str(if opening.flag("selfClosing") { format!("<{tag} />") } else { format!("<{tag}>{}</{tag}>", inner()?) }))
+    Ok(V::Str(if opening.flag("selfClosing") {
+        format!("<{tag} />")
+    } else {
+        format!("<{tag}>{}</{tag}>", inner()?)
+    }))
 }
 
 /// The expression `extract` works on: the node's `expression` field when it is a node.
@@ -143,7 +155,10 @@ pub fn extract_stepped(node: Node, depth: usize) -> Got {
     }
     let mut expression = node;
     let mut kind = expression.kind();
-    if expression.node("object").is_some_and(|object| object.is("TSNonNullExpression")) {
+    if expression
+        .node("object")
+        .is_some_and(|object| object.is("TSNonNullExpression"))
+    {
         kind = "TSNonNullExpression";
     }
     while kind == "TSAsExpression" {
@@ -153,7 +168,11 @@ pub fn extract_stepped(node: Node, depth: usize) -> Got {
         }
     }
     let nested = |child: Node| extract(child, depth + 1);
-    let nested_field = |key: &str| expression.node(key).map_or(Ok(V::Null), |child| extract(child, depth + 1));
+    let nested_field = |key: &str| {
+        expression
+            .node(key)
+            .map_or(Ok(V::Null), |child| extract(child, depth + 1))
+    };
     match kind {
         "Identifier" => identifier(expression),
         "Literal" => literal(expression),
@@ -165,30 +184,68 @@ pub fn extract_stepped(node: Node, depth: usize) -> Got {
         "LogicalExpression" => {
             let (left, right) = (nested_field("left")?, nested_field("right")?);
             Ok(match text_of(expression, "operator")?.as_str() {
-                "&&" => if left.truthy() { right } else { left },
-                "??" => if left.is_nullish() { right } else { left },
-                _ => if left.truthy() { left } else { right },
+                "&&" => {
+                    if left.truthy() {
+                        right
+                    } else {
+                        left
+                    }
+                }
+                "??" => {
+                    if left.is_nullish() {
+                        right
+                    } else {
+                        left
+                    }
+                }
+                _ => {
+                    if left.truthy() {
+                        left
+                    } else {
+                        right
+                    }
+                }
             })
         }
         "MemberExpression" => {
             let separator = if expression.flag("optional") { "?." } else { "." };
-            Ok(V::Str(format!("{}{separator}{}", nested_field("object")?.string(), nested_field("property")?.string())))
+            Ok(V::Str(format!(
+                "{}{separator}{}",
+                nested_field("object")?.string(),
+                nested_field("property")?.string()
+            )))
         }
         "ChainExpression" => nested(expression.node("expression").unwrap_or(expression)),
         "CallExpression" => call(expression, depth),
         "UnaryExpression" => unary(&text_of(expression, "operator")?, || nested_field("argument")),
         "ThisExpression" => Ok(V::text("this")),
         "ConditionalExpression" => {
-            let branch = if nested_field("test")?.truthy() { "consequent" } else { "alternate" };
+            let branch = if nested_field("test")?.truthy() {
+                "consequent"
+            } else {
+                "alternate"
+            };
             nested_field(branch)
         }
-        "BinaryExpression" => binary(&text_of(expression, "operator")?, &nested_field("left")?, &nested_field("right")?),
+        "BinaryExpression" => binary(
+            &text_of(expression, "operator")?,
+            &nested_field("left")?,
+            &nested_field("right")?,
+        ),
         "ObjectExpression" => object(expression, depth).map(|()| V::Object),
         "NewExpression" => Ok(V::Object),
         "UpdateExpression" => {
             let number = nested_field("argument")?.number();
-            let step = if text_of(expression, "operator")? == "++" { 1.0 } else { -1.0 };
-            Ok(V::Num(if expression.flag("prefix") { number + step } else { number }))
+            let step = if text_of(expression, "operator")? == "++" {
+                1.0
+            } else {
+                -1.0
+            };
+            Ok(V::Num(if expression.flag("prefix") {
+                number + step
+            } else {
+                number
+            }))
         }
         "ArrayExpression" => Ok(V::Array(items(expression, "elements", depth)?)),
         "SpreadElement" => Ok(V::Undefined),
@@ -196,29 +253,45 @@ pub fn extract_stepped(node: Node, depth: usize) -> Got {
         "TSNonNullExpression" => nonnull::value(expression, 0),
         "AssignmentExpression" => {
             let operator = text_of(expression, "operator")?;
-            Ok(V::Str(format!("{} {operator} {}", nested_field("left")?.string(), nested_field("right")?.string())))
+            Ok(V::Str(format!(
+                "{} {operator} {}",
+                nested_field("left")?.string(),
+                nested_field("right")?.string()
+            )))
         }
         _ => Ok(V::Null),
     }
 }
 
 fn items(node: Node, key: &str, depth: usize) -> Result<Vec<V>, Unsure> {
-    node.list(key).into_iter().map(|item| item.map_or(Ok(V::Undefined), |item| extract(item, depth + 1))).collect()
+    node.list(key)
+        .into_iter()
+        .map(|item| item.map_or(Ok(V::Undefined), |item| extract(item, depth + 1)))
+        .collect()
 }
 
 /// `CallExpression.js`, which `TSNonNullExpression.js` calls too.
 pub fn call(node: Node, depth: usize) -> Got {
-    let callee = node.node("callee").map_or(Ok(V::Null), |callee| extract(callee, depth + 1))?;
+    let callee = node
+        .node("callee")
+        .map_or(Ok(V::Null), |callee| extract(callee, depth + 1))?;
     let arguments = items(node, "arguments", depth)?;
     let optional = if node.flag("optional") { "?." } else { "" };
-    Ok(V::Str(format!("{}{optional}({})", callee.string(), joined(&arguments, ", "))))
+    Ok(V::Str(format!(
+        "{}{optional}({})",
+        callee.string(),
+        joined(&arguments, ", ")
+    )))
 }
 
 /// `ObjectExpression.js`: computes each key and value, for the errors they may throw, and keeps nothing.
 fn object(node: Node, depth: usize) -> Result<(), Unsure> {
     for property in node.nodes("properties") {
         if property.is("SpreadElement") {
-            if let Some(argument) = property.node("argument").filter(|argument| argument.is("ObjectExpression")) {
+            if let Some(argument) = property
+                .node("argument")
+                .filter(|argument| argument.is("ObjectExpression"))
+            {
                 object(argument, depth + 1)?;
             }
             continue;
@@ -246,7 +319,11 @@ fn unary(operator: &str, argument: impl FnOnce() -> Got) -> Got {
 
 /// `TemplateLiteral.js`: the parts in source order, each placeholder as `{name}` or `{Type}`.
 fn template(node: Node) -> Got {
-    let mut parts: Vec<Node> = node.nodes("quasis").into_iter().chain(node.nodes("expressions")).collect();
+    let mut parts: Vec<Node> = node
+        .nodes("quasis")
+        .into_iter()
+        .chain(node.nodes("expressions"))
+        .collect();
     parts.sort_by_key(Node::start);
     let mut text = String::new();
     for part in parts {
@@ -254,9 +331,15 @@ fn template(node: Node) -> Got {
             "TemplateElement" => text.push_str(&object_text(part, "value")?),
             "Identifier" => {
                 let name = text_of(part, "name")?;
-                text.push_str(&if name == "undefined" { name } else { format!("{{{name}}}") });
+                text.push_str(&if name == "undefined" {
+                    name
+                } else {
+                    format!("{{{name}}}")
+                });
             }
-            kind if kind.contains("Expression") => text.push_str(&format!("{{{kind}}}")),
+            kind if kind.contains("Expression") => {
+                let _ = write!(text, "{{{kind}}}");
+            }
             _ => {}
         }
     }
@@ -274,7 +357,11 @@ pub fn extract_literal_stepped(expression: Node) -> Got {
             V::Null => V::text("null"),
             other => other,
         }),
-        "Identifier" => Ok(if identifier(expression)? == V::Undefined { V::Undefined } else { V::Null }),
+        "Identifier" => Ok(if identifier(expression)? == V::Undefined {
+            V::Undefined
+        } else {
+            V::Null
+        }),
         "UnaryExpression" | "UpdateExpression" => Ok(match extract(expression, 0)? {
             V::Undefined => V::Null,
             other => other,

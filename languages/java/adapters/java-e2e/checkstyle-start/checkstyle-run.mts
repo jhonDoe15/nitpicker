@@ -10,7 +10,12 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaReport } from '../../java-diff.mts';
-import type { BuildCommand, StartFolders, StartReport } from '../errorprone-start/start-run.mts';
+import {
+  removeFolders,
+  type BuildCommand,
+  type StartFolders,
+  type StartReport,
+} from '../errorprone-start/start-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -22,6 +27,7 @@ type CheckstyleSet = { readonly name: string; readonly ran: 'engine' | typeof CH
 export type CheckstyleRun = {
   readonly sets: readonly CheckstyleSet[];
   readonly rows: readonly string[];
+  readonly notices: readonly string[];
   readonly folders: readonly string[];
 };
 
@@ -32,6 +38,13 @@ function setDirectories(directory: string): string[] {
     .filter((entry) => entry.isFile() && entry.name === FILE_LIST)
     .map((entry) => entry.parentPath)
     .filter((folder) => path.relative(directory, folder).includes(CHECKSTYLE))
+    .toSorted();
+}
+
+function noticesUnder(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === 'engine-notice-checkstyle.json')
+    .map((entry) => path.relative(directory, entry.parentPath))
     .toSorted();
 }
 
@@ -58,8 +71,10 @@ export function checkstyleRunOf(
   report: StartReport,
   { build, project, reportDirectory }: StartFolders,
 ): CheckstyleRun {
+  const folder = 'maven' in build ? project : reportDirectory;
   return {
-    sets: setDirectories('maven' in build ? project : reportDirectory).map(setOf),
+    sets: setDirectories(folder).map(setOf),
+    notices: noticesUnder(folder),
     rows: report.findings
       .filter(({ tool }) => tool === CHECKSTYLE)
       .map(rowOf)
@@ -73,14 +88,51 @@ export type CheckstyleFixture = {
   readonly fixture: string;
   readonly added?: Readonly<Record<string, string>>;
   readonly collect?: (project: string, options: CollectOptions) => StartReport;
+  readonly policy?: Readonly<Record<string, unknown>>;
 };
 
 type CollectOptions = Parameters<typeof collectJavaReport>[1];
 
+const PROJECT_FILTERS = [
+  '<module name="Checker">',
+  '  <module name="SuppressionFilter">',
+  `    <property name="file" value="\${config_loc}/suppressions.xml"/>`,
+  '  </module>',
+];
+
+const SUPPRESSIONS = [
+  '<!DOCTYPE suppressions PUBLIC "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"',
+  '  "https://checkstyle.org/dtds/suppressions_1_2.dtd">',
+];
+
+/** A fixture whose own Checkstyle config suppresses the check in every file and adds the modules. */
+export function withProjectConfig(
+  fixture: CheckstyleFixture,
+  suppressed: string,
+  modules: readonly string[],
+): CheckstyleFixture {
+  const added = modules.map((name) => `    <module name="${name}"/>`);
+  const config = [...PROJECT_FILTERS, '  <module name="TreeWalker">', ...added, '  </module>'];
+  const suppress = `<suppress files="." checks="${suppressed}"/>`;
+  return {
+    ...fixture,
+    added: {
+      ...fixture.added,
+      'config/checkstyle/checkstyle.xml': [...config, '</module>', ''].join('\n'),
+      'config/checkstyle/suppressions.xml': [
+        ...SUPPRESSIONS,
+        `<suppressions>${suppress}</suppressions>`,
+        '',
+      ].join('\n'),
+    },
+    policy: { toolPrecedence: { checkstyle: ['project', 'nitpicker'] } },
+  };
+}
+
 /** Runs the default Java analysis on a copy of a fixture with `environment` and reads how Checkstyle ran. */
 export function checkstyleRun(
   build: BuildCommand,
-  { fixture, added = {}, collect = collectJavaReport }: CheckstyleFixture,
+  { fixture, added = {}, collect = collectJavaReport, policy = {} }: CheckstyleFixture,
   environment: NodeJS.ProcessEnv,
 ): CheckstyleRun {
   const project = mkdtempSync(path.join(tmpdir(), 'nitpicker-checkstyle-start-'));
@@ -94,8 +146,13 @@ export function checkstyleRun(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  const report = collect(project, { ...build, policy: {}, reportDirectory, environment });
-  return checkstyleRunOf(report, { build, project, reportDirectory });
+  try {
+    const report = collect(project, { ...build, policy, reportDirectory, environment });
+    return checkstyleRunOf(report, { build, project, reportDirectory });
+  } catch (error) {
+    removeFolders([{ folders: [project, reportDirectory] }]);
+    throw error;
+  }
 }
 
-export { removeFolders as removeCheckstyleFolders } from '../errorprone-start/start-run.mts';
+export { removeFolders as removeCheckstyleFolders };

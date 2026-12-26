@@ -1,0 +1,206 @@
+// Serves the Node helper calls of a build (write-rules, tool-commands, gradle-guards, host-job) from
+// long-lived Node processes of languages/java/builds/host/calls/node-calls.mts, so a build pays Node's
+// start and the helpers' imports once per process instead of once per call. A process runs one call
+// at a time, with the build's environment as it is now (a daemon's processes keep the one they started
+// with) plus the call's own, and its own stderr; a call that finds every process busy
+// starts another one. A call whose process dies fails alone, and the next call gets a new process.
+// Without the server script, with -Pnitpicker.nodeCalls=false or NITPICKER_NODE_CALLS_OFF=1, or when no
+// process starts, run gives null and the caller starts a process of its own, as before. With
+// NITPICKER_NODE_CALLS_TRACE set to a file, each started process and each served call adds a line to it.
+// -Pnitpicker.engineSessions=<folder> gives each call NITPICKER_ENGINE_SESSIONS (the build's engine sessions).
+import org.gradle.api.services.BuildServiceParameters
+
+def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
+def nodeCommand = gradle.startParameter.projectProperties['nitpicker.node']?.toString() ?: 'node'
+def serverScript = ['node-calls.mts', 'node-calls.mjs']
+    .collect { new File(gradleDirectory, "../builds/host/calls/${it}").canonicalFile }
+    .find { it.exists() }
+def callsOff = gradle.startParameter.projectProperties['nitpicker.nodeCalls']?.toString() == 'false' ||
+    System.getenv('NITPICKER_NODE_CALLS_OFF') == '1'
+def traceFile = System.getenv('NITPICKER_NODE_CALLS_TRACE')
+def sessionsDirectory = gradle.startParameter.projectProperties['nitpicker.engineSessions']?.toString()
+def trace = { String line ->
+    if (traceFile) {
+        synchronized (gradleDirectory) {
+            new File(traceFile).append("${line}\n", 'UTF-8')
+        }
+    }
+}
+def callDone = '\u0000nitpicker-call:'
+
+// The processes this build started. Gradle closes the service when the build finishes: each process
+// then reads the end of its input and exits.
+abstract class NitpickerNodeCalls implements BuildService<BuildServiceParameters.None>, AutoCloseable {
+    final Deque<Map> idle = new java.util.concurrent.ConcurrentLinkedDeque<>()
+    final Set<Map> started = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    volatile boolean unavailable = false
+
+    @Override
+    void close() {
+        started.each { server ->
+            try {
+                server.input.close()
+            } catch (IOException ignored) {
+                server.process.destroy()
+            }
+        }
+        started.clear()
+        idle.clear()
+    }
+}
+
+def calls = gradle.sharedServices.registerIfAbsent('nitpickerNodeCalls', NitpickerNodeCalls) {}
+
+def retire = { Map server ->
+    calls.get().started.remove(server)
+    server.process.destroy()
+    server.errors.delete()
+}
+
+def startServer = {
+    def errors = File.createTempFile('nitpicker-node-calls', '.log')
+    errors.deleteOnExit()
+    def process = new ProcessBuilder([nodeCommand, serverScript.absolutePath]).redirectError(errors).start()
+    def server = [
+        process: process,
+        errors : errors,
+        output : new BufferedReader(new InputStreamReader(process.inputStream, 'UTF-8')),
+        input  : new BufferedWriter(new OutputStreamWriter(process.outputStream, 'UTF-8')),
+    ]
+    calls.get().started << server
+    trace("started ${process.pid()}")
+    server
+}
+
+def borrow = {
+    def pool = calls.get()
+    def server
+    while ((server = pool.idle.poll()) != null) {
+        if (server.process.isAlive()) {
+            return server
+        }
+        retire(server)
+    }
+    startServer()
+}
+
+def send = { Map server, Map request ->
+    server.input.write(groovy.json.JsonOutput.toJson(request))
+    server.input.newLine()
+    server.input.flush()
+}
+
+// The call on a process: line() gives the call's next stdout line, or null once the call has ended;
+// finish() waits for the end and gives [status, log, stderr, value]: log is the call's stdout and
+// stderr, as a process of its own would print them. isAlive() and onExit() are those of a Process, for
+// a caller that waits for the call beside other work: after onExit() a thread of its own reads the
+// rest of the call's output. A process that ended without a reply fails the call with its exit code
+// and what it printed.
+def handleOf = { Map server, String id ->
+    def marker = "${callDone}${id}:".toString()
+    def output = new StringBuilder()
+    def ended = new java.util.concurrent.CompletableFuture<Map>()
+    def reader = [thread: null]
+    def readLine = {
+        if (ended.isDone()) {
+            return null
+        }
+        def line = server.output.readLine()
+        if (line == null) {
+            def exit = server.process.waitFor()
+            def errors = server.errors.getText('UTF-8')
+            retire(server)
+            ended.complete([status: exit == 0 ? 1 : exit, stderr: errors, value: null])
+            return null
+        }
+        def at = line.indexOf(marker)
+        if (at < 0) {
+            output.append(line).append('\n')
+            return line
+        }
+        output.append(line.substring(0, at))
+        def reply
+        try {
+            reply = new groovy.json.JsonSlurper().parseText(line.substring(at + marker.length()))
+        } catch (Exception unreadable) {
+            retire(server)
+            ended.complete([status: 1, stderr: "unreadable reply: ${unreadable.message}".toString(), value: null])
+            return null
+        }
+        calls.get().idle.push(server)
+        ended.complete([status: reply.status as int, stderr: reply.stderr?.toString() ?: '', value: reply.value])
+        at > 0 ? line.substring(0, at) : null
+    }
+    def readAll = {
+        try {
+            while (!ended.isDone()) {
+                readLine()
+            }
+        } catch (Throwable failed) {
+            retire(server)
+            ended.complete([status: 1, stderr: failed.toString(), value: null])
+        }
+    }
+    def onExit = {
+        synchronized (reader) {
+            if (reader.thread == null) {
+                reader.thread = Thread.startDaemon('nitpicker-node-call', readAll)
+            }
+        }
+        ended
+    }
+    [
+        line   : { -> readLine() },
+        isAlive: { -> !ended.isDone() },
+        onExit : { -> onExit() },
+        finish : { ->
+            synchronized (reader) {
+                if (reader.thread == null) {
+                    readAll()
+                }
+            }
+            def reply = ended.get()
+            reply + [log: output.toString() + reply.stderr]
+        },
+    ]
+}
+
+gradle.ext.nitpickerNodeCalls = [
+    // Starts the call name(arguments) of script's module, with environment over the process's own and,
+    // when stderr is given, the call's stderr written to that file. Null when no process can take it.
+    start: { File script, String name, List arguments, Map environment = [:], File stderr = null ->
+        def pool = calls.get()
+        if (serverScript == null || callsOff || pool.unavailable) {
+            return null
+        }
+        def id = UUID.randomUUID().toString()
+        def variables = new HashMap<String, String>(System.getenv())
+        if (sessionsDirectory) {
+            variables['NITPICKER_ENGINE_SESSIONS'] = sessionsDirectory
+        }
+        environment.each { key, value -> variables[key.toString()] = value?.toString() }
+        def request = [id: id, url: script.toPath().toUri().toString(), name: name, arguments: arguments,
+            environment: variables, replaceEnvironment: true] +
+            (stderr == null ? [:] : [stderr: stderr.absolutePath])
+        for (int attempt = 0; attempt < 2; attempt++) {
+            def server
+            try {
+                server = borrow()
+            } catch (IOException notStarted) {
+                pool.unavailable = true
+                return null
+            }
+            try {
+                send(server, request)
+                trace("served ${script.name} ${name} on ${server.process.pid()}")
+                return handleOf(server, id)
+            } catch (IOException closed) {
+                retire(server)
+            }
+        }
+        null
+    },
+]
+gradle.ext.nitpickerNodeCalls.run = { File script, String name, List arguments, Map environment = [:] ->
+    gradle.ext.nitpickerNodeCalls.start(script, name, arguments, environment)?.finish()
+}

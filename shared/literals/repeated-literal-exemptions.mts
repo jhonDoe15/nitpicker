@@ -51,10 +51,6 @@ export const TRANSLATION_CALLS: readonly string[] = [
 
 export const DISCRIMINANT_KEYS: readonly string[] = ['type', 'kind', 'tag', 'variant'];
 
-export const ESLINT_SEVERITIES: readonly string[] = ['error'];
-
-export const RULE_KEY_PATTERN = '[/-]';
-
 const IDIOMS = new Set(IDIOMATIC_TEXTS);
 const MIME_TYPE = new RegExp(MIME_TYPE_PATTERN);
 const TIME_FORMAT = new RegExp(TIME_FORMAT_PATTERN);

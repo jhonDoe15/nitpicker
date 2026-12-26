@@ -1,6 +1,6 @@
 import { parseIni } from '../configuration/ini-parser.mts';
 import { readProjectFile, toml } from '../../libraries/project-files.mts';
-import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, isPlainObject, textOf, hasField } from '../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 type Options = Readonly<Record<string, unknown>>;
@@ -128,7 +128,7 @@ function withoutExitFirst(word: string): string | undefined {
 
 function optionName(word: string): string {
   if (word.startsWith('--')) {
-    return word.split('=')[0] ?? '';
+    return word.replace(/=[\s\S]*$/u, '');
   }
   return /^-[kmp]/u.test(word) ? word.slice(0, 2) : word;
 }
@@ -152,7 +152,7 @@ function retryArguments(probe: Options, retries: Options): string[] {
     ({ count, delay }) => [
       '-o',
       `${count}=${textOf(retries[count] ?? 0)}`,
-      ...(retries[delay] === undefined ? [] : ['-o', `${delay}=${textOf(retries[delay])}`]),
+      ...(hasField(retries, delay) ? ['-o', `${delay}=${textOf(retries[delay])}`] : []),
     ],
   );
 }

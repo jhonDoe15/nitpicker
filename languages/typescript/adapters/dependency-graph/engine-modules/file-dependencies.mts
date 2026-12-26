@@ -196,9 +196,11 @@ function intersects(left: readonly unknown[], right: readonly unknown[]): boolea
 function patternMatches(option: unknown, text: unknown, request: FileRequest): boolean {
   const pattern = fieldOf(option, 'path');
 
-  return typeof pattern === 'string' && pattern.length > 0
-    ? request.lookups.matches(pattern, String(text))
-    : false;
+  return (
+    typeof pattern === 'string' &&
+    pattern.length > 0 &&
+    request.lookups.matches(pattern, String(text))
+  );
 }
 
 function matchesDoNotFollow(resolution: Record<string, unknown>, request: FileRequest): boolean {
@@ -209,14 +211,19 @@ function matchesDoNotFollow(resolution: Record<string, unknown>, request: FileRe
   return patternMatches(doNotFollow, resolution['resolved'], request) || byType;
 }
 
+type NamedImport = { readonly module: string; readonly dynamic: boolean };
+
+function importKey({ module, dynamic }: NamedImport): string {
+  return `${String(dynamic)}\0${module}`;
+}
+
 function preCompilationMarked(
   dependencies: readonly ExtractedDependency[],
-  kept: readonly { readonly module: string; readonly dynamic: boolean }[],
+  kept: readonly NamedImport[],
 ): Dependency[] {
+  const keptKeys = new Set(kept.map(importKey));
   return dependencies.map((dependency) =>
-    kept.some(
-      ({ module, dynamic }) => module === dependency.module && dynamic === dependency.dynamic,
-    )
+    keptKeys.has(importKey(dependency))
       ? { ...dependency, preCompilationOnly: false }
       : {
           ...dependency,
@@ -247,9 +254,7 @@ function uniqueByKey(dependencies: readonly Dependency[]): Dependency[] {
 function kept(resolved: unknown, request: FileRequest): boolean {
   const { exclude, includeOnly } = request.cruiseOptions;
 
-  const included = fieldOf(includeOnly, 'path')
-    ? patternMatches(includeOnly, resolved, request)
-    : true;
+  const included = !fieldOf(includeOnly, 'path') || patternMatches(includeOnly, resolved, request);
 
   return !patternMatches(exclude, resolved, request) && included;
 }

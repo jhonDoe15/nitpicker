@@ -1,6 +1,6 @@
 import { appendAll, sharedPrefixLength } from '../../../shared/lists/lists.mts';
 import { hash, metricFindings } from '../../../shared/rules/finding-parts.mts';
-import { mutantFindings } from '../../../shared/rules/mutation.mts';
+import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { assertNeverArmLines } from './coverage-reports/exhaustive-match.mts';
 import type { FindingsResult, IngestedFinding } from './typed/ingest-types.mts';
 import { isMutmutRun } from './typed/mutmut-types.mts';
@@ -54,10 +54,6 @@ const TOKEN = new RegExp(TOKEN_PARTS.join('|'), 'gu');
 const NUMBER = /^\d[\w.]*$/u;
 const STRING = /^[a-z]{0,2}["']/iu;
 const OPERATOR = /^[^\w\s"']+$/u;
-const mutantFindingsOf: (
-  mutants: IdentifiedMutant[],
-  options: { tool: string },
-) => IngestedFinding[] = mutantFindings;
 
 export function ingestMutmut(data: unknown, options: { tool?: string } = {}): FindingsResult {
   if (!isMutmutRun(data)) {
@@ -69,7 +65,7 @@ export function ingestMutmut(data: unknown, options: { tool?: string } = {}): Fi
   const mutants = parsed.flatMap(({ file, mutants: fileResults }) =>
     describedMutants(file, fileResults),
   );
-  const findings = mutantFindingsOf(withIdentities(mutants), { tool });
+  const findings = mutantFindings(withIdentities(mutants), { tool });
   addStatusSummaries(findings, parsed, tool);
   return { findings };
 }
@@ -142,9 +138,9 @@ function parseKey(key: string): ParsedKey {
   if (match === null) {
     return {};
   }
-  const symbol = symbolOf(match[1] ?? '');
+  const symbol = symbolOf(String(match[1]));
   return {
-    mangled: match[1] ?? '',
+    mangled: String(match[1]),
     number: Number(match[2]),
     symbol,
     name: symbol.slice(symbol.lastIndexOf('.') + 1),
@@ -164,7 +160,7 @@ export function functionBlocks(source: string): Map<string, string[]> {
   for (const [start, line] of lines.entries()) {
     const definition = DEFINITION.exec(line);
     if (definition !== null) {
-      blocks.set(definition[2] ?? '', blockLines(lines, start, (definition[1] ?? '').length));
+      blocks.set(String(definition[2]), blockLines(lines, start, String(definition[1]).length));
     }
   }
   return blocks;
@@ -189,7 +185,7 @@ function variantLines(
   variant: string,
 ): string[] | undefined {
   const blockName = `${mutant.mangled}__mutmut_${variant}`;
-  return blocks.get(blockName)?.map((line) => line.replaceAll(blockName, mutant.name));
+  return blocks.get(blockName)?.map((line) => line.replaceAll(blockName, () => mutant.name));
 }
 
 function describeChange({
@@ -228,8 +224,8 @@ function describeChange({
 }
 
 function changedRegion(original: string, mutated: string): ChangedRegion | undefined {
-  const before = original.match(TOKEN) ?? [];
-  const after = mutated.match(TOKEN) ?? [];
+  const before = Array.from(original.matchAll(TOKEN), String);
+  const after = Array.from(mutated.matchAll(TOKEN), String);
   const head = sharedPrefixLength(before, after);
   const tail = sharedPrefixLength(before.slice(head).reverse(), after.slice(head).reverse());
   const removedText = before.slice(head, before.length - tail).join('');
@@ -280,7 +276,7 @@ function withIdentities(mutants: DescribedMutant[]): IdentifiedMutant[] {
   const counts = new Map<string, number>();
   return mutants.map((mutant) => {
     const base = `${mutant.symbol}|${mutant.original ?? '?'}→${mutant.replacement ?? '?'}`;
-    const group = `${mutant.status}\0${mutant.path}\0${base}`;
+    const group = JSON.stringify([mutant.status, mutant.path, base]);
     const occurrence = (counts.get(group) ?? 0) + 1;
     counts.set(group, occurrence);
     return { ...mutant, identity: `${base}#${String(occurrence)}` };

@@ -1,34 +1,41 @@
 import { QUALITY_AREA_RUNNERS } from './registry.mts';
 import type { QualityAreaOptions } from './typed/area-types.mts';
 import { realpathSync, lstatSync } from 'node:fs';
-import { TRUSTED_TOOL_ROOT } from './runners/tooling.mts';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import {
+  PACKAGE_ROOT,
+  PACKAGE_ROOT as TRUSTED_TOOL_ROOT,
+} from '../../../../core/tooling/tool-resolution.mts';
 import { DEFAULT_LEGACY_INVENTORY } from '../../preset/coding-standards/inventory-path.mts';
 import { DEFAULT_CRAP_SCORE_LIMIT } from '../../../../shared/policy.mts';
 import { parsePositiveNumber } from '../../preset/checks/numbers.mts';
-import { validatedSnapshotRoot } from '../static-checks/arguments.mts';
+import {
+  validatedSnapshotRoot,
+  PROJECT_ROOT_OPTION,
+  POLICY_ROOT_OPTION,
+} from '../static-checks/arguments.mts';
 import {
   MUTATION_SCOPE_OPTION,
-  parseMutationScope as parseUntypedMutationScope,
+  parseMutationScope,
 } from '../../../../core/tooling/runner-arguments.mts';
 
-const LIVE_PROJECT_ROOT_OPTION = '--live-project-root';
+const BASELINE_ROOT_OPTION = '--baseline-root';
+const CRAP_SCORE_LIMIT_OPTION = '--crap-score-limit';
 
-const parseMutationScope: (text: string) => readonly string[] = parseUntypedMutationScope;
+const LIVE_PROJECT_ROOT_OPTION = '--live-project-root';
 
 const VALUE_ARGUMENTS = new Set([
   '--analyzer-name',
   '--kind',
-  '--project-root',
-  '--policy-root',
+  PROJECT_ROOT_OPTION,
+  POLICY_ROOT_OPTION,
   '--tool-root',
   LIVE_PROJECT_ROOT_OPTION,
   '--project-policy-root',
   '--snapshot',
-  '--baseline-root',
+  BASELINE_ROOT_OPTION,
   '--baseline-moves-file',
-  '--crap-score-limit',
+  CRAP_SCORE_LIMIT_OPTION,
   '--legacy-inventory',
   '--rules-digest',
   MUTATION_SCOPE_OPTION,
@@ -43,8 +50,8 @@ export function parseArguments(
   const snapshot = snapshotOf(values);
   const toolRoot = trustedToolRoot(values);
   const projectRoot = validatedSnapshotRoot(
-    requiredValue(values, '--project-root'),
-    '--project-root',
+    requiredValue(values, PROJECT_ROOT_OPTION),
+    PROJECT_ROOT_OPTION,
   );
   const projectPolicyRoot = projectPolicyRootOf(values, projectRoot);
   return {
@@ -53,7 +60,10 @@ export function parseArguments(
     kind,
     projectRoot,
     projectPolicyRoot,
-    policyRoot: validatedSnapshotRoot(requiredValue(values, '--policy-root'), '--policy-root'),
+    policyRoot: validatedSnapshotRoot(
+      requiredValue(values, POLICY_ROOT_OPTION),
+      POLICY_ROOT_OPTION,
+    ),
     toolRoot,
     liveProjectRoot: optionalValue(
       values.get(LIVE_PROJECT_ROOT_OPTION),
@@ -68,13 +78,13 @@ export function parseArguments(
     snapshot,
     legacyInventory: values.get('--legacy-inventory') ?? DEFAULT_LEGACY_INVENTORY,
     crapScoreLimit: optionalValue(
-      values.get('--crap-score-limit'),
-      (value: string) => parsePositiveNumber(value, '--crap-score-limit'),
+      values.get(CRAP_SCORE_LIMIT_OPTION),
+      (value: string) => parsePositiveNumber(value, CRAP_SCORE_LIMIT_OPTION),
       DEFAULT_CRAP_SCORE_LIMIT,
     ),
     baselineRoot: optionalValue(
-      values.get('--baseline-root'),
-      (value: string) => validatedSnapshotRoot(value, '--baseline-root'),
+      values.get(BASELINE_ROOT_OPTION),
+      (value: string) => validatedSnapshotRoot(value, BASELINE_ROOT_OPTION),
       undefined,
     ),
     baselineMovesFile: optionalValue(values.get('--baseline-moves-file'), movesFileOf, undefined),

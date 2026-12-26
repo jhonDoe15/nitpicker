@@ -1,30 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { describe, expect, it } from 'vitest';
-import { exceptionHint } from './test-support/kotlin-finding-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { useTempProjects } from './test-support/temp-projects.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import { compareFindings as untypedCompare } from '../../../../../core/diff/comparison/compare.mts';
-import {
-  parseCompilerWarnings as untypedParseCompilerWarnings,
-  readCompilerFindings as untypedReadCompilerFindings,
-} from './kotlin-compiler.mts';
-
-const parseCompilerWarnings: (output: string) => { rule: string; line: number }[] =
-  untypedParseCompilerWarnings;
-const readCompilerFindings: (
-  reports: string,
-  mainRoots: string[],
-  testRoots?: string[],
-) => Finding[] = untypedReadCompilerFindings;
-
-const compareFindings: (request: {
-  baseFindings: Finding[];
-  headFindings: Finding[];
-  baseToHeadRenames: Map<string, string>;
-  touchedCode: undefined;
-  unknownOnBase: undefined;
-}) => Record<string, unknown[]> = untypedCompare;
+import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
+import { lintNotRun, parseCompilerWarnings, readCompilerFindings } from './kotlin-compiler.mts';
 
 const { projectWith: sourcesIn } = useTempProjects('nitpicker-kotlinc-');
 
@@ -53,6 +35,76 @@ describe('parseCompilerWarnings', () => {
     expect(
       parseCompilerWarnings(OUTPUT).map(({ rule, line }) => `${rule}@${String(line)}`),
     ).toEqual(['deprecation@7', 'cast@8', 'unchecked@10', 'unchecked@12', 'deprecation@1']);
+  });
+});
+
+describe('lintNotRun', () => {
+  it('says the compiler exited with an error when its output names none', () => {
+    expect(lintNotRun('BUILD FAILED', 'main').message.split(', so ')[0]).toBe(
+      'No kotlinc lint report from the lint compile of the main sources (kotlinc exited with an error)',
+    );
+  });
+});
+
+describe('a lint compile on an older Kotlin', () => {
+  it('names the exception that stopped the compiler', () => {
+    expect(
+      lintNotRun(
+        'exception: a.PluginProcessingError: Plugin is incompatible',
+        'main',
+      ).message.split(', so ')[0],
+    ).toBe(
+      'No kotlinc lint report from the lint compile of the main sources (exception: a.PluginProcessingError: Plugin is incompatible)',
+    );
+  });
+
+  it.each([
+    ['[USELESS_CAST] No cast needed', '[USELESS_CAST] Cast is redundant.'],
+    [
+      '[UNCHECKED_CAST] Unchecked cast: Any to Map<String, Int>',
+      "[UNCHECKED_CAST] Unchecked cast of 'Any' to 'Map<String, Int>'.",
+    ],
+    [
+      "[UNCHECKED_CAST] Unchecked cast of 'kotlin.Any' to 'kotlin.collections.List<kotlin.String>'.",
+      "[UNCHECKED_CAST] Unchecked cast of 'Any' to 'List<String>'.",
+    ],
+  ])(
+    'gives %s the identity of the current wording, so a Kotlin upgrade adds no finding',
+    (older, current) => {
+      const [olderIdentities, currentIdentities] = [older, current].map((warning) => {
+        const output = `src/main/kotlin/demo/A.kt:7:5: warning: ${warning}`;
+        const root = projectWith({ exitCode: 0, output });
+        return readCompilerFindings(path.join(root, 'reports'), ['src/main/kotlin']).map(
+          ({ identity }) => identity,
+        );
+      });
+
+      expect(currentIdentities).toHaveLength(1);
+      expect(olderIdentities).toEqual(currentIdentities);
+    },
+  );
+});
+
+describe('identities of current warnings', () => {
+  it.each([
+    ['[USELESS_CAST] Cast is redundant.', 'Cast is redundant.', 'cast'],
+    [
+      "[UNCHECKED_CAST] Unchecked cast of 'Any' to 'List<String>'.",
+      "Unchecked cast of 'Any' to 'List<String>'.",
+      'unchecked',
+    ],
+    [
+      "[DEPRECATION] 'fun a(): Unit' is deprecated. no.",
+      "'fun a(): Unit' is deprecated. no.",
+      'deprecation',
+    ],
+  ])('hash the text of %s unchanged, so recorded findings keep matching', (warning, text, rule) => {
+    const output = `src/main/kotlin/demo/A.kt:7:5: warning: ${warning}`;
+    const root = projectWith({ exitCode: 0, output });
+
+    expect(readCompilerFindings(path.join(root, 'reports'), ['src/main/kotlin'])[0]?.identity).toBe(
+      `${rule}:${hash(text)}`,
+    );
   });
 });
 
@@ -173,7 +225,7 @@ describe('readCompilerFindings', () => {
           ['src/main/kotlin/shop/service/Request.kt', 'src/main/kotlin/shop/audit/Request.kt'],
         ]),
       });
-      return [result['newFindings']?.length, result['unchangedFindings']?.length];
+      return [result.newFindings.length, result.unchangedFindings.length];
     };
 
     expect(compared(at('shop.service.Request'), at('shop.audit.Request'))).toEqual([0, 1]);

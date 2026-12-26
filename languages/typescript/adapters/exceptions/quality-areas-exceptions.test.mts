@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { compareText } from '../../../../shared/paths/path-order.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { applyFindingExceptions } from '../../../../shared/exceptions/finding-exceptions.mts';
@@ -9,7 +10,7 @@ import type { Finding } from '../static-checks/shared.mts';
 import { parseArguments } from '../quality-areas/arguments.mts';
 import { normalizeCoverage, normalizeCrap } from '../quality-areas/reporting/tests.mts';
 import { normalizeStructure } from '../quality-areas/reporting/repository.mts';
-import { runQualityArea } from '../quality-areas-runner.mts';
+import { runQualityAreaReport } from '../quality-areas-runner.mts';
 
 const roots: string[] = [];
 const originalPolicy = process.env[HEAD_POLICY_ENV];
@@ -41,7 +42,7 @@ function project(source: string) {
 
 type Files = { root: string; parent: string };
 
-function areaFindings(
+async function areaFindings(
   { root, parent }: Files,
   exceptions: readonly Record<string, unknown>[],
   kind = 'structure',
@@ -49,7 +50,7 @@ function areaFindings(
   const policyFile = path.join(parent, 'policy.json');
   writeFileSync(policyFile, JSON.stringify({ exceptions }));
   process.env[HEAD_POLICY_ENV] = policyFile;
-  return runQualityArea(
+  const { findings } = await runQualityAreaReport(
     parseArguments(
       [
         '--analyzer-name',
@@ -68,6 +69,7 @@ function areaFindings(
       process.env,
     ),
   );
+  return findings;
 }
 
 const WIDE_ARGUMENTS = 'a: number, b: number, c: number, d: number';
@@ -224,16 +226,20 @@ describe('exceptions for duplicate and dead-code findings in the TypeScript anal
       ),
     );
 
-    expect(before.map(({ rule, path: file, message }) => [rule, file, message])).toEqual([
-      [
-        'files',
-        'src/main/orphan.ts',
-        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
-      ],
+    expect(
+      before
+        .map(({ rule, path: file, message }) => [rule, file, message])
+        .toSorted(([left = ''], [right = '']) => compareText(left, right)),
+    ).toEqual([
       [
         'exports',
         'src/main/a.ts',
         'Export unused is never imported. Remove `export`, or the declaration if nothing uses it. If this is intended, add {"rule":"exports","paths":["src/main/a.ts"],"name":"unused","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      ],
+      [
+        'files',
+        'src/main/orphan.ts',
+        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
       ],
     ]);
     expect(after).toEqual([]);
@@ -242,6 +248,18 @@ describe('exceptions for duplicate and dead-code findings in the TypeScript anal
         ({ rule }) => rule,
       ),
     ).toEqual(['exports']);
+  });
+
+  it('keeps an export that a Gradle script calls by name', async () => {
+    const files = deadCodeProject();
+    writeFileSync(
+      path.join(files.root, 'build.gradle'),
+      "nodeCalls.run(file('src/main/a.ts'), 'unused', [])\n",
+    );
+
+    const kept = failures(await areaFindings(files, [], 'dead-code'));
+
+    expect(kept.map(({ rule }) => rule)).toEqual(['files']);
   });
 
   it('lifts an unused export by its name and no other declaration of the file', async () => {

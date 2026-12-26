@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unchecked-response-json.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -15,6 +14,8 @@ const invalid = [
     'res.json(); if (!res.ok) { throw new Error(data.message); } return data; }',
   'async function f(url) { const res = await fetch(url); const text = await ' +
     'res.text(); return JSON.parse(text) && res.json(); }',
+  'async function f(url) { const res = await fetch(url); try { return await res.json(); } finally { done(); } }',
+  'async function f(url) { const res = await fetch(url); try { load(); } catch { return res.json(); } }',
 ];
 
 const valid = [
@@ -38,9 +39,14 @@ const valid = [
   'async function f(res: Response) { return res.json(); }',
   'async function f(url) { const res = await fetch(url); return res.json(1); }',
   'async function f(url) { const res = await fetch(url); return res.text(); }',
+  'function f() { let res; return res.json(); }',
+  'async function f(url) { const res = await fetch(url); const type = res["headers"]; return res.json(); }',
+  'async function f() { return (await load()).json(); }',
+  'function f() { return this.res.json(); }',
+  'async function f(url) { try { if (url) { const res = await fetch(url); return await res.json(); } } catch { return null; } }',
 ];
 
-ruleTester.run('no-unchecked-response-json', rule, {
+ruleTester.run('no-unchecked-response-json', {
   valid: cases(valid),
   invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'uncheckedJson' as const }] })),
 });

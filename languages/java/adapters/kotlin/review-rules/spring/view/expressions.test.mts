@@ -5,12 +5,11 @@ import {
   lastSelector,
   normalized,
   parseSelector,
-  splitArguments as untypedSplitArguments,
+  splitArguments,
   unwrapped,
 } from './expressions.mts';
-import { fixtureFacts, springViews } from '../spring-test-facts.mts';
+import { fixtureFacts, springViews } from '../test-support/spring-test-facts.mts';
 
-const splitArguments: (text: string) => { text: string }[] = untypedSplitArguments;
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');
 const files = fixtureFacts(path.join(FIXTURES, 'kotlin-spring-facts.json'));
 
@@ -77,6 +76,28 @@ describe('Kotlin expression text', () => {
       'f(b, c)',
       '"d,e"',
     ]);
+  });
+});
+
+describe('Kotlin expression text that is unfinished', () => {
+  it('finds no selector after a stray closer and none at the start of the text', () => {
+    expect(lastSelector('a).b')).toBeUndefined();
+    expect(lastSelector('.a')).toBeUndefined();
+    expect(lastSelector('a.')).toEqual({ head: 'a', selector: '' });
+  });
+
+  it('keeps unbalanced arguments as one', () => {
+    expect(splitArguments('a), b').map(({ text }) => text)).toEqual(['a), b']);
+  });
+
+  it('reads no selector without a name or with an open argument list', () => {
+    expect(parseSelector('(a)')).toBeUndefined();
+    expect(parseSelector('f(a')).toBeUndefined();
+  });
+
+  it('reads no lambda and empty text from a missing expression', () => {
+    expect(lambdaParts(undefined)).toBeUndefined();
+    expect(normalized(undefined)).toBe('');
   });
 });
 

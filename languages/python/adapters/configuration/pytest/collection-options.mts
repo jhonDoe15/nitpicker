@@ -6,7 +6,7 @@ import type {
   TestFileOptions,
   TestFileSettings,
 } from '../typed/config-types.mts';
-import { escapeRegExp as untypedEscape } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { readPythonDependencies } from '../../../libraries/python-dependencies.mts';
 import { readPytestConfig } from './pytest-config.mts';
 import { TOP_LEVEL_TEST_DIRECTORIES } from '../../../catalog/python-project.mts';
@@ -18,8 +18,6 @@ const DJANGO_DISTRIBUTIONS = new Set(['django', 'pytest-django', 'djangorestfram
 const DJANGO_ENTRY = 'manage.py';
 const BROAD_PROBES = ['a.py', 'service.py', 'models.py'];
 const VALUE_FLAGS = ['--deselect', '--ignore', '--ignore-glob'];
-
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 export function matchesGlob(name: string, pattern: string): boolean {
   const source = escapeRegExp(pattern)
@@ -52,7 +50,7 @@ export function isTestFile(
   { pythonFiles, testpaths = [], django }: TestFileSettings,
 ): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = file.slice(file.lastIndexOf('/') + 1);
   const broad = pythonFiles.some((pattern) => isBroad(pattern));
   const patterns = [
     ...STANDARD_TEST_FILES,
@@ -62,7 +60,7 @@ export function isTestFile(
   return (
     name === 'conftest.py' ||
     parts.slice(0, -1).some((part) => TEST_DIRECTORIES.has(part)) ||
-    (parts.length > 1 && TOP_LEVEL_TEST_DIRECTORIES.includes(parts[0] ?? '')) ||
+    TOP_LEVEL_TEST_DIRECTORIES.some((directory) => file.startsWith(`${directory}/`)) ||
     (broad && underTestPath(parts, testpaths)) ||
     matchesAny(name, patterns)
   );
@@ -72,7 +70,7 @@ export function isCollectedTestFile(
   file: string,
   { pythonFiles, django }: TestFileSettings,
 ): boolean {
-  const name = file.split('/').at(-1) ?? '';
+  const name = file.slice(file.lastIndexOf('/') + 1);
   const patterns = [...pythonFiles, ...(django ? DJANGO_TEST_FILES : [])];
   return name === 'conftest.py' || matchesAny(name, patterns);
 }

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 
@@ -26,7 +25,7 @@ function cached(code: string) {
 
 const AJV = 'import Ajv from "ajv";\n';
 
-tester.run('reusable-object-per-call', rule, {
+tester.run('reusable-object-per-call', {
   valid: [
     'export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });',
     'const OPTIONS = { dateStyle: "short" } as const; const day = new Intl.DateTimeFormat("en-GB", OPTIONS); export function show(date: Date) { return day.format(date); }',
@@ -62,6 +61,12 @@ tester.run('reusable-object-per-call', rule, {
     'class Ajv { compile() { return () => true; } } export function valid(data: unknown) { return new Ajv().compile()(data); }',
   ],
   invalid: [
+    hoisted(
+      'export function show(value: number) { return new Intl.NumberFormat(`en-US`).format(value); }',
+      'Intl.NumberFormat',
+      'NUMBER_FORMAT',
+      'const NUMBER_FORMAT = new Intl.NumberFormat(`en-US`);\n\nexport function show(value: number) { return NUMBER_FORMAT.format(value); }',
+    ),
     hoisted(
       'export function show(value: number) { return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value); }',
       'Intl.NumberFormat',
@@ -134,6 +139,25 @@ tester.run('reusable-object-per-call', rule, {
     flagged(
       'export function show(value: number) { try { return String(value); } finally { new Intl.Collator("de").compare("a", "b"); } }',
       'Intl.Collator',
+    ),
+  ],
+});
+
+const show = (body: string) => `export function show(value: number) { ${body} }`;
+
+tester.run('reusable-object-per-call argument and binding shapes', {
+  valid: [
+    show('return new Intl.NumberFormat("en-US", { ...shared }).format(value);'),
+    show('return new Intl.NumberFormat(["en-US", , "de-DE"]).format(value);'),
+  ],
+  invalid: [
+    flagged(
+      show('const { format } = new Intl.NumberFormat("en-US"); return format(value);'),
+      'Intl.NumberFormat',
+    ),
+    flagged(
+      show('let format; ({ format } = new Intl.NumberFormat("en-US")); return format(value);'),
+      'Intl.NumberFormat',
     ),
   ],
 });

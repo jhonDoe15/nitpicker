@@ -5,7 +5,14 @@ use std::process::Command;
 type Row = (String, String, u64, String);
 
 fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> Vec<Row> {
-    let tag = format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
+    let tag = format!(
+        "{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}"));
     for (rel, content) in files {
         let path = dir.join(rel);
@@ -16,14 +23,18 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
     }
     let out = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}.json"));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    cmd.args(["--format", "legacy"]);
-    cmd.arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg(only);
+    cmd.arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .arg("--errorprone-only")
+        .arg(only);
     if let Some(cp) = classpath {
         cmd.arg("--classpath").arg(cp);
     }
     let status = cmd.status().expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", dir.display());
@@ -31,14 +42,19 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"] != "_HandBack")
         .map(|finding| {
             let file = finding["file"].as_str().expect("file");
             (
                 file.strip_prefix(&prefix).unwrap_or(file).to_string(),
                 finding["rule"].as_str().expect("rule").to_string(),
                 finding["line"].as_u64().expect("line"),
-                finding["message"].as_str().expect("message").lines().next().unwrap_or_default().to_string(),
+                finding["message"]
+                    .as_str()
+                    .expect("message")
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .to_string(),
             )
         })
         .collect();
@@ -48,13 +64,13 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
 
 #[test]
 fn saturating_casts_char_conditionals_hex_floats_and_null_conditionals() {
-    let truth = r#"
+    let truth = r"
 package com.google.common.truth;
 public class Truth {
     public static DoubleSubject assertThat(double d) { return new DoubleSubject(); }
 }
-"#;
-    let double_subject = r#"
+";
+    let double_subject = r"
 package com.google.common.truth;
 public class DoubleSubject {
     public TolerantDoubleComparison isWithin(double tolerance) { return new TolerantDoubleComparison(); }
@@ -62,7 +78,7 @@ public class DoubleSubject {
         public void of(double expected) {}
     }
 }
-"#;
+";
     let probe = r#"
 import static com.google.common.truth.Truth.assertThat;
 class Probe {
@@ -106,7 +122,14 @@ class Probe {
 
 #[test]
 fn cross_file_primitive_constants_and_final_var_locals() {
-    let tag = format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
+    let tag = format!(
+        "{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
     let lib_src = std::env::temp_dir().join(format!("nitpicker-engine-consts-lib-src-{tag}"));
     let lib_classes = std::env::temp_dir().join(format!("nitpicker-engine-consts-lib-cls-{tag}"));
     std::fs::create_dir_all(&lib_src).expect("create lib src");
@@ -117,16 +140,28 @@ fn cross_file_primitive_constants_and_final_var_locals() {
         "public class Compiled {\n    public static final int CI = 2;\n    public static final char C = 'a';\n}\n",
     )
     .expect("write Compiled.java");
-    let javac = std::env::var("JAVA_HOME").map(|home| Path::new(&home).join("bin").join("javac")).unwrap_or_else(|_| Path::new("javac").to_path_buf());
-    assert!(Command::new(javac).arg("-d").arg(&lib_classes).arg(&compiled_src).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs").success());
+    let javac = std::env::var("JAVA_HOME").map_or_else(
+        |_| Path::new("javac").to_path_buf(),
+        |home| Path::new(&home).join("bin").join("javac"),
+    );
+    assert!(
+        Command::new(javac)
+            .arg("-d")
+            .arg(&lib_classes)
+            .arg(&compiled_src)
+            .env_remove("JAVA_TOOL_OPTIONS")
+            .status()
+            .expect("javac runs")
+            .success()
+    );
     let _ = std::fs::remove_dir_all(&lib_src);
 
-    let other = r#"
+    let other = r"
 public class Other {
     public static final int CI = 2;
     public static final char C = 'a';
 }
-"#;
+";
     let probe = r#"
 import java.util.regex.Pattern;
 class Probe {
@@ -146,16 +181,55 @@ class Probe {
     }
 }
 "#;
-    let rows = run_engine(&[("Other.java", other), ("Probe.java", probe)], Some(&lib_classes), "InvalidPatternSyntax");
+    let rows = run_engine(
+        &[("Other.java", other), ("Probe.java", probe)],
+        Some(&lib_classes),
+        "InvalidPatternSyntax",
+    );
     let _ = std::fs::remove_dir_all(&lib_classes);
     let expected: Vec<Row> = vec![
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 6, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 7, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 8, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 10, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 12, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 13, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into()),
-        ("Probe.java".into(), "InvalidPatternSyntax".into(), 14, "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into()),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            6,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            7,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            8,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            10,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            12,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            13,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 1".into(),
+        ),
+        (
+            "Probe.java".into(),
+            "InvalidPatternSyntax".into(),
+            14,
+            "[InvalidPatternSyntax] Invalid syntax used for a regular expression: Unclosed group near index 2".into(),
+        ),
     ];
     let mut sorted_expected = expected;
     sorted_expected.sort();

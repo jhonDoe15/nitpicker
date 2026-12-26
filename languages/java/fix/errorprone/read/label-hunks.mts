@@ -11,9 +11,11 @@ export type Diagnostic = {
   readonly edits?: readonly LineSpan[];
 };
 type Placed = Diagnostic & { readonly gap: number };
+type Sized = { readonly diagnostic: Diagnostic; readonly size: number };
 type Scope = {
   readonly diagnostics: readonly Diagnostic[];
   readonly checks: readonly string[];
+  readonly wanted: ReadonlySet<string>;
   readonly spanChecks: ReadonlySet<string>;
 };
 
@@ -56,13 +58,18 @@ function editing(
   const lines = changedLines(hunk);
   const slack = slackOf(hunk);
   return diagnostics
-    .filter(({ check, edits }) => wanted.has(check) && edits !== undefined)
-    .filter(({ edits = [] }) => lines.every((changed) => edited(edits, changed, slack)))
-    .reduce<Diagnostic | undefined>(
-      (best, next) =>
-        best === undefined || editSize(next.edits ?? []) < editSize(best.edits ?? []) ? next : best,
+    .flatMap((diagnostic): Sized[] => {
+      const { check, edits } = diagnostic;
+      const covers =
+        wanted.has(check) &&
+        edits !== undefined &&
+        lines.every((changed) => edited(edits, changed, slack));
+      return covers ? [{ diagnostic, size: editSize(edits) }] : [];
+    })
+    .reduce<Sized | undefined>(
+      (best, next) => (best === undefined || next.size < best.size ? next : best),
       undefined,
-    );
+    )?.diagnostic;
 }
 
 function spanning(
@@ -101,9 +108,8 @@ function ownLine(
 function nearestDiagnostic(
   hunk: Hunk,
   diagnostics: readonly Diagnostic[],
-  checks: readonly string[],
+  wanted: ReadonlySet<string>,
 ): Placed | undefined {
-  const wanted = new Set(checks);
   return diagnostics
     .filter(({ check }) => wanted.has(check))
     .map((diagnostic): Placed => ({ ...diagnostic, gap: distance(hunk, diagnostic.line) }))
@@ -111,17 +117,6 @@ function nearestDiagnostic(
       (best, next) => (best === undefined || next.gap < best.gap ? next : best),
       undefined,
     );
-}
-
-export function labelOf(
-  hunk: Hunk,
-  diagnostics: readonly Diagnostic[],
-  checks: readonly string[],
-): string | undefined {
-  return (
-    nearestDiagnostic(hunk, diagnostics, checks)?.check ??
-    (checks.length === 1 ? checks[0] : undefined)
-  );
 }
 
 function spanFor(hunk: Hunk, scope: Scope, nearest: Placed | undefined): Diagnostic | undefined {
@@ -159,13 +154,13 @@ function nearestLabel(hunk: Hunk, scope: Scope, nearest: Placed | undefined): La
 }
 
 function labeled(hunk: Hunk, scope: Scope): LabeledHunk[] {
-  const { diagnostics, checks } = scope;
-  const nearest = nearestDiagnostic(hunk, diagnostics, checks);
+  const { diagnostics, wanted } = scope;
+  const nearest = nearestDiagnostic(hunk, diagnostics, wanted);
   const exact = editedBy(hunk, scope, nearest);
   if (exact !== undefined) {
     return [exact];
   }
-  const own = ownLine(hunk, diagnostics, new Set(checks));
+  const own = ownLine(hunk, diagnostics, wanted);
   return own === undefined
     ? nearestLabel(hunk, scope, nearest)
     : [{ label: own.check, hunk, line: own.line }];
@@ -227,7 +222,8 @@ function joinStraddling(entries: readonly LabeledHunk[], scope: Scope): LabeledH
   const root = joinedGroups(straddles);
   return entries.map((entry, index) => {
     const first = entry.group ?? straddles[index]?.[0];
-    return first === undefined ? entry : { ...entry, group: root.get(first) ?? first };
+    const group = first === undefined ? undefined : root.get(first);
+    return group === undefined ? entry : { ...entry, group };
   });
 }
 
@@ -242,6 +238,7 @@ export function labelHunks(
   const scope: Scope = {
     diagnostics,
     checks,
+    wanted: new Set(checks),
     spanChecks: new Set([...spanChecks].filter((check) => checks.includes(check))),
   };
   return joinStraddling(

@@ -7,25 +7,19 @@ import { isStale } from '../../../scripts/schema/gen-config-schema.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { KEYS } from '../validate.mts';
 import { SCHEMA_URL } from './config-schema.mts';
-import {
-  guidePages as untypedGuidePages,
-  guideText as untypedGuideText,
-} from '../../../shared/reference/build/guide-pages.mts';
+import { guidePages, guideText } from '../../../shared/reference/build/guide-pages.mts';
 import { fieldOf, fieldsOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
 import { documentedConfigs } from './test-support/doc-examples.mts';
 import {
   PRESETS,
   committedSchema,
-  createValidator,
+  committedValidator,
   schemaAccepts,
   schemaErrors,
   validatorAccepts,
   validatorError,
   withPreset,
 } from './test-support/schema-harness.mts';
-
-const guidePages: (guide: string) => string[] = untypedGuidePages;
-const guideText: (page: string) => string = untypedGuideText;
 
 function propertySchemas(
   node: unknown,
@@ -48,7 +42,7 @@ describe('config.schema.json', () => {
 
   it('is a draft-07 schema that Ajv compiles in strict mode', () => {
     expect(fieldOf(committedSchema(), '$schema')).toBe('http://json-schema.org/draft-07/schema#');
-    expect(() => createValidator()).not.toThrow();
+    expect(committedValidator.schema).toEqual(committedSchema());
   });
 
   it('has a property for every config key and the $schema line', () => {

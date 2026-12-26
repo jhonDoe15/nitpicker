@@ -2,16 +2,22 @@ import {
   CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT,
   BOOLEAN_FLAG_PARAMETER,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
-import { closingIndex, enclosingOpen, openBrackets, splitArguments } from '../kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import { closingIndex, openBrackets, splitArguments } from '../kotlin-source.mts';
 import { reportingCalls, withoutCalls } from '../log-calls.mts';
 import { leadingDeclaration } from '../parameters/declaration-header.mts';
 import { isRetry } from '../loops.mts';
+import {
+  answersWrongType,
+  clausesWith,
+  throwsAfterLogging,
+  tryBlockBefore,
+  type Handler,
+} from './handlers/clauses.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { ReportedCall } from '../log-calls.mts';
-import type { Block } from '../typed/rule-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
-type Handler = { index: number; open: number; close: number; name: string; type: string };
 type Flagged = { rule: string; offset: number; subject: string };
 
 const INTERRUPTED = /^\s*(?:java\.lang\.)?InterruptedException\??\s*$/;
@@ -64,15 +70,6 @@ const CATCH_MESSAGES = {
     'Split the function into two functions named for each behavior, or pass an enum or a small data class: this boolean parameter switches the function between two behaviors, which makes the call site unreadable.',
 };
 
-function tryBlockBefore(code: string, catchIndex: number): Block | undefined {
-  const close = code.slice(0, catchIndex).trimEnd().length - 1;
-  if (code[close] !== '}') {
-    return undefined;
-  }
-  const open = enclosingOpen(code, close);
-  return /\btry\s*$/.test(code.slice(0, open)) ? { open, close } : undefined;
-}
-
 function recovers(body: string): boolean {
   return [...body.matchAll(RECOVERY_CALLS)].some(
     ([, own, returned]) => !DEFAULT_CALLS.test([own, returned].join('')),
@@ -88,34 +85,40 @@ function handles(body: string, name: string): boolean {
 
 function onlyLogs(
   code: string,
-  { index, open, close, name, type }: Handler,
-  calls: ReportedCall[],
+  handler: Handler,
+  { calls, all }: { calls: ReportedCall[]; all: Handler[] },
 ): boolean {
+  const { index, open, close, name, type } = handler;
+  if (INTERRUPTED.test(type)) {
+    return true;
+  }
+  if (code.slice(open + 1, close).trim() === '') {
+    return false;
+  }
   const tryBlock = tryBlockBefore(code, index);
-  return (
-    INTERRUPTED.test(type) ||
-    !(
-      code.slice(open + 1, close).trim() === '' ||
-      handles(withoutCalls(code, { from: open + 1, to: close }, calls), name.replaceAll('`', '')) ||
-      (tryBlock !== undefined && isRetry(code, tryBlock))
-    )
+  const clauses = clausesWith(handler, all, code);
+  const unlogged = withoutCalls(code, { from: open + 1, to: close }, calls);
+  return !(
+    handles(unlogged, name.replaceAll('`', '')) ||
+    (tryBlock !== undefined && isRetry(code, tryBlock)) ||
+    answersWrongType(code, handler, clauses) ||
+    throwsAfterLogging(code, unlogged, clauses)
   );
 }
 
 function swallowingHandlers(code: string): Handler[] {
   const calls = reportingCalls(code);
-  return [...code.matchAll(CATCH)]
-    .map((match) => {
-      const open = match.index + match[0].length - 1;
-      return {
-        index: match.index,
-        open,
-        close: closingIndex(code, open),
-        name: match[1] ?? '',
-        type: match[2] ?? '',
-      };
-    })
-    .filter((handler) => onlyLogs(code, handler, calls));
+  const all = [...code.matchAll(CATCH)].map((match) => {
+    const open = match.index + match[0].length - 1;
+    return {
+      index: match.index,
+      open,
+      close: closingIndex(code, open),
+      name: present(match[1]),
+      type: present(match[2]),
+    };
+  });
+  return all.filter((handler) => onlyLogs(code, handler, { calls, all }));
 }
 
 export function swallowedCatchBlocks(code: string): Set<number> {

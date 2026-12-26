@@ -1,10 +1,10 @@
-import { realpathSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import type { ModuleDiagnostic, Reporter } from 'vitest/node';
+import type { CliOptions, ModuleDiagnostic } from 'vitest/node';
 import { type Durations, readDurations } from './sequencer.mts';
 import { durationFile } from './duration-profile.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..', '..');
 const RECORDED_ABOVE_SECONDS = 1;
@@ -16,8 +16,8 @@ type DurationParts = Pick<
 
 export type MeasuredModule = { readonly moduleId: string; readonly diagnostic: DurationParts };
 
-const secondsOf = (diagnostic: DurationParts): number =>
-  Math.ceil(
+function secondsOf(diagnostic: DurationParts): number {
+  return Math.ceil(
     (diagnostic.environmentSetupDuration +
       diagnostic.prepareDuration +
       diagnostic.collectDuration +
@@ -25,6 +25,7 @@ const secondsOf = (diagnostic: DurationParts): number =>
       diagnostic.duration) /
       1000,
   );
+}
 
 export function mergeDurations(
   previous: Durations,
@@ -44,12 +45,19 @@ export function mergeDurations(
   );
 }
 
-async function recordDurations(argv: readonly string[]): Promise<void> {
-  const file = durationFile();
-  const { parseCLI, startVitest } = await import('vitest/node');
-  const { filter, options } = parseCLI(['vitest', 'run', ...argv]);
+export type ReportedModule = { readonly moduleId: string; diagnostic(): DurationParts };
+
+type RunReporter = { onTestRunEnd(testModules: readonly ReportedModule[]): void };
+
+type TestRun = (argv: readonly string[], reporter: RunReporter) => Promise<boolean>;
+
+export async function recordDurations(
+  argv: readonly string[],
+  file: string,
+  runTests: TestRun,
+): Promise<void> {
   const modules: MeasuredModule[] = [];
-  const reporter: Reporter = {
+  const reporter: RunReporter = {
     onTestRunEnd: (testModules) => {
       appendAll(
         modules,
@@ -60,18 +68,40 @@ async function recordDurations(argv: readonly string[]): Promise<void> {
       );
     },
   };
-  const vitest = await startVitest('test', filter, {
+  if (!(await runTests(argv, reporter))) {
+    return;
+  }
+  const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
+  await writeFile(file, `${JSON.stringify(durations, null, 2)}\n`);
+}
+
+type VitestNode = Pick<typeof import('vitest/node'), 'parseCLI'> & {
+  startVitest(
+    mode: 'test',
+    filter: string[],
+    options: CliOptions & { readonly reporters: ['default', RunReporter] },
+  ): Promise<{ close(): Promise<void> }>;
+};
+
+export async function runVitest(
+  argv: readonly string[],
+  reporter: RunReporter,
+  load: () => Promise<VitestNode>,
+): Promise<boolean> {
+  const node = await load();
+  const { filter, options } = node.parseCLI(['vitest', 'run', ...argv]);
+  const vitest = await node.startVitest('test', filter, {
     ...options,
     config: path.join(repositoryRoot, 'vitest.config.mts'),
     run: true,
     reporters: ['default', reporter],
   });
   await vitest.close();
-  if (process.exitCode) return;
-  const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
-  writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
+  return process.exitCode === undefined || process.exitCode === 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  await recordDurations(process.argv.slice(2));
-}
+await whenInvoked(import.meta.url, (argv) =>
+  recordDurations(argv, durationFile(process.env), (args, reporter) =>
+    runVitest(args, reporter, () => import('vitest/node')),
+  ),
+);

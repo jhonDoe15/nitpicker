@@ -6,8 +6,9 @@ import {
   fieldsOf,
   messageOf,
   type Fields,
+  hasField,
 } from '../../../../../shared/values/readers.mts';
-import { attempt, parseToml } from '../project-tool-layers.mts';
+import { attempt, parseToml } from '../layers/project-tool-layers.mts';
 import type {
   ProjectPyright,
   PyrightChain,
@@ -33,7 +34,7 @@ const MAXIMUM_EXTENDS_DEPTH = 8;
 
 function readTable(file: string, checker: string): PyrightRead | undefined {
   const tool = fieldsOf(parseToml(readFileSync(file, 'utf8'))['tool']);
-  const name = (TABLES[checker] ?? []).find((candidate) => tool[candidate] !== undefined);
+  const name = (TABLES[checker] ?? []).find((candidate) => hasField(tool, candidate));
   return name === undefined ? undefined : { config: fieldsOf(tool[name]), table: `[tool.${name}]` };
 }
 
@@ -54,7 +55,7 @@ function withAbsolutePaths(config: Fields, keys: readonly string[], directory: s
     ...config,
     ...Object.fromEntries(
       keys
-        .filter((key) => config[key] !== undefined)
+        .filter((key) => hasField(config, key))
         .map((key) => [key, absolute(directory, config[key])]),
     ),
   };
@@ -163,7 +164,7 @@ function locate(directories: readonly string[], checker: string): string | undef
 }
 
 function rebaser(root: string, directories: readonly string[], projectRoot: string): Rebase {
-  const ceiling = directories.at(-1) ?? root;
+  const ceiling = String(directories.at(-1));
   return (directory) => {
     const relative = path.relative(ceiling, directory);
     const inside = relative === '' || !(relative.startsWith('..') || path.isAbsolute(relative));

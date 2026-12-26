@@ -1,5 +1,6 @@
+import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-hand-quoted-generated-code.mts';
+import { typedCases } from '../../test-support/typed-cases.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +8,7 @@ function flagged(code: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId: 'quoteValue' })) };
 }
 
-tester.run('no-hand-quoted-generated-code', rule, {
+tester.run('no-hand-quoted-generated-code', {
   valid: [
     { code: `export const a = \`import { x } from "\${FRAMEWORK_SOURCE}"\`;` },
     { code: `export const a = \`const \${local} = \${mod}[\${JSON.stringify(importedName)}]\`;` },
@@ -42,6 +43,7 @@ tester.run('no-hand-quoted-generated-code', rule, {
     },
   ],
   invalid: [
+    flagged(`report(\`import { x } from "\${specifier}";\`);`),
     flagged(`export const a = \`const \${local} = \${mod}["\${importedName}"]\`;`),
     flagged(`export const a = \`.default("\${attr.defaultValue}")\`;`),
     flagged(`export const a = \`import { x } from "\${specifier}";\`;`),
@@ -51,5 +53,31 @@ tester.run('no-hand-quoted-generated-code', rule, {
     flagged(`export const a = \`import "\${a}"; import "\${b}";\`;`, 2),
     flagged(`export const a = \`export const a = "\${s}"\`;`),
     flagged(`export const a = \`const name = '\${v}'\`;`),
+  ],
+});
+
+const quoted = (value: string) => `export const a = \`const x = "\${${value}}"\`;`;
+const WRAP = 'const wrap = (s) => JSON.stringify(s);';
+const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-generated-code-');
+afterAll(cleanup);
+
+typedTester.run('no-hand-quoted-generated-code numbers by type', {
+  valid: [typed(`export function f(total: number) { return \`const x = "\${total}"\`; }`)],
+  invalid: [],
+});
+
+tester.run('no-hand-quoted-generated-code values the rule can or cannot prove safe', {
+  valid: [
+    { code: quoted('Number(raw)') },
+    { code: quoted('parseInt(raw, 10)') },
+    { code: `${WRAP} ${quoted('wrap(raw)')}` },
+    { code: `throw \`import x from "\${rawId}";\`;` },
+  ],
+  invalid: [
+    flagged(`const v = 'a"b'; ${quoted('v')}`),
+    flagged(quoted('factories[0]()')),
+    flagged(`const wrap = (s) => s; ${quoted('wrap(raw)')}`),
+    flagged(quoted('items[key]')),
+    flagged(`handlers[0](\`import x from "\${rawId}";\`);`),
   ],
 });

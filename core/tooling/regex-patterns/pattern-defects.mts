@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module';
 import type { ESLint, Linter } from 'eslint';
-import { lazy as untypedLazy } from '../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../shared/rules/finding-parts.mts';
 import { patternRuleHints } from '../../../shared/rules/regex/pattern-rules.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 
 type Dialect = { readonly dot: string; readonly unicodeClasses: boolean };
 type Piece = { skipped: string; text?: undefined } | { text: string; skipped?: undefined };
@@ -27,9 +27,6 @@ type PatternContext = {
   readonly dotAll: boolean;
 };
 type PieceState = PatternContext & { readonly inClass: boolean; readonly last: boolean };
-
-const lazy: <Value>(read: () => Value) => () => Value = untypedLazy;
-const ruleHints: () => [string, string][] = patternRuleHints;
 
 const BACKTRACKING_RULE = 'regexp/no-super-linear-backtracking';
 const LINE_ASSERTION_RULES = new Set([
@@ -66,28 +63,18 @@ export const REGEX_DIALECTS: Record<'java' | 'python' | 'pythonAscii', Dialect> 
   pythonAscii: { dot: '[^\\n]', unicodeClasses: false },
 };
 
-const hints = new Map(ruleHints());
-const load = createRequire(import.meta.url);
-
-function isEslintModule(value: unknown): value is { Linter: new () => Linter } {
-  return typeof fieldOf(value, 'Linter') === 'function';
-}
-
-function isPlugin(value: unknown): value is ESLint.Plugin {
-  return typeof value === 'object' && value !== null;
-}
+const hints = new Map(patternRuleHints());
+const requireModule = createRequire(import.meta.url);
+const loadEslint: (name: 'eslint') => { readonly Linter: new () => Linter } = requireModule;
+const loadPlugin: (name: 'eslint-plugin-regexp') => ESLint.Plugin = requireModule;
 
 function createEngine(): Engine {
-  const eslint: unknown = load('eslint');
-  const plugin: unknown = load('eslint-plugin-regexp');
-  if (!(isEslintModule(eslint) && isPlugin(plugin))) {
-    throw new TypeError('eslint or eslint-plugin-regexp did not load');
-  }
+  const eslint = loadEslint('eslint');
   return {
     linter: new eslint.Linter(),
     config: [
       {
-        plugins: { regexp: plugin },
+        plugins: { regexp: loadPlugin('eslint-plugin-regexp') },
         rules: Object.fromEntries([
           [VALIDITY_RULE, 'error'],
           ...[...hints.keys()].map((rule): [string, 'error'] => [rule, 'error']),
@@ -104,7 +91,7 @@ function withInlineFlags(pattern: string, flags: string): Flagged {
   if (inline === null) {
     return { pattern, flags };
   }
-  const inlineFlags = inline[1] ?? '';
+  const inlineFlags = textOf(inline[1]);
   return SHARED_FLAGS.test(inlineFlags)
     ? {
         pattern: pattern.slice(inline[0].length),
@@ -114,7 +101,7 @@ function withInlineFlags(pattern: string, flags: string): Flagged {
 }
 
 function escapeSkip(rest: string, dialect: Dialect): string | undefined {
-  const next = rest[0] ?? '';
+  const next = rest.charAt(0);
   if (DIALECT_ESCAPES.has(next) || (dialect.unicodeClasses && UNICODE_CLASS_ESCAPE.test(next))) {
     return `\\${next}`;
   }
@@ -122,7 +109,7 @@ function escapeSkip(rest: string, dialect: Dialect): string | undefined {
     return 'a braced escape';
   }
   const hex = HEX_ESCAPE.exec(rest);
-  const code = hex === null ? 0 : Number.parseInt(hex[1] ?? hex[2] ?? '', HEX_RADIX);
+  const code = hex === null ? 0 : Number.parseInt(textOf(hex[1] ?? hex[2]), HEX_RADIX);
   return code >= ASCII_LIMIT ? 'an escape above ASCII' : undefined;
 }
 
@@ -131,7 +118,7 @@ function escapeText(rest: string, { inClass, dialect }: PieceState): Piece {
   if (skip !== undefined) {
     return { skipped: skip };
   }
-  const next = rest[0] ?? '';
+  const next = rest.charAt(0);
   const keep = KEPT_ESCAPE.test(next) || (inClass && next === '-');
   return { text: keep ? `\\${next}` : next };
 }
@@ -186,9 +173,10 @@ function dialectSkip(pattern: string): string | undefined {
 }
 
 function defect(message: Message): Defect {
-  const hint = hints.get(message.ruleId ?? '') ?? '';
+  const rule = textOf(message.ruleId);
+  const hint = textOf(hints.get(rule));
   return {
-    rule: message.ruleId ?? '',
+    rule,
     kind: message.ruleId === BACKTRACKING_RULE ? 'backtracking' : 'part',
     description: message.message,
     hint: hint.trimStart(),

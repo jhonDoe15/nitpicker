@@ -3,6 +3,7 @@ import { changedFiles, type ChangedFile } from './changed-files.mts';
 import { hygieneReadsContent } from './hygiene-probe.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/items.mjs';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 export type PlannedAnalyzer = {
   readonly name: string;
@@ -22,7 +23,7 @@ function inputsOf({ inputs }: PlannedAnalyzer): Inputs | undefined {
   return isInputs(inputs) ? inputs : undefined;
 }
 
-function linked(analyzer: Partial<PlannedAnalyzer>): string[] {
+function linked(analyzer: PlannedAnalyzer): string[] {
   return [...(analyzer.dependencies ?? []), ...(analyzer.colocatedWith ?? [])];
 }
 
@@ -35,7 +36,7 @@ function keepRequirements(
   );
   const pending = [...affected];
   for (const name of pending) {
-    const required = linked(byName.get(name) ?? {}).filter(
+    const required = linked(present(byName.get(name))).filter(
       (name) => byName.has(name) && !affected.has(name),
     );
     for (const requiredName of required) {

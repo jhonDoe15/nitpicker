@@ -1,7 +1,14 @@
 //! `exported-functions`: the functions a module exports, the public methods of its exported classes included.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
-const FUNCTION_VALUES: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
+const FUNCTION_VALUES: [&str; 5] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "TSDeclareFunction",
+    "TSEmptyBodyFunctionExpression",
+];
 
 fn is_class(node: Node) -> bool {
     node.is("ClassDeclaration") || node.is("ClassExpression")
@@ -25,13 +32,21 @@ fn value_functions(node: Option<Node>) -> Vec<Node> {
     if !is_class(node) {
         return Vec::new();
     }
-    let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
-    members.into_iter().filter(|member| is_public_method(*member)).filter_map(|member| member.node("value")).collect()
+    let members = node.node("body").map_or_default(|body| body.nodes("body"));
+    members
+        .into_iter()
+        .filter(|member| is_public_method(*member))
+        .filter_map(|member| member.node("value"))
+        .collect()
 }
 
 fn functions_of(node: Node) -> Vec<Node> {
     if node.is("VariableDeclaration") {
-        return node.nodes("declarations").into_iter().flat_map(|declarator| value_functions(declarator.node("init"))).collect();
+        return node
+            .nodes("declarations")
+            .into_iter()
+            .flat_map(|declarator| value_functions(declarator.node("init")))
+            .collect();
     }
     value_functions(Some(node))
 }
@@ -50,7 +65,11 @@ fn declared_names(node: Node) -> Vec<(String, Vec<Node>)> {
     if !(FUNCTION_VALUES.contains(&node.kind()) || is_class(node)) {
         return Vec::new();
     }
-    node.node("id").and_then(|id| id.name()).map(|name| (name.into_owned(), functions_of(node))).into_iter().collect()
+    node.node("id")
+        .and_then(|id| id.name())
+        .map(|name| (name.into_owned(), functions_of(node)))
+        .into_iter()
+        .collect()
 }
 
 fn is_export(node: Node) -> bool {
@@ -60,8 +79,12 @@ fn is_export(node: Node) -> bool {
 fn local_functions<'v>(program: Node<'v>) -> Vec<(String, Vec<Node<'v>>)> {
     let mut locals: Vec<(String, Vec<Node<'v>>)> = Vec::new();
     for statement in program.nodes("body") {
-        let declaration = if is_export(statement) { statement.node("declaration") } else { Some(statement) };
-        for (name, functions) in declaration.map(declared_names).unwrap_or_default() {
+        let declaration = if is_export(statement) {
+            statement.node("declaration")
+        } else {
+            Some(statement)
+        };
+        for (name, functions) in declaration.map_or_default(declared_names) {
             match locals.iter_mut().find(|(known, _)| *known == name) {
                 Some(entry) => entry.1.extend(functions),
                 None => locals.push((name, functions)),
@@ -72,20 +95,34 @@ fn local_functions<'v>(program: Node<'v>) -> Vec<(String, Vec<Node<'v>>)> {
 }
 
 fn local<'v>(locals: &[(String, Vec<Node<'v>>)], name: Option<&str>) -> Vec<Node<'v>> {
-    locals.iter().find(|(known, _)| Some(known.as_str()) == name).map(|(_, functions)| functions.clone()).unwrap_or_default()
+    locals
+        .iter()
+        .find(|(known, _)| Some(known.as_str()) == name)
+        .map_or_default(|(_, functions)| functions.clone())
 }
 
 fn exported_from<'v>(statement: Node<'v>, locals: &[(String, Vec<Node<'v>>)]) -> Vec<Node<'v>> {
     let declaration = statement.node("declaration");
     if statement.is("ExportDefaultDeclaration") && declaration.is_some_and(|declaration| declaration.is("Identifier")) {
-        return local(locals, declaration.and_then(|declaration| declaration.name()).as_deref());
+        return local(
+            locals,
+            declaration.and_then(|declaration| declaration.name()).as_deref(),
+        );
     }
     if statement.is("ExportNamedDeclaration") && declaration.is_none() {
         if statement.node("source").is_some() {
             return Vec::new();
         }
         let specifiers = statement.nodes("specifiers");
-        return specifiers.into_iter().flat_map(|specifier| local(locals, specifier.node("local").and_then(|local| local.name()).as_deref())).collect();
+        return specifiers
+            .into_iter()
+            .flat_map(|specifier| {
+                local(
+                    locals,
+                    specifier.node("local").and_then(|local| local.name()).as_deref(),
+                )
+            })
+            .collect();
     }
     match declaration.filter(|_| is_export(statement)) {
         Some(declaration) => functions_of(declaration),
@@ -97,7 +134,11 @@ fn exported_from<'v>(statement: Node<'v>, locals: &[(String, Vec<Node<'v>>)]) ->
 pub fn exported_functions(program: Node) -> Vec<Node> {
     let locals = local_functions(program);
     let mut found: Vec<Node> = Vec::new();
-    for function in program.nodes("body").into_iter().flat_map(|statement| exported_from(statement, &locals)) {
+    for function in program
+        .nodes("body")
+        .into_iter()
+        .flat_map(|statement| exported_from(statement, &locals))
+    {
         if !found.contains(&function) {
             found.push(function);
         }
@@ -107,10 +148,20 @@ pub fn exported_functions(program: Node) -> Vec<Node> {
 
 /// `parameterOf`: a parameter's name, its declared type and whether it is optional or has a default.
 pub fn parameter_of(parameter: Node) -> (Option<String>, Option<Node>, bool) {
-    let inner = if parameter.is("TSParameterProperty") { parameter.node("parameter").unwrap_or(parameter) } else { parameter };
+    let inner = if parameter.is("TSParameterProperty") {
+        parameter.node("parameter").unwrap_or(parameter)
+    } else {
+        parameter
+    };
     let defaulted = inner.is("AssignmentPattern");
-    let target = if defaulted { inner.node("left").unwrap_or(inner) } else { inner };
-    let name = target.name().filter(|_| target.is("Identifier")).map(|name| name.into_owned());
-    let annotation = target.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"));
+    let target = if defaulted {
+        inner.node("left").unwrap_or(inner)
+    } else {
+        inner
+    };
+    let name = target.name().filter(|_| target.is("Identifier")).map(Cow::into_owned);
+    let annotation = target
+        .node("typeAnnotation")
+        .and_then(|annotation| annotation.node("typeAnnotation"));
     (name, annotation, defaulted || target.flag("optional"))
 }

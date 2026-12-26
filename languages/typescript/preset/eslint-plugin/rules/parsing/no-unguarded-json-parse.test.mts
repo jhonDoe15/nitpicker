@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-json-parse.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,8 +6,20 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'unguarded' }] };
 }
 
-tester.run('no-unguarded-json-parse', rule, {
+tester.run('no-unguarded-json-parse', {
   valid: [
+    'const value = JSON.parse(this.#store.getItem("k"));',
+    'const value = JSON.parse(getStore().getItem("k"));',
+    'const value = JSON.parse(sources[name]());',
+    'const value = JSON.parse(sources[0]());',
+    'socket[0]("message", (raw) => JSON.parse(raw));',
+    'const value = JSON.parse(load());',
+    'const value = JSON.parse(await getResponse().text());',
+    'const value = JSON.parse(readFileSync());',
+    'socket[subscribe]("message", (raw) => JSON.parse(raw));',
+    'const value = JSON.parse(nowhere);',
+    'import raw from "./raw"; const value = JSON.parse(raw);',
+    'const text: string = String(text); const value = JSON.parse(text);',
     {
       code: 'export function load() { return JSON.parse(localStorage.getItem("k") ?? "{}"); }',
       filename: 'packages/create-app/templates/auth/src/provider.ts',
@@ -53,6 +64,13 @@ tester.run('no-unguarded-json-parse', rule, {
     },
   ],
   invalid: [
+    ...[
+      'work.catch(() => JSON.parse(localStorage.getItem("k")));',
+      'const value = JSON.parse(localStorage.getItem("k")!);',
+      'const value = JSON.parse(localStorage?.getItem("k"));',
+      'const value = JSON.parse((localStorage.getItem("k") as string) || "{}");',
+      'const value = JSON.parse(String(localStorage.getItem("k")));',
+    ].map(flagged),
     flagged(
       'export function load(file: string) { return JSON.parse(readFileSync(file, "utf8")); }',
     ),
@@ -94,4 +112,41 @@ tester.run('no-unguarded-json-parse', rule, {
         '} }',
     ),
   ],
+});
+
+const READ = 'readFileSync(file, "utf8")';
+const WRAPPERS =
+  'function attempt<T>(run: () => T) { try { return run(); } catch { return undefined; } } ' +
+  'function valueOr<T>(run: () => T) { return attempt(run); } ';
+const LONG_CHAIN =
+  'function second<T>(run: () => T) { return valueOr(run); } function third<T>(run: () => T) { return second(run); } ';
+
+tester.run('no-unguarded-json-parse guarded by a wrapper or by every caller', {
+  valid: [
+    `${WRAPPERS}export function load(file: string) { return valueOr(() => JSON.parse(${READ})); }`,
+    `function read(file: string) { return JSON.parse(${READ}); } ` +
+      'export function load(file: string) { try { return read(file); } catch { return 1; } }',
+    `const read = async (file: string) => JSON.parse(${READ}); ` +
+      'export async function load(file: string) { try { return await read(file); } catch { return 1; } }',
+  ],
+  invalid: [
+    `function run<T>(body: () => T) { return body(); } export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `function run<T>(body: () => T) { try { return body(); } catch (error) { throw error; } } export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `function run<T>(body: () => T) { try { log(); } catch { log(); } return body(); } export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `export function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return read(file); } catch { return 1; } }`,
+    `function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return read(file); } catch { return 1; } } export const again = () => read('a');`,
+    `function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return later(() => read(file)); } catch { return 1; } }`,
+    `function read(file: string) { return JSON.parse(${READ}); } export const settings = read('a');`,
+    `function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return read(file); } finally { close(); } }`,
+    `function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return read(file); } catch (error) { throw wrap(error); } }`,
+    `function read(file: string) { return JSON.parse(${READ}); } export function load(file: string) { try { return open(file); } catch { return read(file); } }`,
+    `const read = async (file: string) => JSON.parse(${READ}); export function load(file: string) { try { return read(file); } catch { return 1; } }`,
+    `${WRAPPERS}export function load(file: string) { return valueOr(async () => JSON.parse(${READ})); }`,
+    `export function load(file: string, run: (body: () => unknown) => unknown) { return run(() => JSON.parse(${READ})); }`,
+    `export function load(file: string) { return (() => JSON.parse(${READ}))(); }`,
+    `export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `function run() { return 1; } export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `function run<T>(body: () => T) { const kept = body; try { return kept(); } catch { return 1; } } export function load(file: string) { return run(() => JSON.parse(${READ})); }`,
+    `${WRAPPERS}${LONG_CHAIN}export function load(file: string) { return third(() => JSON.parse(${READ})); }`,
+  ].map(flagged),
 });

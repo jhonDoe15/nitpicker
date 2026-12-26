@@ -11,7 +11,7 @@ reading Kover's own report is a follow-up only if it is wanted.
 The entry point needs no exclusion. A `fun main` (top-level or `@JvmStatic`) that builds the objects and passes
 `System.out` has no branch for `changed-branch-coverage` to count, `line-coverage` and
 `uncovered-method` are descriptive, and the PIT mutants of Kotlin classes never fail the gate (see
-[Mutation](#mutation-report-only-for-kotlin)). A branch in `main` itself (an `if` on `args`) is a
+[Mutation](mutation.md)). A branch in `main` itself (an `if` on `args`) is a
 changed branch like any other: move it into a function the tests call.
 
 ## Changed-branch coverage (`changed-branch-coverage`)
@@ -21,8 +21,7 @@ The rule and its differential mechanics are the Java ones (see
 and missed branch outcomes; a line below 95% is an enforceable `jacoco` finding whose identity is a
 hash of the line's source text without formatting (tokens: spacing and a trailing comma do not
 count, so a ktlint or ktfmt run keeps it), and it is new when its line is in a changed range.
-For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots` (before KT4 only
-`.java` files were read), so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
+For Kotlin the source text is read from the `.kt` files under `kotlinSourceRoots`, so a changed `if`, `when` entry, elvis or `&&` that no test takes fails, also when the statement spans
 lines.
 
 **Generated branches (decision and measurement).** The Kotlin compiler emits branches that have no
@@ -102,11 +101,13 @@ origin, so the report alone cannot say which arm is generated; reading the bytec
 which is a larger tool than this filter. The text filter is the smallest thing that is right in the
 direction that matters: it only ever hides lines that cannot hold a branch the author wrote.
 
-**Source files.** A report's source file is found as `<root>/<package directory>/<File>.kt` under
-the Java and Kotlin source roots, and, when no directory matches (Kotlin style leaves the root
-package out of the directory tree, `src/main/kotlin/Flat.kt` with `package demo.flat`), by walking
-the source roots for that file name and reading its `package` declaration, which has to equal the
-report's package. The same lookup resolves the source file of a PIT mutant. A `.kt` file with
+**Source files.** A report's source file is found as `<root>/<package directory>/<File>` under the
+Java and Kotlin source roots, and, when no directory matches (Kotlin style leaves the root package
+out of the directory tree, `src/main/kotlin/Flat.kt` with `package demo.flat`), by walking the
+source roots for that file name and reading its `package` declaration, which has to equal the
+report's package. Java files are found the same way in both presets, since `javac` also accepts a
+file outside its package directory; a file in its package directory wins over a copy elsewhere. The
+CRAP score joins a report with a source file by the package the file declares. The same lookup resolves the source file of a PIT mutant. A `.kt` file with
 missed branches that is not found, outside the `kotlin` and `kotlinx` packages (inlined standard
 library code such as `Delegates.kt`), is a descriptive `branch-source-not-found` finding saying so;
 nothing is gated for it.

@@ -1,15 +1,11 @@
-import {
-  needsProjectTypeScript,
-  runsProjectTests,
-} from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { testRunnerFor } from '../../../languages/typescript/preset/test-runner/detect-runner.mts';
 import { listNames } from '../../../shared/messages/messages.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { type PeerNeeds, nodePeerNeeds, runnerPeers } from '../peers/node-peers.mts';
 import { installCommand } from '../peers/peer-plan.mts';
 import { fieldOf, optionalText, textOf } from '../../../shared/values/readers.mts';
-import type { PackageManager } from '../init-types.mts';
+import type { PackageCommands } from '../init-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type PeerRun = {
   readonly projectRoot: string;
@@ -30,10 +26,10 @@ function neededPeers(
       .filter((analyzer) => fieldOf(analyzer, 'policyFromPackage') === true)
       .map((analyzer) => textOf(fieldOf(analyzer, 'name'))),
   );
-  const needsTypeScript = [...names].some((name) => needsProjectTypeScript(name));
-  const runsTests = [...names].some((name) => runsProjectTests(name));
+  const needsTypeScript = [...names].some((name) => typescriptRuntime.needsProjectTypeScript(name));
+  const runsTests = [...names].some((name) => typescriptRuntime.runsProjectTests(name));
   const runner = runsTests
-    ? testRunnerFor(projectRoot, optionalText(configuredRunner)).runner
+    ? typescriptRuntime.testRunnerFor(projectRoot, optionalText(configuredRunner)).runner
     : undefined;
   return [
     ...(needsTypeScript ? [TYPESCRIPT] : []),
@@ -57,7 +53,7 @@ function problems(projectRoot: string, { absent, outdated }: PeerNeeds): string[
   ];
 }
 
-function remedy(needs: PeerNeeds, manager: PackageManager): string {
+function remedy(needs: PeerNeeds, manager: PackageCommands): string {
   const { add, uninstalled } = needs;
   const pronoun = uninstalled.length > 1 ? 'they' : 'it';
   if (add.length === 0) {

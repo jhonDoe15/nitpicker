@@ -3,8 +3,9 @@ import {
   isDevelopmentGroup,
   normalizeRequirementName,
   requirementName,
+  readPythonDependencies,
 } from './python-dependencies.mts';
-import { readPythonDependencies } from './typed/dependency-views.mts';
+import { insideProject, readProjectFile } from './project-files.mts';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
 
@@ -104,6 +105,7 @@ describe('the dependencies a project declares', () => {
       normalized: 'psycopg',
       group: 'optional',
       file: 'pyproject.toml',
+      versions: '',
     });
   });
   it('reads Poetry dependencies and groups, leaving out python itself', () => {
@@ -380,5 +382,75 @@ describe('setup.py', () => {
     });
 
     expect(names(root)).toEqual({ runtime: [], development: [] });
+  });
+});
+
+describe('reading project files', () => {
+  const little = Buffer.from('ab', 'utf16le');
+  const big = Buffer.from(little).swap16();
+
+  it.each([
+    ['UTF-8 with a mark', Buffer.from([0xef, 0xbb, 0xbf, 0x61, 0x62])],
+    ['UTF-16 little endian with a mark', Buffer.concat([Buffer.from([0xff, 0xfe]), little])],
+    ['UTF-16 big endian with a mark', Buffer.concat([Buffer.from([0xfe, 0xff]), big])],
+    ['UTF-16 little endian without a mark', little],
+    ['UTF-16 big endian without a mark', big],
+    ['plain UTF-8', Buffer.from('ab')],
+  ])('decodes %s', (_case, bytes) => {
+    expect(readProjectFile(project({ 'a.txt': bytes }), 'a.txt')).toBe('ab');
+  });
+
+  it('accepts the project root itself and refuses a path outside it', () => {
+    const root = project({});
+
+    expect(insideProject(root, '.')).toBe(root);
+    expect(() => insideProject(root, '../x')).toThrow(`../x is outside the project at ${root}`);
+  });
+});
+
+describe('optional poetry dependencies and unclosed setup.py lists', () => {
+  it('marks an optional production table entry optional and leaves a dev one as dev', () => {
+    const root = project({
+      'pyproject.toml': [
+        '[tool.poetry.dependencies]',
+        'rich = { version = "1", optional = true }',
+        '[tool.poetry.group.dev.dependencies]',
+        'mock = { version = "1", optional = true }',
+        '',
+      ].join('\n'),
+    });
+
+    expect(readPythonDependencies(root).dependencies).toEqual([
+      {
+        name: 'rich',
+        normalized: 'rich',
+        group: 'optional',
+        file: 'pyproject.toml',
+        versions: '1',
+      },
+      { name: 'mock', normalized: 'mock', group: 'dev', file: 'pyproject.toml', versions: '1' },
+    ]);
+  });
+
+  it('reads no list from a bracket that never closes', () => {
+    const root = project({ 'setup.py': 'setup(install_requires=["a",\n' });
+
+    expect(readPythonDependencies(root)).toEqual({
+      runtime: [],
+      development: [],
+      dependencies: [],
+      complete: false,
+      declaresDev: false,
+      manifest: 'pyproject.toml',
+    });
+  });
+});
+
+describe('a setup.cfg without the sections it may declare', () => {
+  it.each([
+    ['no [options]', '[metadata]\nname = demo\n'],
+    ['options without a list', '[options]\nzip_safe = false\n'],
+  ])('reads nothing with %s', (_case, text) => {
+    expect(readPythonDependencies(project({ 'setup.cfg': text })).dependencies).toEqual([]);
   });
 });

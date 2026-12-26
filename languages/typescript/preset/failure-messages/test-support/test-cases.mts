@@ -1,13 +1,14 @@
+import { OWNED_CONSTANT } from './project/fixture-root.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { strictProductionRules } from '../../eslint-config/strict.mts';
-import { strictTestsConfig } from '../../eslint-config/strict-tests.mts';
+import { strictTestsConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 
 const productionRulesConfig = [
   {
     files: ['src/**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: strictProductionRules,
   },
@@ -16,7 +17,7 @@ const productionRulesConfig = [
 const partialAssertionConfig = [
   {
     files: ['test/**/*.test.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: { 'nitpicker/no-partial-output-assertion': 'error' },
   },
@@ -31,7 +32,7 @@ function testCase({
   allowed,
   filename = testFile,
 }: Omit<FailureMessageCase, 'config'>): FailureMessageCase {
-  return { name, config: strictTestsConfig(), filename, banned, allowed };
+  return { name, config: strictTestsConfig, filename, banned, allowed };
 }
 
 export const testFailureMessageCases: FailureMessageCase[] = [
@@ -72,9 +73,8 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   }),
   testCase({
     name: 'copied production constant names using the constant',
-    banned:
-      "import { JAVASCRIPT_PRESET_FILE } from '../../languages/typescript/preset/checks/policy-files.mjs';\nit('x', () => { expect(read()).toBe('languages/javascript/preset/javascript-preset.mjs'); });",
-    allowed: 'Use JAVASCRIPT_PRESET_FILE',
+    banned: `import { ${OWNED_CONSTANT.name} } from '../src/report-file';\nit('x', () => { expect(read()).toBe('${OWNED_CONSTANT.value}'); });`,
+    allowed: `Use ${OWNED_CONSTANT.name}`,
   }),
   testCase({
     name: 'first-test-charged setup names beforeAll and the exception path',

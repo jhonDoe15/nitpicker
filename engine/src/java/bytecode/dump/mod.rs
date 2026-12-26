@@ -11,6 +11,7 @@ use super::analysis::{self, Frame, Interpreter};
 use super::class::{ClassFile, Method, Options};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::fmt::Write;
 use std::io::Read;
 use std::path::Path;
@@ -22,13 +23,18 @@ enum Values {
     None,
 }
 
-fn frames<I: Interpreter>(out: &mut String, owner: &str, method: &Method, mut interpreter: I, show: impl Fn(&I::Value) -> String) {
-    let found: Vec<Option<Frame<I::Value>>> = match analysis::analyze(owner, method, &mut interpreter) {
-        Ok(found) => found,
-        Err(_) => {
-            out.push_str(" unanalyzable\n");
-            return;
-        }
+fn frames<I: Interpreter>(
+    out: &mut String,
+    owner: &str,
+    method: &Method,
+    mut interpreter: I,
+    show: impl Fn(&I::Value) -> String,
+) {
+    let found: Vec<Option<Frame<I::Value>>> = if let Ok(found) = analysis::analyze(owner, method, &mut interpreter) {
+        found
+    } else {
+        out.push_str(" unanalyzable\n");
+        return;
     };
     for (index, frame) in found.iter().enumerate() {
         let Some(frame) = frame else {
@@ -89,19 +95,38 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
         for entry in walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok) {
             if entry.file_type().is_file() && entry.path().extension().is_some_and(|extension| extension == "class") {
                 let relative = entry.path().strip_prefix(path).unwrap_or(entry.path());
-                let name = relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                found.push((name, std::fs::read(entry.path()).unwrap_or_else(|_| fail(&format!("cannot read {input}")))));
+                let name = relative
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                found.push((
+                    name,
+                    std::fs::read(entry.path()).unwrap_or_else(|_| fail(&format!("cannot read {input}"))),
+                ));
             }
         }
     } else if input.ends_with(".class") {
-        let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        found.push((name, std::fs::read(path).unwrap_or_else(|_| fail(&format!("cannot read {input}")))));
+        let name = path
+            .file_name()
+            .map_or_default(|name| name.to_string_lossy().into_owned());
+        found.push((
+            name,
+            std::fs::read(path).unwrap_or_else(|_| fail(&format!("cannot read {input}"))),
+        ));
     } else {
         let file = std::fs::File::open(path).unwrap_or_else(|_| fail(&format!("cannot read {input}")));
         let mut archive = zip::ZipArchive::new(file).unwrap_or_else(|_| fail(&format!("{input} is not a jar")));
         for index in 0..archive.len() {
-            let Ok(mut entry) = archive.by_index(index) else { continue };
-            let Some(name) = entry.name().ok().map(|name| name.into_owned()).filter(|name| name.ends_with(".class")) else {
+            let Ok(mut entry) = archive.by_index(index) else {
+                continue;
+            };
+            let Some(name) = entry
+                .name()
+                .ok()
+                .map(Cow::into_owned)
+                .filter(|name| name.ends_with(".class"))
+            else {
                 continue;
             };
             let mut bytes = Vec::new();
@@ -112,52 +137,81 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
     }
 }
 
-pub fn run(args: &[String]) {
-    let (mut digest, mut stats, mut values, mut options, mut only) = (false, false, Values::Source, Options::default(), None);
-    let mut found = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--digest" => digest = true,
-            "--stats" => stats = true,
-            "--skip-frames" => options.skip_frames = true,
-            "--interpreter" | "--only" if index + 1 == args.len() => fail(&format!("{} needs a value", args[index])),
-            "--interpreter" => {
-                index += 1;
-                values = match args[index].as_str() {
-                    "source" => Values::Source,
-                    "basic" => Values::Basic,
-                    "none" => Values::None,
-                    other => fail(&format!("unknown interpreter {other}")),
-                };
+struct Asked {
+    digest: bool,
+    stats: bool,
+    values: Values,
+    options: Options,
+    only: Option<String>,
+    found: Vec<(String, Vec<u8>)>,
+}
+
+impl Asked {
+    fn read(args: &[String]) -> Asked {
+        let mut asked = Asked {
+            digest: false,
+            stats: false,
+            values: Values::Source,
+            options: Options::default(),
+            only: None,
+            found: Vec::new(),
+        };
+        let mut args = args.iter();
+        while let Some(argument) = args.next() {
+            let mut value = || {
+                args.next()
+                    .unwrap_or_else(|| fail(&format!("{argument} needs a value")))
+            };
+            match argument.as_str() {
+                "--digest" => asked.digest = true,
+                "--stats" => asked.stats = true,
+                "--skip-frames" => asked.options.skip_frames = true,
+                "--interpreter" => asked.values = Values::named(value()),
+                "--only" => asked.only = Some(value().clone()),
+                flag if flag.starts_with("--") => fail(&format!("unknown argument {flag}")),
+                input => classes(input, &mut asked.found),
             }
-            "--only" => {
-                index += 1;
-                only = Some(args[index].clone());
-            }
-            flag if flag.starts_with("--") => fail(&format!("unknown argument {flag}")),
-            input => classes(input, &mut found),
         }
-        index += 1;
+        let Asked { found, only, .. } = &mut asked;
+        found.retain(|(name, _)| only.as_ref().is_none_or(|only| name.contains(only.as_str())));
+        found.sort_by(|first, second| first.0.cmp(&second.0));
+        asked
     }
-    found.retain(|(name, _)| only.as_ref().is_none_or(|only| name.contains(only.as_str())));
-    found.sort_by(|first, second| first.0.cmp(&second.0));
-    if stats {
-        return print_stats(&found, options);
+
+    fn shown(&self, data: &[u8]) -> (String, Vec<String>) {
+        let (text, notes) = class_text(data, self.options, self.values);
+        if !self.digest {
+            return (text, notes);
+        }
+        let hash = Sha256::digest(text.as_bytes());
+        (hash.iter().map(|byte| format!("{byte:02x}")).collect(), notes)
     }
-    let shown = |(_, data): &(String, Vec<u8>)| {
-        let (text, notes) = class_text(data, options, values);
-        let hex = |hash: &[u8]| hash.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
-        (if digest { hex(&Sha256::digest(text.as_bytes())) } else { text }, notes)
-    };
-    let shown: Vec<(String, Vec<String>)> = found.par_iter().map(shown).collect();
+}
+
+impl Values {
+    fn named(name: &str) -> Values {
+        match name {
+            "source" => Values::Source,
+            "basic" => Values::Basic,
+            "none" => Values::None,
+            other => fail(&format!("unknown interpreter {other}")),
+        }
+    }
+}
+
+pub fn run(args: &[String]) {
+    let asked = Asked::read(args);
+    if asked.stats {
+        return print_stats(&asked.found, asked.options);
+    }
+    let shown: Vec<_> = asked.found.par_iter().map(|(_, data)| asked.shown(data)).collect();
     let mut out = String::new();
-    for ((name, _), (text, notes)) in found.iter().zip(&shown) {
+    for ((name, _), (text, notes)) in asked.found.iter().zip(&shown) {
         let name = text::escaped(name);
         for note in notes {
             eprintln!("{name} {note}");
         }
-        if digest {
+        if asked.digest {
             writeln!(out, "digest {name} {text}").unwrap();
         } else {
             writeln!(out, "entry {name}\n{text}").unwrap();
@@ -169,7 +223,9 @@ pub fn run(args: &[String]) {
 /// `--stats`: decodes every class and analyses every method with the source interpreter, and prints only totals.
 fn print_stats(found: &[(String, Vec<u8>)], options: Options) {
     let count = |(_, data): &(String, Vec<u8>)| {
-        let Ok(class) = ClassFile::read(data, options) else { return [1, 1, 0, 0, 0, 0] };
+        let Ok(class) = ClassFile::read(data, options) else {
+            return [1, 1, 0, 0, 0, 0];
+        };
         let mut totals = [1, 0, 0, 0, 0, 0];
         for method in class.methods.iter().filter(|method| method.code.is_some()) {
             totals[2] += 1;
@@ -183,5 +239,7 @@ fn print_stats(found: &[(String, Vec<u8>)], options: Options) {
     };
     let add = |first: [usize; 6], second: [usize; 6]| std::array::from_fn(|at| first[at] + second[at]);
     let [classes, unreadable, methods, nodes, frames, failed] = found.par_iter().map(count).reduce(|| [0; 6], add);
-    println!("classes {classes} unreadable {unreadable} methods {methods} nodes {nodes} frames {frames} unanalyzable {failed}");
+    println!(
+        "classes {classes} unreadable {unreadable} methods {methods} nodes {nodes} frames {frames} unanalyzable {failed}"
+    );
 }

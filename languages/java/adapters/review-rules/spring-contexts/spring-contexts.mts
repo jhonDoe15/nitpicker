@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { pathInside, sourceFilesUnder, sourceRootsOf, testFilesUnder } from '../java-sources.mts';
+import { pathInside, projectSourceFiles, sourceRootsOf, testFilesUnder } from '../java-sources.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { SourceProject } from '../review-types.mts';
 import { testClassOf, type TestClass } from './test-class.mts';
@@ -86,10 +86,39 @@ function configurationOf(chain: readonly Located[], localConfiguration: boolean)
   const own = chain.filter(({ ownContext }) => ownContext).map(({ name }) => `own:${name}`);
   const searched =
     localConfiguration && !annotations.some((text) => EXPLICIT_CLASSES.test(text))
-      ? [`package:${chain[0]?.packageName ?? ''}`]
+      ? chain.slice(0, 1).map(({ packageName }) => `package:${packageName}`)
       : [];
   const written = annotations.filter((text) => !OUTSIDE_CONTEXT.test(text));
   return [...new Set(written), ...own, ...searched].toSorted().join('\n');
+}
+
+function usableChain(
+  found: Located,
+  { byName, ambiguous }: { byName: Map<string, Located>; ambiguous: ReadonlySet<string> },
+): readonly Located[] | undefined {
+  const chain = chainOf(found, byName);
+  if (chain === undefined || chain.some(({ name }) => ambiguous.has(name))) {
+    return undefined;
+  }
+  const annotations = chain.flatMap(({ annotations: written }) => written);
+  const booted = annotations.some((text) => BOOT_TEST.test(text));
+  return booted && !annotations.some((text) => REBUILT.test(text)) ? chain : undefined;
+}
+
+type Configurations = Map<string, Map<string, Located[]>>;
+
+function addContext(
+  configurations: Configurations,
+  { chain, found }: { chain: readonly Located[]; found: Located },
+  localConfiguration: boolean,
+): void {
+  const configuration = configurationOf(chain, localConfiguration);
+  const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
+  const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
+  const sharing = contexts.get(mocks) ?? [];
+  contexts.set(mocks, sharing);
+  sharing.push(found);
+  configurations.set(configuration, contexts);
 }
 
 function contextsOf(classes: readonly Located[], localConfiguration: boolean): Context[][] {
@@ -97,21 +126,11 @@ function contextsOf(classes: readonly Located[], localConfiguration: boolean): C
   const ambiguous = new Set(
     classes.filter((found) => byName.get(found.name) !== found).map(({ name }) => name),
   );
-  const configurations = new Map<string, Map<string, Located[]>>();
+  const configurations: Configurations = new Map();
   for (const found of classes.filter((item) => !item.abstract && item.tests)) {
-    const chain = chainOf(found, byName);
-    const annotations = chain?.flatMap(({ annotations: written }) => written) ?? [];
-    const usable =
-      chain !== undefined &&
-      !chain.some(({ name }) => ambiguous.has(name)) &&
-      annotations.some((text) => BOOT_TEST.test(text)) &&
-      !annotations.some((text) => REBUILT.test(text));
-    if (usable) {
-      const configuration = configurationOf(chain, localConfiguration);
-      const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
-      const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
-      contexts.set(mocks, [...(contexts.get(mocks) ?? []), found]);
-      configurations.set(configuration, contexts);
+    const chain = usableChain(found, { byName, ambiguous });
+    if (chain !== undefined) {
+      addContext(configurations, { chain, found }, localConfiguration);
     }
   }
   return [...configurations.values()].map((contexts) =>
@@ -141,9 +160,12 @@ function moduleFindings(
   localConfiguration: boolean,
   finding: ReturnType<typeof findingFactory>,
 ): ReviewFinding[] {
-  return contextsOf(classes, localConfiguration).flatMap((contexts) => {
-    const sharing = contexts.reduce((count, context) => count + context.classes.length, 0) - 1;
-    return extraContexts(contexts).flatMap(({ extra, largest }) => {
+  return contextsOf(classes, localConfiguration)
+    .flatMap((contexts) => {
+      const sharing = contexts.reduce((count, context) => count + context.classes.length, 0) - 1;
+      return extraContexts(contexts).map((found) => ({ ...found, contexts, sharing }));
+    })
+    .flatMap(({ extra, largest, contexts, sharing }) => {
       const [reported] = extra.classes;
       const [example] = largest.classes;
       if (reported === undefined || example === undefined) {
@@ -169,13 +191,12 @@ function moduleFindings(
         },
       ];
     });
-  });
 }
 
 function severalApplications(projectRoot: string, project: SourceProject): boolean {
-  const applications = sourceRootsOf(project, { kotlin: false, test: false })
-    .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), JAVA_EXTENSIONS))
-    .filter((file) => APPLICATION.test(readFileSync(file, 'utf8')));
+  const applications = [
+    ...projectSourceFiles(projectRoot, { projects: [project], kotlin: false, test: false }).keys(),
+  ].filter((file) => APPLICATION.test(readFileSync(pathInside(projectRoot, file), 'utf8')));
   return applications.length > 1;
 }
 
@@ -217,7 +238,7 @@ export function readSpringContextFindings(
     policy = {},
   }: {
     projects: readonly SourceProject[];
-    policy?: { readonly exclude?: readonly string[] };
+    policy?: { readonly exclude?: readonly string[] | undefined };
   },
 ): ReviewFinding[] {
   const finding = findingFactory();

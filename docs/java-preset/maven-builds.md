@@ -43,7 +43,8 @@ by field. Per snapshot:
    `java/maven-failure` that names the limit and warns that its post-integration-test steps may not
    have run.
 3. The tools resolved once from Maven Central through Maven itself (a generated tools project in
-   `$XDG_CACHE_HOME/nitpicker` or `~/.cache/nitpicker`, private to the user, reused while the jars
+   `$XDG_CACHE_HOME/nitpicker` or `~/.cache/nitpicker` (under the temporary directory when that
+   cannot be written), private to the user, reused while the jars
    exist), so the project's `settings.xml` mirrors apply.
 4. Per module, outside Maven: PMD, SpotBugs (with the find-sec-bugs plugin, its exclusion filter and the same sink files, resolved as a `spotbugsPlugins` tool), google-java-format, Checkstyle (the bundled Google
    checks without inline suppression filters, as in the init script), `StructureMetrics.java`,
@@ -53,11 +54,27 @@ by field. Per snapshot:
    run the same tools.
    A module that uses Spring (`spring-context` or `spring-boot` on its main compile classpath) or
    jMolecules (`jmolecules-ddd`), or any module when the head checkout has a feature folder (see
-   [Contract types](spring-architecture-rules.md#contract-types)), also runs the Spring architecture rules: ArchUnit is resolved with
-   the other tools, but only when some module runs them, and the rule classes are compiled once into
-   `$XDG_CACHE_HOME/nitpicker/spring-arch/<hash>` (else `~/.cache/nitpicker/spring-arch/<hash>`, private
-   to the user; the hash is computed like Gradle's, but the cache is separate from Gradle's) and run in
-   one extra JVM per module (`languages/java/maven/spring/maven-spring-arch.mts`).
+   [Contract types](spring-architecture-rules.md#contract-types)), also runs the Spring architecture rules on
+   nitpicker's engine
+   (`languages/java/maven/spring/maven-spring-arch.mts`).
+   With nitpicker's engine binary for the platform, the structure metrics, CPD, the Checkstyle reports, the
+   Spring architecture rules, Error Prone, the project's Java custom rules and PMD of a module run as one tool goal
+   (`languages/java/maven/parallel/families/engine-families.mts`). `shared/engine/module/engine-steps.mts` runs each
+   family up to its engine call, sends the calls of that round through `moduleLaunch`, then resumes each family with
+   its own result: the structure metrics, CPD and the main Checkstyle pass go to one `java-module` process, so the
+   Checkstyle pass and the structure metrics share one parse of each file. The test Checkstyle pass follows the main
+   one, as before (a failed main report still means no test report). Each source set of Error Prone is a family of its
+   own (`languages/java/maven/errorprone/errorprone-families.mts`), and the custom rules and PMD are two
+   (`languages/java/maven/pmd/maven-pmd-families.mts`). A call that leaves `--jdk` out is grouped with the calls that
+   give the JDK that `JAVA_HOME` names, so structure, CPD, Checkstyle, the Spring
+   architecture rules, the custom rules and PMD share one process; an Error Prone set gives the Error Prone JDK and, when it runs no annotation processor,
+   `--synthetic-parameter-names`, both build-wide settings, so the sets group by them and usually form a process of
+   their own, as does a call with a timeout of its own. A family the engine hands back runs as its own goal would: StructureMetrics, PMD CPD,
+   Checkstyle, ArchUnit, PMD or Error Prone's compile for what the engine left (that compile runs after the round, for
+   all handed-back source sets at once). Without the engine each of them is its own goal again. Gradle sends the
+   engine calls of a project's structure, CPD, Checkstyle, Error Prone and PMD tasks to the same processes from its
+   `nitpickerEngineFamilies` task; the Spring architecture rules stay in their own task there, because they need the
+   compiled classes (see [docs/internals/presets/java.md](../internals/presets/java.md)).
 
 - **Integration tests.** Failsafe runs in a module whose effective POM (`<build><plugins>`, so
   neither `<pluginManagement>` alone nor an inactive profile) binds maven-failsafe-plugin's
@@ -126,13 +143,15 @@ by field. Per snapshot:
   are prefixed with the module path (`core/src/main/java/...`). Coupling is computed once over all
   modules, so a dependency from one module to another counts, and file limits are evaluated once
   over every module's roots, so `exceptions` and `exclude` globs are relative to the project root
-  (`languages/java/builds/java-modules.mjs`; both builds share `builds/project-wide.mjs`). Duplicate
+  (`languages/java/adapters/collect/module-report.mts`; both builds share `builds/project-wide.mts`). Duplicate
   detection scans one source root at a time, so a clone between two modules is not found, as a clone
   between two source roots is not; on Maven the scan runs once from the project root over the roots of
   all modules, as on Gradle, and its clone findings carry the module-prefixed paths.
 - **Module descriptors.** jdeps reads a class directory with a `module-info.class` as a module and
   must then resolve every module its descriptor `requires`; it stops on a plain jar ("Unable to
-  derive module descriptor"), a missing module or a split package. Both builds run jdeps on such a
+  derive module descriptor"), a missing module or a split package. Both builds ask the engine (`java-class-edges`) first, which skips `module-info.class` itself and
+  copies nothing, and run jdeps only when it is off, missing, hands the folders back or fails. jdeps
+  runs on such a
   module exactly as on one without a descriptor, with no module path: over a temporary copy of the
   class files of the modular class directories, without `module-info.class`, made in a
   temporary directory and removed afterwards (`languages/java/builds/classes/jdeps-reports.mts` on
@@ -141,7 +160,7 @@ by field. Per snapshot:
   to a file or a folder, is left out of both (a class directory that is itself a link is read
   through it). A class directory without a descriptor is read in place. Only the
   edges between the module's own classes are read, so coupling is the same. When jdeps fails, the error gives its exit code and its stderr.
-- **Guards.** The [guards](#guards) run on Maven too, outside Maven and per module
+- **Guards.** The [guards](guards.md) run on Maven too, outside Maven and per module
   (`languages/java/maven/guards/`), writing the same reports in `target/nitpicker/`. The javac
   lint pass reads the `maven-compiler-plugin` settings from the effective POM (`release`, `source`,
   `target`, `encoding`, `compilerArgs`, `compilerArgument`, `enablePreview`, the `default-compile`
@@ -185,11 +204,10 @@ by field. Per snapshot:
   looks for one (the `JAVA_HOME_<N>_X64` variables, `~/.m2/toolchains.xml`, SDKMAN, `/usr/lib/jvm`,
   `/Library/Java/JavaVirtualMachines`), and the run stops with that list when there is none.
 - **Kotlin.** A Maven project that applies `kotlin-maven-plugin` runs with the Kotlin preset (see
-  [Maven](kotlin-preset.md#maven)); the java preset on it analyzes the Java sources only.
+  [Maven](../kotlin-preset/maven.md)); the java preset on it analyzes the Java sources only.
 - **Not covered.** A surefire or Failsafe configuration that sets
   `<testFailureIgnore>false</testFailureIgnore>`, or a `jacoco:check` that sets
   `<haltOnFailure>true</haltOnFailure>`, explicitly overrides the command line, so a violated
   ArchUnit rule or coverage rule stops the build as a tool error. Maven 3 cannot resolve a
   `test-jar` dependency on another module in the `test` phase; such reactors fail as they would with
-  `mvn test` (a `verify` build packages them first). Gradle multi-project builds still read only the
-  root project's reports (see [Slice 1](slice-1-what-is-deliberately-not-included.md)).
+  `mvn test` (a `verify` build packages them first).

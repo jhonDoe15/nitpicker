@@ -3,8 +3,9 @@ use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, RETURN};
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 
 pub struct Isolation<'a> {
@@ -58,7 +59,9 @@ impl<'a> Isolation<'a> {
 
     /// Whether the helper a call runs catches the failure of its own database or remote call.
     pub fn swallows(&self, owner: &str, name: &str, desc: &str) -> bool {
-        let Some((node, method)) = self.program.declaration(owner, name, desc) else { return false };
+        let Some((node, method)) = self.program.declaration(owner, name, desc) else {
+            return false;
+        };
         if program::is_abstract(node.method(method)) {
             return false;
         }
@@ -68,7 +71,14 @@ impl<'a> Isolation<'a> {
 
     fn io(&self, flow: &Rc<MethodFlow>, index: usize) -> bool {
         let Some(call) = flow.call(index) else { return false };
-        let kinds = self.summaries.at(self.program, &Call { flow: flow.clone(), index, target: call.clone() });
+        let kinds = self.summaries.at(
+            self.program,
+            &Call {
+                flow: flow.clone(),
+                index,
+                target: call.clone(),
+            },
+        );
         kinds.contains(DATABASE) || kinds.contains(REMOTE)
     }
 }

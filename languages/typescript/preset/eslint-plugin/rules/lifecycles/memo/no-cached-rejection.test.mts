@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-cached-rejection.mts';
 
 const { tester, write } = typedTsProject('nitpicker-cached-rejection-');
 
@@ -26,7 +25,7 @@ const inModule = (body: string) => `let conn: Promise<string> | undefined;\n${bo
 const SAFE_CATCH =
   'const attempt = connect(); this.conn = attempt; try { return await attempt; } catch (error) { if (this.conn === attempt) { this.conn = undefined; } throw error; }';
 
-tester.run('no-cached-rejection', rule, {
+tester.run('no-cached-rejection', {
   valid: [
     typed(inClass(`async get() { if (this.conn) { return this.conn; } ${SAFE_CATCH} }`)),
     typed(
@@ -70,6 +69,12 @@ tester.run('no-cached-rejection', rule, {
       'let conn;\nexport async function get() { if (conn) { return conn; } const attempt = Promise.resolve("x"); conn = attempt; try { return await attempt; } catch (error) { if (conn === attempt) { conn = undefined; } throw error; } }',
       undefined,
       'js',
+    ),
+    typed('class Counter { private n = 0; add() { this.n += 1; } }'),
+    typed(
+      inClass(
+        'async get() { if (this.conn) { return this.conn; } const attempt = connect(); this.conn = attempt; try { return await attempt; } catch (error) { if (attempt === this.conn) { this.conn = void 0; } throw error; } }',
+      ),
     ),
   ],
   invalid: [
@@ -116,6 +121,48 @@ tester.run('no-cached-rejection', rule, {
       'let conn;\nexport function get() { conn ??= Promise.resolve("x"); return conn; }',
       'kept',
       'js',
+    ),
+    typed(
+      inModule('export const get = () => (conn = conn === undefined ? connect() : conn);'),
+      'kept',
+    ),
+    typed(
+      inClass('async get() { if (!this.conn) { this.conn = connect(); } return await this.conn; }'),
+      'kept',
+    ),
+    typed(
+      inClass(
+        'get() { if (!this.conn) { this.conn = connect(); } return this.conn || connect(); }',
+      ),
+      'kept',
+    ),
+    typed(
+      inClass('get() { if (!this.conn) { return (this.conn = connect()); } return this.conn; }'),
+      'kept',
+    ),
+    typed(
+      inClass(
+        'get() { if (!this.conn) { this.conn = connect(); this.conn.catch(() => { this.conn = null; }); } return this.conn; }',
+      ),
+      'stale',
+    ),
+    typed(
+      inClass(
+        'get() { if (!this.conn) { this.conn = connect(); this.conn.catch(() => { this.conn = void 0; }); } return this.conn; }',
+      ),
+      'stale',
+    ),
+    typed(
+      inModule(
+        'function reset() { conn = undefined; } export function get() { conn ??= connect(); conn.catch(() => reset()); return conn; }',
+      ),
+      'stale',
+    ),
+    typed(
+      inClass(
+        'handlers: (() => void)[] = []; get() { if (!this.conn) { this.conn = connect(); this.conn.catch(() => this.handlers[0]()); } return this.conn; }',
+      ),
+      'kept',
     ),
   ],
 });

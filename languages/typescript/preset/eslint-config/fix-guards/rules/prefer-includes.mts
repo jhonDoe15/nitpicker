@@ -39,29 +39,29 @@ function everyPart(checker: TypeScript.TypeChecker, type: TypeScript.Type, flags
   });
 }
 
-function searchedCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {
+type Search = {
+  readonly receiver: TSESTree.Expression;
+  readonly argument: TSESTree.CallExpressionArgument | undefined;
+};
+
+function searchOf(node: TSESTree.Node): Search | undefined {
   if (node.type !== AST_NODE_TYPES.BinaryExpression) {
     return undefined;
   }
   const { left } = node;
   return left.type === AST_NODE_TYPES.CallExpression &&
     left.callee.type === AST_NODE_TYPES.MemberExpression
-    ? left
+    ? { receiver: left.callee.object, argument: left.arguments[0] }
     : undefined;
 }
 
-function keepsResult(services: Services, call: TSESTree.CallExpression): boolean {
-  const [argument] = call.arguments;
+function keepsResult(services: Services, { receiver, argument }: Search): boolean {
   if (argument === undefined || argument.type === AST_NODE_TYPES.SpreadElement) {
-    return false;
-  }
-  if (call.callee.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
   }
   const checker = services.program.getTypeChecker();
   const searched = services.getTypeAtLocation(argument);
-  const receiver = services.getTypeAtLocation(call.callee.object);
-  const onString = !everyPart(checker, receiver, ~STRING_LIKE);
+  const onString = !everyPart(checker, services.getTypeAtLocation(receiver), ~STRING_LIKE);
   return everyPart(checker, searched, onString ? STRING_LIKE : SAME_UNDER_BOTH);
 }
 
@@ -71,8 +71,8 @@ function preferIncludesGuard(descriptor: Descriptor, context: GuardContext): Des
     return descriptor;
   }
   const services = context.sourceCode.parserServices;
-  const call = searchedCall(node);
-  return isTyped(services) && call !== undefined && keepsResult(services, call)
+  const search = searchOf(node);
+  return isTyped(services) && search !== undefined && keepsResult(services, search)
     ? descriptor
     : demoted(descriptor);
 }

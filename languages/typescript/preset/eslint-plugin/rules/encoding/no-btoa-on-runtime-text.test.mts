@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-btoa-on-runtime-text.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'utf8First' }] };
 }
 
-tester.run('no-btoa-on-runtime-text', rule, {
+tester.run('no-btoa-on-runtime-text', {
   valid: [
     { code: 'export const a = btoa("user:pass");' },
     { code: `const user = "admin"; export const a = btoa(\`\${user}:secret\`);` },
@@ -21,6 +20,10 @@ tester.run('no-btoa-on-runtime-text', rule, {
         'String.fromCharCode(b); } return btoa(s); }',
     },
     { code: 'export function f(binary: string) { return btoa(binary); }' },
+    { code: 'export function f(bytes: string) { return btoa(bytes); }' },
+    { code: 'export function f(chunk: string) { return btoa(chunk); }' },
+    { code: 'export function f(payloadBytes: string) { return btoa(payloadBytes); }' },
+    { code: 'export const a = btoa(42);' },
     { code: 'export const a = btoa(buffer.toString("binary"));' },
     { code: 'export const a = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));' },
     { code: 'import { btoa } from "./safe"; export const a = btoa(text);' },
@@ -58,5 +61,8 @@ tester.run('no-btoa-on-runtime-text', rule, {
       'export function f(map: object) { const text = JSON.stringify(map); return btoa(text); }',
     ),
     flagged('export const h = btoa(await readText());'),
+    flagged('export const h = btoa(readParts().join(""));'),
+    flagged('export const h = btoa(undeclared.join(""));'),
+    flagged('export function f(x: string) { let a = x; const b = a; a = b; return btoa(b); }'),
   ],
 });

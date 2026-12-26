@@ -1,15 +1,16 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import {
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../../head-policy.mts';
+import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
+import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
 import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
-import { analyzeDesignSignals, designPlan, projectDesignFacts } from '../analyze.mts';
+import { designFactsPlan, designPlan, modelInputs } from '../analyze.mts';
+import { runTypedPlan } from '../../unused-api/engine/typed-plans.mts';
 import type { DesignFacts } from '../design-types.mts';
 import { analyzeTypedStructure } from '../typed-structure.mts';
 
@@ -20,11 +21,6 @@ type ProjectOptions = {
   configPath: string;
   environment: NodeJS.ProcessEnv;
 };
-
-const withHeadPolicyFile: <T>(policy: Policy, operation: (policyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const fixtureRoot = path.resolve(import.meta.dirname, '../../fixtures');
@@ -82,22 +78,37 @@ function withProject<T>(root: string, policy: Policy, run: (options: ProjectOpti
   });
 }
 
+export function factsViaEngine(root: string, policy: Policy = {}): ProjectFacts {
+  return withProject(root, policy, (options) =>
+    runTypedPlan(designFactsPlan(modelInputs(options)), options.environment),
+  );
+}
+
 export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
-  return withProject(root, policy, projectDesignFacts);
+  return withJavascriptOracle(() => factsViaEngine(root, policy));
 }
 
 const STRUCTURE = 'structure';
 
-export function engineDesignAnswerOf(root: string): unknown {
+function addCompilerOptions(configPath: string, compilerOptions: object): void {
+  const config: unknown = JSON.parse(readFileSync(configPath, 'utf8'));
+  const merged = { ...fieldsOf(fieldOf(config, 'compilerOptions')), ...compilerOptions };
+  writeFileSync(configPath, JSON.stringify({ ...fieldsOf(config), compilerOptions: merged }));
+}
+
+export function engineDesignAnswerOf(root: string, compilerOptions: object = {}): unknown {
   return withProject(root, {}, (options) => {
+    addCompilerOptions(options.configPath, compilerOptions);
     const { part } = designPlan({ ...options, analyzerName: STRUCTURE });
     return part === undefined ? undefined : runTypedCheckParts([part], options.environment)[0];
   });
 }
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
-  return withProject(root, policy, (options) =>
-    analyzeDesignSignals({ ...options, analyzerName: STRUCTURE }),
+  return withJavascriptOracle(() =>
+    withProject(root, policy, (options) =>
+      runTypedPlan(designPlan({ ...options, analyzerName: STRUCTURE }), options.environment),
+    ),
   );
 }
 
@@ -154,6 +165,13 @@ export function byId<T extends { readonly id: string }>(items: readonly T[], id:
     throw new Error(`no fact with id ${id}`);
   }
   return found;
+}
+
+export function callsOf(
+  facts: ProjectFacts,
+  id: string,
+): { target: string; cleanup?: true }[] | undefined {
+  return byId(facts.callables, id).calls?.map((call) => withoutPlace(call));
 }
 
 export function idsOf(

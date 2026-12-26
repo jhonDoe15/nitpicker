@@ -1,17 +1,14 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { between, forward, splitTopLevel } from '../max-value-sums/source/source-file.mts';
+import { dottedStart } from './model/walk.mts';
+import { MODIFIERS, NOT_TYPES, methodsOf } from './model/methods.mts';
+import type { MethodInfo } from './model/methods.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
 export type Nullable = { readonly why: 'return' | 'local' | 'javadoc'; readonly line: number };
-
-export type MethodInfo = {
-  readonly name: string;
-  readonly arity: number;
-  readonly returnType: string;
-  readonly frame: Frame;
-  readonly annotations: readonly string[];
-  readonly varargs: boolean;
-};
 
 export type ClassInfo = {
   readonly name: string;
@@ -31,58 +28,32 @@ export type Declared = {
 };
 
 const TYPE_KEYWORDS = new Set(['class', 'interface', 'enum', 'record']);
-const MODIFIERS = new Set(
-  'public protected private static final abstract synchronized native default strictfp'.split(' '),
-);
-const QUALIFIED_STEP = -2;
-const NOT_TYPES = new Set(['return', 'else', 'new', 'throw', 'case', 'var', 'instanceof']);
 const AFTER_NAME = new Set(['=', ';', ':', ',', ')']);
 const BEFORE_DECLARATION = new Set([';', '{', '}', '(', 'final', ')']);
-const BOUNDARIES = new Set([';', '{', '}']);
-const STATEMENT_ENDS = new Set(['{', ';']);
 const BACKWARD_ANGLES: ReadonlyMap<string, number> = new Map(Object.entries({ '>': 1, '<': -1 }));
-const PAREN_DEPTHS: ReadonlyMap<string, number> = new Map(Object.entries({ '(': 1, ')': -1 }));
-
-export function walkWhile(start: number, step: number, going: (at: number) => boolean): number {
-  const steps = [start];
-  for (const at of steps) {
-    if (going(at)) {
-      steps.push(at + step);
-    }
-  }
-  return steps.at(-1) ?? start;
-}
 
 export function enclosingOpeners(opener: Int32Array, index: number): number[] {
-  const chain = [opener[index] ?? -1];
+  const chain = [openerAt({ opener }, index)];
   for (const open of chain) {
     if (open >= 0) {
-      chain.push(opener[open] ?? -1);
+      chain.push(openerAt({ opener }, open));
     }
   }
   return chain.filter((open) => open >= 0);
 }
 
-function qualifiedStart(tokens: readonly Token[], last: number): number {
-  return walkWhile(
-    last,
-    QUALIFIED_STEP,
-    (start) => tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier',
-  );
-}
-
 function genericOpen(tokens: readonly Token[], close: number): number {
   const steps = [{ at: close, depth: 0 }];
   for (const { at, depth } of steps) {
-    const text = tokens[at]?.text ?? '';
+    const text = textAt(tokens, at);
     if (at >= 0 && !(depth === 1 && text === '<')) {
       steps.push({ at: at - 1, depth: depth + (BACKWARD_ANGLES.get(text) ?? 0) });
     }
   }
-  return steps.at(-1)?.at ?? close;
+  return lastOf(steps, { at: close, depth: 0 }).at;
 }
 
-export function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | undefined {
+function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | undefined {
   const last = nameIndex - 1;
   const at = tokens[last]?.text === '>' ? genericOpen(tokens, last) - 1 : last;
   const type = tokens[at];
@@ -90,27 +61,29 @@ export function typeBefore(tokens: readonly Token[], nameIndex: number): Declare
   if (type?.kind !== 'identifier' || NOT_TYPES.has(type.text) || name === undefined) {
     return undefined;
   }
-  return { name: name.text, type: type.text, at: qualifiedStart(tokens, at), index: nameIndex };
+  return { name: name.text, type: type.text, at: dottedStart(tokens, at), index: nameIndex };
+}
+
+function followsBoundary(tokens: readonly Token[], at: number, member: boolean): boolean {
+  const before = textAt(tokens, at - 1);
+  const annotated = tokens[at - 1]?.kind === 'identifier' && textAt(tokens, at - 2) === '@';
+  return BEFORE_DECLARATION.has(before) || annotated || (member && MODIFIERS.has(before));
 }
 
 function declarationAt(source: SourceFile, index: number, member = false): Declared | undefined {
   const { tokens } = source;
-  const after = tokens[index + 1]?.text ?? '';
-  if (tokens[index]?.kind !== 'identifier' || !AFTER_NAME.has(after)) {
+  if (tokens[index]?.kind !== 'identifier' || !AFTER_NAME.has(textAt(tokens, index + 1))) {
     return undefined;
   }
   const declared = typeBefore(tokens, index);
-  const before = tokens[(declared?.at ?? 0) - 1];
-  const annotated = before?.kind === 'identifier' && tokens[(declared?.at ?? 0) - 2]?.text === '@';
-  const modifier = member && MODIFIERS.has(before?.text ?? '');
-  const typed =
-    before !== undefined && (BEFORE_DECLARATION.has(before.text) || annotated || modifier);
-  return typed ? declared : undefined;
+  return declared !== undefined && followsBoundary(tokens, declared.at, member)
+    ? declared
+    : undefined;
 }
 
 export function declaredIn(source: SourceFile, frame: Frame): Declared[] {
-  const { tokens, partner } = source;
-  const close = partner[frame.open] ?? frame.open;
+  const { tokens } = source;
+  const close = partnerAt(source, frame.open);
   const params = splitTopLevel(source, { from: frame.open + 1, to: close }).flatMap((span) => {
     const declared = typeBefore(tokens, span.to - 1);
     return declared === undefined ? [] : [{ ...declared, index: frame.open }];
@@ -127,118 +100,17 @@ function classBody(source: SourceFile, keyword: number): number {
     if (text === '{') {
       return index;
     }
-    if (text === ';' || text === undefined) {
+    if (text === ';') {
       return -1;
     }
   }
   return -1;
 }
 
-function methodHeader(tokens: readonly Token[], nameIndex: number): Token[] {
-  const from = walkWhile(
-    nameIndex,
-    -1,
-    (at) => at > 0 && !BOUNDARIES.has(tokens[at - 1]?.text ?? ';'),
-  );
-  return tokens.slice(from, nameIndex);
-}
-
-function annotationsOf(header: readonly Token[]): string[] {
-  return header.flatMap((token, index) =>
-    header[index - 1]?.text === '@' && token.kind === 'identifier' ? [token.text] : [],
-  );
-}
-
-function returnTypeOf(header: readonly Token[]): string {
-  const kept: string[] = [];
-  let depth = 0;
-  for (const [index, { text }] of header.entries()) {
-    const annotation = header[index - 1]?.text === '@' || text === '@';
-    const argument = depth > 0 || text === '(';
-    depth += PAREN_DEPTHS.get(text) ?? 0;
-    if (!annotation && !argument && !MODIFIERS.has(text) && text !== ')') {
-      kept.push(text);
-    }
-  }
-  const generic = kept[0] === '<' ? kept.indexOf('>') : -1;
-  return kept.slice(generic + 1).join('');
-}
-
-function methodOf(source: SourceFile, frame: Frame): MethodInfo | undefined {
-  const { tokens } = source;
-  const header = methodHeader(tokens, frame.open - 1);
-  const returnType = returnTypeOf(header);
-  if (returnType === '') {
-    return undefined;
-  }
-  const close = source.partner[frame.open] ?? frame.open;
-  return {
-    name: frame.name,
-    arity: frame.params.length,
-    returnType,
-    frame,
-    annotations: annotationsOf(header),
-    varargs: tokens.slice(frame.open, close).some(({ text }) => text === '...'),
-  };
-}
-
-function declaredWithoutBody(source: SourceFile, index: number): boolean {
-  const { tokens, partner } = source;
-  const close = partner[index + 1] ?? -1;
-  const previous = tokens[index - 1];
-  const header = methodHeader(tokens, index);
-  const typed = previous?.kind === 'identifier' || previous?.text === '>' || previous?.text === ']';
-  const end = walkWhile(
-    close + 1,
-    1,
-    (at) => at > 0 && at < tokens.length && !STATEMENT_ENDS.has(tokens[at]?.text ?? ';'),
-  );
-  return (
-    tokens[index]?.kind === 'identifier' &&
-    tokens[index + 1]?.text === '(' &&
-    close > 0 &&
-    typed &&
-    !NOT_TYPES.has(previous.text) &&
-    !header.some(({ text }) => text === '=' || text === 'new') &&
-    tokens[end]?.text === ';'
-  );
-}
-
-function bodilessMethod(source: SourceFile, index: number): MethodInfo {
-  const { tokens, partner } = source;
-  const close = partner[index + 1] ?? index;
-  const params = splitTopLevel(source, { from: index + 2, to: close }).map((span) => ({
-    name: tokens[span.to - 1]?.text ?? '',
-  }));
-  const frame = {
-    open: index + 1,
-    body: { from: close + 1, to: close + 1 },
-    name: tokens[index]?.text ?? '',
-    params,
-  };
-  const header = methodHeader(tokens, index);
-  return {
-    name: frame.name,
-    arity: params.length,
-    returnType: returnTypeOf(header),
-    frame,
-    annotations: annotationsOf(header),
-    varargs: tokens.slice(index + 1, close).some(({ text }) => text === '...'),
-  };
-}
-
-function bodilessMethods(source: SourceFile, open: number): MethodInfo[] {
-  const { partner, opener } = source;
-  return between(open + 1, partner[open] ?? 0)
-    .filter((index) => opener[index] === open && declaredWithoutBody(source, index))
-    .map((index) => bodilessMethod(source, index))
-    .filter((method) => method.returnType !== '');
-}
-
 function fieldsOf(source: SourceFile, open: number): Map<string, string> {
-  const { tokens, partner, opener } = source;
+  const { tokens, opener } = source;
   const fields = new Map<string, string>();
-  for (const index of between(open + 1, partner[open] ?? 0)) {
+  for (const index of between(open + 1, partnerAt(source, open))) {
     const declared = opener[index] === open ? declarationAt(source, index, true) : undefined;
     const after = tokens[index + 1]?.text;
     if (declared !== undefined && (after === '=' || after === ';')) {
@@ -256,36 +128,47 @@ function enclosingName(source: SourceFile, found: readonly ClassInfo[], open: nu
   return outer === undefined ? '' : `${outer.qualified}.`;
 }
 
-export function classesOf(source: SourceFile, pkg: string): ClassInfo[] {
+function bodyOpenAt(source: SourceFile, index: number): number {
   const { tokens } = source;
+  const declares =
+    TYPE_KEYWORDS.has(textAt(tokens, index)) &&
+    tokens[index + 1]?.kind === 'identifier' &&
+    textAt(tokens, index - 1) !== '.';
+  return declares ? classBody(source, index) : -1;
+}
+
+type ClassPlace = {
+  readonly index: number;
+  readonly open: number;
+  readonly outer: string;
+  readonly pkg: string;
+};
+
+function classAt(source: SourceFile, { index, open, outer, pkg }: ClassPlace): ClassInfo {
+  const { tokens } = source;
+  const name = textAt(tokens, index + 1);
+  const derived = tokens
+    .slice(index + 2, open)
+    .some(({ text }) => text === 'extends' || text === 'implements');
+  const prefix = outer === '' && pkg !== '' ? `${pkg}.` : outer;
+  return {
+    name,
+    qualified: `${prefix}${name}`,
+    nested: outer !== '',
+    open,
+    derived,
+    methods: methodsOf(source, open),
+    fields: fieldsOf(source, open),
+  };
+}
+
+export function classesOf(source: SourceFile, pkg: string): ClassInfo[] {
   const found: ClassInfo[] = [];
-  for (const [index, token] of tokens.entries()) {
-    const named = tokens[index + 1];
-    const open =
-      TYPE_KEYWORDS.has(token.text) &&
-      named?.kind === 'identifier' &&
-      tokens[index - 1]?.text !== '.'
-        ? classBody(source, index)
-        : -1;
-    if (open >= 0 && named !== undefined) {
+  for (const index of source.tokens.keys()) {
+    const open = bodyOpenAt(source, index);
+    if (open >= 0) {
       const outer = enclosingName(source, found, open);
-      const methods = source.frames
-        .filter((frame) => source.opener[frame.open - 1] === open)
-        .flatMap((frame) => methodOf(source, frame) ?? []);
-      const abstractMethods = bodilessMethods(source, open);
-      const derived = tokens
-        .slice(index + 2, open)
-        .some(({ text }) => text === 'extends' || text === 'implements');
-      const prefix = outer === '' && pkg !== '' ? `${pkg}.` : outer;
-      found.push({
-        name: named.text,
-        qualified: `${prefix}${named.text}`,
-        nested: outer !== '',
-        open,
-        derived,
-        methods: [...methods, ...abstractMethods],
-        fields: fieldsOf(source, open),
-      });
+      found.push(classAt(source, { index, open, outer, pkg }));
     }
   }
   return found;

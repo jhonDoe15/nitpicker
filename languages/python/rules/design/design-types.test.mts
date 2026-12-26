@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../metrics/python-helpers.mts';
+import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import { designFacts, factsById } from './test-support/design-harness.mts';
-import type { DesignEntry, DesignFacts } from './typed/design-fact-types.mts';
+import type { DesignEntry, DesignFacts } from './test-support/design-fact-types.mts';
 
 const MODELS = 'shop/models.py';
 

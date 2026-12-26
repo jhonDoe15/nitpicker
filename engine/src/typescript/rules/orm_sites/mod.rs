@@ -5,8 +5,9 @@ pub mod models;
 pub mod table_names;
 
 use crate::typescript::rules::secrets::nodes::unwrapped;
-use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum OrmKind {
@@ -34,7 +35,10 @@ pub struct CallChain<'s> {
 impl<'s> CallChain<'s> {
     /// `steps.at(offset)` for a negative offset.
     pub fn from_end(&self, back: usize) -> Option<&ChainStep<'s>> {
-        self.steps.len().checked_sub(back).and_then(|index| self.steps.get(index))
+        self.steps
+            .len()
+            .checked_sub(back)
+            .and_then(|index| self.steps.get(index))
     }
 }
 
@@ -45,12 +49,16 @@ pub struct FoundSite<'s> {
 
 fn member_name(member: Node) -> Option<String> {
     let property = member.node("property")?;
-    if member.flag("computed") { string_value(Some(property)) } else { property.name().map(|name| name.into_owned()) }
+    if member.flag("computed") {
+        string_value(Some(property))
+    } else {
+        property.name().map(Cow::into_owned)
+    }
 }
 
 fn root_name(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     node.is("ThisExpression").then(|| "this".to_string())
 }
@@ -65,17 +73,28 @@ pub fn call_chain(call: Node) -> CallChain {
         root = None;
         if node.is("CallExpression") {
             let args = Some(node.nodes("arguments"));
-            let Some(callee) = node.node("callee").map(unwrapped) else { break };
+            let Some(callee) = node.node("callee").map(unwrapped) else {
+                break;
+            };
             if callee.is("MemberExpression") {
-                steps.push(ChainStep { name: member_name(callee), args });
+                steps.push(ChainStep {
+                    name: member_name(callee),
+                    args,
+                });
                 current = callee.node("object").map(unwrapped);
             } else {
-                let name = callee.name().filter(|_| callee.is("Identifier")).map(|name| name.into_owned());
-                steps.push(ChainStep { name: name.clone(), args });
+                let name = callee.name().filter(|_| callee.is("Identifier")).map(Cow::into_owned);
+                steps.push(ChainStep {
+                    name: name.clone(),
+                    args,
+                });
                 root = name;
             }
         } else if node.is("MemberExpression") {
-            steps.push(ChainStep { name: member_name(node), args: None });
+            steps.push(ChainStep {
+                name: member_name(node),
+                args: None,
+            });
             current = node.node("object").map(unwrapped);
         } else {
             root = root_name(node);
@@ -87,7 +106,8 @@ pub fn call_chain(call: Node) -> CallChain {
 
 /// `firstString`.
 pub fn first_string(args: Option<&Vec<Node>>) -> Option<String> {
-    args.and_then(|args| args.first().copied()).and_then(|first| string_value(Some(first)))
+    args.and_then(|args| args.first().copied())
+        .and_then(|first| string_value(Some(first)))
 }
 
 /// `ormSite`.

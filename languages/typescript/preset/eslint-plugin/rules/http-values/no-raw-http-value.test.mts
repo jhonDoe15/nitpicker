@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases, type CaseError } from '../../test-support/typed-cases.mts';
-import { rule } from './no-raw-http-value.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/web/negotiate.ts';
@@ -13,7 +12,7 @@ function handSplit(header: string): CaseError {
   return { messageId: 'handSplit', data: { header } };
 }
 
-tester.run('no-raw-http-value', rule, {
+tester.run('no-raw-http-value', {
   valid: [
     "const type = request.headers.get('content-type')?.toLowerCase(); if (type === 'application/json') { run(); }",
     "if (headers.get('content-type')?.toLowerCase().startsWith('application/json')) { run(); }",
@@ -28,6 +27,8 @@ tester.run('no-raw-http-value', rule, {
     "const type = headers.get('content-type'); if (type === null) { run(); }",
     "const type = headers.get('content-type'); if (type === other) { run(); }",
     "const [first] = headers.get('x-forwarded-for').split(',');",
+    "const parts = headers.get('accept').split();",
+    "let type; type = headers.get('content-type'); if (type === 'application/json') { run(); }",
     "const contentType = headers.get('content-type'); const mediaType = contentType?.split(';')[0].trim().toLowerCase();",
     "const mediaType = req.headers['content-type'].split(';')[0].trim().toLowerCase();",
     "const mediaType = headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();",
@@ -40,6 +41,7 @@ tester.run('no-raw-http-value', rule, {
     'const ext = path.extname(file); const size = SIZES[ext];',
     'const mime = MIME_TYPES[name];',
     "if (name.toLowerCase().startsWith('__host-')) { run(); }",
+    "if (name.toUpperCase().toLowerCase().startsWith('__Host-')) { run(); }",
     "if (name.startsWith('session-')) { run(); }",
     'if (/^__host-/i.test(name)) { run(); }',
     "const own = { 'Content-Type': 'x' }; use(own['Content-Type']);",
@@ -48,6 +50,20 @@ tester.run('no-raw-http-value', rule, {
     "headers.set('Content-Type', 'text/plain');",
     "function f(value: string) { return value === 'application/json'; }",
     "const mode = headers.get(name); if (mode === 'Fast') { run(); }",
+    "class A { #has(value) {} f() { this.#has(headers.get('content-type')); } }",
+    "class A { #includes(value) {} f() { this.#includes('A'); } }",
+    "if (/^\\d+$/.test(headers.get('content-type'))) { run(); }",
+    "switch (headers.get('accept')) { case '*/*': run(); }",
+    "class A { #id; f() { return this.#id.get('content-type') === 'text/html'; } }",
+    "if (readType() === 'text/html') { run(); }",
+    "if (bag['get']('content-type') === 'text/html') { run(); }",
+    "if (factory()() === 'text/html') { run(); }",
+    "class A { #read() {} f() { return this.#read() === 'text/html'; } }",
+    "if ((headers.get('content-type') && other) === 'text/plain') { run(); }",
+    "if (getBag().get('content-type') === 'text/html') { run(); }",
+    "if (getRequest().header('accept') === 'text/html') { run(); }",
+    "if (getRequest().get('accept') === 'text/html') { run(); }",
+    "if (getTarget().protocol === 'HTTPS:') { run(); }",
   ].map((code) => ({ filename, code })),
   invalid: (
     [
@@ -90,6 +106,10 @@ tester.run('no-raw-http-value', rule, {
       ],
       [
         "const type = headers.get('content-type'); if (/json/.test(type)) { run(); }",
+        valueCase('content-type'),
+      ],
+      [
+        "const type = headers.get('content-type'); if (type.match(/json/)) { run(); }",
         valueCase('content-type'),
       ],
       [
@@ -138,6 +158,10 @@ tester.run('no-raw-http-value', rule, {
         "const headers = request.headers; if ('Accept' in headers) { run(); }",
         { messageId: 'nameCase' },
       ],
+      [
+        "if (new Headers(init).get('content-type') === 'text/html') { run(); }",
+        valueCase('content-type'),
+      ],
       ["if (name.startsWith('__Host-')) { run(); }", { messageId: 'cookiePrefix' }],
       ['if (/^__Secure-/.test(name)) { run(); }', { messageId: 'cookiePrefix' }],
       [
@@ -167,16 +191,24 @@ const {
 });
 afterAll(cleanup);
 
-typedTester.run('no-raw-http-value with types', rule, {
+typedTester.run('no-raw-http-value with types', {
   valid: [
     typed("export const f = (u: URL) => u.protocol === 'https:';"),
     typed("export const f = (h: Headers) => h.get('content-type')?.toLowerCase() === 'text/html';"),
     typed("export const f = (m: Map<string, string>) => m.get('content-type') === 'text/html';"),
+    typed(
+      "export const f = (h: Map<string, string> | string[]) => (h as never as string).get('content-type') === 'text/html';",
+    ),
+    typed("export const f = (x: string | Map<string, string>) => x.get('content-type') === 'a/b';"),
   ],
   invalid: [
     typed("export const f = (h: Headers) => h.get('content-type') === 'text/html';", [
       valueCase('content-type'),
     ]),
+    typed(
+      "export const f = (h: Headers | string) => (h as Headers | { get(n: string): string }).get('content-type') === 'text/html';",
+      [valueCase('content-type')],
+    ),
     typed("export const f = (x: Request) => x.headers.get('accept')?.startsWith('text/');", [
       valueCase('accept'),
     ]),
@@ -187,4 +219,14 @@ typedTester.run('no-raw-http-value with types', rule, {
       { messageId: 'urlCase', data: { part: 'hostname' } },
     ]),
   ],
+});
+
+tester.run('no-raw-http-value: a variable declared twice is not traced', {
+  valid: [
+    {
+      filename,
+      code: "export function f(req) { var host = req.headers.get('host'); var host; return host === 'Example.com'; }",
+    },
+  ],
+  invalid: [],
 });

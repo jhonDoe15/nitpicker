@@ -1,0 +1,117 @@
+import {
+  inModulePath,
+  isProjectRoot,
+  mavenReportProjects,
+  mergedRoots,
+  moduleReport,
+  prefixOf,
+} from '../../builds/java-modules.mts';
+import path from 'node:path';
+import { lazyStartupFacts, readJavaFindings } from '../reporting/java-reports.mts';
+import { withoutRefutedFormat } from '../reporting/skips/refuted-formatter.mts';
+import { readProjectDuplicateFindings } from '../kotlin/kotlin-duplicates.mts';
+import { retargetSentence } from '../../../../shared/messages/exception-sentence.mts';
+import { projectWideReport } from '../../builds/project-wide.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  textOf,
+  textsOf,
+  optionalText,
+} from '../../../../shared/values/readers.mts';
+import { joinedPart } from './after-build/joined-part.mts';
+import type { ReportPolicy } from '../reporting/typed/module-context.mts';
+import type { JavaFinding } from '../typed/java-values.mts';
+
+type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unknown };
+
+type ReportOptions = ReportPolicy & { readonly reportDirectory: string };
+
+export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFinding {
+  const findingPath = inModulePath(prefix, finding.path);
+  function retarget(text: string | undefined): string | undefined {
+    return text === undefined ? text : textOf(retargetSentence(text, finding.path, findingPath));
+  }
+  const { ratchet } = finding;
+  return {
+    ...finding,
+    path: findingPath,
+    message: retarget(finding.message),
+    ...(ratchet === undefined
+      ? {}
+      : {
+          ratchet: {
+            ...fieldsOf(ratchet),
+            heldMessage: retarget(optionalText(fieldOf(ratchet, 'heldMessage'))),
+            worseMessage: retarget(optionalText(fieldOf(ratchet, 'worseMessage'))),
+          },
+        }),
+  };
+}
+
+function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
+  return readJavaFindings(moduleDir, {
+    ...options,
+    requireKotlin: false,
+    ...moduleReport(moduleDir, options.reportDirectory),
+  });
+}
+
+function withReactorFormat(
+  findings: readonly JavaFinding[],
+  moduleDirs: readonly string[],
+  options: ReportOptions,
+): JavaFinding[] {
+  const modules = moduleDirs.map((dir) => ({
+    reportRoot: path.join(dir, options.reportDirectory),
+  }));
+  return withoutRefutedFormat([() => findings], { modules, options });
+}
+
+export function readModuleReport(
+  projectRoot: string,
+  moduleDirs: readonly string[],
+  options: ReportOptions,
+): ModuleFindings {
+  if (isProjectRoot(projectRoot, moduleDirs)) {
+    return readModule(projectRoot, { ...options, modulePath: '' });
+  }
+  const merged = mergedRoots(projectRoot, moduleDirs, options.reportDirectory);
+  const sourceRoots = [...textsOf(merged.sourceRoots), ...textsOf(merged.kotlinSourceRoots)];
+  const startupFacts =
+    options['completeBuild'] === true
+      ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
+      : undefined;
+  const moduleFindings = moduleDirs.flatMap((moduleDir) => {
+    const prefix = prefixOf(projectRoot, moduleDir);
+    return readModule(moduleDir, {
+      ...options,
+      projectWide: false,
+      reactorFormat: true,
+      modulePath: prefix,
+      reactorRoot: projectRoot,
+      startupFacts,
+    }).findings.map((finding) => prefixedFinding(finding, prefix));
+  });
+  const wide = projectWideReport(projectRoot, {
+    projects: mavenReportProjects(projectRoot, moduleDirs, options.reportDirectory),
+    mergedRoot: path.join(projectRoot, options.reportDirectory),
+    manifest: merged,
+    kotlin: options.preset === 'kotlin',
+    policy: options,
+    classUses: options.classUses,
+  });
+  joinedPart(options, 'awaitDuplicates');
+  const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
+    preset: options.preset ?? 'java',
+    projectRoot,
+  });
+  return {
+    findings: [
+      ...withReactorFormat(moduleFindings, moduleDirs, options),
+      ...duplicates,
+      ...wide.findings,
+    ],
+    imports: wide.imports,
+  };
+}

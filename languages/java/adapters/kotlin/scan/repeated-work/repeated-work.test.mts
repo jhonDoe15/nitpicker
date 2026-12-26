@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { foundRuleLines } from '../typed/scan-found.mts';
-import type { Check, Ruled } from '../typed/typed-scan.mts';
+import { foundRuleLines } from '../typed/test-support/scan-found.mts';
+import type { Check, Ruled } from '../typed/scan-shapes.mts';
 import { constantLookups } from './constant-lookups.mts';
 import { repeatedCalls } from './repeated-calls.mts';
 import { kotlinSourceRules } from './repeated-work.mts';

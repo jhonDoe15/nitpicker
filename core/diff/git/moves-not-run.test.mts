@@ -20,14 +20,14 @@ describe('a tool that produced no report on one side', () => {
     toolNotRun: true,
   })}\n`;
 
-  it('fails the run as a tool error when only the head lacks the report', () => {
+  it('fails the run as a tool error when only the head lacks the report', async () => {
     const root = createRepository({
       'src/a.mjs': `${filler('a')}${finding('a-site')}`,
     });
     write(root, { 'src/a.mjs': `${filler('a')}${notRun}` });
     commitHead(root);
 
-    const report = compare(root);
+    const report = await compare(root);
 
     expect(report.summary['overallStatus']).toBe('tool-error');
     expect(report.toolErrors).toEqual([
@@ -42,12 +42,12 @@ describe('a tool that produced no report on one side', () => {
     expect(report.newFindings).toEqual([]);
   });
 
-  it('reports the head findings without failing when only the base lacks the report', () => {
+  it('reports the head findings without failing when only the base lacks the report', async () => {
     const root = createRepository({ 'src/a.mjs': `${filler('a')}${notRun}` });
     write(root, { 'src/a.mjs': `${filler('a')}${finding('a-site')}` });
     commitHead(root);
 
-    const report = compare(root);
+    const report = await compare(root);
 
     expect(report.toolErrors).toEqual([]);
     expect(report.newFindings).toEqual([
@@ -78,7 +78,7 @@ describe('a tool that produced no report on one side', () => {
     );
   }
 
-  it('relaxes only the moved file when one file of a not-run folder moves into another', () => {
+  it('relaxes only the moved file when one file of a not-run folder moves into another', async () => {
     const root = createRepository({
       'src/legacy/a.mjs': filler('a'),
       'src/legacy/b.mjs': filler('b'),
@@ -92,13 +92,13 @@ describe('a tool that produced no report on one side', () => {
     });
     commitHead(root);
 
-    expect(classified(compare(root))).toEqual([
+    expect(classified(await compare(root))).toEqual([
       'moved-site descriptive',
       'kernel-site enforceable',
     ]);
   });
 
-  it('keeps an existing folder enforced when the whole not-run folder moves into it', () => {
+  it('keeps an existing folder enforced when the whole not-run folder moves into it', async () => {
     const root = createRepository({
       'src/legacy/a.mjs': filler('a'),
       'src/legacy/b.mjs': filler('b'),
@@ -114,13 +114,13 @@ describe('a tool that produced no report on one side', () => {
     });
     commitHead(root);
 
-    expect(classified(compare(root))).toEqual([
+    expect(classified(await compare(root))).toEqual([
       'moved-site descriptive',
       'kernel-site enforceable',
     ]);
   });
 
-  it('keeps the folder of a subproject whose files partly leave the project', () => {
+  it('keeps the folder of a subproject whose files partly leave the project', async () => {
     const root = createRepository({
       'proj/src/legacy/a.mjs': filler('a'),
       'proj/src/legacy/b.mjs': filler('b'),
@@ -137,7 +137,7 @@ describe('a tool that produced no report on one side', () => {
     });
     commitHead(root);
 
-    expect(classified(compare(root, { projectRelativePath: 'proj' }))).toEqual([
+    expect(classified(await compare(root, { projectRelativePath: 'proj' }))).toEqual([
       'moved-site descriptive',
       'keep-site descriptive',
     ]);

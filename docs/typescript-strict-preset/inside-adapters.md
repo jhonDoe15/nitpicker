@@ -9,26 +9,58 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   an array, as in `new AggregateError([error, closeError], message)`, or through a
   `const cause = error`), whether or not it mentions the caught value (`throw new AppError('range')` and
   `new AppError(String(error))` are both reported).
-- `nitpicker/no-silent-catch`: a `catch` must handle the failure, and logging it is not handling it.
-  A log call is `console.*` or `.trace|debug|info|warn|error|fatal|log(...)` on a receiver whose last
-  name contains `log` (`logger`, `this.logger`, `req.log`, `appLogger`); `subscriber.error(error)` and
-  `controller.error(error)` are not logs. It passes when its body (nested functions and classes aside)
-  throws; returns a non-empty object (`catch { return { kind: 'malformed-json' } }`), a `new` value
-  (`new Response('x', { status: 500 })`) or a call named `err`, `error`, `fail*`, `failure`, `left` or
-  `reject*` (`return err('bad')`); records the failure by assigning or updating a variable or member
-  declared outside the `catch` (`ok = false`, `failed++`, `process.exitCode = 1`); passes a
-  `new <Something>Error(...)` to a call that is not a log (`cb(new Error('x'))`); uses the caught value
-  somewhere other than a log call or a `void error` statement, such as returning it, storing it,
-  testing `error.code` or passing it to `next(error)`, or using its text where it is stored, pushed,
-  passed on, returned or sent (`String(error)`, a template literal, `error.message`; only a formatted
-  value that ends in a log call or is dropped is not a use); or answers with an error response
-  (`.status(`, `.sendStatus(`, `.setFailed(`, `.setStatus(`, `.setStatusCode(`, `.serverError(`,
-  `ctx.throw(`, `reply.code(<number>)`, `process.exit(`, `reject(`). A `catch` that is empty, only
-  logs, only voids or formats the value for a log, or falls through or returns `undefined`, `[]` or
-  `{}` is reported. Carry the caught value only where something reads it; a field added just so the
-  binding is read is slop. A deliberately dropped error needs an exception in the config file.
+- `nitpicker/no-silent-catch`: a `catch` must handle the failure. The caught value is swallowed when
+  everything it flows into ends in a log:
+  - through locals (a cast, a destructuring, `.message`, `String(...)`, a template, a converter such as
+    `toError`, a local array or string that is only logged). A list or map the catch did not make itself (one fetched
+    from a field or another call) keeps the failure;
+  - through a check of its shape (`instanceof Error`, `typeof`, `'message' in error`) whose branches
+    only log. A check of any other member (`error.code`, `error.isOperational`) or of its class
+    (`instanceof RangeError`) tells failures apart and passes;
+  - into a helper that only logs. A helper of the same file or class is judged by its body, one out of
+    sight by its name (`log`, `logError`; not `logout` or `logAndExit`). A helper that counts in a
+    field, calls a function it was given or is an empty method a subclass may override is not a log.
+    A function inside a log call (`console.error(red(String(error)))`) is part of the log, unless its
+    name says it sends or records the failure (`captureException`);
+  - into any form of a logger: `console`, a receiver with `log` as a word (`this.#logger`, `appLogger`,
+    not `dialog`), `logger[level]?.()`, `debug.warn`, a function made by the `debug` package or
+    `process.stderr.write`.
+
+  A `catch` that is empty, or only logs, also passes when the statement right after the `try` in the same
+  block is a failure answer: a `throw`, `Promise.reject(...)` or `reject(...)`, `process.exit` with a code
+  other than 0, a status of 400 or more, or a returned failure call, constant, `...Error` or
+  `{ ok: false }`. A default, `null`, a success, or a failure that comes later or under an `if` does not count.
+
+  A `catch` passes when the value is returned, stored or sent on, or when its body (nested functions and
+  classes aside) does one of these:
+  - throws, or returns a failure result: an object with a value or `ok: false`, a `new` value other than
+    an empty collection, a constant, enum member or text that says failure (`EXIT_FAILURE`, `ExitCode.Failure`, `'failed'`; not a name with `default`, `fallback`, `max`, `limit` or `ignore`), or a call named `err`, `error`, `fail*`, `failure`, `left` or `reject*`;
+  - records the failure by assigning or updating a variable or member declared outside the `catch`,
+    passes a `new <Something>Error(...)` on, or answers with an error response (`.status(`,
+    `.sendStatus(`, `process.exit(`, `reject(` and the like) or with UI failure state;
+  - recovers with another call: a returned call (`return fromCache(id)`), a call awaited into a local
+    that is then returned, or a statement call with no receiver or on `this` (`restart()`). A `get...`
+    call counts when it is awaited or returned, unless it only reads a field or a constant (a helper
+    of the same file that does, or a plain `config.getFallback()`). Default factories (`defaultText()`, `emptyPage()`,
+    `Promise.resolve(null)`), formatters, setters and helpers that only log or count don't count;
+  - ends another object's connection or request (`abort`, `destroy`, `terminate`, `close` with
+    arguments, but not on `fs` or a type such as `IO`, which close their argument), or calls what always
+    throws (`assertNever(...)`; not `signal.throwIfAborted()`, which may do nothing);
+  - sits in a retry loop: the last statement of the `try` flips the flag the loop waits for, and the
+    catch neither breaks nor returns, and the
+    flag is the whole loop condition or is read after the loop, so giving up shows;
+  - keeps the failure: `push`, `add` or `set` on a collection named for failures (`failed`, `rejected`,
+    `errors`, `invalid`, `skipped`) or of an object that says so (`{ id, ok: false }`);
+  - tells a listener: a call named `on...Error`, `on...Failure`, `handle...Error` or the like.
+
+  It also passes when its `try` only parses text the code already holds (`JSON.parse`, `new URL`,
+  `new RegExp`, `decodeURIComponent`, `BigInt`, `atob`, `parse...`), perhaps followed by a check or a
+  return. Returning `undefined`, `[]`, `{}`, `new Map()` or an object of empty values is a default, not
+  handling. Carry the caught value only where something reads it; a field added just so the binding is
+  read is slop. A deliberately dropped error needs an exception in the config file.
+
 - `nitpicker/no-log-and-rethrow`: a `catch` must not log the failure at `warn`, `error` or `fatal` level
-  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name contains `log`, awaited or not) and then throw it in a later
+  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name is `debug` or has `log` as a word (not `dialog` or `catalog`), awaited or not) and then throw it in a later
   statement of the same block. The log must mention the caught value (the value, a member of it, a template
   or an object property holding it), and the throw must be the value itself or a call or `new` that takes it
   as an argument or as `{ cause: error }`. A throw under an `if`, a loop or a nested function is not matched,
@@ -40,7 +72,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `devDependencies` is reported. Move the package to `dependencies` (zod included). Type-only imports
   are not reported. An app a bundler builds (a bundler config or `build` script, and no `main`,
   `module`, `exports` or `bin` in package.json) and test support files (`setupTests.*`,
-  `test-utils`, `testing/`, `test-support/`, `__mocks__/`, stories) are skipped. The nearest package.json that lists
+  `test-utils`, `testing/`, `test-support/`, `__mocks__/`, stories) are skipped. So is a file under `scripts/` when the package's `files` list leaves
+  that folder out and no `main`, `module`, `exports` or `bin` points into it. A private package, or one whose `start` or install script runs
+  from `scripts/`, is not skipped. Imports of a script from shipped code are not traced. The nearest package.json that lists
   dependencies is used; one that is not a JSON object is reported. Unlisted packages and unused dependencies are reported by the
   `dead-code` analyzer, see [Dependency and repository checks](../usage.md#dependency-and-repository-checks).
 - `nitpicker/no-unvalidated-schema-field` (all production code): a schema field that accepts any
@@ -118,7 +152,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `[Cascade.PERSIST]` (MikroORM); the join rows already go with the owner. Sequelize is not
   checked: `onDelete: 'CASCADE'` on a `belongsToMany` only removes rows of the through table, which
   is the allowed form. Port of `JpaManyToManyCascade`.
-- `nitpicker/no-unordered-query` (all production code): a page of rows, or a nested list, whose
+- `nitpicker/no-unordered-query` (all production code; report-only: its findings print as design notes and
+  never fail the change, because about one in six is still wrong on public applications): a page of rows, or a nested list, whose
   order the database picks. A query-builder chain (Kysely `selectFrom`, Knex, TypeORM and MikroORM
   `createQueryBuilder`, Drizzle `select().from()`) with `limit`, `offset`, `take` or `skip` and no
   `orderBy`, `addOrderBy` or `orderByRaw` (also when a local builder variable gets the order in
@@ -129,22 +164,64 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `OFFSET` or `FETCH` and no `ORDER BY` at the same level. The second form is a list built by
   `array_agg`, `json_agg` or `jsonb_agg` without `ORDER BY` inside, Kysely `fn.jsonAgg` or
   `fn.agg('array_agg', ...)` without `.orderBy(...)`, and `jsonArrayFrom` over a subquery with
-  no `orderBy`. `limit(1)` (or `LIMIT 1`) is allowed when the query selects only a constant or a
-  count; a chain that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to
-  another function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
+  no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
+  `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
+  not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
+  only a constant, or only an aggregate such as `count()` or `MAX(...)`, without a `groupBy` or `union`; a query that asks for one row by its `id` or by a unique key of a
+  Drizzle table, with any limit and no offset; rows that are only counted or
+  tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
+  page); rows that are used only after a check that fewer came back than the limit asks for, so
+  that they are all there are (`limit(2)` and `rows.length === 1 ? rows[0] : null`, or `limit(MAX + 1)`
+  and `if (rows.length > MAX) throw ...`;
+  not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
+  uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
+  the filter of the query reads. Rows are followed through `await`, `yield*`, `Promise.all`, `Promise.allSettled` and `Effect.all`, a
+  callback that a call runs as its first argument and gives on (`retry(() => query)`,
+  `Effect.tryPromise(...)`, but not `map` and the like, a call that gets a second function, or a
+  callback that reads page by page with `gt(table.id, after)` or `offset(from)`), and `.pipe(...)` with steps such as
+  `Effect.mapError` or `Effect.map`. A single row (`limit(1)`) counts as such a batch only inside a
+  `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
+  unique keys are read from the table declaration, in the same file or behind an import:
+  `.primaryKey()` and `.unique()` on a column, and `primaryKey(...)`, `unique()` and `uniqueIndex()`
+  over several. The filter has to compare every column of one key with a value. An index with
+  `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
+  `inArray` with constants, or the same as SQL text), or when it rules out what the index leaves out
+  (`ne`, `notInArray`, `<>`, `not in`), and each joined table has to give one row too. `isNull` fixes a column only for a key with
+  `nullsNotDistinct()`. A table can be read from an object that lists tables (`schema.users`). A filter that a
+  function builds is read when returning it is all the function does; it can be in another file, and
+  what the call passes to it counts as if it was written there. A value that a function builds is read
+  in the same way. A method is not followed.
+  When the filter has a condition (`a ? b : c`, `a && b`), each way it can go has to give one row.
+  Rows grouped by columns that the filter fixes are one row too.
+  `id` counts as a key unless the declaration states another primary key.
+  In Prisma, a list of a relation
+  with `take: 1` has one row when its `where` and the parent row fix a unique key; the keys come from
+  the schema in a folder above the file. The unique columns of a TypeORM entity are not read. A chain
+  that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
+  function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin
   `UnorderedQuery` and Python `unordered-query`.
 - `nitpicker/no-unbounded-query-array` (all production code): a runtime array expanded into one
   bound parameter per element: Kysely and Knex `where(column, 'in' | 'not in', array)` (also the
   expression builder `eb(column, 'in', array)`), Knex `whereIn`/`whereNotIn`, TypeORM `In(array)`
   and `whereInIds`, Drizzle `inArray`/`notInArray`, and multi-row inserts (Kysely and Drizzle
-  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). An empty array is a syntax
+  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). It also reads placeholders built by
+  hand (`` `in (${ids.map(() => '?').join(',')})` ``, also `$1`, `$2`) and TypeORM's
+  `where('u.id IN (:...ids)', { ids })`. An empty array is a syntax
   error or a thrown error, and PostgreSQL rejects more than 65,535 parameters in one statement.
   Allowed: the enclosing function reads the array's `length` (or the length of the array it was
-  mapped or filtered from), the array is a chunk (`for (const part of chunk(ids, 1000))`, a
-  callback of a helper whose name says chunk, batch or partition, or a method decorated with one),
-  a literal or fixed-size window (`ids.slice(0, 100)`), a subquery, and one array parameter
-  (`` sql`id = any(${ids}::uuid[])` ``). Inserts are reported only when the value is known to be
+  mapped, filtered or copied from), the array is a chunk (`for (const part of chunk(ids, 1000))`,
+  also when a variable holds the chunks, a callback of a helper whose name says chunk, batch or
+  partition, a method decorated with one, or the keys of a `DataLoader` with a `maxBatchSize`),
+  a literal, a choice between literals, an imported constant (`ROLES`) or a fixed-size window
+  (`ids.slice(0, 100)`), a list whose elements are an enum or a union of literals, a list from a
+  query of the same function with a `limit` or `take` (also the rows of `findAndCount`), a value
+  parsed by a zod schema of the same file whose array has `.max(...)` or `.length(...)`, the parameter
+  of a function that is not exported and only gets chunks from its callers in the file, a subquery, and one array parameter
+  (`` sql`id = any(${ids}::uuid[])` ``). A list put together from parts (`[id, ...ids]`,
+  `flag ? ids : []`, or one that grows by `push`, `unshift`, `splice` or a set's `add`) is allowed
+  only when every part is, and a list that grows in a loop only when it is a `for...of` loop or a `for`
+  loop that counts to a number or a constant (`step < 10`). Inserts are reported only when the value is known to be
   an array (its type, an array annotation, or a `map`/`filter` result). Same rule as Java and
   Kotlin `UnboundedQueryArray` and Python `unbounded-query-array`.
 - Untrusted input is parsed once, at the boundary, with a schema library (zod by default). Hand-written

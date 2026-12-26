@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding, functions_of, own_nodes
+from nodes.values import is_none
 from waits.pending import is_owned
 
 RULE = "timeout-abandons-operation"
@@ -20,10 +21,6 @@ def imported_name(node, context):
     if not isinstance(root, ast.Name) or root.id not in {**names, **modules}:
         return None
     return dotted_name(node, context.aliases)
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def keyword_name(node):

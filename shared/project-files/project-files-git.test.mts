@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { neutralGit } from './git-command.mts';
-import { ignoredFolders, listFolder } from './repository-listing.mts';
+import { ignoredFolders, listFolders } from './repository-listing.mts';
 import { projectFilePaths } from './project-files.mts';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
 import {
@@ -250,6 +250,15 @@ describe('neutralGit', () => {
   });
 });
 
+describe('the ignored folders inside some folders', () => {
+  it('names the ignored folder around them, where Git ends with an internal error', () => {
+    const root = gitProject({ '.gitignore': 'a/\nd/e/\n', 'a/b/one.ts': '', 'd/e/two.ts': '' });
+
+    expect(ignoredFolders(root, ['a/b'])).toEqual(['a']);
+    expect(ignoredFolders(root, ['d'])).toEqual(['d/e']);
+  });
+});
+
 describe('the listing of a repository in an unusual state', () => {
   it('lists a file with unresolved merge stages once', () => {
     const root = gitProject({ 'f.txt': 'base\n' });
@@ -260,8 +269,17 @@ describe('the listing of a repository in an unusual state', () => {
     expect(projectFilePaths(root)).toEqual(['f.txt']);
   });
 
+  it('lists several folders at once, and only them', () => {
+    const root = gitProject({ 'a/one.txt': '', 'b/two.txt': '', 'c/three.txt': '' });
+
+    expect(listFolders(root, ['a', 'b'])?.map(({ file }) => file)).toEqual([
+      'a/one.txt',
+      'b/two.txt',
+    ]);
+  });
+
   it('lists nothing of a folder outside a repository', () => {
-    expect(listFolder(outsideGit({ 'a/b.txt': '' }), 'a')).toBeUndefined();
+    expect(listFolders(outsideGit({ 'a/b.txt': '' }), ['a'])).toBeUndefined();
   });
 
   it('lists no ignored folders outside a repository', () => {

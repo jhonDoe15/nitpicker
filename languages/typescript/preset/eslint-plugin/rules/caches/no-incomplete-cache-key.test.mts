@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-incomplete-cache-key.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/cache.ts';
@@ -8,7 +7,7 @@ const IMPORT = "import { useQuery } from '@tanstack/react-query';\n";
 const queryKey = (names: string) => ({ messageId: 'queryKey' as const, data: { names } });
 const cacheKey = (names: string) => ({ messageId: 'cacheKey' as const, data: { names } });
 
-tester.run('no-incomplete-cache-key queries', rule, {
+tester.run('no-incomplete-cache-key queries', {
   valid: [
     'function C({ slug }) { return useQuery({ queryKey: ["a", slug], queryFn: () => load(slug) }); }',
     'function C() { const { env } = useEnv(); return useQuery({ queryKey: ["a", env?._id], queryFn: () => load(env?._id) }); }',
@@ -53,7 +52,7 @@ tester.run('no-incomplete-cache-key queries', rule, {
   })),
 });
 
-tester.run('no-incomplete-cache-key without a query library', rule, {
+tester.run('no-incomplete-cache-key without a query library', {
   valid: [
     {
       filename,
@@ -66,7 +65,7 @@ tester.run('no-incomplete-cache-key without a query library', rule, {
 const MEMO = (body: string, params = 'base, variant, table') =>
   `const cache = new Map();\nfunction build(${params}) {\n${body}\n}`;
 
-tester.run('no-incomplete-cache-key memo caches', rule, {
+tester.run('no-incomplete-cache-key memo caches', {
   valid: [
     MEMO(
       `const key = \`\${base}:\${variant}:\${table}\`; let m = cache.get(key); if (!m) { m = merge(base, variant, table); cache.set(key, m); } return m;`,
@@ -158,4 +157,36 @@ tester.run('no-incomplete-cache-key memo caches', rule, {
       names: '`variant`',
     },
   ].map(({ code, names }) => ({ filename, code, errors: [cacheKey(names)] })),
+});
+
+const memoised = (value: string, params = 'base, table') =>
+  MEMO(
+    `const key = \`\${base}\`; const hit = cache.get(key); if (hit) return hit; const m = ${value}; cache.set(key, m); return m;`,
+    params,
+  );
+
+const query = (body: string, queryFn: string, extra = '') =>
+  `${IMPORT}function C({ id }) { ${body} return useQuery({ ${extra}queryKey: ["a"], queryFn: () => ${queryFn} }); }`;
+
+tester.run('no-incomplete-cache-key shapes', {
+  valid: [
+    memoised('merge(base, this.logger.tag(table))'),
+    memoised('merge(base, app.log.tag(table))'),
+    `function build(base, table) { const key = \`\${base}\`; const hit = getStore().get(key); if (hit) return hit; const m = merge(base, table); getStore().set(key, m); return m; }`,
+    query('', 'load(id)', '...shared, '),
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    ...[
+      'merge(base, wrap(table))',
+      'merge(base, app.format.tag(table))',
+      'merge(base, getLogger().tag(table))',
+    ].map((value) => ({ filename, code: memoised(value), errors: [cacheKey('`table`')] })),
+    ...[
+      { code: query('', 'load(id)', '[option]: 1, '), names: '`id`' },
+      { code: query('let page;', 'load(page)'), names: '`page`' },
+      { code: query('const size = props.size;', 'load(size)'), names: '`size`' },
+      { code: query('const total = api.useTotal();', 'load(total)'), names: '`total`' },
+      { code: query('', 'load()[0 + 1](id)'), names: '`id`' },
+    ].map(({ code, names }) => ({ filename, code, errors: [queryKey(names)] })),
+  ],
 });

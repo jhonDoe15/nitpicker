@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/reuse/reusable-object-per-call.mts';
 
 const NF = 'const NUMBER_FORMAT = new Intl.NumberFormat("en-US");';
 
@@ -23,9 +22,12 @@ function declines(code: string, sourceType: 'module' | 'script' = 'module') {
   };
 }
 
-typescriptRuleTester().run('reusable-object-per-call hoist', rule, {
+typescriptRuleTester().run('reusable-object-per-call hoist', {
   valid: [],
   invalid: [
+    declines(
+      '@Injectable() export class Prices { show(v: number) { return new Intl.NumberFormat("en-US").format(v); } }',
+    ),
     hoists(
       'export function money(v: number) { return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v); }',
       'NUMBER_FORMAT',
@@ -175,6 +177,15 @@ typescriptRuleTester().run('reusable-object-per-call hoist', rule, {
     ),
     declines(
       'export function show(v: number) { return new Intl.NumberFormat("en-US", /* style */ {}).format(v); }',
+    ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("en-US", { useGrouping: "bogus" }).format(v); }',
+    ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("en-US", { useGrouping: 2 }).format(v); }',
+    ),
+    declines(
+      'export function show(v: number) { return new Intl.NumberFormat("\u017fe").format(v); }',
     ),
     declines('export function show() { return String(new Intl.NumberFormat("en-US")); }'),
     declines(

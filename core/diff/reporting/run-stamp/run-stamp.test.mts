@@ -32,6 +32,18 @@ describe('workingTreeDigest', () => {
     expect(workingTreeDigest(root, path.join(root, OUTPUT))).toBe(before);
   });
 
+  it('leaves out only the output folder when its name is a Git pattern', () => {
+    const root = createGitRepository({ 'out[1]/a.ts': 'a\n', out1: 'a\n' }).root;
+    const digest = () => workingTreeDigest(root, 'out[1]');
+    const before = digest();
+    writeFiles(root, { 'out[1]/a.ts': 'b\n' });
+    const written = digest();
+    writeFiles(root, { out1: 'b\n' });
+
+    expect(written).toBe(before);
+    expect(digest()).not.toBe(before);
+  });
+
   it.each([
     ['an edited tracked file', { 'src/a.ts': 'export const a = 2;\n' }],
     ['a new untracked file', { 'src/b.ts': 'export const b = 1;\n' }],
@@ -54,6 +66,26 @@ describe('workingTreeDigest', () => {
 
     expect(edited).not.toBe(untracked);
     expect(workingTreeDigest(root, OUTPUT)).not.toBe(edited);
+  });
+
+  it('changes when an untracked file whose name starts with two dots is edited', () => {
+    const root = repository();
+    writeFiles(root, { '..draft': 'one\n' });
+    const before = workingTreeDigest(root, OUTPUT);
+
+    writeFiles(root, { '..draft': 'two\n' });
+
+    expect(workingTreeDigest(root, OUTPUT)).not.toBe(before);
+  });
+
+  it.runIf(process.platform === 'linux')('covers a file whose name is no UTF-8', () => {
+    const root = repository();
+    const before = workingTreeDigest(root, OUTPUT);
+
+    writeFileSync(Buffer.concat([Buffer.from(`${root}/`), Buffer.from([0xff])]), 'one\n');
+
+    expect(workingTreeDigest(root, OUTPUT)).toMatch(/^[0-9a-f]{64}$/u);
+    expect(workingTreeDigest(root, OUTPUT)).not.toBe(before);
   });
 
   it('ignores the output folders of both kinds of run, and a custom output folder', () => {

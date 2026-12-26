@@ -1,3 +1,4 @@
+import type { JavaSpawn } from '../../typed/java-values.mts';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
@@ -73,9 +74,10 @@ function environmentFor(userHome: string): Record<string, string> {
 
 function realInvocations(projectRoot: string, environment: Record<string, string>): unknown[] {
   const calls: unknown[] = [];
-  const fakeSpawn = (_node: string, _args: string[], options: { readonly input: string }) => {
-    calls.push(JSON.parse(options.input));
-    return { status: 0, stdout: JSON.stringify({ status: 0, stdout: '', stderr: '' }) };
+  const fakeSpawn: JavaSpawn = (_node, _args, options) => {
+    calls.push(JSON.parse(String(options.input)));
+    const stdout = JSON.stringify({ status: 0, stdout: '', stderr: '' });
+    return { pid: 0, output: [], signal: null, status: 0, stdout, stderr: '' };
   };
   runGradleStage({
     args: ['--console=plain', '--quiet', '-I', 'nitpicker.init.gradle', 'nitpickerJava'],

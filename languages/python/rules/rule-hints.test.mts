@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { ruffSelect } from '../ruff/typed/ruff-select.mts';
+import { ruffSelect } from '../ruff/test-support/ruff-select.mts';
 import { route, sample } from './test-support/hint-samples.mts';
 import { ruleCases } from './test-support/python-rule-cases.mts';
 import {
@@ -12,7 +12,7 @@ import {
   hintFor,
   RULE_HINTS,
   withHint,
-} from './typed/rule-hint-views.mts';
+} from './rule-hints.mts';
 
 const RULE_CASES = ruleCases();
 
@@ -24,8 +24,11 @@ describe('every banned form has a banned and an allowed fixture', () => {
     }).filter((file) => file.endsWith('.py'));
 
   it.each(RULE_CASES.map((testCase) => [testCase.name, testCase]))('%s', (_name, testCase) => {
-    expect(pythonFiles(testCase.fixture, 'banned').length).toBeGreaterThan(0);
-    expect(pythonFiles(testCase.fixture, 'allowed').length).toBeGreaterThan(0);
+    const empty = ['banned', 'allowed'].filter(
+      (side) => pythonFiles(testCase.fixture, side).length === 0,
+    );
+
+    expect(empty).toEqual([]);
   });
 
   it('covers every rule that has a hint', () => {
@@ -125,23 +128,23 @@ describe('hints', () => {
   });
 
   it('do not double a final period', () => {
-    expect(
-      withHint({ ...sample({ tool: 'ruff', rule: 'T201' }), message: 'Found' }).message,
-    ).toMatch(/^Found\. Use/);
+    expect(withHint({ ...sample({ tool: 'ruff', rule: 'T201' }), message: 'Found' }).message).toBe(
+      'Found. Use `logging`: `logger = logging.getLogger(__name__)`, then `logger.info(...)`. For program output, take a `TextIO` parameter and write with `out.write(...)` or `print(..., file=out)`; the entry point passes `sys.stdout`. If this is intended, add {"rule":"T201","paths":["src/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('match a rule family by its prefix, and nothing else', () => {
     expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))).toBe(
       hintFor(sample({ tool: 'ruff', rule: 'PTH118' })),
     );
-    expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'ruff', rule: 'PTH123' }))?.tool).toBe('ruff');
     expect(hintFor(sample({ tool: 'ruff', rule: 'PT009' }))).toBeUndefined();
     expect(hintFor(sample({ tool: 'ruff', rule: 'F401' }))).toBeUndefined();
   });
 
   it('match a rule by its whole id', () => {
     expect(hintFor(sample({ tool: 'ruff', rule: 'T2' }))).toBeUndefined();
-    expect(hintFor(sample({ tool: 'ruff', rule: 'T203' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'ruff', rule: 'T203' }))?.tool).toBe('ruff');
   });
 
   it('are per tool: a rule id of another tool is not matched', () => {
@@ -150,9 +153,9 @@ describe('hints', () => {
   });
 
   it('cover every rule of the type checkers', () => {
-    expect(hintFor(sample({ tool: 'mypy', rule: 'anything' }))).toBeDefined();
-    expect(hintFor(sample({ tool: 'pyright', rule: 'reportAnything' }))).toBeDefined();
-    expect(hintFor(sample({ tool: 'basedpyright', rule: 'reportAny' }))).toBeDefined();
+    expect(hintFor(sample({ tool: 'mypy', rule: 'anything' }))?.tool).toBe('mypy');
+    expect(hintFor(sample({ tool: 'pyright', rule: 'reportAnything' }))?.tool).toBe('pyright');
+    expect(hintFor(sample({ tool: 'basedpyright', rule: 'reportAny' }))?.tool).toBe('basedpyright');
   });
 
   it('leave findings of other tools and descriptive findings untouched', () => {

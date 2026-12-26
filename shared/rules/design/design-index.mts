@@ -1,4 +1,5 @@
-import { roleLookup } from '../facts/reuse-modules.mts';
+import { addToGroup } from '../../lists/lists.mts';
+import { roleLookup } from '../facts/graph/reuse-modules.mts';
 import type { Facts } from '../facts/typed/fact-types.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import type { DesignCallable, DesignIndex, DesignType } from './typed/design-types.mts';
@@ -27,7 +28,7 @@ function membersByOwner(callables: readonly DesignCallable[]): Map<string, Desig
   const members = new Map<string, DesignCallable[]>();
   for (const callable of callables) {
     if (callable.owner !== undefined) {
-      members.set(callable.owner, [...(members.get(callable.owner) ?? []), callable]);
+      addToGroup(members, callable.owner, callable);
     }
   }
   return members;

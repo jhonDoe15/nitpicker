@@ -1,5 +1,5 @@
 import { isLoggerName } from '../../../../../source/loggers.mts';
-import { annotationIn, typeName } from '../spring-names.mts';
+import { annotationIn, resolvesAmong } from '../spring-names.mts';
 import { entriesOf } from '../spring-scopes.mts';
 import { EXCEPTION_HANDLER, PERSISTENCE_EXCEPTIONS } from '../spring-types.mts';
 import type { ExceptionUse, FunctionFact, Reported, SpringView } from '../typed/spring-shapes.mts';
@@ -25,17 +25,19 @@ const CAUSES = new Set<string | undefined>(['cause', 'rootCause', 'mostSpecificC
 const FORMATTERS = new Set<string | undefined>(['valueOf', 'toString', 'format', 'formatted']);
 const RECEIVER_ROOT = /^[\w$]+/u;
 
-function generic(view: SpringView, type: string | undefined): boolean {
-  return view
-    .resolve(typeName(type))
-    .some((name) => GENERIC.has(name) || LIBRARY.some((pattern) => pattern.test(name)));
-}
-
 function logged(use: ExceptionUse): boolean {
   return use.calls.some(({ receiver }) => {
     const root = RECEIVER_ROOT.exec(receiver ?? '')?.[0];
     return root !== undefined && isLoggerName(root);
   });
+}
+
+function rendered({ context, argumentOf }: ExceptionUse): boolean {
+  return (
+    context === 'template' ||
+    context === 'concat' ||
+    (context === 'argument' && FORMATTERS.has(argumentOf))
+  );
 }
 
 function leakForm(use: ExceptionUse, isGeneric: boolean): boolean {
@@ -49,12 +51,7 @@ function leakForm(use: ExceptionUse, isGeneric: boolean): boolean {
   if (TEXT.has(first) || (CAUSES.has(first) && TEXT.has(second))) {
     return true;
   }
-  return (
-    use.path.length === 0 &&
-    (use.context === 'template' ||
-      use.context === 'concat' ||
-      (use.context === 'argument' && FORMATTERS.has(use.argumentOf)))
-  );
+  return use.path.length === 0 && rendered(use);
 }
 
 function localUses(uses: ExceptionUse[], local: string): ExceptionUse[] {
@@ -63,7 +60,10 @@ function localUses(uses: ExceptionUse[], local: string): ExceptionUse[] {
 
 function handlerLeaks(view: SpringView, fn: FunctionFact, uses: ExceptionUse[]): Reported[] {
   const types = new Map(
-    fn.parameters.map(({ name, type }): [string, boolean] => [name, generic(view, type)]),
+    fn.parameters.map(({ name, type }): [string, boolean] => [
+      name,
+      resolvesAmong(view.resolve, type, { names: GENERIC, patterns: LIBRARY }),
+    ]),
   );
   return uses
     .filter((use) => use.parameter && leakForm(use, types.get(use.name) === true) && !logged(use))

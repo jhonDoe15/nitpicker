@@ -7,6 +7,7 @@ import {
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { Declaration, Relation, RelationOf, Steps } from '../fetch-types.mts';
 import { fieldRelation } from '../fetch-paths.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 const CLASS = /\bclass\s+([\w$]+)/gu;
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
@@ -25,7 +26,7 @@ const MAX_SUPERCLASSES = 4;
 function depthsOf(text: string, step: Steps): Int32Array {
   const depths = new Int32Array(text.length + 1);
   for (const [index, character] of text.split('').entries()) {
-    depths[index + 1] = (depths[index] ?? 0) + (step[character] ?? 0);
+    depths[index + 1] = Number(depths[index]) + (step[character] ?? 0);
   }
   return depths;
 }
@@ -46,7 +47,7 @@ function headerOf(text: string, from: number): { header: string; open: number } 
   let depth = 0;
   let header = '';
   for (const [offset, character] of Array.from(text.slice(from)).entries()) {
-    if (depth === 0 && (character === '{' || character === ';')) {
+    if (depth === 0 && '{;'.includes(character)) {
       return { header, open: character === '{' ? from + offset : -1 };
     }
     depth += ANGLES[character] ?? 0;
@@ -55,7 +56,7 @@ function headerOf(text: string, from: number): { header: string; open: number } 
   return { header, open: -1 };
 }
 
-function declarationsIn(file: string): Declaration[] {
+export function declarationsIn(file: string): Declaration[] {
   const raw = readFileSync(file, 'utf8');
   const text = blankLiterals(raw);
   const depths = depthsOf(text, STEP);
@@ -68,7 +69,7 @@ function declarationsIn(file: string): Declaration[] {
     const annotations = raw.slice(lastBoundary(text, parens, match.index), match.index);
     return [
       {
-        name: match[1] ?? '',
+        name: String(match[1]),
         entityName: ENTITY_NAME.exec(annotations)?.[1],
         persistent: PERSISTENT.test(annotations),
         superclass: EXTENDS.exec(header)?.[1]?.split('.').at(-1),
@@ -84,8 +85,8 @@ function declarationsIn(file: string): Declaration[] {
 
 function relationAt(text: string, parens: Int32Array, end: number): Relation | undefined {
   const segment = text.slice(lastBoundary(text, parens, end), end);
-  const names = [...segment.matchAll(ANNOTATION)].map(
-    ([, name = '']) => name.split('.').at(-1) ?? '',
+  const names = [...segment.matchAll(ANNOTATION)].map(([, name = '']) =>
+    String(name.split('.').at(-1)),
   );
   const bare = NESTING_PASSES.reduce((rest) => rest.replaceAll(ANNOTATION_CALL, ' '), segment);
   const type = bare
@@ -102,7 +103,8 @@ function fieldIn(
 ): Relation | undefined {
   const pattern = new RegExp(String.raw`(?<![\w$.])${escapeRegExp(field)}\s*[;=]`, 'gu');
   const match = [...text.slice(0, close).matchAll(pattern)].find(
-    ({ index }) => index > open && depths[index] === (depths[open] ?? 0) + 1 && parens[index] === 0,
+    ({ index }) =>
+      index > open && depths[index] === Number(depths[open]) + 1 && parens[index] === 0,
   );
   return match === undefined ? undefined : relationAt(text, parens, match.index);
 }
@@ -118,7 +120,7 @@ function indexOf(projectRoot: string, sourceRoots: readonly string[]): Map<strin
         (found): found is string => found !== undefined && found !== '',
       ),
     )) {
-      index.set(name, [...(index.get(name) ?? []), declaration]);
+      addToGroup(index, name, declaration);
     }
   }
   return index;

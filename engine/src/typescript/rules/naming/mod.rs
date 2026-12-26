@@ -1,5 +1,6 @@
 //! Rules about the names of files, folders and types.
 pub mod file_name_casing;
+pub mod forms;
 mod generic_words;
 pub mod no_generic_name;
 

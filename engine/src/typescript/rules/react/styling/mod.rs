@@ -4,6 +4,7 @@ pub mod objects;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::types::text::is_line_break;
 use objects::is_inline_style_object;
 
 const RULE: &str = "react-single-styling-approach";
@@ -73,14 +74,15 @@ fn message(approach: &Approach, kind: Kind) -> String {
     }
     let tail = "A `style` object stays for values computed at runtime, such as";
     if approach.inline_sheet {
-        format!("Style with {allowed}, not an inline `style` object of fixed values: declare `const styles = StyleSheet.create({{ title: {{ fontSize: 18 }} }})` at module level and pass `style={{styles.title}}`. {tail} `{{ opacity: fade }}`. An exception fits only for a one-off.")
+        format!(
+            "Style with {allowed}, not an inline `style` object of fixed values: declare `const styles = StyleSheet.create({{ title: {{ fontSize: 18 }} }})` at module level and pass `style={{styles.title}}`. {tail} `{{ opacity: fade }}`. An exception fits only for a one-off."
+        )
     } else {
-        format!("Style with {allowed}, not an inline `style` object of fixed values: {}. {tail} `{{ width: progress }}`. An exception fits only for a one-off.", approach.form)
+        format!(
+            "Style with {allowed}, not an inline `style` object of fixed values: {}. {tail} `{{ width: progress }}`. An exception fits only for a one-off.",
+            approach.form
+        )
     }
-}
-
-fn is_line_terminator(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// `stylesheetSpecifier`: a stylesheet extension at the end, or followed by a query that runs to the end of the line.
@@ -89,7 +91,10 @@ fn is_stylesheet(source: &str) -> bool {
         let rest = &source[at + 1..];
         STYLESHEET_EXTENSIONS.iter().any(|extension| {
             rest.strip_prefix(extension).is_some_and(|after| {
-                after.is_empty() || after.strip_prefix('?').is_some_and(|query| !query.chars().any(is_line_terminator))
+                after.is_empty()
+                    || after
+                        .strip_prefix('?')
+                        .is_some_and(|query| !query.chars().any(is_line_break))
             })
         })
     })
@@ -111,7 +116,8 @@ fn import_kind(source: &str) -> Option<Kind> {
 }
 
 fn is_style_attribute(node: Node) -> bool {
-    node.node("name").is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("style"))
+    node.node("name")
+        .is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("style"))
 }
 
 pub fn check(context: &mut Context) {
@@ -120,8 +126,13 @@ pub fn check(context: &mut Context) {
     let mut reports = Vec::new();
     for node in view.nodes() {
         let kind = match node.kind() {
-            "JSXAttribute" if is_style_attribute(node) && is_inline_style_object(scopes, node) => Some(Kind::InlineStyle),
-            "ImportDeclaration" => node.node("source").and_then(|source| source.text("value")).and_then(|text| import_kind(&text)),
+            "JSXAttribute" if is_style_attribute(node) && is_inline_style_object(scopes, node) => {
+                Some(Kind::InlineStyle)
+            }
+            "ImportDeclaration" => node
+                .node("source")
+                .and_then(|source| source.text("value"))
+                .and_then(|text| import_kind(&text)),
             _ => None,
         };
         if let Some(kind) = kind.filter(|kind| approach.banned[*kind as usize]) {

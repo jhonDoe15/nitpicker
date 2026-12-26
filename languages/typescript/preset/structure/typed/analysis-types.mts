@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 
 export type Metric = 'lines' | 'statements' | 'maxControlNesting' | 'parameters' | 'members';
 
-export type Measured = Partial<Record<Metric, number>>;
+type Measured = Partial<Record<Metric, number>>;
 
 export type Ranked = Measured & {
   readonly start?: number;
@@ -26,6 +26,7 @@ export type AnalysisFunction = Span &
     readonly source: string;
     readonly function: string | undefined;
     readonly parameters: number;
+    readonly fixedByType?: true;
   };
 
 export type AnalysisClass = Span & {

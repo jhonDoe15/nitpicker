@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { exceptionHint as exceptionHintUntyped } from '../../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
@@ -20,7 +20,6 @@ import {
   useIntegrationProjects,
 } from '../__tests__/integration-support.mts';
 
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
 const LAYER_TEST = 'src/integrationTest/java/demo/LayerArchTest.java';
 
 describe.skipIf(!enabled)('an integration suite wired to check or left unwired', () => {

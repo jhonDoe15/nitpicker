@@ -1,0 +1,94 @@
+{
+  "issue": 5042,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["repeated-hook-logic"],
+  "expect": "Reports React state, handlers and effects written again in another component of the package, also where other statements split the copies. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "repeated-hook-logic"
+  ],
+  "cases": [
+    {
+      "name": "formbricks-survey-elements",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": ["packages/surveys/src/components/elements", "packages/surveys/package.json"]
+    },
+    {
+      "name": "formbricks-workspace-menus",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": [
+        "apps/web/app/(app)/workspaces/[workspaceId]/components",
+        "apps/web/modules/auth/login/components",
+        "apps/web/modules/ee/sso/components",
+        "apps/web/package.json"
+      ]
+    },
+    {
+      "name": "documenso-remix-components",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": [
+        "apps/remix/app/components/dialogs",
+        "apps/remix/app/components/general",
+        "apps/remix/app/routes/_profile+",
+        "apps/remix/package.json"
+      ]
+    },
+    {
+      "name": "documenso-recipient-forms",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": ["packages/ui/primitives", "packages/ui/package.json"]
+    },
+    {
+      "name": "dub-link-modals",
+      "kind": "sample",
+      "repo": "https://github.com/dubinc/dub",
+      "commit": "d491d094ff6d0285916338ce9df27a21690df4e8",
+      "files": ["apps/web/ui/modals", "apps/web/ui/support", "apps/web/package.json"]
+    },
+    {
+      "name": "umami-heatmaps",
+      "kind": "sample",
+      "repo": "https://github.com/umami-software/umami",
+      "commit": "71b7be542490e6b7b342e4cf6873af592fbc1833",
+      "files": ["src/app/(main)/websites/[websiteId]/(reports)/heatmaps", "package.json"]
+    },
+    {
+      "name": "umami-third-tooltip-chart",
+      "kind": "seeded",
+      "repo": "https://github.com/umami-software/umami",
+      "commit": "71b7be542490e6b7b342e4cf6873af592fbc1833",
+      "files": ["src/components/charts", "package.json"],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "src/components/charts/DotChart.tsx",
+          "lines": [6, 20]
+        }
+      ]
+    }
+  ]
+}

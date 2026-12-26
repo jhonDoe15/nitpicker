@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { routed, type RuleFinding } from '../test-support/facts.mts';
-import { findingFactory, fixtureFacts, springFindings, type Loose } from './spring-test-facts.mts';
+import { findingFactory } from '../finding/review-finding.mts';
+import { fixtureFacts, springFindings } from './test-support/spring-test-facts.mts';
+import type { Loose } from '../test-support/loose-facts.mts';
 import { ALLOWED_FORM_FIRST } from '../../../spring/test-support/allowed-form.mts';
 import { springMessage as untypedSpringMessage } from './spring-messages.mts';
 import {

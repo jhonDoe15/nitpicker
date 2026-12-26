@@ -1,5 +1,5 @@
-//! `found-text.mts` and `narrowing.mts` of `no-weak-assertion`: the assertion as the message shows it, and whether
-//! the code after an `assert.ok(value != null)` uses the value, so the check only narrows its type.
+//! The assertion as the message shows it, and whether the code after an `assert.ok(value != null)` uses the value, so
+//! the check only narrows its type.
 use super::forms::{Expectation, length_name, non_empty_comparison, nullish_name};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -21,24 +21,39 @@ fn side_text(context: &Context, node: Option<Node>) -> String {
 }
 
 fn condition_text(context: &Context, condition: Option<Node>) -> String {
-    let Some(condition) = condition.filter(|condition| condition.is("BinaryExpression")) else { return side_text(context, condition) };
+    let Some(condition) = condition.filter(|condition| condition.is("BinaryExpression")) else {
+        return side_text(context, condition);
+    };
     let operator = condition.text("operator").unwrap_or_default();
-    format!("{} {operator} {}", side_text(context, condition.node("left")), side_text(context, condition.node("right")))
+    format!(
+        "{} {operator} {}",
+        side_text(context, condition.node("left")),
+        side_text(context, condition.node("right"))
+    )
 }
 
 /// `expectText`.
 pub fn expect_text(context: &Context, expectation: &Expectation) -> String {
     let subject = expectation.subject;
     let shown = non_empty_comparison(subject).is_some() || length_name(subject).is_some();
-    let subject_text = if shown { condition_text(context, subject) } else { "…".to_string() };
-    let args: Vec<&str> = expectation.args.iter().flatten().map(|argument| source(context, *argument)).collect();
+    let subject_text = if shown {
+        condition_text(context, subject)
+    } else {
+        "…".to_string()
+    };
+    let args: Vec<&str> = expectation
+        .args
+        .iter()
+        .flatten()
+        .map(|argument| source(context, *argument))
+        .collect();
     format!("expect({subject_text}).{}({})", expectation.path, args.join(", "))
 }
 
 /// `assertText`.
 pub fn assert_text(context: &Context, call: Node) -> String {
     let callee_node = call.node("callee");
-    let callee = callee_node.map(|callee| source(context, callee)).unwrap_or_default();
+    let callee = callee_node.map_or_default(|callee| source(context, callee));
     let args = call.list("arguments");
     let (first, second) = (args.first().copied().flatten(), args.get(1).copied().flatten());
     let inner = if callee_node.is_some_and(|callee| callee.is("Identifier")) || callee.ends_with(".ok") {
@@ -69,7 +84,11 @@ pub fn narrowed_later(context: &Context, program: Node, asked: &[(Node, Node)]) 
                 let later: Vec<usize> = scoped.filter(|index| tokens[*index].start() >= call.end()).collect();
                 (0..later.len()).any(|index| {
                     let before = index.checked_sub(1).map(|before| text(later[before]));
-                    !matches!(before, Some("." | "?.")) && wanted.iter().enumerate().all(|(offset, value)| later.get(index + offset).is_some_and(|at| text(*at) == *value))
+                    !matches!(before, Some("." | "?."))
+                        && wanted
+                            .iter()
+                            .enumerate()
+                            .all(|(offset, value)| later.get(index + offset).is_some_and(|at| text(*at) == *value))
                 })
             })
             .collect()

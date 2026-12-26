@@ -1,5 +1,7 @@
 //! The documentation comments of `no-unknown-in-domain`: the tags whose type mentions `unknown` as a member, read
 //! as the plugin's JSDoc parser reads them (`unknownMemberTags`). Only the tags that can be selected are parsed.
+use crate::typescript::rules::comments::jsdoc::{take_type, without_strings};
+use crate::typescript::strings::is_space;
 use fancy_regex::{Error, Regex};
 use std::sync::LazyLock;
 
@@ -11,8 +13,8 @@ fn pattern(text: &str) -> Regex {
 }
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(?:\[[^\]]*\]|[A-Za-z0-9_$.]+)"));
-static STRING_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"'[^']*'|"[^"]*"|`[^`]*`"#).expect("pattern"));
-static UNKNOWN_WORD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?<![A-Za-z0-9_$.])unknown(?![A-Za-z0-9_$])(?!SP*\??:)"));
+static UNKNOWN_WORD: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"(?<![A-Za-z0-9_$.])unknown(?![A-Za-z0-9_$])(?!SP*\??:)"));
 static TAG_LINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^SP*@(WD+)"));
 static COMMENT_PREFIX: LazyLock<Regex> = LazyLock::new(|| pattern(r"^SP*\*?SP?"));
 
@@ -27,46 +29,28 @@ struct Tag {
     given: Option<String>,
 }
 
-fn is_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{feff}') || (character.is_whitespace() && character != '\u{85}')
-}
-
 fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
-fn without_strings(kind: &str) -> String {
-    STRING_LITERAL.replace_all(kind, "\"\"").into_owned()
-}
-
-fn take_type(text: &str) -> Option<(String, String)> {
-    if !text.starts_with('{') {
-        return None;
-    }
-    let mut depth = 0i32;
-    for (index, character) in text.char_indices() {
-        depth += match character {
-            '{' => 1,
-            '}' => -1,
-            _ => 0,
-        };
-        if depth == 0 {
-            return Some((trim(&text[1..index]).to_string(), trim(&text[index + 1..]).to_string()));
-        }
-    }
-    None
-}
-
 fn parse_tag(tag: &str, body: &str) -> Result<Option<Tag>, Error> {
     let text = trim(body);
-    let Some((kind, after)) = take_type(text) else { return Ok(None) };
+    let Some((kind, after)) = take_type(text) else {
+        return Ok(None);
+    };
     let given = if NAMED_TAGS.contains(&tag) {
-        let Some(found) = NAME.find(&after)? else { return Ok(None) };
+        let Some(found) = NAME.find(&after)? else {
+            return Ok(None);
+        };
         Some(trim(found.as_str()).to_string())
     } else {
         None
     };
-    Ok(Some(Tag { name: tag.to_string(), kind: Some(kind), given }))
+    Ok(Some(Tag {
+        name: tag.to_string(),
+        kind: Some(kind),
+        given,
+    }))
 }
 
 fn tags_of(comment: &str) -> Result<Vec<Tag>, Error> {
@@ -91,7 +75,10 @@ fn tags_of(comment: &str) -> Result<Vec<Tag>, Error> {
         }
     }
     let mut tags = Vec::new();
-    for (name, body) in segments.iter().filter(|(name, _)| MEMBER_TAGS.contains(&name.as_str()) || OTHER_TYPE_TAGS.contains(&name.as_str())) {
+    for (name, body) in segments
+        .iter()
+        .filter(|(name, _)| MEMBER_TAGS.contains(&name.as_str()) || OTHER_TYPE_TAGS.contains(&name.as_str()))
+    {
         tags.extend(parse_tag(name, body)?);
     }
     Ok(tags)
@@ -107,17 +94,20 @@ fn regions(text: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut open: Vec<(u16, usize)> = Vec::new();
     for (index, unit) in units.iter().copied().enumerate() {
-        if unit == b'(' as u16 || unit == b'{' as u16 {
+        if unit == u16::from(b'(') || unit == u16::from(b'{') {
             open.push((unit, index));
         }
-        if unit == b')' as u16 || unit == b'}' as u16 {
+        if unit == u16::from(b')') || unit == u16::from(b'}') {
             let Some((kind, start)) = open.pop() else { continue };
             let arrow = || {
                 let rest = &units[index + 1..];
-                let skipped = rest.iter().take_while(|unit| char::from_u32(u32::from(**unit)).is_some_and(is_space)).count();
-                rest[skipped..].starts_with(&[b'=' as u16, b'>' as u16])
+                let skipped = rest
+                    .iter()
+                    .take_while(|unit| char::from_u32(u32::from(**unit)).is_some_and(is_space))
+                    .count();
+                rest[skipped..].starts_with(&[u16::from(b'='), u16::from(b'>')])
             };
-            if kind == b'{' as u16 || arrow() {
+            if kind == u16::from(b'{') || arrow() {
                 found.push((start, index));
             }
         }
@@ -141,7 +131,11 @@ fn in_member_position(kind: &str) -> Result<bool, Error> {
 }
 
 fn is_caught_error_slot(tag: &Tag) -> bool {
-    tag.kind.as_deref() == Some("unknown") && tag.given.as_deref().is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&name))
+    tag.kind.as_deref() == Some("unknown")
+        && tag
+            .given
+            .as_deref()
+            .is_some_and(|name| CAUGHT_ERROR_NAMES.contains(&name))
 }
 
 fn mentions_unknown_as_member(tag: &Tag) -> Result<bool, Error> {
@@ -149,7 +143,11 @@ fn mentions_unknown_as_member(tag: &Tag) -> Result<bool, Error> {
     if MEMBER_TAGS.contains(&tag.name.as_str()) {
         return mentions_word(kind);
     }
-    if OTHER_TYPE_TAGS.contains(&tag.name.as_str()) { in_member_position(kind) } else { Ok(false) }
+    if OTHER_TYPE_TAGS.contains(&tag.name.as_str()) {
+        in_member_position(kind)
+    } else {
+        Ok(false)
+    }
 }
 
 /// Whether the text of a block comment (between `/*` and `*/`) is a documentation comment with such a tag.

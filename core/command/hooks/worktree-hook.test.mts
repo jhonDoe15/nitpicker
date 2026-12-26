@@ -9,9 +9,7 @@ import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { useCliFixtures } from '../test-support/cli-harness.mts';
 import type { FixtureRepository } from '../test-support/fixture-types.mts';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { checkoutModulePath as moduleSourcePath } from '../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = moduleSourcePath;
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot } = useCliFixtures(nitpickerCli);
 
@@ -52,7 +50,7 @@ function hookScript({ baseRef, outputRoot, recordFile, exitFile }: HookFiles): s
     `const analyzer = { ...${JSON.stringify(analyzer)}, createInvocation: ({ projectRoot }) => ({`,
     `  command: process.execPath, args: ['--input-type=module', '--eval', ${JSON.stringify(probeReport(recordFile))}],`,
     '  cwd: projectRoot }) };',
-    'const exitCode = runCli({',
+    'const exitCode = await runCli({',
     `  arguments_: ${JSON.stringify(['--base', baseRef, '--output', outputRoot])},`,
     '  analyzers: [analyzer], currentProjectRoot: process.cwd(),',
     '  stdout: { write() {} }, stderr: { write() {} }, progress: { write() {} },',

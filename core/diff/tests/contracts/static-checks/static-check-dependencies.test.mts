@@ -2,7 +2,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { existsSync, symlinkSync } from 'node:fs';
 import { dependencyPreparationMode } from '../../../../../languages/typescript/adapters/static-checks/dependencies.mts';
-import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
+import {
+  parseArguments,
+  POLICY_ROOT_OPTION,
+  PROJECT_ROOT_OPTION,
+} from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
 import { runTypecheck } from '../../../../../languages/typescript/adapters/static-checks/typescript.mts';
 import { toolRoot, useStaticCheckFixtures } from './test-support/static-check-fixtures.mts';
 import { writeFiles } from '../../../git/test-support/fixture-files.mts';
@@ -36,6 +40,15 @@ describe('static differential adapters: dependencies', () => {
       }),
     ).toBe('existing');
   });
+  it('links dependencies when the manifests differ only in line endings', () => {
+    const projectRoot = temporaryDirectory('base-line-endings-');
+    const policyRoot = temporaryDirectory('head-line-endings-');
+    writeFiles(projectRoot, { 'package.json': '{\r\n"name":"fixture"\r\n}\r\n' });
+    writeFiles(policyRoot, { 'package.json': '{\n"name":"fixture"\n}\n' });
+
+    expect(dependencyPreparationMode({ projectRoot, liveProjectRoot: policyRoot })).toBe('link');
+  });
+
   it('typechecks the merge base with its own dependency tree', async () => {
     const projectRoot = generatedSnapshot();
     const policyRoot = generatedSnapshot();
@@ -112,11 +125,11 @@ describe('static differential adapters: dependencies', () => {
         'typescript-typecheck',
         '--kind',
         'typecheck',
-        '--project-root',
+        PROJECT_ROOT_OPTION,
         projectRoot,
         '--live-project-root',
         liveProjectRoot,
-        '--policy-root',
+        POLICY_ROOT_OPTION,
         policyRoot,
         '--config',
         'tsconfig.quality.json',
@@ -138,9 +151,9 @@ describe('static differential adapters: dependencies', () => {
         'prettier-format',
         '--kind',
         'prettier',
-        '--project-root',
+        PROJECT_ROOT_OPTION,
         untrustedRoot,
-        '--policy-root',
+        POLICY_ROOT_OPTION,
         untrustedRoot,
         '--config',
         '.prettierrc.json',

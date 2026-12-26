@@ -6,7 +6,7 @@ import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../../shared/values
 import { fileEntry } from '../../unused-api/context.mts';
 import { engineProjectConfig } from '../../unused-api/engine/project-inputs.mts';
 import { projectProgramInputs } from '../../unused-api/program.mts';
-import { globMatcher } from '../../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher } from '../../layout.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { CallableFact, DesignFacts, Fact, TypeFact, TypeKind } from '../design-types.mts';
 import { moduleFacts } from '../project.mts';
@@ -103,6 +103,10 @@ function factsOf<Kind extends string>(
   }));
 }
 
+function forbidsImplicitAny(options: object): boolean {
+  return (Reflect.get(options, 'noImplicitAny') ?? Reflect.get(options, 'strict')) === true;
+}
+
 export function engineDesignPart(request: Request): EnginePart<DesignFacts> | undefined {
   const { projectRoot, configPath, layout, frameworks } = request;
   if (path.dirname(path.resolve(configPath)) !== path.resolve(projectRoot)) {
@@ -124,10 +128,11 @@ export function engineDesignPart(request: Request): EnginePart<DesignFacts> | un
           },
         ]),
         anySpecifier: Reflect.get(inputs.options, 'baseUrl') !== undefined,
-        pathPrefixes: Object.keys(inputs.options.paths ?? {}).map((pattern) =>
+        pathPrefixes: Object.keys({ ...inputs.options.paths }).map((pattern) =>
           pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
         ),
         published: published !== undefined,
+        implicitAny: !forbidsImplicitAny(inputs.options),
       },
       project: engineProjectConfig(inputs, request),
     },

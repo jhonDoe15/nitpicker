@@ -1,13 +1,13 @@
 //! The values XPath expressions work with.
 use super::parse::Lambda;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct Xml {
     pub name: &'static str,
     pub text: String,
     pub number: Option<i64>,
-    pub children: Vec<Rc<Xml>>,
+    pub children: Vec<Arc<Xml>>,
 }
 
 pub type Env = Vec<(u32, Bound)>;
@@ -17,22 +17,22 @@ pub type Env = Vec<(u32, Bound)>;
 #[derive(Clone)]
 pub enum Bound {
     Now(Seq),
-    Later(Rc<Later>),
+    Later(Arc<Later>),
 }
 
 pub struct Later {
-    pub value: Rc<super::parse::Expr>,
+    pub value: Arc<super::parse::Expr>,
     pub item: Option<Item>,
     pub position: usize,
     pub size: usize,
     /// How many bindings were in scope where the variable was declared.
     pub depth: usize,
-    pub done: std::cell::RefCell<Option<Seq>>,
+    pub done: std::sync::OnceLock<Seq>,
 }
 
 pub enum Function {
-    Inline(Rc<Lambda>, Env),
-    Named(Rc<str>, usize),
+    Inline(Arc<Lambda>, Env),
+    Named(Arc<str>),
 }
 
 #[derive(Clone)]
@@ -41,19 +41,23 @@ pub enum Item {
     Doc,
     Node(u32),
     Attr(u32, &'static str),
-    Text(Rc<str>),
+    Text(Arc<str>),
     Flag(bool),
     Whole(i64),
     Real(f64),
-    Function(Rc<Function>),
-    Map(Rc<Vec<(Item, Seq)>>),
-    Array(Rc<Vec<Seq>>),
-    Xml(Rc<Xml>),
+    Function(Arc<Function>),
+    Map(Arc<Vec<(Item, Seq)>>),
+    Array(Arc<Vec<Seq>>),
+    Xml(Arc<Xml>),
 }
 
 impl Item {
+    pub fn is_number(&self) -> bool {
+        matches!(self, Item::Whole(_) | Item::Real(_))
+    }
+
     pub fn text(value: &str) -> Item {
-        Item::Text(Rc::from(value))
+        Item::Text(Arc::from(value))
     }
 
     pub fn is_node(&self) -> bool {
@@ -75,7 +79,7 @@ impl Item {
 pub enum Seq {
     Empty,
     One(Item),
-    Many(Rc<Vec<Item>>),
+    Many(Arc<Vec<Item>>),
 }
 
 impl Seq {
@@ -83,8 +87,17 @@ impl Seq {
         match items.len() {
             0 => Seq::Empty,
             1 => Seq::One(items.remove(0)),
-            _ => Seq::Many(Rc::new(items)),
+            _ => Seq::Many(Arc::new(items)),
         }
+    }
+
+    /// The same literals with texts of their own.
+    pub fn unshared(&self) -> Seq {
+        let copy = |item: &Item| match item {
+            Item::Text(text) => Item::text(text),
+            other => other.clone(),
+        };
+        Seq::from(self.items().iter().map(copy).collect())
     }
 
     pub fn items(&self) -> &[Item] {
@@ -107,7 +120,7 @@ impl Seq {
         match self {
             Seq::Empty => Vec::new(),
             Seq::One(item) => vec![item],
-            Seq::Many(items) => Rc::try_unwrap(items).unwrap_or_else(|shared| (*shared).clone()),
+            Seq::Many(items) => Arc::try_unwrap(items).unwrap_or_else(|shared| (*shared).clone()),
         }
     }
 
@@ -120,7 +133,11 @@ impl Seq {
     }
 
     pub fn owned(value: String) -> Seq {
-        Seq::One(Item::Text(Rc::from(value)))
+        Seq::shared(Arc::from(value))
+    }
+
+    pub fn shared(value: Arc<str>) -> Seq {
+        Seq::One(Item::Text(value))
     }
 
     pub fn whole(value: i64) -> Seq {
@@ -134,23 +151,96 @@ pub fn real_text(value: f64) -> String {
         return "NaN".to_string();
     }
     if value.is_infinite() {
-        return if value > 0.0 { "INF".to_string() } else { "-INF".to_string() };
+        return if value > 0.0 {
+            "INF".to_string()
+        } else {
+            "-INF".to_string()
+        };
     }
     let size = value.abs();
     if size == 0.0 {
-        return if value.is_sign_negative() { "-0".to_string() } else { "0".to_string() };
+        return if value.is_sign_negative() {
+            "-0".to_string()
+        } else {
+            "0".to_string()
+        };
     }
     if (1e-6..1e6).contains(&size) {
-        return if value.fract() == 0.0 { format!("{}", value as i64) } else { format!("{value}") };
+        return if value.fract() == 0.0 {
+            format!("{}", value as i64)
+        } else {
+            format!("{value}")
+        };
     }
     let written = format!("{value:e}");
     let (digits, exponent) = written.split_once('e').unwrap_or((&written, "0"));
-    let digits = if digits.contains('.') { digits.to_string() } else { format!("{digits}.0") };
+    let digits = if digits.contains('.') {
+        digits.to_string()
+    } else {
+        format!("{digits}.0")
+    };
     format!("{digits}E{exponent}")
 }
 
 impl std::fmt::Debug for Seq {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(out, "sequence of {}", self.len())
+    }
+}
+
+/// What a parsed query shares by reference count. Cloning a query copies it, so each worker thread evaluates a copy
+/// of its own and no two threads count references on the same memory.
+pub struct Own<T: ?Sized>(pub std::sync::Arc<T>);
+
+impl Clone for Own<str> {
+    fn clone(&self) -> Own<str> {
+        Own(Arc::from(&*self.0))
+    }
+}
+
+impl<T: Clone> Clone for Own<T> {
+    fn clone(&self) -> Own<T> {
+        Own(Arc::new((*self.0).clone()))
+    }
+}
+
+impl<T: ?Sized> std::ops::Deref for Own<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: ?Sized> AsRef<T> for Own<T> {
+    fn as_ref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: ?Sized + std::fmt::Debug> std::fmt::Debug for Own<T> {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(out)
+    }
+}
+
+impl<T: ?Sized + std::fmt::Display> std::fmt::Display for Own<T> {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(out)
+    }
+}
+
+impl<T: ?Sized + PartialEq> PartialEq for Own<T> {
+    fn eq(&self, other: &Own<T>) -> bool {
+        self.0 == other.0
+    }
+}
+
+/// A sequence of literals written in a query. Cloning it copies their texts.
+#[derive(Debug)]
+pub struct Literals(pub Seq);
+
+impl Clone for Literals {
+    fn clone(&self) -> Literals {
+        Literals(self.0.unshared())
     }
 }

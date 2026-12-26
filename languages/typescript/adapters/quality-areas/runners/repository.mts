@@ -12,25 +12,28 @@ import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../typed/static-checks.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { Layout } from '../../typed/head-policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
-import {
-  baselinePathsOf,
-  hash,
-  layoutKnipConfig,
-  graphImports,
-  moduleImportsSection,
-  typescriptStructureProjectFindings,
-  wantsModuleImports,
-} from '../typed/repository.mts';
+import { layoutKnipConfig, graphImports } from '../typed/repository.mts';
 import { spawnedEntryFiles } from '../../dependency-graph/spawned-entries.mts';
 import { runTypedStructure } from './program/typed-structure.mts';
-import { runTestOnlyExports } from './unused-api.mts';
-import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
+import { withPackageEntries } from '../knip/package-entries.mts';
+import { existingRoots } from '../../../preset/layout.mts';
+import { readHeadPolicy, readLayout } from '../../../preset/head-policy.mts';
+import { baselinePathsOf } from '../../../../../shared/rules/facts/baseline.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import {
+  moduleImportsSection,
+  wantsModuleImports,
+} from '../../../../../shared/history/co-change/dependencies/module-imports.mts';
+import { typescriptStructureProjectFindings } from '../../../preset/structure/project-findings.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
-import { knipReport, withProjectKnipConfig } from '../knip/knip-run.mts';
+import { loadedFolders } from '../knip/entries/loaded/loaded-folders.mts';
+import { withProjectKnipConfig } from '../knip/knip-run.mts';
+import { runsWithLoadedFiles, unusedFilesOf } from './loaded/loaded-files-runs.mts';
+import { calledFromGradle } from '../knip/report/gradle-called.mts';
+import { loadedByName } from '../knip/report/loaded-by-name.mts';
 import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -136,7 +139,7 @@ function prefixAggregates(root: string, rootCount: number, findings: Finding[]):
 
 export async function runCoupling(options: QualityAreaOptions): Promise<AreaReport> {
   const layout = readLayout();
-  const graph = runDependencyCruiser(options, layout);
+  const graph = await runDependencyCruiser(options, layout);
   const analyzeCoupling = await policyExport(
     options,
     'languages/typescript/preset/coupling/analyze.mjs',
@@ -158,13 +161,14 @@ export async function runCoupling(options: QualityAreaOptions): Promise<AreaRepo
 
 export async function runTestRuntime(options: QualityAreaOptions): Promise<Finding[]> {
   const layout = readLayout();
-  const graph = runDependencyCruiser(options, layout);
+  const graph = await runDependencyCruiser(options, layout);
   const loadModuleSources = await policyExport(options, TEST_RUNTIME, 'loadModuleSources');
   const analyzeTestRuntime = await policyExport(options, TEST_RUNTIME, 'analyzeTestRuntime');
   const sourceTexts: unknown = await loadModuleSources(graph, options.projectRoot, layout);
   const report = analyzeTestRuntime(graph, {
     layout,
     productionRoots: layout.sourceRoots,
+    projectRoot: options.projectRoot,
     sourceTexts,
   });
   return normalizeTestRuntime(
@@ -203,6 +207,7 @@ export async function runStructure(options: QualityAreaOptions): Promise<Finding
       ...normalizeStructure(
         withFunctionSourceHashes(analysis, options.projectRoot),
         options.analyzerName,
+        [root],
       ),
       ...unparsedSourceNotes(analysis, options.analyzerName),
     ];
@@ -221,12 +226,8 @@ function withSpawnedEntries(config: KnipConfig, projectRoot: string): KnipConfig
   };
 }
 
-const withPackageEntries: (config: KnipConfig, projectRoot: string, layout: Layout) => KnipConfig =
-  untypedWithPackageEntries;
-
-export function runDeadCode(options: QualityAreaOptions): Finding[] {
-  const layout = readLayout();
-  const config = withPackageEntries(
+function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig {
+  return withPackageEntries(
     withProjectKnipConfig(
       withSpawnedEntries(
         layoutKnipConfig(
@@ -246,18 +247,24 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
     options.projectRoot,
     layout,
   );
-  const normal = knipReport(options, config);
+}
+
+export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[]> {
+  const layout = readLayout();
+  const { normal, testOnly, testOnlyOutcomes } = await runsWithLoadedFiles(
+    options,
+    deadCodeConfig(options, layout),
+    loadedFolders(options, layout),
+  );
   const isRootListed = rootListedConfigDependency(options.projectRoot);
+  const isLoadedByName = loadedByName(options, layout, unusedFilesOf(normal));
+  const isCalledFromGradle = calledFromGradle(options.projectRoot);
   return [
     ...normalizeDeadCode(
       withDeadCodeSourceHashes(normal, options.projectRoot),
       options.analyzerName,
       { exceptions: readHeadPolicy().exceptions },
-    ).filter((finding) => !isRootListed(finding)),
-    ...runTestOnlyExports(options, {
-      config,
-      normal,
-      knip: (productionConfig: KnipConfig) => knipReport(options, productionConfig),
-    }),
-  ];
+    ).filter((finding) => !(isRootListed(finding) || isLoadedByName(finding))),
+    ...testOnly.findings(normal, testOnlyOutcomes),
+  ].filter((finding) => !isCalledFromGradle(finding));
 }

@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 const FILE = String.raw`(?<file>(?:file://)?(?:[A-Za-z]:)?[^:\s][^:\n]*?\.(?:java|kts?))`;
 const FILE_URL = /^file:\/\/(?:\/(?=[A-Za-z]:))?/u;
@@ -63,14 +64,14 @@ function compileError(
   lines: readonly string[],
   index: number,
 ): CompileError | undefined {
-  const match = errorMatch(lines[index] ?? '');
+  const match = errorMatch(textOf(lines[index]));
   const file =
-    match === undefined ? undefined : projectPath(projectRoot, (match['file'] ?? '').trim());
+    match === undefined ? undefined : projectPath(projectRoot, textOf(match['file']).trim());
   if (match === undefined || file === undefined) {
     return undefined;
   }
   const symbol = symbolAfter(lines, index);
-  const text = (match['message'] ?? '').trim().replace(ERROR_PREFIX, '');
+  const text = textOf(match['message']).trim().replace(ERROR_PREFIX, '');
   return {
     path: file,
     line: Number(match['line']),
@@ -87,7 +88,7 @@ export function compileErrorsIn(output: unknown, projectRoot: string): CompileEr
     if (error === undefined) {
       return [];
     }
-    const key = `${error.path}:${String(error.line)}:${String(error.column)}:${error.message}`;
+    const key = JSON.stringify([error.path, error.line, error.column, error.message]);
     if (seen.has(key)) {
       return [];
     }

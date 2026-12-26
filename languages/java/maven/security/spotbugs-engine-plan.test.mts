@@ -1,12 +1,22 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  engineNoticeMessage,
+  engineNoticesUnder,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
 import { classFile } from '../test-support/class-constants.mts';
 import { spotbugsEnginePlan, startSpotbugsEngine } from './spotbugs-engine-plan.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-maven-');
+const REPORTS = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-reports-'));
+
+afterAll(() => {
+  rmSync(REPORTS, { recursive: true, force: true });
+});
 
 function moduleIn(...compiled: readonly string[]) {
   const root = projectWith({});
@@ -14,7 +24,7 @@ function moduleIn(...compiled: readonly string[]) {
   const classes = path.join(root, 'target/classes');
   for (const name of ['p/A', 'p/B', 'p/package-info']) {
     mkdirSync(path.dirname(path.join(source, name)), { recursive: true });
-    writeFileSync(path.join(source, `${name}.java`), '');
+    writeFileSync(path.join(source, `${name}.java`), 'package p; class Some {}');
   }
   for (const name of compiled) {
     mkdirSync(path.dirname(path.join(classes, name)), { recursive: true });
@@ -33,7 +43,7 @@ function moduleIn(...compiled: readonly string[]) {
 
 function expectedPlan(root: string, output: string) {
   return {
-    reportDir: '/r',
+    reportDir: REPORTS,
     sources: ['A', 'B', 'package-info'].map((name) =>
       path.join(root, `src/main/java/p/${name}.java`),
     ),
@@ -56,7 +66,7 @@ describe('spotbugsEnginePlan', () => {
 
     const plan = spotbugsEnginePlan({
       module,
-      reportDir: '/r',
+      reportDir: REPORTS,
       compiler: compilerOf({}),
       compileClasspath: ['/lib/a.jar'],
       auxiliary: ['/build/other/classes'],
@@ -65,7 +75,7 @@ describe('spotbugsEnginePlan', () => {
     });
 
     expect(plan).toStrictEqual({
-      reportDir: '/r',
+      reportDir: REPORTS,
       sources: ['A', 'B', 'package-info'].map((name) =>
         path.join(root, `src/main/java/p/${name}.java`),
       ),
@@ -90,7 +100,7 @@ describe('spotbugsEnginePlan', () => {
 
     const plan = spotbugsEnginePlan({
       module,
-      reportDir: '/r',
+      reportDir: REPORTS,
       compiler: compilerOf({}),
       compileClasspath: [external, '/missing/lib.jar', module.outputDirectory],
       auxiliary: [],
@@ -111,7 +121,7 @@ describe('spotbugsEnginePlan', () => {
     const { root, module } = moduleIn('p/A', 'p/B');
     const options = {
       module,
-      reportDir: '/r',
+      reportDir: REPORTS,
       compileClasspath: [],
       auxiliary: [],
       javaHome: '/jdk',
@@ -135,7 +145,7 @@ describe('spotbugsEnginePlan', () => {
 
   it('leaves SpotBugs every pattern when a source was not compiled or processors are declared', () => {
     const options = {
-      reportDir: '/r',
+      reportDir: REPORTS,
       compileClasspath: [],
       auxiliary: [],
       javaHome: '/jdk',
@@ -164,9 +174,64 @@ describe('spotbugsEnginePlan', () => {
     ).toStrictEqual([]);
   });
 
+  it('says why it leaves a module to SpotBugs', () => {
+    const said: string[] = [];
+    const options = {
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+      log: { write: (line: string) => said.push(line) },
+    };
+    const skipped = moduleIn('p/A');
+    const compiled = moduleIn('p/A', 'p/B');
+    const reports = (root: string) => path.join(root, 'target/nitpicker');
+
+    spotbugsEnginePlan({
+      ...options,
+      reportDir: reports(skipped.root),
+      module: skipped.module,
+      compiler: compilerOf({}),
+    });
+    spotbugsEnginePlan({
+      ...options,
+      reportDir: reports(compiled.root),
+      module: compiled.module,
+      compiler: compilerOf({ compilerArgs: ['-processorpath', '/lib/processor.jar'] }),
+    });
+
+    const start = 'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them:';
+    const missing = path.join(skipped.root, 'src/main/java/p/B.java');
+    expect(said).toStrictEqual([
+      `${start} it found no class file for ${missing}\n`,
+      `${start} the compiler arguments name annotation processors (-processorpath)\n`,
+    ]);
+    const why = `in module ${path.basename(skipped.root)}, it found no class file for ${missing}`;
+    expect(engineNoticesUnder([reports(skipped.root)]).map(engineNoticeMessage)).toStrictEqual([
+      `The SpotBugs patterns that run on the engine ran in SpotBugs instead: ${why}.`,
+    ]);
+  });
+
+  it('hands the engine a module where only a source without a type has no class file', () => {
+    const { root, module } = moduleIn('p/A');
+    writeFileSync(path.join(root, 'src/main/java/p/B.java'), '// class B {}\n');
+
+    const plan = spotbugsEnginePlan({
+      module,
+      reportDir: REPORTS,
+      compiler: compilerOf({}),
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    });
+
+    expect(plan).toStrictEqual(expectedPlan(root, module.outputDirectory));
+  });
+
   it('counts a source compiled when only classes of other names came from it', () => {
     const options = {
-      reportDir: '/r',
+      reportDir: REPORTS,
       compiler: compilerOf({}),
       compileClasspath: [],
       auxiliary: [],
@@ -203,7 +268,7 @@ describe('spotbugsEnginePlan', () => {
 
   it('reads declared processor paths as javac uses them, in place of the classpath', () => {
     const options = {
-      reportDir: '/r',
+      reportDir: REPORTS,
       compileClasspath: ['/lib/a.jar'],
       auxiliary: [],
       javaHome: '/jdk',
@@ -236,7 +301,7 @@ describe('spotbugsEnginePlan', () => {
 
   it('hands the engine generated sources as context unless SpotBugs analyzes them', () => {
     const options = {
-      reportDir: '/r',
+      reportDir: REPORTS,
       compileClasspath: [],
       auxiliary: [],
       javaHome: '/jdk',
@@ -270,7 +335,7 @@ describe('spotbugsEnginePlan', () => {
 
     expect(
       startSpotbugsEngine(
-        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        { module, reportDir: REPORTS, auxiliary: [], analyzeGenerated: false },
         undefined,
       ),
     ).toBeUndefined();
@@ -282,7 +347,7 @@ describe('spotbugsEnginePlan', () => {
 
     expect(
       startSpotbugsEngine(
-        { module, reportDir: '/nonexistent', auxiliary: [], analyzeGenerated: false },
+        { module, reportDir: REPORTS, auxiliary: [], analyzeGenerated: false },
         engine,
       ),
     ).toBeUndefined();

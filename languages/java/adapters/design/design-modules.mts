@@ -11,7 +11,7 @@ import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/read
 
 type GradleDesignRun = {
   readonly projectRoot: string;
-  readonly report: unknown;
+  readonly modules: readonly DesignModule[];
   readonly options: JavaRunOptions;
   readonly reportBase: string;
 };
@@ -22,6 +22,7 @@ export function gradleDesignModules(report: unknown): DesignModule[] {
     return {
       dir: textOf(fieldOf(module, 'dir')),
       sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
+      testSourceRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
       published: fieldOf(manifest, 'published') === true,
       sourceJava: fieldOf(manifest, 'sourceJava'),
     };
@@ -44,6 +45,7 @@ export function mavenDesignModules(
     return {
       dir: project.qualifier,
       sourceRoots: project.sourceRoots,
+      testSourceRoots: project.testSourceRoots,
       published: project.published,
       sourceJava: fieldOf(parsed, 'sourceJava'),
     };
@@ -52,13 +54,13 @@ export function mavenDesignModules(
 
 export function gradleDesignFindings({
   projectRoot,
-  report,
+  modules,
   options,
   reportBase,
 }: GradleDesignRun): JavaFinding[] {
   return designFindings({
     projectRoot,
-    listModules: () => gradleDesignModules(report),
+    listModules: () => modules,
     policy: options.policy,
     analyzerName: options.policy?.preset ?? 'java',
     output: path.join(reportBase, DESIGN_FACTS_FILE),

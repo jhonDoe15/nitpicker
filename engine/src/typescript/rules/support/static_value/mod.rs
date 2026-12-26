@@ -4,13 +4,17 @@
 //! functions; an expression whose value is anything else, such as another global object, has no static value here.
 pub mod calls;
 pub mod coerce;
-#[cfg(test)] mod tests;
+mod size;
+#[cfg(test)]
+mod tests;
 
 use super::scope::{DefKind, Scopes};
 use super::view::{Node, Value};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
-pub(crate) use coerce::{less_than, string_of, type_of};
 use coerce::{int32, loosely_equal, number_of, primitive, strictly_equal, truthy};
+pub(crate) use coerce::{less_than, string_of, type_of};
+use size::{Room, bounded};
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -26,9 +30,32 @@ pub enum Js {
     Regex(String),
 }
 
+impl Js {
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, Js::Undefined | Js::Null)
+    }
+}
+
 const MAX_DEPTH: usize = 64;
-const MUTATING_METHODS: [&str; 9] = ["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"];
-const WRAPPERS: [&str; 6] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "TSInstantiationExpression", "ExpressionStatement"];
+const MUTATING_METHODS: [&str; 9] = [
+    "copyWithin",
+    "fill",
+    "pop",
+    "push",
+    "reverse",
+    "shift",
+    "sort",
+    "splice",
+    "unshift",
+];
+const WRAPPERS: [&str; 6] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSInstantiationExpression",
+    "ExpressionStatement",
+];
 
 /// `getStaticValue(node, scope)?.value`, `None` when the expression has no static value.
 pub fn static_value(scopes: &Scopes, node: Node) -> Option<Js> {
@@ -44,6 +71,11 @@ pub fn static_string(scopes: &Scopes, node: Node) -> Option<String> {
 type Found = (Js, bool);
 
 fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
+    let (value, optional) = evaluate_node(scopes, node, depth)?;
+    bounded(value, optional)
+}
+
+fn evaluate_node(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
     if depth > MAX_DEPTH {
         return calls::unsure();
     }
@@ -62,7 +94,11 @@ fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         "SequenceExpression" => next(node.nodes("expressions").last().copied()),
         "ConditionalExpression" => {
             let test = value(node.node("test"))?;
-            next(if truthy(&test) { node.node("consequent") } else { node.node("alternate") })
+            next(if truthy(&test) {
+                node.node("consequent")
+            } else {
+                node.node("alternate")
+            })
         }
         "LogicalExpression" => logical(node, next),
         "UnaryExpression" => plain(unary(node, value)?),
@@ -78,7 +114,11 @@ fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
 
 fn literal(node: Node) -> Option<Js> {
     if node.has("regex") {
-        return if node.is_null_value() { None } else { node.text("raw").map(|raw| Js::Regex(raw.into_owned())) };
+        return if node.is_null_value() {
+            None
+        } else {
+            node.text("raw").map(|raw| Js::Regex(raw.into_owned()))
+        };
     }
     if node.has("bigint") {
         return calls::unsure();
@@ -96,10 +136,17 @@ fn literal(node: Node) -> Option<Js> {
 }
 
 fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
-    let expressions = elements(scopes, &node.nodes("expressions").into_iter().map(Some).collect::<Vec<_>>(), depth)?;
+    let expressions = elements(
+        scopes,
+        &node.nodes("expressions").into_iter().map(Some).collect::<Vec<_>>(),
+        depth,
+    )?;
     let quasis = node.nodes("quasis");
     let halves = quasis.iter().any(|quasi| match quasi.get("value") {
-        Value::Node(at) => node.view.utf16(node.view.at(at).get("cooked")).is_some_and(|units| String::from_utf16(&units).is_err()),
+        Value::Node(at) => node
+            .view
+            .utf16(node.view.at(at).get("cooked"))
+            .is_some_and(|units| String::from_utf16(&units).is_err()),
         _ => false,
     });
     if halves {
@@ -109,26 +156,34 @@ fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
         Some(Value::Node(at)) => node.view.at(at).text("cooked"),
         _ => None,
     };
-    let mut text = cooked(0).map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string());
+    let mut text = cooked(0).map_or_else(|| "undefined".to_string(), Cow::into_owned);
     for (index, expression) in expressions.iter().enumerate() {
-        text.push_str(&string_of(&primitive(expression)?)?);
-        text.push_str(&cooked(index + 1).map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string()));
+        text = calls::joined(text, &string_of(&primitive(expression)?)?)?;
+        text = calls::joined(
+            text,
+            &cooked(index + 1).map_or_else(|| "undefined".to_string(), Cow::into_owned),
+        )?;
     }
     Some(Js::Str(text))
 }
 
 fn elements(scopes: &Scopes, items: &[Option<Node>], depth: usize) -> Option<Vec<Js>> {
     let mut found = Vec::new();
+    let mut room = Room::new();
     for item in items {
+        let gathered = found.len();
         match item {
             None => found.push(Js::Undefined),
-            Some(spread) if spread.is("SpreadElement") => match evaluate(scopes, spread.node("argument")?, depth + 1)?.0 {
-                Js::Array(inner) => found.extend(inner),
-                Js::Str(text) => found.extend(text.chars().map(|character| Js::Str(character.to_string()))),
-                _ => return None,
-            },
+            Some(spread) if spread.is("SpreadElement") => {
+                match evaluate(scopes, spread.node("argument")?, depth + 1)?.0 {
+                    Js::Array(inner) => found.extend(inner),
+                    Js::Str(text) => found.extend(text.chars().map(|character| Js::Str(character.to_string()))),
+                    _ => return None,
+                }
+            }
             Some(item) => found.push(evaluate(scopes, *item, depth + 1)?.0),
         }
+        found[gathered..].iter().try_for_each(|value| room.take(value))?;
     }
     Some(found)
 }
@@ -138,24 +193,35 @@ fn property_key(scopes: &Scopes, owner: Node, key: Node, depth: usize) -> Option
         return string_of(&primitive(&evaluate(scopes, key, depth + 1)?.0)?);
     }
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if key.has("bigint") {
-        return key.text("bigint").map(|digits| digits.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
-    key.is("Literal").then(|| literal(key).and_then(|value| string_of(&value))).flatten()
+    key.is("Literal")
+        .then(|| literal(key).and_then(|value| string_of(&value)))
+        .flatten()
 }
 
 fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
     let mut fields: Vec<(String, Js)> = Vec::new();
-    let set = |fields: &mut Vec<(String, Js)>, key: String, value: Js| match fields.iter_mut().find(|(known, _)| *known == key) {
+    let set = |fields: &mut Vec<(String, Js)>, key: String, value: Js| match fields
+        .iter_mut()
+        .find(|(known, _)| *known == key)
+    {
         Some(field) => field.1 = value,
         None => fields.push((key, value)),
     };
+    let mut room = Room::new();
     for property in node.nodes("properties") {
         if property.is("SpreadElement") {
             match evaluate(scopes, property.node("argument")?, depth + 1)?.0 {
-                Js::Object(spread) => spread.into_iter().for_each(|(key, value)| set(&mut fields, key, value)),
+                Js::Object(spread) => {
+                    for (key, value) in spread {
+                        room.take(&value)?;
+                        set(&mut fields, key, value);
+                    }
+                }
                 Js::Undefined | Js::Null | Js::Bool(_) | Js::Num(_) => {}
                 _ => return calls::unsure(),
             }
@@ -169,6 +235,7 @@ fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             return calls::unsure();
         }
         let value = evaluate(scopes, property.node("value")?, depth + 1)?.0;
+        room.take(&value)?;
         set(&mut fields, key, value);
     }
     Some(Js::Object(fields))
@@ -179,7 +246,7 @@ fn logical(node: Node, next: impl Fn(Option<Node>) -> Option<Found>) -> Option<F
     let short = match node.text("operator").as_deref() {
         Some("||") => truthy(&left.0),
         Some("&&") => !truthy(&left.0),
-        Some("??") => !matches!(left.0, Js::Undefined | Js::Null),
+        Some("??") => !left.0.is_nullish(),
         _ => return None,
     };
     if short { Some(left) } else { next(node.node("right")) }
@@ -216,7 +283,7 @@ fn binary(operator: &str, left: &Js, right: &Js) -> Option<Js> {
         "+" => {
             let (left, right) = (primitive(left)?, primitive(right)?);
             if matches!(left, Js::Str(_)) || matches!(right, Js::Str(_)) {
-                Js::Str(format!("{}{}", string_of(&left)?, string_of(&right)?))
+                Js::Str(calls::joined(string_of(&left)?, &string_of(&right)?)?)
             } else {
                 Js::Num(number_of(&left)? + number_of(&right)?)
             }
@@ -225,7 +292,13 @@ fn binary(operator: &str, left: &Js, right: &Js) -> Option<Js> {
         "*" => numbers().map(|(one, other)| Js::Num(one * other))?,
         "/" => numbers().map(|(one, other)| Js::Num(one / other))?,
         "%" => numbers().map(|(one, other)| Js::Num(one % other))?,
-        "**" => numbers().map(|(one, other)| Js::Num(if other.is_nan() || (one.abs() == 1.0 && other.is_infinite()) { f64::NAN } else { one.powf(other) }))?,
+        "**" => numbers().map(|(one, other)| {
+            Js::Num(if other.is_nan() || (one.abs() == 1.0 && other.is_infinite()) {
+                f64::NAN
+            } else {
+                one.powf(other)
+            })
+        })?,
         "|" => numbers().map(|(one, other)| Js::Num(f64::from(int32(one) | int32(other))))?,
         "&" => numbers().map(|(one, other)| Js::Num(f64::from(int32(one) & int32(other))))?,
         "^" => numbers().map(|(one, other)| Js::Num(f64::from(int32(one) ^ int32(other))))?,
@@ -242,11 +315,14 @@ fn member(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         return None;
     }
     let (object, optional) = evaluate(scopes, node.node("object")?, depth + 1)?;
-    if matches!(object, Js::Undefined | Js::Null) && (optional || node.flag("optional")) {
+    if object.is_nullish() && (optional || node.flag("optional")) {
         return Some((Js::Undefined, true));
     }
     let key = property_key(scopes, node, property, depth)?;
-    Some((property_of(&object, &key).or_else(|| calls::property(&object, &key))?, false))
+    Some((
+        property_of(&object, &key).or_else(|| calls::property(&object, &key))?,
+        false,
+    ))
 }
 
 fn property_of(object: &Js, key: &str) -> Option<Js> {
@@ -255,13 +331,22 @@ fn property_of(object: &Js, key: &str) -> Option<Js> {
         Js::Str(text) if key == "length" => Some(Js::Num(text.encode_utf16().count() as f64)),
         Js::Str(text) => index().and_then(|index| {
             let units: Vec<u16> = text.encode_utf16().collect();
-            units.get(index).and_then(|unit| String::from_utf16(&[*unit]).ok()).map(Js::Str)
+            units
+                .get(index)
+                .and_then(|unit| String::from_utf16(&[*unit]).ok())
+                .map(Js::Str)
         }),
         Js::Array(items) if key == "length" => Some(Js::Num(items.len() as f64)),
         Js::Array(items) => index().map(|index| items.get(index).cloned().unwrap_or(Js::Undefined)),
         Js::Object(fields) => match fields.iter().find(|(name, _)| name == key) {
             Some((_, value)) => Some(value.clone()),
-            None if matches!(key, "constructor" | "toString" | "valueOf" | "hasOwnProperty" | "__proto__") => None,
+            None if matches!(
+                key,
+                "constructor" | "toString" | "valueOf" | "hasOwnProperty" | "__proto__"
+            ) =>
+            {
+                None
+            }
             None => Some(Js::Undefined),
         },
         _ => None,
@@ -269,11 +354,17 @@ fn property_of(object: &Js, key: &str) -> Option<Js> {
 }
 
 fn call(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
-    let arguments = elements(scopes, &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(), depth)?;
+    let arguments = elements(
+        scopes,
+        &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(),
+        depth,
+    )?;
     let callee = node.node("callee")?;
-    if callee.is("MemberExpression") { return calls::method(scopes, node, callee, &arguments, depth); }
+    if callee.is("MemberExpression") {
+        return calls::method(scopes, node, callee, &arguments, depth);
+    }
     let (function, _) = evaluate(scopes, callee, depth + 1)?;
-    if matches!(function, Js::Undefined | Js::Null) && node.flag("optional") {
+    if function.is_nullish() && node.flag("optional") {
         return Some((Js::Undefined, true));
     }
     let first = arguments.first();
@@ -303,24 +394,36 @@ fn identifier(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
         };
     };
     let definitions = scopes.defs(symbol);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let declaration = definition.node.parent()?;
-    let constant = declaration.text("kind").as_deref() == Some("const") || effectively_constant(scopes, symbol, definition.name);
-    if definition.kind != DefKind::Variable || !constant || !definition.node.node("id").is_some_and(|id| id.is("Identifier")) {
+    let constant =
+        declaration.text("kind").as_deref() == Some("const") || effectively_constant(scopes, symbol, definition.name);
+    if definition.kind != DefKind::Variable
+        || !constant
+        || !definition.node.node("id").is_some_and(|id| id.is("Identifier"))
+    {
         return None;
     }
-    let init = evaluate(scopes, definition.node.node("init")?, depth + 1)?.0;
-    if matches!(init, Js::Array(_) | Js::Object(_)) && mutated_in_property(scopes, symbol, depth) {
-        return None;
-    }
-    Some(init)
+    let init = definition.node.node("init")?;
+    scopes.evaluated.value(symbol, (symbol, depth), || {
+        let found = evaluate(scopes, init, depth + 1)?.0;
+        (!matches!(found, Js::Array(_) | Js::Object(_)) || !mutated_in_property(scopes, symbol, depth)).then_some(found)
+    })
 }
 
 /// `isEffectivelyConst`: one initializing write and only reads besides it.
 fn effectively_constant(scopes: &Scopes, symbol: oxc_semantic::SymbolId, name: Node) -> bool {
     let references = scopes.references(symbol);
-    let inits = references.iter().filter(|reference| reference.write && reference.identifier == name).count();
-    let reads = references.iter().filter(|reference| reference.read && !reference.write).count();
+    let inits = references
+        .iter()
+        .filter(|reference| reference.write && reference.identifier == name)
+        .count();
+    let reads = references
+        .iter()
+        .filter(|reference| reference.read && !reference.write)
+        .count();
     inits == 1 && reads + inits == references.len()
 }
 
@@ -332,9 +435,15 @@ fn mutated_in_property(scopes: &Scopes, symbol: oxc_semantic::SymbolId, depth: u
             node = parent;
         }
         let Some(parent) = node.parent() else { return false };
-        let written = (parent.is("AssignmentExpression") && parent.node("left") == Some(node)) || (parent.is("UpdateExpression") && parent.node("argument") == Some(node));
+        let written = (parent.is("AssignmentExpression") && parent.node("left") == Some(node))
+            || (parent.is("UpdateExpression") && parent.node("argument") == Some(node));
         let called = parent.is("CallExpression") && parent.node("callee") == Some(node) && node.is("MemberExpression");
-        let method = called.then(|| node.node("property").and_then(|property| property_key(scopes, node, property, depth))).flatten();
+        let method = called
+            .then(|| {
+                node.node("property")
+                    .and_then(|property| property_key(scopes, node, property, depth))
+            })
+            .flatten();
         written || method.is_some_and(|method| MUTATING_METHODS.contains(&method.as_str()))
     })
 }

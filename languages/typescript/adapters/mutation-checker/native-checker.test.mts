@@ -10,7 +10,7 @@ import {
   mutationTypecheck,
   nativeCheckerRuntime,
 } from './native-checker.mts';
-import { testOptions } from '../test-runners/typed/test-options.mts';
+import { testOptions } from '../test-runners/test-support/test-options.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { strictProjects } from './test-support/strict-project.mts';
 
@@ -108,6 +108,11 @@ describe('native mutation checker selection', () => {
     typescriptChecker: { prioritizePerformanceOverAccuracy: false },
   };
 
+  const watching = {
+    ...config,
+    checkerNodeArgs: ['--import', expect.stringMatching(/watch\/watch-delays-main\.mts$/u)],
+  };
+
   it('switches on the native preview without dropping other checker options', () => {
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: true }),
@@ -120,15 +125,27 @@ describe('native mutation checker selection', () => {
     });
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: false, previewLoads: true }),
-    ).toBe(config);
+    ).toEqual(watching);
   });
 
   it('keeps the TypeScript 6 checker when the installed compiler lacks the entry Stryker loads', () => {
     expect(
       mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: false }),
-    ).toBe(config);
+    ).toEqual(watching);
     expect(strykerNativePreviewLoads('./sync')).toBe(true);
     expect(strykerNativePreviewLoads('./missing-entry')).toBe(false);
+  });
+
+  it('keeps the TypeScript 6 checker where the compiler ships inside the package', () => {
+    const packageRoot = projects.create(
+      'export {};\n',
+      {},
+      {
+        'compilers/typescript7/package.json': '{"name":"typescript"}',
+      },
+    );
+
+    expect(strykerNativePreviewLoads('./unstable/sync', packageRoot)).toBe(false);
   });
 
   it.each([true, false])(

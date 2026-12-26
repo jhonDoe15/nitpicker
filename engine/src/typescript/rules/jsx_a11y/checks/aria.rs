@@ -9,14 +9,17 @@ use crate::typescript::rules::jsx_a11y::traits::roles::{explicit_role, implicit_
 use crate::typescript::rules::jsx_a11y::traits::suggest::suggestions;
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use serde_json::Value as Json;
+use std::fmt::Write as _;
 
 pub fn attribute(run: &mut Run, node: Node, tag: &Tag) {
     run.attempt("jsx-a11y/aria-props", |run| aria_props(run, node));
     run.attempt("jsx-a11y/aria-proptypes", |run| aria_proptypes(run, node));
     run.attempt("jsx-a11y/aria-role", |run| aria_role(run, node));
-    run.attempt("jsx-a11y/role-has-required-aria-props", |run| required_props(run, node, tag));
+    run.attempt("jsx-a11y/role-has-required-aria-props", |run| {
+        required_props(run, node, tag)
+    });
 }
 
 pub fn opening(run: &mut Run, tag: &Tag) {
@@ -34,7 +37,7 @@ fn aria_props(run: &mut Run, node: Node) -> Checked {
     let mut message = format!("{name}: This attribute is an invalid ARIA attribute.");
     let close = suggestions(&name, tables().aria.iter().map(|property| property.name.as_str()));
     if !close.is_empty() {
-        message.push_str(&format!(" Did you mean to use {}?", close.join(",")));
+        let _ = write!(message, " Did you mean to use {}?", close.join(","));
     }
     run.report("jsx-a11y/aria-props", node, message);
     Ok(())
@@ -58,12 +61,14 @@ fn permits(permitted: &[Json], value: &V) -> bool {
 
 fn valid(value: &V, kind: &str, permitted: &[Json]) -> bool {
     match (kind, value) {
-        ("boolean", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) | ("tristate", V::Bool(_)) => true,
+        ("boolean" | "tristate", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) => true,
         ("tristate", V::Str(text)) => text == "mixed",
         ("integer" | "number", value) => !matches!(value, V::Bool(_)) && !value.number().is_nan(),
         ("token", V::Str(text)) => permits(permitted, &V::text(text.to_lowercase())),
         ("token", value) => permits(permitted, value),
-        ("tokenlist", V::Str(text)) => text.split(' ').all(|token| permits(permitted, &V::text(token.to_lowercase()))),
+        ("tokenlist", V::Str(text)) => text
+            .split(' ')
+            .all(|token| permits(permitted, &V::text(token.to_lowercase()))),
         _ => false,
     }
 }
@@ -73,7 +78,9 @@ fn type_message(name: &str, kind: &str, permitted: &[Json]) -> String {
     match kind {
         "tristate" => format!("The value for {name} must be a boolean or the string \"mixed\"."),
         "token" => format!("The value for {name} must be a single token from the following: {values}."),
-        "tokenlist" => format!("The value for {name} must be a list of one or more tokens from the following: {values}."),
+        "tokenlist" => {
+            format!("The value for {name} must be a list of one or more tokens from the following: {values}.")
+        }
         "idlist" => format!("The value for {name} must be a list of strings that represent DOM element IDs (idlist)"),
         "id" => format!("The value for {name} must be a string that represents a DOM element ID"),
         _ => format!("The value for {name} must be a {kind}."),
@@ -83,7 +90,9 @@ fn type_message(name: &str, kind: &str, permitted: &[Json]) -> String {
 fn aria_proptypes(run: &mut Run, node: Node) -> Checked {
     let name = prop_name(node)?;
     let lower = name.to_lowercase();
-    let Some(property) = tables().property(&lower).filter(|_| lower.starts_with("aria-")) else { return Ok(()) };
+    let Some(property) = tables().property(&lower).filter(|_| lower.starts_with("aria-")) else {
+        return Ok(());
+    };
     let prop = Some(Prop::Attribute(node));
     if prop_value(prop)?.is_nullish() {
         return Ok(());
@@ -92,7 +101,11 @@ fn aria_proptypes(run: &mut Run, node: Node) -> Checked {
     if value == V::Null || valid(&value, &property.kind, &property.values) {
         return Ok(());
     }
-    run.report("jsx-a11y/aria-proptypes", node, type_message(&name, &property.kind, &property.values));
+    run.report(
+        "jsx-a11y/aria-proptypes",
+        node,
+        type_message(&name, &property.kind, &property.values),
+    );
     Ok(())
 }
 
@@ -104,9 +117,16 @@ fn aria_role(run: &mut Run, node: Node) -> Checked {
     if value.is_nullish() {
         return Ok(());
     }
-    let valid = value.string().split(' ').all(|name| tables().role(name).is_some_and(|role| !role.is_abstract));
+    let valid = value
+        .string()
+        .split(' ')
+        .all(|name| tables().role(name).is_some_and(|role| !role.is_abstract));
     if !valid {
-        run.report("jsx-a11y/aria-role", node, "Elements with ARIA roles must use a valid, non-abstract ARIA role.".into());
+        run.report(
+            "jsx-a11y/aria-role",
+            node,
+            "Elements with ARIA roles must use a valid, non-abstract ARIA role.".into(),
+        );
     }
     Ok(())
 }
@@ -125,7 +145,9 @@ fn required_props(run: &mut Run, node: Node, tag: &Tag) -> Checked {
         return Ok(());
     }
     for name in named {
-        let Some(role) = tables().role(name).filter(|role| !role.required.is_empty()) else { continue };
+        let Some(role) = tables().role(name).filter(|role| !role.required.is_empty()) else {
+            continue;
+        };
         let mut present = true;
         for required in &role.required {
             present = present && get_prop(&tag.attributes, required)?.is_some();
@@ -145,7 +167,11 @@ fn unsupported(run: &mut Run, tag: &Tag) -> Checked {
     if tables().dom.get(tag.kind()?) != Some(&true) {
         return Ok(());
     }
-    for attribute in tag.attributes.iter().filter(|attribute| !attribute.is("JSXSpreadAttribute")) {
+    for attribute in tag
+        .attributes
+        .iter()
+        .filter(|attribute| !attribute.is("JSXSpreadAttribute"))
+    {
         let name = prop_name(*attribute)?.to_lowercase();
         if name == "role" || tables().property(&name).is_some() {
             let message = format!(
@@ -166,8 +192,14 @@ fn supported_props(run: &mut Run, tag: &Tag) -> Checked {
     };
     let implicit = value.truthy() && role.is_none();
     let V::Str(name) = value else { return Ok(()) };
-    let Some(known) = tables().role(&name) else { return Ok(()) };
-    for attribute in tag.attributes.iter().filter(|attribute| !attribute.is("JSXSpreadAttribute")) {
+    let Some(known) = tables().role(&name) else {
+        return Ok(());
+    };
+    for attribute in tag
+        .attributes
+        .iter()
+        .filter(|attribute| !attribute.is("JSXSpreadAttribute"))
+    {
         if prop_value(Some(Prop::Attribute(*attribute)))?.is_nullish() {
             continue;
         }
@@ -176,7 +208,9 @@ fn supported_props(run: &mut Run, tag: &Tag) -> Checked {
             continue;
         }
         let message = if implicit {
-            format!("The attribute {attribute_name} is not supported by the role {name}. This role is implicit on the element {kind}.")
+            format!(
+                "The attribute {attribute_name} is not supported by the role {name}. This role is implicit on the element {kind}."
+            )
         } else {
             format!("The attribute {attribute_name} is not supported by the role {name}.")
         };
@@ -188,7 +222,9 @@ fn supported_props(run: &mut Run, tag: &Tag) -> Checked {
 /// `getLastPropValue`: the last space-separated word of the `role` prop, `None` when the rule stops there.
 fn last_role(tag: &Tag) -> Result<Option<String>, Unsure> {
     match prop_value(get_prop(&tag.attributes, "role")?)? {
-        V::Str(text) => Ok(Some(text.rsplit(' ').next().unwrap_or_default().to_string()).filter(|role| !role.is_empty())),
+        V::Str(text) => {
+            Ok(Some(text.rsplit(' ').next().unwrap_or_default().to_string()).filter(|role| !role.is_empty()))
+        }
         value if !value.truthy() => Ok(None),
         V::Array(items) if !items.contains(&V::text(" ")) => Ok(None),
         _ => Err(Unsure),
@@ -196,9 +232,14 @@ fn last_role(tag: &Tag) -> Result<Option<String>, Unsure> {
 }
 
 fn format_tag((name, attributes): &(String, Option<Vec<(String, Option<String>)>>)) -> Result<String, Unsure> {
-    let Some(attributes) = attributes else { return Ok(format!("<{name}>")) };
+    let Some(attributes) = attributes else {
+        return Ok(format!("<{name}>"));
+    };
     let (attribute, value) = attributes.first().ok_or(Unsure)?;
-    let value = value.as_deref().filter(|value| !value.is_empty()).map_or("...".to_string(), |value| format!("\"{value}\""));
+    let value = value
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .map_or("...".to_string(), |value| format!("\"{value}\""));
     Ok(format!("<{name} {attribute}={value}>"))
 }
 
@@ -217,7 +258,9 @@ fn tag_over_role(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     let Some(role) = last_role(tag)? else { return Ok(()) };
-    let Some(tags) = tables().role_elements.get(&role) else { return Ok(()) };
+    let Some(tags) = tables().role_elements.get(&role) else {
+        return Ok(());
+    };
     let kind = tag.kind()?;
     if tags.iter().any(|(name, _)| name == kind) {
         return Ok(());

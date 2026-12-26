@@ -1,0 +1,189 @@
+=== the_connection_is_destroyed_instead_of_returned
+--- src/app.ts
+import mysql from 'mysql2/promise';
+import { pool } from './db';
+import { withTimeout } from './timeout';
+const store = mysql.createPool(process.env.MYSQL_URL!);
+export async function report(sql: string) {
+  const client = await pool.connect();
+  let failure: Error | undefined;
+  try {
+    return await withTimeout(client.query(sql), 5_000);
+  } catch (error) {
+    failure = error as Error;
+    throw error;
+  } finally {
+    client.release(failure);
+  }
+}
+export async function stock(sql: string) {
+  const connection = await store.getConnection();
+  try {
+    const rows = await withTimeout(connection.query(sql), 5_000);
+    connection.release();
+    return rows;
+  } catch (error) {
+    connection.destroy();
+    throw error;
+  }
+}
+=== the_database_stops_the_query_before_the_wait_ends
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, statement_timeout: 4_000 });
+export async function report(sql: string) {
+  const client = await pool.connect();
+  try {
+    return await withTimeout(client.query(sql), 5_000);
+  } finally {
+    client.release();
+  }
+}
+=== a_transaction_that_refuses_late_queries
+--- src/app.ts
+import createKnex from 'knex';
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+const knex = createKnex({ client: 'pg', connection: process.env.DATABASE_URL });
+export const move = () =>
+  prisma.$transaction(async (tx) => {
+    const work = async () => {
+      await tx.account.update({ where: { id: 'a' }, data: { balance: { decrement: 10 } } });
+      await tx.account.update({ where: { id: 'b' }, data: { balance: { increment: 10 } } });
+    };
+    await withTimeout(work(), 1_000);
+  });
+export const add = (rows: any[]) =>
+  knex.transaction(async (trx) => {
+    const work = async () => {
+      for (const row of rows) await trx('contacts').insert(row);
+    };
+    await withTimeout(work(), 1_000);
+  });
+=== a_late_connection_is_handed_back
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export async function connect() {
+  const pending = pool.connect();
+  try {
+    return await withTimeout(pending, 1_000);
+  } catch (error) {
+    pending.then((client) => client.release(), () => {});
+    throw error;
+  }
+}
+=== the_pool_itself_stops_waiting
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2_000 });
+export const connect = () => withTimeout(pool.connect(), 3_000);
+=== the_lock_package_has_its_own_timeout
+--- src/app.ts
+import { Mutex, withTimeout } from 'async-mutex';
+import { rebuildIndex } from './search';
+const mutex = withTimeout(new Mutex(), 500);
+export const rebuild = () => mutex.runExclusive(() => rebuildIndex());
+export async function rebuildOnce() {
+  const release = await mutex.acquire();
+  await rebuildIndex().finally(release);
+}
+--- src/search.ts
+import { prisma } from './prisma';
+export async function rebuildIndex() {
+  await prisma.word.deleteMany();
+  for (const { text } of await prisma.page.findMany()) await prisma.word.create({ data: { text } });
+}
+=== the_wait_is_around_the_lock_and_not_under_it
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+import { rebuildIndex } from './search';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+export const rebuild = () =>
+  withTimeout(mutex.runExclusive(() => rebuildIndex()), 30_000).catch((error) => console.warn('still running', error));
+--- src/search.ts
+import { prisma } from './prisma';
+export async function rebuildIndex() {
+  await prisma.word.deleteMany();
+  for (const { text } of await prisma.page.findMany()) await prisma.word.create({ data: { text } });
+}
+=== a_lock_around_a_read
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+let settings: any;
+export const load = () =>
+  mutex.runExclusive(async () => {
+    settings ??= await withTimeout(prisma.setting.findMany(), 2_000);
+    return settings;
+  });
+=== the_lock_is_kept_until_the_work_has_ended
+--- src/app.ts
+import { Mutex } from 'async-mutex';
+import { rebuildIndex } from './search';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+export async function rebuild() {
+  const release = await mutex.acquire();
+  const work = rebuildIndex().finally(release);
+  await withTimeout(work, 30_000).catch((error) => console.warn('still running', error));
+}
+--- src/search.ts
+import { prisma } from './prisma';
+export async function rebuildIndex() {
+  await prisma.word.deleteMany();
+  for (const { text } of await prisma.page.findMany()) await prisma.word.create({ data: { text } });
+}
+=== the_new_client_is_closed_when_it_is_late
+--- src/app.ts
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+export async function open(url: string) {
+  const client = createClient({ url });
+  try {
+    await withTimeout(client.connect(), 2_000);
+    return client;
+  } catch (error) {
+    client.destroy();
+    throw error;
+  }
+}
+=== a_shared_client_may_go_on_connecting
+--- src/app.ts
+import { createClient, type RedisClientType } from 'redis';
+import { withTimeout } from './timeout';
+const shared = createClient({ url: process.env.REDIS_URL });
+export const start = () => withTimeout(shared.connect(), 2_000);
+export class Cache {
+  private readonly client: RedisClientType = createClient({ url: process.env.REDIS_URL });
+  start() {
+    return withTimeout(this.client.connect(), 2_000);
+  }
+}
+=== a_limit_on_how_much_runs_at_once_is_no_lock
+--- src/app.ts
+import pLimit from 'p-limit';
+import { resize } from '@shop/images';
+import { withTimeout } from './timeout';
+const limit = pLimit(4);
+export const resizeAll = (images: string[]) =>
+  Promise.all(images.map((image) => limit(() => withTimeout(resize(image), 10_000))));
+=== a_temporary_folder_that_is_gone_only_stops_the_work
+--- src/app.ts
+import { mkdtemp, rm } from 'node:fs/promises';
+import { convert } from '@shop/images';
+import { withTimeout } from './timeout';
+export async function thumbnail(image: string) {
+  const dir = await mkdtemp('/tmp/image-');
+  try {
+    return await withTimeout(convert(image, dir), 10_000);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

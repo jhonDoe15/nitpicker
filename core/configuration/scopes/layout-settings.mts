@@ -8,8 +8,8 @@ import {
   validateFolderGlobs,
   validateStringArray,
 } from '../../../shared/config.mts';
-import { factRuleSettings, isPlainObject } from '../views/config-views.mts';
-import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
+import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
+import { fieldOf, textsOf, isPlainObject } from '../../../shared/values/readers.mts';
 import { didYouMean } from '../../../shared/messages/closest-match.mts';
 
 export const TYPESCRIPT_PRESETS: readonly (string | undefined)[] = [
@@ -33,9 +33,11 @@ export function layoutKeysFor(preset: string | undefined, history?: unknown): st
     ...factRuleSettings(preset ?? 'typescript'),
     ...(fieldOf(history, 'coChange') === true ? ['layout.featureRoots'] : []),
   ];
-  return TYPESCRIPT_PRESETS.includes(preset)
-    ? LAYOUT_KEYS
-    : FEATURE_LAYOUT_KEYS.filter((key) => settings.includes(`layout.${key}`));
+  if (TYPESCRIPT_PRESETS.includes(preset)) {
+    return LAYOUT_KEYS;
+  }
+  const supported = new Set(settings);
+  return FEATURE_LAYOUT_KEYS.filter((key) => supported.has(`layout.${key}`));
 }
 
 export function validateLayout(
@@ -50,22 +52,29 @@ export function validateLayout(
   for (const [key, value] of Object.entries(layout)) {
     if (LAYOUT_KEYS.includes(key) && !allowed.includes(key)) {
       throw configError(
-        `"layout.${key}" is not supported with "preset": "${String(preset)}": it describes TypeScript source folders. Layout keys with ${String(preset)}: ${keyList(allowed)}`,
+        `"layout.${key}" is not supported with "preset": "${String(preset)}": it describes TypeScript source folders. Layout keys with ${String(preset)}: ${allowed.join(', ')}`,
       );
     }
-    validateLayoutEntry(key, value, allowed);
+    validateLayoutEntry(key, value, { allowed, wholeProject: coversProject(layout) });
   }
 }
 
-function keyList(keys: readonly string[]): string {
-  return keys.length === 0 ? 'none yet' : keys.join(', ');
+function coversProject(layout: Record<string, unknown>): boolean {
+  return textsOf(layout['sourceRoots']).some((root) => isProjectRootSpelling(root));
 }
 
-function validateLayoutEntry(key: string, value: unknown, allowed: readonly string[]): void {
+function validateLayoutEntry(
+  key: string,
+  value: unknown,
+  {
+    allowed,
+    wholeProject,
+  }: { readonly allowed: readonly string[]; readonly wholeProject: boolean },
+): void {
   if (!allowed.includes(key)) {
     const suggestion = didYouMean(key, allowed);
     throw configError(
-      `unknown layout key "${key}"${suggestion === '' ? `. Allowed layout keys: ${keyList(allowed)}` : suggestion}`,
+      `unknown layout key "${key}"${suggestion === '' ? `. Allowed layout keys: ${allowed.join(', ')}` : suggestion}`,
     );
   }
   validateStringArray(value, `layout.${key}`);
@@ -76,24 +85,30 @@ function validateLayoutEntry(key: string, value: unknown, allowed: readonly stri
   if (GLOB_LAYOUT_KEYS.includes(key)) {
     return;
   }
-  const roots = textsOf(value);
+  validateRoots(key, textsOf(value), key === 'sourceRoots' || wholeProject);
+}
+
+function validateRoots(key: string, roots: readonly string[], mayBeProject: boolean): void {
   if (roots.length === 0) {
     throw configError(`"layout.${key}" must not be empty`);
   }
   for (const root of roots) {
-    if (!isProjectRelativeDirectory(root, key)) {
+    if (!isProjectRelativeDirectory(root, mayBeProject)) {
       throw configError(`"layout.${key}" entries must be directories inside the project: ${root}`);
     }
   }
 }
 
-function isProjectRootSpelling(normalized: string): boolean {
-  return normalized.split('/').every((segment) => segment === '' || segment === '.');
+function isProjectRootSpelling(root: string): boolean {
+  return root
+    .replaceAll('\\', '/')
+    .split('/')
+    .every((segment) => segment === '' || segment === '.');
 }
 
-function isProjectRelativeDirectory(root: string, key: string): boolean {
+function isProjectRelativeDirectory(root: string, mayBeProject: boolean): boolean {
   const normalized = root.replaceAll('\\', '/');
-  if (key !== 'sourceRoots' && isProjectRootSpelling(normalized)) {
+  if (!mayBeProject && isProjectRootSpelling(normalized)) {
     return false;
   }
   return (

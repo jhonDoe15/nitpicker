@@ -121,11 +121,11 @@ function patchBoth(patches: readonly PatchSpec[]): PatchHooks['patch'] {
       .join('');
 }
 
-function fix(
+async function fix(
   repository: Repository,
   tools: FakeJvmTools,
   { selectedRules, config = { preset: 'java' }, headPolicy = {}, allFiles = false }: FixExtras = {},
-): FixOutcome {
+): Promise<FixOutcome> {
   return fixWorkingTree({
     ...BASE_OPTIONS,
     allFiles,
@@ -188,10 +188,10 @@ function patchCall({ patchCalls }: FakeJvmTools, index = 0): PatchCall {
 }
 
 describe('--fix with Error Prone on Gradle', () => {
-  it('fixes the changed file for the safe checks and leaves the untouched file as it was', () => {
+  it('fixes the changed file for the safe checks and leaves the untouched file as it was', async () => {
     const repository = topic(LIVE);
 
-    const result = fix(repository, toolsWith([OVERRIDE]));
+    const result = await fix(repository, toolsWith([OVERRIDE]));
 
     expect(read(repository, `${JAVA}/Changed.java`)).toBe(OVERRIDDEN);
     expect(read(repository, `${JAVA}/Untouched.java`)).toBe(CLASS('Untouched'));
@@ -203,11 +203,11 @@ describe('--fix with Error Prone on Gradle', () => {
     expect(result.toolErrors).toEqual([]);
   });
 
-  it('runs the init script task with the safe checks and a patch directory, never in place', () => {
+  it('runs the init script task with the safe checks and a patch directory, never in place', async () => {
     const repository = topic(LIVE);
     const tools = fakeJvmTools();
 
-    fix(repository, tools);
+    await fix(repository, tools);
 
     const call = patchCall(tools);
     const at = call.args.indexOf('-I');
@@ -219,13 +219,15 @@ describe('--fix with Error Prone on Gradle', () => {
     expect(call.flags.some((flag) => flag.startsWith('-XepPatchLocation:'))).toBe(true);
   });
 
-  it('applies a review check only when the rule is selected, and then only that check', () => {
+  it('applies a review check only when the rule is selected, and then only that check', async () => {
     const repository = topic(LIVE);
     const tools = toolsWith([INNER]);
 
-    const plain = fix(repository, tools);
+    const plain = await fix(repository, tools);
     const unchanged = read(repository, `${JAVA}/Changed.java`);
-    const selected = fix(repository, tools, { selectedRules: ['errorprone/ClassCanBeStatic'] });
+    const selected = await fix(repository, tools, {
+      selectedRules: ['errorprone/ClassCanBeStatic'],
+    });
 
     expect(plain.fixedFindings).toEqual([]);
     expect(unchanged).toBe(CLASS('Changed'));
@@ -237,28 +239,28 @@ describe('--fix with Error Prone on Gradle', () => {
     ]);
   });
 
-  it('skips the compile when the selected rules are not Error Prone checks', () => {
+  it('skips the compile when the selected rules are not Error Prone checks', async () => {
     const tools = fakeJvmTools();
 
-    fix(topic(LIVE), tools, { selectedRules: ['checkstyle/UpperEll'] });
+    await fix(topic(LIVE), tools, { selectedRules: ['checkstyle/UpperEll'] });
 
     expect(tools.patchCalls).toEqual([]);
   });
 
-  it('skips the compile when no Java file changed', () => {
+  it('skips the compile when no Java file changed', async () => {
     const tools = fakeJvmTools();
 
-    fix(topic({ 'README.md': 'x\n' }), tools);
+    await fix(topic({ 'README.md': 'x\n' }), tools);
 
     expect(tools.patchCalls).toEqual([]);
   });
 
-  it('reports a failed compile as a tool error', () => {
+  it('reports a failed compile as a tool error', async () => {
     const tools = toolsWith([OVERRIDE], {
       failure: { 'error-prone-patch': { status: 1, stdout: '', stderr: 'compilation failed' } },
     });
 
-    const result = fix(topic(LIVE), tools);
+    const result = await fix(topic(LIVE), tools);
 
     expect(result.toolErrors.map((error) => fieldOf(error, 'tool'))).toEqual(['error-prone-fix']);
     expect(textOf(fieldOf(result.toolErrors[0], 'message'))).toMatch(
@@ -267,19 +269,19 @@ describe('--fix with Error Prone on Gradle', () => {
     expect(result.fixedFindings).toEqual([]);
   });
 
-  it('leaves a hunk alone when the file no longer has its old lines', () => {
+  it('leaves a hunk alone when the file no longer has its old lines', async () => {
     const stale = (file: string): string =>
       OVERRIDE_PATCH(file).replace('-    void run() {}', '-    void gone() {}');
 
-    const result = fix(topic(LIVE), toolsWith([['MissingOverride', stale]]));
+    const result = await fix(topic(LIVE), toolsWith([['MissingOverride', stale]]));
 
     expect(result.fixedFindings).toEqual([]);
   });
 
-  it('fixes every file of the project for the named rule with --all', () => {
+  it('fixes every file of the project for the named rule with --all', async () => {
     const repository = topic(LIVE);
 
-    const result = fix(repository, toolsWith([OVERRIDE]), {
+    const result = await fix(repository, toolsWith([OVERRIDE]), {
       allFiles: true,
       selectedRules: ['errorprone/MissingOverride'],
     });
@@ -288,7 +290,19 @@ describe('--fix with Error Prone on Gradle', () => {
     expect(result.fixedFiles).toEqual([`${JAVA}/Changed.java`, `${JAVA}/Untouched.java`]);
   });
 
-  it('keeps every hunk of a file that is new on this branch', () => {
+  it('gives the hunks of a compile that reports no diagnostics to the only check asked', async () => {
+    const repository = topic(LIVE);
+    const tools = fakeJvmTools({ patch: fakeErrorPronePatch({ patch: patchBoth([OVERRIDE]) }) });
+
+    const result = await fix(repository, tools, {
+      selectedRules: ['errorprone/MissingOverride'],
+    });
+
+    expect(read(repository, `${JAVA}/Changed.java`)).toBe(OVERRIDDEN);
+    expect(result.toolErrors).toEqual([]);
+  });
+
+  it('keeps every hunk of a file that is new on this branch', async () => {
     const repository = topic({ [`${JAVA}/Fresh.java`]: CLASS('Fresh') });
     const tools = fakeJvmTools({
       patch: fakeErrorPronePatch({
@@ -300,12 +314,12 @@ describe('--fix with Error Prone on Gradle', () => {
       }),
     });
 
-    const result = fix(repository, tools);
+    const result = await fix(repository, tools);
 
     expect(result.fixedFiles).toEqual([`${JAVA}/Fresh.java`]);
   });
 
-  it('keeps the settings of the gate: the declared Error Prone flags go with the patch flags', () => {
+  it('keeps the settings of the gate: the declared Error Prone flags go with the patch flags', async () => {
     const repository = topic(LIVE);
     writeFiles(repository.root, {
       'build.gradle': `plugins { id 'java'; id 'net.ltgt.errorprone' version '4.1.0' }
@@ -318,7 +332,7 @@ tasks.withType(JavaCompile).configureEach {
     });
     const tools = fakeJvmTools();
 
-    fix(repository, tools, {
+    await fix(repository, tools, {
       headPolicy: { toolPrecedence: { errorprone: ['project'] } },
     });
 
@@ -335,10 +349,10 @@ tasks.withType(JavaCompile).configureEach {
 describe('--fix with Error Prone on Maven', () => {
   const MAVEN = { 'pom.xml': '<project/>\n' };
 
-  it('fixes the changed file and leaves the untouched file as it was', () => {
+  it('fixes the changed file and leaves the untouched file as it was', async () => {
     const repository = topic(LIVE, MAVEN);
 
-    const result = fix(repository, toolsWith([OVERRIDE]));
+    const result = await fix(repository, toolsWith([OVERRIDE]));
 
     expect(read(repository, `${JAVA}/Changed.java`)).toBe(OVERRIDDEN);
     expect(read(repository, `${JAVA}/Untouched.java`)).toBe(CLASS('Untouched'));
@@ -349,12 +363,14 @@ describe('--fix with Error Prone on Maven', () => {
     expect(result.toolErrors).toEqual([]);
   });
 
-  it('applies a review check only when the rule is selected', () => {
+  it('applies a review check only when the rule is selected', async () => {
     const repository = topic(LIVE, MAVEN);
     const tools = toolsWith([INNER]);
 
-    const plain = fix(repository, tools);
-    const selected = fix(repository, tools, { selectedRules: ['errorprone/ClassCanBeStatic'] });
+    const plain = await fix(repository, tools);
+    const selected = await fix(repository, tools, {
+      selectedRules: ['errorprone/ClassCanBeStatic'],
+    });
 
     expect(plain.fixedFindings).toEqual([]);
     expect(selected.fixedFindings).toEqual([
@@ -362,12 +378,12 @@ describe('--fix with Error Prone on Maven', () => {
     ]);
   });
 
-  it('reports a failed Maven run as a tool error', () => {
+  it('reports a failed Maven run as a tool error', async () => {
     const tools = toolsWith([OVERRIDE], {
       failure: { 'error-prone-patch': { status: 1, stdout: '', stderr: 'no compiler' } },
     });
 
-    const result = fix(topic(LIVE, MAVEN), tools);
+    const result = await fix(topic(LIVE, MAVEN), tools);
 
     expect(result.toolErrors.map((error) => fieldOf(error, 'tool'))).toEqual(['error-prone-fix']);
   });

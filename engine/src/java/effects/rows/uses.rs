@@ -17,11 +17,15 @@ impl<'a> Uses<'a> {
         let mut loads: HashMap<u32, Vec<usize>> = HashMap::new();
         for index in 0..flow.len() {
             for operand in flow.operands(index) {
-                operand.iter().for_each(|source| consumers.entry(*source).or_default().push(index));
+                for source in operand {
+                    consumers.entry(*source).or_default().push(index);
+                }
             }
             if origins::is_load(flow, index) {
                 let stores = flow.local(index).unwrap_or_default();
-                stores.iter().for_each(|store| loads.entry(*store).or_default().push(index));
+                for store in stores {
+                    loads.entry(*store).or_default().push(index);
+                }
             }
         }
         Uses { flow, consumers, loads }
@@ -34,23 +38,24 @@ impl<'a> Uses<'a> {
         let mut pending = VecDeque::from([producer]);
         while seen.len() < 200 {
             let Some(alias) = pending.pop_front() else { break };
-            for user in self.consumers.get(&(alias as u32)).map_or(&[][..], Vec::as_slice) {
-                let user = *user;
-                if self.flow.is(user, CHECKCAST) || self.flow.is(user, DUP) {
-                    if seen.insert(user) {
-                        pending.push_back(user);
+            for user in Self::listed(&self.consumers, alias) {
+                let aliases = if self.flow.is(*user, CHECKCAST) || self.flow.is(*user, DUP) {
+                    std::slice::from_ref(user)
+                } else if self.flow.is(*user, ASTORE) {
+                    Self::listed(&self.loads, *user)
+                } else {
+                    if !found.contains(user) {
+                        found.push(*user);
                     }
-                } else if self.flow.is(user, ASTORE) {
-                    for load in self.loads.get(&(user as u32)).map_or(&[][..], Vec::as_slice) {
-                        if seen.insert(*load) {
-                            pending.push_back(*load);
-                        }
-                    }
-                } else if !found.contains(&user) {
-                    found.push(user);
-                }
+                    continue;
+                };
+                pending.extend(aliases.iter().copied().filter(|alias| seen.insert(*alias)));
             }
         }
         found
+    }
+
+    fn listed(places: &HashMap<u32, Vec<usize>>, at: usize) -> &[usize] {
+        places.get(&(at as u32)).map_or(&[], Vec::as_slice)
     }
 }

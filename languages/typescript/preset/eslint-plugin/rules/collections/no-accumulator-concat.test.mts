@@ -1,12 +1,12 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-accumulator-concat.mts';
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-accumulator-concat', rule, {
+ruleTester.run('no-accumulator-concat', {
   valid: cases([
     'items.reduce((sum, item) => sum + item.price, 0);',
+    'let out; for (const item of items) { out = out.concat(item); }',
     'items.reduce(combine, []);',
     'items.reduce(({ total }, item) => total.concat(item), []);',
     'items.reduce(() => [].concat(1), []);',
@@ -36,7 +36,7 @@ ruleTester.run('no-accumulator-concat', rule, {
 
 const { tester, typed } = typedIoProject('accumulator-concat', 'export const none = 0;');
 
-tester.run('no-accumulator-concat with types', rule, {
+tester.run('no-accumulator-concat with types', {
   valid: [
     [
       'export function text(parts: string[]) {',
@@ -80,7 +80,7 @@ tester.run('no-accumulator-concat with types', rule, {
   ],
 });
 
-ruleTester.run('no-accumulator-concat reports other accumulator copies in reduce', rule, {
+ruleTester.run('no-accumulator-concat reports other accumulator copies in reduce', {
   valid: cases([
     'items.reduce((acc, item) => Object.assign(acc, { [item.id]: item }), {});',
     'items.reduce((acc, item) => { acc.push(Array.from(item.tags)); return acc; }, []);',
@@ -127,7 +127,7 @@ ruleTester.run('no-accumulator-concat reports other accumulator copies in reduce
 
 const copies = typedIoProject('accumulator-copies', 'export const none = 0;');
 
-copies.tester.run('no-accumulator-concat copies with types', rule, {
+copies.tester.run('no-accumulator-concat copies with types', {
   valid: [
     "export function a(parts: string[]) { return parts.reduce((text, part) => text.slice(0, 9) + part, ''); }",
     'export function b(parts: string[], seed: Set<string>) { return parts.reduce((all, part) => all.add(part), seed); }',
@@ -144,7 +144,7 @@ copies.tester.run('no-accumulator-concat copies with types', rule, {
 
 const strings = typedIoProject('accumulator-concat-strings', 'export const none = 0;');
 
-strings.tester.run('no-accumulator-concat leaves strings and non-array unions alone', rule, {
+strings.tester.run('no-accumulator-concat leaves strings and non-array unions alone', {
   valid: [
     "export function a(parts: string[]) { let text = ''; for (const part of parts) { text = text.concat(part); } return text; }",
     "export function b(parts: string[]) { let text: string = ''; for (const part of parts) { text = text.concat(part); } return text; }",
@@ -167,7 +167,7 @@ strings.tester.run('no-accumulator-concat leaves strings and non-array unions al
   ],
 });
 
-ruleTester.run('no-accumulator-concat without types only trusts an array literal seed', rule, {
+ruleTester.run('no-accumulator-concat without types only trusts an array literal seed', {
   valid: cases([
     "let text = ''; for (const part of parts) { text = text.concat(part); }",
     'let all = existing; for (const part of parts) { all = all.concat(part); }',

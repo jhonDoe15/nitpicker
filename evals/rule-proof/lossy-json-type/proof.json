@@ -1,0 +1,138 @@
+{
+  "issue": 5010,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["lossy-json-type"],
+  "runner": "command",
+  "command": ["lossy-json-type", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports values read from JSON whose declared type has a Date, Map or Set in it, also when the type is in another module. No wrong reports.",
+  "cases": [
+    {
+      "name": "ratchet-history-dates",
+      "kind": "fix",
+      "repo": "https://github.com/kcemate/ratchet-legacy",
+      "commit": "3637eaa6ae68ff2c3a4a888fa1910184828d47cd",
+      "fixed": "8730594c78a08627d6e2fb09aa8a0b728e1c5005",
+      "files": ["package.json", "tsconfig.json", "src/core", "src/types.ts"],
+      "at": [
+        {
+          "file": "src/core/history.ts",
+          "lines": [46, 46]
+        },
+        {
+          "file": "src/core/history.ts",
+          "lines": [69, 69]
+        }
+      ]
+    },
+    {
+      "name": "airwaylab-nights-dates",
+      "kind": "fix",
+      "repo": "https://github.com/airwaylab-app/airwaylab",
+      "commit": "8086fec1b9c0debd3f023b077fa8b633ad255df5",
+      "fixed": "81c094ad56149192208e7522d1c2b2b2b187c8c8",
+      "files": ["package.json", "tsconfig.json", "lib"],
+      "at": [
+        {
+          "file": "lib/storage/nights-sync.ts",
+          "lines": [19, 19]
+        }
+      ]
+    },
+    {
+      "name": "retirement-profile-clone",
+      "kind": "fix",
+      "repo": "https://github.com/ctrimm/us-federal-employee-retirement-planner",
+      "commit": "063f08e03ee3b28d637c6d807c04e34f91b2587c",
+      "fixed": "ee50469f34624d6e0412b7dc03ea2c697f3e4ac7",
+      "files": ["package.json", "tsconfig.json", "src/ferex"],
+      "at": [
+        {
+          "file": "src/ferex/hooks/useScenario.ts",
+          "lines": [17, 17]
+        }
+      ]
+    },
+    {
+      "name": "touchgal",
+      "kind": "sample",
+      "repo": "https://github.com/KunMoe/kun-touchgal-next",
+      "commit": "53f68822c7d2ec23318f9e74da1cdb73b7be39d1",
+      "files": ["package.json", "tsconfig.json", "components/game/resource"]
+    },
+    {
+      "name": "amirardalan-portfolio",
+      "kind": "sample",
+      "repo": "https://github.com/amirardalan/portfolio",
+      "commit": "b205ecf6496f8e7525de4ad7463a6fd6d4119f77",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "evlog",
+      "kind": "sample",
+      "repo": "https://github.com/evloghq/evlog",
+      "commit": "c1cd0f54253d3f8edd24ab2f531051ab9f863d9c",
+      "files": ["packages/evlog/package.json", "packages/evlog/tsconfig.json", "packages/evlog/src"]
+    },
+    {
+      "name": "omnichat",
+      "kind": "sample",
+      "repo": "https://github.com/guitaripod/omnichat",
+      "commit": "b864415e55ba3e4bb3489b06919e405031b8bb8a",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "lmring",
+      "kind": "sample",
+      "repo": "https://github.com/llm-ring/lmring",
+      "commit": "da31a16a194bd01ae5d253de42c0eba1ba814487",
+      "files": ["apps/web/package.json", "apps/web/tsconfig.json", "apps/web/src"]
+    },
+    {
+      "name": "rakkasjs",
+      "kind": "sample",
+      "repo": "https://github.com/rakkasjs/rakkasjs",
+      "commit": "98c91e17adc3b4c5bd59b56bea01b275350bfbeb",
+      "files": [
+        "packages/rakkasjs/package.json",
+        "packages/rakkasjs/tsconfig.json",
+        "packages/rakkasjs/src/features/client-side-navigation"
+      ]
+    },
+    {
+      "name": "shadcn-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/shadcndashboard/next-shadcn-dashboard",
+      "commit": "91deb10215bc6b567d881c608a9ad794e894994f",
+      "files": ["package.json", "tsconfig.json", "app"]
+    },
+    {
+      "name": "trycompai",
+      "kind": "sample",
+      "repo": "https://github.com/trycompai/comp",
+      "commit": "2159150cd346337e433868dada8e867bbbbc7a40",
+      "files": ["apps/app/package.json", "apps/app/tsconfig.json", "apps/app/src/utils"]
+    },
+    {
+      "name": "hash",
+      "kind": "sample",
+      "repo": "https://github.com/ujen5173/hash",
+      "commit": "323a18958c4f57294836fc8f5b9aca01f75f281b",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "open-course",
+      "kind": "sample",
+      "repo": "https://github.com/zarif007/Open-Course",
+      "commit": "dab37a443a93b1bd4ce4e3f636fc5e926b2a2a6f",
+      "files": ["package.json", "tsconfig.json", "src"]
+    }
+  ]
+}

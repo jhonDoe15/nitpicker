@@ -1,7 +1,8 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, Edit, Span } from '../../../extract-types.mts';
 import type { KotlinRequest } from '../request.mts';
-import { lastSegment, withLineEndingOf } from '../../../jvm-views.mts';
+import { lastSegment } from '../../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import {
   codeParts,
   descendants,
@@ -43,7 +44,6 @@ function definedAndUsed(run: Run): Node[] {
     const names = descendants(statement).filter(({ type }) => type === 'identifier');
     return (
       statement.type === 'property_declaration' &&
-      codeParts(variableOf(statement) ?? statement).length > 0 &&
       names.some(({ text }) => usedAfter(run, text) && declaredNames(statement).has(text))
     );
   });
@@ -51,11 +51,13 @@ function definedAndUsed(run: Run): Node[] {
 
 function valueOf(declaration: Node): Attempt<{ value: Value }> {
   const type = typeFromDeclaration(declaration);
-  const keyword = codeParts(declaration).find(({ type: kind }) => kind === 'val' || kind === 'var');
-  const variable = variableOf(declaration);
-  if (type === undefined || keyword === undefined || variable === undefined) {
+  if (type === undefined) {
     return { declined: 'the type of the value the run defines is not written out' };
   }
+  const keyword = present(
+    codeParts(declaration).find(({ type: kind }) => kind === 'val' || kind === 'var'),
+  );
+  const variable = present(variableOf(declaration));
   const name = present(codeParts(variable)[0]).text;
   return {
     value: { name, type, keyword: keyword.type, annotated: codeParts(variable).length > 1 },
@@ -98,8 +100,7 @@ function outputProblem(sides: Pair2, bindings: KotlinAligned['bindings']): strin
   if (a === undefined || b === undefined) {
     return a === b ? undefined : 'only one run defines a value used after it';
   }
-  const same = a.type === b.type && a.keyword === b.keyword && a.annotated === b.annotated;
-  return same && bound(bindings, [a.name, b.name]) ? undefined : 'the runs define different values';
+  return bound(bindings, [a.name, b.name]) ? undefined : 'the runs define different values';
 }
 
 function inputsOf(sides: Pair2, bindings: KotlinAligned['bindings']): Attempt<{ inputs: Input[] }> {
@@ -115,7 +116,7 @@ function inputsOf(sides: Pair2, bindings: KotlinAligned['bindings']): Attempt<{ 
   if (risky || inputs.includes(undefined)) {
     return { declined: 'a value the run reads has no plain declared type' };
   }
-  return { inputs: inputs.flatMap((input) => (input === undefined ? [] : [input])) };
+  return { inputs: inputs.map((input) => present(input)) };
 }
 
 function alignment(sides: Pair2): Attempt<KotlinAligned> {
@@ -180,25 +181,35 @@ function planFunction(
     : { helper, inputs: inputs.inputs };
 }
 
+function claimedEdits(
+  { claimed, text }: KotlinRequest,
+  sides: Pair2,
+  { helper, inputs }: { helper: ExtractedFunction; inputs: Input[] },
+): Edit[] {
+  claimed.add(helper.name);
+  return partialEdits(sides, { helper, inputs }, text).map((edit) => ({
+    ...edit,
+    text: withLineEndingOf(text, edit.text),
+  }));
+}
+
 export function partialExtraction(request: KotlinRequest): Attempt<{ edits: Edit[] }> {
   const problem = pairProblem(request.methods);
+  if (problem !== undefined) {
+    return { declined: problem };
+  }
   const found = sidesOf(request);
-  if (problem !== undefined || found.declined !== undefined) {
-    return { declined: problem ?? found.declined ?? '' };
+  if (found.declined !== undefined) {
+    return found;
   }
   const { sides } = found;
   const refused = ownershipProblem(sides);
-  const planned = refused === undefined ? planFunction(request, sides) : undefined;
-  if (refused !== undefined || planned === undefined || planned.declined !== undefined) {
-    return { declined: refused ?? planned?.declined ?? '' };
+  if (refused !== undefined) {
+    return { declined: refused };
   }
-  const { helper, inputs } = planned;
-  const { claimed, text } = request;
-  claimed.add(helper.name);
-  return {
-    edits: partialEdits(sides, { helper, inputs }, text).map((edit) => ({
-      ...edit,
-      text: withLineEndingOf(text, edit.text),
-    })),
-  };
+  const planned = planFunction(request, sides);
+  if (planned.declined !== undefined) {
+    return planned;
+  }
+  return { edits: claimedEdits(request, sides, planned) };
 }

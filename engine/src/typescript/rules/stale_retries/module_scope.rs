@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::loaded_module;
 use crate::typescript::rules::writes::syntax::string_value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 fn statements(program: Node) -> Vec<Node> {
@@ -18,7 +19,7 @@ fn statements(program: Node) -> Vec<Node> {
 
 fn pattern_locals(pattern: Node) -> Vec<String> {
     if pattern.is("Identifier") {
-        return pattern.name().map(|name| vec![name.into_owned()]).unwrap_or_default();
+        return pattern.name().map_or_default(|name| vec![name.into_owned()]);
     }
     if !pattern.is("ObjectPattern") {
         return Vec::new();
@@ -27,32 +28,52 @@ fn pattern_locals(pattern: Node) -> Vec<String> {
         .nodes("properties")
         .into_iter()
         .filter(|property| property.is("Property"))
-        .filter_map(|property| property.node("value").filter(|value| value.is("Identifier")).and_then(|value| value.name()).map(|name| name.into_owned()))
+        .filter_map(|property| {
+            property
+                .node("value")
+                .filter(|value| value.is("Identifier"))
+                .and_then(|value| value.name())
+                .map(Cow::into_owned)
+        })
         .collect()
 }
 
 fn statement_bindings(statement: Node) -> Vec<(String, String)> {
     if statement.is("ImportDeclaration") {
-        let source = statement.node("source").and_then(|source| source.text("value")).map(|text| text.into_owned()).unwrap_or_default();
+        let source = statement
+            .node("source")
+            .and_then(|source| source.text("value"))
+            .map_or_default(Cow::into_owned);
         return statement
             .nodes("specifiers")
             .into_iter()
-            .filter_map(|specifier| specifier.node("local").and_then(|local| local.name()).map(|name| (name.into_owned(), source.clone())))
+            .filter_map(|specifier| {
+                specifier
+                    .node("local")
+                    .and_then(|local| local.name())
+                    .map(|name| (name.into_owned(), source.clone()))
+            })
             .collect();
     }
     if statement.is("TSImportEqualsDeclaration") {
-        let reference = statement.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"));
+        let reference = statement
+            .node("moduleReference")
+            .filter(|reference| reference.is("TSExternalModuleReference"));
         let source = reference.and_then(|reference| string_value(reference.node("expression")));
         let local = statement.node("id").and_then(|id| id.name());
-        return source.zip(local).map(|(source, local)| vec![(local.into_owned(), source)]).unwrap_or_default();
+        return source
+            .zip(local)
+            .map_or_default(|(source, local)| vec![(local.into_owned(), source)]);
     }
     if !statement.is("VariableDeclaration") {
         return Vec::new();
     }
     let mut found = Vec::new();
     for declarator in statement.nodes("declarations") {
-        let Some(source) = loaded_module(declarator.node("init")) else { continue };
-        let locals = declarator.node("id").map(pattern_locals).unwrap_or_default();
+        let Some(source) = loaded_module(declarator.node("init")) else {
+            continue;
+        };
+        let locals = declarator.node("id").map_or_default(pattern_locals);
         found.extend(locals.into_iter().map(|local| (local, source.clone())));
     }
     found
@@ -60,7 +81,9 @@ fn statement_bindings(statement: Node) -> Vec<(String, String)> {
 
 pub fn uses_typeorm(program: Node) -> bool {
     let bindings: HashMap<String, String> = statements(program).into_iter().flat_map(statement_bindings).collect();
-    bindings.values().any(|source| source == "typeorm" || source == "@nestjs/typeorm")
+    bindings
+        .values()
+        .any(|source| source == "typeorm" || source == "@nestjs/typeorm")
 }
 
 /// `moduleScope(...).bindings`: each local name a file binds to a module, with the module's name.

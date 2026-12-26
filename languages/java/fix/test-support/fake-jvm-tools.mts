@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath as untypedContainedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { byText as untypedByText } from '../../../../shared/text-order/by-text.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { byText } from '../../../../shared/text-order/by-text.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
   cwdOf,
@@ -13,9 +13,6 @@ import {
   type PatchHooks,
   type Reply,
 } from './fake-maven-patch.mts';
-
-const containedPath: (root: string, name: string) => string = untypedContainedPath;
-const byText: (left: string, right: string) => number = untypedByText;
 
 const MARKER = 'nitpicker-fix-tool';
 const SETTINGS_PROPERTY = '-Pnitpicker.errorprone.settings=';
@@ -138,7 +135,7 @@ function formatResponse(invocation: FakeInvocation, options: Options): Reply {
     /\.kts?$|\.java$/u.test(argument),
   )) {
     const target = containedPath(cwdOf(invocation), file);
-    const content = readFileSync(target, 'utf8');
+    const content = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(target));
     if (content.includes(unparsable)) {
       failed.push(parseError(invocation.operation, file));
     } else {

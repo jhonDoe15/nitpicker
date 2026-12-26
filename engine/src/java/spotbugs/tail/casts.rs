@@ -52,14 +52,34 @@ fn last(node: Node) -> Node {
 
 fn constant(context: &Context, node: Node) -> bool {
     let node = unwrap(node);
-    let parts = |names: &[&str]| names.iter().all(|name| node.child_by_field_name(name).is_some_and(|part| constant(context, part)));
+    let parts = |names: &[&str]| {
+        names.iter().all(|name| {
+            node.child_by_field_name(name)
+                .is_some_and(|part| constant(context, part))
+        })
+    };
     let folded = match node.kind() {
         "binary_expression" => parts(&["left", "right"]),
         "unary_expression" => parts(&["operand"]),
-        "cast_expression" => parts(&["value"]) && node.child_by_field_name("type").is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type")),
+        "cast_expression" => {
+            parts(&["value"])
+                && node
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type"))
+        }
         _ => false,
     };
-    folded || context.resolver.constant_number(node).is_some() || constant_local(context, node) || matches!(node.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "character_literal")
+    folded
+        || context.resolver.constant_number(node).is_some()
+        || constant_local(context, node)
+        || matches!(
+            node.kind(),
+            "decimal_integer_literal"
+                | "hex_integer_literal"
+                | "octal_integer_literal"
+                | "binary_integer_literal"
+                | "character_literal"
+        )
 }
 
 /// A `final` local set from a constant expression: a constant variable, which javac folds like a literal.
@@ -67,9 +87,12 @@ fn constant_local(context: &Context, node: Node) -> bool {
     if node.kind() != "identifier" {
         return false;
     }
-    let Some(value) = super::super::dumb::numbers::values::local_value(context, node) else { return false };
+    let Some(value) = super::super::dumb::numbers::values::local_value(context, node) else {
+        return false;
+    };
     let declaration = crate::engine::source::ancestor(value, &["local_variable_declaration"]);
-    declaration.is_some_and(|declaration| crate::java::helpers::has_modifier(declaration, "final")) && constant(context, value)
+    declaration.is_some_and(|declaration| crate::java::helpers::has_modifier(declaration, "final"))
+        && constant(context, value)
 }
 
 /// The `Math` or `StrictMath` method a call goes to, when it is `ceil(double)` or `round(float)`.
@@ -86,7 +109,11 @@ fn rounding(context: &Context, call: Node) -> Option<&'static str> {
 
 fn argument(call: Node) -> Option<Node> {
     let list = call.child_by_field_name("arguments")?;
-    match named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect::<Vec<_>>()[..] {
+    match named_children(list)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect::<Vec<_>>()[..]
+    {
         [only] => Some(only),
         _ => None,
     }
@@ -117,7 +144,9 @@ fn passed<'a>(context: &Context, call: Node<'a>) -> Option<(&'static str, Node<'
 fn carried<'a>(context: &Context, node: Node<'a>) -> (Node<'a>, Option<Node<'a>>) {
     let mut current = node;
     while let Some(up) = parent(current) {
-        let last_branch = up.kind() == "ternary_expression" && up.child_by_field_name("alternative") == Some(current) && whole(context, up);
+        let last_branch = up.kind() == "ternary_expression"
+            && up.child_by_field_name("alternative") == Some(current)
+            && whole(context, up);
         if up.kind() == "parenthesized_expression" || last_branch {
             current = up;
             continue;
@@ -131,24 +160,54 @@ fn carried<'a>(context: &Context, node: Node<'a>) -> (Node<'a>, Option<Node<'a>>
 fn widened(context: &Context, current: Node, up: Node) -> bool {
     let side = |name: &str| up.child_by_field_name(name).filter(|side| *side != current);
     match up.kind() {
-        "cast_expression" => matches!(up.child_by_field_name("type").map(|kind| context.text(kind)), Some("double" | "float")),
+        "cast_expression" => matches!(
+            up.child_by_field_name("type").map(|kind| context.text(kind)),
+            Some("double" | "float")
+        ),
         "binary_expression" => {
-            let operator = up.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
-            let arithmetic = matches!(operator, "+" | "-" | "*" | "/" | "%" | "<" | "<=" | ">" | ">=" | "==" | "!=");
-            arithmetic && side("left").or_else(|| side("right")).is_some_and(|other| floating(context.resolver.type_of(other)))
+            let operator = up
+                .child_by_field_name("operator")
+                .map_or_default(|operator| context.text(operator));
+            let arithmetic = matches!(
+                operator,
+                "+" | "-" | "*" | "/" | "%" | "<" | "<=" | ">" | ">=" | "==" | "!="
+            );
+            arithmetic
+                && side("left")
+                    .or_else(|| side("right"))
+                    .is_some_and(|other| floating(context.resolver.type_of(other)))
         }
         "assignment_expression" => {
-            let operator = up.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
-            up.child_by_field_name("right") == Some(current) && matches!(operator, "=" | "+=" | "-=" | "*=" | "/=" | "%=") && floating(up.child_by_field_name("left").and_then(|left| context.resolver.type_of(left)))
+            let operator = up
+                .child_by_field_name("operator")
+                .map_or_default(|operator| context.text(operator));
+            up.child_by_field_name("right") == Some(current)
+                && matches!(operator, "=" | "+=" | "-=" | "*=" | "/=" | "%=")
+                && floating(
+                    up.child_by_field_name("left")
+                        .and_then(|left| context.resolver.type_of(left)),
+                )
         }
-        "ternary_expression" => up.child_by_field_name("condition") != Some(current) && floating(context.resolver.type_of(up)),
+        "ternary_expression" => {
+            up.child_by_field_name("condition") != Some(current) && floating(context.resolver.type_of(up))
+        }
         "variable_declarator" | "return_statement" | "argument_list" | "array_initializer" | "lambda_expression" => {
-            let declared_var = up.kind() == "variable_declarator" && parent(up).and_then(|declaration| declaration.child_by_field_name("type")).is_some_and(|kind| context.text(kind) == "var");
+            let declared_var = up.kind() == "variable_declarator"
+                && parent(up)
+                    .and_then(|declaration| declaration.child_by_field_name("type"))
+                    .is_some_and(|kind| context.text(kind) == "var");
             !declared_var && floating(context.resolver.expected(current))
         }
         "expression_statement" | "yield_statement" => {
             let switch = crate::engine::source::ancestor(up, &["switch_expression"]);
-            switch.is_some_and(|switch| floating(context.resolver.expected(switch).or_else(|| context.resolver.type_of(switch))))
+            switch.is_some_and(|switch| {
+                floating(
+                    context
+                        .resolver
+                        .expected(switch)
+                        .or_else(|| context.resolver.type_of(switch)),
+                )
+            })
         }
         _ => false,
     }
@@ -158,14 +217,24 @@ fn widened(context: &Context, current: Node, up: Node) -> bool {
 fn rounded(context: &Context, current: Node, up: Node) -> bool {
     let call = match up.kind() {
         "argument_list" => parent(up),
-        "cast_expression" => parent(up).filter(|list| list.kind() == "argument_list").and_then(parent),
+        "cast_expression" => parent(up)
+            .filter(|list| list.kind() == "argument_list")
+            .and_then(parent),
         _ => None,
     };
-    call.filter(|call| call.kind() == "method_invocation").is_some_and(|call| rounding(context, call).is_some() && argument(call).is_some_and(|given| unwrap(given) == current || unwrap(given) == up))
+    call.filter(|call| call.kind() == "method_invocation")
+        .is_some_and(|call| {
+            rounding(context, call).is_some()
+                && argument(call).is_some_and(|given| unwrap(given) == current || unwrap(given) == up)
+        })
 }
 
 fn divided(context: &Context, node: Node) -> bool {
-    if node.kind() != "binary_expression" || node.child_by_field_name("operator").is_none_or(|operator| context.text(operator) != "/") {
+    if node.kind() != "binary_expression"
+        || node
+            .child_by_field_name("operator")
+            .is_none_or(|operator| context.text(operator) != "/")
+    {
         return false;
     }
     if !whole(context, node) || constant(context, node) {
@@ -184,7 +253,9 @@ pub fn check(context: &Context, methods: &[Compiled]) {
         let label = &method.label;
         for node in in_order(&method.nodes) {
             let (pattern, line, priority) = if node.kind() == "method_invocation" {
-                let Some((pattern, _)) = passed(context, node) else { continue };
+                let Some((pattern, _)) = passed(context, node) else {
+                    continue;
+                };
                 (pattern, lines::line(context, node), if pattern == CEIL { 1 } else { 2 })
             } else if divided(context, node) {
                 (DIVISION, lines::after(context, node), 2)
@@ -196,7 +267,15 @@ pub fn check(context: &Context, methods: &[Compiled]) {
                 CEIL => format!("Integral value cast to double and then passed to Math.ceil in {label}"),
                 _ => format!("int value cast to float and then passed to Math.round in {label}"),
             };
-            found.add(Found { pattern, node, line, priority, message, place: Some(place::function(label)), arguments: vec![label.clone()] });
+            found.add(Found {
+                pattern,
+                node,
+                line,
+                priority,
+                message,
+                place: Some(place::function(label)),
+                arguments: vec![label.clone()],
+            });
         }
         found.report(context, label);
     }

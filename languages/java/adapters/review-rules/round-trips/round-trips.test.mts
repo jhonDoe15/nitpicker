@@ -1,17 +1,11 @@
 import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { roundTripFindings } from './round-trips.mts';
-import { roundTripMessage as untypedRoundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
+import { roundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import type { TripSource } from './trip-types.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { findingFactory as untypedFindingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-
-const roundTripMessage: (parts: {
-  readonly first: string;
-  readonly second: string;
-  readonly example: string;
-}) => string = untypedRoundTripMessage;
 
 const JAVA_MAIN = {
   file: 'src/main/java/shop/Codec.java',
@@ -74,12 +68,50 @@ class CodecTest {
     ]);
   });
 
+  it('skips the marshal and unmarshal callbacks of an adapter type, but not those of other types', () => {
+    const adapter = {
+      file: 'src/main/java/shop/MoneyAdapter.java',
+      kotlin: false,
+      text: `package shop;
+public class MoneyAdapter extends XmlAdapter<String, Money> {
+  public String marshal(Money money) { return ""; }
+  public Money unmarshal(String text) { return null; }
+}
+`,
+    };
+    const codec = {
+      file: 'src/main/java/shop/MoneyCodec.java',
+      kotlin: false,
+      text: `package shop;
+public class MoneyCodec {
+  public String marshal(Money money) { return ""; }
+  public Money unmarshal(String text) { return null; }
+}
+`,
+    };
+
+    expect(summary([adapter, codec], [])).toEqual([
+      `${ROUND_TRIP_RULE} src/main/java/shop/MoneyCodec.java:4 MoneyCodec.unmarshal`,
+    ]);
+    const named = {
+      file: 'src/main/java/shop/RateCodec.java',
+      kotlin: false,
+      text: `package shop;
+@Converter public class RateCodec<T extends Converter> extends Base<Converter> {
+  public String marshal(Rate rate) { return ""; }
+  public Rate unmarshal(String text) { return null; }
+}
+`,
+    };
+    expect(summary([named], [])).toHaveLength(1);
+  });
+
   it('names both halves, the allowed form and the exception route', () => {
     const [found] = roundTripFindings([JAVA_MAIN], () => []);
 
     expect(found?.message).toBe(
       fieldOf(
-        callUntyped(callUntyped(untypedFindingFactory), {
+        callUntyped(untypedFindingFactory(), {
           rule: ROUND_TRIP_RULE,
           file: JAVA_MAIN.file,
           line: 1,

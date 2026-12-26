@@ -1,4 +1,4 @@
-//! `nodesInside` of `executor-sources.mts`: a walk by the visitor keys of typescript-eslint, breadth first.
+//! A walk by the visitor keys of typescript-eslint, breadth first.
 use crate::typescript::rules::support::view::{Node, Value};
 
 const EXECUTOR_KINDS: [&str; 2] = ["ArrowFunctionExpression", "FunctionExpression"];
@@ -11,7 +11,9 @@ pub fn is_function_expression(node: Option<Node>) -> bool {
 /// `isPromiseConstruction`: `new Promise(<function>)`.
 pub fn is_promise_construction(node: Node) -> bool {
     node.is("NewExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
         && is_function_expression(node.list("arguments").first().copied().flatten())
 }
 
@@ -45,7 +47,7 @@ pub fn visitor_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
 
 /// `nodesInside`: the root and everything under it, breadth first, leaving out what is inside a nested
 /// `new Promise` unless `nested`.
-pub fn nodes_inside<'v>(root: Node<'v>, nested: bool) -> Vec<Node<'v>> {
+pub fn nodes_inside(root: Node<'_>, nested: bool) -> Vec<Node<'_>> {
     let mut found = vec![root];
     let mut index = 0;
     while index < found.len() {

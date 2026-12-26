@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { createScratch } from '../adapters/test-support/scratch.mts';
-import { pythonStyle } from './typed/convention-views.mts';
+import { pythonStyle } from './python-style.mts';
 
 const scratch = createScratch();
 
@@ -68,5 +68,77 @@ describe('the Python formatting summary', () => {
     expect(lines[0]?.includes(`${path.join(projectRoot, 'ruff.toml')} is not valid TOML`)).toBe(
       true,
     );
+  });
+});
+
+const BLACK_PROJECT = {
+  'pyproject.toml': '[tool.black]\nline-length = 100\nskip-string-normalization = true\n',
+};
+
+function styleOf(
+  files: Record<string, string>,
+  config: NitpickerConfig,
+  source?: Record<string, string>,
+) {
+  const projectRoot = scratch.write(scratch.directory(), files);
+  const texts = source && {
+    paths: () => Object.keys(source),
+    readMany: (names: readonly string[]) =>
+      new Map(names.map((name) => [name, source[name] ?? ''])),
+  };
+  return pythonStyle({ config, projectRoot, source: texts });
+}
+
+describe('the Python style the project config sets', () => {
+  const projectFirst = (formatter: string): NitpickerConfig => ({
+    tools: { [formatter]: { precedence: ['project'] } },
+  });
+
+  it('reads black settings with its quote option as a quote style', () => {
+    const { project } = styleOf(BLACK_PROJECT, {
+      ...projectFirst('black'),
+      python: { formatter: 'black' },
+    });
+
+    expect(project).toEqual({
+      'python.lineLength': { choice: '100', from: 'your black config' },
+      'python.quotes': { choice: 'single', from: 'your black config' },
+    });
+  });
+
+  it('reads ruff settings as they are written', () => {
+    const { project } = styleOf(
+      { 'ruff.toml': '[format]\nquote-style = "single"\n' },
+      projectFirst('ruff'),
+    );
+
+    expect(project).toEqual({ 'python.quotes': { choice: 'single', from: 'your ruff config' } });
+  });
+
+  it.each([
+    ['black, single quotes', 'black', 'python.quotes', 'single', 'black accepts both quote styles'],
+    ['black, double quotes', 'black', 'python.quotes', 'double', undefined],
+    ['black, another setting', 'black', 'python.lineLength', 'single', undefined],
+    ['ruff, single quotes', 'ruff', 'python.quotes', 'single', undefined],
+  ])('notes %s', (_case, formatter, id, choice, note) => {
+    expect(styleOf({}, { python: { formatter } }).note(id, choice)).toBe(note);
+  });
+
+  it('names what black has no setting for only while the head uses black too', () => {
+    const headBlack = styleOf(BLACK_PROJECT, {}, BLACK_PROJECT);
+    const movedFromBlack = styleOf({}, {}, BLACK_PROJECT);
+
+    expect([headBlack.unused, movedFromBlack.unused]).toEqual([
+      { 'python.indentation': 'black has no indentation setting' },
+      {},
+    ]);
+  });
+
+  it('names no ignored table for black without a [tool.black] table', () => {
+    const lines = styleOf({ 'pyproject.toml': '[project]\n' }, { python: { formatter: 'black' } })
+      .summary({})
+      .filter((line) => line.startsWith('Ignoring'));
+
+    expect(lines).toEqual([]);
   });
 });

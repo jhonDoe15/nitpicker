@@ -1,19 +1,18 @@
-import { fixSpawn } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { fixSpawn, attemptFixStep } from '../../../core/fix/tool-steps/commands/fix-command.mts';
 import { toolPrecedenceOf } from '../../../core/fix/tool-steps/tool-precedence.mts';
 import { failure, run } from '../adapters/execution/go-process.mts';
 import { formatterCommand } from '../adapters/formatting/go-format.mts';
 import { createGoContext } from '../adapters/go-steps.mts';
 import {
-  attemptFixStep,
   collectFixFiles,
-  containedPath,
   excludedBy,
-  formatNotes,
-  linkNote,
   readBytes,
-  rewriteFormatted,
   rewrittenPaths,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { containedPath } from '../../../core/fix/tool-steps/paths/contained-path.mts';
+import { formatNotes, linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
+import { inCheckedModule } from './checked-files.mts';
 import { isGeneratedGo } from '../adapters/structure/go-generated.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
@@ -124,35 +123,50 @@ function goFormatter(context: GoContext, formatters: readonly string[]) {
   };
 }
 
+function selectedFormatters({ selectedRules }: GoFixSettings): string[] {
+  return selectedRules.length === 0
+    ? ORDER
+    : ORDER.filter((name) => selectedRules.includes(`${name}/format`));
+}
+
 function formatChanged(
   settings: GoFixSettings,
   files: readonly FixFile[],
   mergeBaseSha: string | undefined,
 ) {
   const context = fixContext(settings);
-  const formatters = ORDER.filter((name) => context.formatting.formatters.includes(name));
+  const formatters = selectedFormatters(settings).filter((name) =>
+    context.formatting.formatters.includes(name),
+  );
+  const label = formatters.join(' and ');
   const outcome = rewriteFormatted({
     projectRoot: settings.projectRoot,
     repositoryRoot: settings.repositoryRoot,
     mergeBaseSha,
     files,
     keepLineEndings: false,
-    allFiles: false,
+    allFiles: settings.allFiles,
     format: goFormatter(context, formatters),
+    writer: settings.writer,
+    tool: label,
   });
-  return formatNotes(formatters.join(' and '), outcome);
+  return formatNotes(label, outcome);
 }
 
 export function fixGo(settings: GoFixSettings): FixOutcome {
-  const { repositoryRoot, projectRoot, baseRef, scope, headPolicy = {} } = settings;
+  const { repositoryRoot, projectRoot, baseRef, scope, allFiles, headPolicy = {} } = settings;
+  if (selectedFormatters(settings).length === 0) {
+    return { fixedFiles: [], toolErrors: [], notes: [] };
+  }
   const excluded = excludedBy(textsOf(fieldOf(headPolicy, 'exclude')));
+  const isChecked = inCheckedModule(projectRoot);
   const { comparison, files, links } = collectFixFiles({
     repositoryRoot,
     projectRoot,
     baseRef,
     scope,
-    allFiles: false,
-    accepts: (name: string) => GO_FILE.test(name) && !excluded(name),
+    allFiles,
+    accepts: (name: string) => GO_FILE.test(name) && !excluded(name) && isChecked(name),
   });
   const handwritten = files.filter(({ path: name }) => !isGeneratedGo(projectRoot, name));
   if (handwritten.length === 0) {

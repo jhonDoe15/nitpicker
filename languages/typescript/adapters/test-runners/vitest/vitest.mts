@@ -2,21 +2,21 @@ import path from 'node:path';
 import { timeoutSetupSource } from './test-timeouts-setup.mts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { runNodeTool } from '../../quality-areas/typed/tooling.mts';
-import {
-  projectTestRetry,
-  readHeadPolicyFile,
-  vitestRetryArguments,
-} from '../typed/runner-tools.mts';
+import { projectTestRetry, readHeadPolicyFile } from '../typed/runner-tools.mts';
 import type { TestFileResult, TestOptions, TestRun } from '../typed/runner-types.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { readRun, removeTemporary, temporaryProjectPath, testTimeouts } from '../test-run.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { vitestRetryArguments } from '../../../preset/project-configs/test-runner/test-retry.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 import { FAILURE_DETAILS_VARIABLE } from '../../../preset/test-failures/vitest-failure-details.config.mts';
 import { MOCK_PIN_ENVIRONMENT_VARIABLE } from './mock-pin-variable.mts';
+import { KEEP_PROJECT_TYPESCRIPT } from '../../../typescript-api/api-redirect.mts';
 
-const sourcePath: (file: string) => string = checkoutModulePath;
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
+
+const REPORTER_OPTION = '--reporter';
 
 const TIMEOUT_SETUP_VARIABLE = 'NITPICKER_TEST_TIMEOUT_SETUP';
 const TIMEOUT_LIMITS_VARIABLE = 'NITPICKER_TEST_TIMEOUT_LIMITS';
@@ -56,17 +56,15 @@ function addFailureDetails(testResult: TestFileResult, details: RecordedDetail[]
 }
 
 function withFailureDetails(run: TestRun, detailsPath: string): TestRun {
-  if (!run.failed || !existsSync(detailsPath)) {
+  if (!(run.failed && existsSync(detailsPath))) {
     return run;
   }
-  const details: RecordedDetail[] = listOf(JSON.parse(readFileSync(detailsPath, 'utf8'))).map(
-    (detail) => ({
-      file: fieldOf(detail, 'file'),
-      name: fieldOf(detail, 'name'),
-      expected: fieldOf(detail, 'expected'),
-      actual: fieldOf(detail, 'actual'),
-    }),
-  );
+  const details: RecordedDetail[] = listOf(jsonFile(detailsPath)).map((detail) => ({
+    file: fieldOf(detail, 'file'),
+    name: fieldOf(detail, 'name'),
+    expected: fieldOf(detail, 'expected'),
+    actual: fieldOf(detail, 'actual'),
+  }));
   for (const testResult of run.report.testResults ?? []) {
     addFailureDetails(testResult, details);
   }
@@ -75,12 +73,12 @@ function withFailureDetails(run: TestRun, detailsPath: string): TestRun {
 
 function reportArguments(options: TestOptions, reportPath: string): string[] {
   return [
-    '--reporter',
+    REPORTER_OPTION,
     'json',
     '--outputFile',
     reportPath,
-    '--reporter',
-    sourcePath(path.join(options.policyRoot, FAILURE_DETAILS_REPORTER)),
+    REPORTER_OPTION,
+    checkoutModulePath(path.join(options.policyRoot, FAILURE_DETAILS_REPORTER)),
   ];
 }
 
@@ -105,6 +103,53 @@ function modeArguments(options: TestOptions): string[] {
   ];
 }
 
+type VitestPaths = {
+  readonly configPath: string;
+  readonly setupPath: string;
+  readonly reportPath: string;
+  readonly detailsPath: string;
+};
+
+type TimeoutPlan = {
+  readonly policy: Parameters<typeof testTimeouts>[1];
+  readonly configured: boolean;
+};
+
+export function vitestArguments(
+  options: TestOptions,
+  { configPath, reportPath }: Pick<VitestPaths, 'configPath' | 'reportPath'>,
+  {
+    policy,
+    configured,
+    consoleProducer,
+  }: TimeoutPlan & { readonly consoleProducer: string | undefined },
+): string[] {
+  return [
+    'run',
+    '--config',
+    configPath,
+    ...modeArguments(options),
+    ...(configured ? [] : ['--testTimeout', String(testTimeouts(undefined, policy).testTimeoutMs)]),
+    ...vitestRetryArguments(projectTestRetry('vitest', options.environment)),
+    ...reportArguments(options, reportPath),
+    ...(options.rerun?.files ?? []),
+    ...(consoleProducer === undefined ? [] : [REPORTER_OPTION, consoleProducer]),
+  ];
+}
+
+export function vitestEnvironment(
+  options: TestOptions,
+  { setupPath, detailsPath }: Pick<VitestPaths, 'setupPath' | 'detailsPath'>,
+  { policy, configured }: TimeoutPlan,
+): Readonly<Record<string, string>> {
+  return {
+    [KEEP_PROJECT_TYPESCRIPT]: '1',
+    [FAILURE_DETAILS_VARIABLE]: detailsPath,
+    [MOCK_PIN_ENVIRONMENT_VARIABLE]: options.rerun?.withoutMockPin === true ? '1' : '0',
+    ...(configured ? timeoutEnvironment(setupPath, policy) : {}),
+  };
+}
+
 export function runVitest(options: TestOptions): TestRun {
   const policy = readHeadPolicyFile(options.environment);
   const configured = policy.tools?.tests?.timeouts !== undefined;
@@ -119,24 +164,18 @@ export function runVitest(options: TestOptions): TestRun {
     const result = runNodeTool({
       options,
       relativeToolPath: 'vitest/vitest.mjs',
-      arguments_: [
-        'run',
-        '--config',
-        configPath,
-        ...modeArguments(options),
-        ...(configured
-          ? []
-          : ['--testTimeout', String(testTimeouts(undefined, policy).testTimeoutMs)]),
-        ...vitestRetryArguments(projectTestRetry('vitest', options.environment)),
-        ...reportArguments(options, reportPath),
-        ...(options.rerun?.files ?? []),
-        ...(testConsole.enabled ? ['--reporter', consoleProducerPath(options, 'vitest')] : []),
-      ],
+      arguments_: vitestArguments(
+        options,
+        { configPath, reportPath },
+        {
+          policy,
+          configured,
+          consoleProducer: testConsole.enabled ? consoleProducerPath(options, 'vitest') : undefined,
+        },
+      ),
       environment: {
         ...testConsole.environment,
-        [FAILURE_DETAILS_VARIABLE]: detailsPath,
-        [MOCK_PIN_ENVIRONMENT_VARIABLE]: options.rerun?.withoutMockPin === true ? '1' : '0',
-        ...(configured ? timeoutEnvironment(setupPath, policy) : {}),
+        ...vitestEnvironment(options, { setupPath, detailsPath }, { policy, configured }),
       },
       acceptedStatuses: [0, 1],
     });

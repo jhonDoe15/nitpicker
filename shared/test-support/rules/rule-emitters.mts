@@ -9,9 +9,12 @@ import {
   RULE_IDS,
   mutantRuleId,
 } from '../../policy.mts';
-import { DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { DESIGN_RULES, MODELLED_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
 import { HYGIENE_RULE_IDS, PACKAGE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
+import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
+import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
+import { BLOCK_COMMENT } from '../../patterns/text-patterns.mts';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../../..');
 const IGNORED_FOLDERS = new Set(['fixtures', 'test-support', '__tests__', 'e2e', '__pycache__']);
@@ -19,7 +22,7 @@ const SOURCE_FILE = /\.(?:[cm]?js|mts|py|java|kt|kts|gradle)$/u;
 const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const KOTLIN_FILE = /kotlin/iu;
 const PYTHON_FILE = /\.py$/u;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+const STATED_TABLE = 'STATED_RULE_IDS';
 const LINE_COMMENT = /(^|[^:])\/\/[^\n]*/gmu;
 const HASH_COMMENT = /#[^\n]*/gu;
 const CATALOG_FILES: readonly string[] = [
@@ -34,9 +37,10 @@ const CATALOG_FILES: readonly string[] = [
 ];
 const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/policy\.mts$/u,
-  /^shared\/checks-catalog\.mts$/u,
+  /^shared\/reference\/build\/checks-catalog\.mts$/u,
   /^shared\/project-rules\//u,
   /^shared\/config\.mts$/u,
+  /^shared\/library-behaviours\/behaviours\.json$/u,
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
   /^shared\/unused-api\/unused-api-policy\.mts$/u,
@@ -58,6 +62,33 @@ const RULES_BUILT_FROM = new Map<string, string>([
   ]),
   [RULE_IDS.shorterCondition, 'shorter-boolean-logic'],
   [PACKAGE_RULE_IDS.unusedDependency, 'unused-declared-dependency'],
+  [STATED_RULE_IDS.repeatedFormat, STATED_TABLE],
+  [STATED_RULE_IDS.restatedList, STATED_TABLE],
+  [STATED_RULE_IDS.secondLibrary, STATED_TABLE],
+  [STATED_RULE_IDS.helperCopy, STATED_TABLE],
+  [STATED_RULE_IDS.restatedSchema, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedHookLogic, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedBlock, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedCondition, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedConversion, STATED_TABLE],
+  [PROJECT_CHECK_RULE_IDS.listItemFetch, 'listItemFetch'],
+  [PROJECT_CHECK_RULE_IDS.undefinedClientEnv, 'undefinedClientEnv'],
+  [PROJECT_CHECK_RULE_IDS.serverActionWithoutAuth, 'serverActionWithoutAuth'],
+  [PROJECT_CHECK_RULE_IDS.stalePropCopy, 'stalePropCopy'],
+  [PROJECT_CHECK_RULE_IDS.lossyJsonType, 'lossyJsonType'],
+  [PROJECT_CHECK_RULE_IDS.failedReadAsEmpty, 'failedReadAsEmpty'],
+  [PROJECT_CHECK_RULE_IDS.rescannedStreamText, 'rescannedStreamText'],
+  [PROJECT_CHECK_RULE_IDS.workOutlivesTimeout, 'workOutlivesTimeout'],
+  [PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop, 'unchangedSearchInLoop'],
+  [PROJECT_CHECK_RULE_IDS.skippedRequestValidation, 'skippedRequestValidation'],
+  [PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread, 'overwrittenOptionalSpread'],
+  [PROJECT_CHECK_RULE_IDS.overwrittenMerge, 'overwrittenMerge'],
+  [PROJECT_CHECK_RULE_IDS.unroundedCents, 'unroundedCents'],
+  [PROJECT_CHECK_RULE_IDS.ignoredFalsyValue, 'ignoredFalsyValue'],
+  [PROJECT_CHECK_RULE_IDS.paymentAmountFromRequest, 'paymentAmountFromRequest'],
+  [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
+  [STATED_RULE_IDS.unreadSetting, STATED_TABLE],
+  [STATED_RULE_IDS.libraryCopy, STATED_TABLE],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],
   [RULE_IDS.sharedImportsFeature, 'shared-does-not-import-features'],
   [RULE_IDS.featureCycle, 'no-production-cycles'],
@@ -80,8 +111,14 @@ const LANGUAGE_SOURCES: Readonly<Record<string, readonly string[]>> = {
 };
 const EVERY_LANGUAGE_SOURCES: readonly string[] = ['shared/hygiene', 'shared/history'];
 const FACT_EVALUATOR = 'shared/rules/facts/evaluate.mts';
+const LANGUAGE_REGISTRIES: readonly string[] = [
+  'core/languages/descriptors.mts',
+  'core/languages/reference-sources.mts',
+  'core/languages/typescript-runtime.mts',
+];
 const SHARED_RULE_LISTS: Readonly<Record<string, readonly (string | undefined)[] | undefined>> = {
   DESIGN_RULES,
+  MODELLED_DESIGN_RULES,
 };
 const RULE_ID_TABLE: Readonly<Record<string, string | undefined>> = RULE_IDS;
 const RULES_ARGUMENT = /\brules:\s*(?:([A-Z][A-Z_]*)\b|\[([^\]]*)\])/gu;
@@ -187,11 +224,12 @@ function emittingFiles(language: string): {
   readonly callSites: CallSite[];
 } {
   const entries = sourceFiles([...(LANGUAGE_SOURCES[language] ?? []), ...EVERY_LANGUAGE_SOURCES]);
-  const stopAt = new Set([FACT_EVALUATOR]);
+  const stopAt = new Set([FACT_EVALUATOR, ...LANGUAGE_REGISTRIES]);
   const direct = importClosure(entries, repositoryRoot, { stopAt });
   const callSites = evaluatorCallSites(direct, language);
   if (callSites.some(({ rules }) => rules === undefined)) {
-    return { files: importClosure(entries, repositoryRoot), callSites: [] };
+    const files = importClosure(entries, repositoryRoot, { stopAt: new Set(LANGUAGE_REGISTRIES) });
+    return { files, callSites: [] };
   }
   direct.delete(FACT_EVALUATOR);
   return { files: direct, callSites };

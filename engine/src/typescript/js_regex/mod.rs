@@ -25,8 +25,16 @@ pub enum Set {
     Space(bool),
     Word(bool),
     Dot,
-    Property { property: crate::typescript::unicode::Property, spec: String, negative: bool },
-    Class { negative: bool, kind: ClassKind, items: Vec<Set> },
+    Property {
+        property: crate::typescript::unicode::Property,
+        spec: String,
+        negative: bool,
+    },
+    Class {
+        negative: bool,
+        kind: ClassKind,
+        items: Vec<Set>,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -49,9 +57,19 @@ pub enum Re {
     Alt(Vec<Re>),
     Unit(Set, Flags),
     Assert(Assertion, Flags),
-    Look { behind: bool, negative: bool, body: Box<Re> },
+    Look {
+        behind: bool,
+        negative: bool,
+        body: Box<Re>,
+    },
     Group(usize, Box<Re>),
-    Repeat { min: u64, max: Option<u64>, greedy: bool, body: Box<Re>, groups: (usize, usize) },
+    Repeat {
+        min: u64,
+        max: Option<u64>,
+        greedy: bool,
+        body: Box<Re>,
+        groups: (usize, usize),
+    },
     Back(Vec<usize>, Flags),
 }
 
@@ -66,21 +84,42 @@ impl JsRegex {
     /// `new RegExp(pattern, flags)`, `None` when the pattern is not one this matcher covers.
     pub fn new(pattern: &str, flags: &str) -> Option<JsRegex> {
         let allocator = Allocator::default();
-        let parsed = LiteralParser::new(&allocator, pattern, Some(flags), Options::default()).parse().ok()?;
+        let parsed = LiteralParser::new(&allocator, pattern, Some(flags), Options::default())
+            .parse()
+            .ok()?;
         let unicode = flags.contains('u') || flags.contains('v');
-        let base = Flags { ignore_case: flags.contains('i'), multiline: flags.contains('m'), dot_all: flags.contains('s') };
+        let base = Flags {
+            ignore_case: flags.contains('i'),
+            multiline: flags.contains('m'),
+            dot_all: flags.contains('s'),
+        };
         let (root, groups) = compile::pattern(&parsed, base, unicode)?;
-        Some(JsRegex { root, groups, unicode, unicode_sets: flags.contains('v') })
+        Some(JsRegex {
+            root,
+            groups,
+            unicode,
+            unicode_sets: flags.contains('v'),
+        })
     }
 
     /// `regex.test(text)` for a text given as UTF-16 code units, `None` when the match ran too long.
     pub fn test(&self, units: &[u16]) -> Option<bool> {
         let input: Vec<u32> = if self.unicode {
-            char::decode_utf16(units.iter().copied()).map(|decoded| decoded.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from)).collect()
+            char::decode_utf16(units.iter().copied())
+                .map(|decoded| decoded.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from))
+                .collect()
         } else {
             units.iter().map(|unit| u32::from(*unit)).collect()
         };
-        matcher::test(&self.root, self.groups, sets::Sets { unicode: self.unicode, unicode_sets: self.unicode_sets }, &input)
+        matcher::test(
+            &self.root,
+            self.groups,
+            sets::Sets {
+                unicode: self.unicode,
+                unicode_sets: self.unicode_sets,
+            },
+            &input,
+        )
     }
 }
 
@@ -97,5 +136,7 @@ pub fn is_valid(pattern: &str, flags: &str) -> bool {
         return false;
     }
     let allocator = Allocator::default();
-    LiteralParser::new(&allocator, pattern, Some(flags), Options::default()).parse().is_ok()
+    LiteralParser::new(&allocator, pattern, Some(flags), Options::default())
+        .parse()
+        .is_ok()
 }

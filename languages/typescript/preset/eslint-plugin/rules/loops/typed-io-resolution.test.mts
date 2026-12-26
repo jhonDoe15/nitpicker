@@ -1,5 +1,4 @@
-import { GENERIC_FORM } from './advice/batch-forms.mts';
-import { rule as ioInLoop } from './no-io-in-loop.mts';
+import { GENERIC_FORM } from './test-support/batch-form-texts.mts';
 import { IO_FILES, IO_STORE } from '../../test-support/projects/io-store-fixture.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 
@@ -32,7 +31,7 @@ function caseOf(statement: string, messageId: string, callee?: string) {
   return { ...typed(loop(statement)), errors: [{ messageId, ...data }] };
 }
 
-tester.run('no-io-in-loop resolution', ioInLoop, {
+tester.run('no-io-in-loop resolution', {
   valid: [
     loop('await viaAny(apiClient, id);'),
     loop('subscribe(id);'),

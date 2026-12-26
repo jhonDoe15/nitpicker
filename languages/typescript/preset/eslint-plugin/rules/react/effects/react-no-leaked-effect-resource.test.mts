@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-leaked-effect-resource.mts';
 
 const tester = createReactRuleTester();
 
@@ -25,7 +24,7 @@ function looping(body: string) {
   return { filename, code: inPanel(body), errors: [{ messageId: 'endlessFrameLoop' as const }] };
 }
 
-tester.run('react-no-leaked-effect-resource', rule, {
+tester.run('react-no-leaked-effect-resource', {
   valid: [
     'useEffect(() => { const socket = new WebSocket(url); socket.onmessage = onMessage; return () => { socket.close(); }; }, [url]);',
     'useEffect(() => { const socket = new WebSocket(url); return () => socket.close(); }, [url]);',
@@ -163,6 +162,21 @@ tester.run('react-no-leaked-effect-resource', rule, {
     ),
     looping(
       'useEffect(() => { function tick() { onMessage(1); window.requestAnimationFrame(tick); } tick(); return () => { onMessage(null); }; }, []);',
+    ),
+  ],
+});
+
+tester.run('react-no-leaked-effect-resource with dropped and unusual loops', {
+  valid: [
+    'useEffect(() => { const start = () => requestAnimationFrame(draw); start(); }, []);',
+    'useEffect(() => { let tick = () => { requestAnimationFrame(tick); }; tick(); }, []);',
+    'useEffect(() => { declare function tick(): void; tick(); }, []);',
+  ].map((body) => ({ filename, code: inPanel(body) })),
+  invalid: [
+    closed(
+      'useEffect(() => { new WebSocket(url); }, [url]);',
+      'new WebSocket(...)',
+      'handle.close()',
     ),
   ],
 });

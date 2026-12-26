@@ -1,19 +1,26 @@
 //! `react-no-render-side-effect`: navigation, document listeners and title writes while rendering.
+use crate::typescript::rules::Context;
 use crate::typescript::rules::react::names::{
     function_label, is_component_name, is_hook_name, is_server_file, unwrapped,
 };
-use crate::typescript::rules::react::{defs_of, enclosing_function, member_name, name_of, own_nodes, string_of};
+use crate::typescript::rules::react::{defs_of, enclosing_function, name_of, own_nodes, string_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 use std::collections::HashMap;
 
 const RULE: &str = "react-no-render-side-effect";
 const GLOBAL_OBJECTS: [&str; 3] = ["window", "globalThis", "self"];
 const ROUTER_HOOKS: [&str; 2] = ["useRouter", "useHistory"];
 const ROUTER_PACKAGES: [&str; 9] = [
-    "react-router", "react-router-dom", "react-router-native", "@remix-run/react", "@tanstack/react-router",
-    "next/navigation", "next/router", "next/compat/router", "expo-router",
+    "react-router",
+    "react-router-dom",
+    "react-router-native",
+    "@remix-run/react",
+    "@tanstack/react-router",
+    "next/navigation",
+    "next/router",
+    "next/compat/router",
+    "expo-router",
 ];
 const ROUTER_METHODS: [&str; 4] = ["push", "replace", "back", "navigate"];
 
@@ -37,16 +44,29 @@ fn called_name(node: Node) -> Option<String> {
         return None;
     }
     let callee = unwrapped(node.node("callee")?);
-    if callee.is("MemberExpression") { name_of(callee.node("property")) } else { name_of(Some(callee)) }
+    if callee.is("MemberExpression") {
+        name_of(callee.node("property"))
+    } else {
+        name_of(Some(callee))
+    }
 }
 
 fn router_hook(scopes: &Scopes, init: Node) -> Option<String> {
-    let callee = init.node("callee").filter(|callee| init.is("CallExpression") && callee.is("Identifier"))?;
+    let callee = init
+        .node("callee")
+        .filter(|callee| init.is("CallExpression") && callee.is("Identifier"))?;
     let definition = defs_of(scopes, callee)?.into_iter().next()?;
-    let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"))?;
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| parent.is("ImportDeclaration"))?;
     let source = declaration.node("source").and_then(string_of)?;
     let routed = definition.kind == DefKind::ImportBinding && ROUTER_PACKAGES.contains(&source.as_str());
-    if routed && definition.node.is("ImportSpecifier") { name_of(definition.node.node("imported")) } else { None }
+    if routed && definition.node.is("ImportSpecifier") {
+        name_of(definition.node.node("imported"))
+    } else {
+        None
+    }
 }
 
 fn is_rendered(node: Node, function: Node) -> bool {
@@ -60,12 +80,16 @@ fn is_render_function(function: Node, filename: &str) -> bool {
     if function.flag("async") || is_server_file(filename) {
         return false;
     }
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     if is_component_name(label.as_deref()) {
         return own_nodes(body).into_iter().any(|node| is_rendered(node, function));
     }
     is_hook_name(label.as_deref())
-        && own_nodes(body).into_iter().any(|node| is_hook_name(called_name(node).as_deref()))
+        && own_nodes(body)
+            .into_iter()
+            .any(|node| is_hook_name(called_name(node).as_deref()))
 }
 
 fn hook_result(scopes: &Scopes, identifier: Node, function: Node) -> Option<String> {
@@ -86,11 +110,15 @@ fn is_page_document(scopes: &Scopes, node: Node) -> bool {
     if node.is("Identifier") {
         return node.name().as_deref() == Some("document") && has_no_definition(scopes, node);
     }
-    let Some(object) = node.node("object").filter(|object| object.is("Identifier")) else { return false };
+    let Some(object) = node.node("object").filter(|object| object.is("Identifier")) else {
+        return false;
+    };
     node.is("MemberExpression")
         && !node.flag("computed")
         && name_of(node.node("property")).as_deref() == Some("document")
-        && object.name().is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_ref()))
+        && object
+            .name()
+            .is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_ref()))
         && has_no_definition(scopes, object)
 }
 
@@ -152,10 +180,14 @@ fn effect_of(scopes: &Scopes, expression: Node, function: Node) -> Option<Effect
         return call_effect(scopes, expression, function);
     }
     let assigned = expression.is("AssignmentExpression");
-    let left = expression.node("left").filter(|left| assigned && left.is("MemberExpression"))?;
+    let left = expression
+        .node("left")
+        .filter(|left| assigned && left.is("MemberExpression"))?;
     let is_title = !left.flag("computed")
         && name_of(left.node("property")).as_deref() == Some("title")
-        && left.node("object").is_some_and(|object| is_page_document(scopes, object));
+        && left
+            .node("object")
+            .is_some_and(|object| is_page_document(scopes, object));
     is_title.then_some(Effect::Title)
 }
 
@@ -164,14 +196,22 @@ pub fn check(context: &mut Context) {
     let (filename, text) = (context.file.path, context.file.text);
     let mut render: HashMap<u32, bool> = HashMap::new();
     for statement in view.nodes().filter(|node| node.is("ExpressionStatement")) {
-        let Some(function) = enclosing_function(statement) else { continue };
-        let renders = *render.entry(function.start()).or_insert_with(|| is_render_function(function, filename));
+        let Some(function) = enclosing_function(statement) else {
+            continue;
+        };
+        let renders = *render
+            .entry(function.start())
+            .or_insert_with(|| is_render_function(function, filename));
         if !renders {
             continue;
         }
-        let Some(expression) = statement.node("expression") else { continue };
+        let Some(expression) = statement.node("expression") else {
+            continue;
+        };
         for current in statement_expressions(expression) {
-            let Some(effect) = effect_of(scopes, current, function) else { continue };
+            let Some(effect) = effect_of(scopes, current, function) else {
+                continue;
+            };
             let call = || {
                 let range = |callee: Node| callee.start() as usize..callee.end() as usize;
                 let callee = current.node("callee").map_or("", |callee| &text[range(callee)]);

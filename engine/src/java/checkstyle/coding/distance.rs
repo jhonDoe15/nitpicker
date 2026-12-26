@@ -1,4 +1,4 @@
-use super::CODING;
+use super::{CODING, snapshot};
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::java::checkstyle::report::{Report, grouped};
 use crate::java::helpers::{declarators, has_modifier};
@@ -14,36 +14,31 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     }
     let statements: Vec<Node> = named_children(node)
         .into_iter()
-        .filter(|part| {
-            !matches!(
-                part.kind(),
-                "line_comment" | "block_comment" | "switch_label"
-            )
-        })
+        .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment" | "switch_label"))
         .collect();
     let mut used: Vec<Option<HashSet<&str>>> = vec![None; statements.len()];
     for (at, statement) in statements.iter().enumerate() {
         if statement.kind() != "local_variable_declaration" || has_modifier(*statement, "final") {
             continue;
         }
-        for name in declarators(*statement)
-            .into_iter()
-            .filter_map(|d| d.child_by_field_name("name"))
-        {
-            let name = file.text_of(name);
-            if let Some(distance) = distance(file, &statements, &mut used, at, name) {
-                let message = format!(
-                    "Distance between variable '{name}' declaration and its first usage is {}, but allowed \
-                     {ALLOWED}.  Consider making that variable final if you still need to store its value in advance \
-                     (before method calls that might have side effects on the original value).",
-                    grouped(distance)
-                );
-                report.node(
-                    declaration_start(*statement),
-                    &format!("{CODING}VariableDeclarationUsageDistanceCheck"),
-                    message,
-                );
+        for declarator in declarators(*statement) {
+            let name = declarator.child_by_field_name("name").map(|name| file.text_of(name));
+            let far = name.and_then(|name| Some((name, distance(file, &statements, &mut used, at, name)?)));
+            let Some((name, (distance, first_use))) = far else {
+                continue;
+            };
+            let value = declarator.child_by_field_name("value");
+            if value.is_some_and(|value| snapshot::taken_before(file, value, &statements[at + 1..first_use])) {
+                continue;
             }
+            let message = format!(
+                "Distance between variable '{name}' declaration and its first usage is {}, but allowed \
+                 {ALLOWED}.  Consider making that variable final if you still need to store its value in advance \
+                 (before method calls that might have side effects on the original value).",
+                grouped(distance)
+            );
+            let rule = format!("{CODING}VariableDeclarationUsageDistanceCheck");
+            report.node(declaration_start(*statement), &rule, message);
         }
     }
 }
@@ -54,7 +49,7 @@ fn distance<'f>(
     used: &mut [Option<HashSet<&'f str>>],
     declared: usize,
     name: &str,
-) -> Option<usize> {
+) -> Option<(usize, usize)> {
     let mut distance = 0;
     let mut sequence: Option<Option<String>> = None;
     for at in declared + 1..statements.len() {
@@ -72,7 +67,7 @@ fn distance<'f>(
                 _ => false,
             };
             distance += 1;
-            return (distance > ALLOWED && !initializing).then_some(distance);
+            return (distance > ALLOWED && !initializing).then_some((distance, at));
         }
         if !matches!(statement.kind(), "local_variable_declaration" | ";") {
             distance += 1;
@@ -111,10 +106,7 @@ pub fn declaration_start(declaration: Node) -> Node {
             "generic_type" => kind = part.named_child(0),
             "scoped_type_identifier" => {
                 let mut cursor = part.walk();
-                let dot = part
-                    .children(&mut cursor)
-                    .filter(|child| child.kind() == ".")
-                    .last();
+                let dot = part.children(&mut cursor).filter(|child| child.kind() == ".").last();
                 return dot.unwrap_or(declaration);
             }
             _ => break,
@@ -130,8 +122,7 @@ fn receiver(file: &SourceFile, statement: Node) -> Option<String> {
     if call.kind() != "method_invocation" {
         return None;
     }
-    call.child_by_field_name("object")
-        .map(|object| instance(file, object))
+    call.child_by_field_name("object").map(|object| instance(file, object))
 }
 
 fn instance(file: &SourceFile, node: Node) -> String {
@@ -143,33 +134,19 @@ fn instance(file: &SourceFile, node: Node) -> String {
     };
     match node.kind() {
         "method_invocation" | "parenthesized_expression" | "cast_expression" => String::new(),
-        "field_access" => match node
-            .child_by_field_name("object")
-            .map(|object| instance(file, object))
-        {
+        "field_access" => match node.child_by_field_name("object").map(|object| instance(file, object)) {
             Some(object) if !object.is_empty() => {
-                format!(
-                    "{object}.{}",
-                    node.child_by_field_name("field")
-                        .map(plain)
-                        .unwrap_or_default()
-                )
+                format!("{object}.{}", node.child_by_field_name("field").map_or_default(plain))
             }
             _ => String::new(),
         },
         "array_access" => format!(
             "[]{}",
             node.child_by_field_name("array")
-                .map(|array| instance(file, array))
-                .unwrap_or_default()
+                .map_or_default(|array| instance(file, array))
         ),
         "object_creation_expression" => {
-            format!(
-                "new {}",
-                node.child_by_field_name("type")
-                    .map(plain)
-                    .unwrap_or_default()
-            )
+            format!("new {}", node.child_by_field_name("type").map_or_default(plain))
         }
         _ => plain(node),
     }

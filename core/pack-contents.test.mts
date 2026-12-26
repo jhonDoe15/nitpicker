@@ -13,18 +13,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldAt } from '../scripts/json/fields.mts';
+import { moduleImports } from '../scripts/typescript/module-graph.mts';
 import { listOf, parseJson, textOf } from '../shared/values/readers.mts';
-import { PAGE_IDS as UNTYPED_PAGE_IDS } from '../shared/reference/pages.mts';
-import { REFERENCE_DATA_DIRECTORY as UNTYPED_DATA_DIRECTORY } from '../shared/reference/store.mts';
-import { PACKAGE_ROOT as untypedPackageRoot } from './tooling/tool-resolution.mts';
+import { PAGE_IDS } from '../shared/reference/pages.mts';
+import { REFERENCE_DATA_DIRECTORY } from '../shared/reference/store.mts';
+import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 
 const GIT_LISTING_BYTES = 256 * 1024 * 1024;
-const root: string = untypedPackageRoot;
-const PAGE_IDS: readonly string[] = UNTYPED_PAGE_IDS;
-const REFERENCE_DATA_DIRECTORY: string = UNTYPED_DATA_DIRECTORY;
 const EMIT = 'scripts/typescript/emit.mjs';
+const SHIP_COMPILERS = 'scripts/typescript/ship-compilers.mjs';
 const RULE_DATA = PAGE_IDS.map((id) => `${REFERENCE_DATA_DIRECTORY}/${id}.json`);
-const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data`;
+const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data && node ${SHIP_COMPILERS}`;
 
 const TEST_ONLY_PATH =
   /(?:^|\/)(?:fixtures|test-support|__tests__|__pycache__)\/|\.test\.m[jt]s$|_test\.go$|\.pyc$/u;
@@ -33,18 +32,32 @@ const GENERATOR_ONLY_PATH = new RegExp(
     '^core/reference/',
     '^shared/reference/(?:build|checks)/',
     '^languages/[^/]+/reference/',
+    '^languages/[^/]+/reference-source\\.mts$',
+    '^core/languages/reference-sources\\.mts$',
+    '^core/fix/status/fix-status\\.mts$',
     '^languages/python/ruff/ruff-rules\\.json$',
     '^languages/java/gradle/rulesets/',
   ].join('|'),
   'u',
 );
+const REPOSITORY_CHECK_PATH = new RegExp(
+  [
+    '^languages/go/[^/]+/nitpicker\\.config\\.json$',
+    '^languages/python/(?:nitpicker\\.config\\.json$|mypy\\.ini$|tests/)',
+    '^languages/java/(?:\\.gitignore$|(?:build|settings)\\.gradle$)',
+    '^languages/java/(?:nitpicker\\.config\\.json$|helper-tests/)',
+  ].join('|'),
+  'u',
+);
 
 function isNotShipped(relative: string): boolean {
-  return TEST_ONLY_PATH.test(relative) || GENERATOR_ONLY_PATH.test(relative);
+  return [TEST_ONLY_PATH, GENERATOR_ONLY_PATH, REPOSITORY_CHECK_PATH].some((pattern) =>
+    pattern.test(relative),
+  );
 }
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(path.join(root, directory), {
+  return readdirSync(path.join(PACKAGE_ROOT, directory), {
     withFileTypes: true,
   }).flatMap((entry) => {
     const relative = `${directory}/${entry.name}`;
@@ -53,7 +66,7 @@ function sourceFiles(directory: string): string[] {
       return sourceFiles(relative);
     }
     if (entry.name === 'README.md') return [];
-    return statSync(path.join(root, relative)).isFile()
+    return statSync(path.join(PACKAGE_ROOT, relative)).isFile()
       ? [relative.replace(/\.mts$/u, '.mjs')]
       : [];
   });
@@ -70,7 +83,7 @@ function assertRuntimeFiles(files: ReadonlySet<string>): void {
 const HERMETIC_GIT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 
 function checkoutCopy(): string {
-  const missing = RULE_DATA.filter((file) => !existsSync(path.join(root, file)));
+  const missing = RULE_DATA.filter((file) => !existsSync(path.join(PACKAGE_ROOT, file)));
   if (missing.length > 0) {
     throw new Error(`${missing.join(', ')} missing: run npm run gen:rules -- --data`);
   }
@@ -79,7 +92,7 @@ function checkoutCopy(): string {
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     {
-      cwd: root,
+      cwd: PACKAGE_ROOT,
       encoding: 'utf8',
       env: HERMETIC_GIT,
       maxBuffer: GIT_LISTING_BYTES,
@@ -87,14 +100,14 @@ function checkoutCopy(): string {
     },
   )
     .split('\0')
-    .filter((file) => file !== '' && existsSync(path.join(root, file)));
+    .filter((file) => file !== '' && existsSync(path.join(PACKAGE_ROOT, file)));
   for (const file of files) {
-    cpSync(path.join(root, file), path.join(copy, file));
+    cpSync(path.join(PACKAGE_ROOT, file), path.join(copy, file));
   }
   for (const file of RULE_DATA) {
-    cpSync(path.join(root, file), path.join(copy, file));
+    cpSync(path.join(PACKAGE_ROOT, file), path.join(copy, file));
   }
-  symlinkSync(path.join(root, 'node_modules'), path.join(copy, 'node_modules'), 'junction');
+  symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(copy, 'node_modules'), 'junction');
   return copy;
 }
 
@@ -134,6 +147,16 @@ describe('npm package contents', () => {
   });
 
   beforeAll(() => {
+    inCopy('Shipping the compilers', (packed) => {
+      execFileSync(process.execPath, [SHIP_COMPILERS], {
+        cwd: packed,
+        stdio: 'pipe',
+        timeout: 120_000,
+      });
+    });
+  });
+
+  beforeAll(() => {
     inCopy('Listing the package', (packed) => {
       const listing = parseJson(
         execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
@@ -149,11 +172,18 @@ describe('npm package contents', () => {
   });
 
   it('replays prepack: the emit runs in the copy, the rule data comes from the global setup', () => {
-    const manifest = parseJson(readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const manifest = parseJson(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
     expect(
       fieldAt(manifest, 'scripts', 'prepack'),
       'replay new prepack steps in the listing hook',
     ).toBe(PREPACK);
+  });
+  it('ships every module that a shipped module imports', () => {
+    const modules = [...packedFiles].filter((file) =>
+      /^(?:core|shared|languages)\/.*js$/u.test(file),
+    );
+    const imports = moduleImports(packedCopy(), modules);
+    expect(imports.filter(({ target }) => !packedFiles.has(target))).toEqual([]);
   });
   it('fails when a runtime file is omitted from files', () => {
     const files = new Set(['package.json']);
@@ -171,7 +201,6 @@ describe('npm package contents', () => {
         'core/command/test-support/cli-harness.mjs',
         'languages/java/adapters/java-e2e/__tests__/java-preset-project.mjs',
         'languages/java/adapters/fixtures/fake-gradle.mjs',
-        'core/diff/execution/analyzer-scheduler.mjs',
         'languages/python/metrics/__pycache__/class_metrics.cpython-313.pyc',
         'languages/python/metrics/class_metrics.py',
         'core/reference/render.mjs',
@@ -207,7 +236,7 @@ describe('npm package contents', () => {
   it('ships the complete runtime tree without tests, fixtures, test support, bytecode or the lockfile', () => {
     assertRuntimeFiles(packedFiles);
     expect(packedFiles.has('core/bin.mjs')).toBe(true);
-    expect(packedFiles.has('shared/logic/sync/decide-worker.mjs')).toBe(true);
+    expect(packedFiles.has('shared/logic/sync/decide-sync.mjs')).toBe(true);
     expect([...packedFiles].filter((file) => file.endsWith('.mts'))).toEqual([]);
     expect(packedFiles.has('core/tooling/node-version/node-version.mjs')).toBe(true);
     expect(packedFiles.has('core/fix/run-fix.mjs')).toBe(true);

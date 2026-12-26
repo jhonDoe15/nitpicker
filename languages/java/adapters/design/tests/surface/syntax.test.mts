@@ -14,6 +14,7 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax',
+    adorned: true,
     line: 7,
     kind: 'class',
     fields: [
@@ -56,6 +57,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'pick',
+    generics: 'List<?extendsT>;T[];T',
     line: 53,
     params: [
       { name: 'nodes', type: 'List' },
@@ -88,6 +90,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'lambdas',
+    generics: 'List<Leaf>;String',
     line: 78,
     params: [{ name: 'leaves', type: 'List' }],
     returns: 'String',
@@ -166,6 +169,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'generic',
+    generics: 'Mode;Visitor<String>;Object',
     line: 118,
     params: [
       { name: 'mode', type: ref('mix/Syntax.java', 'Syntax.Mode') },
@@ -214,6 +218,7 @@ const CALLABLES_0 = [
     member: 'speed',
     line: 42,
     exported: false,
+    packaged: true,
     returns: 'int',
   }),
   callable({

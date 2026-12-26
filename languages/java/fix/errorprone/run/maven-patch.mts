@@ -6,6 +6,7 @@ import {
   moduleClasspaths,
   parseDependencyList,
 } from '../../../maven/configuration/maven-classpaths.mts';
+import { compilerOf } from '../../../maven/compile-sets/compiler-types.mts';
 import { readEffectivePom } from '../../../maven/configuration/effective-pom.mts';
 import { runErrorProne, processorTool } from '../../../maven/errorprone/maven-errorprone.mts';
 import {
@@ -16,63 +17,53 @@ import {
 import { runMaven } from '../../../maven/maven-command.mts';
 import { readReactor } from '../../../maven/maven-project.mts';
 import { resolveToolSet, toolDependencies } from '../../../maven/maven-tools.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type {
+  MavenModule,
+  ResolvedClasspaths,
+  ToolClasspathLists,
+} from '../../../maven/typed/maven-values.mts';
 import { configuredTool } from '../../tools/tool-classpath.mts';
 import { type PatchRoots, type PatchRun, patchFlags } from './gradle-patch.mts';
 
 type MavenRun = {
   readonly projectRoot: string;
   readonly maven: string | undefined;
-  readonly spawn: unknown;
+  readonly spawn: JavaSpawn;
   readonly work: string;
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 
-const projectChecksOff: readonly string[] = PROJECT_CHECKS_OFF;
-
-function classpathsOf(work: string, module: unknown): object {
-  const dependencies = callUntyped(
-    parseDependencyList,
-    readFileSync(textOf(callUntyped(dependencyFile, work, module)), 'utf8'),
-  );
-  return { ...fieldsOf(callUntyped(moduleClasspaths, module, dependencies)), dependencies };
+function classpathsOf(work: string, module: MavenModule): ResolvedClasspaths {
+  const dependencies = parseDependencyList(readFileSync(dependencyFile(work, module), 'utf8'));
+  return { ...moduleClasspaths(module, dependencies), dependencies };
 }
 
 function compileProject({ projectRoot, maven, spawn, work }: MavenRun): void {
-  callUntyped(runMaven, {
+  runMaven({
     projectRoot,
     maven,
     spawn,
-    args: [
-      '--quiet',
-      'test-compile',
-      ...listOf(callUntyped(dependencyListArguments, work)),
-      ...projectChecksOff,
-    ],
+    args: ['--quiet', 'test-compile', ...dependencyListArguments(work), ...PROJECT_CHECKS_OFF],
   });
 }
 
-function toolsFor(run: MavenRun, modules: readonly unknown[]): unknown {
-  const extraTools = modules
-    .map((module) => callUntyped(processorTool, fieldOf(module, 'compiler')))
-    .filter(Boolean);
-  const all = callUntyped(toolDependencies, readPinnedTools(), [], extraTools);
-  const wanted = ['errorprone', ...extraTools.map((tool) => textOf(fieldOf(tool, 'name')))];
-  return callUntyped(resolveToolSet, {
+function toolsFor(run: MavenRun, modules: readonly MavenModule[]): ToolClasspathLists {
+  const extraTools = modules.flatMap(({ compiler }) => processorTool(compilerOf(compiler)) ?? []);
+  const all = toolDependencies(readPinnedTools(), [], extraTools);
+  const wanted = new Set(['errorprone', ...extraTools.map(({ name }) => name)]);
+  return resolveToolSet({
     projectRoot: run.projectRoot,
     maven: run.maven,
     spawn: run.spawn,
     environment: run.environment,
-    tools: Object.fromEntries(wanted.map((name) => [name, fieldOf(all, name)])),
+    tools: Object.fromEntries(Object.entries(all).filter(([name]) => wanted.has(name))),
   });
 }
 
-function reactorModules(run: MavenRun): unknown[] {
-  const effectivePom = callUntyped(readEffectivePom, run);
-  return listOf(callUntyped(readReactor, run.projectRoot, effectivePom)).filter(
-    (module) => fieldOf(module, 'packaging') !== 'pom',
-  );
+function reactorModules(run: MavenRun): MavenModule[] {
+  const effectivePom = readEffectivePom(run);
+  return readReactor(run.projectRoot, effectivePom).filter(({ packaging }) => packaging !== 'pom');
 }
 
 export function runMavenPatch({
@@ -83,7 +74,7 @@ export function runMavenPatch({
   flags,
   checks,
 }: PatchRun): PatchRoots {
-  const spawn = callUntyped(fixSpawn, { operation: 'error-prone-patch', executeFixCommand });
+  const spawn = fixSpawn({ operation: 'error-prone-patch', executeFixCommand });
   const run = {
     projectRoot,
     maven: configuredTool(environment, 'NITPICKER_MAVEN'),
@@ -100,7 +91,7 @@ export function runMavenPatch({
   mkdirSync(reportRoot, { recursive: true });
   const configs = { errorprone: { arguments: [...flags, ...patchFlags({ checks, patchRoot })] } };
   for (const module of modules) {
-    callUntyped(runErrorProne, {
+    runErrorProne({
       module,
       reportDir: mkdtempSync(`${reportRoot}${path.sep}module-`),
       tools,

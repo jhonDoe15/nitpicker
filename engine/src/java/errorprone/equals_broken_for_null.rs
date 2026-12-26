@@ -8,6 +8,7 @@ use super::fixes::Fix;
 use super::flow_nullness::{self, Answer, Nullness};
 use super::nodes::name_position;
 use super::vars::{self, Named};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{children, named_children};
 use crate::java::types::expr::unwrap;
 use std::collections::HashSet;
@@ -39,7 +40,11 @@ impl Scan<'_, '_> {
         loop {
             match tree.kind() {
                 "cast_expression" => tree = tree.child_by_field_name("value")?,
-                "parenthesized_expression" => tree = named_children(tree).into_iter().find(|inner| !inner.kind().ends_with("comment"))?,
+                "parenthesized_expression" => {
+                    tree = named_children(tree)
+                        .into_iter()
+                        .find(|inner| !inner.kind().ends_with("comment"))?;
+                }
                 "identifier" => return self.variable(tree),
                 _ => return None,
             }
@@ -58,9 +63,17 @@ impl Scan<'_, '_> {
     }
 
     fn declared(&mut self, declarator: Node) {
-        let Some(value) = declarator.child_by_field_name("value") else { return };
-        let left = value.child_by_field_name("left").filter(|_| value.kind() == "instanceof_expression");
-        if left.and_then(|left| self.variable(left)).is_some_and(|id| self.incoming.contains(&id)) && super::donot::considered_final(self.context, declarator) {
+        let Some(value) = declarator.child_by_field_name("value") else {
+            return;
+        };
+        let left = value
+            .child_by_field_name("left")
+            .filter(|_| value.kind() == "instanceof_expression");
+        if left
+            .and_then(|left| self.variable(left))
+            .is_some_and(|id| self.incoming.contains(&id))
+            && super::donot::considered_final(self.context, declarator)
+        {
             self.implies.insert(declarator.id());
         }
         if self.through_casts(value).is_some_and(|id| self.incoming.contains(&id)) {
@@ -73,7 +86,10 @@ impl Scan<'_, '_> {
             "lambda_expression" => return,
             "if_statement" => {
                 let condition = node.child_by_field_name("condition").map(unwrap);
-                if condition.and_then(|condition| self.variable(condition)).is_some_and(|id| self.implies.contains(&id)) {
+                if condition
+                    .and_then(|condition| self.variable(condition))
+                    .is_some_and(|id| self.implies.contains(&id))
+                {
                     if let Some(otherwise) = node.child_by_field_name("alternative") {
                         self.scan(otherwise);
                     }
@@ -84,7 +100,10 @@ impl Scan<'_, '_> {
                 if let Some(object) = node.child_by_field_name("object") {
                     self.member(object);
                     self.scan(object);
-                    for part in children(node).into_iter().filter(|part| Some(*part) != node.child_by_field_name("object")) {
+                    for part in children(node)
+                        .into_iter()
+                        .filter(|part| Some(*part) != node.child_by_field_name("object"))
+                    {
                         self.scan(part);
                     }
                     return;
@@ -103,16 +122,33 @@ pub fn equals_broken_for_null(context: &Context, node: Node) {
     if !equals_declaration(context, node) {
         return;
     }
-    let Some(parameter) = formals(node).into_iter().next() else { return };
-    let mut scan = Scan { context, incoming: HashSet::from([parameter.id()]), implies: HashSet::new(), crash: false, unsure: false };
+    let Some(parameter) = formals(node).into_iter().next() else {
+        return;
+    };
+    let mut scan = Scan {
+        context,
+        incoming: HashSet::from([parameter.id()]),
+        implies: HashSet::new(),
+        crash: false,
+        unsure: false,
+    };
     scan.scan(node);
     match (scan.crash, scan.unsure) {
         (false, false) => {}
         (false, true) => context.hand_back("EqualsBrokenForNull", node),
         (true, _) => {
-            let name = parameter.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-            let first = node.child_by_field_name("body").and_then(|body| super::nodes::statements(body).into_iter().next());
-            let fixes: Vec<Fix> = first.map(|first| Fix::new().insert(first.start_byte(), format!("if ({name} == null) {{ return false; }}\n"))).into_iter().collect();
+            let name = parameter
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name));
+            let first = node
+                .child_by_field_name("body")
+                .and_then(|body| code_children(body).into_iter().next());
+            let fixes: Vec<Fix> = first
+                .map(|first| {
+                    Fix::new().insert(first.start_byte(), format!("if ({name} == null) {{ return false; }}\n"))
+                })
+                .into_iter()
+                .collect();
             context.report_fixed("EqualsBrokenForNull", node, name_position(node), MESSAGE, &fixes);
         }
     }

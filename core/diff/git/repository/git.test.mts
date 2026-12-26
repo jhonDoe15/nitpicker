@@ -1,15 +1,23 @@
+import { spawnSync } from 'node:child_process';
 import { utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
-import { captureWorkingTree as captureWorkingTreeJs, resolveComparison } from './git.mts';
-
-const captureWorkingTree: (repositoryRoot: string, headSha: string) => string =
-  captureWorkingTreeJs;
+import { captureWorkingTree, resolveComparison } from './git.mts';
+import { commitOf, resolveBase } from './base-ref.mts';
+import { GitCommandError } from './command.mts';
 
 const { createGitRepository } = useGitFixtures();
 
 const SECOND = Date.UTC(2026, 0, 1) / 1000;
+
+describe('a repository folder git cannot start in', () => {
+  it('fails instead of reading as a missing commit', () => {
+    const folder = path.join(createGitRepository().root, 'missing');
+
+    expect(() => commitOf(folder, 'HEAD')).toThrow('ENOENT');
+  });
+});
 
 describe('captureWorkingTree', () => {
   it.each([
@@ -70,5 +78,31 @@ describe('resolveComparison', () => {
     expect(() => resolveComparison(repository.root, baseRef)).toThrow(
       new Error(`Cannot resolve base ref "${baseRef}". ${advice}`),
     );
+  });
+});
+
+describe('GitCommandError', () => {
+  it('has no exit code for a git command that a signal ended', () => {
+    const result = spawnSync('sh', ['-c', 'kill -9 $$'], { encoding: 'utf8', timeout: 10_000 });
+    const error = new GitCommandError({ args: ['status'], cwd: '/repository', result });
+
+    expect([error.exitCode, error.message]).toEqual([
+      undefined,
+      'git status failed in /repository: no diagnostic output',
+    ]);
+  });
+});
+
+describe('the base of a branch that tracks a local branch', () => {
+  it('uses the tracked branch, unless that branch is gone', () => {
+    const { root } = createGitRepository();
+    fixtureGit(root, ['branch', '-q', '-m', 'trunk']);
+    fixtureGit(root, ['checkout', '-q', '-b', 'topic', '--track', 'trunk']);
+    fixtureGit(root, ['commit', '-q', '--allow-empty', '-m', 'next']);
+    const inferred = () => resolveBase({ repositoryRoot: root, environment: {}, staged: false });
+
+    expect(inferred()).toEqual({ baseRef: 'trunk', source: 'upstream' });
+    fixtureGit(root, ['branch', '-q', '-D', 'trunk']);
+    expect(inferred).toThrow(/^No base found/u);
   });
 });

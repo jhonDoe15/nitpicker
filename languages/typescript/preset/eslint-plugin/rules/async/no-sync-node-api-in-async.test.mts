@@ -1,24 +1,38 @@
 import type { RuleTester } from 'eslint';
-import { describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-sync-node-api-in-async.mts';
-import { SYNC_FAMILIES, type SyncFamily } from './sync-node-apis.mts';
 
 type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 
 const tester = typescriptRuleTester();
-const families: readonly SyncFamily[] = SYNC_FAMILIES;
 const SHELL_ALTERNATIVE =
   '`await promisify(exec)(command)` with `exec` from "node:child_process" and `promisify` from "node:util", which keeps the shell that `execSync` runs the command in (`execFile` runs none, so `&&`, pipes and globs would fail). The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both';
 const FILE_ALTERNATIVE =
   '`await promisify(execFile)(file, args)` with `execFile` from "node:child_process" and `promisify` from "node:util", which runs the file without a shell. The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both';
 
+const PROMISED = '(...)` with `promisify` from "node:util"';
+const ALTERNATIVES: Readonly<Record<string, string>> = {
+  existsSync:
+    '`access` or `stat` from "node:fs/promises" (`await access(path)` rejects when the path is missing)',
+  closeSync:
+    'a `FileHandle` from `open()` of "node:fs/promises" (`await handle.read()`, `await handle.close()`)',
+  copySync: '`await copy()` from "fs-extra"',
+  pathExistsSync: '`await pathExists()` from "fs-extra"',
+  execSync: SHELL_ALTERNATIVE,
+  execFileSync: FILE_ALTERNATIVE,
+  spawnSync: FILE_ALTERNATIVE,
+  scryptSync: `\`await promisify(scrypt)${PROMISED}`,
+  hkdfSync: `\`await promisify(hkdf)${PROMISED}`,
+  pbkdf2Sync: `\`await promisify(pbkdf2)${PROMISED}`,
+  gzipSync: `\`await promisify(gzip)${PROMISED}, or the stream \`pipeline\` API`,
+  execaSync: '`await execa()`',
+  execaCommandSync: '`await execaCommand()`',
+};
+
 function alternativeOf(module: string, api: string): string {
-  const alternative = families.find((family) => family.modules.has(module))?.alternative(api);
-  if (alternative === undefined) {
-    throw new TypeError(`No alternative for ${api} from ${module}.`);
+  if (module === 'fs-extra' && api === 'existsSync') {
+    return '`await pathExists()` from "fs-extra"';
   }
-  return alternative;
+  return ALTERNATIVES[api] ?? `\`await ${api.slice(0, -'Sync'.length)}()\` from "node:fs/promises"`;
 }
 const CALLBACK_ADVICE =
   'a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then ';
@@ -255,8 +269,17 @@ const blockers: CaseRow[] = [
   ],
 ];
 
-tester.run('no-sync-node-api-in-async', rule, {
+tester.run('no-sync-node-api-in-async', {
   valid: [
+    ...[
+      `${FS} export function f(items, method) { items[method](() => readFileSync("a")); }`,
+      `${FS} async function retry() { readFileSync("a"); retry(); } retry();`,
+      `${EXPRESS} export function f(app) { this.app.get("/", () => readFileSync("a")); }`,
+      `${EXPRESS} const app = {}; app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} let app; app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} const app = express(); export function f(method) { app[method]("/", () => readFileSync("a")); }`,
+      `${FS} import { Get } from "@nestjs/common"; export class A { @metrics.count() a() { readFileSync("a"); } }`,
+    ].map((code) => ({ code })),
     `${FS} export const load = (path) => readFileSync(path, "utf8");`,
     `${FS} const config = readFileSync("config.json", "utf8"); export async function handle() { return config; }`,
     'import { readFile } from "node:fs/promises"; export async function load(path) { return readFile(path, "utf8"); }',
@@ -284,32 +307,39 @@ tester.run('no-sync-node-api-in-async', rule, {
     `${WORKER} ${FS} export async function run() { if (!isMainThread) { readFileSync("a"); } }`,
     `${WORKER} ${FS} export async function run() { if (isMainThread) { return 1; } else { readFileSync("a"); } }`,
   ],
-  invalid: blockers.map(([code, errors]) => ({ code, errors })),
+  invalid: [
+    ...blockers.map(([code, errors]) => ({ code, errors })),
+    ...[
+      `${EXPRESS} const app = await express(); app.get("/", () => readFileSync("a"));`,
+      `${EXPRESS} export function f(app: express.Application) { app.get("/", () => readFileSync("a")); }`,
+      `${FS} import { Get } from "@nestjs/common"; export class A { @Get a() { readFileSync("a"); } }`,
+    ].map((code) => ({ code, errors: blocking('readFileSync', 'fs', 'a request handler') })),
+    ...[
+      `${FS} export async function f() { if (this.isMainThread) { run(); } else { readFileSync("a"); } }`,
+      `${FS} export async function f(config) { if (config.isMainThread) { run(); } else { readFileSync("a"); } }`,
+      `${FS} import * as threads from "node:worker_threads"; export async function f() { readFileSync("a"); }`,
+    ].map((code) => ({ code, errors: 1 })),
+  ],
 });
 
-describe('the allowed form of each call', () => {
-  it('names the promise counterpart, or access and stat for existsSync', () => {
-    expect(alternativeOf('node:fs', 'readFileSync')).toBe(
-      '`await readFile()` from "node:fs/promises"',
-    );
-    expect(alternativeOf('fs', 'existsSync')).toBe(
-      '`access` or `stat` from "node:fs/promises" (`await access(path)` rejects when the path is missing)',
-    );
-    expect(alternativeOf('fs', 'closeSync')).toBe(
-      'a `FileHandle` from `open()` of "node:fs/promises" (`await handle.read()`, `await handle.close()`)',
-    );
-    expect(alternativeOf('fs-extra', 'pathExistsSync')).toBe(
-      '`await pathExists()` from "fs-extra"',
-    );
-    expect(alternativeOf('fs-extra', 'existsSync')).toBe('`await pathExists()` from "fs-extra"');
-    expect(alternativeOf('child_process', 'execSync')).toBe(SHELL_ALTERNATIVE);
-    expect([
-      alternativeOf('child_process', 'execFileSync'),
-      alternativeOf('child_process', 'spawnSync'),
-    ]).toEqual([FILE_ALTERNATIVE, FILE_ALTERNATIVE]);
-    expect(alternativeOf('crypto', 'scryptSync')).toBe(
-      '`await promisify(scrypt)(...)` with `promisify` from "node:util"',
-    );
-    expect(alternativeOf('execa', 'execaCommandSync')).toBe('`await execaCommand()`');
-  });
+const inFunction = (module: string, api: string) =>
+  `import { ${api} } from '${module}'; export async function run() { return ${api}('a'); }`;
+
+tester.runWithoutFixes('no-sync-node-api-in-async names the allowed form of each call', {
+  valid: [],
+  invalid: [
+    ['node:fs', 'readFileSync'],
+    ['fs', 'existsSync'],
+    ['fs', 'closeSync'],
+    ['fs-extra', 'pathExistsSync'],
+    ['fs-extra', 'existsSync'],
+    ['child_process', 'execSync'],
+    ['child_process', 'execFileSync'],
+    ['child_process', 'spawnSync'],
+    ['crypto', 'scryptSync'],
+    ['execa', 'execaCommandSync'],
+  ].map(([module = '', api = '']) => ({
+    code: inFunction(module, api),
+    errors: blocking(api, module),
+  })),
 });

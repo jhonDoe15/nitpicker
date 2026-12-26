@@ -10,7 +10,11 @@ use crate::java::types::scope::enclosing_types;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
-const CALLS: &[&str] = &["method_invocation", "object_creation_expression", "explicit_constructor_invocation"];
+const CALLS: &[&str] = &[
+    "method_invocation",
+    "object_creation_expression",
+    "explicit_constructor_invocation",
+];
 
 fn object(kind: &Type) -> bool {
     !matches!(kind, Type::Primitive(_))
@@ -24,10 +28,14 @@ pub(crate) fn owner(context: &Context, call: Node, by: &str) -> Option<String> {
     match call.kind() {
         "object_creation_expression" => match resolver.scope.names.get(&call.id()) {
             Some(anonymous) => Some(anonymous.clone()),
-            None => resolver.type_node(call.child_by_field_name("type")?).map(|made| made.erased().name()),
+            None => resolver
+                .type_node(call.child_by_field_name("type")?)
+                .map(|made| made.erased().name()),
         },
         "explicit_constructor_invocation" => {
-            let above = call.child_by_field_name("constructor").is_some_and(|word| word.kind() == "super");
+            let above = call
+                .child_by_field_name("constructor")
+                .is_some_and(|word| word.kind() == "super");
             above.then(|| index.get(by)?.superclass.clone()).flatten()
         }
         _ => match call.child_by_field_name("object") {
@@ -40,7 +48,9 @@ pub(crate) fn owner(context: &Context, call: Node, by: &str) -> Option<String> {
             },
             None => {
                 let name = context.text(call.child_by_field_name("name")?);
-                let around = enclosing_types(resolver.scope, call).into_iter().find(|class| !index.methods(class, name).is_empty());
+                let around = enclosing_types(resolver.scope, call)
+                    .into_iter()
+                    .find(|class| !index.methods(class, name).is_empty());
                 around.or_else(|| resolver.resolve_call(call).map(|found| found.receiver.erased().name()))
             }
         },
@@ -58,11 +68,15 @@ fn lambda_parameter(context: &Context, usage: Node) -> bool {
     let mut current = parent(usage);
     while let Some(at) = current {
         if at.kind() == "lambda_expression" {
-            let named = at.child_by_field_name("parameters").is_some_and(|list| match list.kind() {
-                "identifier" => context.text(list) == name,
-                "inferred_parameters" => named_children(list).into_iter().any(|parameter| context.text(parameter) == name),
-                _ => false,
-            });
+            let named = at
+                .child_by_field_name("parameters")
+                .is_some_and(|list| match list.kind() {
+                    "identifier" => context.text(list) == name,
+                    "inferred_parameters" => named_children(list)
+                        .into_iter()
+                        .any(|parameter| context.text(parameter) == name),
+                    _ => false,
+                });
             if named {
                 return nested_argument(at);
             }
@@ -92,8 +106,12 @@ fn fixed_place(node: Node) -> bool {
     while let Some(at) = current {
         match at.kind() {
             "static_initializer" => return true,
-            "method_declaration" | "field_declaration" => return has_modifier(at, "static") || parent(at).is_some_and(|body| body.kind() == "interface_body"),
-            "constructor_declaration" | "class_body" | "enum_body" | "interface_body" => return at.kind() == "interface_body",
+            "method_declaration" | "field_declaration" => {
+                return has_modifier(at, "static") || parent(at).is_some_and(|body| body.kind() == "interface_body");
+            }
+            "constructor_declaration" | "class_body" | "enum_body" | "interface_body" => {
+                return at.kind() == "interface_body";
+            }
             _ => current = parent(at),
         }
     }
@@ -108,45 +126,84 @@ fn carries(context: &Context, call: Node, owner: &str) -> bool {
     if constructor {
         // An anonymous class takes what it captures; the constructor of an inner class takes the instance around it.
         let inner = index.get(owner).is_some_and(|info| {
-            let member = info.name.rsplit_once('.').is_some_and(|(holder, _)| index.from_source(holder) && index.get(holder).is_some_and(|around| !around.is_interface));
+            let member = info.name.rsplit_once('.').is_some_and(|(holder, _)| {
+                index.from_source(holder) && index.get(holder).is_some_and(|around| !around.is_interface)
+            });
             member && info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) == 0
         });
         if context.resolver.scope.names.contains_key(&call.id()) {
-            return !fixed_place(call) || call.child_by_field_name("arguments").is_some_and(|list| !named_children(list).is_empty());
+            return !fixed_place(call)
+                || call
+                    .child_by_field_name("arguments")
+                    .is_some_and(|list| !named_children(list).is_empty());
         }
         if inner {
             return true;
         }
     }
-    let name = if constructor { "<init>" } else { call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default() };
-    let given = call.child_by_field_name("arguments").map_or(0, |list| named_children(list).len());
+    let name = if constructor {
+        "<init>"
+    } else {
+        call.child_by_field_name("name")
+            .map_or_default(|name| context.text(name))
+    };
+    let given = call
+        .child_by_field_name("arguments")
+        .map_or(0, |list| named_children(list).len());
     let takes = |method: &Method| method.parameters.iter().any(object) || (!constructor && object(&method.returns));
-    let fits = |method: &Method| method.parameters.len() == given || (method.varargs && given + 1 >= method.parameters.len());
+    let fits =
+        |method: &Method| method.parameters.len() == given || (method.varargs && given + 1 >= method.parameters.len());
     // The compiled code names `java.lang.Object` for the methods every object has, and a constructor is never inherited.
-    let named = |info: &ClassInfo| if constructor { info.name == owner } else { info.name != OBJECT };
-    let verdicts: HashSet<bool> =
-        index.methods(owner, name).into_iter().filter(|(info, method)| named(info) && fits(method)).map(|(_, method)| takes(method)).collect();
+    let named = |info: &ClassInfo| {
+        if constructor {
+            info.name == owner
+        } else {
+            info.name != OBJECT
+        }
+    };
+    let verdicts: HashSet<bool> = index
+        .methods(owner, name)
+        .into_iter()
+        .filter(|(info, method)| named(info) && fits(method))
+        .map(|(_, method)| takes(method))
+        .collect();
     match verdicts.len() {
         0 => false,
         1 => verdicts.contains(&true),
-        _ => context.resolver.call_formals(call).is_some_and(|(found, _)| takes(&found.method)),
+        _ => context
+            .resolver
+            .call_formals(call)
+            .is_some_and(|(found, _)| takes(&found.method)),
     }
 }
 
 /// Per class of the file: the classes of the run, other than itself and interfaces, whose methods it calls.
 pub fn gather(context: &Context) -> HashMap<String, HashSet<String>> {
     let index = context.resolver.index;
-    let mut found: HashMap<String, HashSet<String>> = context.classes.keys().map(|class| (class.clone(), HashSet::new())).collect();
+    let mut found: HashMap<String, HashSet<String>> = context
+        .classes
+        .keys()
+        .map(|class| (class.clone(), HashSet::new()))
+        .collect();
     walk(context.file.tree.root_node(), |node| {
         if !CALLS.contains(&node.kind()) {
             return;
         }
-        if let Some(anonymous) = context.resolver.scope.names.get(&node.id()).filter(|_| node.kind() == "object_creation_expression") {
+        if let Some(anonymous) = context
+            .resolver
+            .scope
+            .names
+            .get(&node.id())
+            .filter(|_| node.kind() == "object_creation_expression")
+        {
             found.entry(anonymous.clone()).or_default();
         }
-        let Some(by) = enclosing_types(context.resolver.scope, node).into_iter().next() else { return };
+        let Some(by) = enclosing_types(context.resolver.scope, node).into_iter().next() else {
+            return;
+        };
         let Some(owner) = owner(context, node, &by) else { return };
-        let counts = owner != by && index.from_source(&owner) && index.get(&owner).is_some_and(|info| !info.is_interface);
+        let counts =
+            owner != by && index.from_source(&owner) && index.get(&owner).is_some_and(|info| !info.is_interface);
         if counts && !found.get(&by).is_some_and(|known| known.contains(&owner)) && carries(context, node, &owner) {
             found.entry(by).or_default().insert(owner);
         }

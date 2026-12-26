@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedRegexProject } from '../../regex/test-support/typed-project.mts';
-import { rule } from './no-unescaped-html-interpolation.mts';
 
 const tester = typescriptRuleTester();
 const TOO_DEEP = "'a' || ('b' || ('c' || ('d' || ('e' || ('f' || ('g' || 'h'))))))";
@@ -12,11 +11,15 @@ function flagged(code: string, ...values: string[]) {
   };
 }
 
-tester.run('no-unescaped-html-interpolation', rule, {
+tester.run('no-unescaped-html-interpolation', {
   valid: [
+    `export const a = (names: string) => \`usage: [--preset <\${names}>] [--label <label>]...\`;`,
     `export const a = (p: string) => \`did you mean to visit <a href="\${escapeHtml(p)}">\${escapeHtml(p)}</a>?\`;`,
     `export const a = (t: string) => \`<img alt="\${escapeAttribute(t)}">\`;`,
     `export const a = (t: string) => \`<p>\${_.escape(t)}</p>\`;`,
+    `export const a = async (t: string) => \`<p>\${await escapeHtml(t)}</p>\`;`,
+    `export const a = async (t: string) => { const text = await escapeHtml(t); return \`<p>\${text}</p>\`; };`,
+    `export const a = async (t: string) => \`<p>\${await (t ? sanitize(t) : 'none')}</p>\`;`,
     `export const a = (t: string) => \`<p>\${he.encode(t)}</p>\`;`,
     `export const a = (t: string) => \`<p>\${DOMPurify.sanitize(t)}</p>\`;`,
     `export const a = (u: string) => \`<a href="\${encodeURI(u)}">x</a>\`;`,
@@ -54,6 +57,12 @@ tester.run('no-unescaped-html-interpolation', rule, {
   ],
   invalid: [
     flagged(
+      'export const a = async (id: string) => `<p>${await loadTitle(id)}</p>`;',
+      'await loadTitle(id)',
+    ),
+    flagged('export const a = async (name: string) => `<p>${await name}</p>`;', 'await name'),
+    flagged('export const a = (name: string) => `<label>${name}</label>`;', 'name'),
+    flagged(
       `export const a = (p: string) => \`did you mean to visit <a href="\${p}">\${p}</a>?\`;`,
       'p',
       'p',
@@ -86,7 +95,7 @@ tester.run('no-unescaped-html-interpolation', rule, {
 
 const { tester: typedTester, typed } = typedRegexProject('nitpicker-html-');
 
-typedTester.run('no-unescaped-html-interpolation with types', rule, {
+typedTester.run('no-unescaped-html-interpolation with types', {
   valid: [
     typed(`export const a = (n: number) => \`<td>\${n}</td>\`;`),
     typed(`export const a = (n: boolean) => \`<td>\${n}</td>\`;`),
@@ -100,5 +109,40 @@ typedTester.run('no-unescaped-html-interpolation with types', rule, {
     typed(`export const a = (kind: 'a"b') => \`<td class="\${kind}">x</td>\`;`, [
       { messageId: 'unescapedValue', data: { value: 'kind' } },
     ]),
+  ],
+});
+
+const page = (value: string) => `export const a = (n: string) => \`<p>\${${value}}</p>\`;`;
+
+tester.run('no-unescaped-html-interpolation with other value shapes', {
+  valid: [
+    'export const a = (name: string) => raw`\\u <p>${name}</p>`;',
+    'export const a = async (t: string) => `<p>${(await getEscaper()).run(t)}</p>`;',
+    'export const a = (name: string) => { throw `<p>${name} is missing</p>`; };',
+    'export const a = (colorRows: string[]) => `<ul>${colorRows.join("")}</ul>`;',
+    page('-n'),
+  ],
+  invalid: [
+    ...[
+      'join(n)',
+      'helpers[0](n)',
+      'await load(n)',
+      'data[n]',
+      'globalName',
+      'new Date()',
+      '`hi ${n}`',
+      '"hi " + n',
+    ].map((value) => flagged(page(value), value)),
+    flagged('export const a = (t: string) => build()(`<p>${t}</p>`);', 't'),
+  ],
+});
+
+tester.run('no-unescaped-html-interpolation: a value changed by an update', {
+  valid: [],
+  invalid: [
+    flagged(
+      'export function f(t: string) { let count = t; count++; return `<p>${count}</p><b></b>`; }',
+      'count',
+    ),
   ],
 });

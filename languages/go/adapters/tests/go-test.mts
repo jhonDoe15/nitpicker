@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { TESTS_FAILED_RULE, testsFailHeadline } from '../../../../shared/rules/finding-parts.mts';
 import {
-  failingTestEntries as untypedFailingTestEntries,
+  failingTestEntries,
   valuesInMessage,
 } from '../../../../shared/rules/failing-tests/failing-tests.mts';
 import { execute, failure } from '../execution/go-process.mts';
@@ -13,12 +13,10 @@ import {
   raceUnavailable,
   writeRaceCheck,
 } from '../race/race-run.mts';
-import { meaningfulLines, parseTestEvents } from './test-events.mts';
+import { meaningfulLines, parseTestEvents } from '../test-output/test-events.mts';
 import type { FindingRow, GoContext, GoSettings, TestRun } from '../go-types.mts';
 
 type Failure = TestRun['failures'][number];
-
-const failingTestEntries: (entries: readonly object[]) => string[] = untypedFailingTestEntries;
 const TEST_EVENTS = 'test-events.jsonl';
 export const COVERAGE_PROFILE = 'coverage.out';
 const TESTS_TOOL = 'tests';

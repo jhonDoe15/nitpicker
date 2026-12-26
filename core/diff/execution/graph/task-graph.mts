@@ -11,8 +11,6 @@ import {
   chainedSemaphore,
   createWeightedSemaphore,
 } from '../capacity.mts';
-import { createProgressReporter, writeToDescriptor } from '../progress.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import { resolveMaxParallel } from '../../../../shared/processes/machine-capacity.mts';
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
 import {
@@ -26,6 +24,7 @@ import {
   summarizeOutcomes,
 } from './outcomes.mts';
 import { checkpointed } from './checkpoints.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 import { describeFailure } from '../../../../shared/messages/crashes/internal-error.mts';
 
 type Executor = (task: AnalyzerTask) => unknown;
@@ -56,8 +55,6 @@ type TaskRun = {
 
 type TimedRun = { readonly execute: Executor; readonly signal: AbortSignal | undefined };
 
-const errorText: (error: unknown) => string = describeFailure;
-
 function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
@@ -76,7 +73,7 @@ export async function runTaskGraph(
     memoryLeases,
     execute = executeAnalyzerTask,
     signal,
-    onSettled = descriptorProgress(tasks),
+    onSettled,
   }: GraphOptions = {},
 ): Promise<GraphResult> {
   if (!Number.isInteger(maxParallel) || maxParallel < 1) {
@@ -95,17 +92,16 @@ export async function runTaskGraph(
       memory: { ...memory, semaphore: chainedSemaphore(memory.semaphore, sharedMemory) },
       groupSemaphores: new Map<string, Semaphore>(),
       maxParallel,
-      execute: memoryLeases === undefined ? execute : (task) => execute({ ...task, memoryLeases }),
+      execute:
+        memoryLeases === undefined
+          ? execute
+          : (task) =>
+              execute({ ...task, memoryLeases, admittedMegabytes: admittedOf(task, memory) }),
       signal,
     },
     onSettled,
   });
-  const outcomes = await Promise.all(
-    taskList.flatMap((task) => {
-      const outcome = taskPromises.get(task.name);
-      return outcome === undefined ? [] : [outcome];
-    }),
-  );
+  const outcomes = await Promise.all(taskList.map((task) => present(taskPromises.get(task.name))));
   return summarizeOutcomes(outcomes);
 }
 
@@ -132,21 +128,6 @@ function scheduleTasks(
     taskPromises.set(task.name, reportWhenSettled(runTask(task, dependencies, run), onSettled));
   }
   return taskPromises;
-}
-
-function descriptorProgress(tasks: unknown): OnSettled {
-  const progress = fieldOf(fieldOf(tasks, '0'), 'progress');
-  if (progress === undefined) {
-    return undefined;
-  }
-  const report = createProgressReporter({
-    write: writeToDescriptor,
-    label: fieldOf(progress, 'label'),
-    total: fieldOf(tasks, 'length'),
-  });
-  return (event) => {
-    report({ because: undefined, ...event });
-  };
 }
 
 async function reportWhenSettled(
@@ -190,12 +171,15 @@ async function runTask(
   }
 }
 
+function admittedOf(task: AnalyzerTask, { capacity }: { readonly capacity: number }): number {
+  return Math.min(task.memoryMegabytes ?? 0, capacity);
+}
+
 async function acquireSlots(
   task: AnalyzerTask,
   { semaphore, memory, maxParallel }: Pick<TaskRun, 'semaphore' | 'memory' | 'maxParallel'>,
 ): Promise<Release> {
-  const megabytes = Math.min(task.memoryMegabytes ?? 0, memory.capacity);
-  const releaseMemory = await memory.semaphore.acquire(megabytes);
+  const releaseMemory = await memory.semaphore.acquire(admittedOf(task, memory));
   const releaseCapacity = await semaphore.acquire(Math.min(task.concurrencyWeight, maxParallel));
   return () => {
     releaseCapacity();
@@ -235,7 +219,7 @@ async function executeTimedTask(
   } catch (error) {
     return {
       name: task.name,
-      error: errorText(error),
+      error: describeFailure(error),
       elapsedMs: Date.now() - startedAt,
     };
   }

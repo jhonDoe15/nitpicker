@@ -1,6 +1,6 @@
 //! `no-weak-assertion`: an expectation or `assert` call that passes for any present value, any non-empty value or a
 //! call with any arguments.
-mod forms;
+pub(crate) mod forms;
 mod text;
 
 use crate::typescript::rules::Context;
@@ -42,7 +42,11 @@ pub fn check(context: &mut Context) {
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
         if let Some((family, expectation)) = expect_form(call) {
             if let Some(property) = expectation.property {
-                found.push((property.start(), property.end(), matcher_message(family, &expect_text(context, &expectation))));
+                found.push((
+                    property.start(),
+                    property.end(),
+                    matcher_message(family, &expect_text(context, &expectation)),
+                ));
             }
             continue;
         }
@@ -52,15 +56,30 @@ pub fn check(context: &mut Context) {
     }
     let asked: Vec<_> = asserts
         .iter()
-        .filter_map(|(call, form)| form.narrowed.filter(|subject| matches!(subject.kind(), "Identifier" | "MemberExpression")).map(|subject| (*call, subject)))
+        .filter_map(|(call, form)| {
+            form.narrowed
+                .filter(|subject| matches!(subject.kind(), "Identifier" | "MemberExpression"))
+                .map(|subject| (*call, subject))
+        })
         .collect();
-    let mut narrowed = if asked.is_empty() { Vec::new() } else { narrowed_later(context, view.program(), &asked) }.into_iter();
+    let mut narrowed = if asked.is_empty() {
+        Vec::new()
+    } else {
+        narrowed_later(context, view.program(), &asked)
+    }
+    .into_iter();
     for (call, form) in &asserts {
-        let checked = form.narrowed.is_some_and(|subject| matches!(subject.kind(), "Identifier" | "MemberExpression"));
+        let checked = form
+            .narrowed
+            .is_some_and(|subject| matches!(subject.kind(), "Identifier" | "MemberExpression"));
         if checked && narrowed.next().unwrap_or(false) {
             continue;
         }
-        found.push((call.start(), call.end(), assert_message(form.family, &assert_text(context, *call))));
+        found.push((
+            call.start(),
+            call.end(),
+            assert_message(form.family, &assert_text(context, *call)),
+        ));
     }
     found.sort_by_key(|(start, end, _)| (*start, *end));
     for (start, end, message) in found {

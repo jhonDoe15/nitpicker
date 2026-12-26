@@ -13,12 +13,17 @@ pub(super) fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 pub(super) fn resolver(mapping: Option<Vec<Mapping>>) -> Resolver {
-    Resolver::new([".ts", ".tsx", ".js"].iter().map(|e| e.to_string()).collect(), mapping)
+    Resolver::new(
+        [".ts", ".tsx", ".js"].iter().map(ToString::to_string).collect(),
+        mapping,
+    )
 }
 
 pub(super) fn answer(resolver: &Resolver, root: &Path, dir: &str, specifier: &str) -> Option<String> {
     let prefix = root.to_str().unwrap();
-    resolver.resolve(&root.join(dir), specifier).map(|found| found.strip_prefix(prefix).unwrap().to_string())
+    resolver
+        .resolve(&root.join(dir), specifier)
+        .map(|found| found.strip_prefix(prefix).unwrap().to_string())
 }
 
 #[test]
@@ -40,11 +45,27 @@ fn resolves_relative_names_in_enhanced_resolve_order() {
     );
     let resolver = resolver(None);
     let found = |dir: &str, name: &str| answer(&resolver, &root, dir, name);
-    assert_eq!(found("src", "./b").as_deref(), Some("/src/b.tsx"), "extension list order");
-    assert_eq!(found("src", "./h").as_deref(), Some("/src/h"), "raw file before extension");
-    assert_eq!(found("src", "./i").as_deref(), Some("/src/i.ts"), "file before directory index");
+    assert_eq!(
+        found("src", "./b").as_deref(),
+        Some("/src/b.tsx"),
+        "extension list order"
+    );
+    assert_eq!(
+        found("src", "./h").as_deref(),
+        Some("/src/h"),
+        "raw file before extension"
+    );
+    assert_eq!(
+        found("src", "./i").as_deref(),
+        Some("/src/i.ts"),
+        "file before directory index"
+    );
     assert_eq!(found("src", "./c").as_deref(), Some("/src/c/index.tsx"));
-    assert_eq!(found("src", "./j").as_deref(), Some("/src/j/index"), "index without extension first");
+    assert_eq!(
+        found("src", "./j").as_deref(),
+        Some("/src/j/index"),
+        "index without extension first"
+    );
     assert_eq!(found("src/sub", "../../up/g").as_deref(), Some("/up/g.ts"));
     assert_eq!(found("src", "./missing"), None);
     assert_eq!(found("src", "./b/"), None);
@@ -80,13 +101,41 @@ fn follows_the_main_field_of_a_folder() {
     );
     let resolver = resolver(None);
     let found = |name: &str| answer(&resolver, &root, "src", name);
-    assert_eq!(found("./d").as_deref(), Some("/src/d/lib.js"), "main without ./ is relative");
-    assert_eq!(found("./e").as_deref(), Some("/src/e/index.ts"), "missing main falls back to index");
-    assert_eq!(found("./f").as_deref(), Some("/src/f/inner/start.ts"), "main into a folder with its own main");
+    assert_eq!(
+        found("./d").as_deref(),
+        Some("/src/d/lib.js"),
+        "main without ./ is relative"
+    );
+    assert_eq!(
+        found("./e").as_deref(),
+        Some("/src/e/index.ts"),
+        "missing main falls back to index"
+    );
+    assert_eq!(
+        found("./f").as_deref(),
+        Some("/src/f/inner/start.ts"),
+        "main into a folder with its own main"
+    );
     assert_eq!(found("./g").as_deref(), Some("/src/g/index.js"));
-    assert_eq!(found("./broken"), None, "a package.json that does not parse is left to enhanced-resolve");
-    assert_eq!(found("./null"), None, "a package.json that is not an object or array is left to enhanced-resolve");
-    assert_eq!(found("./self"), None, "a main that folds to its own folder is left to enhanced-resolve");
-    assert_eq!(found("./query"), None, "a main with a query is left to enhanced-resolve");
+    assert_eq!(
+        found("./broken"),
+        None,
+        "a package.json that does not parse is left to enhanced-resolve"
+    );
+    assert_eq!(
+        found("./null"),
+        None,
+        "a package.json that is not an object or array is left to enhanced-resolve"
+    );
+    assert_eq!(
+        found("./self"),
+        None,
+        "a main that folds to its own folder is left to enhanced-resolve"
+    );
+    assert_eq!(
+        found("./query"),
+        None,
+        "a main with a query is left to enhanced-resolve"
+    );
     let _ = fs::remove_dir_all(&root);
 }

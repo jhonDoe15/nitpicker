@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-constant-lookup-in-loop.mts';
 
 const tester = typescriptRuleTester();
 
 const DOM = (call: string) => ({ messageId: 'domLookup', data: { call } });
 const URL_PARSE = (argument: string) => ({ messageId: 'urlParse', data: { argument } });
 
-tester.run('no-constant-lookup-in-loop', rule, {
+tester.run('no-constant-lookup-in-loop', {
   valid: [
     'export function f(els: HTMLElement[]) { for (const el of els) { el.classList.add("sel"); console.log(document.querySelectorAll(".sel").length); } }',
     'export function f(els: HTMLElement[]) { els.forEach((el) => { el.className = "sel"; console.log(document.querySelectorAll(".sel")); }); }',
@@ -29,8 +28,17 @@ tester.run('no-constant-lookup-in-loop', rule, {
     'export function f(rows: string[]) { for (const row of rows) { console.log(new URL("/a", row).host); } }',
     'export function f() { return new URL("https://example.com").host; }',
     'export function f(rows: string[]) { for (const row of rows) { const url = new URL("https://example.com"); url.hash = row; console.log(url.href); } }',
+    'export class Card extends HTMLElement { f(rows: string[]) { for (const row of rows) { this.title = row; console.log(document.querySelector("[title]")); } } }',
   ],
   invalid: [
+    {
+      code: 'export function f(rows: string[]) { for (const row of rows) { let label = ""; label = row; console.log(label, document.querySelector("#total")); } }',
+      errors: [DOM('document.querySelector("#total")')],
+    },
+    {
+      code: 'export function f(rows: string[]) { const seen = new Set<string>(); for (const row of rows) { seen.add(row); console.log(document.querySelector("#total")); } }',
+      errors: [DOM('document.querySelector("#total")')],
+    },
     {
       code: 'export function f(rows: string[]) { for (const row of rows) { console.log(document.getElementById("total"), row); } }',
       errors: [DOM('document.getElementById("total")')],

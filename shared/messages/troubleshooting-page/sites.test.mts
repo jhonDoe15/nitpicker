@@ -24,13 +24,13 @@ const CLAUSE_BREAK = /[.:;] | \(/u;
 const EDGE_PUNCTUATION = /^[\s.:;,(]+|[\s.:;,(]+$/gu;
 const MESSAGES_BUILT_ELSEWHERE = [
   'core/configuration/project-checks/project-root.mts',
-  'core/diff/execution/process.mts',
   'core/diff/execution/report/analyzer-report.mts',
   'core/diff/sharding/aggregate-shards.mts',
   'core/fix/tool-steps/commands/fix-command.mts',
   'languages/java/adapters/red-base/tests-failed.mts',
   'languages/java/builds/pit-failure/pit-failure.mts',
   'languages/typescript/preset/notices/empty-sources.mts',
+  'shared/rules/crashes/rule-crashes.mts',
 ];
 const symptoms = new Map(pageEntries().map(({ slug, symptom }) => [slug, symptom]));
 

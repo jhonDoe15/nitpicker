@@ -5,15 +5,17 @@ import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { cacheDirectory, publishDirectory } from '../../../maven/maven-tools.mts';
-import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
-import { type JavaEnvironment, type JavaSpawn, callUntyped } from '../../typed/java-values.mts';
+import { type JavaEnvironment, type JavaSpawn } from '../../typed/java-values.mts';
+import { PATTERN_SWITCH_JDK, javacBeside } from './design-jdk.mts';
 
 type CompileRequest = {
   readonly sources?: readonly string[];
   readonly cache?: string;
   readonly spawn?: JavaSpawn;
   readonly environment?: JavaEnvironment | undefined;
+  readonly java?: string | undefined;
 };
 type ProgramRun = {
   readonly classes: string;
@@ -31,11 +33,11 @@ const KEY_LENGTH = 32;
 const NOISE = /^(?:Picked up |NOTE: Picked up )/u;
 const THREAD_STACK = '-Xss32m';
 
-function versionText(command: string, spawn: JavaSpawn): string {
-  const result = spawn(textOf(javaCommand(command)), ['-version'], { encoding: 'utf8' });
+function versionText(name: string, executable: string, spawn: JavaSpawn): string {
+  const result = spawn(executable, ['-version'], { encoding: 'utf8' });
   if (result.error !== undefined) {
     throw new Error(
-      `${TOOL} needs a JDK, but ${command} could not run: ${result.error.message}. Set JAVA_HOME to a JDK`,
+      `${TOOL} needs a JDK, but ${name} could not run: ${result.error.message}. Set JAVA_HOME to a JDK`,
     );
   }
   return `${result.stderr}${result.stdout}`
@@ -44,29 +46,30 @@ function versionText(command: string, spawn: JavaSpawn): string {
     .join('\n');
 }
 
-function inside(root: string, name: string): string {
-  const full = resolveInside(root, name);
-  if (full === undefined) {
-    throw new Error(`${TOOL}: ${name} is outside ${root}`);
-  }
-  return full;
-}
-
 function designSources(directory: string = SOURCE_DIRECTORY): string[] {
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => name.endsWith('.java'))
     .sort()
-    .map((name) => inside(directory, name));
+    .map((name) => path.join(directory, name));
 }
 
-function cacheKey(sources: readonly string[], spawn: JavaSpawn): string {
+function keyOf(sources: readonly string[], java: string | undefined, spawn: JavaSpawn): string {
+  const javac = javacBeside(java);
+  const runtime = java ?? textOf(javaCommand('java'));
+  return cacheKey(
+    sources,
+    `${versionText('javac', javac, spawn)}|${versionText('java', runtime, spawn)}`,
+  );
+}
+
+function cacheKey(sources: readonly string[], versions: string): string {
   const digest = createHash('sha256');
   for (const source of sources) {
     digest.update(`${path.relative(SOURCE_DIRECTORY, source).replaceAll('\\', '/')}\n`);
     digest.update(readFileSync(source));
   }
-  digest.update(`${versionText('javac', spawn)}|${versionText('java', spawn)}`);
+  digest.update(versions);
   return digest.digest('hex').slice(0, KEY_LENGTH);
 }
 
@@ -79,20 +82,22 @@ export function compileDesignProgram({
   cache,
   spawn = spawnSync,
   environment = {},
+  java,
 }: CompileRequest = {}): string {
   const root = cache ?? textOf(cacheDirectory('design-facts', environment));
   mkdirSync(root, { recursive: true });
-  const classes = inside(root, cacheKey(sources, spawn));
+  const javac = javacBeside(java);
+  const classes = insideFolder(root, keyOf(sources, java, spawn), `${TOOL} classes`);
   if (existsSync(classes)) {
     return classes;
   }
   const staging = `${classes}.${randomUUID()}`;
   mkdirSync(staging, { recursive: true });
   try {
-    callUntyped(runJava, {
+    runJava({
       tool: TOOL,
-      java: textOf(javaCommand('javac')),
-      jvmArgs: ['--release', '21', '-proc:none', '-nowarn', '-d', staging],
+      java: javac,
+      jvmArgs: ['--release', String(PATTERN_SWITCH_JDK), '-proc:none', '-nowarn', '-d', staging],
       args: sources,
       cwd: SOURCE_DIRECTORY,
       accept: succeeded,
@@ -114,7 +119,7 @@ export function runDesignProgram({
   java,
   spawn = spawnSync,
 }: ProgramRun): void {
-  callUntyped(runJava, {
+  runJava({
     ...(java === undefined ? {} : { java }),
     tool: TOOL,
     classpath: [classes],

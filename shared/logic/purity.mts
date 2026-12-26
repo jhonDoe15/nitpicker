@@ -25,8 +25,6 @@ const OPERATORS = new Set<string | undefined>([
   '>>>',
 ]);
 
-const NEVER_THROWING = new Set<string | undefined>(['!', 'typeof', '===', '!==']);
-
 const PURE_NAMESPACES = new Set<string | undefined>(['Math', 'Character', 'StrictMath']);
 
 const FLOAT_TESTS = ['isNaN', 'isFinite', 'isInfinite'];
@@ -94,30 +92,28 @@ export function isSideEffectFree(root: Term): boolean {
   });
 }
 
-export function cannotThrow(root: Term): boolean {
-  return foldBeyondLeaves(root, (node, children) => {
-    if (node.kind === 'unary' || node.kind === 'binary') {
-      return NEVER_THROWING.has(node.value) && children.every(Boolean);
-    }
-    return (node.kind === 'logical' || node.kind === 'conditional') && children.every(Boolean);
-  });
+function receiverName(callee: Term): string | undefined {
+  const receiver = callee.children[0];
+  return receiver?.kind === 'name' ? receiver.value : undefined;
+}
+
+function isPureStaticCall(receiver: string | undefined, method: string | undefined): boolean {
+  return PURE_STATIC_CALLS.get(String(receiver))?.has(String(method)) === true;
+}
+
+function stringReadKind(method: string | undefined): 'read' | undefined {
+  return method !== undefined && STRING_READS.has(method) ? 'read' : undefined;
 }
 
 export function pureCallKind(callee: Term): 'static' | 'read' | undefined {
   if (callee.kind !== 'member') {
     return undefined;
   }
-  const receiver = callee.children[0];
-  if (receiver?.kind === 'name' && PURE_NAMESPACES.has(receiver.value)) {
+  const receiver = receiverName(callee);
+  if (PURE_NAMESPACES.has(receiver)) {
     return callee.value === 'random' ? undefined : 'static';
   }
-  if (
-    receiver?.kind === 'name' &&
-    PURE_STATIC_CALLS.get(String(receiver.value))?.has(String(callee.value)) === true
-  ) {
-    return 'static';
-  }
-  return callee.value !== undefined && STRING_READS.has(callee.value) ? 'read' : undefined;
+  return isPureStaticCall(receiver, callee.value) ? 'static' : stringReadKind(callee.value);
 }
 
 function isPureCallee(callee: Term | undefined): boolean {

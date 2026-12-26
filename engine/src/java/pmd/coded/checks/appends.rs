@@ -66,7 +66,9 @@ fn first_parent_block(ctx: &Ctx, node: u32) -> Option<u32> {
 }
 
 fn names_inside(ctx: &Ctx, id: u32) -> bool {
-    ctx.descendants(id).into_iter().any(|at| matches!(ctx.name(at), "VariableAccess" | "FieldAccess"))
+    ctx.descendants(id)
+        .into_iter()
+        .any(|at| matches!(ctx.name(at), "VariableAccess" | "FieldAccess"))
 }
 
 fn analyze(ctx: &Ctx, invocation: u32, counter: &mut Counter) {
@@ -83,7 +85,9 @@ fn analyze(ctx: &Ctx, invocation: u32, counter: &mut Counter) {
         } else {
             counter.count(Some(first));
         }
-    } else if ctx.kid(invocation, "ArgumentList").is_some_and(|list| names_inside(ctx, list))
+    } else if ctx
+        .kid(invocation, "ArgumentList")
+        .is_some_and(|list| names_inside(ctx, list))
         || first.is_some_and(|first| matches!(ctx.name(first), "MethodCall" | "ConstructorCall"))
     {
         counter.check_and_reset();
@@ -102,7 +106,9 @@ fn check_constructor(ctx: &Ctx, variable: u32, counter: &mut Counter) {
     };
     let mut nodes = vec![initializer];
     nodes.extend(ctx.descendants(initializer));
-    let Some(constructor) = nodes.into_iter().find(|at| ctx.is(*at, "ConstructorCall")) else { return };
+    let Some(constructor) = nodes.into_iter().find(|at| ctx.is(*at, "ConstructorCall")) else {
+        return;
+    };
     analyze(ctx, constructor, counter);
     let mut parent = ctx.parent(constructor);
     while let Some(call) = parent.filter(|at| ctx.is(*at, "MethodCall")) {
@@ -111,9 +117,35 @@ fn check_constructor(ctx: &Ctx, variable: u32, counter: &mut Counter) {
     }
 }
 
+/// Follows the calls chained on one use of a builder; the count goes on while the appends stay in one block.
+fn follow_usage(ctx: &Ctx, usage: u32, last_block: &mut Option<u32>, counter: &mut Counter) {
+    let current_block = first_parent_block(ctx, usage);
+    let mut current = usage;
+    while let Some(call) = ctx.parent(current).filter(|at| ctx.is(*at, "MethodCall")) {
+        current = call;
+        if !builder_ctor_or_append(ctx, call) {
+            counter.check_and_reset();
+            continue;
+        }
+        if current_block != *last_block {
+            counter.check_and_reset();
+        }
+        analyze(ctx, call, counter);
+        *last_block = current_block;
+    }
+    if current == usage {
+        counter.check_and_reset();
+    }
+}
+
 pub fn consecutive_literal_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let threshold = ctx.property("threshold").and_then(|value| value.trim().parse().ok()).unwrap_or(1);
-    let mut counter = Counter { threshold, count: 0, report: None, out };
+    let threshold = ctx.property("threshold").and_then(|value| value.trim().parse().ok());
+    let mut counter = Counter {
+        threshold: threshold.unwrap_or(1),
+        count: 0,
+        report: None,
+        out,
+    };
     for &variable in ctx.all("VariableId") {
         if !ctx.type_is(variable, "java.lang.StringBuffer") && !ctx.type_is(variable, "java.lang.StringBuilder") {
             continue;
@@ -122,23 +154,7 @@ pub fn consecutive_literal_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
         check_constructor(ctx, variable, &mut counter);
         let mut last_block = first_parent_block(ctx, variable);
         for &usage in ctx.usages().of_variable(variable) {
-            let current_block = first_parent_block(ctx, usage);
-            let mut current = usage;
-            while let Some(call) = ctx.parent(current).filter(|at| ctx.is(*at, "MethodCall")) {
-                current = call;
-                if builder_ctor_or_append(ctx, call) {
-                    if current_block != last_block {
-                        counter.check_and_reset();
-                    }
-                    analyze(ctx, call, &mut counter);
-                    last_block = current_block;
-                } else {
-                    counter.check_and_reset();
-                }
-            }
-            if !ctx.parent(usage).is_some_and(|at| ctx.is(at, "MethodCall")) {
-                counter.check_and_reset();
-            }
+            follow_usage(ctx, usage, &mut last_block, &mut counter);
         }
         counter.check();
     }

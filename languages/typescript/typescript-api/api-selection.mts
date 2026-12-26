@@ -1,15 +1,20 @@
 import { createRequire, findPackageJSON } from 'node:module';
 import path from 'node:path';
+import { shippedCompilerManifest } from '../../../core/tooling/compilers/shipped-compiler.mts';
 import {
+  drivesApi,
   errorCode,
   hasJavaScriptApi,
   packageHasJavaScriptApi,
   redirectTypeScriptApi,
+  supportsRedirect,
 } from './api-redirect.mts';
 
-function resolvedTypeScript(resolve: (id: string) => string): string | undefined {
+type Resolve = (id: string, packageRoot: string) => string;
+
+function resolvedTypeScript(resolve: Resolve, packageRoot: string): string | undefined {
   try {
-    return resolve('typescript');
+    return resolve('typescript', packageRoot);
   } catch (error) {
     if (errorCode(error) === 'MODULE_NOT_FOUND') {
       return undefined;
@@ -32,17 +37,27 @@ function installedTypeScriptRoot(): string | undefined {
 
 export type SelectedTypeScriptApi = { file: string; bundled: boolean };
 
+const BUNDLED_API = 'typescript-js-api';
+
+function ownResolve(id: string, packageRoot: string): string {
+  const shipped = id === BUNDLED_API ? shippedCompilerManifest(id, packageRoot) : undefined;
+  return shipped === undefined
+    ? createRequire(import.meta.url).resolve(id)
+    : path.join(path.dirname(shipped), 'lib/typescript.js');
+}
+
 export function selectTypeScriptApi(
-  resolve: (id: string) => string = createRequire(import.meta.url).resolve,
+  resolve: Resolve = ownResolve,
   installedRoot: string | undefined = installedTypeScriptRoot(),
+  packageRoot: string = path.resolve(import.meta.dirname, '../../..'),
 ): SelectedTypeScriptApi {
-  const resolved = resolvedTypeScript(resolve);
+  const resolved = resolvedTypeScript(resolve, packageRoot);
   return resolved !== undefined &&
-    hasJavaScriptApi(resolved) &&
+    (supportsRedirect() ? drivesApi(resolved) : hasJavaScriptApi(resolved)) &&
     installedRoot !== undefined &&
     packageHasJavaScriptApi(installedRoot)
     ? { file: resolved, bundled: false }
-    : { file: resolve('typescript-js-api'), bundled: true };
+    : { file: resolve(BUNDLED_API, packageRoot), bundled: true };
 }
 
 export function redirectToBundledTypeScriptApi(

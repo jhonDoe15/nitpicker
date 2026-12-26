@@ -1,9 +1,10 @@
-import { formatAdvice as untypedFormatAdvice } from '../../../../../shared/messages/format/format-advice.mts';
-import { ignoredConfigNotice as untypedIgnoredConfigNotice } from '../../../../../shared/conventions/tool-precedence.mts';
+import { formatAdvice } from '../../../../../shared/messages/format/format-advice.mts';
+import { ignoredConfigNotice } from '../../../../../shared/conventions/tool-precedence.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
 } from '../../../catalog/conventions/kotlin-conventions.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { KotlinTools } from '../typed/kotlin-tool-types.mts';
 import { type Conventions, ktlintDefaults } from './kotlin-style-files.mts';
 
@@ -14,12 +15,9 @@ type FormatTools = Partial<
   >
 > & { ktfmtEditorconfig: boolean; editorconfigIgnored: boolean };
 
-const formatAdvice: () => string = untypedFormatAdvice;
-const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIgnoredConfigNotice;
-
 function ktfmtLines(tools: FormatTools): string[] {
   const flags = [
-    `--${tools.ktfmtStyle ?? ''}-style`,
+    `--${present(tools.ktfmtStyle)}-style`,
     ...(tools.ktfmtMaxWidth === undefined ? [] : [`--max-width=${tools.ktfmtMaxWidth}`]),
     ...(tools.ktfmtEditorconfig ? ['--enable-editorconfig'] : []),
   ].join(' ');

@@ -5,7 +5,8 @@ use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::positions::arguments;
 use crate::engine::source::{children, named_children};
-use crate::java::types::model::{Method, Type};
+use crate::java::javac::lint::unchecked::varargs::variables;
+use crate::java::types::model::{Bindings, Method, Type, mentions};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
@@ -17,21 +18,19 @@ pub(super) fn written(context: &Context, at: Node, kind: &Type, fix: &mut Fix) -
             if arguments.is_empty() {
                 return base;
             }
-            let shown: Vec<String> = arguments.iter().map(|argument| written(context, at, argument, fix)).collect();
+            let shown: Vec<String> = arguments
+                .iter()
+                .map(|argument| written(context, at, argument, fix))
+                .collect();
             format!("{base}<{}>", shown.join(", "))
         }
         Type::Array(element) => format!("{}[]", written(context, at, element, fix)),
-        Type::Bounded(lower, bound) => format!("? {} {}", if *lower { "super" } else { "extends" }, written(context, at, bound, fix)),
+        Type::Bounded(lower, bound) => format!(
+            "? {} {}",
+            if *lower { "super" } else { "extends" },
+            written(context, at, bound, fix)
+        ),
         other => super::qualify::qualify_type(context, at, other),
-    }
-}
-
-fn wildcard(kind: &Type) -> bool {
-    match kind {
-        Type::Wildcard | Type::Bounded(..) => true,
-        Type::Class(_, arguments) => arguments.iter().any(wildcard),
-        Type::Array(element) => wildcard(element),
-        _ => false,
     }
 }
 
@@ -40,12 +39,21 @@ fn wildcard(kind: &Type) -> bool {
 pub(super) fn hoisted_type(context: &Context, site: Node) -> Option<(Type, Type)> {
     let resolver = &context.resolver;
     let kind = site_type(resolver, site)?;
-    let object = site.child_by_field_name("object").filter(|_| matches!(site.kind(), "method_invocation" | "field_access"));
-    let generic = site.kind() == "method_invocation" && resolver.resolve_call(site).is_none_or(|call| !inferred_from_arguments(context, site, &call.method));
+    let object = site
+        .child_by_field_name("object")
+        .filter(|_| matches!(site.kind(), "method_invocation" | "field_access"));
+    let generic = site.kind() == "method_invocation"
+        && resolver
+            .resolve_call(site)
+            .is_none_or(|call| !inferred_from_arguments(context, site, &call.method));
     let wildcards = resolver.wildcards();
-    let typed = |object: Node| [resolver.type_of(object), wildcards.type_of(object)].iter().any(|kind| kind.as_ref().is_some_and(|kind| wildcard(kind) || variable(kind)));
+    let typed = |object: Node| {
+        [resolver.type_of(object), wildcards.type_of(object)]
+            .iter()
+            .any(|kind| kind.as_ref().is_some_and(|kind| kind.has_wildcard() || variable(kind)))
+    };
     let captured = object.is_some_and(|object| typed(object) || !field_declared_plain(context, object));
-    if wildcard(&kind) || generic || captured {
+    if kind.has_wildcard() || generic || captured {
         return None;
     }
     if !generic_scope(site) {
@@ -53,15 +61,25 @@ pub(super) fn hoisted_type(context: &Context, site: Node) -> Option<(Type, Type)
     }
     let kept = kept_type(context, site)?;
     let declared = |name: &str| crate::java::types::scope::type_parameter(context.file, site, name).is_some();
-    (!wildcard(&kept) && agrees(&kept, &kind) && variables(&kept).iter().all(|name| declared(name))).then_some((kept, kind))
+    (!kept.has_wildcard() && agrees(&kept, &kind) && variables(&kept).iter().all(|name| declared(name)))
+        .then_some((kept, kind))
 }
 
 fn site_type(resolver: &Resolver, site: Node) -> Option<Type> {
     match site.kind() {
         "object_creation_expression" => {
             let written = site.child_by_field_name("type")?;
-            let diamond = written.kind() == "generic_type" && named_children(written).into_iter().any(|part| part.kind() == "type_arguments" && part.named_child_count() == 0);
-            if diamond { resolver.type_of(site).filter(|kind| matches!(kind, Type::Class(_, arguments) if !arguments.is_empty())) } else { resolver.type_node(written) }
+            let diamond = written.kind() == "generic_type"
+                && named_children(written)
+                    .into_iter()
+                    .any(|part| part.kind() == "type_arguments" && part.named_child_count() == 0);
+            if diamond {
+                resolver
+                    .type_of(site)
+                    .filter(|kind| matches!(kind, Type::Class(_, arguments) if !arguments.is_empty()))
+            } else {
+                resolver.type_node(written)
+            }
         }
         _ => resolver.type_of(site),
     }
@@ -69,7 +87,11 @@ fn site_type(resolver: &Resolver, site: Node) -> Option<Type> {
 
 /// The site's type with the type variables in scope kept, as javac has it.
 pub(super) fn kept_type(context: &Context, site: Node) -> Option<Type> {
-    if site.kind() == "method_invocation" { kept_return(context, site) } else { site_type(&context.resolver.symbolic(), site) }
+    if site.kind() == "method_invocation" {
+        kept_return(context, site)
+    } else {
+        site_type(&context.resolver.symbolic(), site)
+    }
 }
 
 /// A call's result with the type variables of the receiver's type kept: the declared result with the declaring class's
@@ -83,12 +105,25 @@ fn kept_return(context: &Context, site: Node) -> Option<Type> {
     let declaring = resolver.index.get(&call.declaring)?;
     let returns = &call.method.generic_returns;
     let own = |name: &String| declaring.type_parameters.iter().any(|(parameter, _)| parameter == name);
-    if call.raw || wildcard(&receiver) || !field_declared_plain(context, object) || !variables(returns).iter().all(own) {
+    if call.raw
+        || receiver.has_wildcard()
+        || !field_declared_plain(context, object)
+        || !variables(returns).iter().all(own)
+    {
         return None;
     }
-    let given = if declaring.type_parameters.is_empty() { Vec::new() } else { resolver.index.arguments_as(&receiver, &call.declaring)? };
-    let exact = given.len() == declaring.type_parameters.len() && !given.iter().any(wildcard);
-    let map: std::collections::HashMap<String, Type> = declaring.type_parameters.iter().map(|(name, _)| name.clone()).zip(given).collect();
+    let given = if declaring.type_parameters.is_empty() {
+        Vec::new()
+    } else {
+        resolver.index.arguments_as(&receiver, &call.declaring)?
+    };
+    let exact = given.len() == declaring.type_parameters.len() && !given.iter().any(Type::has_wildcard);
+    let map: Bindings = declaring
+        .type_parameters
+        .iter()
+        .map(|(name, _)| name.clone())
+        .zip(given)
+        .collect();
     exact.then(|| returns.substitute(&map))
 }
 
@@ -97,67 +132,70 @@ fn kept_return(context: &Context, site: Node) -> Option<Type> {
 fn field_declared_plain(context: &Context, object: Node) -> bool {
     let name = match object.kind() {
         "identifier" => object,
-        "field_access" if object.child_by_field_name("object").is_some_and(|owner| owner.kind() == "this") => match object.child_by_field_name("field") {
-            Some(field) => field,
-            None => return false,
-        },
+        "field_access"
+            if object
+                .child_by_field_name("object")
+                .is_some_and(|owner| owner.kind() == "this") =>
+        {
+            match object.child_by_field_name("field") {
+                Some(field) => field,
+                None => return false,
+            }
+        }
         _ => return true,
     };
     let text = context.text(name);
-    if !matches!(context.resolver.binding(name, text), Some(crate::java::types::expr::Binding::Field(..))) {
+    if !matches!(
+        context.resolver.binding(name, text),
+        Some(crate::java::types::expr::Binding::Field(..))
+    ) {
         return true;
     }
     let mut declared = Vec::new();
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "field_declaration" && named_children(node).iter().any(|part| part.kind() == "variable_declarator" && part.child_by_field_name("name").is_some_and(|named| context.text(named) == text)) {
-            declared.push(node.child_by_field_name("type").is_some_and(|kind| !context.text(kind).contains('?')));
+        if node.kind() == "field_declaration"
+            && named_children(node).iter().any(|part| {
+                part.kind() == "variable_declarator"
+                    && part
+                        .child_by_field_name("name")
+                        .is_some_and(|named| context.text(named) == text)
+            })
+        {
+            declared.push(
+                node.child_by_field_name("type")
+                    .is_some_and(|kind| !context.text(kind).contains('?')),
+            );
         }
     });
-    if declared.is_empty() { !generic_scope(object) } else { declared.iter().all(|plain| *plain) }
+    if declared.is_empty() {
+        !generic_scope(object)
+    } else {
+        declared.iter().all(|plain| *plain)
+    }
 }
 
 /// The type with its type variables kept matches the one read with bounds everywhere outside those variables.
 fn agrees(kept: &Type, bounded: &Type) -> bool {
     match (kept, bounded) {
         (Type::Variable(_), _) => true,
-        (Type::Class(a, first), Type::Class(b, second)) => a == b && first.len() == second.len() && first.iter().zip(second).all(|(x, y)| agrees(x, y)),
+        (Type::Class(a, first), Type::Class(b, second)) => {
+            a == b && first.len() == second.len() && first.iter().zip(second).all(|(x, y)| agrees(x, y))
+        }
         (Type::Array(a), Type::Array(b)) => agrees(a, b),
         _ => kept == bounded,
     }
 }
 
-fn variables(kind: &Type) -> Vec<String> {
-    match kind {
-        Type::Variable(name) => vec![name.clone()],
-        Type::Class(_, arguments) => arguments.iter().flat_map(variables).collect(),
-        Type::Array(element) | Type::Bounded(_, element) => variables(element),
-        _ => Vec::new(),
-    }
-}
-
 fn variable(kind: &Type) -> bool {
-    match kind {
-        Type::Variable(_) => true,
-        Type::Class(_, arguments) => arguments.iter().any(variable),
-        Type::Array(element) | Type::Bounded(_, element) => variable(element),
-        _ => false,
-    }
+    kind.contains(&|part| matches!(part, Type::Variable(_)))
 }
-
 /// Whether a class or method around the node declares type parameters: the engine reads their uses as their bounds,
 /// where javac keeps the variable.
 pub(super) fn generic_scope(node: Node) -> bool {
-    std::iter::successors(crate::engine::source::parent(node), |at| crate::engine::source::parent(*at))
-        .any(|at| children(at).into_iter().any(|part| part.kind() == "type_parameters"))
-}
-
-fn mentions(kind: &Type, variable: &str) -> bool {
-    match kind {
-        Type::Variable(name) => name == variable,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
-        _ => false,
-    }
+    std::iter::successors(crate::engine::source::parent(node), |at| {
+        crate::engine::source::parent(*at)
+    })
+    .any(|at| children(at).into_iter().any(|part| part.kind() == "type_parameters"))
 }
 
 /// Whether the engine infers a generic call's type arguments as javac does: each from the arguments, all of one type.
@@ -165,16 +203,30 @@ fn inferred_from_arguments(context: &Context, call: Node, method: &Method) -> bo
     if method.type_parameters.is_empty() {
         return true;
     }
-    let from_parameters = method.type_parameters.iter().all(|variable| method.generic_parameters.iter().any(|kind| mentions(kind, variable)));
-    let kinds: Vec<Option<Type>> = arguments(call).into_iter().map(|argument| context.resolver.type_of(argument)).collect();
+    let from_parameters = method
+        .type_parameters
+        .iter()
+        .all(|variable| method.generic_parameters.iter().any(|kind| mentions(kind, variable)));
+    let kinds: Vec<Option<Type>> = arguments(call)
+        .into_iter()
+        .map(|argument| context.resolver.type_of(argument))
+        .collect();
     from_parameters && kinds.iter().all(|kind| kind.is_some() && *kind == kinds[0])
 }
 
 /// `addThrows`: ` throws Exception` (or `Throwable`) on the method, unless it already throws a supertype.
 pub(super) fn add_throws(context: &Context, method: Node, body: Node, exception: &str, fix: Fix) -> Fix {
-    let listed: Vec<Node> = children(method).into_iter().find(|part| part.kind() == "throws").map(named_children).unwrap_or_default();
+    let listed: Vec<Node> = children(method)
+        .into_iter()
+        .find(|part| part.kind() == "throws")
+        .map_or_default(named_children);
     let full = format!("java.lang.{exception}");
-    if listed.iter().any(|kind| context.resolver.type_node(*kind).is_some_and(|kind| context.resolver.index.is_subtype(&full, &kind.name()))) {
+    if listed.iter().any(|kind| {
+        context
+            .resolver
+            .type_node(*kind)
+            .is_some_and(|kind| context.resolver.index.is_subtype(&full, &kind.name()))
+    }) {
         return fix;
     }
     match listed.last() {

@@ -17,22 +17,31 @@ function isModuleVariable(declaration: Node | undefined, scope: Scope): boolean 
   );
 }
 
-export function ownFieldOf(scope: Scope, node: Node): string | undefined {
-  const owner = ownerEntry(scope);
-  if (owner === undefined) {
+function moduleFieldOf(scope: Scope, owner: TypeEntry, node: Node): string | undefined {
+  if (!(ts.isIdentifier(node) && owner.fieldNames.has(node.text))) {
     return undefined;
   }
-  if (owner.kind === 'module') {
-    const candidate = ts.isIdentifier(node) && owner.fieldNames.has(node.text);
-    const declaration = candidate ? symbolOf(scope, node)?.valueDeclaration : undefined;
-    return isModuleVariable(declaration, scope) && ts.isIdentifier(node) ? node.text : undefined;
-  }
+  const declaration = symbolOf(scope, node)?.valueDeclaration;
+  return isModuleVariable(declaration, scope) ? node.text : undefined;
+}
+
+function classFieldOf(scope: Scope, owner: TypeEntry, node: Node): string | undefined {
   const isThisMember =
     (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
     node.expression.kind === ts.SyntaxKind.ThisKeyword &&
     isOwnerThis(scope, node.expression);
   const name = isThisMember ? accessedName(node) : undefined;
   return name !== undefined && owner.fieldNames.has(name) ? name : undefined;
+}
+
+export function ownFieldOf(scope: Scope, node: Node): string | undefined {
+  const owner = ownerEntry(scope);
+  if (owner === undefined) {
+    return undefined;
+  }
+  return owner.kind === 'module'
+    ? moduleFieldOf(scope, owner, node)
+    : classFieldOf(scope, owner, node);
 }
 
 function destructuredFields(scope: Scope, node: Node): string[] {
@@ -66,14 +75,13 @@ export function ownFieldNames(scope: Scope): string[] {
 
 export function returnedField(scope: Scope): string | undefined {
   const { node } = scope.site;
-  const body = 'body' in node ? node.body : undefined;
   const returned: (Expression | undefined)[] =
-    body !== undefined && ts.isBlock(body)
-      ? scope.nodes
+    ts.isArrowFunction(node) && !ts.isBlock(node.body)
+      ? [node.body]
+      : scope.nodes
           .filter(ts.isReturnStatement)
           .filter((statement) => enclosingClosure(statement) === node)
-          .map((statement) => statement.expression)
-      : [body];
+          .map((statement) => statement.expression);
   for (const expression of returned) {
     const name = expression === undefined ? undefined : ownFieldOf(scope, unwrapValue(expression));
     if (name !== undefined) {

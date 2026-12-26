@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
-import { checkFix, fixOrder } from './check-fixes.mts';
-import { acceptFixes, createSnapshot } from '../../test-support/engine-views.mts';
+import { checkFix, fixOrder, acceptFixes } from './check-fixes.mts';
+import { createSnapshot } from './snapshot.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -54,6 +54,10 @@ describe('checkFix', () => {
       'which is not a folder',
     ],
     ['overlapping edits', fixOf([replace(0, 3), replace(2, 4)]), 'overlap'],
+    ['a replace with no path', fixOf([{ type: 'replace' }]), 'a replace edit has no path'],
+    ['a replace with no text', fixOf([{ type: 'replace', path: 'a.txt' }]), 'needs text'],
+    ['a write with no text', fixOf([{ type: 'write', path: 'a.txt' }]), 'has no text'],
+    ['an edit with no type', fixOf([{ path: 'a.txt' }]), 'unknown edit type'],
     ['two inserts at one offset', fixOf([replace(2, 2), replace(2, 2)]), 'overlap'],
     [
       'a range edit on a file it also writes',
@@ -76,6 +80,18 @@ describe('checkFix', () => {
         { ...unread, snapshot },
       );
     }).toThrow('replaces a file the plan did not read');
+  });
+  it('refuses to delete a file the plan did not read', () => {
+    const settings = settingsFor({ 'a.txt': 'a', 'c.txt': 'c' });
+    const snapshot = createSnapshot(settings.projectRoot, ['a.txt']);
+
+    expect(() => {
+      checkFix(
+        fixOf([{ type: 'delete', path: 'c.txt' }]),
+        { ...RECIPE, scope: 'project' },
+        { ...settings, snapshot },
+      );
+    }).toThrow('a delete edit on c.txt needs a file the plan read');
   });
   it('accepts adjacent ranges and a new file from a project recipe', () => {
     const settings = settingsFor(files);
@@ -178,5 +194,16 @@ describe('fixOrder', () => {
     const fixes = [fixOf([replace(4, 5)], 'b.txt'), fixOf([replace(4, 5)]), fixOf([replace(1, 2)])];
 
     expect([...fixes].sort(fixOrder)).toEqual([fixes[2], fixes[1], fixes[0]]);
+  });
+  it('orders two fixes at one offset by their line', () => {
+    const early = fixOf([replace(1, 2)]);
+    const late = { ...early, finding: { ...early.finding, line: 7 } };
+
+    expect([late, early].sort(fixOrder)).toEqual([early, late]);
+  });
+  it('puts a fix that edits a whole file before the range edits of that file', () => {
+    const fixes = [fixOf([replace(0, 1)]), fixOf([{ type: 'delete', path: 'a.txt' }])];
+
+    expect([...fixes].sort(fixOrder)).toEqual([fixes[1], fixes[0]]);
   });
 });

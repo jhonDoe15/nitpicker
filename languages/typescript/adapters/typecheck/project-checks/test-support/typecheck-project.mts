@@ -4,14 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
-import { resolveHeadPolicy as untypedResolveHeadPolicy } from '../../../../preset/head-policy.mts';
+import { resolveHeadPolicy } from '../../../../preset/head-policy.mts';
+import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import type { Finding } from '../../../static-checks/shared.mts';
 import { runTypecheck } from '../../../static-checks/typescript.mts';
-
-const resolveHeadPolicy: (
-  config: Readonly<Record<string, unknown>>,
-  projectRoot: string,
-) => unknown = untypedResolveHeadPolicy;
 
 const PROJECTS_FOLDER = path.join(tmpdir(), `nitpicker-typecheck-fp-${String(process.pid)}`);
 
@@ -44,6 +40,7 @@ export function typecheckProject(
 export async function typecheckFindings(
   root: string,
   config: Readonly<Record<string, unknown>> = {},
+  environment: Environment = {},
 ): Promise<Finding[]> {
   const policy = `${root}.policy.json`;
   await writeFile(policy, JSON.stringify(resolveHeadPolicy(config, root)));
@@ -60,7 +57,7 @@ export async function typecheckFindings(
     includeOnly: undefined,
     exclude: undefined,
     patterns: [],
-    environment: { NITPICKER_POLICY: policy },
+    environment: { ...environment, NITPICKER_POLICY: policy },
   });
 }
 

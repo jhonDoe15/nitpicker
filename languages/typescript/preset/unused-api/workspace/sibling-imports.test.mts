@@ -2,15 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { resolveLayoutFor as untypedResolveLayoutFor } from '../../layout.mts';
+import { resolveLayoutFor } from '../../layout.mts';
 import { createProjectProgram } from '../program.mts';
 import { relevantSiblingFiles } from './sibling-imports.mts';
-import { loadPackages } from '../analysis-views.mts';
-import type { AnalysisLayout } from '../analysis-views.mts';
-import type { ProgramLayout } from './workspace-types.mts';
+import { loadPackages } from './packages.mts';
 
-const resolveLayoutFor: (policy: object) => ProgramLayout & AnalysisLayout =
-  untypedResolveLayoutFor;
 const PACKAGES = 200;
 const CONFIG = {
   compilerOptions: {
@@ -64,6 +60,7 @@ beforeAll(() => {
   writePackage(3, "import { value0 } from '@ws/p2';\nexport const three = value0;\n");
   writePackage(4, "import { value0 } from '../../p0/src/index';\nexport const four = value0;\n");
   writePackage(5, "import { one } from '@ws/p1';\nexport const five = one;\n");
+  writePackage(6, "import 'react';\nimport { value0 } from 'zero';\nexport const six = value0;\n");
 });
 
 afterAll(() => {
@@ -98,6 +95,17 @@ describe('the program of one package in a large workspace', () => {
     });
 
     expect(files).toEqual([path.join(sibling, 'index.ts')]);
+  });
+
+  it('follows an alias without a wildcard, and no other bare import', () => {
+    const projectRoot = path.join(root, 'packages', 'p0');
+    const { packages } = loadPackages(projectRoot, resolveLayoutFor({ layout: {} }));
+    const consumer = path.join(root, 'packages', 'p6', 'src', 'index.ts');
+    const reached = (paths: Record<string, string[]>) =>
+      relevantSiblingFiles({ projectRoot, files: [consumer], packages, options: { paths } });
+
+    expect(reached({ zero: [path.join(projectRoot, 'src', 'index')] })).toEqual([consumer]);
+    expect(reached({ other: [path.join(projectRoot, 'src', 'index')] })).toEqual([]);
   });
 
   it('is built once for the unused-API and design analyses of one project', () => {

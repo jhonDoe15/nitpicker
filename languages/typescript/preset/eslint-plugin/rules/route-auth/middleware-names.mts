@@ -1,8 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../typed/node-views.mts';
+import { calleeNameOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
+import { keyName } from './shapes.mts';
 
-const FASTIFY_OPTIONS = new Set([
+const FASTIFY_OPTIONS = new Set<string | undefined>([
   'preHandler',
   'onRequest',
   'preValidation',
@@ -11,19 +13,10 @@ const FASTIFY_OPTIONS = new Set([
 ]);
 
 export function middlewareName(node: TSESTree.Node): string | undefined {
-  const pending = [node];
-  for (const current of pending) {
-    if (current.type === AST_NODE_TYPES.Identifier) {
-      return current.name;
-    }
-    if (current.type === AST_NODE_TYPES.MemberExpression && !current.computed) {
-      return nameOf(current.property);
-    }
-    if (current.type === AST_NODE_TYPES.CallExpression) {
-      pending.push(current.callee);
-    }
-  }
-  return undefined;
+  const called = chainEnd(node, (current) =>
+    current.type === AST_NODE_TYPES.CallExpression ? current.callee : undefined,
+  );
+  return calleeNameOf(called);
 }
 
 function nestedItems(item: TSESTree.Node): TSESTree.Node[] | undefined {
@@ -32,11 +25,8 @@ function nestedItems(item: TSESTree.Node): TSESTree.Node[] | undefined {
   }
   if (item.type === AST_NODE_TYPES.ObjectExpression) {
     return item.properties
-      .filter(
-        (property): property is TSESTree.Property =>
-          property.type === AST_NODE_TYPES.Property &&
-          FASTIFY_OPTIONS.has(nameOf(property.key) ?? ''),
-      )
+      .filter((property) => property.type === AST_NODE_TYPES.Property)
+      .filter((property) => FASTIFY_OPTIONS.has(keyName(property)))
       .map((property) => property.value);
   }
   return undefined;

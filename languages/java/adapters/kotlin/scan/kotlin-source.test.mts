@@ -1,28 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  braceDepths as untypedBraceDepths,
-  closingIndex as untypedClosingIndex,
-  enclosingOpen as untypedEnclosingOpen,
-  isCompositionRoot as untypedIsCompositionRoot,
-  lineText as untypedLineText,
-  literalAt as untypedLiteralAt,
-  splitArguments as untypedSplitArguments,
+  braceDepths,
+  closingIndex,
+  enclosingOpen,
+  isCompositionRoot,
+  lineText,
+  literalAt,
+  splitArguments,
+  lineOf,
+  scanKotlinSource,
 } from './kotlin-source.mts';
-import { type Literal, type Scanned, lineOf, scanKotlinSource } from './typed/typed-scan.mts';
-
-type Argument = {
-  start: number;
-  end: number;
-};
-
-const braceDepths: (code: string) => Int32Array = untypedBraceDepths;
-const closingIndex: (code: string, open: number) => number = untypedClosingIndex;
-const enclosingOpen: (code: string, offset: number) => number = untypedEnclosingOpen;
-const isCompositionRoot: (scanned: Scanned) => boolean = untypedIsCompositionRoot;
-const lineText: (scanned: Scanned, line: number) => string = untypedLineText;
-const literalAt: (scanned: Scanned, offset: number) => Literal | undefined = untypedLiteralAt;
-const splitArguments: (code: string, open: number) => { close: number; parts: Argument[] } =
-  untypedSplitArguments;
 
 describe('scanKotlinSource', () => {
   it('blanks comments and string bodies in place and keeps every line where it was', () => {
@@ -146,5 +133,40 @@ describe('isCompositionRoot', () => {
     ['a main in a comment', '// fun main() {}\nfun other() {}\n'],
   ])('does not take %s for one', (_name, source) => {
     expect(isCompositionRoot(scanKotlinSource(source))).toBe(false);
+  });
+});
+
+describe('source that ends or breaks off inside a literal', () => {
+  it('leaves a quote that opens no character literal in the code', () => {
+    expect(scanKotlinSource("val a = 'ab'\n").code).toBe("val a = 'ab'\n");
+  });
+
+  it('closes a template nobody ends', () => {
+    expect(scanKotlinSource('val a = "${x').literals.map(({ text }) => text)).toEqual(['${x']);
+  });
+
+  it('reads the last line, which has no line break', () => {
+    expect(lineText(scanKotlinSource('val a = 1\nval b = 2'), 2)).toBe('val b = 2');
+  });
+
+  it('finds no end for a position that holds no bracket', () => {
+    expect(closingIndex('f(x)', 0)).toBe(4);
+  });
+});
+
+describe('backticked names', () => {
+  it('read quotes, braces and comment marks in a name as part of the name', () => {
+    const source = 'fun `say "hi {//`() { val a = "b" }\n';
+    const { code, comments, literals } = scanKotlinSource(source);
+
+    expect(code).toBe('fun `say  hi  //`() { val a = " " }\n');
+    expect(comments).toEqual([]);
+    expect(literals.map(({ text }) => text)).toEqual(['b']);
+  });
+
+  it('leaves a backtick in a string to the string', () => {
+    const { literals } = scanKotlinSource('val a = "`" + "x`"\n');
+
+    expect(literals.map(({ text }) => text)).toEqual(['`', 'x`']);
   });
 });

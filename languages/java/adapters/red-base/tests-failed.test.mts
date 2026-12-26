@@ -7,16 +7,15 @@ import {
   HEAD_TESTS_TOOL,
   isTestFailure,
   failingTestsUnlessStopped,
-  runOrNoteFailingTests,
   testsFailedFinding,
+  timedOutTests,
   withRootSourceRoots,
   withTestsFailures,
 } from './tests-failed.mts';
-import { linkSentence as linkSentenceUntyped } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
-const linkSentence: (key: string) => string | undefined = linkSentenceUntyped;
 type FakeGradle = { readonly root: string; readonly script: string };
 
 const { temporaryRoot } = useGitFixtures();
@@ -137,6 +136,18 @@ describe('testsFailedFinding', () => {
     });
   });
 
+  it('does not split a surrogate pair where it cuts a long message', () => {
+    const head = 'Tests fail on the base in core:\n  ';
+    const before = 'a'.repeat(3999 - head.length);
+
+    const { message } = testsFailedFinding('java', {
+      module: 'core',
+      tests: [`${before}\u{1F600}tail`],
+    });
+
+    expect(message.split('...')[0]).toBe(`${head}${before}`);
+  });
+
   it.each([
     ['base', 'java', ' on the base'],
     ['head', HEAD_TESTS_TOOL, ''],
@@ -249,7 +260,7 @@ describe('collectJavaFindings on a failing Gradle build', () => {
   });
 });
 
-describe('runOrNoteFailingTests', () => {
+describe('failingTestsUnlessStopped', () => {
   function failureOf(...modules: string[]): Error {
     return Object.assign(new Error('red'), {
       failures: modules.map((module) => ({ module, tests: [`${module}.T.t: no`] })),
@@ -274,16 +285,27 @@ describe('runOrNoteFailingTests', () => {
   it('runs once and notes nothing when the build passes', () => {
     const { run, calls } = runner();
 
-    expect([runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'base' } }), calls]).toEqual([
-      [],
-      [[]],
-    ]);
+    expect([
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'base' } },
+      }),
+      calls,
+    ]).toEqual([[], [[]]]);
   });
 
   it('reruns a red base without the tests of the failing modules and returns their failures', () => {
     const { run, calls } = runner(failureOf('core', 'api'));
 
-    expect([runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'base' } }), calls]).toEqual([
+    expect([
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'base' } },
+      }),
+      calls,
+    ]).toEqual([
       [
         { module: 'core', tests: ['core.T.t: no'] },
         { module: 'api', tests: ['api.T.t: no'] },
@@ -315,9 +337,13 @@ describe('runOrNoteFailingTests', () => {
     const second = new Error('compile');
     const { run } = runner(failureOf('core'), second);
 
-    expect(() => runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'base' } })).toThrow(
-      second,
-    );
+    expect(() =>
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'base' } },
+      }),
+    ).toThrow(second);
   });
 
   it('reruns a timed-out build with every test skipped and notes the timeout', () => {
@@ -333,7 +359,14 @@ describe('runOrNoteFailingTests', () => {
       }
     }
 
-    expect([runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'head' } }), calls]).toEqual([
+    expect([
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'head' } },
+      }),
+      calls,
+    ]).toEqual([
       [{ module: '.', tests: [], timedOut }],
       [
         [[], false],
@@ -346,14 +379,23 @@ describe('runOrNoteFailingTests', () => {
     const slow = Object.assign(new Error('slow'), { timedOut: { build: 'Gradle', minutes: 15 } });
     const { run, calls } = runner(slow);
 
-    expect(() => runOrNoteFailingTests(run, '/p', { policy: { quick: true } })).toThrow(slow);
+    expect(() =>
+      failingTestsUnlessStopped({ run, projectRoot: '/p', options: { policy: { quick: true } } }),
+    ).toThrow(slow);
     expect(calls).toEqual([[]]);
   });
 
   it('reruns once more without the tests of a module that failed only in the rerun', () => {
     const { run, calls } = runner(failureOf('core'), failureOf('api'));
 
-    expect([runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'head' } }), calls]).toEqual([
+    expect([
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'head' } },
+      }),
+      calls,
+    ]).toEqual([
       [
         { module: 'core', tests: ['core.T.t: no'] },
         { module: 'api', tests: ['api.T.t: no'] },
@@ -365,10 +407,14 @@ describe('runOrNoteFailingTests', () => {
   it('reruns a red head the same way', () => {
     const { run, calls } = runner(failureOf('core'));
 
-    expect([runOrNoteFailingTests(run, '/p', { policy: { snapshot: 'head' } }), calls]).toEqual([
-      [{ module: 'core', tests: ['core.T.t: no'] }],
-      [[], ['core']],
-    ]);
+    expect([
+      failingTestsUnlessStopped({
+        run,
+        projectRoot: '/p',
+        options: { policy: { snapshot: 'head' } },
+      }),
+      calls,
+    ]).toEqual([[{ module: 'core', tests: ['core.T.t: no'] }], [[], ['core']]]);
   });
 });
 
@@ -420,5 +466,16 @@ describe('the scope of a failing root project', () => {
     );
 
     expect(failures.map((failure) => testsFailedFinding('java', failure)['symbol'])).toEqual(['.']);
+  });
+});
+
+describe('the failures a build recorded', () => {
+  it('keep the roots they name, and count no minutes for a timeout that names none', () => {
+    const [named] = withRootSourceRoots([{ module: 'core', tests: [], roots: ['src'] }], []);
+
+    expect([named?.roots, timedOutTests({ build: 'Gradle' }).timedOut]).toEqual([
+      ['src'],
+      { build: 'Gradle', minutes: 0 },
+    ]);
   });
 });

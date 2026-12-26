@@ -72,7 +72,7 @@ export type AlignHole = ValueHole | TypeHole;
 export type FieldInfo = { readonly type: string | undefined; readonly isFinal: boolean };
 type FieldInfos = ReadonlyMap<string, FieldInfo>;
 
-export type BindingState = {
+type BindingState = {
   readonly forward: Map<string, string>;
   readonly backward: Map<string, string>;
 };
@@ -191,14 +191,14 @@ export type HelperRequest = HelperParts & {
   readonly isStatic: boolean;
   readonly outdent?: number;
   readonly visibility?: string;
-  readonly indent?: string;
+  readonly indent: string;
 };
 
 export type PairRequest = {
   readonly methods: Pair;
   readonly label: string;
   readonly engineHoles: number;
-  readonly claimed: Set<string>;
+  readonly claimed: ReadonlySet<string>;
   readonly typeSources?: TypeSources | undefined;
   readonly text: string;
   readonly roots: readonly Node[];
@@ -233,11 +233,12 @@ export type CrossRequest = {
   readonly sources: readonly [SourceFile, SourceFile];
   readonly label: string;
   readonly engineHoles: number;
-  readonly claimed: Set<string>;
+  readonly claimed: ReadonlySet<string>;
   readonly typeSources: TypeSources;
   readonly names: { readonly className: string };
 };
 export type Extracted = {
+  readonly name: string;
   readonly edits: ReplaceEdit[];
   readonly member: string;
   readonly interfaces: Shape['interfaces'];

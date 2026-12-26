@@ -1,8 +1,4 @@
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
-
-export type TableFilter = { columns: Map<string, string>; helpers: Set<string> };
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 type Guard = { readonly column?: string | undefined; readonly helper?: string | undefined };
 
 const COLUMN_NAMES =
@@ -34,11 +30,11 @@ const ACKNOWLEDGED = new Set([
 const SEPARATOR = '__';
 const HELPER_PART = 'helper';
 
-export function isColumn(name: string | undefined): boolean {
+export function isColumn(name: string | undefined): name is string {
   return name !== undefined && COLUMN.test(name);
 }
 
-export function isHelperName(name: string | undefined): boolean {
+export function isHelperName(name: string | undefined): name is string {
   return (
     name !== undefined &&
     !COLUMN.test(name) &&
@@ -59,20 +55,4 @@ export function filterEntry(table: string, guard: Guard): string {
   return guard.helper === undefined
     ? `${table}${SEPARATOR}${String(guard.column)}`
     : `${table}${SEPARATOR}${HELPER_PART}${SEPARATOR}${guard.helper}`;
-}
-
-export function filtersByTable(entries: readonly string[] = []): Map<string, TableFilter> {
-  const tables = new Map<string, TableFilter>();
-  for (const entry of entries) {
-    const [table = '', ...rest] = entry.split(SEPARATOR);
-    const isHelper = rest[0] === HELPER_PART && rest.length > 1;
-    const found: TableFilter = tables.get(table) ?? { columns: new Map(), helpers: new Set() };
-    if (isHelper) {
-      found.helpers.add(rest.slice(1).join(SEPARATOR));
-    } else if (rest.length > 0) {
-      found.columns.set(columnKey(rest.join(SEPARATOR)), rest.join(SEPARATOR));
-    }
-    tables.set(table, found);
-  }
-  return tables;
 }

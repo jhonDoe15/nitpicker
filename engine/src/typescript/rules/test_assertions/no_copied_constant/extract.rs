@@ -17,12 +17,11 @@ struct Ordered {
 impl Ordered {
     /// A `Map`: a later value for a name replaces the earlier, which keeps its place.
     fn put(&mut self, name: String, value: Value) {
-        match self.index.get(&name) {
-            Some(at) => self.items[*at].1 = value,
-            None => {
-                self.index.insert(name.clone(), self.items.len());
-                self.items.push((name, value));
-            }
+        if let Some(at) = self.index.get(&name) {
+            self.items[*at].1 = value;
+        } else {
+            self.index.insert(name.clone(), self.items.len());
+            self.items.push((name, value));
         }
     }
 }
@@ -51,7 +50,7 @@ fn literal_value(initializer: Option<&Expression>) -> Option<Value> {
     match unwrapped(initializer?) {
         Expression::StringLiteral(text) => text.value.as_str().map(|value| Value::Text(value.to_string())),
         Expression::TemplateLiteral(template) if template.expressions.is_empty() && template.quasis.len() == 1 => {
-            let cooked = template.quasis[0].value.cooked.and_then(|cooked| cooked.as_str());
+            let cooked = template.quasis[0].value.cooked.and_then(oxc_str::JSStr::as_str);
             cooked.map(|value| Value::Text(value.to_string()))
         }
         Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::UnaryNegation => {
@@ -65,27 +64,40 @@ fn class_constants(class: &Class, javascript: bool, found: &mut Vec<(String, Val
     let Some(owner) = class.id.as_ref() else { return };
     for member in &class.body.body {
         let (key, value, readonly, accessibility) = match member {
-            ClassElement::PropertyDefinition(property) if property.r#static => {
-                (&property.key, &property.value, property.readonly, property.accessibility)
-            }
+            ClassElement::PropertyDefinition(property) if property.r#static => (
+                &property.key,
+                &property.value,
+                property.readonly,
+                property.accessibility,
+            ),
             ClassElement::AccessorProperty(property) if property.r#static => {
                 (&property.key, &property.value, false, property.accessibility)
             }
             _ => continue,
         };
-        let PropertyKey::StaticIdentifier(name) = key else { continue };
-        let hidden = matches!(accessibility, Some(TSAccessibility::Private | TSAccessibility::Protected));
+        let PropertyKey::StaticIdentifier(name) = key else {
+            continue;
+        };
+        let hidden = matches!(
+            accessibility,
+            Some(TSAccessibility::Private | TSAccessibility::Protected)
+        );
         let allowed = javascript || readonly;
-        if allowed && !hidden && is_constant_name(name.name.as_str()) {
-            if let Some(value) = literal_value(value.as_ref()) {
-                found.push((format!("{}.{}", owner.name, name.name), value));
-            }
+        if allowed
+            && !hidden
+            && is_constant_name(name.name.as_str())
+            && let Some(value) = literal_value(value.as_ref())
+        {
+            found.push((format!("{}.{}", owner.name, name.name), value));
         }
     }
 }
 
 fn variable_constants(declaration: &VariableDeclaration, found: &mut Vec<(String, Value)>) {
-    if !matches!(declaration.kind, VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing) {
+    if !matches!(
+        declaration.kind,
+        VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing
+    ) {
         return;
     }
     for declarator in &declaration.declarations {
@@ -151,23 +163,41 @@ pub fn read(program: &Program, javascript: bool) -> Module {
                 continue;
             }
             Statement::ExportNamedDeclaration(export) if export.export_kind.is_value() => {
-                let names = export.specifiers.iter().filter(|specifier| specifier.export_kind.is_value());
+                let names = export
+                    .specifiers
+                    .iter()
+                    .filter(|specifier| specifier.export_kind.is_value());
                 let names = names.map(|name| (export_name(&name.exported), export_name(&name.local)));
                 let names: Vec<(String, String)> = names.collect();
-                module.defined.extend(names.iter().map(|(exported, _)| exported.clone()));
+                module
+                    .defined
+                    .extend(names.iter().map(|(exported, _)| exported.clone()));
                 listed.extend(names);
                 continue;
             }
             Statement::ExportFromDeclaration(export) if export.export_kind.is_value() => {
-                let names = export.specifiers.iter().filter(|specifier| specifier.export_kind.is_value());
-                let names = names.map(|name| (export_name(&name.exported), export_name(&name.local))).collect();
+                let names = export
+                    .specifiers
+                    .iter()
+                    .filter(|specifier| specifier.export_kind.is_value());
+                let names = names
+                    .map(|name| (export_name(&name.exported), export_name(&name.local)))
+                    .collect();
                 let specifier = export.source.value.as_str().unwrap_or_default().to_string();
-                module.reexports.push(Reexport { specifier, names: Some(names), target: OnceLock::new() });
+                module.reexports.push(Reexport {
+                    specifier,
+                    names: Some(names),
+                    target: OnceLock::new(),
+                });
                 continue;
             }
             Statement::ExportAllDeclaration(export) if export.export_kind.is_value() && export.exported.is_none() => {
                 let specifier = export.source.value.as_str().unwrap_or_default().to_string();
-                module.reexports.push(Reexport { specifier, names: None, target: OnceLock::new() });
+                module.reexports.push(Reexport {
+                    specifier,
+                    names: None,
+                    target: OnceLock::new(),
+                });
                 continue;
             }
             _ => continue,
@@ -206,7 +236,11 @@ pub fn read(program: &Program, javascript: bool) -> Module {
 }
 
 fn named(name: Option<String>, default: bool) -> Vec<String> {
-    if default { vec![DEFAULT_EXPORT.to_string()] } else { name.into_iter().collect() }
+    if default {
+        vec![DEFAULT_EXPORT.to_string()]
+    } else {
+        name.into_iter().collect()
+    }
 }
 
 /// The exported declarations first, then the constants an export list names; a later value replaces an earlier one.
@@ -217,7 +251,11 @@ fn constants(declared: Vec<(String, Value)>, locals: &Ordered, listed: &[(String
     }
     for (name, value) in &locals.items {
         for (exported, local) in listed {
-            let shown = if exported == DEFAULT_EXPORT && name.contains('.') { local } else { exported };
+            let shown = if exported == DEFAULT_EXPORT && name.contains('.') {
+                local
+            } else {
+                exported
+            };
             let renamed = renamed_head(name, |head| (head == local).then(|| shown.clone()));
             if let Some(renamed) = renamed.filter(|renamed| is_constant_path(renamed)) {
                 found.put(renamed, value.clone());
@@ -226,4 +264,3 @@ fn constants(declared: Vec<(String, Value)>, locals: &Ordered, listed: &[(String
     }
     found.items
 }
-

@@ -2,7 +2,7 @@
 //! a local holds the worst of what the paths into a block give it.
 use super::calls::{self, Site};
 use super::{Level, THIS, Value, statics};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Binding;
@@ -31,16 +31,98 @@ pub struct Shared<'c, 'a> {
 
 impl<'c, 'a> Shared<'c, 'a> {
     pub fn new(context: &'c Context<'a>) -> Self {
-        Shared { context, statics: RefCell::default() }
+        Shared {
+            context,
+            statics: RefCell::default(),
+        }
     }
 }
 
-/// Parameter annotations that make a parameter tainted.
-const SOURCES: &[&str] = &["RequestParam", "PathVariable"];
+/// Parameter annotations that make a parameter tainted, as FindSecBugs 1.14.0 measured: by full name, so one of the
+/// same simple name in another package does not count. `javax.ws.rs.BeanParam` and Spring's `@CookieValue`,
+/// `@RequestAttribute` and `@ModelAttribute` do not taint either.
+const SOURCES: &[&str] = &[
+    "javax.ws.rs.QueryParam",
+    "javax.ws.rs.PathParam",
+    "javax.ws.rs.FormParam",
+    "javax.ws.rs.HeaderParam",
+    "javax.ws.rs.CookieParam",
+    "javax.ws.rs.MatrixParam",
+    "org.springframework.web.bind.annotation.RequestParam",
+    "org.springframework.web.bind.annotation.PathVariable",
+    "org.springframework.web.bind.annotation.RequestHeader",
+    "org.springframework.web.bind.annotation.RequestBody",
+    "org.springframework.web.bind.annotation.MatrixVariable",
+    "org.springframework.web.bind.annotation.RequestPart",
+];
+/// Request input FindSecBugs does not taint, which the hardened engine takes as `Level::Input`.
+const INPUTS: &[&str] = &[
+    "jakarta.ws.rs.QueryParam",
+    "jakarta.ws.rs.PathParam",
+    "jakarta.ws.rs.FormParam",
+    "jakarta.ws.rs.HeaderParam",
+    "jakarta.ws.rs.CookieParam",
+    "jakarta.ws.rs.MatrixParam",
+    "org.springframework.web.bind.annotation.CookieValue",
+];
+/// The Play 1 controller base class: the public static methods of its subclasses are actions, their parameters bound
+/// from the request.
+const PLAY_CONTROLLER: &str = "play.mvc.Controller";
+
+/// Whether one of the annotations, by full name, is listed; a name the run cannot resolve is matched by its simple
+/// name.
+fn listed(annotations: &[String], names: &[&str]) -> bool {
+    annotations.iter().any(|written| {
+        if written.contains('.') {
+            names.contains(&written.as_str())
+        } else {
+            names
+                .iter()
+                .any(|name| name.rsplit('.').next() == Some(written.as_str()))
+        }
+    })
+}
+
+/// The level a parameter starts with: tainted when FindSecBugs takes it as input, `Input` when the hardened engine
+/// recognises other request input, else the given start.
+fn input(context: &Context, own: &str, parameter: Node, start: Level) -> Level {
+    let annotations = context.resolver.annotation_names(parameter);
+    if listed(&annotations, SOURCES) {
+        return Level::Tainted;
+    }
+    if !crate::java::spotbugs::hardened() || parameter.kind() == "identifier" {
+        return start;
+    }
+    let method = parent(parameter)
+        .and_then(parent)
+        .filter(|method| method.kind() == "method_declaration");
+    let action = method.is_some_and(|method| {
+        crate::java::helpers::has_modifier(method, "public")
+            && crate::java::helpers::has_modifier(method, "static")
+            && context
+                .resolver
+                .index
+                .superclasses(own)
+                .iter()
+                .any(|above| above == PLAY_CONTROLLER)
+    });
+    if action || listed(&annotations, INPUTS) {
+        Level::Input
+    } else {
+        start
+    }
+}
 /// Types whose values a call cannot change.
 const FIXED: &[&str] = &[
-    "java.lang.String", "java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Boolean",
-    "java.lang.Double", "java.lang.Float",
+    "java.lang.String",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Short",
+    "java.lang.Byte",
+    "java.lang.Character",
+    "java.lang.Boolean",
+    "java.lang.Double",
+    "java.lang.Float",
 ];
 
 pub struct Flow<'s, 'c, 'a> {
@@ -71,21 +153,60 @@ fn is_fixed(kind: &Type) -> bool {
 }
 
 impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
-    pub fn new(shared: &'s Shared<'c, 'a>, own: &'c str, body: Node<'a>, parameters: Option<Node<'a>>, mode: Mode) -> Self {
+    pub fn new(
+        shared: &'s Shared<'c, 'a>,
+        own: &'c str,
+        body: Node<'a>,
+        parameters: Option<Node<'a>>,
+        mode: Mode,
+    ) -> Self {
         let context = shared.context;
         let cfg = cfg::build(context.file, body, &|_| Vec::new());
         let start = Level::Safe;
         let mut listed = Vec::new();
-        let declared = parameters.map(children).unwrap_or_default();
-        for parameter in declared.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier")) {
-            let name = if parameter.kind() == "identifier" { Some(parameter) } else { crate::java::spotbugs::expose::parameter_name(parameter) };
+        let declared = parameters.map_or_default(children);
+        for parameter in declared
+            .into_iter()
+            .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier"))
+        {
+            let name = if parameter.kind() == "identifier" {
+                Some(parameter)
+            } else {
+                crate::java::spotbugs::expose::parameter_name(parameter)
+            };
             let Some(name) = name else { continue };
-            let marked = crate::java::helpers::annotation_names(context.file, parameter).iter().any(|name| SOURCES.contains(&name.rsplit('.').next().unwrap_or(name)));
-            let level = if marked { Level::Tainted } else { start };
-            listed.push((context.text(name).to_string(), Value { level, params: 1 << listed.len().min(62), tags: 0 }));
+            let level = input(context, own, parameter, start);
+            listed.push((
+                context.text(name).to_string(),
+                Value {
+                    level,
+                    params: 1 << listed.len().min(62),
+                    tags: 0,
+                },
+            ));
         }
-        let this = Value { level: if mode == Mode::Summary { Level::Safe } else { Level::Unknown }, params: THIS, tags: 0 };
-        Flow { shared, own, mode, cfg, values: HashMap::new(), this, parameters: listed, returned: Value::SAFE, mutated: Vec::new(), stores: Vec::new(), sites: Vec::new() }
+        let this = Value {
+            level: if mode == Mode::Summary {
+                Level::Safe
+            } else {
+                Level::Unknown
+            },
+            params: THIS,
+            tags: 0,
+        };
+        Flow {
+            shared,
+            own,
+            mode,
+            cfg,
+            values: HashMap::new(),
+            this,
+            parameters: listed,
+            returned: Value::SAFE,
+            mutated: Vec::new(),
+            stores: Vec::new(),
+            sites: Vec::new(),
+        }
     }
 
     pub fn context(&self) -> &'c Context<'a> {
@@ -116,8 +237,17 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 Exit::Branch(_, holds, fails) => vec![(*holds, &state), (*fails, &state)],
                 Exit::Any(targets) => targets.iter().map(|to| (*to, &state)).collect(),
             };
-            let handlers: Vec<usize> = self.cfg.blocks[block].catches.iter().flatten().map(|caught| caught.block).collect();
-            next.extend(handlers.iter().flat_map(|handler| [(*handler, &start), (*handler, &state)]));
+            let handlers: Vec<usize> = self.cfg.blocks[block]
+                .catches
+                .iter()
+                .flatten()
+                .map(|caught| caught.block)
+                .collect();
+            next.extend(
+                handlers
+                    .iter()
+                    .flat_map(|handler| [(*handler, &start), (*handler, &state)]),
+            );
             for (to, given) in next {
                 let merged = match &entry[to] {
                     None => given.clone(),
@@ -142,7 +272,10 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     fn settle(&mut self, ends: &[State]) {
         let assigned = self.assigned();
         for (position, (name, start)) in self.parameters.iter().enumerate() {
-            let end = ends.iter().filter_map(|state| state.get(name)).fold(*start, |value, other| value.merge(*other));
+            let end = ends
+                .iter()
+                .filter_map(|state| state.get(name))
+                .fold(*start, |value, other| value.merge(*other));
             if end != *start && !assigned.contains(name) {
                 self.mutated.push((position, end));
             }
@@ -153,8 +286,13 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         let mut found = HashSet::new();
         for block in &self.cfg.blocks {
             for step in &block.steps {
-                let left = step.child_by_field_name("left").filter(|_| step.kind() == "assignment_expression");
-                found.extend(left.filter(|left| left.kind() == "identifier").map(|left| self.context().text(left).to_string()));
+                let left = step
+                    .child_by_field_name("left")
+                    .filter(|_| step.kind() == "assignment_expression");
+                found.extend(
+                    left.filter(|left| left.kind() == "identifier")
+                        .map(|left| self.context().text(left).to_string()),
+                );
             }
         }
         found
@@ -164,16 +302,26 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     pub fn value(&self, node: Node) -> Value {
         let node = unwrap(node);
         if node.kind() == "array_initializer" {
-            return named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).fold(Value::SAFE, |value, part| value.merge(self.value(part)));
+            return named_children(node)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .fold(Value::SAFE, |value, part| value.merge(self.value(part)));
         }
-        let found = self.values.iter().filter(|((id, _), _)| *id == node.id()).map(|(_, value)| *value);
+        let found = self
+            .values
+            .iter()
+            .filter(|((id, _), _)| *id == node.id())
+            .map(|(_, value)| *value);
         found.reduce(Value::merge).unwrap_or(Value::UNKNOWN)
     }
 
     pub fn get(&self, node: Node, copy: usize) -> Value {
         let node = unwrap(node);
         if node.kind() == "array_initializer" {
-            return named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).fold(Value::SAFE, |value, part| value.merge(self.get(part, copy)));
+            return named_children(node)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .fold(Value::SAFE, |value, part| value.merge(self.get(part, copy)));
         }
         self.values.get(&(node.id(), copy)).copied().unwrap_or(Value::UNKNOWN)
     }
@@ -211,7 +359,8 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     fn local(&self, node: Node) -> Option<String> {
         let node = unwrap(node);
         let name = self.context().text(node);
-        let local = node.kind() == "identifier" && matches!(self.context().resolver.binding(node, name), Some(Binding::Local(_)));
+        let local = node.kind() == "identifier"
+            && matches!(self.context().resolver.binding(node, name), Some(Binding::Local(_)));
         local.then(|| name.to_string())
     }
 
@@ -219,7 +368,9 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     pub fn target(&self, node: Node) -> Option<String> {
         let node = unwrap(node);
         if node.kind() == "method_invocation" && calls::mutates(self, node) {
-            return node.child_by_field_name("object").and_then(|object| self.target(object));
+            return node
+                .child_by_field_name("object")
+                .and_then(|object| self.target(object));
         }
         self.local(node)
     }
@@ -228,7 +379,12 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         let context = self.context();
         match context.resolver.binding(node, context.text(node)) {
             Some(Binding::Local(_)) => state.get(context.text(node)).copied().unwrap_or(Value::UNKNOWN),
-            Some(Binding::Field(_, info, field)) => self.field(&info.name, constant(context, node, field), field.flags, context.text(node)),
+            Some(Binding::Field(_, info, field)) => self.field(
+                &info.name,
+                constant(context, node, field),
+                field.flags,
+                context.text(node),
+            ),
             None => Value::UNKNOWN,
         }
     }
@@ -245,16 +401,20 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
 
     fn access(&self, node: Node) -> Value {
         let context = self.context();
-        let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return Value::UNKNOWN };
+        let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field"))
+        else {
+            return Value::UNKNOWN;
+        };
         let name = context.text(field);
         match context.resolver.receiver(object) {
             Some(crate::java::types::expr::Receiver::Value(Type::Array(_))) if name == "length" => Value::SAFE,
-            Some(crate::java::types::expr::Receiver::Static(owner)) | Some(crate::java::types::expr::Receiver::Value(Type::Class(owner, _))) => {
-                match context.resolver.index.field(&owner, name) {
-                    Some((info, found)) => self.field(&info.name, constant(context, node, found), found.flags, name),
-                    None => Value::UNKNOWN,
-                }
-            }
+            Some(
+                crate::java::types::expr::Receiver::Static(owner)
+                | crate::java::types::expr::Receiver::Value(Type::Class(owner, _)),
+            ) => match context.resolver.index.field(&owner, name) {
+                Some((info, found)) => self.field(&info.name, constant(context, node, found), found.flags, name),
+                None => Value::UNKNOWN,
+            },
             _ => Value::UNKNOWN,
         }
     }
@@ -266,45 +426,77 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             "string_literal" | "character_literal" | "true" | "false" => true,
             kind if kind.ends_with("_literal") => kind != "null_literal",
             "identifier" | "field_access" => self.context().resolver.constant_field_as(node, true),
-            "binary_expression" => ["left", "right"].iter().all(|side| node.child_by_field_name(side).is_some_and(|side| self.folded(side))),
+            "binary_expression" => ["left", "right"]
+                .iter()
+                .all(|side| node.child_by_field_name(side).is_some_and(|side| self.folded(side))),
             _ => false,
         }
     }
 
-    /// A string joined with `+` is of unknown origin, as FindSecBugs sees it. The hardened engine keeps a tainted part
-    /// tainted, so a pattern that reports only input (`PATH_TRAVERSAL_IN`) still sees `"/d/" + request.getParameter(..)`.
+    /// A string joined with `+` is of unknown origin, as FindSecBugs sees it. The hardened engine keeps the worst
+    /// input part, so a pattern that reports only input (`PATH_TRAVERSAL_IN`) still sees `"/d/" + request.getParameter(..)`.
     fn joined(&self, node: Node, copy: usize) -> Value {
         if !crate::java::spotbugs::hardened() {
             return Value::UNKNOWN;
         }
-        let tainted = ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).any(|side| self.get(side, copy).level == super::Level::Tainted);
-        if tainted { Value::TAINTED } else { Value::UNKNOWN }
+        let worst = ["left", "right"]
+            .iter()
+            .filter_map(|side| node.child_by_field_name(side))
+            .map(|side| self.get(side, copy).level)
+            .max();
+        match worst {
+            Some(level @ (Level::Tainted | Level::Input)) => Value {
+                level,
+                ..Value::UNKNOWN
+            },
+            _ => Value::UNKNOWN,
+        }
     }
 
     fn string_plus(&self, node: Node) -> bool {
-        self.context().resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.String")
+        self.context()
+            .resolver
+            .type_of(node)
+            .is_some_and(|kind| kind.name() == "java.lang.String")
     }
 
     fn step(&mut self, node: Node<'a>, copy: usize, state: &mut State) {
         let context = self.context();
-        let operator = node.child_by_field_name("operator").map(|operator| context.text(operator).to_string()).unwrap_or_default();
+        let operator = node
+            .child_by_field_name("operator")
+            .map_or_default(|operator| context.text(operator).to_string());
         let value = match node.kind() {
             "variable_declarator" => {
-                let value = node.child_by_field_name("value").map_or(Value::SAFE, |value| self.get(value, copy));
-                state.extend(node.child_by_field_name("name").map(|name| (context.text(name).to_string(), value)));
+                let value = node
+                    .child_by_field_name("value")
+                    .map_or(Value::SAFE, |value| self.get(value, copy));
+                state.extend(
+                    node.child_by_field_name("name")
+                        .map(|name| (context.text(name).to_string(), value)),
+                );
                 return;
             }
             "enhanced_for_statement" => {
-                let value = node.child_by_field_name("value").map_or(Value::UNKNOWN, |value| self.get(value, copy));
-                state.extend(node.child_by_field_name("name").map(|name| (context.text(name).to_string(), value)));
+                let value = node
+                    .child_by_field_name("value")
+                    .map_or(Value::UNKNOWN, |value| self.get(value, copy));
+                state.extend(
+                    node.child_by_field_name("name")
+                        .map(|name| (context.text(name).to_string(), value)),
+                );
                 return;
             }
             "catch_formal_parameter" => {
-                state.extend(node.child_by_field_name("name").map(|name| (context.text(name).to_string(), Value::UNKNOWN)));
+                state.extend(
+                    node.child_by_field_name("name")
+                        .map(|name| (context.text(name).to_string(), Value::UNKNOWN)),
+                );
                 return;
             }
             "return_statement" => {
-                let returned = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment"));
+                let returned = named_children(node)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"));
                 if let Some(returned) = returned {
                     self.returned = self.returned.merge(self.get(returned, copy));
                 }
@@ -313,30 +505,59 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             "identifier" => self.name(node, state),
             "this" | "super" => self.this,
             "field_access" => self.access(node),
-            "string_literal" | "text_block" | "character_literal" | "null_literal" | "class_literal" | "true" | "false" => Value::SAFE,
+            "string_literal" | "text_block" | "character_literal" | "null_literal" | "class_literal" | "true"
+            | "false" => Value::SAFE,
             kind if kind.ends_with("_literal") => Value::SAFE,
-            "parenthesized_expression" => named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")).map_or(Value::UNKNOWN, |inner| self.get(inner, copy)),
-            "cast_expression" => node.child_by_field_name("value").map_or(Value::UNKNOWN, |value| self.get(value, copy)),
-            "array_access" => node.child_by_field_name("array").map_or(Value::UNKNOWN, |array| self.get(array, copy)),
-            "array_creation_expression" => children(node).into_iter().find(|part| part.kind() == "array_initializer").map_or(Value::SAFE, |given| self.get(given, copy)),
-            "ternary_expression" => ["consequence", "alternative"].iter().filter_map(|arm| node.child_by_field_name(arm)).fold(Value::SAFE, |value, arm| value.merge(self.get(arm, copy))),
+            "parenthesized_expression" => named_children(node)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))
+                .map_or(Value::UNKNOWN, |inner| self.get(inner, copy)),
+            "cast_expression" => node
+                .child_by_field_name("value")
+                .map_or(Value::UNKNOWN, |value| self.get(value, copy)),
+            "array_access" => node
+                .child_by_field_name("array")
+                .map_or(Value::UNKNOWN, |array| self.get(array, copy)),
+            "array_creation_expression" => children(node)
+                .into_iter()
+                .find(|part| part.kind() == "array_initializer")
+                .map_or(Value::SAFE, |given| self.get(given, copy)),
+            "ternary_expression" => ["consequence", "alternative"]
+                .iter()
+                .filter_map(|arm| node.child_by_field_name(arm))
+                .fold(Value::SAFE, |value, arm| value.merge(self.get(arm, copy))),
             "switch_expression" => {
                 let results = self.cfg.results.get(&node.id()).cloned().unwrap_or_default();
-                results.into_iter().fold(Value::SAFE, |value, result| value.merge(self.get(result, copy)))
+                results
+                    .into_iter()
+                    .fold(Value::SAFE, |value, result| value.merge(self.get(result, copy)))
             }
             "binary_expression" => match operator.as_str() {
                 "+" if self.string_plus(node) && self.folded(node) => Value::SAFE,
-                "+" if self.string_plus(node) && self.context().resolver.index.source_level >= 9 => self.joined(node, copy),
+                "+" if self.string_plus(node) && self.context().resolver.index.source_level >= 9 => {
+                    self.joined(node, copy)
+                }
                 "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | ">>>" => {
-                    let side = |field: &str| node.child_by_field_name(field).map_or(Value::SAFE, |side| self.get(side, copy));
+                    let side = |field: &str| {
+                        node.child_by_field_name(field)
+                            .map_or(Value::SAFE, |side| self.get(side, copy))
+                    };
                     side("left").merge(side("right"))
                 }
                 _ => Value::SAFE,
             },
-            "unary_expression" => node.child_by_field_name("operand").map_or(Value::SAFE, |operand| self.get(operand, copy)),
+            "unary_expression" => node
+                .child_by_field_name("operand")
+                .map_or(Value::SAFE, |operand| self.get(operand, copy)),
             "instanceof_expression" => {
-                let tested = node.child_by_field_name("left").map_or(Value::UNKNOWN, |left| self.get(left, copy));
-                let bound = node.child_by_field_name("name").or_else(|| children(node).into_iter().find(|part| part.kind() == "identifier" && Some(*part) != node.child_by_field_name("left")));
+                let tested = node
+                    .child_by_field_name("left")
+                    .map_or(Value::UNKNOWN, |left| self.get(left, copy));
+                let bound = node.child_by_field_name("name").or_else(|| {
+                    children(node)
+                        .into_iter()
+                        .find(|part| part.kind() == "identifier" && Some(*part) != node.child_by_field_name("left"))
+                });
                 state.extend(bound.map(|name| (context.text(name).to_string(), tested)));
                 Value::SAFE
             }
@@ -351,7 +572,9 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     }
 
     fn assign(&mut self, node: Node<'a>, operator: &str, copy: usize, state: &mut State) -> Value {
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return Value::UNKNOWN };
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return Value::UNKNOWN;
+        };
         let given = self.get(right, copy);
         let value = match operator {
             "=" => given,
@@ -363,7 +586,15 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         match left.kind() {
             "identifier" => match context.resolver.binding(left, context.text(left)) {
                 Some(Binding::Local(_)) => {
-                    let value = if operator == "=" { value } else { state.get(context.text(left)).copied().unwrap_or(Value::UNKNOWN).merge(value) };
+                    let value = if operator == "=" {
+                        value
+                    } else {
+                        state
+                            .get(context.text(left))
+                            .copied()
+                            .unwrap_or(Value::UNKNOWN)
+                            .merge(value)
+                    };
                     state.insert(context.text(left).to_string(), value);
                 }
                 Some(Binding::Field(_, info, field)) if field.flags & flag::STATIC != 0 && info.name == self.own => {
@@ -372,9 +603,14 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 _ => {}
             },
             "field_access" => {
-                let named = left.child_by_field_name("field").map(|field| context.text(field).to_string()).unwrap_or_default();
-                let receiver = left.child_by_field_name("object").and_then(|object| context.resolver.receiver(object));
-                let static_own = matches!(&receiver, Some(crate::java::types::expr::Receiver::Static(owner)) if owner == self.own);
+                let named = left
+                    .child_by_field_name("field")
+                    .map_or_default(|field| context.text(field).to_string());
+                let receiver = left
+                    .child_by_field_name("object")
+                    .and_then(|object| context.resolver.receiver(object));
+                let static_own =
+                    matches!(&receiver, Some(crate::java::types::expr::Receiver::Static(owner)) if owner == self.own);
                 if static_own {
                     self.stores.push((named, value));
                 }
@@ -401,7 +637,10 @@ fn constant(context: &Context, node: Node, field: &crate::java::types::model::Fi
 pub fn merge(a: &State, b: &State) -> State {
     let mut merged = a.clone();
     for (name, value) in b {
-        merged.entry(name.clone()).and_modify(|known| *known = known.merge(*value)).or_insert(*value);
+        merged
+            .entry(name.clone())
+            .and_modify(|known| *known = known.merge(*value))
+            .or_insert(*value);
     }
     merged
 }

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../core/diff/git/test-support/git-repository.mts';
 import { HEAD_POLICY_ENV } from '../head-policy.mts';
 import { configurationFiles, createHygieneAnalyzers } from './analyzers.mts';
@@ -161,7 +161,7 @@ describe('runHygieneCli', () => {
     expect(run(['--check', 'nope', '--project-root', '/'], {})).toEqual({
       status: 2,
       stdout: '',
-      stderr: `Hygiene check failed: Unknown hygiene check: nope. ${String(linkSentence('analyzerCrashed'))}\n`,
+      stderr: `Hygiene check failed: Unknown hygiene check: nope. ${linkSentence('analyzerCrashed')}\n`,
     });
   });
 });
@@ -200,17 +200,40 @@ describe('createHygieneAnalyzers', () => {
     expect(argumentsOf('head').slice(-2)).toEqual(['--baseline-root', '/base']);
     expect(argumentsOf('base')).not.toContain('--baseline-root');
   });
+
+  it('hands the live project root to the head run when test layers are set', () => {
+    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs', {
+      NITPICKER_TEST_LAYERS: 'layers',
+    });
+    const argumentsOf = (snapshot: string) =>
+      analyzer?.createInvocation({
+        projectRoot: '/side',
+        toolRoot: '/tool',
+        snapshot,
+        liveProjectRoot: '/live',
+      }).args ?? [];
+
+    expect(argumentsOf('head').slice(-2)).toEqual(['--live-root', '/live']);
+    expect(argumentsOf('base')).not.toContain('--live-root');
+  });
 });
 
 describe('the hygiene configuration hash', () => {
   it('covers every module the runner loads', () => {
     expect(configurationFiles()).toEqual([
       'conventions/lines.mts',
+      'conventions/read-inside.mts',
+      'engine/engine-binary.mts',
+      'engine/engine-environment.config.mts',
+      'engine/engine-run.mts',
       'filesystem.mts',
       'head-policy.mts',
       'hygiene/bundles/minified-bundles.mts',
       'hygiene/check-types.mts',
       'hygiene/cli.mts',
+      'hygiene/engine/engine-rows.mts',
+      'hygiene/engine/engine-test-rules.mts',
+      'hygiene/engine/new-members.mts',
       'hygiene/files/build-output.mts',
       'hygiene/files/env-files.mts',
       'hygiene/files/known-files.mts',
@@ -221,6 +244,8 @@ describe('the hygiene configuration hash', () => {
       'hygiene/java-lint/everywhere-findings.mts',
       'hygiene/java-lint/pmd-suppressions.mts',
       'hygiene/java-lint/xml-files.mts',
+      'hygiene/layers/end-to-end-only.mts',
+      'hygiene/layers/layer-reports.mts',
       'hygiene/limits/classes/declarations.mts',
       'hygiene/limits/classes/field-facts.mts',
       'hygiene/limits/classes/go-structs.mts',
@@ -247,6 +272,7 @@ describe('the hygiene configuration hash', () => {
       'hygiene/limits/validators/bounds.mts',
       'hygiene/limits/validators/schema-objects.mts',
       'hygiene/limits/validators/spring-validator.mts',
+      'hygiene/migrations/engine/engine-migrations.mts',
       'hygiene/migrations/hardcoded-names.mts',
       'hygiene/migrations/migration-files.mts',
       'hygiene/migrations/migration-order.mts',
@@ -274,10 +300,16 @@ describe('the hygiene configuration hash', () => {
       'hygiene/schema/statements/sql-statements.mts',
       'hygiene/schema/statements/sql-tokens.mts',
       'hygiene/tracked-files.mts',
+      'ingest/paths/report-path.mts',
+      'ingest/report-records.mts',
+      'ingest/typed/xml-types.mts',
       'jsonc/jsonc.mts',
+      'languages/presets.mts',
       'lists/items.mjs',
       'lists/lists.mts',
       'lists/match-pairs.mts',
+      'logic/typed/term-parts.mts',
+      'logic/typed/term-types.mts',
       'messages/docs-url.mts',
       'messages/error-chain.mts',
       'messages/exception-sentence.mts',
@@ -285,16 +317,34 @@ describe('the hygiene configuration hash', () => {
       'messages/troubleshooting.mts',
       'naming/secret-words.mts',
       'paths/glob.mts',
+      'patterns/file-patterns.mts',
+      'patterns/text-patterns.mts',
       'processes/deadlines.mts',
       'processes/environment.mts',
+      'processes/run-folder/run-folder.mts',
       'project-rules/hygiene-rules.mts',
       'project-rules/typed/rule-types.mts',
       'text-order/by-text.mts',
       'traversal.mts',
       'values/config-types.mts',
       'values/findings.mts',
+      'values/json/json-read.mts',
+      'values/json/pieces/json-pieces.mts',
+      'values/json/pieces/piece-frames.mts',
       'values/parse-module.mts',
       'values/readers.mts',
+      'values/required.mts',
     ]);
+  });
+});
+
+describe('runHygieneCheck without a project root', () => {
+  it('checks the current directory', () => {
+    const { root } = createGitRepository(FILES);
+    const current = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const findings = runHygieneCheck({ check: 'repository-hygiene' });
+    current.mockRestore();
+
+    expect(findings.map(({ path: findingPath }) => findingPath)).toEqual(['.env', 'vendor/.env']);
   });
 });

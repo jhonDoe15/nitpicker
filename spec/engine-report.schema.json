@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/jhonDoe15/nitpicker/blob/main/spec/engine-report.schema.json",
   "title": "nitpicker-engine findings report",
-  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
+  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0.",
   "type": "object",
   "required": ["schemaVersion", "engine", "command", "findings", "handBacks"],
   "properties": {
@@ -40,6 +40,11 @@
     "duplicates": {
       "type": "array",
       "description": "Java and Rust runs with --duplicates: token duplicates.",
+      "items": { "type": "object" }
+    },
+    "depth": {
+      "type": "array",
+      "description": "Rust runs with --depth: one row per module of the code model, with its interface and shallow verdict.",
       "items": { "type": "object" }
     },
     "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }

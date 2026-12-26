@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { compileStatus, javacAvailable } from '../test-support/javac.mts';
 import { creator, creatorClass, urlAndUri } from '../test-support/creation-sources.mts';
 import { applied } from '../test-support/sources.mts';
+
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const PATH = 'src/main/java/demo/Adapters.java';
 

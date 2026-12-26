@@ -1,5 +1,5 @@
 //! `no-constant-lookup-in-loop`: the same element looked up, or the same URL parsed, by constants on every pass of a
-//! loop. Ported from `no-constant-lookup-in-loop.mts`.
+//! loop.
 use super::constant_arguments;
 use super::dom::{is_document_lookup, leaves_page_alone};
 use super::urls::is_constant_url_read;
@@ -13,7 +13,10 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("NewExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") || node.is("NewExpression"))
+    {
         let arguments = node.list("arguments");
         if arguments.is_empty() || !constant_arguments(scopes, node) {
             continue;

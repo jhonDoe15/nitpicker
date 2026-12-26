@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TEST_CONSOLE_REPORT_PATH } from '../quality-areas/reporting/test-report.mts';
@@ -8,18 +8,19 @@ import {
 } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { temporaryProjectPath } from './test-run.mts';
-import { consoleEntry, writeReportFile } from './typed/runner-tools.mts';
+import { consoleEntry } from './typed/runner-tools.mts';
 import type { TestConsole, TestOptions } from './typed/runner-types.mts';
 import {
   LINES_VARIABLE,
   REPORT_VARIABLE,
   ROOT_VARIABLE,
   RUNNER_VARIABLE,
+  writeReportFile,
 } from '../../preset/test-console/console-report.mts';
 
-type RecordedCall = { readonly content: string; readonly [field: string]: unknown };
+import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
 
-const sourcePath: (file: string) => string = checkoutModulePath;
+type RecordedCall = { readonly content: string; readonly [field: string]: unknown };
 
 const PRODUCER_FOLDER = 'languages/typescript/preset/test-console';
 
@@ -27,7 +28,7 @@ const CONSOLE_PRODUCERS = {
   vitest: `${PRODUCER_FOLDER}/vitest-reporter.config.mjs`,
   jest: `${PRODUCER_FOLDER}/runners/jest-reporter.config.mjs`,
   mocha: `${PRODUCER_FOLDER}/runners/mocha-capture.config.mjs`,
-};
+} satisfies Record<Exclude<RunnerName, 'node'>, string>;
 
 const JEST_ASSERT = 'languages/typescript/adapters/test-runners/jest/jest-assert.mjs';
 
@@ -35,7 +36,7 @@ export function consoleProducerPath(
   options: TestOptions,
   runner: keyof typeof CONSOLE_PRODUCERS,
 ): string {
-  return sourcePath(path.join(options.policyRoot, CONSOLE_PRODUCERS[runner]));
+  return checkoutModulePath(path.join(options.policyRoot, CONSOLE_PRODUCERS[runner]));
 }
 
 export function jestAssertImport(options: TestOptions): string {
@@ -64,7 +65,9 @@ function recordedCall(line: string): RecordedCall | undefined {
 }
 
 function entriesOf(linesPath: string, root: string): unknown[] {
-  const lines = existsSync(linesPath) ? readFileSync(linesPath, 'utf8').split('\n') : [];
+  const lines = statSync(linesPath, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(linesPath, 'utf8').split(/\r?\n/u)
+    : [];
   return lines
     .map((line) => recordedCall(line))
     .filter((line) => line !== undefined)

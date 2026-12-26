@@ -1,7 +1,9 @@
 import { PROCESS_WAIT_WITHOUT_TIMEOUT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, enclosingOpen, lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
-import { chainFrom, escapeRegExp } from '../typed/typed-scan.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type WaitScope = { start: number; end: number; text: string; inLambda: boolean };
 
@@ -44,7 +46,7 @@ function headerStart(code: string, open: number): number {
 }
 
 function enclosingOpens(code: string, offset: number): number[] {
-  const shifted = chainFrom(
+  const shifted = chainOf(
     enclosingOpen(code, offset) + 1,
     (next) => enclosingOpen(code, next - 1) + 1,
   );
@@ -69,15 +71,15 @@ function continuesChain(code: string, start: number): boolean {
 }
 
 function statementStart(code: string, offset: number): number {
-  const starts = chainFrom(lineStart(code, offset) + 1, (shifted) =>
+  const starts = chainOf(lineStart(code, offset) + 1, (shifted) =>
     shifted > 1 && continuesChain(code, shifted - 1) ? lineStart(code, shifted - 2) + 1 : undefined,
   );
-  const start = (starts.at(-1) ?? 0) - 1;
+  const start = present(starts.at(-1)) - 1;
   return Math.max(start, code.lastIndexOf(';', offset) + 1, code.lastIndexOf('{', offset) + 1);
 }
 
 function statementRest(code: string, offset: number): string {
-  const starts = chainFrom(code.indexOf('\n', offset) + 1, (next) =>
+  const starts = chainOf(code.indexOf('\n', offset) + 1, (next) =>
     continuesChain(code, next) ? code.indexOf('\n', next) + 1 : undefined,
   );
   const last = starts.at(-1);
@@ -104,7 +106,7 @@ function isProcessOutput(code: string, scope: string, offset: number): boolean {
 
 function boundedRead(scope: WaitScope, offset: number): boolean {
   const timed = [...scope.text.matchAll(TIMED_WAIT)];
-  return timed.length > 0 && (scope.inLambda || (timed[0]?.index ?? 0) + scope.start < offset);
+  return timed.length > 0 && (scope.inLambda || Number(timed[0]?.index) + scope.start < offset);
 }
 
 function heldRead(code: string, scope: WaitScope, offset: number): boolean {
@@ -124,7 +126,7 @@ function wholeOutputReads(code: string): number[] {
     const scope = functionScope(code, index);
     const reads =
       WHOLE_READ.test(statementRest(code, index + text.length)) || heldRead(code, scope, index);
-    if (!reads || !isProcessOutput(code, scope.text, index)) {
+    if (!(reads && isProcessOutput(code, scope.text, index))) {
       return [];
     }
     return boundedRead(scope, index) ? [] : [statementStart(code, index)];

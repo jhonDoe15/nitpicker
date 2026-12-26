@@ -1,26 +1,24 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder as filesUnder } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import type { JpaFilterOptions, SarifLog, SarifResult, SourceIndex } from './jpa-types.mts';
-
-const projectFilesUnder: (root: string) => string[] = filesUnder;
+import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 
 const EXPOSURE_RULES = ['EI_EXPOSE_REP', 'EI_EXPOSE_REP2'];
 const MAX_ANCESTORS = 12;
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const VERSION_ANNOTATION = /@\s*(?:[\w.]*\.)?Version\b/;
 
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
 function blank(text: string): string {
   return text.replaceAll(/[^\n]/g, ' ');
 }
 
 export function readSource(file: string): string | undefined {
-  return existsSync(file) ? readFileSync(file, 'utf8').replaceAll(COMMENTS, blank) : undefined;
+  return statSync(file, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(file, 'utf8').replaceAll(COMMENTS, blank)
+    : undefined;
 }
 
 function isAssociation(source: string, field: string): boolean {
@@ -66,7 +64,7 @@ export function classIndex(projectRoot: string, sourceRoots: readonly string[]):
   const index: SourceIndex = new Map();
   for (const file of javaFilesUnder(projectRoot, sourceRoots)) {
     const name = path.basename(file, '.java');
-    index.set(name, [...(index.get(name) ?? []), file]);
+    addToGroup(index, name, file);
   }
   return index;
 }
@@ -81,7 +79,7 @@ export function superclassOf(source: string, className: string): string | undefi
 function suppliesVersion(index: SourceIndex, superclass: string): boolean {
   const pending = [superclass];
   for (const name of pending) {
-    const sources = (index.get(name) ?? []).map((file) => readSource(file) ?? '');
+    const sources = (index.get(name) ?? []).map((file) => String(readSource(file)));
     if (sources.some((source) => VERSION_ANNOTATION.test(source))) {
       return true;
     }

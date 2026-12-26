@@ -6,14 +6,17 @@ fn folder(name: &str, sources: &[(&str, &str)]) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
     for (file, body) in sources {
-        std::fs::write(folder.join(format!("{file}.java")), format!("class {file} {{\n{body}\n}}\n")).expect("source");
+        std::fs::write(
+            folder.join(format!("{file}.java")),
+            format!("class {file} {{\n{body}\n}}\n"),
+        )
+        .expect("source");
     }
     folder
 }
 
 fn engine(folder: &Path, rules: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
     command.arg(folder).args(["--rules", rules]);
     command
 }
@@ -35,31 +38,76 @@ fn literals_java_rejects_break_the_file() {
         ("Empty", "char c = '';"),
         ("CarriageReturn", "String s = \"a\\u000d\";"),
         ("Quote", "char c = '\\u0027';"),
-        ("Valid", "char c = '\\u0041'; String s = \"\\s\\377\\0\\u005c\\u005c\"; char g = '\\uuuu0041'; String t = \"\"\"\n  a\\\n  b\n  \"\"\";"),
-        ("CatchComment", "void f() { try { } catch /*c*/ (IllegalStateException | @A IllegalArgumentException e) { } }"),
+        (
+            "Valid",
+            "char c = '\\u0041'; String s = \"\\s\\377\\0\\u005c\\u005c\"; char g = '\\uuuu0041'; String t = \"\"\"\n  a\\\n  b\n  \"\"\";",
+        ),
+        (
+            "CatchComment",
+            "void f() { try { } catch /*c*/ (IllegalStateException | @A IllegalArgumentException e) { } }",
+        ),
         ("StringMultiU", "String s = \"\\uuuu0041\";"),
-        ("MultiCatch", "void f() { try { } catch (IllegalStateException | @A(v = {1}) IllegalArgumentException | @B Error e) { } }"),
-        ("EscapedCommentEnd", "/* note *\\u002f int a = 1; /\\u002a b \\u002a/ \\u002f\\u002f c\nint d;"),
-        ("EscapedSeparators", "int[] b = {1}; int c = b\\u005b0]; int f(int x) \\u007b return x\\u003b \\u007d int g = f\\u00281\\u0029;"),
+        (
+            "MultiCatch",
+            "void f() { try { } catch (IllegalStateException | @A(v = {1}) IllegalArgumentException | @B Error e) { } }",
+        ),
+        (
+            "EscapedCommentEnd",
+            "/* note *\\u002f int a = 1; /\\u002a b \\u002a/ \\u002f\\u002f c\nint d;",
+        ),
+        (
+            "EscapedSeparators",
+            "int[] b = {1}; int c = b\\u005b0]; int f(int x) \\u007b return x\\u003b \\u007d int g = f\\u00281\\u0029;",
+        ),
         ("SurrogateName", "int a\\uD801\\uDC00 = 1;"),
         ("EscapedDigit", "int b = \\u0030x1F;"),
         ("EscapedQuote", "char c = \\u0027x';"),
         ("EscapedKeyword", "void g() { \\u0076ar x = 1; }"),
     ];
     let folder = folder("literals", &sources);
-    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = engine(&folder, "_XPath").arg("--xpath-rules").arg(rules).arg("--xpath-only").arg("Field").output().expect("engine runs");
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("rules")
+        .join("edges.json");
+    let output = engine(&folder, "_XPath")
+        .arg("--xpath-rules")
+        .arg(rules)
+        .arg("--xpath-only")
+        .arg("Field")
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
-    let mut broken: Vec<String> = report["syntaxErrorFiles"]
+    let mut broken: Vec<String> = report["handBacks"]
         .as_array()
         .expect("files")
         .iter()
-        .map(|file| Path::new(file.as_str().expect("file")).file_stem().expect("name").to_string_lossy().into_owned())
+        .filter(|handed| handed["reason"] == "unparsed")
+        .map(|handed| {
+            Path::new(handed["file"].as_str().expect("file"))
+                .file_stem()
+                .expect("name")
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     broken.sort();
-    let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch", "CatchComment", "StringMultiU", "EscapedCommentEnd", "EscapedSeparators"].contains(name)).collect();
+    let mut wanted: Vec<&str> = sources
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| {
+            ![
+                "Valid",
+                "MultiCatch",
+                "CatchComment",
+                "StringMultiU",
+                "EscapedCommentEnd",
+                "EscapedSeparators",
+            ]
+            .contains(name)
+        })
+        .collect();
     wanted.sort_unstable();
     assert_eq!(broken, wanted);
 }
@@ -75,20 +123,40 @@ fn literal_attributes_match_pmd() {
     let folder = folder("literal-tree", &sources);
     let out = folder.join("tree");
     std::fs::create_dir_all(&out).expect("out");
-    let output = engine(&folder, "_PmdTree").arg("--debug").arg(format!("tree-out={}", out.display())).output().expect("engine runs");
+    let output = engine(&folder, "_PmdTree")
+        .arg("--debug")
+        .arg(format!("tree-out={}", out.display()))
+        .output()
+        .expect("engine runs");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
-    assert_eq!(report["syntaxErrorFiles"].as_array().map(Vec::len), Some(0));
-    let dumped: String =
-        std::fs::read_dir(&out).expect("dump").map(|entry| std::fs::read_to_string(entry.expect("file").path()).expect("text")).collect();
+    assert_eq!(report["handBacks"].as_array().map(Vec::len), Some(0));
+    let dumped: String = std::fs::read_dir(&out)
+        .expect("dump")
+        .map(|entry| std::fs::read_to_string(entry.expect("file").path()).expect("text"))
+        .collect();
     let _ = std::fs::remove_dir_all(&folder);
-    let keys = ["Image", "DoubleLiteral", "FloatLiteral", "ValueAsDouble", "ConstValue", "Empty", "Length"];
+    let keys = [
+        "Image",
+        "DoubleLiteral",
+        "FloatLiteral",
+        "ValueAsDouble",
+        "ConstValue",
+        "Empty",
+        "Length",
+    ];
     let kept = |part: &&str| keys.iter().any(|key| part.starts_with(&format!("{key}=")));
     let literals: Vec<String> = dumped
         .lines()
         .map(str::trim)
         .filter(|line| line.starts_with("NumericLiteral") || line.starts_with("StringLiteral"))
-        .map(|line| line.split(' ').map(|part| part.trim_end_matches('\u{1}')).filter(kept).collect::<Vec<_>>().join(" "))
+        .map(|line| {
+            line.split(' ')
+                .map(|part| part.trim_end_matches('\u{1}'))
+                .filter(kept)
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
         .collect();
     let wanted = [
         "DoubleLiteral=true FloatLiteral=false Image=012d ValueAsDouble=12.0",

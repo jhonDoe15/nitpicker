@@ -6,15 +6,14 @@
 use super::super::Context;
 use super::effects::Shared;
 use crate::engine::source::SourceFile;
-use crate::java::Java;
 use crate::java::types::expr::Call;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Memory, Resolver};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
 
 type Key = (String, String, String, u8);
 
@@ -31,39 +30,68 @@ thread_local! {
     static PARSED: RefCell<Vec<((u64, String), Rc<Parsed>)>> = const { RefCell::new(Vec::new()) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many files this thread asked for, parsed again or kept, for a question from another file.
+    pub static PARSES: Cell<usize> = const { Cell::new(0) };
+}
+
 pub struct Elsewhere {
     run: u64,
     dereferences: RwLock<HashMap<Key, u64>>,
     never_null: RwLock<HashMap<Key, bool>>,
+    halts: RwLock<HashMap<Key, bool>>,
     /// What the methods of the run do with the values they are handed, for the taint patterns.
     pub taint: super::super::taint::Summaries,
 }
 
 impl Default for Elsewhere {
     fn default() -> Self {
-        Elsewhere { run: RUNS.fetch_add(1, Ordering::Relaxed), dereferences: RwLock::default(), never_null: RwLock::default(), taint: Default::default() }
+        Elsewhere {
+            run: RUNS.fetch_add(1, Ordering::Relaxed),
+            dereferences: RwLock::default(),
+            never_null: RwLock::default(),
+            halts: RwLock::default(),
+            taint: Default::default(),
+        }
     }
 }
 
 fn key(call: &Call, round: u8) -> Key {
-    (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters), round)
+    (
+        call.declaring.clone(),
+        call.method.name.clone(),
+        format!("{:?}", call.method.parameters),
+        round,
+    )
 }
 
-/// A file read again, with what resolving its names and calls found so far.
+/// A file of the run, with what resolving its names and calls found so far.
 struct Parsed {
-    file: SourceFile,
+    file: Arc<SourceFile>,
     scope: FileScope,
     memory: RefCell<Memory>,
 }
 
-fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
-    let kept = PARSED.with(|kept| kept.borrow().iter().find(|((known_run, known), _)| *known_run == run && known == path).map(|(_, parsed)| parsed.clone()));
+fn parsed(run: u64, project: &JavaProject, path: &str) -> Option<Rc<Parsed>> {
+    let kept = PARSED.with(|kept| {
+        kept.borrow()
+            .iter()
+            .find(|((known_run, known), _)| *known_run == run && known == path)
+            .map(|(_, parsed)| parsed.clone())
+    });
     if kept.is_some() {
         return kept;
     }
-    let file = crate::engine::runner::parse(&path.into(), &Java)?;
+    #[cfg(test)]
+    PARSES.set(PARSES.get() + 1);
+    let file = project.source(path)?;
     let scope = FileScope::of(&file);
-    let parsed = Rc::new(Parsed { file, scope, memory: RefCell::default() });
+    let parsed = Rc::new(Parsed {
+        file,
+        scope,
+        memory: RefCell::default(),
+    });
     PARSED.with(|kept| {
         let mut kept = kept.borrow_mut();
         if kept.len() >= KEPT {
@@ -75,7 +103,14 @@ fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
 }
 
 impl Elsewhere {
-    fn ask<T: Copy>(&self, project: &JavaProject, call: &Call, cache: &RwLock<HashMap<Key, T>>, empty: T, work: impl Fn(&Shared, &Call) -> (T, Vec<(Call, T)>)) -> Option<T> {
+    fn ask<T: Copy>(
+        &self,
+        project: &JavaProject,
+        call: &Call,
+        cache: &RwLock<HashMap<Key, T>>,
+        empty: T,
+        work: impl Fn(&Shared, &Call) -> (T, Vec<(Call, T)>),
+    ) -> Option<T> {
         let path = project.sources.get(&call.declaring)?;
         let round = ROUND.get().unwrap_or(ROUNDS);
         if round == 0 {
@@ -85,7 +120,7 @@ impl Elsewhere {
         if let Some(known) = cache.read().ok()?.get(&wanted) {
             return Some(*known);
         }
-        let parsed = parsed(self.run, path)?;
+        let parsed = parsed(self.run, project, path)?;
         let resolver = Resolver::remembering(&project.index, &parsed.file, &parsed.scope, parsed.memory.take());
         let (context, _) = Context::of(&resolver, project, self, Some(Vec::new()));
         let outer = ROUND.replace(Some(round - 1));
@@ -101,9 +136,9 @@ impl Elsewhere {
         Some(found)
     }
 
-    /// Runs `work` on the file of the run that declares a class, read again as a file of its own.
+    /// Runs `work` on the file of the run that declares a class, as a file of its own.
     pub fn within<T>(&self, project: &JavaProject, declaring: &str, work: impl FnOnce(&Context) -> T) -> Option<T> {
-        let parsed = parsed(self.run, project.sources.get(declaring)?)?;
+        let parsed = parsed(self.run, project, project.sources.get(declaring)?)?;
         let resolver = Resolver::remembering(&project.index, &parsed.file, &parsed.scope, parsed.memory.take());
         let (context, _) = Context::of(&resolver, project, self, Some(Vec::new()));
         let found = work(&context);
@@ -114,11 +149,23 @@ impl Elsewhere {
 
     /// The parameters a method of another source file of the run dereferences, when another file declares it.
     pub fn dereferences(&self, project: &JavaProject, call: &Call) -> Option<u64> {
-        self.ask(project, call, &self.dereferences, 0, |shared, call| (shared.summary(call), shared.settled.take()))
+        self.ask(project, call, &self.dereferences, 0, |shared, call| {
+            (shared.summary(call), shared.settled.take())
+        })
     }
 
     /// Whether a method of another source file of the run never returns null, when another file declares it.
     pub fn never_null(&self, project: &JavaProject, call: &Call) -> Option<bool> {
-        self.ask(project, call, &self.never_null, false, |shared, call| (shared.never_null(call), Vec::new()))
+        self.ask(project, call, &self.never_null, false, |shared, call| {
+            (shared.never_null(call), Vec::new())
+        })
+    }
+
+    /// Whether a method of another source file of the run always throws, when another file declares it. Its overrides
+    /// are left to the caller: which of them a call may run depends on the receiver, and the answer is kept per method.
+    pub fn halts(&self, project: &JavaProject, call: &Call) -> Option<bool> {
+        self.ask(project, call, &self.halts, false, |shared, call| {
+            (shared.context.named_halts(call), Vec::new())
+        })
     }
 }

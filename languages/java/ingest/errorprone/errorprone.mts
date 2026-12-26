@@ -10,7 +10,6 @@ import { listOf, numberOr, parseJson } from '../../../../shared/values/readers.m
 const CHECK = /^\[([\w.-]+)\]\s*/;
 const SUGGESTION = /^\s*Did you mean\b/;
 type IngestOptions = {
-  readonly tool?: string;
   readonly resolvePath?: (file: string) => string | undefined;
   readonly guava?: (filePath: string) => boolean;
 };
@@ -36,14 +35,13 @@ export function ingestErrorProne(
     throw new TypeError('Error Prone report must be a JSON array of diagnostics');
   }
   const diagnostics = listOf(parsedJson).map(diagnosticOf);
-  const tool = options.tool ?? 'errorprone';
   const resolvePath = options.resolvePath ?? ((file: string) => file);
   const counters = new Map<string, (identity: string) => string>();
   const findings = distinctDiagnostics(diagnostics, resolvePath, options.guava ?? (() => true)).map(
     ({ diagnostic, parsed, filePath }) => {
       const unique = counters.get(filePath) ?? createIdentityCounter();
       counters.set(filePath, unique);
-      return finding({ tool, filePath, parsed, diagnostic, unique });
+      return finding({ filePath, parsed, diagnostic, unique });
     },
   );
   return { findings };
@@ -72,13 +70,12 @@ function distinctDiagnostics(
 }
 
 type FindingInput = Distinct & {
-  readonly tool: string;
   readonly unique: (identity: string) => string;
 };
 
-function finding({ tool, filePath, parsed, diagnostic, unique }: FindingInput) {
+function finding({ filePath, parsed, diagnostic, unique }: FindingInput) {
   return {
-    tool,
+    tool: 'errorprone',
     rule: parsed.check,
     path: filePath,
     identity: unique(
@@ -96,7 +93,7 @@ function parseMessage(text: unknown, guava: boolean): Parsed | undefined {
     return undefined;
   }
   const lines = text.split(/\r?\n/);
-  const first = lines[0] ?? '';
+  const first = String(lines[0]);
   const match = CHECK.exec(first);
   const check = match?.[1];
   if (match === null || check === undefined) {

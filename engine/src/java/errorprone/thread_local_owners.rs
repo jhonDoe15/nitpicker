@@ -12,6 +12,7 @@
 //!   class literal of it in the file, that the file creates exactly once, in a static final field of the class
 //!   itself or of a private static class nested in it (the lazy holder).
 use super::Context;
+use crate::engine::nodes::sitter::below_root;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::{has_modifier, modifiers};
 use crate::java::thread_local_setters::arguments_of;
@@ -22,18 +23,32 @@ use tree_sitter::Node;
 /// The field this declarator declares is safe as an instance field.
 pub fn spared(context: &Context, declaration: Node, declarator: Node) -> bool {
     let Some(class) = owner(declaration) else { return false };
-    let Some(name) = context.resolver.scope.names.get(&class.id()) else { return false };
-    let Some(field) = declarator.child_by_field_name("name") else { return false };
-    let field = Field { class, name, text: context.text(field), declared: field.id() };
+    let Some(name) = context.resolver.scope.names.get(&class.id()) else {
+        return false;
+    };
+    let Some(field) = declarator.child_by_field_name("name") else {
+        return false;
+    };
+    let field = Field {
+        class,
+        name,
+        text: context.text(field),
+        declared: field.id(),
+    };
     let private = has_modifier(declaration, "private") && !annotated(declaration) && harmless_around(context, class);
-    single_instances(context, &field) || (private && plain_creation(context, declarator) && cleared_after_every_set(context, &field))
+    single_instances(context, &field)
+        || (private && plain_creation(context, declarator) && cleared_after_every_set(context, &field))
 }
 
 /// Annotations that generate no code: any other one (Lombok `@Getter` or `@Data`, for one) may hand the field out.
 const HARMLESS: [&str; 3] = ["SuppressWarnings", "Deprecated", "FunctionalInterface"];
 
 fn annotations(member: Node) -> Vec<Node> {
-    modifiers(member).map(named_children).unwrap_or_default().into_iter().filter(|part| part.kind().ends_with("annotation")).collect()
+    modifiers(member)
+        .map_or_default(named_children)
+        .into_iter()
+        .filter(|part| part.kind().ends_with("annotation"))
+        .collect()
 }
 
 fn annotated(member: Node) -> bool {
@@ -42,8 +57,16 @@ fn annotated(member: Node) -> bool {
 
 /// The class and every class around it carry only harmless annotations.
 fn harmless_around(context: &Context, class: Node) -> bool {
-    let simple = |annotation: Node| annotation.child_by_field_name("name").map(|name| context.text(name).rsplit('.').next().unwrap_or_default());
-    let harmless = |member: Node| annotations(member).into_iter().all(|annotation| simple(annotation).is_some_and(|name| HARMLESS.contains(&name)));
+    let simple = |annotation: Node| {
+        annotation
+            .child_by_field_name("name")
+            .map(|name| context.text(name).rsplit('.').next().unwrap_or_default())
+    };
+    let harmless = |member: Node| {
+        annotations(member)
+            .into_iter()
+            .all(|annotation| simple(annotation).is_some_and(|name| HARMLESS.contains(&name)))
+    };
     let mut current = Some(class);
     while let Some(at) = current {
         if at.kind().ends_with("_declaration") && !harmless(at) {
@@ -62,30 +85,40 @@ fn plain_creation(context: &Context, declarator: Node) -> bool {
 
 /// The declarator's value is `new K<>()` with no class body, for `K` exactly one of `kinds`.
 fn created_as(context: &Context, declarator: Node, kinds: &[&str]) -> bool {
-    let Some(value) = declarator.child_by_field_name("value").filter(|value| value.kind() == "object_creation_expression") else { return false };
+    let Some(value) = declarator
+        .child_by_field_name("value")
+        .filter(|value| value.kind() == "object_creation_expression")
+    else {
+        return false;
+    };
     let body = named_children(value).iter().any(|part| part.kind() == "class_body");
-    let created = value.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
+    let created = value
+        .child_by_field_name("type")
+        .and_then(|kind| context.resolver.type_node(kind));
     let exact = matches!(created, Some(Type::Class(name, _)) if kinds.contains(&name.as_str()));
     exact && !body
 }
 
 /// The declarator's value is a JDK `ThreadLocal` that is never null and whose `remove` and `set` do not throw.
 fn jdk_thread_local(context: &Context, declarator: Node) -> bool {
-    let initial = declarator.child_by_field_name("value").filter(|value| value.kind() == "method_invocation").is_some_and(|call| {
-        let named = call.child_by_field_name("name").is_some_and(|name| context.text(name) == "withInitial");
-        let on = call.child_by_field_name("object").and_then(|object| context.resolver.receiver(object));
-        named && matches!(on, Some(Receiver::Static(name)) if name == "java.lang.ThreadLocal")
-    });
-    initial || created_as(context, declarator, &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal"])
-}
-
-/// The class declared at the top of the file around a node: the code that can see a private field.
-fn top_level(node: Node) -> Node {
-    let mut top = node;
-    while let Some(above) = parent(top).filter(|above| above.kind() != "program") {
-        top = above;
-    }
-    top
+    let initial = declarator
+        .child_by_field_name("value")
+        .filter(|value| value.kind() == "method_invocation")
+        .is_some_and(|call| {
+            let named = call
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "withInitial");
+            let on = call
+                .child_by_field_name("object")
+                .and_then(|object| context.resolver.receiver(object));
+            named && matches!(on, Some(Receiver::Static(name)) if name == "java.lang.ThreadLocal")
+        });
+    initial
+        || created_as(
+            context,
+            declarator,
+            &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal"],
+        )
 }
 
 struct Field<'a, 't> {
@@ -121,25 +154,60 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     // A framework or generated code may create an annotated class, call an annotated private constructor, or copy
     // the object through an annotated field (Lombok `@With`).
     let index = context.resolver.index;
-    let copied = index.is_subtype(field.name, "java.io.Serializable") || index.is_subtype(field.name, "java.lang.Cloneable");
-    let body = class.child_by_field_name("body").map(named_children).unwrap_or_default();
-    let constructors: Vec<&Node> = body.iter().filter(|member| member.kind() == "constructor_declaration").collect();
-    let closed = constructors.iter().all(|constructor| has_modifier(**constructor, "private") && !annotated(**constructor));
-    let fields_annotated = body.iter().any(|member| member.kind() == "field_declaration" && annotated(*member));
+    let copied =
+        index.is_subtype(field.name, "java.io.Serializable") || index.is_subtype(field.name, "java.lang.Cloneable");
+    let body = class.child_by_field_name("body").map_or_default(named_children);
+    let constructors: Vec<&Node> = body
+        .iter()
+        .filter(|member| member.kind() == "constructor_declaration")
+        .collect();
+    let closed = constructors
+        .iter()
+        .all(|constructor| has_modifier(**constructor, "private") && !annotated(**constructor));
+    let fields_annotated = body
+        .iter()
+        .any(|member| member.kind() == "field_declaration" && annotated(*member));
     if annotated(class) || fields_annotated || copied || constructors.is_empty() || !closed {
         return false;
     }
-    let simple = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let is_class = |kind: Option<Node>| matches!(kind.and_then(|kind| context.resolver.type_node(kind)), Some(Type::Class(found, _)) if found == field.name);
+    let simple = class
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    let is_class = |kind: Option<Node>| {
+        matches!(
+            kind.and_then(|kind| context.resolver.type_node(kind)),
+            Some(Type::Class(found, _)) if found == field.name
+        )
+    };
     // Any spelling of the simple name counts against the class, so a name the resolver misses keeps the finding.
-    let may_be_class = |kind: Option<Node>| is_class(kind) || kind.is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(simple));
+    let may_be_class = |kind: Option<Node>| {
+        is_class(kind) || kind.is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(simple))
+    };
     let (mut held, mut elsewhere) = (0, 0);
     walk(context.file.tree.root_node(), |node| match node.kind() {
-        "object_creation_expression" if is_class(node.child_by_field_name("type")) && in_own_static_field(node, class) => held += 1,
+        "object_creation_expression"
+            if is_class(node.child_by_field_name("type")) && in_own_static_field(node, class) =>
+        {
+            held += 1;
+        }
         "object_creation_expression" if may_be_class(node.child_by_field_name("type")) => elsewhere += 1,
-        "method_reference" if node.child(node.child_count().saturating_sub(1)).is_some_and(|last| last.kind() == "new") && may_be_class(node.named_child(0)) => elsewhere += 1,
+        "method_reference"
+            if node
+                .child(node.child_count().saturating_sub(1))
+                .is_some_and(|last| last.kind() == "new")
+                && may_be_class(node.named_child(0)) =>
+        {
+            elsewhere += 1;
+        }
         "class_literal" if may_be_class(node.named_child(0)) => elsewhere += 1,
-        "class_declaration" if may_be_class(node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0))) => elsewhere += 1,
+        "class_declaration"
+            if may_be_class(
+                node.child_by_field_name("superclass")
+                    .and_then(|clause| clause.named_child(0)),
+            ) =>
+        {
+            elsewhere += 1;
+        }
         _ => {}
     });
     held == 1 && elsewhere == 0
@@ -153,8 +221,13 @@ fn in_own_static_field(node: Node, class: Node) -> bool {
             "field_declaration" => {
                 let holder = parent(above).and_then(parent);
                 let nested = |holder: Node| {
-                    let private_static = holder.kind() == "class_declaration" && has_modifier(holder, "private") && has_modifier(holder, "static");
-                    private_static && parent(holder).and_then(parent).is_some_and(|outer| outer.id() == class.id())
+                    let private_static = holder.kind() == "class_declaration"
+                        && has_modifier(holder, "private")
+                        && has_modifier(holder, "static");
+                    private_static
+                        && parent(holder)
+                            .and_then(parent)
+                            .is_some_and(|outer| outer.id() == class.id())
                 };
                 let own = holder.is_some_and(|holder| holder.id() == class.id() || nested(holder));
                 return own && has_modifier(above, "static") && has_modifier(above, "final");
@@ -170,10 +243,16 @@ fn in_own_static_field(node: Node, class: Node) -> bool {
 /// is no variable, `None` when the file does not say.
 fn refers(context: &Context, field: &Field, node: Node) -> Option<bool> {
     let up = parent(node)?;
-    let is = |part: &str| up.child_by_field_name(part).is_some_and(|found| found.id() == node.id());
+    let is = |part: &str| {
+        up.child_by_field_name(part)
+            .is_some_and(|found| found.id() == node.id())
+    };
     match node.kind() {
         "identifier" if context.text(node) == field.text => {
-            let named = matches!(up.kind(), "method_invocation" | "method_declaration" | "variable_declarator" | "formal_parameter") && is("name");
+            let named = matches!(
+                up.kind(),
+                "method_invocation" | "method_declaration" | "variable_declarator" | "formal_parameter"
+            ) && is("name");
             if node.id() == field.declared || named || (up.kind() == "field_access" && is("field")) {
                 return Some(false);
             }
@@ -182,8 +261,14 @@ fn refers(context: &Context, field: &Field, node: Node) -> Option<bool> {
                 Binding::Local(_) => Some(false),
             }
         }
-        "field_access" if node.child_by_field_name("field").is_some_and(|name| context.text(name) == field.text) => {
-            let this = node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+        "field_access"
+            if node
+                .child_by_field_name("field")
+                .is_some_and(|name| context.text(name) == field.text) =>
+        {
+            let this = node
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "this");
             let nearest = nearest_class(node).filter(|_| this)?;
             if nearest.id() == field.class.id() {
                 return Some(true);
@@ -199,12 +284,17 @@ fn refers(context: &Context, field: &Field, node: Node) -> Option<bool> {
 
 /// `call` is `field.remove()` or `field.set(null)`.
 fn clears(context: &Context, field: &Field, call: Node) -> bool {
-    clear_shape(context, call) && call.child_by_field_name("object").is_some_and(|object| refers(context, field, object) == Some(true))
+    clear_shape(context, call)
+        && call
+            .child_by_field_name("object")
+            .is_some_and(|object| refers(context, field, object) == Some(true))
 }
 
 /// `call` is `remove()` or `set(null)`.
 fn clear_shape(context: &Context, call: Node) -> bool {
-    let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let name = call
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
     match (name, arguments_of(call).as_slice()) {
         ("remove", []) => true,
         ("set", [value]) => value.kind() == "null_literal",
@@ -214,31 +304,55 @@ fn clear_shape(context: &Context, call: Node) -> bool {
 
 /// `call` clears another final field of the class that holds a JDK `ThreadLocal`, so it cannot throw.
 fn clears_sibling(context: &Context, field: &Field, call: Node) -> bool {
-    let Some(object) = call.child_by_field_name("object").filter(|_| clear_shape(context, call)) else { return false };
+    let Some(object) = call
+        .child_by_field_name("object")
+        .filter(|_| clear_shape(context, call))
+    else {
+        return false;
+    };
     let name = match object.kind() {
         "identifier" => Some(object),
         "field_access" => object.child_by_field_name("field"),
         _ => None,
     };
-    let Some(text) = name.map(|name| context.text(name)) else { return false };
-    let members = field.class.child_by_field_name("body").map(named_children).unwrap_or_default();
-    let finals = members.into_iter().filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "final"));
-    finals.flat_map(named_children).filter(|part| part.kind() == "variable_declarator").any(|declarator| {
-        let Some(declared) = declarator.child_by_field_name("name").filter(|declared| context.text(*declared) == text) else { return false };
-        let sibling = Field { class: field.class, name: field.name, text, declared: declared.id() };
-        jdk_thread_local(context, declarator) && refers(context, &sibling, object) == Some(true)
-    })
+    let Some(text) = name.map(|name| context.text(name)) else {
+        return false;
+    };
+    let members = field.class.child_by_field_name("body").map_or_default(named_children);
+    let finals = members
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "final"));
+    finals
+        .flat_map(named_children)
+        .filter(|part| part.kind() == "variable_declarator")
+        .any(|declarator| {
+            let Some(declared) = declarator
+                .child_by_field_name("name")
+                .filter(|declared| context.text(*declared) == text)
+            else {
+                return false;
+            };
+            let sibling = Field {
+                class: field.class,
+                name: field.name,
+                text,
+                declared: declared.id(),
+            };
+            jdk_thread_local(context, declarator) && refers(context, &sibling, object) == Some(true)
+        })
 }
 
 /// The `finally` block clears the field in one of its own statements, preceded only by comments and clears that
 /// cannot throw: any other statement may throw, exit or branch around the clear.
 fn finally_clears(context: &Context, field: &Field, finally: Node) -> bool {
     let block = named_children(finally).into_iter().find(|part| part.kind() == "block");
-    for statement in block.map(named_children).unwrap_or_default() {
+    for statement in block.map_or_default(named_children) {
         if statement.kind().ends_with("comment") {
             continue;
         }
-        let call = statement.named_child(0).filter(|call| statement.kind() == "expression_statement" && call.kind() == "method_invocation");
+        let call = statement
+            .named_child(0)
+            .filter(|call| statement.kind() == "expression_statement" && call.kind() == "method_invocation");
         match call {
             Some(call) if clears(context, field, call) => return true,
             Some(call) if clears_sibling(context, field, call) => {}
@@ -254,9 +368,17 @@ fn paired(context: &Context, field: &Field, set: Node) -> bool {
     let mut current = parent(set);
     while let Some(above) = current {
         match above.kind() {
-            "lambda_expression" | "class_body" | "enum_body" | "method_declaration" | "constructor_declaration" => return false,
-            "try_statement" | "try_with_resources_statement" if above.child_by_field_name("body").is_some_and(|body| body.id() == inner.id()) => {
-                let finally = named_children(above).into_iter().find(|part| part.kind() == "finally_clause");
+            "lambda_expression" | "class_body" | "enum_body" | "method_declaration" | "constructor_declaration" => {
+                return false;
+            }
+            "try_statement" | "try_with_resources_statement"
+                if above
+                    .child_by_field_name("body")
+                    .is_some_and(|body| body.id() == inner.id()) =>
+            {
+                let finally = named_children(above)
+                    .into_iter()
+                    .find(|part| part.kind() == "finally_clause");
                 if finally.is_some_and(|finally| finally_clears(context, field, finally)) {
                     return true;
                 }
@@ -271,7 +393,7 @@ fn paired(context: &Context, field: &Field, set: Node) -> bool {
 
 fn cleared_after_every_set(context: &Context, field: &Field) -> bool {
     let (mut sets, mut safe) = (0, true);
-    walk(top_level(field.class), |node| {
+    walk(below_root(field.class, "program"), |node| {
         if !safe || !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }
@@ -279,8 +401,15 @@ fn cleared_after_every_set(context: &Context, field: &Field) -> bool {
             Some(false) => {}
             None => safe = false,
             Some(true) => {
-                let call = parent(node).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == node.id()));
-                let name = call.and_then(|call| call.child_by_field_name("name")).map(|name| context.text(name)).unwrap_or_default();
+                let call = parent(node).filter(|up| {
+                    up.kind() == "method_invocation"
+                        && up
+                            .child_by_field_name("object")
+                            .is_some_and(|object| object.id() == node.id())
+                });
+                let name = call
+                    .and_then(|call| call.child_by_field_name("name"))
+                    .map_or_default(|name| context.text(name));
                 match (name, call) {
                     ("get", _) => {}
                     (_, Some(call)) if clears(context, field, call) => {}

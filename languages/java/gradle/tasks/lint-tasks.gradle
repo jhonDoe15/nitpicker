@@ -1,6 +1,7 @@
 def pinned = project.ext.nitpickerPinned
 def reportDir = project.ext.nitpickerReportDir
 def toolCommand = project.ext.nitpickerToolCommand
+def writeRules = project.ext.nitpickerWriteRules
 def rulesDir = new File(buildscript.sourceFile.parentFile, '../rules')
 def javaHome = new File(System.getProperty('java.home'))
 
@@ -19,6 +20,7 @@ tasks.register('nitpickerForbiddenApis') { task ->
     inputs.files({ analyzedClassDirs() }, sourceSets.main.compileClasspath, new File(rulesDir, 'forbidden-apis.txt'))
         .withPropertyName('classes')
     inputs.files(project.ext.nitpickerToolCommandInputs).withPropertyName('toolCommands')
+    inputs.property('engine', providers.environmentVariable('NITPICKER_ENGINE').orElse(''))
     outputs.file(report).withPropertyName('report')
     onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
     doLast {
@@ -28,17 +30,26 @@ tasks.register('nitpickerForbiddenApis') { task ->
         def reportFile = report.get().asFile
         def commandDirectory = temporaryDir
         def toolHost = gradle.ext.nitpickerToolHost
+        def projectJavaHome = gradle.ext.nitpickerProjectJavaHome.call(project)
         def job = [
-            java     : project.extensions.getByType(JavaToolchainService)
-                .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
-                .executablePath.asFile.absolutePath,
+            java     : new File(projectJavaHome, 'bin/java').absolutePath,
             classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,
             mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
             cwd      : projectDir.absolutePath,
         ]
-        // The command line is built and forbiddenapis runs on a Gradle worker, so the project's other tool
-        // tasks run meanwhile.
+        def enginePlan = new File(commandDirectory, 'forbidden-apis-engine-plan.json')
+        enginePlan.text = groovy.json.JsonOutput.toJson([
+            report          : reportFile.absolutePath,
+            classDirectories: classDirs*.absolutePath,
+            libraries       : libraries*.absolutePath,
+            signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
+            javaHome        : projectJavaHome.absolutePath,
+        ])
         toolHost.inWorker(task) { ExecOperations exec ->
+            writeRules('forbidden-apis-engine', enginePlan)
+            if (reportFile.exists()) {
+                return
+            }
             def command = toolCommand('forbiddenapis', [
                 classDirectories: classDirs*.absolutePath,
                 libraries       : libraries*.absolutePath,
@@ -70,14 +81,14 @@ tasks.register('nitpickerLint') {
     dependsOn { project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } }
     onlyIf {
         def sets = [sourceSets.main] + project.ext.nitpickerTestSourceSets()
-        sets.any { !it.allJava.matching { include '**/*.java' }.isEmpty() } ||
+        sets.any { !project.ext.nitpickerOutsideBuild(it.allJava).matching { include '**/*.java' }.isEmpty() } ||
             sourceSets.main.output.classesDirs.files.any {
                 it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
             }
     }
     doLast { task ->
         def compile = tasks.named('compileJava').get()
-        def testSets = project.ext.nitpickerTestSourceSets().findAll { !it.allJava.files.isEmpty() }
+        def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
         def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
         def testClassDirs = testSets.collectMany { it.output.classesDirs.files }
         def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
@@ -90,7 +101,7 @@ tasks.register('nitpickerLint') {
                 root            : analysisRoot.absolutePath,
                 basedir         : projectDir.absolutePath,
                 reportRoot      : analysisRoot.absolutePath,
-                sources         : pathsOf(sourceSets.main.allJava.files),
+                sources         : pathsOf(project.ext.nitpickerOutsideBuild(sourceSets.main.allJava).files),
                 generatedSources: generated == null ? [] : [generated.absolutePath],
                 classDirectory  : compile.destinationDirectory.get().asFile.absolutePath,
                 classpath       : pathsOf(compile.classpath.files),
@@ -99,9 +110,10 @@ tasks.register('nitpickerLint') {
                 compiler        : compilerOf(compile),
                 workDirectory   : new File(lintDirectory, 'work').absolutePath,
                 cacheDirectory  : lintDirectory.absolutePath,
+                capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
             ] + (testCompiles.isEmpty() ? [:] : [
                 test            : [
-                    sources         : pathsOf(testSets.collectMany { it.allJava.files }.unique()),
+                    sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
                     generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
                         .findAll { it != null }),
                     classDirectory  : testCompiles[0].destinationDirectory.get().asFile.absolutePath,
@@ -109,6 +121,10 @@ tasks.register('nitpickerLint') {
                         .findAll { !testClassDirs.contains(it) }),
                     processorPath   : pathsOf(testCompiles.collectMany { it.options.annotationProcessorPath?.files ?: [] }.unique()),
                     compiler        : compilerOf(testCompiles[0]),
+                    capture         : [
+                        stamp: gradle.ext.nitpickerBuildStamp,
+                        logs : testCompiles.collect { project.ext.nitpickerLintCapture(it.name) },
+                    ],
                 ],
             ]),
         ])

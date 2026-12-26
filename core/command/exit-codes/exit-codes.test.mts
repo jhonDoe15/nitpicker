@@ -12,7 +12,7 @@ import {
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { crashingAnalyzer, fakeAnalyzer, useCliFixtures } from '../test-support/cli-harness.mts';
-import { linkSentence } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { FixtureRepository } from '../test-support/fixture-types.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 
@@ -24,7 +24,7 @@ describe('nitpicker CLI', () => {
     ['comparison', (repository: FixtureRepository) => ['--base', repository.baseRef]],
     ['--all', () => ['--all']],
   ] as const)('exit code in %s mode', (mode, modeArguments) => {
-    const run = ({
+    const run = async ({
       withFinding,
       withToolError,
     }: {
@@ -46,7 +46,7 @@ describe('nitpicker CLI', () => {
       }
       const output = captureOutput();
       const analyzers = [fakeAnalyzer(), ...(withToolError ? [crashingAnalyzer()] : [])];
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: [...modeArguments(repository), '--output', makeOutputRoot()],
         environment: {},
         currentProjectRoot: repository.root,
@@ -64,8 +64,8 @@ describe('nitpicker CLI', () => {
             '',
             'Quality snapshot summary',
             '✖ 1 enforceable finding',
-            '  fake-quality-analyzer/fixture-rule: Fixture finding',
-            '    src/main/new.ts:1:4',
+            '  src/main/new.ts',
+            '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
             '✖ 1 tool error',
             `  crashing-analyzer (head): ${CRASH}`,
             'By analyzer:',
@@ -78,14 +78,14 @@ describe('nitpicker CLI', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 ✖ 2 tool errors (1 distinct)
   crashing-analyzer (base and head): ${CRASH}
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
-    it('exits 1 for findings plus a tool error and still lists the error', () => {
-      const { exitCode, output } = run({ withFinding: true, withToolError: true });
+    it('exits 1 for findings plus a tool error and still lists the error', async () => {
+      const { exitCode, output } = await run({ withFinding: true, withToolError: true });
       expect(exitCode).toBe(1);
       expect(mode === '--all' ? maskedDiagnostics(output.stdoutText) : output.stdoutText).toEqual(
         expectedModeOutput,
@@ -95,8 +95,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       ['exits 2 for a tool error without findings', false, true, 2],
       ['exits 1 for findings without a tool error', true, false, 1],
       ['exits 0 when clean', false, false, 0],
-    ] as const)('%s', (_name, withFinding, withToolError, expected) => {
-      expect(run({ withFinding, withToolError }).exitCode).toBe(expected);
+    ] as const)('%s', async (_name, withFinding, withToolError, expected) => {
+      expect((await run({ withFinding, withToolError })).exitCode).toBe(expected);
     });
   });
 });

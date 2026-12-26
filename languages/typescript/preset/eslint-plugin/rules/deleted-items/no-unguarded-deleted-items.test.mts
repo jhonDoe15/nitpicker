@@ -1,5 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unguarded-deleted-items.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const TYPES = [
   'export interface Item { id: string; isDeleted: boolean; label: string; groupId: string | null }',
@@ -43,7 +43,7 @@ function body(code: string) {
   return typed(`${HEADER}${code}`);
 }
 
-tester.run('no-unguarded-deleted-items', rule, {
+tester.run('no-unguarded-deleted-items', {
   valid: [
     body('export const ids = items.filter((item) => !item.isDeleted).map((item) => item.id);'),
     body('export const ids = getNonDeletedItems(items).map((item) => item.id);'),
@@ -68,6 +68,10 @@ tester.run('no-unguarded-deleted-items', rule, {
     body(
       'export function show() { for (const item of items) { if (!isLive(item)) continue; console.log(item.id); } }',
     ),
+    body(
+      'export function show() { for (const { id, ...rest } of items) { if (!isLive(rest)) continue; console.log(id); } }',
+    ),
+    body('export const some = items.map(({ id, ...rest }) => (isLive(rest) ? id : ""));'),
     body('export function mark() { for (const item of items) { item.isDeleted = true; } }'),
     body('export const ids = stats.map((stat) => stat.id);'),
     body(
@@ -137,7 +141,7 @@ const { tester: lowTester, typed: lowTyped } = typedIoProject('deleted-items-low
   'unguarded.ts': ["import { items } from './store';", ...BELOW].join('\n'),
 });
 
-lowTester.run('no-unguarded-deleted-items below the threshold', rule, {
+lowTester.run('no-unguarded-deleted-items below the threshold', {
   valid: [
     lowTyped("import { items } from './store';\nexport const ids = items.map((item) => item.id);"),
   ],
@@ -159,7 +163,7 @@ const { tester: readonlyTester, typed: readonlyTyped } = typedIoProject(
   { 'guarded.ts': ["import { elements } from './store';", ...READONLY_GUARDED].join('\n') },
 );
 
-readonlyTester.run('no-unguarded-deleted-items on a flag declared in Readonly<{...}>', rule, {
+readonlyTester.run('no-unguarded-deleted-items on a flag declared in Readonly<{...}>', {
   valid: [
     readonlyTyped(
       "import { elements } from './store';\nexport const ids = elements.filter((e) => !e.isDeleted).map((e) => e.id);",
@@ -215,7 +219,7 @@ const { tester: includingTester, typed: includingTyped } = typedIoProject(
 );
 const INCLUDING_HEADER = "import { Item, items, trash } from './store';\n";
 
-includingTester.run('no-unguarded-deleted-items leaves including-deleted collections out', rule, {
+includingTester.run('no-unguarded-deleted-items leaves including-deleted collections out', {
   valid: [
     includingTyped(
       `${INCLUDING_HEADER}export function ids(elementsIncludingDeleted: Item[]) { for (const item of elementsIncludingDeleted) { console.log(item.id); } }`,
@@ -247,4 +251,9 @@ includingTester.run('no-unguarded-deleted-items leaves including-deleted collect
       errors: [{ messageId: 'unguarded' }],
     },
   ],
+});
+
+typescriptRuleTester().run('no-unguarded-deleted-items without types', {
+  valid: [{ code: 'export const live = items.filter((item) => item.isDeleted === false);' }],
+  invalid: [],
 });

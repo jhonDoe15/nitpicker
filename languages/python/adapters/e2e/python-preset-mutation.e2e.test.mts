@@ -85,8 +85,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
     });
   });
   afterAll(removeRepositories);
-  it('fails new surviving and uncovered mutants but not the legacy survivors of the base', () => {
-    const result = gate(project, 'survivors');
+  it('fails new surviving and uncovered mutants but not the legacy survivors of the base', async () => {
+    const result = await gate(project, 'survivors');
 
     expect(result.exitCode, result.text).toBe(1);
     const mutants = result
@@ -118,10 +118,11 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
       symbol: 'discount',
       anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
       location: { line: 2 },
+      enclosingFunction: { name: 'discount', startLine: 1, endLine: 2 },
     });
   });
-  it('keeps mutating the files a do_not_mutate of the project config would skip, and reports them as ignored', () => {
-    const result = gate(project, 'shrunk');
+  it('keeps mutating the files a do_not_mutate of the project config would skip, and reports them as ignored', async () => {
+    const result = await gate(project, 'shrunk');
     const findings = mutantFindings(result);
     const mutated = findings.filter(({ rule }) => rule !== 'mutant-ignored');
     const ignored = findings.filter(({ rule }) => rule === 'mutant-ignored');
@@ -132,16 +133,16 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
     );
     expect(new Set(ignored.map(({ path: file }) => file))).toEqual(new Set(PRODUCTION_FILES));
   });
-  it('still reports the do_not_mutate of the project config as ignored code once a person accepts listing the project', () => {
-    const result = gate(project, 'shrunk-listed', { environment: IN_CI });
+  it('still reports the do_not_mutate of the project config as ignored code once a person accepts listing the project', async () => {
+    const result = await gate(project, 'shrunk-listed', { environment: IN_CI });
     const findings = mutantFindings(result);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(new Set(findings.map(({ rule }) => rule))).toEqual(new Set(['mutant-ignored']));
     expect(new Set(findings.map(({ path: file }) => file))).toEqual(new Set(PRODUCTION_FILES));
   });
-  it('takes the other keys of the project config once a person accepts listing the project', () => {
-    const result = gate(project, 'listed-key', { environment: IN_CI });
+  it('takes the other keys of the project config once a person accepts listing the project', async () => {
+    const result = await gate(project, 'listed-key', { environment: IN_CI });
     const findings = mutantFindings(result);
 
     expect(result.exitCode, result.text).toBe(1);
@@ -152,8 +153,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
       new Set(['src/demo/pricing.py']),
     );
   });
-  it('passes new code whose mutants are all killed', () => {
-    const result = gate(project, 'killed');
+  it('passes new code whose mutants are all killed', async () => {
+    const result = await gate(project, 'killed');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(
@@ -162,13 +163,13 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
         .filter(({ tool, rule }) => tool === 'mutmut' && rule !== 'mutation-summary'),
     ).toEqual([]);
   });
-  it('makes no mutant of the assert_never that closes an exhaustive match', () => {
-    const result = gate(project, 'exhaustive');
+  it('makes no mutant of the assert_never that closes an exhaustive match', async () => {
+    const result = await gate(project, 'exhaustive');
 
     expect(mutantFindings(result), result.text).toEqual([]);
   });
-  it('keeps the mutants of a line that only starts with assert_never', () => {
-    const result = gate(project, 'inline-never');
+  it('keeps the mutants of a line that only starts with assert_never', async () => {
+    const result = await gate(project, 'inline-never');
 
     expect(
       mutantFindings(result).some(
@@ -178,8 +179,8 @@ describe.skipIf(!pythonE2eEnabled)('Python preset mutation gates end to end', ()
       result.text,
     ).toBe(true);
   });
-  it('reuses the base mutants for a source-only change and still fails a new survivor', () => {
-    const result = gate(project, 'weaker-source');
+  it('reuses the base mutants for a source-only change and still fails a new survivor', async () => {
+    const result = await gate(project, 'weaker-source');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(
@@ -217,14 +218,14 @@ describe.skipIf(!pythonE2eEnabled)(
         'calc/helper.py': 'def f(x):\n    return x + 3 if x >= 2 else x + 1\n',
       });
     });
-    it('runs mutmut despite xdist in the addopts and never mutates the excluded file', () => {
-      const result = gate(callers, 'unrelated');
+    it('runs mutmut despite xdist in the addopts and never mutates the excluded file', async () => {
+      const result = await gate(callers, 'unrelated');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('summary.json').overallStatus).toBe('completed');
     });
-    it('does not reuse the results of an unchanged caller whose callee changed', () => {
-      const result = gate(callers, 'callee');
+    it('does not reuse the results of an unchanged caller whose callee changed', async () => {
+      const result = await gate(callers, 'callee');
 
       expect(result.exitCode, result.text).toBe(1);
       const survivors = result

@@ -4,25 +4,18 @@ import { describe, expect, it } from 'vitest';
 import { projectStyle as conventionStyle } from '../../../../core/conventions/test-support/project-style.mts';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
 import {
-  eslintConfigFiles as untypedEslintConfigFiles,
-  eslintProjectFacts as untypedEslintProjectFacts,
-  loadTypeScriptApi as untypedLoadTypeScriptApi,
+  eslintConfigFiles,
+  eslintProjectFacts,
+  loadTypeScriptApi,
   readEslintConfigFile,
 } from './project-config.mts';
 import { contextOf } from './config-paths.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-import { loadAllLanguages } from '../../../../core/languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../../../core/languages/language-table.mts';
 
 await loadAllLanguages();
 
 type Files = Record<string, string>;
-
-const loadTypeScriptApi: (file: string) => unknown = untypedLoadTypeScriptApi;
-const eslintConfigFiles: (projectRoot: string) => string[] = untypedEslintConfigFiles;
-const eslintProjectFacts: (projectRoot: string) => {
-  projectConfigFile?: string;
-  projectConfigDigest?: string;
-} = untypedEslintProjectFacts;
 
 const { projectWith: project } = useTemporaryProjects('nitpicker-eslint-config-', {
   resolveSymlinks: true,
@@ -189,7 +182,7 @@ describe('the ESLint config walk edge cases', () => {
 });
 
 describe('the head policy for the ESLint project config', () => {
-  it.each(['typescript', 'javascript'])(
+  it.each([DEFAULT_PRESET, 'javascript'])(
     'records the %s project config only when the precedence lists the project',
     (preset) => {
       const root = project(FILES);
@@ -231,12 +224,12 @@ describe('the notice for an ESLint config nitpicker ignores', () => {
     files: Files = FILES,
   ) => conventionStyle(preset, { config, projectRoot: project(files) }).summary?.({});
 
-  it.each([undefined, 'typescript', 'javascript'])('is printed with the %s preset', (preset) => {
+  it.each([undefined, DEFAULT_PRESET, 'javascript'])('is printed with the %s preset', (preset) => {
     expect(summary(preset, preset === undefined ? {} : { preset })).toEqual([NOTICE]);
   });
 
   it('keeps the other ESLint settings in the snippet it suggests', () => {
-    expect(summary('typescript', { tools: { eslint: { engine: 'eslint' } } })).toEqual([
+    expect(summary(DEFAULT_PRESET, { tools: { eslint: { engine: 'eslint' } } })).toEqual([
       'Ignoring eslint.config.mjs; opt in with "tools": { "eslint": { "engine": "eslint", "precedence": ["project", "nitpicker"] } }',
     ]);
   });
@@ -244,8 +237,8 @@ describe('the notice for an ESLint config nitpicker ignores', () => {
   it('is not printed once the project opts in, or without a config', () => {
     const optedIn = { tools: { eslint: { precedence: ['nitpicker', 'project'] } } };
 
-    expect(summary('typescript', optedIn)).toEqual([]);
-    expect(summary('typescript', {}, {})).toEqual([]);
+    expect(summary(DEFAULT_PRESET, optedIn)).toEqual([]);
+    expect(summary(DEFAULT_PRESET, {}, {})).toEqual([]);
     expect(summary('python', {})).not.toContain(NOTICE);
   });
 });

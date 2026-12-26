@@ -3,7 +3,7 @@ use super::{Assertions, Context, Made, Parser};
 use crate::typescript::rules::regexp::analysis::chars::{CharSet, element};
 use crate::typescript::rules::regexp::ast::{Id, Kind, Look};
 use crate::typescript::rules::regexp::automata::Fail;
-use crate::typescript::rules::regexp::automata::tree::{Boundary, Concat, Element, Span, boundary, is_potentially_empty};
+use crate::typescript::rules::regexp::automata::tree::{Boundary, Concat, Element, boundary, is_potentially_empty};
 
 impl Parser<'_> {
     pub(super) fn element(&mut self, id: Id, context: &Context) -> Result<Made, Fail> {
@@ -20,18 +20,8 @@ impl Parser<'_> {
     }
 
     fn assertion(&mut self, id: Id, look: Look, context: &Context) -> Result<Made, Fail> {
-        let source = self.span(id);
         match context.assertions {
             Assertions::Throw => Err(Fail::Thrown),
-            Assertions::Disable => disabled(context, source),
-            Assertions::Ignore if context.simplify => Ok(Made::EmptyConcat),
-            Assertions::Ignore => {
-                context.node()?;
-                context.node()?;
-                let alternatives = vec![Concat { elements: Vec::new(), source }];
-                Ok(Made::Node(Element::Alternation { alternatives, source }))
-            }
-            Assertions::Unknown => self.unknown(id, context),
             Assertions::Parse => self.parse_assertion(id, look, context),
         }
     }
@@ -47,7 +37,10 @@ impl Parser<'_> {
             Look::Lookahead | Look::Lookbehind => {
                 context.node()?;
                 let behind = look == Look::Lookbehind;
-                let inner = Context { backward: behind, ..context.clone() };
+                let inner = Context {
+                    backward: behind,
+                    ..context.clone()
+                };
                 let alternatives = self.alternatives(&node.children.clone(), &inner)?;
                 if context.simplify {
                     if alternatives.is_empty() {
@@ -57,7 +50,12 @@ impl Parser<'_> {
                         return Ok(if negate { Made::EmptySet } else { Made::EmptyConcat });
                     }
                 }
-                return Ok(Made::Node(Element::Assertion { alternatives, behind, negate, source }));
+                return Ok(Made::Node(Element::Assertion {
+                    alternatives,
+                    behind,
+                    negate,
+                    source,
+                }));
             }
         };
         Ok(Made::Node(boundary(kind, self.flags.multiline, self.env, source)))
@@ -71,7 +69,10 @@ impl Parser<'_> {
                 return Ok(Made::EmptySet);
             }
             context.node()?;
-            return Ok(Made::Node(Element::Class { chars: set.chars, source }));
+            return Ok(Made::Node(Element::Class {
+                chars: set.chars,
+                source,
+            }));
         }
         context.node()?;
         let mut word_sets = set.word_sets();
@@ -103,7 +104,10 @@ impl Parser<'_> {
                 return Ok(Made::EmptyConcat);
             }
         }
-        Ok(Made::Node(Element::Alternation { alternatives, source: self.span(id) }))
+        Ok(Made::Node(Element::Alternation {
+            alternatives,
+            source: self.span(id),
+        }))
     }
 
     fn quantifier(&mut self, id: Id, context: &Context) -> Result<Made, Fail> {
@@ -130,7 +134,10 @@ impl Parser<'_> {
                         Made::Node(element) => vec![element],
                         _ => Vec::new(),
                     };
-                    vec![Concat { elements, source: self.span(inner) }]
+                    vec![Concat {
+                        elements,
+                        source: self.span(inner),
+                    }]
                 }
             },
         };
@@ -142,25 +149,24 @@ impl Parser<'_> {
                 return Ok(Made::EmptyConcat);
             }
         }
-        Ok(Made::Node(Element::Quantifier { alternatives, min, max, lazy, source: self.span(id) }))
+        Ok(Made::Node(Element::Quantifier {
+            alternatives,
+            min,
+            max,
+            lazy,
+            source: self.span(id),
+        }))
     }
 
     pub(super) fn unknown(&mut self, id: Id, context: &Context) -> Result<Made, Fail> {
         context.node()?;
         let raw = self.pattern.raw(id).ok_or(Fail::Refused)?;
-        Ok(Made::Node(Element::Unknown { id: raw, source: self.span(id) }))
+        Ok(Made::Node(Element::Unknown {
+            id: raw,
+            source: self.span(id),
+        }))
     }
 }
-
-/// `_createDisabledElement`.
-pub(super) fn disabled(context: &Context, source: Span) -> Result<Made, Fail> {
-    if context.simplify {
-        return Ok(Made::EmptySet);
-    }
-    context.node()?;
-    Ok(Made::Node(Element::Alternation { alternatives: Vec::new(), source }))
-}
-
 
 /// `CharSet#compare`.
 pub fn compare_sets(one: &CharSet, other: &CharSet) -> std::cmp::Ordering {

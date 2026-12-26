@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { HYGIENE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
 import { exceptionHint } from '../rules.mts';
 import { compareVersions, migrationSets } from './migration-files.mts';
@@ -88,7 +89,7 @@ function childrenByParent(nodes: ReadonlyMap<string, RevisionNode>): Map<string,
   const children = new Map<string, RevisionNode[]>();
   for (const node of nodes.values()) {
     for (const parent of node.parents.length === 0 ? [ROOT] : node.parents) {
-      children.set(parent, [...(children.get(parent) ?? []), node]);
+      addToGroup(children, parent, node);
     }
   }
   return children;
@@ -102,11 +103,12 @@ function leaves(nodes: ReadonlyMap<string, RevisionNode>): RevisionNode[] {
 function forkText(
   node: RevisionNode,
   sibling: RevisionNode,
-  baseNodes: ReadonlyMap<string, RevisionNode>,
+  tips: readonly RevisionNode[],
 ): string {
   const after =
-    node.parents.length === 0 ? 'starts a new history' : `follows ${node.parents[0] ?? ''}`;
-  const tips = leaves(baseNodes);
+    node.parents.length === 0
+      ? 'starts a new history'
+      : `follows ${node.parents.slice(0, 1).join('')}`;
   const [tip] = tips;
   const target =
     tips.length === 1 && tip !== undefined
@@ -131,7 +133,8 @@ function forkFindings(
     readonly baseNodes: ReadonlyMap<string, RevisionNode>;
   },
 ): Finding[] {
-  if (leaves(headNodes).length <= Math.max(1, leaves(baseNodes).length)) {
+  const tips = leaves(baseNodes);
+  if (leaves(headNodes).length <= Math.max(1, tips.length)) {
     return [];
   }
   const baseChildren = childrenByParent(baseNodes);
@@ -147,7 +150,7 @@ function forkFindings(
             orderFinding(tool, {
               file: node.path,
               key: `${set}|${node.id}`,
-              text: forkText(node, sibling, baseNodes),
+              text: forkText(node, sibling, tips),
             }),
           ];
     });

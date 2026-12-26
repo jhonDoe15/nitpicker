@@ -1,12 +1,13 @@
 import { Linter, type ESLint } from 'eslint';
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import type { TSESLint } from '@typescript-eslint/utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ruleModule } from '../../test-support/rule-tester.mts';
 import { inReactTestFilesOnly } from './react-test-files.mts';
+import { ruleNamed } from '../../../eslint-config/typed/rule-views.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -69,7 +70,7 @@ function runsIn(root: string, code: string) {
   const messages = lintIn(
     root,
     code,
-    { rules: { probe: ruleModule(probe) } },
+    { rules: { probe: ruleNamed({ probe }, 'probe') } },
     { 'demo/probe': 'error' },
   );
   return messages.some(({ ruleId }) => ruleId === 'demo/probe');
@@ -81,6 +82,7 @@ const renderHelper =
 
 describe('the React test file detection', () => {
   it.each([
+    ['an awaited mock of react', "let page;\nawait jest.unstable_mockModule('react', make);"],
     ['a Testing Library import', "import { render } from '@testing-library/react';"],
     ['a relative test-utils import', "import { render } from '../../src/test-utils';"],
     ['a tsconfig path alias to test-utils', "import { render } from '@/test-utils';"],
@@ -102,6 +104,30 @@ describe('the React test file detection', () => {
     });
 
     expect(runsIn(root, code)).toBe(true);
+  });
+
+  it('skips the rule when the helper chain is too long to follow', () => {
+    const chain = [1, 2, 3, 4, 5].map((step): [string, string] => [
+      `src/steps/step-${String(step)}.ts`,
+      `export * from './step-${String(step + 1)}';\n`,
+    ]);
+    const root = projectWith({
+      ...Object.fromEntries(chain),
+      'src/steps/step-6.ts': "import '@testing-library/react';\n",
+    });
+
+    expect(runsIn(root, "import { step } from '@/steps/step-1';")).toBe(false);
+  });
+
+  it('does not follow helper imports for code that has no file path', () => {
+    const linter = new Linter();
+    const config: Linter.Config = {
+      languageOptions: { parser: tseslint.parser },
+      plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
+      rules: { 'demo/probe': 'error' },
+    };
+
+    expect(linter.verify("import { render } from './render';", config)).toEqual([]);
   });
 
   it.each([
@@ -137,7 +163,7 @@ describe('the React test file detection', () => {
       {
         files: ['**/*.{ts,tsx}'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+        plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
         rules: { 'demo/probe': 'error' },
       },
     ];
@@ -152,7 +178,7 @@ describe('the React test file detection', () => {
       {
         files: ['**/*.{ts,tsx}'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+        plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
         rules: { 'demo/probe': 'error' },
       },
     ];
@@ -172,7 +198,7 @@ describe('the React test file detection', () => {
       lintIn(
         root,
         text,
-        { rules: { probe: ruleModule(settingsProbe) } },
+        { rules: { probe: ruleNamed({ settingsProbe }, 'settingsProbe') } },
         { 'demo/probe': 'error' },
       )[0]?.message;
     const queries = lintIn(root, code, testingLibraryPlugin, {

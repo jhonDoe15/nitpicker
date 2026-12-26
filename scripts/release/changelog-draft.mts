@@ -1,3 +1,5 @@
+import { appendAll } from '../../shared/lists/lists.mts';
+
 const RECORD = '\u001E';
 const FIELD = '\u001F';
 export const LOG_FORMAT = '%x1E%H%x1F%s%x1F%b%x1F';
@@ -12,7 +14,8 @@ const SUBSECTION = /^### (.+)$/u;
 const REFERENCE = /#(\d+)/gu;
 const ADDED = /^(?:add|adds|added|support|introduce|new)\b/iu;
 const FIXED = /^(?:fix|fixes|fixed)\b/iu;
-const SECTION_ORDER = ['Added', 'Changed', 'Fixed', 'Upgrade notes'];
+const CHANGED = 'Changed';
+const SECTION_ORDER = ['Added', CHANGED, 'Fixed', 'Upgrade notes'];
 
 const SHIPPED = [
   /^(?:core|shared|languages|skills)\//u,
@@ -51,10 +54,10 @@ function pullRequestOf(
       .split('\n')
       .map((line) => line.trim())
       .find((line) => line !== '');
-    return { number: Number(merge[1]), title: title ?? merge[2] ?? '' };
+    return { number: Number(merge[1]), title: title ?? String(merge[2]) };
   }
   const squash = SQUASH_SUBJECT.exec(subject);
-  return squash ? { number: Number(squash[2]), title: squash[1] ?? '' } : undefined;
+  return squash ? { number: Number(squash[2]), title: String(squash[1]) } : undefined;
 }
 
 export function parseMergeLog(log: string): MergedPullRequest[] {
@@ -87,7 +90,7 @@ export function sectionOf(title: string): string {
   if (FIXED.test(title)) {
     return 'Fixed';
   }
-  return ADDED.test(title) ? 'Added' : 'Changed';
+  return ADDED.test(title) ? 'Added' : CHANGED;
 }
 
 export function releaseVersion(input: string): string {
@@ -124,7 +127,7 @@ function subsections(lines: readonly string[]): Subsection[] {
   for (const line of lines) {
     const heading = SUBSECTION.exec(line)?.[1];
     if (heading !== undefined || found.length === 0) {
-      found.push({ heading: heading ?? 'Changed', lines: [] });
+      found.push({ heading: heading ?? CHANGED, lines: [] });
     }
     if (heading === undefined) {
       found.at(-1)?.lines.push(line);
@@ -139,37 +142,52 @@ function mentions(lines: readonly string[], number: number): boolean {
   );
 }
 
+function appendTo(
+  sections: Map<string, string[]>,
+  heading: string,
+  lines: readonly string[],
+): void {
+  const section = sections.get(heading);
+  if (section === undefined) {
+    sections.set(heading, [...lines]);
+    return;
+  }
+  appendAll(section, lines);
+}
+
 export function draftEntries(
   written: readonly string[],
   pullRequests: readonly MergedPullRequest[],
 ): Map<string, string[]> {
   const sections = new Map<string, string[]>();
   for (const { heading, lines } of subsections(written)) {
-    sections.set(heading, [...(sections.get(heading) ?? []), ...lines]);
+    appendTo(sections, heading, lines);
   }
   for (const pullRequest of pullRequests) {
     if (shipsChange(pullRequest) && !mentions(written, pullRequest.number)) {
       const heading = sectionOf(pullRequest.title);
       const entry = `- ${pullRequest.title} (#${String(pullRequest.number)})`;
-      sections.set(heading, [...(sections.get(heading) ?? []), entry]);
+      appendTo(sections, heading, [entry]);
     }
   }
   return sections;
 }
 
+function rankOf(heading: string): number {
+  const rank = SECTION_ORDER.indexOf(heading);
+  return rank === -1 ? SECTION_ORDER.length : rank;
+}
+
 function renderSections(sections: ReadonlyMap<string, readonly string[]>): string[] {
-  const headings = [
-    ...SECTION_ORDER.filter((heading) => sections.has(heading)),
-    ...[...sections.keys()].filter((heading) => !SECTION_ORDER.includes(heading)),
-  ];
-  return headings
-    .filter((heading) => (sections.get(heading) ?? []).length > 0)
-    .flatMap((heading) => [`### ${heading}`, '', ...(sections.get(heading) ?? []), '']);
+  return [...sections]
+    .filter(([, lines]) => lines.length > 0)
+    .toSorted(([left], [right]) => rankOf(left) - rankOf(right))
+    .flatMap(([heading, lines]) => [`### ${heading}`, '', ...lines, '']);
 }
 
 function linkDefinitions(lines: readonly string[], version: string): string[] {
   const unreleased = lines.findIndex((line) => UNRELEASED_LINK.test(line));
-  const repository = UNRELEASED_LINK.exec(lines[unreleased] ?? '')?.[1];
+  const repository = UNRELEASED_LINK.exec(String(lines[unreleased]))?.[1];
   if (repository === undefined) {
     throw new Error('CHANGELOG.md has no [Unreleased] link definition to a compare URL.');
   }

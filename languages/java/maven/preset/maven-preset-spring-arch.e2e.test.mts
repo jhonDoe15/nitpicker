@@ -22,9 +22,8 @@ import {
   copyOf,
 } from '../__tests__/maven-preset-project.mts';
 import {
-  archUnitPath,
-  springArchPaths,
-  springArchRanOn,
+  skipWithoutSpringArchEngine,
+  springArchRanOnEngine,
 } from '../../builds/spring-arch/test-support/spring-arch-paths.mts';
 
 const DDD_ONLY_FIXTURE = path.join(SPRING_ARCH_FIXTURE, '..', 'ddd-only-project');
@@ -75,7 +74,7 @@ function runSpringArchTask(root: string) {
       `-Pnitpicker.spring.roles=${String(roles)}`,
       'nitpickerSpringArch',
     ],
-    { cwd: root, encoding: 'utf8', timeout: 180_000, env: archUnitPath(process.env).environment },
+    { cwd: root, encoding: 'utf8', timeout: 180_000, env: process.env },
   );
   if (result.status !== 0) {
     throw new Error(`Gradle nitpickerSpringArch failed: ${result.stderr}`);
@@ -84,78 +83,76 @@ function runSpringArchTask(root: string) {
 
 describe.skipIf(!enabled)('Spring architecture rules on Maven builds', () => {
   useMavenPresetProject();
-  it.each(springArchPaths(process.env))(
-    'reports on $name the Spring architecture violations ArchUnit reports on Gradle',
-    ({ name, environment }) => {
-      const gradleProject = copyOf(SPRING_ARCH_FIXTURE);
-      const mavenProject = copyOf(SPRING_ARCH_FIXTURE, path.join(fixtures, 'spring-arch'));
-      for (const file of ['build.gradle', 'settings.gradle']) {
-        rmSync(path.join(mavenProject, file));
-      }
-      for (const root of [gradleProject, mavenProject]) {
-        withoutRunnableTests(root);
-      }
-      runSpringArchTask(gradleProject);
-      const findings = collectJavaFindings(mavenProject, {
-        maven,
-        policy: { springRoles: SPRING_ARCH_ROLES },
-        environment,
-      });
-      const fromMaven = readReport(mavenProject, 'target', 'spring-arch.json');
-      const manifest = readReport(mavenProject, 'target', 'manifest.json');
+  it('reports on the engine the Spring architecture violations the engine reports on Gradle', (context) => {
+    skipWithoutSpringArchEngine(context, process.env);
+    const gradleProject = copyOf(SPRING_ARCH_FIXTURE);
+    const mavenProject = copyOf(SPRING_ARCH_FIXTURE, path.join(fixtures, 'spring-arch'));
+    for (const file of ['build.gradle', 'settings.gradle']) {
+      rmSync(path.join(mavenProject, file));
+    }
+    for (const root of [gradleProject, mavenProject]) {
+      withoutRunnableTests(root);
+    }
+    runSpringArchTask(gradleProject);
+    const findings = collectJavaFindings(mavenProject, {
+      maven,
+      policy: { springRoles: SPRING_ARCH_ROLES },
+    });
+    const fromMaven = readReport(mavenProject, 'target', 'spring-arch.json');
+    const manifest = readReport(mavenProject, 'target', 'manifest.json');
 
-      expect([
-        springArchRanOn(path.join(gradleProject, 'build', 'nitpicker')),
-        springArchRanOn(path.join(mavenProject, 'target', 'nitpicker')),
-      ]).toEqual(['ArchUnit', name]);
-      expect(fromMaven).toEqual(readReport(gradleProject, 'build', 'spring-arch.json'));
-      expect(
-        listOf(fieldOf(fromMaven, 'violations')).map(
-          (entry) =>
-            `${textOf(fieldOf(entry, 'rule'))} ${textOf(fieldOf(entry, 'className'))} ${textOf(fieldOf(entry, 'detail'))}`,
-        ),
-      ).toEqual(SPRING_ARCH_VIOLATIONS);
-      expect([
-        fieldOf(manifest, 'spring'),
-        fieldOf(manifest, 'springArch'),
-        fieldOf(manifest, 'runsFailsafe'),
-      ]).toEqual([true, true, false]);
-      expect(
-        findings
-          .filter((finding) => finding.rule === 'spring-layout')
-          .map((finding) => `${finding.path} ${finding.identity}`),
-      ).toEqual(SPRING_LAYOUT_FINDINGS);
-      expect(rulePaths(findings, 'spring-test-placement')).toEqual(SPRING_TEST_PLACEMENT_FINDINGS);
-      expect(() => findings.map((finding) => parseFinding(finding))).not.toThrow();
-      expect(rulePaths(findings, 'spring-feature-boundary')).toEqual([
-        'src/main/java/shop/billing/BillingService.java',
-        'src/main/java/shop/billing/Invoices.java',
-      ]);
-    },
-    180_000,
-  );
+    expect([
+      springArchRanOnEngine(path.join(gradleProject, 'build', 'nitpicker')),
+      springArchRanOnEngine(path.join(mavenProject, 'target', 'nitpicker')),
+    ]).toEqual([true, true]);
+    const fromGradle = readReport(gradleProject, 'build', 'spring-arch.json');
+    const shared = (report: unknown) => ({
+      root: fieldOf(report, 'root'),
+      violations: fieldOf(report, 'violations'),
+    });
+    expect(shared(fromMaven)).toEqual(shared(fromGradle));
+    expect(
+      listOf(fieldOf(fromMaven, 'violations')).map(
+        (entry) =>
+          `${textOf(fieldOf(entry, 'rule'))} ${textOf(fieldOf(entry, 'className'))} ${textOf(fieldOf(entry, 'detail'))}`,
+      ),
+    ).toEqual(SPRING_ARCH_VIOLATIONS);
+    expect([
+      fieldOf(manifest, 'spring'),
+      fieldOf(manifest, 'springArch'),
+      fieldOf(manifest, 'runsFailsafe'),
+    ]).toEqual([true, true, false]);
+    expect(
+      findings
+        .filter((finding) => finding.rule === 'spring-layout')
+        .map((finding) => `${finding.path} ${finding.identity}`),
+    ).toEqual(SPRING_LAYOUT_FINDINGS);
+    expect(rulePaths(findings, 'spring-test-placement')).toEqual(SPRING_TEST_PLACEMENT_FINDINGS);
+    expect(() => findings.map((finding) => parseFinding(finding))).not.toThrow();
+    expect(rulePaths(findings, 'spring-feature-boundary')).toEqual([
+      'src/main/java/shop/billing/BillingService.java',
+      'src/main/java/shop/billing/Invoices.java',
+    ]);
+  }, 180_000);
 
-  it.each(springArchPaths(process.env))(
-    'runs on $name the aggregate rules on a jMolecules module without Spring, and no Spring rule',
-    ({ name, environment }) => {
-      const mavenProject = copyOf(DDD_ONLY_FIXTURE, path.join(fixtures, 'ddd-only'));
-      for (const file of ['build.gradle', 'settings.gradle']) {
-        rmSync(path.join(mavenProject, file));
-      }
-      const findings = collectJavaFindings(mavenProject, { maven, policy: {}, environment });
-      const manifest = readReport(mavenProject, 'target', 'manifest.json');
+  it('runs on the engine the aggregate rules on a jMolecules module without Spring, and no Spring rule', (context) => {
+    skipWithoutSpringArchEngine(context, process.env);
+    const mavenProject = copyOf(DDD_ONLY_FIXTURE, path.join(fixtures, 'ddd-only'));
+    for (const file of ['build.gradle', 'settings.gradle']) {
+      rmSync(path.join(mavenProject, file));
+    }
+    const findings = collectJavaFindings(mavenProject, { maven, policy: {} });
+    const manifest = readReport(mavenProject, 'target', 'manifest.json');
 
-      expect(springArchRanOn(path.join(mavenProject, 'target', 'nitpicker'))).toBe(name);
-      expect([fieldOf(manifest, 'spring'), fieldOf(manifest, 'springArch')]).toEqual([false, true]);
-      expect(
-        findings
-          .filter((finding) => finding.tool === 'archunit')
-          .map((finding) => `${finding.rule} ${finding.path} ${finding.identity}`),
-      ).toEqual([
-        'ddd-aggregate-reference src/main/java/sales/Order.java Order|Customer',
-        'ddd-aggregate-reference src/main/java/sales/Wishlist.java Wishlist|Product',
-      ]);
-    },
-    180_000,
-  );
+    expect(springArchRanOnEngine(path.join(mavenProject, 'target', 'nitpicker'))).toBe(true);
+    expect([fieldOf(manifest, 'spring'), fieldOf(manifest, 'springArch')]).toEqual([false, true]);
+    expect(
+      findings
+        .filter((finding) => finding.tool === 'archunit')
+        .map((finding) => `${finding.rule} ${finding.path} ${finding.identity}`),
+    ).toEqual([
+      'ddd-aggregate-reference src/main/java/sales/Order.java Order|Customer',
+      'ddd-aggregate-reference src/main/java/sales/Wishlist.java Wishlist|Product',
+    ]);
+  }, 180_000);
 });

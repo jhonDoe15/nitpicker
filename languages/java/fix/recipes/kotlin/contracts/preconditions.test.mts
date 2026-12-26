@@ -125,6 +125,16 @@ describe('useCheckOrErrorRecipe', () => {
       applyRecipe(useCheckOrErrorRecipe, 'fun f() { throw IllegalStateException("a $b") }\n'),
     ).toBe('fun f() { error("a $b") }\n');
   });
+  it.each([
+    '@Suppress("x") Base()',
+    '@Marker()Base()',
+    '@Marker @a.b.Other(1) Base()',
+    'Runnable, @Marker Base()',
+  ])('leaves a guard in a class that extends %s, whose members are unknown', (supertypes) => {
+    const text = `class S : ${supertypes} {\n    fun f(a: Int) {\n        if (a < 0) throw IllegalArgumentException()\n    }\n}\n`;
+
+    expect(applyRecipe(useRequireRecipe, text)).toBe(text);
+  });
   it('keeps error() out of classes whose supertypes may define it', () => {
     const text =
       'class S : Base() {\n    fun f(): Int {\n        throw IllegalStateException("m")\n    }\n}\n';
@@ -142,6 +152,19 @@ describe('useCheckOrErrorRecipe', () => {
     'fun f() { throw IllegalStateException(msg) }\n',
     'fun f() { throw IllegalStateException("m", e) }\n',
   ])('declines a bare throw without a literal message (%s)', (text) => {
+    expect(applyRecipe(useCheckOrErrorRecipe, text)).toBe(text);
+  });
+});
+
+describe('precondition recipes that must not rewrite', () => {
+  it('keeps a braced throw that another statement follows', () => {
+    const body = '    if (a < 0) { throw IllegalArgumentException("m")\n        println(a) }';
+    expect(required(body)).toBe(wrapped(body));
+  });
+  it('keeps a throw of a project type that shadows the standard exception', () => {
+    const text =
+      'class IllegalStateException(m: String) : Exception(m)\n' +
+      'fun f() { throw IllegalStateException("m") }\n';
     expect(applyRecipe(useCheckOrErrorRecipe, text)).toBe(text);
   });
 });

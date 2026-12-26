@@ -1,9 +1,7 @@
-import { folderOf as untypedFolderOf } from '../../../../shared/rules/entry-points/public-alternatives.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import type { BoundEntry, Definition, ProjectIndex, Reexport, Token } from './jvm-reuse-types.mts';
-
-const folderOf: (file: string) => string = untypedFolderOf;
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const ENTRY_POINTS_TOOL = 'entry-points';
 const ENTRY_POINT_RULES = ['public-alternative-bypass'];
@@ -11,6 +9,10 @@ const ALIAS_KEYWORD = 'typealias';
 const HIDDEN_MODIFIERS = new Set(['private', 'internal']);
 const ASSIGN = '=';
 const DOT = '.';
+
+function folderOf(file: string): string {
+  return file.slice(0, file.lastIndexOf('/') + 1);
+}
 
 function targetNames(tokens: readonly Token[]): string[] {
   const isPath = tokens.every((token, index) =>
@@ -52,7 +54,7 @@ function targetFile(
   target: readonly string[],
 ): string | undefined {
   if (target.length === 1) {
-    return (bindings.get(target[0] ?? '') ?? []).find(({ type }) => type === true)?.file;
+    return (bindings.get(present(target[0])) ?? []).find(({ type }) => type === true)?.file;
   }
   return typeFileOf(index, target.join(DOT), module);
 }
@@ -63,7 +65,7 @@ function aliasReexport(index: ProjectIndex, entry: BoundEntry, definition: Defin
     return [];
   }
   const to = targetFile(index, entry, parts.target);
-  const name = parts.target.at(-1) ?? '';
+  const name = present(parts.target.at(-1));
   return to === undefined || !isSubfolderFile(to, entry.file)
     ? []
     : [
@@ -100,12 +102,10 @@ export function aliasEntryFields(
 }
 
 export function kotlinEntryPointFindings(facts: unknown, exceptions: unknown): JavaFinding[] {
-  return findingsOf(
-    callUntyped(sharedFactFindings, facts, {
-      language: 'kotlin',
-      analyzerName: ENTRY_POINTS_TOOL,
-      rules: ENTRY_POINT_RULES,
-      policy: { exceptions },
-    }),
-  ).filter(({ path: file }) => file.endsWith('.kt'));
+  return sharedFactFindings(facts, {
+    language: 'kotlin',
+    analyzerName: ENTRY_POINTS_TOOL,
+    rules: ENTRY_POINT_RULES,
+    policy: { exceptions },
+  }).filter(({ path: file }) => file.endsWith('.kt'));
 }

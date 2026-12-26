@@ -285,6 +285,25 @@ describe('NullBranchFallThrough with lazily initialised fields', () => {
     ).toEqual([5, 11, 18]);
   });
 
+  it.each(['object', 'object : Base()', 'object : Listener'])(
+    'reads a property of a Kotlin `%s` expression as a field',
+    (head) => {
+      const lazy = `var conn: Conn? = null\n    init {\n      ${LAZY}\n    }`;
+
+      expect(kotlin(`  val holder = ${head} {\n    ${lazy}\n  }`)).toEqual([]);
+    },
+  );
+
+  it('reports a local of a top-level Kotlin initializer, which no type declares', () => {
+    const top = `val rows = run {\n  val conn = find()\n  ${LAZY}\n}\n`;
+
+    expect(
+      scan('src/main/kotlin/shop/Top.kt', `package shop\n${top}`, true).map(
+        ({ location }) => location.line,
+      ),
+    ).toEqual([4]);
+  });
+
   it('stays quiet for a Kotlin property set by a call', () => {
     expect(
       kotlin(`  var conn: Conn? = null
@@ -401,5 +420,28 @@ class Orders {
 `;
     expect(linesIn({ [ctl]: configured }, ['shop.web.Halt.stop'])).toEqual([]);
     expect(linesIn({ [ctl]: configured })).toEqual([`${ctl}:5`]);
+  });
+});
+
+const LAZY = 'if (conn == null) { connect(); } conn.query();';
+
+describe('NullBranchFallThrough in initializer blocks', () => {
+  it.each([
+    ['a static block', `static Conn conn;\nstatic { ${LAZY} }`],
+    ['an instance block', `Conn conn;\n{ ${LAZY} }`],
+    ['a block of a nested class', `static class Inner { static Conn conn; static { ${LAZY} } }`],
+    ['a block of an anonymous class', `Object o = new Object() { Conn conn; { ${LAZY} } };`],
+    ['a nested block', `static Conn conn;\nstatic { try { ${LAZY} } finally { done(); } }`],
+  ])('allows lazy initialisation of a field in %s', (_name, body) => {
+    expect(java(body)).toEqual([]);
+  });
+
+  it('does not read a variable named record as a type declaration', () => {
+    const loop = `for (Object record : all()) { ${LAZY} }`;
+    expect(java(`static { Conn conn = find();\n${loop} }`)).toEqual([4]);
+  });
+
+  it('still reports a local of a static block', () => {
+    expect(java(`static { Conn conn = find();\n${LAZY} }`)).toEqual([4]);
   });
 });

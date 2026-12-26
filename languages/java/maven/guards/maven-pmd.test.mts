@@ -18,7 +18,6 @@ type PmdConfig = { nitpicker?: boolean; project?: string; projectWins?: boolean 
 
 const roots: string[] = [];
 const RULESET = 'http://pmd.sourceforge.net/ruleset/2.0.0';
-const PMD_RULESET = path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml');
 const GUARDS_RULES = path.join(GRADLE_DIRECTORY, 'rules/guards-ruleset.xml');
 const HONESTY_RULES = path.join(GRADLE_DIRECTORY, 'rules/test-honesty-ruleset.xml');
 const SPRING_RULES = path.join(GRADLE_DIRECTORY, 'spring-ruleset.xml');
@@ -80,6 +79,7 @@ function pmd(
   }
   const testSourceRoots = testDirectories.map(([directory]) => path.join(basedir, directory));
   runPmd({
+    reactor: false,
     module: {
       basedir,
       sourceRoots: [main],
@@ -90,7 +90,7 @@ function pmd(
     },
     reportDir,
     tools: { pmd: ['/tools/pmd.jar'] },
-    classpaths: { mainCompile: [], testCompile: [] },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
     configs: { pmd: pmdConfig },
     spring,
   });
@@ -187,17 +187,17 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
     const root = workspace();
     const run = pmd(root, {
       tests: TEST_DIRECTORY,
-      pmdConfig: { nitpicker: true, project: '/custom/pmd.xml' },
+      pmdConfig: { nitpicker: true, project: '/custom/pmd.xml', projectWins: true },
       spring: true,
     });
 
     expect(run.option('--rulesets')).toBe(
       [
-        path.join(run.reportDir, 'pmd-nitpicker.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-nitpicker.xml'),
         path.join(run.reportDir, 'pmd-project.xml'),
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
       ].join(','),
     );
@@ -219,10 +219,10 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
 
     expect(run.option('--rulesets')).toBe(
       [
-        PMD_RULESET,
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
         path.join(run.reportDir, 'pmd-test-honesty.xml'),
       ].join(','),
     );
@@ -248,10 +248,10 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
 
     expect(run.option('--rulesets')).toBe(
       [
-        PMD_RULESET,
-        path.join(run.reportDir, 'pmd-tests.xml'),
-        path.join(run.reportDir, 'pmd-main.xml'),
-        path.join(run.reportDir, 'pmd-guards-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
+        path.join(run.reportDir, 'pmd-safe-pmd-guards-main.xml'),
       ].join(','),
     );
     expect(run.exists('pmd-test-honesty.xml')).toBe(false);
@@ -363,6 +363,7 @@ function cpd(run: { report: string; stderr: string; ending: string; configs?: un
     },
     reportDir,
     tools: { pmd: ['/tools/pmd.jar'] },
+    pinned: {},
     configs: run.configs,
   });
   const tokens = readFileSync(path.join(root, 'arguments'), 'utf8').split('\n');
@@ -427,6 +428,8 @@ describe.skipIf(process.platform === 'win32')('runCpd', () => {
         module: { basedir, sourceRoots: [source], testSourceRoots: [] },
         reportDir: basedir,
         tools: { pmd: ['/tools/pmd.jar'] },
+        pinned: {},
+        configs: {},
         environment: { NITPICKER_ENGINE: ENGINE },
       });
 
@@ -461,6 +464,8 @@ describe.skipIf(process.platform === 'win32')('runCpd', () => {
       module: { basedir, sourceRoots: [path.join(basedir, 'src/main/java')], testSourceRoots: [] },
       reportDir: basedir,
       tools: { pmd: ['/tools/pmd.jar'] },
+      pinned: {},
+      configs: {},
     });
 
     expect(reportFiles(basedir)).toEqual([

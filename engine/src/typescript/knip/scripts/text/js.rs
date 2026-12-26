@@ -1,5 +1,6 @@
 //! The JavaScript values knip's argument parser produces, with the JavaScript readings the script rules rely on:
 //! truthiness, `String(value)`, strict equality with a string and `Number(text)` for the texts it coerces.
+use crate::typescript::support::numbers::js_number;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -32,7 +33,10 @@ impl Js {
 
     pub fn get(&self, key: &str) -> Js {
         match self {
-            Js::Object(fields) => fields.iter().find(|(name, _)| name == key).map_or(Js::Undefined, |(_, v)| v.clone()),
+            Js::Object(fields) => fields
+                .iter()
+                .find(|(name, _)| name == key)
+                .map_or(Js::Undefined, |(_, v)| v.clone()),
             _ => Js::Undefined,
         }
     }
@@ -50,12 +54,18 @@ impl Js {
         match self {
             Js::Undefined => Some("undefined".to_string()),
             Js::Bool(value) => Some(value.to_string()),
-            Js::Number(value) => Some(number_text(*value)),
+            Js::Number(value) => Some(js_number(*value)),
             Js::Text(text) => Some(text.clone()),
             Js::List(items) => {
                 let texts: Option<Vec<String>> = items
                     .iter()
-                    .map(|item| if matches!(item, Js::Undefined) { Some(String::new()) } else { item.string() })
+                    .map(|item| {
+                        if matches!(item, Js::Undefined) {
+                            Some(String::new())
+                        } else {
+                            item.string()
+                        }
+                    })
                     .collect();
                 texts.map(|texts| texts.join(","))
             }
@@ -72,7 +82,9 @@ pub fn coerce(text: &str) -> Option<Js> {
         if digits.len() > 13 {
             return None;
         }
-        let value = digits.chars().fold(0.0_f64, |sum, digit| sum * 16.0 + f64::from(digit.to_digit(16).unwrap_or(0)));
+        let value = digits.chars().fold(0.0_f64, |sum, digit| {
+            sum * 16.0 + f64::from(digit.to_digit(16).unwrap_or(0))
+        });
         return Some(Js::Number(value));
     }
     if is_decimal(text) {
@@ -104,41 +116,14 @@ fn is_decimal(text: &str) -> bool {
     mantissa_ok && exponent_ok
 }
 
-/// `Number.prototype.toString()` for a finite or infinite number.
-pub fn number_text(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if value == 0.0 {
-        return "0".to_string();
-    }
-    let sign = if value < 0.0 { "-" } else { "" };
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let k = digits.len() as i32;
-    let n = exponent + 1;
-    let body = if k <= n && n <= 21 {
-        format!("{digits}{}", "0".repeat((n - k) as usize))
-    } else if 0 < n && n <= 21 {
-        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
-    } else if -6 < n && n <= 0 {
-        format!("0.{}{digits}", "0".repeat((-n) as usize))
-    } else {
-        let sign = if n - 1 < 0 { "-" } else { "+" };
-        let rest = if k > 1 { format!(".{}", &digits[1..]) } else { String::new() };
-        format!("{}{rest}e{sign}{}", &digits[..1], (n - 1).abs())
-    };
-    format!("{sign}{body}")
-}
-
 /// `path.posix.join`.
 pub fn join(left: &str, right: &str) -> String {
-    let joined = [left, right].iter().filter(|part| !part.is_empty()).copied().collect::<Vec<_>>().join("/");
+    let joined = [left, right]
+        .iter()
+        .filter(|part| !part.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join("/");
     if joined.is_empty() {
         return ".".to_string();
     }
@@ -177,7 +162,11 @@ pub fn dirname(path: &str) -> String {
         Some(0) => "/".to_string(),
         Some(at) => {
             let parent = trimmed[..at].trim_end_matches('/');
-            if parent.is_empty() { "/".to_string() } else { parent.to_string() }
+            if parent.is_empty() {
+                "/".to_string()
+            } else {
+                parent.to_string()
+            }
         }
         None => ".".to_string(),
     }

@@ -1,11 +1,10 @@
-import { rule } from '../fake-timers-require-restore.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const env = { messageId: 'unrestoredEnvWrite' };
 const global = { messageId: 'unrestoredGlobalWrite' };
 
-tester.run('fake-timers-require-restore direct writes', rule, {
+tester.run('fake-timers-require-restore direct writes', {
   valid: [
     "process.env.TZ = 'UTC'; it('a', () => {});",
     "beforeAll(() => { process.env.NODE_ENV = 'test'; }); beforeEach(() => { window.matchMedia = vi.fn(); });",

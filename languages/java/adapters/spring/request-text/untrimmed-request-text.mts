@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { blankLiterals, pathInside, sourceFilesUnder } from '../../review-rules/java-sources.mts';
+import {
+  blankLiterals,
+  pathInside,
+  sourceFilesUnder,
+  withoutTypeArguments,
+} from '../../review-rules/java-sources.mts';
 import { closingIndex } from '../../kotlin/scan/kotlin-brackets.mts';
 import { lineOf } from '../wiring/spring-wiring.mts';
 import { handlerParameters } from './handler-parameters.mts';
@@ -14,7 +19,7 @@ import {
 } from './lookup-calls.mts';
 import type { SpringProblem } from '../typed/spring-types.mts';
 import type { HandlerParameter, HelperInfo, Occurrence, SourceFile } from './request-types.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
 const TRIMMER = /\bStringTrimmerEditor\b/u;
@@ -44,8 +49,10 @@ function helpersOf(code: string, kotlin: boolean): Map<string, HelperInfo> {
   const helpers = new Map<string, HelperInfo>();
   for (const match of code.matchAll(pattern)) {
     const open = match.index + match[0].length - 1;
-    const helper = match[1] ?? '';
-    const parameters = (match[2] ?? '').split(',').map((part) => parameterName.exec(part)?.[1]);
+    const helper = String(match[1]);
+    const parameters = withoutTypeArguments(String(match[2]))
+      .split(',')
+      .map((part) => parameterName.exec(part)?.[1]);
     const known = isControlWord(helper) || helpers.has(helper);
     if (!known) {
       helpers.set(helper, { parameters, body: code.slice(open, closingIndex(code, open) + 1) });
@@ -70,12 +77,12 @@ function aliasHits(body: string, use: Occurrence): Occurrence[] {
     .join(String.raw`\s*`);
   const alias = new RegExp(String.raw`(\w+)\s*=\s*${text}\s*[;\n]`, 'gu');
   return [...body.matchAll(alias)].flatMap((match) =>
-    [...body.matchAll(new RegExp(String.raw`\b${escapeRegExp(match[1] ?? '')}\b`, 'gu'))].map(
+    [...body.matchAll(new RegExp(String.raw`\b${escapeRegExp(String(match[1]))}\b`, 'gu'))].map(
       (hit) => ({
         index: hit.index,
         text: use.text,
         field: use.field,
-        name: match[1] ?? '',
+        name: String(match[1]),
         alias: true,
       }),
     ),
@@ -87,7 +94,7 @@ function occurrences(parameter: HandlerParameter): Occurrence[] {
   const direct = [...body.matchAll(referencePattern(parameter))].map((match) => ({
     index: match.index,
     text: match[0],
-    field: parameter.kind === 'param' ? parameter.name : (match[1] ?? match[2] ?? ''),
+    field: parameter.kind === 'param' ? parameter.name : String(match[1] ?? match[2]),
     name: parameter.name,
   }));
   return [...direct, ...direct.flatMap((use) => aliasHits(body, use))];
@@ -139,7 +146,8 @@ export function untrimmedRequestTextProblems(
   if (registers.some(({ code }) => ADVICE.test(code))) {
     return [];
   }
+  const registering = new Set(registers);
   return files
-    .filter((file) => CONTROLLER.test(file.code) && !registers.includes(file))
+    .filter((file) => CONTROLLER.test(file.code) && !registering.has(file))
     .flatMap(problemsIn);
 }

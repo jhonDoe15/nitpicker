@@ -11,13 +11,8 @@ import {
   usableMemoryMegabytes,
   withNodeHeap,
 } from '../../../../shared/processes/memory/node-heap.mts';
-import { memoryScaleOf as untypedMemoryScaleOf } from '../../../../languages/typescript/preset/diff/memory-scales.mts';
+import { memoryScaleOf } from '../../../../languages/typescript/preset/diff/memory-scales.mts';
 
-const memoryScaleOf: (
-  name: string,
-  environment: Record<string, string>,
-) => { readonly perThousandFilesMegabytes: number; readonly baseMegabytes?: number } | undefined =
-  untypedMemoryScaleOf;
 const GIB = 1024 ** 3;
 const LARGE_PROJECT_THOUSAND_FILES = 15.3;
 
@@ -216,6 +211,28 @@ describe('analyzer memory errors', () => {
     expect(report.findings.map((finding) => fieldOf(finding, 'message'))).toEqual([
       '/tmp/nitpicker-mb-probe/s',
     ]);
+  });
+
+  it('tells each analyzer the memory it holds, never more than the ledger', async () => {
+    const seen: Array<[string, number | undefined]> = [];
+    await runTaskGraph(
+      [
+        { ...task('small'), memoryMegabytes: 300 },
+        { ...task('huge'), memoryMegabytes: 9000 },
+        task('unmeasured'),
+      ],
+      {
+        maxParallel: 1,
+        memoryMegabytes: 1000,
+        memoryLeases: '/tmp/nitpicker-mb-probe/s',
+        execute: ({ name, admittedMegabytes }: AnalyzerTask) => {
+          seen.push([name, admittedMegabytes]);
+          return Promise.resolve({ findings: [] });
+        },
+      },
+    );
+
+    expect(Object.fromEntries(seen)).toEqual({ small: 300, huge: 1000, unmeasured: 0 });
   });
 
   it('gives a Node analyzer a heap sized from the machine, and all of it when admitted alone', async () => {

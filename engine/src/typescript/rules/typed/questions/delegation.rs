@@ -12,8 +12,8 @@ impl Types {
     /// `getTypeAtLocation` of the compiler's node of this kind and extent (byte offsets of the engine's tree).
     pub fn type_of_node(&mut self, kind: u32, start: u32, end: u32) -> Option<Type> {
         let handle = self.node_of_kind(kind, start, end)?;
-        let found = self.session.types_at(&[handle]);
-        self.answered(found).pop().flatten()
+        let found = self.session.type_at(&handle);
+        self.answered(found)
     }
 
     /// `getSymbolAtLocation` of the compiler's node of this kind and extent.
@@ -38,7 +38,11 @@ impl Types {
     }
 
     fn first_parameter(&mut self, signature: &Signature) -> Option<Type> {
-        self.about("getParameterType", signature.id, json!({ "signature": signature.id, "index": 0 }))
+        self.about(
+            "getParameterType",
+            signature.id,
+            json!({ "signature": signature.id, "index": 0 }),
+        )
     }
 
     pub fn type_of_symbol(&mut self, symbol: &Symbol) -> Option<Type> {
@@ -46,24 +50,28 @@ impl Types {
     }
 
     fn callback_arguments(&mut self, thenable: &Type) -> Vec<Type> {
-        let Some(then) = self.property(thenable, "then") else { return Vec::new() };
-        let Some(then) = self.type_of_symbol(&then) else { return Vec::new() };
+        let Some(then) = self.property(thenable, "then") else {
+            return Vec::new();
+        };
+        let Some(then) = self.type_of_symbol(&then) else {
+            return Vec::new();
+        };
         let mut callbacks = Vec::new();
         for signature in self.call_signatures(&then) {
-            let Some(parameter) = self.first_parameter(&signature) else { continue };
+            let Some(parameter) = self.first_parameter(&signature) else {
+                continue;
+            };
             let parameter = self.non_nullable(&parameter).unwrap_or(parameter);
             callbacks.extend(self.parts(&parameter).iter().cloned());
         }
-        if callbacks.len() > 1 {
-            self.refuse("a then with several callback types");
-            return Vec::new();
-        }
-        let mut values = Vec::new();
+        let mut values: Vec<Type> = Vec::new();
         for callback in callbacks {
             for signature in self.call_signatures(&callback) {
                 values.extend(self.first_parameter(&signature));
             }
         }
+        values.sort_by_key(|value| value.id);
+        values.dedup_by_key(|value| value.id);
         values
     }
 
@@ -75,7 +83,11 @@ impl Types {
             return;
         }
         let thenable = kind.flags & THENABLE != 0 && depth < DEPTH;
-        let values = if thenable { self.callback_arguments(kind) } else { Vec::new() };
+        let values = if thenable {
+            self.callback_arguments(kind)
+        } else {
+            Vec::new()
+        };
         if values.is_empty() {
             found.push(kind.clone());
             return;

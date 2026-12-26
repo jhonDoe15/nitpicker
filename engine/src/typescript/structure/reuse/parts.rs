@@ -1,8 +1,8 @@
 //! The pieces of a declaration that make up its text: type parameters, parameters, heritage, members, type and body.
 use super::references::Span;
 use oxc_ast::ast::{
-    ArrowFunctionExpression, Class, FormalParameters, Function, TSEnumDeclaration, TSInterfaceDeclaration, TSThisParameter, TSTypeAliasDeclaration,
-    TSTypeAnnotation, TSTypeParameterDeclaration,
+    ArrowFunctionExpression, Class, FormalParameters, Function, TSEnumDeclaration, TSInterfaceDeclaration,
+    TSThisParameter, TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration,
 };
 use oxc_parser::{Kind, Token};
 use oxc_span::GetSpan;
@@ -27,10 +27,12 @@ impl Parts {
         }
     }
     fn type_parameters(&mut self, list: Option<&TSTypeParameterDeclaration>) {
-        self.typed.extend(list.into_iter().flat_map(|list| list.params.iter().map(|parameter| span_of(parameter))));
+        self.typed
+            .extend(list.into_iter().flat_map(|list| list.params.iter().map(span_of)));
     }
     pub fn annotation(&mut self, annotation: Option<&TSTypeAnnotation>) {
-        self.typed.extend(annotation.map(|annotation| span_of(&annotation.type_annotation)));
+        self.typed
+            .extend(annotation.map(|annotation| span_of(&annotation.type_annotation)));
     }
     fn parameters(&mut self, this: Option<&TSThisParameter>, parameters: &FormalParameters) {
         if let Some(this) = this {
@@ -74,14 +76,22 @@ impl Parts {
             .iter()
             .find(|token| token.kind() == Kind::Class)
             .map_or(class.span.start, Token::end);
-        let head_end = class.type_parameters.as_ref().map(|list| list.span.end).or(class.id.as_ref().map(|id| id.span.end)).unwrap_or(keyword);
+        let head_end = class
+            .type_parameters
+            .as_ref()
+            .map(|list| list.span.end)
+            .or(class.id.as_ref().map(|id| id.span.end))
+            .unwrap_or(keyword);
         self.heritage(tokens, head_end, class.body.span.start);
         self.both((class.body.span.start + 1, class.body.span.end.saturating_sub(1)));
     }
 
     pub fn interface(&mut self, tokens: &[Token], interface: &TSInterfaceDeclaration) {
         self.type_parameters(interface.type_parameters.as_deref());
-        let head_end = interface.type_parameters.as_ref().map_or(interface.id.span.end, |list| list.span.end);
+        let head_end = interface
+            .type_parameters
+            .as_ref()
+            .map_or(interface.id.span.end, |list| list.span.end);
         self.heritage(tokens, head_end, interface.body.span.start);
         self.both((interface.body.span.start + 1, interface.body.span.end.saturating_sub(1)));
     }

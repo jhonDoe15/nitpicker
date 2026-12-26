@@ -43,7 +43,13 @@ const MAX_NESTED: usize = 320;
 
 impl<'a> Reader<'a> {
     fn new(text: &'a str) -> Self {
-        Reader { text: text.as_bytes(), at: 0, in_arguments: false, depth: 0, nested: 0 }
+        Reader {
+            text: text.as_bytes(),
+            at: 0,
+            in_arguments: false,
+            depth: 0,
+            nested: 0,
+        }
     }
 
     fn peek(&self) -> Option<u8> {
@@ -176,7 +182,11 @@ pub fn class(text: &str) -> Option<ClassSignature> {
     while reader.peek().is_some() {
         interfaces.push(reader.kind()?);
     }
-    Some(ClassSignature { parameters, superclass: Some(superclass), interfaces })
+    Some(ClassSignature {
+        parameters,
+        superclass: Some(superclass),
+        interfaces,
+    })
 }
 
 /// A method descriptor or signature. A `throws` part after the return type is not read.
@@ -190,7 +200,11 @@ pub fn method(text: &str) -> Option<MethodSignature> {
     while !reader.eat(b')') {
         arguments.push(reader.kind()?);
     }
-    Some(MethodSignature { parameters, arguments, returns: reader.kind()? })
+    Some(MethodSignature {
+        parameters,
+        arguments,
+        returns: reader.kind()?,
+    })
 }
 
 #[cfg(test)]
@@ -210,21 +224,29 @@ mod tests {
         );
         assert_eq!(found, expected);
         let argument = field("Ljava/util/List<Lp/Outer<TT;>.Inner<Lp/B;>;>;").expect("type");
-        let outer = JType::Class("p.Outer".into(), vec![JType::Variable("T".into()), JType::Class("p.B".into(), vec![])]);
+        let outer = JType::Class(
+            "p.Outer".into(),
+            vec![JType::Variable("T".into()), JType::Class("p.B".into(), vec![])],
+        );
         assert_eq!(argument, JType::Class("java.util.List".into(), vec![outer]));
     }
 
     #[test]
     fn reads_type_parameters_with_interface_bounds() {
         let found = class("<T:Ljava/lang/Object;U::Lp/B;>Lp/Base<TT;>;Lp/I;").expect("class");
-        assert_eq!(found.parameters[1], ("U".to_string(), vec![JType::Class("p.B".into(), vec![])]));
+        assert_eq!(
+            found.parameters[1],
+            ("U".to_string(), vec![JType::Class("p.B".into(), vec![])])
+        );
         assert_eq!(found.interfaces.len(), 1);
         let method = method("<X:Ljava/lang/Object;>(TX;[J)V^Ljava/io/IOException;").expect("method");
         assert_eq!(method.arguments.len(), 2);
         assert_eq!(method.returns, JType::Primitive('V'));
         assert!(field(&format!("{}I", "[".repeat(255))).is_some());
         let deep = format!("{}Lp/A;{}", "Lp/B<".repeat(100_000), ">;".repeat(100_000));
-        let nested = std::thread::Builder::new().stack_size(1024 * 1024).spawn(move || field(&deep).is_none());
+        let nested = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(move || field(&deep).is_none());
         assert!(nested.expect("thread").join().expect("no overflow"));
         assert!(field(&format!("{}I", "[".repeat(256))).is_none());
         let nested = |levels: usize| format!("{}Lp/A;{}", "Lp/B<".repeat(levels), ">;".repeat(levels));

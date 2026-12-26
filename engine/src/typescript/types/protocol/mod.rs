@@ -39,11 +39,11 @@ impl References {
             Value::Object(fields) => {
                 self.learn(fields);
                 for (name, value) in fields.iter_mut() {
-                    if SHORT_SYMBOL_FIELDS.contains(&name.as_str()) {
-                        if let Some(id) = self.short(value) {
-                            *value = json!(id);
-                            continue;
-                        }
+                    if SHORT_SYMBOL_FIELDS.contains(&name.as_str())
+                        && let Some(id) = self.short(value)
+                    {
+                        *value = json!(id);
+                        continue;
                     }
                     self.read(value);
                 }
@@ -53,10 +53,14 @@ impl References {
     }
 
     fn learn(&mut self, fields: &mut Map<String, Value>) {
-        let Some(reference) = fields.get("reference").filter(|reference| reference.is_object()) else { return };
+        let Some(reference) = fields.get("reference").filter(|reference| reference.is_object()) else {
+            return;
+        };
         let Some(id) = reference["id"].as_u64() else { return };
         if let Some(file) = reference["file"]["nodeId"].as_str() {
-            self.files.entry(file.to_string()).or_insert_with(|| reference["file"].clone());
+            self.files
+                .entry(file.to_string())
+                .or_insert_with(|| reference["file"].clone());
         }
         self.symbols.insert(id, reference.clone());
         fields.insert("id".to_string(), json!(id));
@@ -83,7 +87,9 @@ impl References {
     /// to no file.
     pub fn write(&self, question: &mut Value, snapshot: u64, project: u64) -> Result<(), String> {
         match question {
-            Value::Array(items) => items.iter_mut().try_for_each(|item| self.write(item, snapshot, project)),
+            Value::Array(items) => items
+                .iter_mut()
+                .try_for_each(|item| self.write(item, snapshot, project)),
             Value::Object(fields) => {
                 for (name, value) in fields.iter_mut() {
                     match (name.as_str(), &*value) {
@@ -110,7 +116,10 @@ impl References {
         }
         match self.owners.get(&id) {
             Some(Some(file)) => {
-                let file = self.files.get(file).ok_or_else(|| format!("symbol {id} belongs to a file the server has not described"))?;
+                let file = self
+                    .files
+                    .get(file)
+                    .ok_or_else(|| format!("symbol {id} belongs to a file the server has not described"))?;
                 Ok(json!({ "kind": 0, "file": file, "id": id }))
             }
             Some(None) => Ok(json!({ "kind": 1, "snapshot": snapshot, "project": project, "id": id })),

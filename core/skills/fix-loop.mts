@@ -1,6 +1,7 @@
 import { SLOTS, type FixLoopSlots } from './fix-loop-slots.mts';
 import { snippetParts } from './fix-loop-snippet.mts';
 import {
+  DRY_RUN,
   EXCEPTION_ENTRY,
   EXPLAIN,
   FIX_PREVIEW,
@@ -37,10 +38,17 @@ function exitCodes(slots: FixLoopSlots): string {
   return lines.map((line) => wrap(line, '     ', '   ')).join('\n');
 }
 
+function previewOf({ hasFix, recipes }: FixLoopSlots): string {
+  if (recipes) {
+    return ` ${FIX_PREVIEW}`;
+  }
+  return hasFix ? ` ${DRY_RUN}` : '';
+}
+
 function steps(slots: FixLoopSlots): string[] {
   const command = slots.hasFix ? 'npx nitpicker --fix' : 'npx nitpicker';
+  const preview = previewOf(slots);
   const note = slots.exceptionNote === undefined ? '' : ` ${slots.exceptionNote}`;
-  const preview = slots.recipes ? ` ${FIX_PREVIEW}` : '';
   const simple = [
     slots.tests,
     ...(slots.formatStep === undefined ? [] : [slots.formatStep]),
@@ -65,7 +73,7 @@ function steps(slots: FixLoopSlots): string[] {
   ];
 }
 
-function renderGateSection(slots: FixLoopSlots): string {
+export function renderGateSection(slots: FixLoopSlots): string {
   const intro = wrap(
     `${slots.hasQuick ? QUICK_SENTENCE : ''}${NARROWED_SENTENCE} ${LABEL_SENTENCE}`,
   );

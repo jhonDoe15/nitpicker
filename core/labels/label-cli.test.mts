@@ -33,13 +33,13 @@ function repositoryWithNewFinding() {
   return repository;
 }
 
-function run(
+async function run(
   repository: { readonly root: string },
   arguments_: readonly string[],
   outputRoot = 'reports/quality/diff',
 ) {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     ...IN_PROCESS_TASKS,
     arguments_: [...arguments_, '--output', outputRoot],
     environment: { NO_COLOR: '1' },
@@ -52,10 +52,10 @@ function run(
 }
 
 describe('runs focused with --label', () => {
-  it('hides the findings with other labels and says to finish without --label', () => {
+  it('hides the findings with other labels and says to finish without --label', async () => {
     const repository = repositoryWithNewFinding();
 
-    const focused = run(repository, ['--base', repository.baseRef, '--label', 'bug']);
+    const focused = await run(repository, ['--base', repository.baseRef, '--label', 'bug']);
 
     expect(focused.exitCode).toBe(0);
     expect(focused.stdoutText).toBe(
@@ -82,10 +82,10 @@ describe('runs focused with --label', () => {
     ).toEqual([HIDDEN]);
   });
 
-  it('lists the findings with the label, and their labels in the JSON output', () => {
+  it('lists the findings with the label, and their labels in the JSON output', async () => {
     const repository = repositoryWithNewFinding();
 
-    const focused = run(repository, [
+    const focused = await run(repository, [
       '--base',
       repository.baseRef,
       '--label',
@@ -102,11 +102,11 @@ describe('runs focused with --label', () => {
     ]);
   });
 
-  it('marks a focused --all run the same way', () => {
+  it('marks a focused --all run the same way', async () => {
     const repository = repositoryWithNewFinding();
     const outputRoot = 'reports/quality/snapshot';
 
-    const focused = run(repository, ['--all', '--label', 'bug'], outputRoot);
+    const focused = await run(repository, ['--all', '--label', 'bug'], outputRoot);
 
     expect(focused.exitCode).toBe(0);
     expect(focused.stdoutText).toBe(
@@ -129,10 +129,10 @@ describe('runs focused with --label', () => {
     ).toBe(1);
   });
 
-  it('counts the failing findings per label without --label', () => {
+  it('counts the failing findings per label without --label', async () => {
     const repository = repositoryWithNewFinding();
 
-    const full = run(repository, ['--base', repository.baseRef, '--json']);
+    const full = await run(repository, ['--base', repository.baseRef, '--json']);
     const json: unknown = JSON.parse(full.stdoutText);
 
     expect(full.exitCode).toBe(1);
@@ -156,10 +156,10 @@ describe('runs focused with --label', () => {
       ['--label', 'bug', '--shard-count', '2', '--shard-index', '0'],
       '--label cannot be combined with --shard-count; shards always run every analyzer',
     ],
-  ])('refuses %j', (arguments_, message) => {
+  ])('refuses %j', async (arguments_, message) => {
     const repository = repositoryWithNewFinding();
 
-    const refused = run(repository, arguments_);
+    const refused = await run(repository, arguments_);
 
     expect(refused.exitCode).toBe(2);
     expect(refused.stderrText).toBe(`nitpicker failed: ${message}\n`);

@@ -129,3 +129,18 @@ describe('the engine advice for an incompatible package', () => {
     expect(withEngineHint(MESSAGE)).toBe(MESSAGE);
   });
 });
+
+describe('a stack frame whose URL has a stray percent sign', () => {
+  it('still names the package of the file as written', () => {
+    const file = installPackage('@typescript-eslint/100%-utils', {
+      version: '8.46.2',
+      peerDependencies: { eslint: '^8.57.0 || ^9.0.0' },
+    });
+    const location = `file://${file}`;
+
+    const expected = MESSAGE.replace('@typescript-eslint/utils', '@typescript-eslint/100%-utils');
+
+    expect(incompatiblePackageMessage(stackAt(location), { cwd: root, major: 10 })).toBe(expected);
+    expect(incompatiblePackageMessage(stackAt(file), { cwd: root, major: 10 })).toBe(expected);
+  });
+});

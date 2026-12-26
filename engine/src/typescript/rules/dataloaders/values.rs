@@ -1,5 +1,7 @@
-//! `batch-values.mts`: what is wrong with a value a batch function returns.
+//! What is wrong with a value a batch function returns.
+use crate::engine::nodes::breadth_first;
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant};
+use crate::typescript::rules::support::nodes::{called_method, name_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
@@ -20,10 +22,6 @@ const PROMISE_WRAPPERS: [&str; 2] = ["all", "resolve"];
 struct Scope<'c, 'a, 's> {
     keys: &'c str,
     scopes: &'c Scopes<'a, 's>,
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn unwrap_once(node: Node) -> Option<Node> {
@@ -52,29 +50,27 @@ fn unwrap_value(node: Node) -> Node {
     current
 }
 
-fn method_of(call: Node) -> Option<String> {
-    call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| name_of(callee.node("property")))
-}
-
 fn is_row_query(call: Node) -> bool {
-    let method = method_of(call).unwrap_or_default();
-    ROW_METHODS.contains(&method.as_str()) && !(method == "find" && call.list("arguments").first().copied().flatten().is_some_and(is_function_node))
+    let method = called_method(call).unwrap_or_default();
+    ROW_METHODS.contains(&method.as_str())
+        && !(method == "find"
+            && call
+                .list("arguments")
+                .first()
+                .copied()
+                .flatten()
+                .is_some_and(is_function_node))
 }
 
 /// The node and everything under it, breadth first, like `descendants` of the ESLint rule.
 fn descendants(root: Node) -> Vec<Node> {
-    let mut all = vec![root];
-    let mut index = 0;
-    while index < all.len() {
-        let children = all[index].children();
-        all.extend(children);
-        index += 1;
-    }
-    all
+    breadth_first(root, Node::children)
 }
-
 fn uses_name(node: Node, names: &HashSet<String>) -> bool {
-    !names.is_empty() && descendants(node).into_iter().any(|item| item.is("Identifier") && item.name().is_some_and(|name| names.contains(name.as_ref())))
+    !names.is_empty()
+        && descendants(node)
+            .into_iter()
+            .any(|item| item.is("Identifier") && item.name().is_some_and(|name| names.contains(name.as_ref())))
 }
 
 fn origins_of<'s>(node: Node<'s>, scopes: &Scopes<'_, 's>) -> Vec<Node<'s>> {
@@ -94,7 +90,10 @@ impl<'s> Scope<'_, '_, 's> {
             if layers[index].iter().any(|item| uses_name(*item, &names)) {
                 return true;
             }
-            let next: Vec<Node> = layers[index].iter().flat_map(|item| origins_of(*item, self.scopes)).collect();
+            let next: Vec<Node> = layers[index]
+                .iter()
+                .flat_map(|item| origins_of(*item, self.scopes))
+                .collect();
             if layers.len() <= MAX_DERIVATION && !next.is_empty() {
                 layers.push(next);
             }
@@ -104,41 +103,64 @@ impl<'s> Scope<'_, '_, 's> {
     }
 
     fn is_guarded_by_keys(&self, node: Node<'s>) -> bool {
-        node.ancestors().any(|ancestor| ancestor.is("IfStatement") && ancestor.node("test").is_some_and(|test| self.derives_from_keys(test)))
+        node.ancestors().any(|ancestor| {
+            ancestor.is("IfStatement") && ancestor.node("test").is_some_and(|test| self.derives_from_keys(test))
+        })
     }
 
     fn prefilled_map(&self, receiver: Node<'s>) -> bool {
-        let origin = if receiver.is("Identifier") { resolve_constant(self.scopes, Some(receiver)) } else { None };
+        let origin = if receiver.is("Identifier") {
+            resolve_constant(self.scopes, Some(receiver))
+        } else {
+            None
+        };
         let keys = HashSet::from([self.keys.to_string()]);
         origin.is_some_and(|origin| {
             origin.is("NewExpression")
                 && name_of(origin.node("callee")).as_deref() == Some("Map")
-                && origin.nodes("arguments").into_iter().any(|argument| uses_name(argument, &keys))
+                && origin
+                    .nodes("arguments")
+                    .into_iter()
+                    .any(|argument| uses_name(argument, &keys))
         })
     }
 
     fn is_key_lookup(&self, node: Node<'s>, params: &HashSet<String>) -> bool {
-        if !node.is("CallExpression") || !method_of(node).is_some_and(|method| LOOKUPS.contains(&method.as_str())) {
+        if !node.is("CallExpression") || !called_method(node).is_some_and(|method| LOOKUPS.contains(&method.as_str())) {
             return false;
         }
-        if !node.nodes("arguments").into_iter().any(|argument| uses_name(argument, params)) {
+        if !node
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| uses_name(argument, params))
+        {
             return false;
         }
-        let owner = node.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+        let owner = node
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"));
         !owner.is_some_and(|owner| self.prefilled_map(owner))
     }
 
     fn first_assertion(&self, callback: Node<'s>, params: &HashSet<String>) -> Option<Node<'s>> {
-        descendants(callback)
-            .into_iter()
-            .find(|node| node.is("TSNonNullExpression") && node.node("expression").is_some_and(|inner| self.is_key_lookup(inner, params)))
+        descendants(callback).into_iter().find(|node| {
+            node.is("TSNonNullExpression")
+                && node
+                    .node("expression")
+                    .is_some_and(|inner| self.is_key_lookup(inner, params))
+        })
     }
 
     fn only_throws(&self, callee: Option<Node<'s>>) -> bool {
-        let body = resolve_function(self.scopes, callee).filter(|function| is_function_node(*function)).and_then(|function| function.node("body"));
+        let body = resolve_function(self.scopes, callee)
+            .filter(|function| is_function_node(*function))
+            .and_then(|function| function.node("body"));
         body.is_some_and(|body| {
             let statements = body.list("body");
-            body.is("BlockStatement") && statements.len() == 1 && statements[0].is_some_and(|only| only.is("ThrowStatement"))
+            body.is("BlockStatement")
+                && statements.len() == 1
+                && statements[0].is_some_and(|only| only.is("ThrowStatement"))
         })
     }
 
@@ -153,7 +175,11 @@ impl<'s> Scope<'_, '_, 's> {
             if self.is_key_lookup(node, params) {
                 return true;
             }
-            let origin = if node.is("Identifier") { resolve_constant(self.scopes, Some(node)).filter(|origin| *origin != node) } else { None };
+            let origin = if node.is("Identifier") {
+                resolve_constant(self.scopes, Some(node)).filter(|origin| *origin != node)
+            } else {
+                None
+            };
             pending.extend(origin);
             pending.extend(node.children());
         }
@@ -169,24 +195,33 @@ impl<'s> Scope<'_, '_, 's> {
 
     fn first_throw(&self, callback: Node<'s>, params: &HashSet<String>) -> Option<Node<'s>> {
         descendants(callback).into_iter().find(|node| {
-            let throws_here = node.is("ThrowStatement") || (node.is("CallExpression") && self.only_throws(node.node("callee")));
+            let throws_here =
+                node.is("ThrowStatement") || (node.is("CallExpression") && self.only_throws(node.node("callee")));
             throws_here && self.throws_on_missing(*node, params)
         })
     }
 
     fn map_problem(&self, call: Node<'s>) -> Option<(Kind, Node<'s>)> {
         let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-        let over_keys = name_of(callee.node("property")).as_deref() == Some("map") && name_of(callee.node("object")).as_deref() == Some(self.keys);
-        let callback = call.list("arguments").first().copied().flatten().filter(|_| over_keys)?;
+        let over_keys = name_of(callee.node("property")).as_deref() == Some("map")
+            && name_of(callee.node("object")).as_deref() == Some(self.keys);
+        let callback = call
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .filter(|_| over_keys)?;
         let params = param_names_of(callback);
-        let first = self.first_assertion(callback, &params).or_else(|| self.first_throw(callback, &params))?;
+        let first = self
+            .first_assertion(callback, &params)
+            .or_else(|| self.first_throw(callback, &params))?;
         Some((Kind::Lookup, first))
     }
 
     fn rows_problem(&self, call: Node<'s>) -> Option<(Kind, Node<'s>)> {
         let callee = call.node("callee");
         let receiver = callee
-            .filter(|callee| callee.is("MemberExpression") && method_of(call).as_deref() == Some("map"))
+            .filter(|callee| callee.is("MemberExpression") && called_method(call).as_deref() == Some("map"))
             .and_then(|callee| resolve_constant(self.scopes, callee.node("object")))
             .map(unwrap_value);
         let source = receiver.unwrap_or(call);
@@ -199,7 +234,11 @@ impl<'s> Scope<'_, '_, 's> {
             let empty = direct && inner.list("elements").is_empty() && !self.is_guarded_by_keys(value);
             return empty.then_some((Kind::Empty, value));
         }
-        if inner.is("CallExpression") { self.map_problem(inner).or_else(|| self.rows_problem(inner)) } else { None }
+        if inner.is("CallExpression") {
+            self.map_problem(inner).or_else(|| self.rows_problem(inner))
+        } else {
+            None
+        }
     }
 }
 
@@ -208,14 +247,22 @@ fn missing_condition(node: Node) -> Option<Node> {
     if parent.is("IfStatement") || parent.is("ConditionalExpression") {
         return parent.node("test");
     }
-    if parent.is("LogicalExpression") { parent.node("left") } else { None }
+    if parent.is("LogicalExpression") {
+        parent.node("left")
+    } else {
+        None
+    }
 }
 
 fn param_names_of(callback: Node) -> HashSet<String> {
     if !is_function_node(callback) {
         return HashSet::new();
     }
-    callback.nodes("params").into_iter().filter_map(|param| name_of(Some(param))).collect()
+    callback
+        .nodes("params")
+        .into_iter()
+        .filter_map(|param| name_of(Some(param)))
+        .collect()
 }
 
 /// `resolvedValue`: the value through awaits, assertions, `Promise.all`/`resolve` and constants, and whether no constant

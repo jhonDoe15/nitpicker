@@ -1,19 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findNearDuplicates as untypedFindNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
-import { nearDuplicateFindings as untypedNearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
+import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import { type GoParse, goParser, inPackage } from './test-support/parse-go.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { GoUnit } from './types/go-types.mts';
-
-const nearDuplicateFindings: (
-  units: readonly GoUnit[],
-  context: {
-    readonly analyzerName: string;
-    readonly isExcepted: () => boolean;
-    readonly roleOf: () => string;
-  },
-) => { message: string }[] = untypedNearDuplicateFindings;
-const findNearDuplicates: (units: readonly GoUnit[]) => object[] = untypedFindNearDuplicates;
 
 let parse: GoParse;
 
@@ -25,7 +14,6 @@ function messages(...lines: readonly string[]) {
   return nearDuplicateFindings(parse(inPackage(...lines)), {
     analyzerName: 'facts',
     isExcepted: () => false,
-    roleOf: () => 'production',
   }).map(({ message }) => message.split('. ')[0]);
 }
 
@@ -106,6 +94,80 @@ describe('near-duplicate on Go', () => {
 
   it('skips copies that only differ by the number type, as the JVM primitive families', () => {
     expect(messages(...SUMS)).toEqual([]);
+  });
+
+  it.each([
+    ['slices', 'make([]Alpha, 3)', 'make([]Beta, 3)', '[]Alpha / []Beta'],
+    [
+      'maps',
+      'make(map[string]Alpha)',
+      'make(map[string]Beta)',
+      'map[string]Alpha / map[string]Beta',
+    ],
+    ['pointers', 'new(Alpha)', 'new(Beta)', 'Alpha / Beta'],
+  ])('calls the difference a type in copies that make different %s', (_, left, right, shown) => {
+    const load = (name: string, made: string) =>
+      `func ${name}(source Source) int { made := ${made}; for source.Next() { source.Scan(made); if source.Failed() { return -1 } }; source.Close(made); return source.Count() }`;
+
+    expect(messages(load('LoadB', left), load('LoadA', right))).toEqual([
+      `LoadB(Source) is a copy of LoadA(Source) (pkg/rules.go:4) apart from 1 type (${shown})`,
+    ]);
+  });
+
+  const CONVERTED = ['type Alpha struct{ Size int }', 'type Beta struct{ Size int }'];
+  const converting = (name: string, callee: string, before = '') =>
+    `func ${name}(source Source) int { ${before}made := ${callee}(source.Ptr); for source.Next() { source.Scan(made); if source.Failed() { return -1 } }; source.Close(made); return source.Count() }`;
+
+  it.each([
+    ['a pointer conversion', '(*Alpha)', '(*Beta)', '*Alpha / *Beta'],
+    ['a pointer to a pointer', '(**Alpha)', '(**Beta)', '**Alpha / **Beta'],
+    ['a pointer to an imported type', '(*wire.Head)', '(*wire.Tail)', '*Head / *Tail'],
+    ['a conversion without a pointer', 'Alpha', 'Beta', 'Alpha / Beta'],
+  ])('calls the difference a type in %s', (_, left, right, shown) => {
+    const lines = [
+      'import "demo/wire"',
+      ...CONVERTED,
+      converting('LoadB', left),
+      converting('LoadA', right),
+    ];
+
+    expect(messages(...lines)).toEqual([
+      `LoadB(Source) is a copy of LoadA(Source) (pkg/rules.go:7) apart from 1 type (${shown})`,
+    ]);
+  });
+
+  it('skips copies that only convert to pointers of other basic types', () => {
+    expect(messages(converting('LoadB', '(*int32)'), converting('LoadA', '(*uint32)'))).toEqual([]);
+  });
+
+  it('keeps types of one name in two packages apart', () => {
+    const units = ['a', 'b'].flatMap((home) =>
+      parse(inPackage(...CONVERTED, converting('Load', '(*Alpha)')), `${home}/rules.go`),
+    );
+    const [found] = nearDuplicateFindings(units, {
+      analyzerName: 'facts',
+      isExcepted: () => false,
+    });
+
+    expect(found?.message).toBe(
+      'Load(Source) is a copy of Load(Source) (a/rules.go:5) apart from 1 type (...*b#Alpha / ...*a#Alpha). Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor. If this is intended, add {"rule":"near-duplicate","paths":["b/rules.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
+  });
+
+  it.each([
+    ['a package variable', '(*first)', '(*second)', ''],
+    ['a parameter that shadows a type', '(*Alpha)', '(*Beta)', 'Alpha, Beta := first, second; '],
+  ])('keeps a call through a dereferenced function variable: %s', (_, left, right, before) => {
+    const lines = [
+      ...CONVERTED,
+      'var first, second *func(Ptr) int',
+      converting('LoadB', left, before),
+      converting('LoadA', right, before),
+    ];
+
+    expect(messages(...lines)).toEqual([
+      expect.stringMatching(/^LoadB\(Source\) is a copy of LoadA\(Source\) .* 1 value /u),
+    ]);
   });
 
   it('still reports a copy that differs by a number', () => {

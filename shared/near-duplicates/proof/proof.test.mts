@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { findNearDuplicates } from '../engine.mts';
-import type { ProveLogic, Refutation, SkippedPair } from '../engine.mts';
+import { findNearDuplicates, prepareUnit } from '../engine.mts';
+import type { Refutation, SkippedPair } from '../engine.mts';
 import { present, tripleOf } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { inlinedTrees } from './inline.mts';
-import { proveSameLogicWith } from './prove.mts';
-import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
+import { logicPairs } from './candidates.mts';
+import { programOf } from './program.mts';
 
-function found(source: string, overridable: readonly string[] = [], proveLogic?: ProveLogic) {
+function found(source: string, overridable: readonly string[] = []) {
   const refuted: Refutation[] = [];
   const units = javascriptUnits(source).map((unit) =>
     overridable.includes(unit.name) ? { ...unit, final: false } : unit,
   );
-  const searched = findNearDuplicates(units, { refuted, proveLogic });
+  const searched = findNearDuplicates(units, { refuted });
   const findings = searched.map(({ verdict, proof, units }) => ({
     verdict,
     proof,
@@ -164,7 +164,7 @@ describe('copies proved equal by library models', () => {
 
 describe('copies proved equal by the solver', () => {
   it('proves guards in another order equal and refutes a reordering that changes the result', () => {
-    const counterexample = 'isStrict = true, isCached = true, total = -1.0';
+    const counterexample = 'isStrict = true, isCached = true, total = 1.0';
 
     expect(found(MODES)).toEqual({
       findings: [
@@ -180,39 +180,6 @@ describe('copies proved equal by the solver', () => {
   });
 });
 
-describe('copies proved with the engine solver answering first', () => {
-  it('takes the checks the engine settles and asks Z3 nothing about them', () => {
-    const everyCheckHolds: AnswerFirst = (questions) =>
-      questions.map(([id]): [string, unknown] => [id, 'true']);
-    const proved = found(MODES, [], proveSameLogicWith(everyCheckHolds));
-
-    expect(proved).toEqual({
-      findings: [
-        { verdict: 'same', proof: 'logic', units: ['pickMode', 'chooseMode'] },
-        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'chooseMode'] },
-        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'pickMode'] },
-      ],
-      refusals: [],
-    });
-  });
-
-  it('asks Z3 what the engine leaves open, so the proof is the one Z3 gives alone', () => {
-    const conditionalOrExplained: boolean[] = [];
-    const settlesNothing: AnswerFirst = (questions) => {
-      for (const [, { explain, conditions }] of questions) {
-        conditionalOrExplained.push(explain || conditions.length > 0);
-      }
-      return [];
-    };
-
-    expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
-    expect([conditionalOrExplained.length > 0, conditionalOrExplained.includes(true)]).toEqual([
-      true,
-      false,
-    ]);
-  });
-});
-
 describe('copies proved equal after inlining same-file helpers', () => {
   it('inlines guard helpers and predicates, but not a call with a computed argument', () => {
     expect(found(HELPERS).findings).toEqual([
@@ -220,6 +187,22 @@ describe('copies proved equal after inlining same-file helpers', () => {
       { verdict: 'same', proof: 'inlined', units: ['predicateSpelledOut', 'viaPredicate'] },
       { verdict: 'same', proof: 'inlined', units: ['spelledOut', 'viaHelper'] },
     ]);
+  });
+
+  it('inlines helpers in a change-scoped run, for the changed function and its partner', () => {
+    const units = javascriptUnits(HELPERS);
+    const findings = findNearDuplicates(units, { changed: ['sample.js#viaHelper'] });
+
+    expect(findings.map(({ verdict, proof, units: pair }) => [verdict, proof, ...pair])).toEqual([
+      ['same', 'inlined', 'sample.js#spelledOut', 'sample.js#viaHelper'],
+    ]);
+  });
+
+  it('finds the same inlined pairs with or without the change scope', () => {
+    const units = javascriptUnits(HELPERS);
+    const scoped = findNearDuplicates(units, { changed: units.map(({ id }) => id) });
+
+    expect(scoped).toEqual(findNearDuplicates(units));
   });
 
   it('leaves a helper alone when it can be overridden', () => {
@@ -261,7 +244,9 @@ describe('copies proved equal after inlining same-file helpers', () => {
       return { ...unit, tree: { ...unit.tree, children } };
     });
 
-    const proofs = findNearDuplicates(units, { failed }).map(({ proof }) => proof);
+    const proofs = findNearDuplicates(units, { onSkipped: (skipped) => failed.push(skipped) }).map(
+      ({ proof }) => proof,
+    );
 
     expect(failed).toEqual([]);
     expect(proofs).not.toContain('logic');
@@ -270,5 +255,38 @@ describe('copies proved equal after inlining same-file helpers', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('pairing functions whose guards give the same answers', () => {
+  const units = javascriptUnits(LOAN_CHECKS).map((unit) => prepareUnit(unit));
+  const guarded = present(
+    javascriptUnits(`
+      function pick(a, b) {
+        if (a > 10) { return send(a, b, a.id, b.id, a.kind, 'big'); }
+        if (b > 10) { return send(a, b, a.id, b.id, a.kind, 'bigger'); }
+        return send(a, b, a.id, b.id, a.kind, 'small');
+      }`)[0],
+  );
+  const twins = [prepareUnit(guarded), prepareUnit({ ...guarded, id: 'other' })];
+
+  it('keeps a pair when only its second function is in scope', () => {
+    expect(logicPairs(units, () => false)).toEqual([]);
+    expect(logicPairs(twins, (position) => position === 1)).toEqual([1]);
+  });
+});
+
+describe('reading a function as guards', () => {
+  const programFrom = (body: string) => {
+    const unit = present(javascriptUnits(`function read(a) {${body}}`)[0]);
+    return programOf(unit, unit.tree);
+  };
+
+  it('gives up on a conditional assignment to a local that holds nothing yet', () => {
+    expect(programFrom('let x; if (a) { x = 1; }').context.locals.get('x')).toBeUndefined();
+  });
+
+  it('has no statement left when the body only declares locals', () => {
+    expect(programFrom('const x = a;').fallback).toEqual({ body: [] });
   });
 });

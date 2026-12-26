@@ -34,20 +34,20 @@ afterEach(() => {
 });
 
 describe('quality snapshot run', () => {
-  it('is clean when no analyzer reports an enforceable finding', () => {
+  it('is clean when no analyzer reports an enforceable finding', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
     });
 
-    const report = runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
 
     expect(report.summary.overallStatus).toBe('clean');
     expect(report.summary.enforceableFindings).toBe(0);
     expect(report.findings).toEqual([]);
   });
 
-  it('turns the status into a tool error when the run carries a setup error', () => {
+  it('turns the status into a tool error when the run carries a setup error', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy(),
       'src/main/clean.ts': 'export const clean = true;\n',
@@ -60,7 +60,7 @@ describe('quality snapshot run', () => {
       message: 'No TypeScript or JavaScript files under src; nothing was analyzed.',
     };
 
-    const report = runQualitySnapshot({
+    const report = await runQualitySnapshot({
       analyzers: [fakeAnalyzer()],
       projectRoot,
       setupErrors: [setupError],
@@ -70,13 +70,13 @@ describe('quality snapshot run', () => {
     expect(report.toolErrors).toEqual([setupError]);
   });
 
-  it('reports violations for every enforceable finding present right now, with no baseline', () => {
+  it('reports violations for every enforceable finding present right now, with no baseline', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy(),
       'src/main/existing.ts': findingLine(finding({ identity: 'existing' })),
     });
 
-    const report = runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
 
     expect(report.summary.overallStatus).toBe('violations');
     expect(report.summary.enforceableFindings).toBe(1);
@@ -103,7 +103,7 @@ describe('quality snapshot run', () => {
     ]);
   });
 
-  it('does not count a descriptive finding as a violation', () => {
+  it('does not count a descriptive finding as a violation', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy(),
       'src/main/metric.ts': findingLine(
@@ -115,14 +115,14 @@ describe('quality snapshot run', () => {
       ),
     });
 
-    const report = runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
 
     expect(report.summary.overallStatus).toBe('clean');
     expect(report.summary.enforceableFindings).toBe(0);
     expect(report.findings).toHaveLength(1);
   });
 
-  it('separates a finding an analyzer reports as its own tool error', () => {
+  it('separates a finding an analyzer reports as its own tool error', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy(),
       'src/main/broken.ts': findingLine(
@@ -130,7 +130,7 @@ describe('quality snapshot run', () => {
       ),
     });
 
-    const report = runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
 
     expect(report.summary.overallStatus).toBe('tool-error');
     expect(report.findings).toEqual([]);
@@ -145,12 +145,41 @@ describe('quality snapshot run', () => {
     ]);
   });
 
-  it('surfaces an analyzer crash as a tool error rather than throwing', () => {
+  it('keeps every tool error when two differ only in what they say', async () => {
+    const lines = ['first', 'second'].map((message) =>
+      findingLine(finding({ identity: message, classification: 'tool-error', message })),
+    );
+    const projectRoot = createFixtureRoot({
+      'quality-policy.json': policy(),
+      'src/main/broken.ts': lines.join(''),
+    });
+
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+
+    expect(report.toolErrors.map(({ message }) => message)).toStrictEqual(['first', 'second']);
+  });
+
+  it('lists what the analyzers leave out once each, in order', async () => {
+    const projectRoot = createFixtureRoot({
+      'quality-policy.json': policy(),
+      'src/main/clean.ts': 'export const clean = true;\n',
+    });
+    const analyzers = [
+      fakeAnalyzer({ exclusions: ['vendor', 'generated', 'vendor'] }),
+      fakeAnalyzer({ name: 'second-analyzer', exclusions: undefined }),
+    ];
+
+    const report = await runQualitySnapshot({ analyzers, projectRoot });
+
+    expect(report.summary.exclusions).toStrictEqual(['generated', 'vendor']);
+  });
+
+  it('surfaces an analyzer crash as a tool error rather than throwing', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy({ mode: 'crash' }),
     });
 
-    const report = runQualitySnapshot({
+    const report = await runQualitySnapshot({
       analyzers: [fakeAnalyzer()],
       projectRoot,
       runTasks: undefined,

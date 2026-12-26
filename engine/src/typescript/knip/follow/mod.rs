@@ -2,7 +2,7 @@
 //! (`storeConfigFilePath` of `WorkspaceWorker.runPlugins`): each `config` input goes through `handleInput`, and a
 //! file inside the workspace is kept for its plugin, either joining the plugin's own patterns when the plugin has not
 //! run yet or read in the second pass that follows the plugins. A run with `--dir` as knip's only workspace.
-pub(super) mod handle;
+pub(crate) mod handle;
 mod ignored;
 
 #[cfg(test)]
@@ -19,11 +19,22 @@ pub struct Store<'a> {
     waiting: Vec<(String, Vec<String>)>,
     seen: BTreeMap<String, BTreeSet<String>>,
     pub pending: Vec<String>,
+    /// Every config input given to `handleInput`, for the packages they name.
+    pub handled: Vec<Value>,
 }
 
 impl<'a> Store<'a> {
     pub fn new(cwd: String, manifest: &'a Value, monorepo: bool) -> Store<'a> {
-        Store { cwd, manifest, monorepo, waiting: Vec::new(), seen: BTreeMap::new(), pending: Vec::new() }
+        let (waiting, seen, pending, handled) = (Vec::new(), BTreeMap::new(), Vec::new(), Vec::new());
+        Store {
+            cwd,
+            manifest,
+            monorepo,
+            waiting,
+            seen,
+            pending,
+            handled,
+        }
     }
 
     /// The config files of one plugin already read, lent to one of its runs and given back with `keep_seen`.
@@ -41,14 +52,18 @@ impl<'a> Store<'a> {
             self.pending.push("config input without a plugin".to_string());
             return;
         };
+        self.handled.push(input.clone());
         let file = match handle(input, &self.cwd, self.manifest) {
             Handled::File(file) => file,
             Handled::Nothing => return,
             Handled::Pending(reason) => return self.pending.push(reason.to_string()),
         };
-        let Some(relative) = file.strip_prefix(&self.cwd).and_then(|rest| rest.strip_prefix('/')) else { return };
+        let Some(relative) = file.strip_prefix(&self.cwd).and_then(|rest| rest.strip_prefix('/')) else {
+            return;
+        };
         if self.monorepo {
-            self.pending.push("config files in a workspace with workspaces".to_string());
+            self.pending
+                .push("config files in a workspace with workspaces".to_string());
             return;
         }
         if self.seen.get(plugin).is_some_and(|seen| seen.contains(relative)) {

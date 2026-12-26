@@ -1,85 +1,91 @@
 package nitpicker.kotlinpsi.metrics;
 
-import java.util.*;
-import java.util.stream.Collectors;
-import nitpicker.kotlinpsi.common.Json;
-import org.jetbrains.kotlin.psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.annotationNames;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.kotlinpsi.input.ParsedSource;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtProperty;
 
 public final class FileClasses {
-  private FileClasses() {}
+  private static final String EXTENSION = ".kt";
 
-  public static String describe(KtFile file, String relative, Set<String> claimedFacades) {
+  private final Set<String> multifileFacades = new HashSet<>();
+
+  public Map<String, Object> describe(ParsedSource source) {
+    KtFile file = source.file();
     String packageName = file.getPackageFqName().asString();
-    String prefix = packageName.isEmpty() ? "" : packageName + ".";
+    return m(
+        "file",
+        source.relative(),
+        "package",
+        packageName,
+        "classes",
+        classes(file, packageName.isEmpty() ? "" : packageName + "."),
+        "imports",
+        file.getImportDirectives().stream().map(FileClasses::imported).toList());
+  }
+
+  private List<String> classes(KtFile file, String prefix) {
     List<String> classes = new ArrayList<>();
-    boolean facade = false;
     for (KtDeclaration declaration : file.getDeclarations()) {
-      if (declaration instanceof KtClassOrObject) {
-        String name = ((KtClassOrObject) declaration).getName();
-        if (name != null) {
-          classes.add(prefix + name);
-        }
-      } else if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty) {
-        facade = true;
+      if (declaration instanceof KtClassOrObject type) {
+        classes.add(prefix + type.getName());
       }
     }
-    if (facade) {
-      String facadeName = jvmName(file);
-      if (facadeName == null) {
-        facadeName = facadeOf(file.getName());
-      }
-      if (multifile(file)) {
-        classes.add(prefix + facadeName + "__" + facadeOf(file.getName()));
-      }
-      if (!multifile(file) || claimedFacades.add(prefix + facadeName)) {
-        classes.add(prefix + facadeName);
+    if (file.getDeclarations().stream().anyMatch(FileClasses::needsFacade)) {
+      classes.add(prefix + codeClass(file));
+      String facade = prefix + facadeName(file);
+      if (isMultifile(file) && multifileFacades.add(facade)) {
+        classes.add(facade);
       }
     }
-    List<String> imports = new ArrayList<>();
-    for (KtImportDirective directive : file.getImportDirectives()) {
-      if (directive.getImportedFqName() != null) {
-        imports.add(Json.quote(directive.getImportedFqName().asString() + (directive.isAllUnder() ? ".*" : "")));
-      }
-    }
-    return "{\"file\":" + Json.quote(relative) + ",\"package\":" + Json.quote(packageName) + ",\"classes\":["
-        + classes.stream().map(Json::quote).collect(Collectors.joining(",")) + "],\"imports\":["
-        + String.join(",", imports) + "]}";
+    return classes;
+  }
+
+  private static boolean needsFacade(KtDeclaration declaration) {
+    return declaration instanceof KtNamedFunction || declaration instanceof KtProperty;
+  }
+
+  private static String imported(KtImportDirective directive) {
+    return directive.getImportedFqName().asString() + (directive.isAllUnder() ? ".*" : "");
   }
 
   public static String codeClass(KtFile file) {
-    String facadeName = jvmName(file);
-    if (facadeName == null) {
-      facadeName = facadeOf(file.getName());
-    }
-    return multifile(file) ? facadeName + "__" + facadeOf(file.getName()) : facadeName;
+    String facade = facadeName(file);
+    return isMultifile(file) ? facade + "__" + defaultFacade(file.getName()) : facade;
   }
 
-  private static boolean multifile(KtFile file) {
+  private static boolean isMultifile(KtFile file) {
+    return annotationNames(file).contains("JvmMultifileClass");
+  }
+
+  private static String facadeName(KtFile file) {
     return file.getAnnotationEntries().stream()
-        .anyMatch(
-            entry ->
-                entry.getShortName() != null && "JvmMultifileClass".equals(entry.getShortName().asString()));
+        .filter(entry -> "JvmName".equals(entry.getShortName().asString()))
+        .filter(entry -> !entry.getValueArguments().isEmpty())
+        .map(entry -> entry.getValueArguments().get(0).getArgumentExpression().getText())
+        .map(name -> name.replace("\"", ""))
+        .findFirst()
+        .orElseGet(() -> defaultFacade(file.getName()));
   }
 
-  private static String jvmName(KtFile file) {
-    for (KtAnnotationEntry entry : file.getAnnotationEntries()) {
-      if ("JvmName".equals(entry.getShortName() == null ? null : entry.getShortName().asString())
-          && !entry.getValueArguments().isEmpty()) {
-        String argument = entry.getValueArguments().get(0).getArgumentExpression().getText();
-        return argument.replace("\"", "");
-      }
-    }
-    return null;
-  }
-
-  private static String facadeOf(String fileName) {
-    String base = fileName.endsWith(".kt") ? fileName.substring(0, fileName.length() - 3) : fileName;
+  private static String defaultFacade(String fileName) {
     StringBuilder name = new StringBuilder();
-    for (int i = 0; i < base.length(); i++) {
-      char c = base.charAt(i);
-      name.append(Character.isJavaIdentifierPart(c) ? c : '_');
+    for (int i = 0; i < fileName.length() - EXTENSION.length(); i++) {
+      char character = fileName.charAt(i);
+      name.append(Character.isJavaIdentifierPart(character) ? character : '_');
     }
-    if (name.length() > 0) {
+    if (!name.isEmpty()) {
       name.setCharAt(0, Character.toUpperCase(name.charAt(0)));
     }
     return name + "Kt";

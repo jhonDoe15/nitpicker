@@ -1,3 +1,4 @@
+import { presetTitle, type PresetId } from '../languages/presets.mts';
 import { exceptionEntryText, exceptionSentence } from '../messages/exception-sentence.mts';
 import type {
   EntryDefaults,
@@ -15,16 +16,19 @@ export function asSentence(text: string): string {
   return SENTENCE_END.test(capitalized) ? capitalized : `${capitalized}.`;
 }
 
-export const PRESET_TITLES: Readonly<Record<string, string>> = {
-  typescript: 'TypeScript',
-  javascript: 'JavaScript',
-  java: 'Java',
-  kotlin: 'Kotlin',
-  python: 'Python',
-  rust: 'Rust',
-};
+const REFERENCE_PRESETS: readonly PresetId[] = [
+  'typescript',
+  'javascript',
+  'java',
+  'kotlin',
+  'python',
+  'go',
+  'rust',
+];
 
-export const PRESETS: string[] = Object.keys(PRESET_TITLES);
+export const PRESETS: string[] = [...REFERENCE_PRESETS];
+
+export { presetTitle } from '../languages/presets.mts';
 
 const PATH_PLACEHOLDER = '<path>';
 const NOT_ANCHOR = /[^a-z0-9]+/gu;
@@ -53,21 +57,24 @@ export function exceptionSnippet({
   });
 }
 
-export function presetTitle(preset: string): string {
-  return PRESET_TITLES[preset] ?? preset;
-}
-
 export function joinedWords(words: readonly string[]): string {
   return words.length < 2
     ? words.join('')
     : `${words.slice(0, -1).join(', ')} and ${words.slice(-1).join('')}`;
 }
 
+function hasPresetRoute(
+  route: ExceptionRoute,
+  preset: string,
+): route is ExceptionRoute & { readonly key: string } {
+  return route.key !== undefined && route.presetNotes?.[preset] === undefined;
+}
+
 export function exceptionFor(
   { exception }: { readonly exception: ExceptionRoute },
   preset: string,
 ): ExceptionRoute | undefined {
-  if (exception.key === undefined || exception.presetNotes?.[preset] !== undefined) {
+  if (!hasPresetRoute(exception, preset)) {
     return undefined;
   }
   const nativeRule = exception.presetRules?.[preset];

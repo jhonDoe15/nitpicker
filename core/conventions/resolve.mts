@@ -9,13 +9,10 @@ import {
   lazySource,
   workingTreeSource,
 } from './sources.mts';
-import {
-  builtInExcludedGlobs,
-  conventionChoices,
-  globMatcher,
-  ignoredChoiceNote,
-  isValidChoice,
-} from './typed/convention-views.mts';
+import { builtInExcludedGlobs } from './typed/convention-views.mts';
+import { conventionChoices } from '../../shared/conventions/detect.mts';
+import { globMatcher } from '../../shared/paths/glob.mts';
+import { ignoredChoiceNote, isValidChoice } from '../../shared/conventions/settings.mts';
 import { conventionsReport } from './typed/conventions-report.mts';
 import { detect, layoutFilter } from './typed/measured-conventions.mts';
 import { fieldOf, isPlainObject, textsOf } from '../../shared/values/readers.mts';
@@ -127,15 +124,17 @@ function splitProject(
   project: ProjectChoices,
   definitions: readonly ConventionDefinition[],
 ): { usable: ProjectChoices; ignored: string[] } {
+  const byId = new Map(definitions.map((definition) => [definition.id, definition]));
   const entries = Object.entries(project).flatMap(([id, entry]) => {
-    const definition = definitions.find((candidate) => candidate.id === id);
+    const definition = byId.get(id);
     return definition === undefined ? [] : [{ id, entry, definition }];
   });
   const valid = entries.filter(({ definition, entry }) => isValidChoice(definition, entry.choice));
+  const usable = new Set(valid);
   return {
     usable: Object.fromEntries(valid.map(({ id, entry }) => [id, entry])),
     ignored: entries
-      .filter((item) => !valid.includes(item))
+      .filter((item) => !usable.has(item))
       .map(({ definition, entry }) => ignoredChoiceNote(definition, entry)),
   };
 }
@@ -167,7 +166,7 @@ function projectStyleSource(
   function accepts(file: string): boolean {
     return !excluded.some((glob) => glob.test(file));
   }
-  return lazySource(() => filteredSource((useBase() ? base : head) ?? head, accepts));
+  return lazySource(() => filteredSource(base !== undefined && useBase() ? base : head, accepts));
 }
 
 function conventionContext({
@@ -223,10 +222,14 @@ function detectedConventions(
     style.project,
     { pinned: config.conventions, followsConfig: true },
   );
-  return fromProject(measured, style.derive?.(measured) ?? {}, {
-    pinned: config.conventions,
-    followsConfig: false,
-  });
+  return fromProject(
+    measured,
+    { ...style.derive?.(measured) },
+    {
+      pinned: config.conventions,
+      followsConfig: false,
+    },
+  );
 }
 
 function votedConventions(
@@ -261,7 +264,7 @@ function followConventions({
     const detected = detectedConventions(config, context);
     const conventions = appliedChoices(detected, context.definitions);
     const followed = context.definitions.filter(
-      ({ id }) => conventions[id] !== undefined || context.style.project[id] !== undefined,
+      ({ id }) => Object.hasOwn(conventions, id) || Object.hasOwn(context.style.project, id),
     );
     const report = conventionsReport({
       detected,

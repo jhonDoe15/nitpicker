@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, type Subjected } from '../typed/typed-scan.mts';
-import { foundRuleLines as found } from '../typed/scan-found.mts';
-import {
-  logTemplates as untypedLogTemplates,
-  shellCommands as untypedShellCommands,
-  standardStreams as untypedStandardStreams,
-} from './calls.mts';
-
-const logTemplates: Check<Ruled> = untypedLogTemplates;
-const shellCommands: Check<Subjected> = untypedShellCommands;
-const standardStreams: Check<Ruled> = untypedStandardStreams;
+import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
+import { logTemplates, shellCommands, standardStreams } from './calls.mts';
 
 function body(lines: string[]) {
   return `fun f(user: String, repo: Repo, items: List<String>) {\n${lines.map((line: string) => `    ${line}`).join('\n')}\n}\n`;
@@ -52,9 +43,10 @@ describe('logTemplates', () => {
     ['a concatenated const val', 'log.info("Starting " + APP)'],
     ['a const val in a template', 'log.info("Starting $APP")'],
     ['a lowercase const val in a template', `log.info("Starting \${name}")`],
+    ['a const val of an object', `log.info("Starting \${Names.app}")`],
     ['an object constant', 'log.info("Starting " + Names.APP + " " + 2)'],
   ])('passes %s, a compile-time constant', (_name, line) => {
-    const source = `private const val APP = "orders"\nprivate const val name = "orders"\n${body([line])}`;
+    const source = `object Names { const val app = "a" }\nprivate const val APP = "orders"\nprivate const val name = "orders"\n${body([line])}`;
 
     expect(found(logTemplates, source)).toEqual([]);
   });
@@ -115,5 +107,11 @@ describe('standardStreams', () => {
     ['a Spring application', '@SpringBootApplication\nclass App {\n    val out = System.out\n}\n'],
   ])('passes %s', (_name, source) => {
     expect(found(standardStreams, source)).toEqual([]);
+  });
+});
+
+describe('logTemplates with a message held in a name', () => {
+  it('passes a log call that has no literal in its message', () => {
+    expect(found(logTemplates, body(['log.info(user)']))).toEqual([]);
   });
 });

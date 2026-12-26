@@ -1,0 +1,90 @@
+{
+  "id": "persisted-enum-changed",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "inserted-state",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c05675ff4f79",
+          "rule": "persisted-enum-changed",
+          "file": "src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java",
+          "line": 7,
+          "message": "DataExportState is stored by position in DataExport.dataExportState, and this change moves IN_CREATION. Rows that hold the position 1 now read as QUEUED. Keep the stored constants, or add a migration that rewrites the rows.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "e626a208b37c",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java",
+          "line": 7,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "reordered-device",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "069eba516ed9",
+          "rule": "persisted-enum-changed",
+          "file": "src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java",
+          "line": 6,
+          "message": "PushNotificationDeviceType is stored by position in PushNotificationDeviceConfiguration.deviceType, and this change moves FIREBASE. Rows that hold the position 0 now read as APNS. Keep the stored constants, or add a migration that rewrites the rows.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "52b4466ce97f",
+          "rule": "RequireExplicitNullMarking",
+          "file": "src/main/java/de/tum/cit/aet/artemis/notification/domain/push_notification/PushNotificationDeviceType.java",
+          "line": 6,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "artemis-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

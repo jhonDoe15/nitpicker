@@ -10,9 +10,16 @@ use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
 use super::{Context, Reported};
 use crate::engine::finding::Finding;
+use crate::typescript::rules::support::nodes::is_function;
 use std::cell::Cell;
 
-pub const RULES: &[&str] = &[listeners::RULE, timers::INTERVAL, timers::TIMEOUT, observers::RESIZE, observers::INTERSECTION];
+pub const RULES: &[&str] = &[
+    listeners::RULE,
+    timers::INTERVAL,
+    timers::TIMEOUT,
+    observers::RESIZE,
+    observers::INTERSECTION,
+];
 
 const HAND_BACK: &str = "_HandBack";
 
@@ -51,7 +58,17 @@ fn checked(context: &mut Context, rule: &str, run: fn(&mut Context)) {
     if take_unsure() | GAVE_UP.with(|gave_up| gave_up.replace(false)) {
         context.findings.truncate(before);
         let file = context.display().to_string();
-        let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message: rule.to_string(), symbol: None, priority: None, arguments: None, end: None };
+        let finding = Finding {
+            file,
+            line: 1,
+            column: 1,
+            rule: HAND_BACK.into(),
+            message: rule.to_string(),
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
         context.findings.push(Reported::from(finding));
     }
 }
@@ -71,24 +88,29 @@ fn names_an_effect(text: &str) -> bool {
 
 /// `isUseEffectLikeCall`: a call of a function named like `useEffect`.
 fn is_effect_call(node: Node) -> bool {
-    node.is("CallExpression") && callee_name(node).is_some_and(|name| {
-        let middle = name.strip_prefix("use").and_then(|rest| rest.strip_suffix("Effect"));
-        middle.is_some_and(|middle| middle.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
-    })
+    node.is("CallExpression")
+        && callee_name(node).is_some_and(|name| {
+            let middle = name.strip_prefix("use").and_then(|rest| rest.strip_suffix("Effect"));
+            middle.is_some_and(|middle| middle.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'))
+        })
 }
 
 /// `isUseEffectSetupCallback`.
 fn is_setup(node: Option<Node>) -> bool {
-    let Some(expression) = node.map(unwrap) else { return false };
-    expression.parent().is_some_and(|call| call.is("CallExpression") && call.list("arguments").first() == Some(&Some(expression)) && is_effect_call(call))
+    let Some(expression) = node.map(unwrap) else {
+        return false;
+    };
+    expression.parent().is_some_and(|call| {
+        call.is("CallExpression") && call.list("arguments").first() == Some(&Some(expression)) && is_effect_call(call)
+    })
 }
 
 /// `isUseEffectCleanupCallback`.
 fn is_cleanup(node: Node) -> bool {
     let expression = unwrap(node);
-    let enclosing = expression.ancestors().find(|ancestor| values::is_function(*ancestor));
+    let enclosing = expression.ancestors().find(|ancestor| is_function(*ancestor));
     let returned = expression.ancestors().find(|ancestor| ancestor.is("ReturnStatement"));
-    if enclosing != returned.and_then(|statement| statement.ancestors().find(|ancestor| values::is_function(*ancestor))) {
+    if enclosing != returned.and_then(|statement| statement.ancestors().find(|ancestor| is_function(*ancestor))) {
         return false;
     }
     is_setup(enclosing)
@@ -103,11 +125,13 @@ enum Phase {
 /// The closest function around the node that is an effect's setup or cleanup callback, with which it is: the last
 /// entry of the plugin's function stack that is not `"other"`.
 fn phase_of(node: Node) -> Option<(Phase, Node)> {
-    node.ancestors().filter(|ancestor| values::is_function(*ancestor)).find_map(|function| {
-        if is_setup(Some(function)) {
-            Some((Phase::Setup, function))
-        } else {
-            is_cleanup(function).then_some((Phase::Cleanup, function))
-        }
-    })
+    node.ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .find_map(|function| {
+            if is_setup(Some(function)) {
+                Some((Phase::Setup, function))
+            } else {
+                is_cleanup(function).then_some((Phase::Cleanup, function))
+            }
+        })
 }

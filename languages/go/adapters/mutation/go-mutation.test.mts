@@ -4,8 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGoAnalyzers, GO_MUTATION_ANALYZER_NAME } from '../go-analyzer.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { readMutationFindings } from '../typed/go-run-readers.mts';
-import { runMutant } from './mutation-run.mts';
+import { readMutationFindings } from './go-mutation.mts';
+import { baselineRun, packagesOf, runMutant, runnersOf, testersOf } from './mutation-run.mts';
+import { createGoContext } from '../go-steps.mts';
 import { onChangedLine } from './mutation-scope.mts';
 
 const roots: string[] = [];
@@ -210,5 +211,148 @@ describe('Go mutation findings', () => {
         ],
       ],
     ]);
+  });
+});
+
+describe('Go mutation summaries of many packages', () => {
+  it('names five failing packages and the capped files, and counts the rest', () => {
+    const failing = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const root = snapshot([mutant({ status: 'Skipped', failing, function: undefined })]);
+    writeFileSync(
+      path.join(root.reportRoot, 'mutation.json'),
+      JSON.stringify({
+        results: [mutant({ status: 'Skipped', failing })],
+        weakened: [],
+        capped: failing,
+      }),
+    );
+    const messages = readMutationFindings(root).map(({ message }) => message);
+    expect(messages).toEqual([
+      'Mutation testing skipped 1 mutant: the tests of a, b, c, d, e and 1 more fail. Fix the tests and rerun.',
+      'The changed tests sit next to more than 10 files, so weaker tests were not checked in a, b, c, d, e and 1 more. Run `nitpicker --all` to mutate every file.',
+      'Skipped mutants',
+    ]);
+  });
+
+  it('keys a mutant outside a function of a file that is gone without an anchor', () => {
+    const gone = mutant({ status: 'Survived', file: 'shop/gone.go', function: undefined });
+    const [finding] = readMutationFindings(snapshot([gone]));
+    expect(finding).not.toHaveProperty('symbol');
+    expect(finding).not.toHaveProperty('anchor');
+  });
+});
+
+describe('mutant files and their runners', () => {
+  it('refuses a mutant file outside the module', () => {
+    const project = snapshot([]);
+    const context = { ...project, environment: {}, settings: {} };
+
+    expect(() =>
+      runMutant(context, {
+        mutant: mutant({ file: '../fee.go' }),
+        directory: 'one',
+        packages: [],
+        seconds: new Map(),
+      }),
+    ).toThrow(`../fee.go is outside ${project.projectRoot}`);
+  });
+
+  it.each([
+    { run: 'a run that printed nothing', result: { status: 1 }, counted: 'CompileError' },
+    {
+      run: 'a failed test of a package that built',
+      result: {
+        status: 1,
+        stdout: JSON.stringify({
+          Action: 'fail',
+          Package: 'example.com/shop/shop',
+          Test: 'TestFee',
+        }),
+      },
+      counted: 'Killed',
+    },
+  ])('counts $run as $counted', ({ result, counted }) => {
+    const project = snapshot([]);
+
+    const status = runMutant(
+      { ...project, spawn: () => result, environment: {}, settings: {} },
+      { mutant: mutant({}), directory: '0', packages: [], seconds: new Map() },
+    );
+
+    expect(status).toBe(counted);
+  });
+
+  it('finds no runner for a file of no package', () => {
+    const packages = { files: new Map(), tested: new Set<string>() };
+    expect(runnersOf(new Map(), packages, 'shop/fee.go')).toEqual([]);
+  });
+});
+
+describe('the tested modules left out', () => {
+  function expected(named: string) {
+    const message = `The changed tests sit next to more than 10 files, so weaker tests were not checked in ${named}. Run \`nitpicker --all\` to mutate every file.`;
+    return ['tested-modules-capped', 'shop/f0.go', message];
+  }
+
+  function cappedFinding(count: number) {
+    const project = snapshot([]);
+    const capped = Array.from({ length: count }, (_unused, index) => `shop/f${String(index)}.go`);
+    writeFileSync(
+      path.join(project.reportRoot, 'mutation.json'),
+      JSON.stringify({ results: [], weakened: [], capped }),
+    );
+    const [finding] = readMutationFindings(project);
+    return [finding?.rule, finding?.path, finding?.message];
+  }
+
+  it('names five of them and counts the rest', () => {
+    expect(cappedFinding(7)).toEqual(
+      expected('shop/f0.go, shop/f1.go, shop/f2.go, shop/f3.go, shop/f4.go and 2 more'),
+    );
+  });
+
+  it('names all of a few', () => {
+    expect(cappedFinding(2)).toEqual(expected('shop/f0.go, shop/f1.go'));
+  });
+});
+
+describe('packages of a module', () => {
+  it('names a file at the module root without a folder', () => {
+    const projectRoot = snapshot([]).projectRoot;
+    const spawn = () => ({
+      status: 0,
+      stdout: `example.com/shop\t${projectRoot}\tmain.go\t\t0\t0\n`,
+    });
+    const { files } = packagesOf({
+      ...createGoContext({ projectRoot, reportRoot: projectRoot, environment: {} }),
+      spawn,
+    });
+    expect([...files.keys()]).toEqual(['main.go']);
+  });
+});
+
+describe('a go command that prints nothing', () => {
+  function silent() {
+    const projectRoot = snapshot([]).projectRoot;
+    const context = createGoContext({ projectRoot, reportRoot: projectRoot, environment: {} });
+    return { ...context, spawn: () => ({ status: 0 }) };
+  }
+
+  it('lists no package and no tester', () => {
+    expect([...packagesOf(silent()).files]).toEqual([]);
+    expect([...testersOf(silent())]).toEqual([]);
+  });
+
+  it('records no failing package and no time for the baseline run', () => {
+    expect(baselineRun(silent(), { packages: [] })).toEqual({
+      failing: new Set(),
+      seconds: new Map(),
+      profile: undefined,
+    });
+  });
+
+  it('counts a package event that names no package', () => {
+    const context = { ...silent(), spawn: () => ({ status: 0, stdout: '{"Action":"pass"}' }) };
+    expect(baselineRun(context, { packages: [] }).seconds).toEqual(new Map([['', 0]]));
   });
 });

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { configuredRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './report-module-load-effects.mts';
+import { ruleMessages } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
 });
 const filename = '/repo/src/main/main.js';
 
-tester.run('report-module-load-effects for style and asset imports', rule, {
+tester.run('report-module-load-effects for style and asset imports', {
   valid: [
     "import './index.css';",
     "import './theme.scss';",
@@ -30,7 +30,7 @@ tester.run('report-module-load-effects for style and asset imports', rule, {
   ].map((code) => ({ filename, code, errors: [{ messageId: 'sideEffectImport' }] })),
 });
 
-tester.run('report-module-load-effects for test setup files', rule, {
+tester.run('report-module-load-effects for test setup files', {
   valid: [
     '/repo/src/setupTests.ts',
     '/repo/plugins/catalog/src/setup-tests.tsx',
@@ -67,7 +67,7 @@ describe('module-load messages name the entry point exception', () => {
       " Move the work into a function that the app entry calls. The entry (the module script in Vite's " +
       'index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry ' +
       'file, list it under `layout.entryPoints` in nitpicker.config.json.';
-    expect(rule.meta.messages).toEqual({
+    expect(ruleMessages('report-module-load-effects')).toEqual({
       sideEffectImport: `Side-effect-only import executes code during module loading.${hint}`,
       staticBlock: 'Static initialization block executes during module loading.',
       topLevelAwait: `Top-level await delays and executes work during module loading.${hint}`,
@@ -83,7 +83,7 @@ const script = '/repo/scripts/report.mjs';
 const urlImport = "import { pathToFileURL } from 'node:url';";
 const control = [{ messageId: 'topLevelControl' }];
 
-tester.run('report-module-load-effects for main guards', rule, {
+tester.run('report-module-load-effects for main guards', {
   valid: [
     'if (import.meta.main) { await main(process.argv.slice(2)); }',
     `${urlImport} if (import.meta.url === pathToFileURL(process.argv[1]).href) { await run(); }`,
@@ -96,6 +96,14 @@ tester.run('report-module-load-effects for main guards', rule, {
       "import { pathToFileURL } from 'url';",
       'if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)',
       '{ for (const name of names) { await check(name); } }',
+    ].join(' '),
+    ...["import url from 'node:url';", "import * as url from 'url';"].map(
+      (line) => `${line} if (import.meta.url === url.pathToFileURL(process.argv[1]).href) run();`,
+    ),
+    [
+      "import * as fs from 'node:fs';",
+      "import url from 'node:url';",
+      'if (import.meta.url === url.pathToFileURL(fs.realpathSync(process.argv[1])).href) run();',
     ].join(' '),
     'if (require.main === module) { run(); }',
     'if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) { run(); }',
@@ -115,6 +123,7 @@ tester.run('report-module-load-effects for main guards', rule, {
       ],
     },
     ...[
+      'if (import.meta.url === node.url.pathToFileURL(process.argv[1]).href) { await connect(); }',
       'if (import.meta.url) { await connect(); }',
       'if (import.meta.url.endsWith(name)) { await connect(); }',
       'if (require.main) { await connect(); }',
@@ -135,6 +144,7 @@ tester.run('report-module-load-effects for main guards', rule, {
       'if (import.meta.url === [process.argv[1], import.meta.url][1]) { fetch("x"); }',
       'if (import.meta.url === (process.argv[1] ? import.meta.url : import.meta.url)) { fetch("x"); }',
       'if (import.meta.url === process.argv[2]) { fetch("x"); }',
+      'if (import.meta.url === toHref(process.argv[1]).href) { fetch("x"); }',
       'if (import.meta.url === `${process.argv[1]}`) { fetch("x"); }',
       [
         'const cfg = { process: { argv: [0, import.meta.url] } };',
@@ -152,6 +162,18 @@ tester.run('report-module-load-effects for main guards', rule, {
         "import { pathToFileURL } from './url.mjs';",
         'if (import.meta.url === pathToFileURL(process.argv[1]).href) { fetch("x"); }',
       ].join(' '),
+      ...[
+        "import url from './url.mjs';",
+        "import { url } from 'node:url';",
+        "import url from 'node:fs';",
+        'const url = { pathToFileURL: () => import.meta };',
+        '',
+      ].map(
+        (line) =>
+          `${line} if (import.meta.url === url.pathToFileURL(process.argv[1]).href) { fetch("x"); }`,
+      ),
+      "import url from 'node:url'; if (import.meta.url === url[pathToFileURL](process.argv[1]).href) { fetch('x'); }",
+      "import url from 'node:url'; if (import.meta.url === url.format(process.argv[1]).href) { fetch('x'); }",
       [
         urlImport,
         "import { realpathSync } from './fs.mjs';",
@@ -159,4 +181,22 @@ tester.run('report-module-load-effects for main guards', rule, {
       ].join(' '),
     ].map((code) => ({ code, errors: control })),
   ].map((entry) => ({ filename: script, ...entry })),
+});
+
+const commonJs = { filename: '/repo/lib/config.js', options: [{ commonJsExports: true }] };
+
+tester.run('report-module-load-effects with CommonJS export assignments allowed', {
+  valid: [
+    'module.exports = value;',
+    'module.exports.name = value;',
+    'exports.name = value;',
+    'function build() { class Cache { static { warm(); } } return Cache; }',
+  ].map((code) => ({ ...commonJs, code })),
+  invalid: [
+    'module.loaded = true;',
+    'exports = value;',
+    'registry.name = value;',
+    'module.exports += value;',
+    'register(value);',
+  ].map((code) => ({ ...commonJs, code, errors: [{ messageId: 'topLevelExpression' }] })),
 });

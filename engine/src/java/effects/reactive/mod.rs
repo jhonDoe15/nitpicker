@@ -8,8 +8,9 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -37,25 +38,29 @@ struct Calls(Vec<Call>);
 
 impl Visitor for Calls {
     fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, _ctx: Ctx) {
-        self.0.push(Call { flow: flow.clone(), index, target: call.clone() });
+        self.0.push(Call {
+            flow: flow.clone(),
+            index,
+            target: call.clone(),
+        });
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.0.push(Call { flow: flow.clone(), index, target: target.clone() });
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, false);
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if flow.external || !flow.analyzed() {
             continue;
         }
-        let origins = Origins::new(&flow);
-        for lambda in program.lambdas(&flow).iter() {
-            let consumer = lambda.consumer.or_else(|| adapted(&flow, &origins, lambda.index));
-            if let Some(consumer) = consumer.filter(|consumer| operator(program, &flow, *consumer)) {
-                check(program, summaries, &walker, &flow, lambda, consumer, report);
+        let origins = Origins::new(flow);
+        for lambda in program.lambdas(flow).iter() {
+            let consumer = lambda.consumer.or_else(|| adapted(flow, &origins, lambda.index));
+            if let Some(consumer) = consumer.filter(|consumer| operator(program, flow, *consumer)) {
+                check(program, summaries, &walker, flow, lambda, consumer, report);
             }
         }
     }
@@ -104,12 +109,16 @@ fn in_memory(program: &Program, flow: &MethodFlow, index: usize) -> bool {
         let mut next = Vec::new();
         for at in pending {
             let at = at as usize;
-            let Some(call) = flow.call(at).filter(|call| !BATCHING.contains(&&*call.name)) else { continue };
+            let Some(call) = flow.call(at).filter(|call| !BATCHING.contains(&&*call.name)) else {
+                continue;
+            };
             if source(call) {
                 return true;
             }
             let instance = !flow.is(at, INVOKESTATIC);
-            let result = descriptor::returns(&call.desc).strip_prefix('L').and_then(|rest| rest.strip_suffix(';'));
+            let result = descriptor::returns(&call.desc)
+                .strip_prefix('L')
+                .and_then(|rest| rest.strip_suffix(';'));
             let flux = result.is_some_and(|result| program.index.is_subtype(result, FLUX));
             let receiver = flow.receiver(at);
             if instance && flux && program.index.is_subtype(&call.owner, FLUX) && receiver.is_some() {
@@ -132,7 +141,11 @@ fn check(
 ) {
     let mut calls = Calls(Vec::new());
     if let Some(target) = &lambda.reference {
-        calls.0.push(Call { flow: flow.clone(), index: lambda.index, target: target.clone() });
+        calls.0.push(Call {
+            flow: flow.clone(),
+            index: lambda.index,
+            target: target.clone(),
+        });
     }
     for body in &lambda.bodies {
         walker.walk(body, Ctx::NONE, &mut calls);
@@ -145,10 +158,16 @@ fn check(
         }
         let kinds = summaries.at(program, call);
         let kind = [DATABASE, REMOTE].into_iter().find(|kind| kinds.contains(kind));
-        let Some(kind) = kind.filter(|kind| !(limited && *kind == REMOTE)) else { continue };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
-        let detail = format!("{}|{}", flow.name, path.join(">"));
-        let extra = vec![("kind", kind.into()), ("limited", limited.into()), ("path", path.into())];
+        let Some(kind) = kind.filter(|kind| !(limited && *kind == REMOTE)) else {
+            continue;
+        };
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
+        let detail = format!("{}|{}", flow.name(), path.join(">"));
+        let extra = vec![
+            ("kind", kind.into()),
+            ("limited", limited.into()),
+            ("path", path.into()),
+        ];
         report.add(RULE, flow, consumer, detail, extra);
         return;
     }

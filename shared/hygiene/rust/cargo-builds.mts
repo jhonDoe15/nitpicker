@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { chainOf } from '../../traversal.mts';
-import { hasField, isText, listOf } from '../../values/readers.mts';
+import { hasField, isText, listOf, textOf } from '../../values/readers.mts';
 import { parsedToml, readSmallText, tableOf } from './cargo-crates.mts';
 import type { CargoCrate, ManifestEntry } from './cargo-crates.mts';
 
@@ -40,11 +40,9 @@ function logicalLines(text: string): string[] {
 
 function selectorsOf(line: string, directory: string): Selectors {
   return {
-    names: [...line.matchAll(NAME_SELECTOR)].flatMap(([, name]) => name ?? []),
-    manifests: [...line.matchAll(MANIFEST_SELECTOR)].flatMap(([, manifest]) =>
-      manifest === undefined
-        ? []
-        : [path.posix.dirname(path.posix.normalize(path.posix.join(directory, manifest)))],
+    names: [...line.matchAll(NAME_SELECTOR)].map(([, name]) => textOf(name)),
+    manifests: [...line.matchAll(MANIFEST_SELECTOR)].map(([, manifest]) =>
+      path.posix.dirname(path.posix.normalize(path.posix.join(directory, textOf(manifest)))),
     ),
     wholeWorkspace: WHOLE_WORKSPACE.test(line),
   };
@@ -83,24 +81,28 @@ function configTargets(projectRoot: string, file: string): string[] {
   return (Array.isArray(target) ? listOf(target) : [target]).filter(isText);
 }
 
-function buildsOf(projectRoot: string, file: string): MuslBuild[] {
-  if (CARGO_CONFIG.test(file)) {
-    return configTargets(projectRoot, file).some((target) => MUSL_TARGET.test(target))
-      ? [
-          {
-            file,
-            directory: path.posix.dirname(path.posix.dirname(file)),
-            names: [],
-            manifests: [],
-            wholeWorkspace: false,
-          },
-        ]
-      : [];
-  }
+function configBuilds(projectRoot: string, file: string): MuslBuild[] {
+  return configTargets(projectRoot, file).some((target) => MUSL_TARGET.test(target))
+    ? [
+        {
+          file,
+          directory: path.posix.dirname(path.posix.dirname(file)),
+          names: [],
+          manifests: [],
+          wholeWorkspace: false,
+        },
+      ]
+    : [];
+}
+
+function isBuildFile(file: string): boolean {
   const base = path.posix.basename(file);
+  return DOCKERFILE.test(base) || BUILD_FILES.test(base);
+}
+
+function fileBuilds(projectRoot: string, file: string): MuslBuild[] {
   const workflow = WORKFLOW.test(file);
-  const buildScript = workflow || DOCKERFILE.test(base) || BUILD_FILES.test(base);
-  if (!buildScript) {
+  if (!(workflow || isBuildFile(file))) {
     return [];
   }
   const text = readSmallText(projectRoot, file);
@@ -111,6 +113,10 @@ function buildsOf(projectRoot: string, file: string): MuslBuild[] {
   return workflow && text.includes('working-directory')
     ? builds.filter(({ names, manifests }) => names.length > 0 || manifests.length > 0)
     : builds;
+}
+
+function buildsOf(projectRoot: string, file: string): MuslBuild[] {
+  return CARGO_CONFIG.test(file) ? configBuilds(projectRoot, file) : fileBuilds(projectRoot, file);
 }
 
 export function muslBuilds(projectRoot: string, files: readonly string[]): MuslBuild[] {
@@ -149,9 +155,8 @@ function membersOf(
 
 function nearestManifest(
   directory: string,
-  manifests: readonly ManifestEntry[],
+  byFolder: ReadonlyMap<string, ManifestEntry>,
 ): ManifestEntry | undefined {
-  const byFolder = new Map(manifests.map((entry) => [entry.folder, entry]));
   const folders = chainOf(directory, (current) =>
     current === '.' || current === '' ? undefined : path.posix.dirname(current),
   );
@@ -186,8 +191,9 @@ export function builtCrates(
     );
   }
   const directories = build.manifests.length > 0 ? build.manifests : [build.directory];
+  const byFolder = new Map(manifests.map((entry) => [entry.folder, entry]));
   return directories.flatMap((directory) => {
-    const entry = nearestManifest(directory, manifests);
+    const entry = nearestManifest(directory, byFolder);
     return entry === undefined ? [] : defaultCrates(entry, crates, build.wholeWorkspace);
   });
 }

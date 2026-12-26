@@ -30,7 +30,10 @@ pub enum Parent {
 }
 
 fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment") && !matches!(part.kind(), "marker_annotation" | "annotation")).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment") && !matches!(part.kind(), "marker_annotation" | "annotation"))
+        .collect()
 }
 
 /// The call or `new` an argument list belongs to.
@@ -55,7 +58,9 @@ pub fn ident_parent(node: Node) -> Parent {
         "method_reference" => Parent::MemberReference,
         "cast_expression" => Parent::TypeCast,
         "array_creation_expression" => Parent::NewArray,
-        "dimensions_expr" if parent(up).is_some_and(|holder| holder.kind() == "array_creation_expression") => Parent::NewArray,
+        "dimensions_expr" if parent(up).is_some_and(|holder| holder.kind() == "array_creation_expression") => {
+            Parent::NewArray
+        }
         _ => Parent::Other,
     }
 }
@@ -79,7 +84,10 @@ pub fn is_select(node: Node) -> bool {
 
 /// A call `X.super.m()`: javac's method select selects from the member select `X.super`.
 pub fn qualified_super(call: Node) -> bool {
-    call.kind() == "method_invocation" && crate::engine::source::children(call).iter().any(|part| part.kind() == "super")
+    call.kind() == "method_invocation"
+        && crate::engine::source::children(call)
+            .iter()
+            .any(|part| part.kind() == "super")
 }
 
 pub struct Walk<'v, 't> {
@@ -110,10 +118,10 @@ impl<'t> Walk<'_, 't> {
                 (self.visit)(Event::Ident(node));
             }
             "field_access" | "scoped_type_identifier" | "class_literal" | "scoped_identifier" => {
-                if (self.visit)(Event::Select(node)) {
-                    if let Some(object) = selected(node) {
-                        self.scan(object);
-                    }
+                if (self.visit)(Event::Select(node))
+                    && let Some(object) = selected(node)
+                {
+                    self.scan(object);
                 }
             }
             "method_invocation" => {
@@ -123,7 +131,9 @@ impl<'t> Walk<'_, 't> {
                 self.field(node, "type_arguments");
                 match node.child_by_field_name("object") {
                     Some(object) => {
-                        if (self.visit)(Event::Select(node)) && (!qualified_super(node) || (self.visit)(Event::QualifiedSuper(node))) {
+                        if (self.visit)(Event::Select(node))
+                            && (!qualified_super(node) || (self.visit)(Event::QualifiedSuper(node)))
+                        {
                             self.scan(object);
                         }
                     }
@@ -156,15 +166,20 @@ impl<'t> Walk<'_, 't> {
                     return;
                 }
                 let bodies = self.lambda_parameters;
-                let kept: Vec<Node> = parts(node).into_iter().filter(|part| bodies || part.kind() != "class_body").collect();
+                let kept: Vec<Node> = parts(node)
+                    .into_iter()
+                    .filter(|part| bodies || part.kind() != "class_body")
+                    .collect();
                 self.all(kept);
             }
             "lambda_expression" => {
-                if self.lambda_parameters {
-                    if let Some(parameters) = node.child_by_field_name("parameters").filter(|list| list.kind() == "formal_parameters") {
-                        for parameter in parts(parameters) {
-                            self.field(parameter, "type");
-                        }
+                if self.lambda_parameters
+                    && let Some(parameters) = node
+                        .child_by_field_name("parameters")
+                        .filter(|list| list.kind() == "formal_parameters")
+                {
+                    for parameter in parts(parameters) {
+                        self.field(parameter, "type");
                     }
                 }
                 self.field(node, "body");
@@ -188,5 +203,9 @@ impl<'t> Walk<'_, 't> {
 }
 
 pub fn scan<'t>(node: Node<'t>, lambda_parameters: bool, visit: &mut dyn FnMut(Event<'t>) -> bool) {
-    Walk { lambda_parameters, visit }.scan(node);
+    Walk {
+        lambda_parameters,
+        visit,
+    }
+    .scan(node);
 }

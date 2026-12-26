@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../test-support/fix-test-support.mts';
 import { expectedText, fixedCorpus, type CorpusRun } from './test-support/corpus-project.mts';
 import { probeOf, typeErrors } from './test-support/module-probes.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 
@@ -65,8 +68,8 @@ const SELECTIONS: Readonly<Record<string, readonly string[] | undefined>> = {
 };
 
 describe.each(['plain', 'selected'])('the %s --fix run over the hard-shape corpus', (name) => {
-  beforeAll(() => {
-    runs.set(name, fixedCorpus(createGitRepository, SELECTIONS[name]));
+  beforeAll(async () => {
+    runs.set(name, await fixedCorpus(createGitRepository, SELECTIONS[name]));
   });
 
   it('runs without tool errors and leaves a project that type-checks', () => {

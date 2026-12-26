@@ -1,5 +1,6 @@
 import ast
 
+from nodes.values import constant_value
 from signatures.annotations import FUNCTION_TYPES
 from signatures.copies import COPY_CONSTRUCTORS
 
@@ -25,10 +26,6 @@ class State:
         self.held.pop(name, None)
 
 
-def constant_key(node):
-    return node.value if isinstance(node, ast.Constant) else None
-
-
 def level(node, state):
     if isinstance(node, ast.Name):
         found = state.names.get(node.id)
@@ -48,11 +45,11 @@ def subscript_level(node, state):
         return None
     if isinstance(node.value, ast.Name) and node.value.id in state.held:
         keys = state.held[node.value.id]
-        return REACHED if None in keys or constant_key(node.slice) in keys else None
+        return REACHED if None in keys or constant_value(node.slice) in keys else None
     return REACHED if level(node.value, state) else None
 
 
-def copy_source(call, state, context_copy):
+def copy_source(call, context_copy):
     func = call.func
     if isinstance(func, ast.Name) and func.id in COPY_CONSTRUCTORS and call.args:
         return call.args[0]
@@ -73,7 +70,7 @@ def spread_sources(node):
 
 def classify(value, state, context_copy):
     if isinstance(value, ast.Call):
-        source = copy_source(value, state, context_copy)
+        source = copy_source(value, context_copy)
         if source is not None:
             return SHALLOW if level(source, state) else None
     if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Slice):
@@ -91,7 +88,7 @@ def classify(value, state, context_copy):
 def held_keys(value, state):
     if isinstance(value, ast.Dict):
         pairs = [
-            (constant_key(key), item) for key, item in zip(value.keys, value.values)
+            (constant_value(key), item) for key, item in zip(value.keys, value.values)
         ]
     elif isinstance(value, HOLDER_NODES):
         pairs = [(None, item) for item in value.elts]
@@ -117,7 +114,7 @@ def store_into(target, value, state):
         and isinstance(target.value, ast.Name)
         and level(value, state)
     ):
-        state.held.setdefault(target.value.id, set()).add(constant_key(target.slice))
+        state.held.setdefault(target.value.id, set()).add(constant_value(target.slice))
 
 
 def yields_containers(iterable, state):

@@ -52,7 +52,11 @@ impl Image {
 
 fn number(bytes: &[u8], at: usize, big: bool) -> Option<u32> {
     let four: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
-    Some(if big { u32::from_be_bytes(four) } else { u32::from_le_bytes(four) })
+    Some(if big {
+        u32::from_be_bytes(four)
+    } else {
+        u32::from_le_bytes(four)
+    })
 }
 
 fn text(strings: &[u8], at: u64) -> Option<&str> {
@@ -72,7 +76,10 @@ fn attributes(locations: &[u8], at: usize) -> Option<[u64; 8]> {
             return Some(found);
         }
         let length = usize::from(head & 7) + 1;
-        let value = locations.get(at + 1..at + 1 + length)?.iter().fold(0u64, |sum, byte| sum << 8 | u64::from(*byte));
+        let value = locations
+            .get(at + 1..at + 1 + length)?
+            .iter()
+            .fold(0u64, |sum, byte| sum << 8 | u64::from(*byte));
         *found.get_mut(kind)? = value;
         at += 1 + length;
     }
@@ -84,7 +91,10 @@ fn attributes(locations: &[u8], at: usize) -> Option<[u64; 8]> {
 pub fn classes(path: &Path) -> Option<Arc<Opened>> {
     static OPENED: OnceLock<Mutex<HashMap<PathBuf, Option<Arc<Opened>>>>> = OnceLock::new();
     let mut opened = OPENED.get_or_init(Mutex::default).lock().ok()?;
-    opened.entry(path.to_path_buf()).or_insert_with(|| open(path).map(Arc::new)).clone()
+    opened
+        .entry(path.to_path_buf())
+        .or_insert_with(|| open(path).map(Arc::new))
+        .clone()
 }
 
 fn open(path: &Path) -> Option<Opened> {
@@ -110,25 +120,44 @@ fn open(path: &Path) -> Option<Opened> {
     file.read_exact(&mut index).ok()?;
     let locations = &index[tables..tables + located];
     let strings = &index[tables + located..];
-    let mut entries = Vec::new();
-    for slot in 0..table {
-        let at = usize::try_from(number(&index, (table + slot) * 4, big)?).ok()?;
-        let found = attributes(locations, at)?;
-        if text(strings, found[4])? != "class" {
-            continue;
-        }
-        let (folder, base) = (text(strings, found[2])?, text(strings, found[3])?);
-        if base == "module-info" {
-            continue;
-        }
-        if found[6] != 0 {
-            return None;
-        }
-        let name = if folder.is_empty() { base.to_string() } else { format!("{folder}/{base}") };
-        entries.push(Entry { name, offset: found[5], size: found[7] });
-    }
+    let slots = (0..table).map(|slot| number(&index, (table + slot) * 4, big));
+    let found = slots.map(|at| entry(locations, strings, usize::try_from(at?).ok()?));
+    let entries: Vec<Option<Entry>> = found.collect::<Option<_>>()?;
     let resources = u64::try_from(HEADER + index.len()).ok()?;
-    Some(Opened { image: Arc::new(Image { file: Mutex::new(file), resources, length }), entries })
+    Some(Opened {
+        image: Arc::new(Image {
+            file: Mutex::new(file),
+            resources,
+            length,
+        }),
+        entries: entries.into_iter().flatten().collect(),
+    })
+}
+
+/// The class at a place of the location table: nothing inside when it is another file, nothing at all when the image
+/// cannot be read here.
+fn entry(locations: &[u8], strings: &[u8], at: usize) -> Option<Option<Entry>> {
+    let found = attributes(locations, at)?;
+    if text(strings, found[4])? != "class" {
+        return Some(None);
+    }
+    let (folder, base) = (text(strings, found[2])?, text(strings, found[3])?);
+    if base == "module-info" {
+        return Some(None);
+    }
+    if found[6] != 0 {
+        return None;
+    }
+    let name = if folder.is_empty() {
+        base.to_string()
+    } else {
+        format!("{folder}/{base}")
+    };
+    Some(Some(Entry {
+        name,
+        offset: found[5],
+        size: found[7],
+    }))
 }
 
 #[cfg(test)]
@@ -141,13 +170,20 @@ mod tests {
     const LINKED: &[&str] = &["java.lang.invoke.", "jdk.internal.module.SystemModules"];
 
     fn jdk() -> PathBuf {
-        PathBuf::from(crate::engine::settings::text("--jdk").map(String::from).or_else(|| std::env::var("JAVA_HOME").ok()).expect("a JDK"))
+        PathBuf::from(
+            crate::engine::settings::text("--jdk")
+                .map(String::from)
+                .or_else(|| std::env::var("JAVA_HOME").ok())
+                .expect("a JDK"),
+        )
     }
 
     #[test]
     fn the_image_gives_the_classes_and_members_the_jmods_give() {
         let home = jdk();
-        let Ok(folder) = std::fs::read_dir(home.join("jmods")) else { return };
+        let Ok(folder) = std::fs::read_dir(home.join("jmods")) else {
+            return;
+        };
         let mut jmods: Vec<PathBuf> = folder.flatten().map(|entry| entry.path()).collect();
         jmods.sort();
         let image = home.join("lib").join("modules");
@@ -157,7 +193,7 @@ mod tests {
         from_jmods.load_jdk(&jmods);
         let mut from_image = TypeIndex::default();
         from_image.load_jdk(&[image]);
-        assert!(from_image.binary_classes >= from_jmods.binary_classes);
+        assert!(from_image.binary_classes() >= from_jmods.binary_classes());
         let mut compared = 0;
         for name in entries.iter().map(|entry| dotted(&entry.name)) {
             let linked = LINKED.iter().any(|prefix| name.starts_with(prefix));
@@ -190,7 +226,10 @@ mod tests {
 
     #[test]
     fn a_file_that_is_no_image_is_refused() {
-        assert!(refused("not-an-image", b"PK\x03\x04 not an image at all, only some bytes"));
+        assert!(refused(
+            "not-an-image",
+            b"PK\x03\x04 not an image at all, only some bytes"
+        ));
         assert!(refused("short-header", &header(false, 1, 0, 0)[..20]));
     }
 

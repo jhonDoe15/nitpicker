@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readWorkspace } from './execution/cargo-metadata.mts';
+import { hasPackages } from './execution/cargo-scope.mts';
+import { inWorkspaceBuild, targetDirectoryOf } from './execution/target-directory.mts';
 import { RUST_PARTS } from './rust-parts.mts';
 import { RUST_ANALYZER_NAME } from '../catalog/rust-config.mts';
 import { clippy } from './lint/clippy-run.mts';
@@ -11,10 +10,19 @@ import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
+import { globsMatcher } from '../../../shared/paths/glob.mts';
+import { statedValueFindings } from '../../../shared/engine-checks/stated-values/stated-values.mts';
+import {
+  engineFunctions,
+  rustFunctionFindings,
+  rustUnitFindings,
+} from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
+import { certainPlaces } from './rules/certain-results/certain-results.mts';
+import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
+import { droppedErrorsOnce } from './rules/dropped-errors/reported-once.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
-import { containedPath } from '../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type {
   CargoWorkspace,
@@ -28,31 +36,10 @@ import type {
 } from './rust-types.mts';
 
 const TOOL_TIMEOUT_MS = 25 * 60 * 1000;
-const HASH_LENGTH = 16;
-
 type Outcome = { readonly findings: FindingRow[]; readonly failures: ToolFailure[] };
 
 const SNAPSHOT_NAME = /^[a-z]+$/u;
 
-function targetRoot(environment: Environment, { projectRoot, liveRoot }: Roots): string {
-  const configured = environment['CARGO_TARGET_DIR'];
-  if (configured !== undefined && configured !== '') {
-    return path.join(path.resolve(projectRoot, configured), 'nitpicker');
-  }
-  const cache = environment['XDG_CACHE_HOME'] ?? path.join(homedir(), '.cache');
-  const key = createHash('sha256').update(path.resolve(liveRoot)).digest('hex');
-  return path.join(cache, 'nitpicker', 'cargo-target', key.slice(0, HASH_LENGTH));
-}
-
-type Roots = { readonly projectRoot: string; readonly liveRoot: string };
-
-/**
- * The context of one snapshot run. Each snapshot (base, head) of a project has its own build
- * folder, reused from run to run so dependencies build once: under the project's CARGO_TARGET_DIR
- * when it sets one, else in nitpicker's cache. The base and the head never share one, because
- * cargo would take the other snapshot's build of a workspace member for fresh and replay its
- * diagnostics.
- */
 export function createRustContext({
   projectRoot: givenRoot,
   policy = {},
@@ -70,21 +57,16 @@ export function createRustContext({
   if (!SNAPSHOT_NAME.test(snapshot)) {
     throw new Error(`snapshot name ${snapshot} is not lower-case letters`);
   }
-  const root = targetRoot(environment, {
-    projectRoot,
-    liveRoot: policy.policyRoot ?? projectRoot,
-  });
-  const targetDirectory = containedPath(root, snapshot, {
-    outside: (name) => `snapshot name ${name} leaves ${root}`,
-  });
-  mkdirSync(targetDirectory, { recursive: true, mode: 0o700 });
+  const liveRoot = policy.liveRoot ?? projectRoot;
   return {
     projectRoot,
     environment,
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
-    targetDirectory,
+    targetDirectory: targetDirectoryOf(environment, { liveRoot, name: snapshot }),
+    liveRoot,
     snapshot,
+    ...(policy.nestedProjects === undefined ? {} : { nestedProjects: policy.nestedProjects }),
     ...(typeof policy['baselineRoot'] === 'string' ? { baselineRoot: policy['baselineRoot'] } : {}),
   };
 }
@@ -110,15 +92,40 @@ type Steps = {
 function cargoFindings(
   context: RustContext,
   workspace: CargoWorkspace,
-  { sources, failures }: Steps,
+  { sources, failures, found }: Steps & { readonly found: readonly FindingRow[] },
 ): FindingRow[] {
   const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
-  const diagnostics: Diagnostic[] = attempt(() => clippy(context, workspace), failures) ?? [];
+  const diagnostics: Diagnostic[] =
+    attempt(() => clippy(inWorkspaceBuild(context, workspace, 'checks'), workspace), failures) ??
+    [];
   return [
     ...formatFindings(unformatted),
     ...lintFindings(diagnostics, {
       projectRoot: context.projectRoot,
       sources: new Map(sources.map((source) => [source.path, source])),
+      certain: certainPlaces(found),
+    }),
+  ];
+}
+
+function engineFindings(
+  context: RustContext,
+  sources: readonly RustSource[],
+  policy: RustPolicy,
+): FindingRow[] {
+  const functions = engineFunctions(context, sources);
+  const isExcluded = globsMatcher(policy.exclude);
+  return [
+    ...rustFunctionFindings(context, functions),
+    ...(functions === undefined ? [] : rustUnitFindings(context, sources, { policy, functions })),
+    ...statedValueFindings({
+      projectRoot: context.projectRoot,
+      files: sources
+        .filter((source) => !(source.test || isExcluded(source.path)))
+        .map((source) => source.path),
+      environment: context.environment,
+      analyzerName: 'structure',
+      exceptions: policy.exceptions,
     }),
   ];
 }
@@ -126,7 +133,8 @@ function cargoFindings(
 function sourceFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
   return [
     ...rustStructureFindings(sources, policy),
-    ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
+    ...(attempt(() => engineFindings(context, sources, policy), failures) ?? []),
+    ...(attempt(() => rustRuleFindings(context, sources, { policy }), failures) ?? []),
   ];
 }
 
@@ -135,17 +143,30 @@ function snapshotFindings(
   workspace: CargoWorkspace | undefined,
   steps: Steps,
 ): FindingRow[] {
-  return [
-    ...(workspace === undefined ? [] : cargoFindings(context, workspace, steps)),
-    ...sourceFindings(context, steps),
-  ];
+  const found = sourceFindings(context, steps);
+  const built =
+    workspace === undefined ? [] : cargoFindings(context, workspace, { ...steps, found });
+  return droppedErrorsOnce(built, withoutDeadCode(found, built));
 }
 
 function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {
   const failures: ToolFailure[] = [];
-  const steps = { sources: readRustSources(context.projectRoot), policy, failures };
-  const findings = part === RUST_ANALYZER_NAME ? sourceFindings(context, steps) : [];
+  const steps = {
+    sources: readRustSources(context.projectRoot, context.environment),
+    policy,
+    failures,
+  };
+  const findings =
+    part === RUST_ANALYZER_NAME ? droppedErrorsOnce([], sourceFindings(context, steps)) : [];
   return { findings: [buildSkipped(part), ...findings], failures };
+}
+
+function workspaceToCheck(
+  context: RustContext,
+  failures: ToolFailure[],
+): CargoWorkspace | undefined {
+  const workspace = attempt(() => readWorkspace(context), failures);
+  return workspace !== undefined && hasPackages(context, workspace) ? workspace : undefined;
 }
 
 /**
@@ -167,9 +188,13 @@ export function runRustSteps(
     return sourceOnly(context, policy, part);
   }
   const failures: ToolFailure[] = [];
-  const workspace = attempt(() => readWorkspace(context), failures);
+  const workspace = workspaceToCheck(context, failures);
   if (run === undefined) {
-    const steps = { sources: readRustSources(context.projectRoot), policy, failures };
+    const steps = {
+      sources: readRustSources(context.projectRoot, context.environment),
+      policy,
+      failures,
+    };
     return { findings: snapshotFindings(context, workspace, steps), failures };
   }
   if (workspace === undefined) {

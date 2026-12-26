@@ -1,5 +1,5 @@
 //! Which callable of the project a call, a tag or a name stands for.
-use super::syntax::*;
+use super::syntax::{expression, heritage_clauses, is_class_like, name_of, own_text, unwrap, wrapped_function};
 use super::{At, Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
@@ -12,10 +12,15 @@ use std::rc::Rc;
 /// The symbol of a name; for the name of `{ name }` the variable it reads, not the property it writes.
 pub fn symbol_of(cx: &mut Cx, at: At) -> Found<Option<Rc<Symbol>>> {
     let table = cx.table(at.file);
-    let shorthand = table.parent(at.node).filter(|parent| table.kind(*parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(&table, *parent) == Some(at.node));
+    let shorthand = table.parent(at.node).filter(|parent| {
+        table.kind(*parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(&table, *parent) == Some(at.node)
+    });
     match shorthand {
         Some(parent) => {
-            let found: Option<Symbol> = cx.session.ask("getShorthandAssignmentValueSymbol", json!({ "location": cx.handle(At { file: at.file, node: parent }) }))?;
+            let found: Option<Symbol> = cx.session.ask(
+                "getShorthandAssignmentValueSymbol",
+                json!({ "location": cx.handle(At { file: at.file, node: parent }) }),
+            )?;
             Ok(found.map(Rc::new))
         }
         None => cx.symbol(at),
@@ -25,21 +30,30 @@ pub fn symbol_of(cx: &mut Cx, at: At) -> Found<Option<Rc<Symbol>>> {
 fn declared_function(cx: &Cx, declaration: At) -> At {
     let table = cx.table(declaration.file);
     let value = match table.kind(declaration.node) {
-        K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION => wrapped_function(&table, table.child(declaration.node, "initializer")),
+        K::VARIABLE_DECLARATION | K::PROPERTY_DECLARATION => {
+            wrapped_function(&table, table.child(declaration.node, "initializer"))
+        }
         K::EXPORT_ASSIGNMENT => wrapped_function(&table, expression(&table, declaration.node)),
         _ => None,
     };
-    value.map_or(declaration, |node| At { file: declaration.file, node })
+    value.map_or(declaration, |node| At {
+        file: declaration.file,
+        node,
+    })
 }
 
 fn site_of_symbol(cx: &mut Cx, symbol: Option<Rc<Symbol>>) -> Found<Option<usize>> {
     let target = cx.follow(symbol)?;
     let mut found: Vec<usize> = Vec::new();
     for declaration in cx.declarations(target.as_deref())? {
-        if let Some(site) = cx.registry.site_by_node.get(&declared_function(cx, declaration)).copied() {
-            if !found.contains(&site) {
-                found.push(site);
-            }
+        if let Some(site) = cx
+            .registry
+            .site_by_node
+            .get(&declared_function(cx, declaration))
+            .copied()
+            && !found.contains(&site)
+        {
+            found.push(site);
         }
     }
     Ok(if found.len() == 1 { found.first().copied() } else { None })
@@ -65,8 +79,18 @@ fn is_rooted(specifier: &str) -> bool {
 }
 
 fn may_be_project_module(cx: &Cx, specifier: &str) -> bool {
-    let relative = [".", ".."].contains(&specifier) || ["./", "../", ".\\", "..\\"].iter().any(|start| specifier.starts_with(start));
-    cx.input.any_specifier || relative || is_rooted(specifier) || cx.input.path_prefixes.iter().any(|prefix| specifier.starts_with(prefix.as_str()))
+    let relative = [".", ".."].contains(&specifier)
+        || ["./", "../", ".\\", "..\\"]
+            .iter()
+            .any(|start| specifier.starts_with(start));
+    cx.input.any_specifier
+        || relative
+        || is_rooted(specifier)
+        || cx
+            .input
+            .path_prefixes
+            .iter()
+            .any(|prefix| specifier.starts_with(prefix.as_str()))
 }
 
 fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
@@ -81,14 +105,27 @@ fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
         if t.kind(statement) != K::IMPORT_DECLARATION {
             continue;
         }
-        let Some(specifier) = t.child(statement, "moduleSpecifier").filter(|specifier| t.kind(*specifier) == K::STRING_LITERAL) else { continue };
+        let Some(specifier) = t
+            .child(statement, "moduleSpecifier")
+            .filter(|specifier| t.kind(*specifier) == K::STRING_LITERAL)
+        else {
+            continue;
+        };
         if !may_be_project_module(cx, &own_text(t, specifier)) {
             continue;
         }
-        let Some(clause) = t.child(statement, "importClause") else { continue };
-        let named = t.child(clause, "namedBindings").filter(|named| t.kind(*named) == K::NAMED_IMPORTS);
-        let elements = named.map(|named| t.listed(named, "elements")).unwrap_or_default();
-        bindings.extend(name_of(t, clause).into_iter().chain(elements.into_iter().filter_map(|element| name_of(t, element))));
+        let Some(clause) = t.child(statement, "importClause") else {
+            continue;
+        };
+        let named = t
+            .child(clause, "namedBindings")
+            .filter(|named| t.kind(*named) == K::NAMED_IMPORTS);
+        let elements = named.map_or_default(|named| t.listed(named, "elements"));
+        bindings.extend(
+            name_of(t, clause)
+                .into_iter()
+                .chain(elements.into_iter().filter_map(|element| name_of(t, element))),
+        );
     }
     ask_ahead(cx, file, &bindings)?;
     for binding in bindings {
@@ -96,7 +133,12 @@ fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
         let target = cx.follow(symbol)?;
         let mut resolves = false;
         for declaration in cx.declarations(target.as_deref())? {
-            resolves = resolves || cx.registry.site_by_node.contains_key(&declared_function(cx, declaration)) || cx.registry.constructor_by_class.contains_key(&declaration);
+            resolves = resolves
+                || cx
+                    .registry
+                    .site_by_node
+                    .contains_key(&declared_function(cx, declaration))
+                || cx.registry.constructor_by_class.contains_key(&declaration);
         }
         if resolves {
             names.insert(own_text(t, binding));
@@ -112,7 +154,10 @@ fn ask_ahead(cx: &mut Cx, file: u32, nodes: &[u32]) -> Found<()> {
     if cx.session.symbols_ahead(&handles).is_err() {
         return Ok(());
     }
-    let found: Vec<Rc<Symbol>> = handles.iter().filter_map(|handle| cx.session.known_symbol_at(handle).flatten()).collect();
+    let found: Vec<Rc<Symbol>> = handles
+        .iter()
+        .filter_map(|handle| cx.session.known_symbol_at(handle).flatten())
+        .collect();
     let _ = cx.session.aliased_ahead(found.iter().map(|symbol| &**symbol));
     Ok(())
 }
@@ -128,14 +173,21 @@ pub fn symbols_ahead(cx: &mut Cx, file: u32) -> Found<()> {
     let mut names = Vec::new();
     let mut pending = vec![ROOT];
     while let Some(node) = pending.pop() {
-        pending.extend(t.children(node).filter(|child| t.flags(*child) & node_flags::REPARSED == 0));
+        pending.extend(
+            t.children(node)
+                .filter(|child| t.flags(*child) & node_flags::REPARSED == 0),
+        );
         if !matches!(t.kind(node), K::IDENTIFIER | K::PRIVATE_IDENTIFIER) {
             continue;
         }
-        let shorthand = t.parent(node).is_some_and(|parent| t.kind(parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(t, parent) == Some(node));
+        let shorthand = t.parent(node).is_some_and(|parent| {
+            t.kind(parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(t, parent) == Some(node)
+        });
         let text = own_text(t, node);
         let registry = &cx.registry;
-        if !shorthand && (registry.site_names.contains(&text) || registry.class_names.contains(&text) || imported.contains(&text)) {
+        if !shorthand
+            && (registry.site_names.contains(&text) || registry.class_names.contains(&text) || imported.contains(&text))
+        {
             names.push(node);
         }
     }
@@ -143,17 +195,27 @@ pub fn symbols_ahead(cx: &mut Cx, file: u32) -> Found<()> {
 }
 
 fn may_be_project(cx: &mut Cx, file: u32, name: &str) -> Found<bool> {
-    Ok(cx.registry.site_names.contains(name) || cx.registry.class_names.contains(name) || imported_names(cx, file)?.contains(name))
+    Ok(cx.registry.site_names.contains(name)
+        || cx.registry.class_names.contains(name)
+        || imported_names(cx, file)?.contains(name))
 }
 
 fn symbol_at(cx: &mut Cx, file: u32, target: u32) -> Found<Option<Rc<Symbol>>> {
     let table = cx.table(file);
     let t = &*table;
     let value = unwrap(t, target);
-    let node = if t.kind(value) == K::PROPERTY_ACCESS_EXPRESSION { name_of(t, value).unwrap_or(value) } else { value };
+    let node = if t.kind(value) == K::PROPERTY_ACCESS_EXPRESSION {
+        name_of(t, value).unwrap_or(value)
+    } else {
+        value
+    };
     let is_name = matches!(t.kind(node), K::IDENTIFIER | K::PRIVATE_IDENTIFIER);
     let is_local = t.kind(target) == K::IDENTIFIER && !may_be_project(cx, file, &own_text(t, target))?;
-    if is_name && !is_local { cx.symbol(At { file, node }) } else { Ok(None) }
+    if is_name && !is_local {
+        cx.symbol(At { file, node })
+    } else {
+        Ok(None)
+    }
 }
 
 fn constructor_site(cx: &mut Cx, class: Option<Rc<Symbol>>) -> Found<Option<usize>> {
@@ -170,7 +232,13 @@ fn super_site(cx: &mut Cx, file: u32, call: u32) -> Found<Option<usize>> {
     let table = cx.table(file);
     let t = &*table;
     let class = std::iter::successors(t.parent(call), |node| t.parent(*node)).find(|node| is_class_like(t.kind(*node)));
-    let base = class.and_then(|class| heritage_clauses(t, class).into_iter().find(|(implements, _)| !implements)).and_then(|(_, types)| types.first().copied());
+    let base = class
+        .and_then(|class| {
+            heritage_clauses(t, class)
+                .into_iter()
+                .find(|(implements, _)| !implements)
+        })
+        .and_then(|(_, types)| types.first().copied());
     match base.and_then(|base| expression(t, base)) {
         Some(target) => {
             let symbol = symbol_at(cx, file, target)?;
@@ -186,21 +254,29 @@ pub fn target_site(cx: &mut Cx, file: u32, node: u32) -> Found<Option<usize>> {
     let t = &*table;
     match t.kind(node) {
         K::NEW_EXPRESSION => {
-            let Some(target) = expression(t, node) else { return Ok(None) };
+            let Some(target) = expression(t, node) else {
+                return Ok(None);
+            };
             let symbol = symbol_at(cx, file, target)?;
             constructor_site(cx, symbol)
         }
         K::JSX_OPENING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT => {
-            let Some(tag) = t.child(node, "tagName") else { return Ok(None) };
+            let Some(tag) = t.child(node, "tagName") else {
+                return Ok(None);
+            };
             let symbol = symbol_at(cx, file, tag)?;
             site_of_symbol(cx, symbol)
         }
         _ => {
-            let Some(callee) = expression(t, node).map(|callee| unwrap(t, callee)) else { return Ok(None) };
+            let Some(callee) = expression(t, node).map(|callee| unwrap(t, callee)) else {
+                return Ok(None);
+            };
             if t.kind(callee) == K::SUPER_KEYWORD {
                 return super_site(cx, file, node);
             }
-            if t.kind(callee) == K::PROPERTY_ACCESS_EXPRESSION && !name_of(t, callee).is_some_and(|name| cx.registry.site_names.contains(&own_text(t, name))) {
+            if t.kind(callee) == K::PROPERTY_ACCESS_EXPRESSION
+                && !name_of(t, callee).is_some_and(|name| cx.registry.site_names.contains(&own_text(t, name)))
+            {
                 return Ok(None);
             }
             let symbol = symbol_at(cx, file, callee)?;

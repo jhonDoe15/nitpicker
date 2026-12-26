@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
+import { runShowCommand } from './show.mts';
 import {
   finding,
   findingLine,
@@ -24,9 +25,9 @@ const COMPARISON_HEADER =
   'Showing the last comparison: base comparison-base, head <sha>, run at <time>\n';
 const SNAPSHOT_HEADER = 'Showing the last --all run: head <sha>, run at <time>\n';
 const DIAGNOSTICS = 'Full diagnostics: <report>\n';
-const BILLING = `  fake-quality-analyzer/billing-rule: ${LONG_MESSAGE}\n    src/main/billing/first.ts:1:4\n`;
+const BILLING = `  src/main/billing/first.ts\n    line 1: ${LONG_MESSAGE} [fake-quality-analyzer/billing-rule]\n`;
 const ORDERS =
-  '  fake-quality-analyzer/orders-rule: Fixture finding\n    src/main/orders/second.ts:1:4\n';
+  '  src/main/orders/second.ts\n    line 1: Fixture finding [fake-quality-analyzer/orders-rule]\n';
 const TWO_VIOLATIONS = `Quality gate summary\n✖ 2 new enforceable violations\n${BILLING}${ORDERS}`;
 const BY_ANALYZER = 'By analyzer:\n  fake-quality-analyzer: 2 enforceable, 0 descriptive\n';
 const HELP_TEXT = [
@@ -57,13 +58,13 @@ function failingRepository() {
   return repository;
 }
 
-function execute(
+async function execute(
   repository: FixtureRepository,
   arguments_: readonly string[],
   extra: Partial<CliRunInput> = {},
 ) {
   const output = captureOutput();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_,
     currentProjectRoot: repository.root,
     workingDirectory: repository.root,
@@ -77,15 +78,15 @@ function execute(
   return { exitCode, stdout: output.stdoutText, stderr: output.stderrText };
 }
 
-function runThenShow(showArguments: readonly string[] = [], { all = false } = {}) {
+async function runThenShow(showArguments: readonly string[] = [], { all = false } = {}) {
   const repository = failingRepository();
   const outputRoot = makeOutputRoot();
-  const run = execute(repository, [
+  const run = await execute(repository, [
     ...(all ? ['--all'] : ['--base', repository.baseRef]),
     '--output',
     outputRoot,
   ]);
-  const shown = execute(repository, [
+  const shown = await execute(repository, [
     'show',
     ...(all ? ['--all'] : []),
     '--output',
@@ -108,8 +109,8 @@ function summaryOf(stdout: string): string {
 }
 
 describe('nitpicker show after a failing comparison', () => {
-  it('prints the console summary of the run again, names the run and exits 1', () => {
-    const { run, shown } = runThenShow();
+  it('prints the console summary of the run again, names the run and exits 1', async () => {
+    const { run, shown } = await runThenShow();
 
     expect(run.exitCode).toBe(1);
     expect(shown.exitCode).toBe(1);
@@ -118,11 +119,11 @@ describe('nitpicker show after a failing comparison', () => {
     expect(summaryOf(shown.stdout)).toBe(summaryOf(run.stdout.replace(/^Base: .*\n/u, '')));
   });
 
-  it('reads the default report folder without --output', () => {
+  it('reads the default report folder without --output', async () => {
     const repository = failingRepository();
-    execute(repository, ['--base', repository.baseRef]);
+    await execute(repository, ['--base', repository.baseRef]);
 
-    const shown = execute(repository, ['show']);
+    const shown = await execute(repository, ['show']);
 
     expect(shown.exitCode).toBe(1);
     expect(shown.stdout.split('\n').at(-2)).toBe(
@@ -131,9 +132,9 @@ describe('nitpicker show after a failing comparison', () => {
     expect(normalized(shown.stdout)).toBe(`${COMPARISON_HEADER}\n${TWO_VIOLATIONS}${DIAGNOSTICS}`);
   });
 
-  it('keeps the findings of a rule with --rule, and takes it more than once', () => {
-    const { shown } = runThenShow(['--rule', 'billing']);
-    const both = runThenShow(['--rule', 'billing', '--rule', 'orders-rule']).shown;
+  it('keeps the findings of a rule with --rule, and takes it more than once', async () => {
+    const { shown } = await runThenShow(['--rule', 'billing']);
+    const both = (await runThenShow(['--rule', 'billing', '--rule', 'orders-rule'])).shown;
 
     expect(normalized(shown.stdout)).toBe(
       `${COMPARISON_HEADER}Filtered by --rule billing.\n\n` +
@@ -145,9 +146,9 @@ describe('nitpicker show after a failing comparison', () => {
     expect(shown.exitCode).toBe(1);
   });
 
-  it('keeps the findings under a file or folder with --path, relative to the current folder', () => {
-    const folder = runThenShow(['--path', 'src/main/orders']).shown;
-    const file = runThenShow(['--path', FIRST]).shown;
+  it('keeps the findings under a file or folder with --path, relative to the current folder', async () => {
+    const folder = (await runThenShow(['--path', 'src/main/orders'])).shown;
+    const file = (await runThenShow(['--path', FIRST])).shown;
 
     expect(normalized(folder.stdout)).toBe(
       `${COMPARISON_HEADER}Filtered by --path src/main/orders.\n\n` +
@@ -159,8 +160,27 @@ describe('nitpicker show after a failing comparison', () => {
     );
   });
 
-  it('says so when nothing matches the filters, and still exits with the run result', () => {
-    const { shown } = runThenShow(['--rule', 'no-such-rule']);
+  it('takes the path a summary prints from a folder inside the project too', async () => {
+    const { repository, outputRoot } = await runThenShow();
+    const output = captureOutput();
+
+    runShowCommand({
+      arguments_: ['--output', outputRoot, '--path', FIRST],
+      currentProjectRoot: repository.root,
+      workingDirectory: path.join(repository.root, 'src/main'),
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect(normalized(output.stdoutText)).toBe(
+      `${COMPARISON_HEADER}Filtered by --path ${FIRST}.\n\n` +
+        `Quality gate summary\n✖ 1 new enforceable violation\n${BILLING}${DIAGNOSTICS}`,
+    );
+  });
+
+  it('says so when nothing matches the filters, and still exits with the run result', async () => {
+    const { shown } = await runThenShow(['--rule', 'no-such-rule']);
 
     expect(normalized(shown.stdout)).toBe(
       `${COMPARISON_HEADER}Filtered by --rule no-such-rule.\nNo findings match the filters.\n`,
@@ -168,8 +188,8 @@ describe('nitpicker show after a failing comparison', () => {
     expect(shown.exitCode).toBe(1);
   });
 
-  it('prints every finding with its full message with --details', () => {
-    const detailed = runThenShow(['--details']).shown;
+  it('prints every finding with its full message with --details', async () => {
+    const detailed = (await runThenShow(['--details'])).shown;
 
     expect(normalized(detailed.stdout)).toBe(
       `${COMPARISON_HEADER}\nQuality gate summary\n✖ 2 new enforceable violations\n` +
@@ -178,11 +198,17 @@ describe('nitpicker show after a failing comparison', () => {
     );
   });
 
-  it('rejects a path outside the project and an unknown option', () => {
-    const { repository, outputRoot } = runThenShow();
+  it('rejects a path outside the project and an unknown option', async () => {
+    const { repository, outputRoot } = await runThenShow();
 
-    const outside = execute(repository, ['show', '--output', outputRoot, '--path', '../elsewhere']);
-    const unknown = execute(repository, ['show', '--output', outputRoot, '--rules', 'x']);
+    const outside = await execute(repository, [
+      'show',
+      '--output',
+      outputRoot,
+      '--path',
+      '../elsewhere',
+    ]);
+    const unknown = await execute(repository, ['show', '--output', outputRoot, '--rules', 'x']);
 
     expect([outside.exitCode, unknown.exitCode]).toEqual([2, 2]);
     expect(outside.stderr).toBe(
@@ -195,11 +221,11 @@ describe('nitpicker show after a failing comparison', () => {
     );
   });
 
-  it('warns in one line when the working tree changed since the run', () => {
-    const { repository, outputRoot } = runThenShow();
+  it('warns in one line when the working tree changed since the run', async () => {
+    const { repository, outputRoot } = await runThenShow();
     writeFileSync(path.join(repository.root, 'src/main/clean.ts'), 'export const clean = false;\n');
 
-    const shown = execute(repository, ['show', '--output', outputRoot]);
+    const shown = await execute(repository, ['show', '--output', outputRoot]);
 
     expect(normalized(shown.stdout)).toBe(
       `${COMPARISON_HEADER}${WARNING}\n${TWO_VIOLATIONS}${DIAGNOSTICS}`,
@@ -207,21 +233,21 @@ describe('nitpicker show after a failing comparison', () => {
     expect(shown.exitCode).toBe(1);
   });
 
-  it('warns about a new untracked file too', () => {
-    const { repository, outputRoot } = runThenShow();
+  it('warns about a new untracked file too', async () => {
+    const { repository, outputRoot } = await runThenShow();
     writeFiles(repository.root, { 'src/main/extra.ts': 'export const extra = 1;\n' });
 
-    expect(normalized(execute(repository, ['show', '--output', outputRoot]).stdout)).toBe(
+    expect(normalized((await execute(repository, ['show', '--output', outputRoot])).stdout)).toBe(
       `${COMPARISON_HEADER}${WARNING}\n${TWO_VIOLATIONS}${DIAGNOSTICS}`,
     );
   });
 
-  it('exits 0 for a run that found nothing to check', () => {
+  it('exits 0 for a run that found nothing to check', async () => {
     const repository = createRepository({ 'quality-policy.json': policy(), 'src/a.ts': '' });
     const outputRoot = makeOutputRoot();
-    execute(repository, ['--base', repository.baseRef, '--output', outputRoot]);
+    await execute(repository, ['--base', repository.baseRef, '--output', outputRoot]);
 
-    const shown = execute(repository, ['show', '--output', outputRoot]);
+    const shown = await execute(repository, ['show', '--output', outputRoot]);
 
     expect(shown.exitCode).toBe(0);
     expect(normalized(shown.stdout)).toBe(
@@ -231,14 +257,20 @@ describe('nitpicker show after a failing comparison', () => {
 });
 
 describe('nitpicker show with filters and a failed run', () => {
-  it('keeps the tool errors in the filtered view instead of saying nothing matches', () => {
-    const { repository, outputRoot } = runThenShow();
+  it('keeps the tool errors in the filtered view instead of saying nothing matches', async () => {
+    const { repository, outputRoot } = await runThenShow();
     writeFileSync(
       path.join(outputRoot, 'tool-errors.json'),
       JSON.stringify([{ tool: 'coverage', snapshot: 'head', message: 'coverage crashed: ENOENT' }]),
     );
 
-    const shown = execute(repository, ['show', '--output', outputRoot, '--rule', 'no-such-rule']);
+    const shown = await execute(repository, [
+      'show',
+      '--output',
+      outputRoot,
+      '--rule',
+      'no-such-rule',
+    ]);
 
     expect(normalized(shown.stdout)).toBe(
       `${COMPARISON_HEADER}Filtered by --rule no-such-rule.\n\n` +
@@ -252,14 +284,14 @@ describe('nitpicker show with filters and a failed run', () => {
 });
 
 describe('nitpicker show when both kinds of report exist', () => {
-  it('shows the newer one and names it', () => {
+  it('shows the newer one and names it', async () => {
     const repository = failingRepository();
-    execute(repository, ['--base', repository.baseRef]);
-    execute(repository, ['--all']);
+    await execute(repository, ['--base', repository.baseRef]);
+    await execute(repository, ['--all']);
 
-    const afterSnapshot = execute(repository, ['show']);
-    execute(repository, ['--base', repository.baseRef]);
-    const afterDiff = execute(repository, ['show']);
+    const afterSnapshot = await execute(repository, ['show']);
+    await execute(repository, ['--base', repository.baseRef]);
+    const afterDiff = await execute(repository, ['show']);
 
     expect(normalized(afterSnapshot.stdout).split('\n')[0]).toBe(SNAPSHOT_HEADER.trimEnd());
     expect(normalized(afterDiff.stdout).split('\n')[0]).toBe(COMPARISON_HEADER.trimEnd());
@@ -267,11 +299,11 @@ describe('nitpicker show when both kinds of report exist', () => {
 });
 
 describe('nitpicker show without a report', () => {
-  it('exits 2 and says to run nitpicker first', () => {
+  it('exits 2 and says to run nitpicker first', async () => {
     const repository = createRepository({ 'quality-policy.json': policy() });
     const outputRoot = makeOutputRoot();
 
-    const shown = execute(repository, ['show', '--output', outputRoot]);
+    const shown = await execute(repository, ['show', '--output', outputRoot]);
 
     expect(shown).toEqual({
       exitCode: 2,
@@ -280,19 +312,34 @@ describe('nitpicker show without a report', () => {
     });
   });
 
-  it('prints its usage with --help', () => {
+  it('exits 2 and names a report that was cut short', async () => {
+    const repository = failingRepository();
+    const outputRoot = makeOutputRoot();
+    await execute(repository, ['--base', repository.baseRef, '--output', outputRoot]);
+    writeFileSync(path.join(outputRoot, 'summary.json'), '{');
+
+    const shown = await execute(repository, ['show', '--output', outputRoot]);
+
+    expect(shown).toEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: `nitpicker failed: Cannot read the report ${path.join(outputRoot, 'summary.json')}. Run nitpicker again to write it.\n  caused by: Expected property name or '}' in JSON at position 1 (line 1 column 2)\n`,
+    });
+  });
+
+  it('prints its usage with --help', async () => {
     const repository = createRepository({ 'quality-policy.json': policy() });
 
-    const help = execute(repository, ['show', '--help']);
+    const help = await execute(repository, ['show', '--help']);
 
     expect(help).toEqual({ exitCode: 0, stdout: HELP_TEXT, stderr: '' });
   });
 });
 
 describe('nitpicker show after an --all run', () => {
-  it('prints the snapshot summary, filters it and exits 1', () => {
-    const { run, shown, repository, outputRoot } = runThenShow([], { all: true });
-    const filtered = execute(repository, [
+  it('prints the snapshot summary, filters it and exits 1', async () => {
+    const { run, shown, repository, outputRoot } = await runThenShow([], { all: true });
+    const filtered = await execute(repository, [
       'show',
       '--all',
       '--output',
@@ -316,11 +363,11 @@ describe('nitpicker show after an --all run', () => {
     );
   });
 
-  it('is what show finds when there is no comparison report', () => {
+  it('is what show finds when there is no comparison report', async () => {
     const repository = failingRepository();
-    execute(repository, ['--all']);
+    await execute(repository, ['--all']);
 
-    const shown = execute(repository, ['show']);
+    const shown = await execute(repository, ['show']);
     const summary: unknown = JSON.parse(
       readFileSync(path.join(repository.root, 'reports/quality/snapshot/summary.json'), 'utf8'),
     );
@@ -331,5 +378,83 @@ describe('nitpicker show after an --all run', () => {
     );
     expect(shown.exitCode).toBe(1);
     expect(fieldOf(summary, 'workingTree')).toMatch(/^[0-9a-f]{64}$/u);
+  });
+});
+
+describe('nitpicker show of a report that records little about its run', () => {
+  it('names only what the summary holds', () => {
+    const outputRoot = makeOutputRoot();
+    writeFiles(outputRoot, {
+      'summary.json': JSON.stringify({ workingTree: 1 }),
+      'findings.json': '[]',
+    });
+    const output = captureOutput();
+
+    const exitCode = runShowCommand({
+      arguments_: ['--all', '--output', outputRoot, '--rule', 'none'],
+      currentProjectRoot: outputRoot,
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect([exitCode, output.stdoutText]).toEqual([
+      0,
+      'Showing the last --all run\nFiltered by --rule none.\nNo findings match the filters.\n',
+    ]);
+  });
+});
+
+describe('nitpicker show of a report that is too long for one summary', () => {
+  it('leaves findings out, and prints them all with --path or --rule', () => {
+    const outputRoot = makeOutputRoot();
+    const findings = Array.from({ length: 40 }, (_, index) =>
+      finding({
+        path: FIRST,
+        identity: String(index),
+        message: `${String(index)} ${'x'.repeat(400)}`,
+      }),
+    );
+    writeFiles(outputRoot, {
+      'summary.json': '{}',
+      'findings.json': JSON.stringify(findings),
+    });
+    const printed = (filters: readonly string[]) => {
+      const output = captureOutput();
+      runShowCommand({
+        arguments_: ['--all', '--output', outputRoot, ...filters],
+        currentProjectRoot: outputRoot,
+        environment: {},
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+      return output.stdoutText.split('x'.repeat(400)).length - 1;
+    };
+
+    expect(printed([])).toBeLessThan(20);
+    expect(printed(['--path', path.join(outputRoot, 'src')])).toBe(40);
+    expect(printed(['--rule', 'fixture-rule'])).toBe(40);
+  });
+});
+
+describe('the --path filter of show without a working folder', () => {
+  it('takes a path that names the project itself', () => {
+    const root = makeOutputRoot();
+    writeFiles(root, { 'summary.json': '{}', 'findings.json': '[]' });
+    const output = captureOutput();
+
+    runShowCommand({
+      arguments_: ['--all', '--output', root, '--path', root],
+      currentProjectRoot: root,
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect(output.stdoutText.split('\n').slice(0, 3)).toEqual([
+      'Showing the last --all run',
+      `Filtered by --path ${root}.`,
+      'No findings match the filters.',
+    ]);
   });
 });

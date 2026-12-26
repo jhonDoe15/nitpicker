@@ -3,6 +3,7 @@ import { simpleName } from '../kotlin/review-rules/main/service-lookups/lookup-r
 import path from 'node:path';
 import { textOf } from '../../../../shared/values/readers.mts';
 import {
+  blankedSource,
   expressionAt,
   importsOf,
   javaFilesUnder,
@@ -11,7 +12,7 @@ import {
   readJavaSource,
   staticImportsOf,
 } from './java-sources.mts';
-import { lazy as lazyUntyped } from '../../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import type { StaticImport } from './review-types.mts';
 import {
@@ -24,8 +25,6 @@ import {
 type EnumDeclaration = { readonly packageName: string; readonly constants: string[] };
 type Enums = Map<string, EnumDeclaration[]>;
 type EnumSource = { readonly text: string; readonly enums: () => Enums };
-
-const lazy: (read: () => Enums) => () => Enums = lazyUntyped;
 
 const GENERIC_ENUM = 'an enum of the project';
 const MINIMUM_CONSTANTS = 3;
@@ -40,22 +39,30 @@ const BARE_CONSTANT = /(?<![\w$.])([A-Z][A-Z0-9_]*)(?![\w$]|\s*\(|\s*\.(?!\s*equ
 const CALLED = /^\s*\(/u;
 const SWITCH_START = /^switch\s*\(/u;
 
+const BODY_DEPTH = new Map([
+  ['(', 1],
+  ['{', 1],
+  [')', -1],
+  ['}', -1],
+]);
+
 function splitTopLevel(text: string): string[] {
-  const parts = [''];
+  const parts: string[] = [];
+  let part = '';
   let depth = 0;
   for (const character of text) {
     if (depth === 0 && (character === ';' || character === '}')) {
       break;
     }
-    depth += '({'.includes(character) ? 1 : 0;
-    depth -= ')}'.includes(character) ? 1 : 0;
+    depth += BODY_DEPTH.get(character) ?? 0;
     if (depth === 0 && character === ',') {
-      parts.push('');
+      parts.push(part);
+      part = '';
     } else {
-      parts[parts.length - 1] = `${parts[parts.length - 1] ?? ''}${character}`;
+      part += character;
     }
   }
-  return parts;
+  return [...parts, part];
 }
 
 function constantsOf(body: string): string[] {
@@ -69,29 +76,36 @@ function enumBody(text: string, from: number): string | undefined {
   return open < 0 || text.slice(from, open).includes(';') ? undefined : text.slice(open + 1);
 }
 
+function enumsIn(text: string): { name: string; declared: EnumDeclaration | undefined }[] {
+  return [...text.matchAll(ENUM_HEADER)].map(({ 0: header, 1: name = '', index }) => {
+    const body = enumBody(text, index + header.length);
+    const declared =
+      body === undefined
+        ? undefined
+        : { packageName: packageOf(text), constants: constantsOf(body) };
+    return { name, declared };
+  });
+}
+
 export function readEnums(projectRoot: string): Enums {
   const enums: Enums = new Map();
-  for (const file of javaFilesUnder(projectRoot)) {
-    const text = readJavaSource(file) ?? '';
-    for (const match of text.matchAll(ENUM_HEADER)) {
-      const body = enumBody(text, match.index + match[0].length);
-      const declared = { packageName: packageOf(text), constants: constantsOf(body ?? '') };
-      const name = match[1] ?? '';
-      enums.set(name, [...(enums.get(name) ?? []), ...(body === undefined ? [] : [declared])]);
+  const found = javaFilesUnder(projectRoot).flatMap((file) => enumsIn(blankedSource(file)));
+  for (const { name, declared } of found) {
+    const known = enums.get(name) ?? [];
+    enums.set(name, known);
+    if (declared !== undefined) {
+      known.push(declared);
     }
   }
   return enums;
 }
 
-function constantsKey(declared: EnumDeclaration | undefined): string {
-  return [...(declared?.constants ?? [])].sort().join(',');
+function constantsKey(declared: EnumDeclaration): string {
+  return [...declared.constants].sort().join(',');
 }
 
 function sameConstants(declarations: readonly EnumDeclaration[]): EnumDeclaration | undefined {
-  const [first] = declarations;
-  return declarations.every((declared) => constantsKey(declared) === constantsKey(first))
-    ? first
-    : undefined;
+  return new Set(declarations.map(constantsKey)).size === 1 ? declarations[0] : undefined;
 }
 
 function declarationFor(
@@ -134,7 +148,7 @@ function qualifiedConstants(expression: string): string[][] {
       const called = CALLED.test(expression.slice(index + name.length));
       return (called ? parts.slice(0, -1) : parts).slice(-TYPE_AND_CONSTANT);
     })
-    .filter((parts) => parts.length === TYPE_AND_CONSTANT && TYPE_NAME.test(parts[0] ?? ''));
+    .filter((parts) => parts.length === TYPE_AND_CONSTANT && TYPE_NAME.test(parts.join('.')));
 }
 
 function importedConstants(
@@ -257,6 +271,6 @@ export function withProjectEnumPredicates(
     const type = partialEnum(finding, context);
     return type === undefined
       ? []
-      : [{ ...finding, message: (finding.message ?? '').replace(GENERIC_ENUM, type) }];
+      : [{ ...finding, message: (finding.message ?? '').replace(GENERIC_ENUM, () => type) }];
   });
 }

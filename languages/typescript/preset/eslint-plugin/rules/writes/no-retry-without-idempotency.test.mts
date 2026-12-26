@@ -1,18 +1,20 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-retry-without-idempotency.mts';
 
 const pRetry = "import pRetry from 'p-retry';\n";
 const insert = "db.query('INSERT INTO orders (id) VALUES ($1)', [id])";
 
-typescriptRuleTester().run('no-retry-without-idempotency', rule, {
+typescriptRuleTester().run('no-retry-without-idempotency', {
   valid: cases([
     `${pRetry}await pRetry(() => db.query('INSERT INTO orders (id) VALUES ($1) ON CONFLICT DO NOTHING', [id]));`,
     `${pRetry}await pRetry(() => db.query('SELECT * FROM orders WHERE id = $1', [id]));`,
     `${pRetry}await pRetry(() => fetch(url, { method: 'POST' }));`,
     `await retryLater(() => ${insert});`,
+    `await queue.execute(() => ${insert});`,
     `for (const id of ids) { try { await ${insert}; } catch { log(); } }`,
     `${pRetry}await pRetry(loadOrder);`,
+    `${pRetry}await pRetry(tasks[0]);`,
+    `${pRetry}await pRetry(makeTask());`,
     `${pRetry}const upsert = 'INSERT INTO orders (id) VALUES ($1) ON CONFLICT DO NOTHING';\nawait pRetry(() => db.query(upsert, [id]));`,
     `${pRetry}await pRetry(() => db.query({ text: 'SELECT 1 FROM orders', values: [id] }));`,
   ]),
@@ -76,7 +78,7 @@ function retried(body: string) {
   );
 }
 
-tester.run('no-retry-without-idempotency with types', rule, {
+tester.run('no-retry-without-idempotency with types', {
   valid: [
     retried('await stripe.customers.create({ email: id }, { idempotencyKey: id });'),
     retried('await stripe.customers.retrieve(id);'),

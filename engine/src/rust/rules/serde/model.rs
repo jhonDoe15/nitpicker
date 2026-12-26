@@ -82,21 +82,23 @@ impl Serde {
             if let Some((_, serde)) = built {
                 return serde.clone();
             }
-            let serde = Rc::new(Serde::build(view));
+            let serde = Rc::new(Serde::read(view));
             *last = Some((tree, serde.clone()));
             serde
         })
     }
 
-    fn build(view: &View) -> Serde {
+    pub fn read(view: &View) -> Serde {
         let mut containers = Vec::new();
         let mut imports = Vec::new();
         for node in view.all() {
             match view.kind(node) {
                 "struct_item" | "enum_item" => containers.push(container(view, node)),
                 "use_declaration" => {
-                    let Some(path) = view.field(node, "argument") else { continue };
-                    let text = view.text(path).replace(" as ", "@");
+                    let Some(path) = view.field(node, "argument") else {
+                        continue;
+                    };
+                    let text = without_comments(view.text(path)).replace(" as ", "@");
                     imports.extend(brought(&text.split_whitespace().collect::<String>()));
                 }
                 _ => {}
@@ -130,17 +132,44 @@ impl Serde {
     }
 }
 
-/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`:
-/// `a::{b, c@d}` brings `b` and `d`. Globs and nested lists bring nothing the reading can name.
+/// The text of a `use` path without its comments, which may hold commas and braces of their own.
+fn without_comments(text: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("//").into_iter().chain(rest.find("/*")).min() {
+        let end = if rest[at..].starts_with("//") { "\n" } else { "*/" };
+        kept.push_str(&rest[..at]);
+        kept.push(' ');
+        rest = rest[at + 2..].split_once(end).map_or("", |(_, after)| after);
+    }
+    kept + rest
+}
+
+/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`: `a::{b, c@d, e::{f}}` brings
+/// `b`, `d` and `f`. A glob brings nothing the reading can name.
 fn brought(path: &str) -> Vec<(String, String)> {
-    let Some((prefix, list)) = path.split_once("::{") else {
+    let Some((prefix, list)) = path.split_once('{') else {
         return one(path).into_iter().collect();
     };
     let list = list.strip_suffix('}').unwrap_or_default();
-    if list.contains('{') {
-        return Vec::new();
-    }
-    list.split(',').filter_map(|part| one(&format!("{prefix}::{part}"))).collect()
+    parts(list)
+        .into_iter()
+        .flat_map(|part| brought(&format!("{prefix}{part}")))
+        .collect()
+}
+
+/// The entries of a `use` list, split at the commas outside its nested lists.
+fn parts(list: &str) -> Vec<&str> {
+    let mut depth = 0usize;
+    let split = list.split(|letter: char| {
+        match letter {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        letter == ',' && depth == 0
+    });
+    split.filter(|part| !part.is_empty()).collect()
 }
 
 fn one(path: &str) -> Option<(String, String)> {
@@ -156,7 +185,11 @@ fn one(path: &str) -> Option<(String, String)> {
 /// The path a type names without its type arguments, `std::option::Option` of
 /// `std::option::Option<u8>`; none for a reference, a tuple, an array or another kind of type.
 pub fn head<'f>(view: &View<'f>, ty: u32) -> Option<&'f str> {
-    let path = if view.kind(ty) == "generic_type" { view.field(ty, "type")? } else { ty };
+    let path = if view.kind(ty) == "generic_type" {
+        view.field(ty, "type")?
+    } else {
+        ty
+    };
     let named = matches!(view.kind(path), "type_identifier" | "scoped_type_identifier");
     named.then(|| view.text(path))
 }
@@ -168,13 +201,15 @@ pub fn is_option(view: &View, ty: u32) -> bool {
 }
 
 fn name_of(view: &View, node: u32) -> String {
-    view.field(node, "name").map(|name| view.text(name)).unwrap_or_default().to_string()
+    view.field(node, "name")
+        .map_or_default(|name| view.text(name))
+        .to_string()
 }
 
 fn container(view: &View, node: u32) -> Container {
     let body = view.field(node, "body");
     let body = if view.kind(node) == "enum_item" {
-        Body::Enum(body.map(|list| variants(view, list)).unwrap_or_default())
+        Body::Enum(body.map_or_default(|list| variants(view, list)))
     } else {
         Body::Struct(shape(view, body))
     };
@@ -195,13 +230,19 @@ fn variants(view: &View, list: u32) -> Vec<Variant> {
         attributes: Attributes::of(view, node),
         shape: shape(view, view.field(node, "body")),
     };
-    nodes.filter(|node| view.kind(*node) == "enum_variant").map(variant).collect()
+    nodes
+        .filter(|node| view.kind(*node) == "enum_variant")
+        .map(variant)
+        .collect()
 }
 
 fn shape(view: &View, body: Option<u32>) -> Shape {
     let Some(body) = body else { return Shape::Unit };
-    let field = |node: u32, name: String, ty: u32| {
-        Field { node, name, ty, attributes: Attributes::of(view, node) }
+    let field = |node: u32, name: String, ty: u32| Field {
+        node,
+        name,
+        ty,
+        attributes: Attributes::of(view, node),
     };
     let children = view.children(body).iter().copied();
     if view.kind(body) != "field_declaration_list" {

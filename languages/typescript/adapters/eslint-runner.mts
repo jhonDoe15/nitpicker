@@ -2,11 +2,11 @@ import path from 'node:path';
 import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
 import {
-  isInvokedModule,
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
-  writeAdapterFindings,
-} from './typed/static-checks.mts';
+} from './static-checks/dependencies.mts';
+import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
+import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import {
@@ -18,9 +18,9 @@ import {
 } from './eslint/policy.mts';
 import type { LinkedPolicyFile } from './typed/tooling.mts';
 import { validatedContainedFile } from './eslint/paths.mts';
-import { detectPackageManager } from './dependency-graph/package-managers/detect.mts';
+import { detectPackageManager } from './dependency-graph/dependency-install/detect.mts';
 import { installedDependencies } from './dependency-graph/installed-dependencies.mts';
-import { missingDependenciesMessage } from './dependency-graph/package-managers/install.mts';
+import { missingDependenciesMessage } from './dependency-graph/dependency-install/install.mts';
 import { runLintEngine } from './lint-engine/lint-engine.mts';
 import { engineTrace } from '../../../shared/engine/engine-rows.mts';
 import { normalizeEslintResults } from './eslint/normalize.mts';
@@ -28,11 +28,11 @@ import { withoutTypedFalsePositives } from './eslint/false-positives/typed/typed
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
+import type { EslintFinding } from './eslint/typed/engine.mts';
 import {
-  type EslintFinding,
   testEnvironmentNotices,
   testEnvironmentsFor,
-} from './eslint/typed/engine.mts';
+} from '../preset/test-environment/resolve-environment.mts';
 
 type EslintState = {
   linkedDependencies: DependencyLink[];
@@ -40,20 +40,26 @@ type EslintState = {
   preparedDependencies: unknown;
 };
 
-const checkoutFile: (file: string) => string = checkoutModulePath;
-
 function checkoutConfigPath(policyRoot: string, relativePath: string): string {
   const packaged = path.resolve(policyRoot, relativePath);
-  const source = checkoutFile(packaged);
+  const source = checkoutModulePath(packaged);
   return source === packaged ? relativePath : path.relative(policyRoot, source);
 }
 
-if (isInvokedModule(import.meta.url)) {
-  process.exitCode = await writeAdapterFindings(
-    'ESLint differential adapter failed',
-    () => runEslint(parseArguments(process.argv.slice(2), process.env)),
-    process,
+export function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: NodeJS.ProcessEnv,
+): Promise<number> {
+  return writeAdapterFindings(
+    { failurePrefix: 'ESLint differential adapter failed', args },
+    () => runEslint(parseArguments(args, environment)),
+    output,
   );
+}
+
+if (isInvokedModule(import.meta.url)) {
+  process.exitCode = await hostedRun(process.argv.slice(2), process, process.env);
 }
 
 export async function runEslint(options: EslintOptions): Promise<EslintFinding[]> {
@@ -100,7 +106,7 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
 }
 
 function prepareEslint(options: EslintOptions, state: EslintState): LinkedPolicyFile[] {
-  const installed: unknown = installedDependencies(options.liveProjectRoot);
+  const installed = installedDependencies(options.liveProjectRoot);
   if (typeof installed !== 'string') {
     const packageManager = detectPackageManager(options.liveProjectRoot);
     throw new Error(

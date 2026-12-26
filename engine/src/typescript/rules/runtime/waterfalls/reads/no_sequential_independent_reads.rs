@@ -1,5 +1,4 @@
-//! `no-sequential-independent-reads`: independent reads awaited one after another instead of together. Ported from
-//! `no-sequential-independent-reads.mts`.
+//! `no-sequential-independent-reads`: independent reads awaited one after another instead of together.
 use super::read_calls::{Env, ReadStatement, looks_like_guard, read_statement, reads_earlier, runs_in_transaction};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::is_function_node;
@@ -7,18 +6,41 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::transactions::clients::opener_callback;
 use crate::typescript::rules::transactions::units::WriteOptions;
 use crate::typescript::rules::urls::values::source;
+use std::borrow::Cow;
 
 const RULE: &str = "no-sequential-independent-reads";
-const LOOPS: [&str; 5] = ["ForOfStatement", "ForInStatement", "ForStatement", "WhileStatement", "DoWhileStatement"];
+const LOOPS: [&str; 5] = [
+    "ForOfStatement",
+    "ForInStatement",
+    "ForStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const ITERATION_METHODS: [&str; 14] = [
-    "map", "forEach", "flatMap", "filter", "reduce", "some", "every", "find", "findIndex", "reduceRight", "findLast", "findLastIndex", "sort",
+    "map",
+    "forEach",
+    "flatMap",
+    "filter",
+    "reduce",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "reduceRight",
+    "findLast",
+    "findLastIndex",
+    "sort",
     "toSorted",
 ];
 
 fn is_iteration_callback(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let arguments = call.nodes("arguments");
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
     if !arguments.contains(&function) {
         return false;
     }
@@ -33,7 +55,9 @@ fn is_iteration_callback(function: Node) -> bool {
 fn in_loop(block: Node) -> bool {
     let mut child = block;
     for parent in block.ancestors() {
-        let body = ["body", "test", "update"].iter().any(|key| parent.node(key) == Some(child));
+        let body = ["body", "test", "update"]
+            .iter()
+            .any(|key| parent.node(key) == Some(child));
         if LOOPS.contains(&parent.kind()) && body {
             return true;
         }
@@ -66,7 +90,9 @@ fn independent_runs<'v>(statements: &[Node<'v>], env: &Env<'_, '_, 'v>) -> Vec<V
 }
 
 fn declared_name(read: &ReadStatement, text: &str) -> String {
-    read.id.name().map_or_else(|| source(text, read.id).to_string(), |name| name.into_owned())
+    read.id
+        .name()
+        .map_or_else(|| source(text, read.id).to_string(), Cow::into_owned)
 }
 
 fn message(count: usize, names: &str) -> String {
@@ -78,7 +104,12 @@ fn message(count: usize, names: &str) -> String {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let options = WriteOptions::of(context, RULE);
-    let env = Env { scopes, text: context.file.text, path: context.file.path, orms: &options.orms };
+    let env = Env {
+        scopes,
+        text: context.file.text,
+        path: context.file.path,
+        orms: &options.orms,
+    };
     let mut found = Vec::new();
     for block in view.nodes().filter(|node| node.is("BlockStatement")) {
         if in_loop(block) || opener_callback(block).is_some() {
@@ -86,7 +117,11 @@ pub fn check(context: &mut Context) {
         }
         for run in independent_runs(&block.nodes("body"), &env) {
             let names: Vec<String> = run.iter().map(|read| declared_name(read, env.text)).collect();
-            found.push((run[0].statement.start(), run[0].statement.end(), message(run.len(), &names.join(", "))));
+            found.push((
+                run[0].statement.start(),
+                run[0].statement.end(),
+                message(run.len(), &names.join(", ")),
+            ));
         }
     }
     for (start, end, text) in found {

@@ -52,7 +52,7 @@ const COMPONENTS = new Map([
 const PAGES = new Set(['Page', 'Slice']);
 
 export function simpleName(type: string | undefined): string {
-  return lastSegment(typeName(type)) ?? '';
+  return lastSegment(typeName(type));
 }
 
 export function isCollectionType(type: string | undefined): boolean {
@@ -76,15 +76,10 @@ function componentNames(type: string | undefined): string[] | undefined {
   return ENTRIES.has(name) ? ['key', 'value'] : COMPONENTS.get(name);
 }
 
-function fieldType(type: string, field: string | undefined): string | undefined {
-  if (field === 'index') {
-    return 'Int';
-  }
-  const names = componentNames(type) ?? [];
-  const position = field === undefined ? -1 : names.indexOf(field);
+function fieldType(type: string, names: string[], field: string | undefined): string | undefined {
   const types =
     simpleName(type) === 'IndexedValue' ? ['Int', ...typeArguments(type)] : typeArguments(type);
-  return position < 0 ? undefined : types[position];
+  return field === undefined ? undefined : types[names.indexOf(field)];
 }
 
 export function componentOf(type: string | undefined, component: number): string | undefined {
@@ -93,7 +88,7 @@ export function componentOf(type: string | undefined, component: number): string
   }
   const names = componentNames(type);
   if (names !== undefined) {
-    return fieldType(type, names[component - 1]);
+    return fieldType(type, names, names[component - 1]);
   }
   return isCollectionType(type) && !isMapType(type) ? typeArguments(type)[0] : undefined;
 }
@@ -108,15 +103,23 @@ function mapView(ownerType: string, member: string): string | undefined {
   return views.get(member);
 }
 
-export function memberOf(view: SpringView, ownerType: string, member: string): string | undefined {
-  if (isMapType(ownerType) && mapView(ownerType, member) !== undefined) {
+function libraryView(ownerType: string, member: string): string | undefined {
+  if (isMapType(ownerType)) {
     return mapView(ownerType, member);
   }
-  if (componentNames(ownerType)?.includes(member)) {
-    return fieldType(ownerType, member);
+  return PAGES.has(simpleName(ownerType)) && member === 'content'
+    ? `List<${typeArguments(ownerType)[0] ?? 'Any'}>`
+    : undefined;
+}
+
+export function memberOf(view: SpringView, ownerType: string, member: string): string | undefined {
+  const viewed = libraryView(ownerType, member);
+  if (viewed !== undefined) {
+    return viewed;
   }
-  if (PAGES.has(simpleName(ownerType)) && member === 'content') {
-    return `List<${typeArguments(ownerType)[0] ?? 'Any'}>`;
+  const names = componentNames(ownerType);
+  if (names?.includes(member)) {
+    return fieldType(ownerType, names, member);
   }
   if (member === 'environment' && view.is(ownerType, BEAN_FACTORIES)) {
     return 'org.springframework.core.env.Environment';

@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from '../../decide.mts';
 import { countQuestions } from '../../test-support/build.mts';
-import type { Term } from '../../typed/term-types.mts';
+import type { DecisionQuestion } from '../../typed/solver-types.mts';
 import { required } from '../../typed/term-parts.mts';
 import type { Finding } from '../../../values/findings.mts';
 import { solverBudget } from '../budget.mts';
 import { decideSync, noteQuestions, settledAhead } from '../decide-sync.mts';
-import { decideAll } from './decide-pool.mts';
 import { decidedAhead } from './decided-ahead.mts';
 
 function found(identity: string): Finding {
@@ -24,23 +22,7 @@ function identitiesOf(findings: readonly Finding[]): string[] {
   return findings.map(({ identity }) => identity);
 }
 
-function expectedOf(asked: [Term[], Term][]): Promise<string[]> {
-  return Promise.all(asked.map(([conditions, query]) => decide(conditions, query)));
-}
-
-describe('decideAll', () => {
-  it('answers a batch in the order asked, like decide', async () => {
-    const asked = countQuestions('batch');
-    const requests = asked.map(([conditions, query]) => ({
-      explain: false,
-      conditions,
-      query,
-      options: {},
-    }));
-
-    expect(decideAll(requests, { workers: 3 })).toEqual(await expectedOf(asked));
-  });
-});
+const COUNT_ANSWERS = ['false', 'true', 'open', 'false'];
 
 describe('decidedAhead', () => {
   it('notes the questions of a dry run as open without asking the solver', () => {
@@ -55,11 +37,30 @@ describe('decidedAhead', () => {
     expect(noted).toHaveLength(1);
   });
 
-  it('gives the run the answers the solver gives, found on several threads', async () => {
+  it('gives the run the answers the engine gives', () => {
     const asked = countQuestions('ahead');
     const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
 
-    expect(decidedAhead(run, { decisionWorkers: 3 })).toEqual(await expectedOf(asked));
+    expect(decidedAhead(run)).toEqual(COUNT_ANSWERS);
+  });
+
+  it('asks the questions of a run inside another in the batch of the outer one', () => {
+    const asked = countQuestions('nested');
+    const batches: number[] = [];
+    const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
+    const never = (): never => {
+      throw new Error('the inner run asked the solver');
+    };
+
+    const answers = decidedAhead(
+      () => decidedAhead(run, never),
+      (questions) => {
+        batches.push(questions.length);
+        return ['open', 'open', 'open', 'open'];
+      },
+    );
+
+    expect([answers, batches]).toEqual([['open', 'open', 'open', 'open'], [4]]);
   });
 
   it('still counts each answer found ahead against the budget of the run', () => {
@@ -69,7 +70,7 @@ describe('decidedAhead', () => {
       return asked.map(([conditions, query]) => decideSync(conditions, query, { budget }));
     };
 
-    expect(decidedAhead(run, { decisionWorkers: 2 }).slice(2)).toEqual(['open', 'open']);
+    expect(decidedAhead(run).slice(2)).toEqual(['open', 'open']);
   });
 
   it('does not repeat a part of the run that asked the solver nothing in the dry run', () => {
@@ -89,14 +90,14 @@ describe('decidedAhead', () => {
     }
 
     expect([
-      decidedAhead(run, { decisionWorkers: 2 }).map((findings) => identitiesOf(findings)),
+      decidedAhead(run).map((findings) => identitiesOf(findings)),
       runs,
       identitiesOf(
         settledAhead(parts.quiet, () => [found('run again after the answers are forgotten')]),
       ),
     ]).toEqual([
       [['quiet'], ['false']],
-      ['quiet', 'asking', 'asking'],
+      ['quiet', 'asking', 'asking', 'asking'],
       ['run again after the answers are forgotten'],
     ]);
   });
@@ -121,27 +122,53 @@ describe('decidedAhead', () => {
     expect(runs).toEqual(['dry', 'real']);
   });
 
-  it('asks Z3 only what answerFirst leaves out', async () => {
-    const asked = countQuestions('first');
-    const expected = await expectedOf(asked);
-    const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
+  it('asks nothing again when the solver did not run', () => {
+    const run = () =>
+      countQuestions('silent').map(([conditions, query]) => decideSync(conditions, query));
     const handed: number[] = [];
-    const answerFirst = (noted: readonly [string, unknown][]): [string, unknown][] => {
-      handed.push(noted.length);
-      return noted.slice(0, 1).map(([id]): [string, unknown] => [id, 'unreachable']);
+    const answerNothing = (questions: readonly DecisionQuestion[]) => {
+      handed.push(questions.length);
+      return [];
     };
 
-    expect([decidedAhead(run, { decisionWorkers: 2, answerFirst }), handed]).toEqual([
-      ['unreachable', ...expected.slice(1)],
-      [asked.length],
+    expect([decidedAhead(run, answerNothing), handed]).toEqual([
+      ['open', 'open', 'open', 'open'],
+      [4],
     ]);
   });
 
-  it('runs once, as asked, with one solver thread', () => {
+  it('hands on the questions its answers lead to, and repeats only what they change', () => {
+    const [followUp, opening, stuck] = countQuestions('rounds').map(
+      ([conditions, query]) =>
+        () =>
+          decideSync(conditions, query),
+    );
+    const parts = { settled: {}, stuck: {} };
     const runs: string[] = [];
+    function run(): Finding[] {
+      const settled = settledAhead(parts.settled, () => {
+        runs.push('settled');
+        return opening?.() === 'true' ? [found(String(followUp?.()))] : [];
+      });
+      const open = settledAhead(parts.stuck, () => {
+        runs.push('stuck');
+        return [found(String(stuck?.()))];
+      });
+      return [...settled, ...open];
+    }
+    const handed: number[] = [];
+    const answers = [['true'], ['unreachable']];
 
-    decidedAhead(() => runs.push('run'), { decisionWorkers: 1 });
+    const findings = decidedAhead(run, (questions) => {
+      const round = required(answers[handed.length], 'round');
+      handed.push(questions.length);
+      return round;
+    });
 
-    expect(runs).toEqual(['run']);
+    expect([identitiesOf(findings), handed, runs]).toEqual([
+      ['unreachable', 'open'],
+      [2, 1],
+      ['settled', 'stuck', 'settled', 'settled', 'settled', 'stuck'],
+    ]);
   });
 });

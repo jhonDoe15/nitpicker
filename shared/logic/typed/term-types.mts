@@ -21,10 +21,7 @@ export type Term = {
 
 export type Model = {
   readonly integer?: true;
-  readonly number?: true;
-  readonly nonNegative?: true;
-  readonly min?: number;
-  readonly below?: number;
+  readonly bounded?: true;
   readonly stable: boolean;
   readonly reason: string;
 };
@@ -34,24 +31,3 @@ export type WidthTag = { readonly bits: number; readonly signed: boolean };
 export type WidthLabel = 'byte' | 'short' | 'char' | 'int' | 'long';
 
 export type Verdict = 'true' | 'false' | 'open' | 'unreachable';
-
-export type RewriteContext = { readonly booleanContext: boolean };
-
-export type ExpressionRewrite = {
-  readonly name: string;
-  readonly rewrite: (node: Term, context: RewriteContext) => Term | undefined;
-};
-
-export type BlockRewrite = { readonly node: Term; readonly range: Range | undefined };
-
-export type StatementRewrite = {
-  readonly name: string;
-  readonly rewrite: (block: Term) => BlockRewrite | undefined;
-};
-
-export type RewriteSet = {
-  readonly expressions: readonly ExpressionRewrite[];
-  readonly statements: readonly StatementRewrite[];
-};
-
-export type AppliedRewrite = { readonly rewrite: string; readonly range: Range | undefined };

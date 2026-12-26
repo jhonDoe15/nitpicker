@@ -8,8 +8,8 @@
 use super::super::Context;
 use super::units::{Unit, Units, unit_of};
 use crate::engine::source::{ancestor, walk};
-use crate::java::helpers::has_modifier;
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::helpers::{has_modifier, uncast};
+use crate::java::types::expr::Binding;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -28,56 +28,80 @@ pub struct Privates {
 /// How a monitor or the object of an access is named: `this:Class` for an instance of a class around the code,
 /// else the expression's text.
 fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
-    let mut expression = plain(expression);
+    let mut expression = uncast(expression);
     for _ in 0..ALIAS_DEPTH {
-        let local = expression.kind() == "identifier" && matches!(context.resolver.binding(expression, context.text(expression)), Some(Binding::Local(_)));
+        let local = expression.kind() == "identifier"
+            && matches!(
+                context.resolver.binding(expression, context.text(expression)),
+                Some(Binding::Local(_))
+            );
         match local.then(|| assigned_once(context, expression)).flatten() {
-            Some(value) => expression = plain(value),
+            Some(value) => expression = uncast(value),
             None => break,
         }
     }
     match expression.kind() {
-        "this" => enclosing_types(context.resolver.scope, expression).into_iter().next().map_or_else(|| "this".to_string(), |class| format!("this:{class}")),
-        "field_access" if expression.child_by_field_name("field").is_some_and(|field| field.kind() == "this") => {
-            let written = expression.child_by_field_name("object").map(|object| context.text(object)).unwrap_or_default();
+        "this" => enclosing_types(context.resolver.scope, expression)
+            .into_iter()
+            .next()
+            .map_or_else(|| "this".to_string(), |class| format!("this:{class}")),
+        "field_access"
+            if expression
+                .child_by_field_name("field")
+                .is_some_and(|field| field.kind() == "this") =>
+        {
+            let written = expression
+                .child_by_field_name("object")
+                .map_or_default(|object| context.text(object));
             let simple = written.rsplit('.').next().unwrap_or(written);
-            let found = enclosing_types(context.resolver.scope, expression).into_iter().find(|class| class.rsplit(['.', '$']).next() == Some(simple));
+            let found = enclosing_types(context.resolver.scope, expression)
+                .into_iter()
+                .find(|class| class.rsplit(['.', '$']).next() == Some(simple));
             found.map_or_else(|| written.to_string(), |class| format!("this:{class}"))
         }
         _ => context.text(expression).replace(char::is_whitespace, ""),
     }
 }
 
-fn plain(mut node: Node) -> Node {
-    loop {
-        node = unwrap(node);
-        match node.kind() {
-            "cast_expression" => match node.child_by_field_name("value") {
-                Some(value) => node = value,
-                None => return node,
-            },
-            _ => return node,
-        }
-    }
-}
-
 /// What a local variable is set to, when it is declared with a value and never assigned again.
 fn assigned_once<'a>(context: &Context<'a>, local: Node<'a>) -> Option<Node<'a>> {
     let wanted = context.text(local);
-    let scope = ancestor(local, &["lambda_expression", "method_declaration", "constructor_declaration", "static_initializer"])?;
+    let scope = ancestor(
+        local,
+        &[
+            "lambda_expression",
+            "method_declaration",
+            "constructor_declaration",
+            "static_initializer",
+        ],
+    )?;
     let mut value = None;
     let mut declared = 0;
     let mut changed = false;
     walk(scope, |node| match node.kind() {
-        "variable_declarator" if node.child_by_field_name("name").is_some_and(|name| context.text(name) == wanted) => {
+        "variable_declarator"
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == wanted) =>
+        {
             declared += 1;
             value = node.child_by_field_name("value");
         }
         "enhanced_for_statement" | "catch_formal_parameter" | "formal_parameter" | "resource" => {
-            changed |= node.child_by_field_name("name").is_some_and(|name| context.text(name) == wanted);
+            changed |= node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == wanted);
         }
-        "assignment_expression" => changed |= node.child_by_field_name("left").is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted),
-        "update_expression" => changed |= node.named_child(0).is_some_and(|operand| operand.kind() == "identifier" && context.text(operand) == wanted),
+        "assignment_expression" => {
+            changed |= node
+                .child_by_field_name("left")
+                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted);
+        }
+        "update_expression" => {
+            changed |= node
+                .named_child(0)
+                .is_some_and(|operand| operand.kind() == "identifier" && context.text(operand) == wanted);
+        }
         _ => {}
     });
     if declared == 1 && !changed { value } else { None }
@@ -85,24 +109,31 @@ fn assigned_once<'a>(context: &Context<'a>, local: Node<'a>) -> Option<Node<'a>>
 
 /// The object whose field an access reads or writes: the instance around for a bare name.
 fn object<'a>(context: &Context<'a>, access: Node<'a>) -> Option<String> {
-    match access.kind() {
-        "field_access" => access.child_by_field_name("object").map(|object| name(context, object)),
-        _ => {
-            let (declaring, _) = super::super::fields::field_key(context, access)?;
-            let index = context.resolver.index;
-            let around = enclosing_types(context.resolver.scope, access);
-            around.into_iter().find(|class| index.is_subtype(class, &declaring)).map(|class| format!("this:{class}"))
-        }
+    if access.kind() == "field_access" {
+        access.child_by_field_name("object").map(|object| name(context, object))
+    } else {
+        let (declaring, _) = super::super::fields::field_key(context, access)?;
+        let index = context.resolver.index;
+        let around = enclosing_types(context.resolver.scope, access);
+        around
+            .into_iter()
+            .find(|class| index.is_subtype(class, &declaring))
+            .map(|class| format!("this:{class}"))
     }
 }
 
 /// The monitors held at a node of a unit: its `synchronized` blocks and, for a `synchronized` instance method, `this`.
 fn held<'a>(context: &Context<'a>, units: &Units, unit: &Unit<'a>, monitors: &[Node<'a>]) -> HashSet<String> {
-    let mut found: HashSet<String> = monitors.iter().filter_map(|block| block.named_child(0)).map(|lock| name(context, lock)).collect();
-    if let Unit::Method(method) = unit {
-        if has_modifier(*method, "synchronized") && !has_modifier(*method, "static") {
-            found.extend(units.class_of(*method).map(|class| format!("this:{class}")));
-        }
+    let mut found: HashSet<String> = monitors
+        .iter()
+        .filter_map(|block| block.named_child(0))
+        .map(|lock| name(context, lock))
+        .collect();
+    if let Unit::Method(method) = unit
+        && has_modifier(*method, "synchronized")
+        && !has_modifier(*method, "static")
+    {
+        found.extend(units.class_of(*method).map(|class| format!("this:{class}")));
     }
     found
 }
@@ -118,13 +149,23 @@ pub enum Held {
 }
 
 /// Whether an access in a unit is made with the monitor of its object held.
-pub fn locked<'a>(context: &Context<'a>, units: &mut Units<'_, 'a>, unit: &Unit<'a>, monitors: &[Node<'a>], access: Node<'a>) -> Held {
-    let Some(object) = object(context, access) else { return Held::No };
+pub fn locked<'a>(
+    context: &Context<'a>,
+    units: &mut Units<'_, 'a>,
+    unit: &Unit<'a>,
+    monitors: &[Node<'a>],
+    access: Node<'a>,
+) -> Held {
+    let Some(object) = object(context, access) else {
+        return Held::No;
+    };
     if held(context, units, unit, monitors).contains(&object) {
         return Held::Here;
     }
     let Unit::Method(method) = unit else { return Held::No };
-    let Some(class) = units.class_of(*method) else { return Held::No };
+    let Some(class) = units.class_of(*method) else {
+        return Held::No;
+    };
     let callers = object == format!("this:{class}") && privates(units, &class).locked.contains(&method.id());
     if callers { Held::Callers } else { Held::No }
 }
@@ -136,7 +177,11 @@ pub fn construction_only(units: &mut Units, class: &str, method: Node) -> bool {
 
 fn privates<'u>(units: &'u mut Units, class: &str) -> &'u Privates {
     if !units.privates.contains_key(class) {
-        let found = units.context.classes.get(class).map(|declaration| of_class(units, class, *declaration)).unwrap_or_default();
+        let found = units
+            .context
+            .classes
+            .get(class)
+            .map_or_default(|declaration| of_class(units, class, *declaration));
         units.privates.insert(class.to_string(), found);
     }
     &units.privates[class]
@@ -155,10 +200,18 @@ fn of_class<'a>(units: &Units<'_, 'a>, class: &str, declaration: Node<'a>) -> Pr
     let context = units.context;
     let mut private: HashMap<String, Vec<(usize, usize)>> = HashMap::new();
     walk(declaration, |node| {
-        let own = node.kind() == "method_declaration" && ancestor(node, TYPE_DECLARATIONS).is_some_and(|holder| holder.id() == declaration.id());
+        let own = node.kind() == "method_declaration"
+            && ancestor(node, TYPE_DECLARATIONS).is_some_and(|holder| holder.id() == declaration.id());
         if own && has_modifier(node, "private") && !has_modifier(node, "static") {
-            let name = node.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default();
-            let arity = node.child_by_field_name("parameters").map_or(0, |list| crate::engine::source::named_children(list).iter().filter(|part| part.kind().ends_with("parameter")).count());
+            let name = node
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name).to_string());
+            let arity = node.child_by_field_name("parameters").map_or(0, |list| {
+                crate::engine::source::named_children(list)
+                    .iter()
+                    .filter(|part| part.kind().ends_with("parameter"))
+                    .count()
+            });
             private.entry(name).or_default().push((arity, node.id()));
         }
     });
@@ -167,10 +220,24 @@ fn of_class<'a>(units: &Units<'_, 'a>, class: &str, declaration: Node<'a>) -> Pr
         if node.kind() != "method_invocation" {
             return;
         }
-        let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
+        let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
+            return;
+        };
         let Some(fits) = private.get(name) else { return };
-        let Some(call) = context.resolver.resolve_call(node).filter(|call| call.declaring == class && call.method.is_private) else { return };
-        let Some(callee) = fits.iter().find(|(arity, _)| *arity == call.method.parameters.len()).map(|(_, id)| *id) else { return };
+        let Some(call) = context
+            .resolver
+            .resolve_call(node)
+            .filter(|call| call.declaring == class && call.method.is_private)
+        else {
+            return;
+        };
+        let Some(callee) = fits
+            .iter()
+            .find(|(arity, _)| *arity == call.method.parameters.len())
+            .map(|(_, id)| *id)
+        else {
+            return;
+        };
         calls.push(call_of(context, units, class, node, callee));
     });
     settle(&calls)
@@ -179,17 +246,36 @@ fn of_class<'a>(units: &Units<'_, 'a>, class: &str, declaration: Node<'a>) -> Pr
 fn call_of<'a>(context: &Context<'a>, units: &Units<'_, 'a>, class: &str, call: Node<'a>, callee: usize) -> Call {
     let (unit, monitors) = unit_of(call);
     let this = format!("this:{class}");
-    let on_this = call.child_by_field_name("object").is_none_or(|object| name(context, object) == this);
+    let on_this = call
+        .child_by_field_name("object")
+        .is_none_or(|object| name(context, object) == this);
     let in_class = |method: Node| units.class_of(method).as_deref() == Some(class);
     let locked = on_this && held(context, units, &unit, &monitors).contains(&this);
-    let around = |node: Node| enclosing_types(context.resolver.scope, node).first().map(String::as_str) == Some(class);
+    let around = |node: Node| {
+        enclosing_types(context.resolver.scope, node)
+            .first()
+            .map(String::as_str)
+            == Some(class)
+    };
     let from = match unit {
         Unit::Construction if around(call) => None,
         Unit::Method(method) if in_class(method) => Some(method.id()),
         Unit::Lambda(lambda) if around(lambda) => Some(lambda.id()),
-        _ => return Call { callee, from: Some(usize::MAX), on_this: false, locked: false },
+        _ => {
+            return Call {
+                callee,
+                from: Some(usize::MAX),
+                on_this: false,
+                locked: false,
+            };
+        }
     };
-    Call { callee, from, on_this, locked }
+    Call {
+        callee,
+        from,
+        on_this,
+        locked,
+    }
 }
 
 /// Which private methods only construction calls, and which are locked, from their calls.
@@ -197,19 +283,32 @@ fn settle(calls: &[Call]) -> Privates {
     let called: HashSet<usize> = calls.iter().map(|call| call.callee).collect();
     let mut construction = called.clone();
     loop {
-        let open: Vec<usize> = calls.iter().filter(|call| call.from.is_some_and(|from| !construction.contains(&from)) && construction.contains(&call.callee)).map(|call| call.callee).collect();
+        let open: Vec<usize> = calls
+            .iter()
+            .filter(|call| {
+                call.from.is_some_and(|from| !construction.contains(&from)) && construction.contains(&call.callee)
+            })
+            .map(|call| call.callee)
+            .collect();
         if open.is_empty() {
             break;
         }
         construction.retain(|id| !open.contains(id));
     }
     let counted = |call: &&Call| call.from.is_some_and(|from| !construction.contains(&from));
-    let mut locked: HashSet<usize> = called.iter().copied().filter(|id| !construction.contains(id) && calls.iter().filter(counted).any(|call| call.callee == *id)).collect();
+    let mut locked: HashSet<usize> = called
+        .iter()
+        .copied()
+        .filter(|id| !construction.contains(id) && calls.iter().filter(counted).any(|call| call.callee == *id))
+        .collect();
     loop {
         let open: Vec<usize> = calls
             .iter()
             .filter(counted)
-            .filter(|call| locked.contains(&call.callee) && !(call.on_this && (call.locked || call.from.is_some_and(|from| locked.contains(&from)))))
+            .filter(|call| {
+                locked.contains(&call.callee)
+                    && !(call.on_this && (call.locked || call.from.is_some_and(|from| locked.contains(&from))))
+            })
             .map(|call| call.callee)
             .collect();
         if open.is_empty() {

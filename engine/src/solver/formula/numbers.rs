@@ -1,4 +1,4 @@
-//! `shared/logic/encoding/numbers.mts`: which literals are exact numbers and which nodes are whole-valued.
+//! Which literals are exact numbers and which nodes are whole-valued.
 use crate::typescript::rules::logic_terms::{Term, ValueModel};
 
 const LARGEST_SAFE: &str = "9007199254740991";
@@ -29,11 +29,13 @@ pub fn is_integer_literal(node: &Term) -> bool {
 }
 
 pub fn is_exact_number(node: &Term) -> bool {
-    node.value().is_some_and(|text| is_decimal_text(text) && (!is_integer_text(text) || is_integer_literal(node)))
+    node.value()
+        .is_some_and(|text| is_decimal_text(text) && (!is_integer_text(text) || is_integer_literal(node)))
 }
 
 pub fn is_arithmetic_operator(node: &Term) -> bool {
-    (node.kind == "unary" && node.value() == Some("-")) || (node.kind == "binary" && matches!(node.value(), Some("+" | "-" | "*")))
+    (node.kind == "unary" && node.value() == Some("-"))
+        || (node.kind == "binary" && matches!(node.value(), Some("+" | "-" | "*")))
 }
 
 pub struct Bounds {
@@ -44,20 +46,46 @@ pub struct Bounds {
     pub never_negative: bool,
 }
 
-/// `boundedModelOf`: the value models that say something about the number itself.
+/// The value models that say something about the number itself.
 pub fn bounds_of(node: &Term) -> Option<Bounds> {
-    let plain = Bounds { whole: false, number: false, least: None, below: None, never_negative: false };
+    let plain = Bounds {
+        whole: false,
+        number: false,
+        least: None,
+        below: None,
+        never_negative: false,
+    };
     match node.model? {
-        ValueModel::Size => Some(Bounds { whole: true, least: Some(0), ..plain }),
-        ValueModel::Index => Some(Bounds { whole: true, least: Some(-1), ..plain }),
-        ValueModel::Absolute => Some(Bounds { never_negative: true, ..plain }),
-        ValueModel::Random => Some(Bounds { number: true, least: Some(0), below: Some(1), ..plain }),
+        ValueModel::Size => Some(Bounds {
+            whole: true,
+            least: Some(0),
+            ..plain
+        }),
+        ValueModel::Index => Some(Bounds {
+            whole: true,
+            least: Some(-1),
+            ..plain
+        }),
+        ValueModel::Absolute => Some(Bounds {
+            never_negative: true,
+            ..plain
+        }),
+        ValueModel::Random => Some(Bounds {
+            number: true,
+            least: Some(0),
+            below: Some(1),
+            ..plain
+        }),
         ValueModel::Stable => None,
     }
 }
 
 pub fn is_integral(node: &Term, children: &[bool]) -> bool {
-    if is_integer_literal(node) || node.integer || node.bits.is_some() || bounds_of(node).is_some_and(|bounds| bounds.whole) {
+    if is_integer_literal(node)
+        || node.integer
+        || node.bits.is_some()
+        || bounds_of(node).is_some_and(|bounds| bounds.whole)
+    {
         return true;
     }
     if node.kind == "conditional" {

@@ -1,7 +1,7 @@
 //! Follows the facts of local variables through one body, the way SpotBugs' type analysis does over the compiled
 //! code: stores set them, paths merge them, and the side of an `instanceof` or `== null` test that holds narrows them.
-use super::facts::{self, Fact, Origin};
 use super::super::{Context, compare, fields, observed};
+use super::facts::{self, Fact, Origin};
 use crate::engine::source::children;
 use crate::java::flow::cfg::{self, Exit};
 use crate::java::types::expr::{Binding, unwrap};
@@ -26,7 +26,10 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
     let graph = cfg::build(context.file, unit.body, &|_| Vec::new());
     let mut start = State::new();
     for (name, kind) in &unit.parameters {
-        let fact = facts::declared(context, kind, Origin::Parameter).map(|fact| Fact { holder: Some(name.clone()), ..fact });
+        let fact = facts::declared(context, kind, Origin::Parameter).map(|fact| Fact {
+            holder: Some(name.clone()),
+            ..fact
+        });
         start.insert(name.clone(), fact);
     }
     let count = graph.blocks.len();
@@ -35,7 +38,9 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
     for _ in 0..64 {
         let mut changed = false;
         for block in 0..count {
-            let Some(mut state) = entry[block].clone() else { continue };
+            let Some(mut state) = entry[block].clone() else {
+                continue;
+            };
             let mut seen = Vec::new();
             for step in &graph.blocks[block].steps {
                 apply(context, unit, &mut state, *step, &mut seen);
@@ -51,11 +56,18 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
                 }
                 Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
             }
-            let handlers: Vec<usize> = graph.blocks[block].catches.iter().flatten().map(|catch| catch.block).collect();
+            let handlers: Vec<usize> = graph.blocks[block]
+                .catches
+                .iter()
+                .flatten()
+                .map(|catch| catch.block)
+                .collect();
             let before = entry[block].clone().unwrap_or_default();
             next.extend(handlers.into_iter().map(|to| (to, meet(context, &before, &state))));
             for (to, value) in next {
-                let merged = entry[to].as_ref().map_or_else(|| value.clone(), |old| meet(context, old, &value));
+                let merged = entry[to]
+                    .as_ref()
+                    .map_or_else(|| value.clone(), |old| meet(context, old, &value));
                 if entry[to].as_ref() != Some(&merged) {
                     entry[to] = Some(merged);
                     changed = true;
@@ -75,15 +87,14 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
             apply(context, unit, &mut state, *step, &mut seen);
         }
         for (node, fact) in seen {
-            match found.get_mut(&node.id()) {
-                Some((_, known)) => *known = match (known.take(), fact) {
+            if let Some((_, known)) = found.get_mut(&node.id()) {
+                *known = match (known.take(), fact) {
                     (Some(a), Some(b)) => Some(facts::merge(context, &a, &b)),
                     _ => None,
-                },
-                None => {
-                    order.push(node.id());
-                    found.insert(node.id(), (node, fact));
                 }
+            } else {
+                order.push(node.id());
+                found.insert(node.id(), (node, fact));
             }
         }
     }
@@ -105,41 +116,55 @@ fn meet(context: &Context, a: &State, b: &State) -> State {
     met
 }
 
-fn local<'t>(context: &Context, node: Node<'t>) -> Option<String> {
+fn local(context: &Context, node: Node<'_>) -> Option<String> {
     let node = unwrap(node);
     let name = context.text(node);
-    (node.kind() == "identifier" && matches!(context.resolver.binding(node, name), Some(Binding::Local(_)))).then(|| name.to_string())
+    (node.kind() == "identifier" && matches!(context.resolver.binding(node, name), Some(Binding::Local(_))))
+        .then(|| name.to_string())
 }
 
 /// The states on the side where a test holds and where it fails. An `instanceof` that cannot hold leaves its
-/// side out, as SpotBugs does not follow it.
+/// side out, as SpotBugs does not follow it. `X.class.isInstance(v)` narrows `v` as `v instanceof X` does: javac
+/// compiles both to a test SpotBugs reads the same way.
 fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Option<State>, State) {
     let (mut yes, mut no) = (state.clone(), state.clone());
     let test = unwrap(test);
     match test.kind() {
         "instanceof_expression" => {
-            let target = test.child_by_field_name("right").and_then(|right| context.resolver.type_node(right)).map(|kind| kind.erased());
+            let target = test
+                .child_by_field_name("right")
+                .and_then(|right| context.resolver.type_node(right))
+                .map(|kind| kind.erased());
             let left = test.child_by_field_name("left").expect("left");
-            let fact = value(context, unit, state, left);
-            let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
-                fact.kind == Type::Null || (!matches!(fact.origin, Origin::Element | Origin::Hidden) && super::judge::impossible(context, fact, target))
-            });
-            if never && local(context, left).is_some() {
+            let plain = test.child_by_field_name("name").is_none() && test.child_by_field_name("pattern").is_none();
+            if !narrow(context, unit, state, &mut yes, left, target, plain) {
                 return (None, no);
             }
-            let plain = test.child_by_field_name("name").is_none() && test.child_by_field_name("pattern").is_none();
-            let name = local(context, left).filter(|_| plain);
-            if let (Some(name), Some(target)) = (name, target) {
-                if let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target)) {
-                    let generic = context.resolver.index.generic(&target.name());
-                    yes.insert(name, Some(Fact { arguments: fact.arguments.filter(|_| generic), exact: false, callee: None, to_array: false, kind: target, ..fact }));
-                }
+        }
+        "method_invocation" => {
+            if let Some((left, target)) = class_test(context, test)
+                && !narrow(context, unit, state, &mut yes, left, Some(target), true)
+            {
+                return (None, no);
             }
         }
         "binary_expression" => {
-            let operator = test.child_by_field_name("operator").map(|operator| context.text(operator).to_string());
-            let (Some(left), Some(right)) = (test.child_by_field_name("left").map(unwrap), test.child_by_field_name("right").map(unwrap)) else { return (Some(yes), no) };
-            let checked = if right.kind() == "null_literal" { local(context, left) } else if left.kind() == "null_literal" { local(context, right) } else { None };
+            let operator = test
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator).to_string());
+            let (Some(left), Some(right)) = (
+                test.child_by_field_name("left").map(unwrap),
+                test.child_by_field_name("right").map(unwrap),
+            ) else {
+                return (Some(yes), no);
+            };
+            let checked = if right.kind() == "null_literal" {
+                local(context, left)
+            } else if left.kind() == "null_literal" {
+                local(context, right)
+            } else {
+                None
+            };
             if let Some(name) = checked {
                 match operator.as_deref() {
                     Some("==") => _ = yes.insert(name, Some(Fact::null())),
@@ -153,15 +178,85 @@ fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Optio
     (Some(yes), no)
 }
 
-fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<Type>, given: Option<Node>) {
+/// `X.class.isInstance(v)`: the tested value and the erased `X`.
+fn class_test<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, Type)> {
+    let named = call
+        .child_by_field_name("name")
+        .is_some_and(|name| context.text(name) == "isInstance");
+    let literal = call
+        .child_by_field_name("object")
+        .map(unwrap)
+        .filter(|object| named && object.kind() == "class_literal")?;
+    let written = literal.named_child(0)?;
+    let arguments = call
+        .child_by_field_name("arguments")
+        .map_or_default(crate::engine::source::named_children);
+    let [argument] = arguments.as_slice() else { return None };
+    Some((*argument, context.resolver.type_node(written)?.erased()))
+}
+
+/// Narrows the local `left` to `target` on the side where the test holds; false when the test cannot hold.
+fn narrow(
+    context: &Context,
+    unit: &Unit,
+    state: &State,
+    yes: &mut State,
+    left: Node,
+    target: Option<Type>,
+    plain: bool,
+) -> bool {
+    let fact = value(context, unit, state, left);
+    let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
+        fact.kind == Type::Null || (!fact.origin.is_ignored() && super::judge::impossible(context, fact, target))
+    });
+    if never && local(context, left).is_some() {
+        return false;
+    }
+    let name = local(context, left).filter(|_| plain);
+    if let (Some(name), Some(target)) = (name, target)
+        && let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target))
+    {
+        let generic = context.resolver.index.generic(&target.name());
+        yes.insert(
+            name,
+            Some(Fact {
+                arguments: fact.arguments.filter(|_| generic),
+                exact: false,
+                callee: None,
+                to_array: false,
+                kind: target,
+                ..fact
+            }),
+        );
+    }
+    true
+}
+
+fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<&Type>, given: Option<Node>) {
     let name = context.text(name).to_string();
-    let fact = given.and_then(|given| value(context, unit, state, given)).or_else(|| given.and_then(|given| boxed(context, given, declared.as_ref())));
+    let fact = given
+        .and_then(|given| value(context, unit, state, given))
+        .or_else(|| given.and_then(|given| boxed(context, given, declared)));
     let fact = fact.map(|fact| {
-        let holder = if matches!(fact.origin, Origin::Parameter | Origin::Caught) && fact.holder.is_some() { fact.holder.clone() } else { Some(name.clone()) };
-        let widened = declared.as_ref().and_then(|declared| facts::declared(context, declared, fact.origin));
+        let holder = if matches!(fact.origin, Origin::Parameter | Origin::Caught) && fact.holder.is_some() {
+            fact.holder.clone()
+        } else {
+            Some(name.clone())
+        };
+        let widened = declared
+            .as_ref()
+            .and_then(|declared| facts::declared(context, declared, fact.origin));
         match widened {
-            Some(widened) if fact.kind != Type::Null && !facts::subtype(context, &fact.kind, &widened.kind) => Fact { holder, callee: fact.callee, ..widened },
-            _ => Fact { holder, to_array: false, ..fact },
+            Some(widened) if fact.kind != Type::Null && !facts::subtype(context, &fact.kind, &widened.kind) => Fact {
+                holder,
+                callee: fact.callee,
+                ..widened
+            },
+            _ => Fact {
+                holder,
+                to_array: false,
+                ..fact
+            },
         }
     });
     state.insert(name, fact);
@@ -170,62 +265,142 @@ fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared
 /// A primitive stored into a reference-typed local is boxed, so the local holds the wrapper class
 /// (`Object x = 1` holds an `Integer`), as SpotBugs types it from the boxing call.
 fn boxed(context: &Context, given: Node, declared: Option<&Type>) -> Option<Fact> {
-    let Some(Type::Primitive(name)) = context.resolver.type_of(unwrap(given)) else { return None };
+    let Some(Type::Primitive(name)) = context.resolver.type_of(unwrap(given)) else {
+        return None;
+    };
     if matches!(declared?, Type::Primitive(_)) {
         return None;
     }
     let wrapper = match name {
         "int" => "Integer",
         "char" => "Character",
-        other => return facts::declared(context, &Type::class(&format!("java.lang.{}{}", other[..1].to_uppercase(), &other[1..])), Origin::Other),
+        other => {
+            return facts::declared(
+                context,
+                &Type::class(&format!("java.lang.{}{}", other[..1].to_uppercase(), &other[1..])),
+                Origin::Other,
+            );
+        }
     };
     facts::declared(context, &Type::class(&format!("java.lang.{wrapper}")), Origin::Other)
 }
 
-fn apply<'t>(context: &Context, unit: &Unit<'t>, state: &mut State, step: Node<'t>, seen: &mut Vec<(Node<'t>, Option<Fact>)>) {
+fn apply<'t>(
+    context: &Context,
+    unit: &Unit<'t>,
+    state: &mut State,
+    step: Node<'t>,
+    seen: &mut Vec<(Node<'t>, Option<Fact>)>,
+) {
     match step.kind() {
         "variable_declarator" => {
-            let Some(name) = step.child_by_field_name("name") else { return };
-            let declared = crate::engine::source::parent(step).and_then(|holder| context.resolver.declared_type(holder, Some(step)));
-            store(context, unit, state, name, declared, step.child_by_field_name("value"));
+            let Some(name) = step.child_by_field_name("name") else {
+                return;
+            };
+            let declared = crate::engine::source::parent(step)
+                .and_then(|holder| context.resolver.declared_type(holder, Some(step)));
+            store(
+                context,
+                unit,
+                state,
+                name,
+                declared.as_ref(),
+                step.child_by_field_name("value"),
+            );
         }
         "assignment_expression" => {
-            let (Some(left), Some(operator)) = (step.child_by_field_name("left"), step.child_by_field_name("operator")) else { return };
+            let (Some(left), Some(operator)) = (step.child_by_field_name("left"), step.child_by_field_name("operator"))
+            else {
+                return;
+            };
             let Some(name) = local(context, left) else { return };
             if context.text(operator) != "=" {
                 state.insert(name, None);
                 return;
             }
             let declared = context.resolver.type_of(unwrap(left));
-            store(context, unit, state, unwrap(left), declared, step.child_by_field_name("right"));
+            store(
+                context,
+                unit,
+                state,
+                unwrap(left),
+                declared.as_ref(),
+                step.child_by_field_name("right"),
+            );
         }
         "catch_formal_parameter" => {
-            let Some(name) = step.child_by_field_name("name") else { return };
-            let fact = facts::caught(context, step).map(|fact| Fact { holder: Some(context.text(name).to_string()), ..fact });
+            let Some(name) = step.child_by_field_name("name") else {
+                return;
+            };
+            let fact = facts::caught(context, step).map(|fact| Fact {
+                holder: Some(context.text(name).to_string()),
+                ..fact
+            });
             state.insert(context.text(name).to_string(), fact);
         }
         "enhanced_for_statement" => {
-            let Some(name) = step.child_by_field_name("name") else { return };
-            let declared = step.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
-            let array = step.child_by_field_name("value").and_then(|value| context.resolver.type_of(value)).is_some_and(|kind| matches!(kind, Type::Array(_)));
+            let Some(name) = step.child_by_field_name("name") else {
+                return;
+            };
+            let declared = step
+                .child_by_field_name("type")
+                .and_then(|written| context.resolver.type_node(written));
+            let array = step
+                .child_by_field_name("value")
+                .and_then(|value| context.resolver.type_of(value))
+                .is_some_and(|kind| matches!(kind, Type::Array(_)));
             let origin = if array { Origin::Element } else { Origin::Returned };
-            let fact = declared.and_then(|declared| facts::declared(context, &declared, origin)).map(|fact| Fact { holder: Some(context.text(name).to_string()), ..fact });
+            let fact = declared
+                .and_then(|declared| facts::declared(context, &declared, origin))
+                .map(|fact| Fact {
+                    holder: Some(context.text(name).to_string()),
+                    ..fact
+                });
             state.insert(context.text(name).to_string(), fact);
         }
         "resource" => {
             if let Some(name) = step.child_by_field_name("name") {
-                let declared = step.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
-                store(context, unit, state, name, declared, step.child_by_field_name("value"));
+                let declared = step
+                    .child_by_field_name("type")
+                    .and_then(|written| context.resolver.type_node(written));
+                store(
+                    context,
+                    unit,
+                    state,
+                    name,
+                    declared.as_ref(),
+                    step.child_by_field_name("value"),
+                );
             }
         }
-        "cast_expression" => seen.push((step, step.child_by_field_name("value").and_then(|operand| value(context, unit, state, operand)))),
+        "cast_expression" => seen.push((
+            step,
+            step.child_by_field_name("value")
+                .and_then(|operand| value(context, unit, state, operand)),
+        )),
         "instanceof_expression" => {
-            let operand = step.child_by_field_name("left").and_then(|operand| value(context, unit, state, operand));
+            let operand = step
+                .child_by_field_name("left")
+                .and_then(|operand| value(context, unit, state, operand));
             seen.push((step, operand.clone()));
             if let Some(name) = step.child_by_field_name("name") {
-                let target = step.child_by_field_name("right").and_then(|right| context.resolver.type_node(right));
-                let fact = target.and_then(|target| facts::declared(context, &target, operand.as_ref().map_or(Origin::Other, |fact| fact.origin)));
-                state.insert(context.text(name).to_string(), fact.map(|fact| Fact { holder: Some(context.text(name).to_string()), ..fact }));
+                let target = step
+                    .child_by_field_name("right")
+                    .and_then(|right| context.resolver.type_node(right));
+                let fact = target.and_then(|target| {
+                    facts::declared(
+                        context,
+                        &target,
+                        operand.as_ref().map_or(Origin::Other, |fact| fact.origin),
+                    )
+                });
+                state.insert(
+                    context.text(name).to_string(),
+                    fact.map(|fact| Fact {
+                        holder: Some(context.text(name).to_string()),
+                        ..fact
+                    }),
+                );
             }
         }
         _ => {}
@@ -249,32 +424,66 @@ pub fn value(context: &Context, unit: &Unit, state: &State, node: Node) -> Optio
             Some("this") => None,
             _ => field(context, node),
         },
-        "this" => Some(Fact { holder: Some("this".to_string()), ..Fact::new(Type::class(&unit.own), Origin::Parameter) }).filter(|_| unit.instance),
+        "this" => unit.instance.then_some(Fact {
+            holder: Some("this".to_string()),
+            ..Fact::new(Type::class(&unit.own), Origin::Parameter)
+        }),
         "method_invocation" => call(context, unit, state, node),
         "object_creation_expression" => {
             let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
-            let kind = if anonymous { Type::class(resolver.scope.names.get(&node.id())?) } else { resolver.type_of(node)?.erased() };
-            Some(Fact { exact: true, ..Fact::new(kind, Origin::Created) })
+            let kind = if anonymous {
+                Type::class(resolver.scope.names.get(&node.id())?)
+            } else {
+                resolver.type_of(node)?.erased()
+            };
+            Some(Fact {
+                exact: true,
+                ..Fact::new(kind, Origin::Created)
+            })
         }
-        "array_creation_expression" => Some(Fact { exact: true, ..Fact::new(resolver.type_of(node)?.erased(), Origin::Created) }),
-        "string_literal" | "text_block" => Some(Fact { exact: true, ..Fact::new(Type::class("java.lang.String"), Origin::Created) }),
+        "array_creation_expression" => Some(Fact {
+            exact: true,
+            ..Fact::new(resolver.type_of(node)?.erased(), Origin::Created)
+        }),
+        "string_literal" | "text_block" => Some(Fact {
+            exact: true,
+            ..Fact::new(Type::class("java.lang.String"), Origin::Created)
+        }),
         "null_literal" => Some(Fact::null()),
         "ternary_expression" => {
-            let (yes, no) = (node.child_by_field_name("consequence")?, node.child_by_field_name("alternative")?);
-            Some(facts::merge(context, &value(context, unit, state, yes)?, &value(context, unit, state, no)?))
+            let (yes, no) = (
+                node.child_by_field_name("consequence")?,
+                node.child_by_field_name("alternative")?,
+            );
+            Some(facts::merge(
+                context,
+                &value(context, unit, state, yes)?,
+                &value(context, unit, state, no)?,
+            ))
         }
         "assignment_expression" => value(context, unit, state, node.child_by_field_name("right")?),
         "cast_expression" => {
-            let target = node.child_by_field_name("type").and_then(|written| resolver.type_node(written))?;
+            let target = node
+                .child_by_field_name("type")
+                .and_then(|written| resolver.type_node(written))?;
             let inner = value(context, unit, state, node.child_by_field_name("value")?);
             match inner {
-                Some(inner) if inner.kind == Type::Null || facts::subtype(context, &inner.kind, &target.erased()) => Some(inner),
-                Some(inner) => facts::declared(context, &target, inner.origin).map(|fact| Fact { holder: inner.holder, ..fact }),
+                Some(inner) if inner.kind == Type::Null || facts::subtype(context, &inner.kind, &target.erased()) => {
+                    Some(inner)
+                }
+                Some(inner) => facts::declared(context, &target, inner.origin).map(|fact| Fact {
+                    holder: inner.holder,
+                    ..fact
+                }),
                 None => facts::declared(context, &target, Origin::Other),
             }
         }
-        "array_access" => resolver.type_of(node).and_then(|kind| facts::declared(context, &kind, Origin::Element)),
-        _ => resolver.type_of(node).and_then(|kind| facts::declared(context, &kind, Origin::Other)),
+        "array_access" => resolver
+            .type_of(node)
+            .and_then(|kind| facts::declared(context, &kind, Origin::Element)),
+        _ => resolver
+            .type_of(node)
+            .and_then(|kind| facts::declared(context, &kind, Origin::Other)),
     }
 }
 
@@ -282,14 +491,20 @@ fn field(context: &Context, node: Node) -> Option<Fact> {
     let declared = context.resolver.type_of(node)?;
     let mut fact = facts::declared(context, &declared, Origin::Field)?;
     // The field's own signature prints its class type variables (`List<T>`); `type_of` substitutes their bounds.
-    if let Some(symbolic) = context.resolver.symbolic().type_of(node).filter(|symbolic| symbolic.erased() == declared.erased()) {
-        if let Some(own) = facts::declared(context, &symbolic, Origin::Field) {
-            fact.arguments = own.arguments;
-        }
+    if let Some(symbolic) = context
+        .resolver
+        .symbolic()
+        .type_of(node)
+        .filter(|symbolic| symbolic.erased() == declared.erased())
+        && let Some(own) = facts::declared(context, &symbolic, Origin::Field)
+    {
+        fact.arguments = own.arguments;
     }
     if fields::field_key(context, node).is_some() {
         let stored = observed::observed(context, node).map(|kind| kind.erased());
-        if let Some(stored) = stored.filter(|stored| *stored != fact.kind && facts::subtype(context, stored, &fact.kind)) {
+        if let Some(stored) =
+            stored.filter(|stored| *stored != fact.kind && facts::subtype(context, stored, &fact.kind))
+        {
             fact = Fact::new(stored, Origin::Field);
         }
     }
@@ -299,17 +514,43 @@ fn field(context: &Context, node: Node) -> Option<Fact> {
 fn call(context: &Context, unit: &Unit, state: &State, node: Node) -> Option<Fact> {
     let found = context.resolver.resolve_call(node)?;
     let method = &found.method;
-    let origin = if method.is_static || method.is_private { Origin::Hidden } else { Origin::Returned };
+    let origin = if method.is_neither_static_nor_private() {
+        Origin::Returned
+    } else {
+        Origin::Hidden
+    };
     let callee = compare::called(context, node, &found);
-    let arguments = node.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default();
-    let collection = context.resolver.index.is_subtype(&found.receiver.erased().name(), "java.util.Collection");
+    let arguments = node
+        .child_by_field_name("arguments")
+        .map_or_default(crate::engine::source::named_children);
+    let collection = context
+        .resolver
+        .index
+        .is_subtype(&found.receiver.erased().name(), "java.util.Collection");
     if method.name == "toArray" && collection && !method.is_static {
         let given = arguments.first().and_then(|given| value(context, unit, state, *given));
         return match arguments.len() {
-            0 => Some(Fact { exact: true, callee, to_array: true, ..Fact::new(Type::Array(Box::new(Type::class(crate::java::types::model::OBJECT))), Origin::Returned) }),
-            _ => given.filter(|given| given.exact).map(|given| Fact { callee, origin: Origin::Returned, holder: None, ..given }),
+            0 => Some(Fact {
+                exact: true,
+                callee,
+                to_array: true,
+                ..Fact::new(
+                    Type::Array(Box::new(Type::class(crate::java::types::model::OBJECT))),
+                    Origin::Returned,
+                )
+            }),
+            _ => given.filter(|given| given.exact).map(|given| Fact {
+                callee,
+                origin: Origin::Returned,
+                holder: None,
+                ..given
+            }),
         };
     }
-    let generic = context.resolver.type_of(node).filter(|generic| generic.erased() == method.returns.erased()).unwrap_or_else(|| method.returns.clone());
+    let generic = context
+        .resolver
+        .type_of(node)
+        .filter(|generic| generic.erased() == method.returns.erased())
+        .unwrap_or_else(|| method.returns.clone());
     facts::declared(context, &generic, origin).map(|fact| Fact { callee, ..fact })
 }

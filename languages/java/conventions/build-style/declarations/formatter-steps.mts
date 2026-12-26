@@ -4,15 +4,13 @@ type StepCall = { name: string; argument: string };
 export type FormatterStep = { name: string; version: string; chain: StepCall[] };
 type Brackets = readonly [string, string];
 
-const balancedEndOf: (text: string, open: number, brackets: Brackets) => number = balancedEnd;
-
 const SPOTLESS = /\bspotless\s*\{/gu;
 const JAVA_BLOCK = /\bjava\s*\{/gu;
 const STEP = /\b(palantirJavaFormat|googleJavaFormat)\s*\(/giu;
 const CHAIN_CALL = /^\s*\.\s*(\w+)\s*\(/u;
 
 function closing(text: string, open: number, brackets: Brackets): number {
-  return Math.min(balancedEndOf(text, open, brackets), text.length - 1);
+  return Math.min(balancedEnd(text, open, brackets), text.length - 1);
 }
 
 function blocksAfter(text: string, pattern: RegExp): string[] {
@@ -50,7 +48,7 @@ function chainAfter(text: string, from: number): StepCall[] {
     const match = CHAIN_CALL.exec(text.slice(start));
     if (match !== null) {
       const { argument, end } = callAt(text, start + match[0].length - 1);
-      chain.push({ name: (match[1] ?? '').toLowerCase(), argument });
+      chain.push({ name: String(match[1]).toLowerCase(), argument });
       starts.push(end + 1);
     }
   }
@@ -62,7 +60,7 @@ export function formatterSteps(block: string): FormatterStep[] {
     const open = match.index + match[0].length - 1;
     const { argument, end } = callAt(block, open);
     return {
-      name: (match[1] ?? '').toLowerCase(),
+      name: String(match[1]).toLowerCase(),
       version: argument,
       chain: chainAfter(block, end + 1),
     };

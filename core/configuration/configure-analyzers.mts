@@ -4,7 +4,6 @@ import { configError } from '../../shared/config.mts';
 import { applyDisable } from './config.mts';
 import { CUSTOM_RULES_ANALYZER, RULE_PRESETS } from '../../shared/custom-rules/settings.mts';
 import {
-  applyAnalyzerTimeouts,
   applyCompilerVersion,
   applyCustomRules,
   applyLayout,
@@ -12,6 +11,7 @@ import {
   applyTestRunner,
   applyThresholds,
 } from './views/analyzer-views.mts';
+import { applyAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { languageEntry } from '../languages/language-table.mts';
 import { fieldOf, objectOf, textOf } from '../../shared/values/readers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
@@ -63,7 +63,7 @@ function configuredWithoutTimeouts(
         ),
         config,
       ),
-      config.analyzers,
+      { entries: config.analyzers, environment },
     ),
     config.legacyInventory,
   );
@@ -103,11 +103,10 @@ function applyLanguageConfig(analyzers: readonly Analyzer[], config: NitpickerCo
     : analyzers.map((analyzer) => entry.configureAnalyzer(analyzer, config));
 }
 
-function createCustomAnalyzer({
-  name,
-  command = '',
-  args = [],
-}: CustomAnalyzerEntry): Analyzer & ProfiledAnalyzer {
+function createCustomAnalyzer(
+  { name, command = '', args = [] }: CustomAnalyzerEntry,
+  environment: Environment,
+): Analyzer & ProfiledAnalyzer {
   return {
     name,
     version: 'custom',
@@ -124,7 +123,7 @@ function createCustomAnalyzer({
         args,
         cwd: projectRoot,
         env: {
-          ...process.env,
+          ...environment,
           NITPICKER_ANALYZER: name,
           NITPICKER_PROJECT_ROOT: projectRoot,
           ...(snapshot === undefined ? {} : { NITPICKER_SNAPSHOT: textOf(snapshot) }),
@@ -136,7 +135,13 @@ function createCustomAnalyzer({
 
 function addCustomAnalyzers(
   analyzers: readonly Analyzer[],
-  entries: readonly CustomAnalyzerEntry[] = [],
+  {
+    entries = [],
+    environment,
+  }: {
+    readonly entries: readonly CustomAnalyzerEntry[] | undefined;
+    readonly environment: Environment;
+  },
 ): Analyzer[] {
   const taken = new Set(analyzers.map(({ name }) => name));
   const custom = entries.map((entry) => {
@@ -144,7 +149,7 @@ function addCustomAnalyzers(
       throw configError(`analyzers entry "${entry.name}" clashes with another analyzer name`);
     }
     taken.add(entry.name);
-    return createCustomAnalyzer(entry);
+    return createCustomAnalyzer(entry, environment);
   });
   return [...analyzers, ...custom];
 }

@@ -5,6 +5,7 @@ import {
   SIZE_ALLOWANCE_VARIABLE,
 } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { OUTPUT_LIMIT_VARIABLE } from '../../../shared/report-output/fit-findings.mts';
+import { isNonNegativeSafeInteger } from './validation/analyzers.mts';
 
 type Invocation = {
   readonly command: string;
@@ -28,11 +29,14 @@ export type AnalyzerTask = {
   readonly timeoutMs: number;
   readonly sizeAllowanceMs?: number | undefined;
   readonly memoryMegabytes?: number | undefined;
+  readonly ownProcessMegabytes?: number | undefined;
   readonly memoryLeases?: string | undefined;
+  readonly admittedMegabytes?: number | undefined;
   readonly configuredTimeout?: unknown;
   readonly acceptedExitCodes: readonly number[];
   readonly reportedTools?: readonly string[] | undefined;
   readonly invocation: Invocation;
+  readonly projectRoot?: string | undefined;
   readonly progress?: unknown;
   readonly checkpoint?: TaskCheckpoint | undefined;
   readonly carried?: readonly CarriedTask[] | undefined;
@@ -50,9 +54,6 @@ type OrderState = {
   readonly visiting: string[];
   readonly ordered: AnalyzerTask[];
 };
-
-const walk: (root: Frame, children: (frame: Frame) => readonly Frame[]) => Iterable<Frame> =
-  depthFirst;
 
 function isPositiveInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
@@ -101,23 +102,27 @@ function validateOptionalTaskFields(task: unknown, name: string): void {
     throw new TypeError(`${name} concurrencyGroup must be a non-empty string`);
   }
   const priority = fieldOf(task, 'executionPriority');
-  if (
-    priority !== undefined &&
-    !(typeof priority === 'number' && Number.isSafeInteger(priority) && priority >= 0)
-  ) {
+  if (priority !== undefined && !isNonNegativeSafeInteger(priority)) {
     throw new TypeError(`${name} executionPriority must be a non-negative safe integer`);
   }
   const tolerated = fieldOf(task, 'toleratedDependencyErrors');
   if (tolerated !== undefined && !isStringList(tolerated, isNonEmptyString)) {
     throw new TypeError(`${name} toleratedDependencyErrors must be non-empty strings`);
   }
-  const memory = fieldOf(task, 'memoryMegabytes');
-  if (
-    memory !== undefined &&
-    !(typeof memory === 'number' && Number.isSafeInteger(memory) && memory >= 0)
-  ) {
-    throw new TypeError(`${name} memoryMegabytes must be a non-negative safe integer`);
+  validateTaskResources(task, name);
+}
+
+function validateTaskResources(task: unknown, name: string): void {
+  for (const field of ['memoryMegabytes', 'ownProcessMegabytes']) {
+    const memory = fieldOf(task, field);
+    if (memory !== undefined && !isNonNegativeSafeInteger(memory)) {
+      throw new TypeError(`${name} ${field} must be a non-negative safe integer`);
+    }
   }
+  validateTaskCheckpoint(task, name);
+}
+
+function validateTaskCheckpoint(task: unknown, name: string): void {
   const checkpoint = fieldOf(task, 'checkpoint');
   if (
     checkpoint !== undefined &&
@@ -205,15 +210,12 @@ export function dependencyOrder(
     ];
   }
   for (const task of tasks) {
-    for (const frame of walk({ task, exiting: false }, children)) {
+    for (const frame of depthFirst({ task, exiting: false }, children)) {
       visitTaskFrame(frame, state);
     }
   }
   return state.ordered;
 }
-
-const timeoutVariable: string = ANALYZER_TIMEOUT_VARIABLE;
-const allowanceVariable: string = SIZE_ALLOWANCE_VARIABLE;
 
 export function taskLimitEnvironment(
   task: Pick<AnalyzerTask, 'configuredTimeout' | 'timeoutMs' | 'sizeAllowanceMs'>,
@@ -221,8 +223,10 @@ export function taskLimitEnvironment(
 ): Record<string, string> {
   const allowance = task.sizeAllowanceMs ?? 0;
   return {
-    ...(task.configuredTimeout === true ? { [timeoutVariable]: String(task.timeoutMs) } : {}),
-    ...(allowance > 0 ? { [allowanceVariable]: String(allowance) } : {}),
+    ...(task.configuredTimeout === true
+      ? { [ANALYZER_TIMEOUT_VARIABLE]: String(task.timeoutMs) }
+      : {}),
+    ...(allowance > 0 ? { [SIZE_ALLOWANCE_VARIABLE]: String(allowance) } : {}),
     [OUTPUT_LIMIT_VARIABLE]: String(outputLimitBytes),
   };
 }

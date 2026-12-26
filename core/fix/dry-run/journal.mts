@@ -1,20 +1,21 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import type { PlannedFix } from '../typed/fix-types.mts';
 import { MODE_MASK, currentOf } from './restore.mts';
-import {
-  applyFixes,
-  checkRealPath,
-  indexListing,
-  sourceOf,
-  type Journal,
-  type EditedLines,
-  type JournalEdit,
-  type JournalEntry,
-  type JournalEvent,
-  type JournalWriter,
-  type Located,
-  type Original,
+import type {
+  Journal,
+  EditedLines,
+  JournalEdit,
+  JournalEntry,
+  JournalEvent,
+  JournalWriter,
+  Located,
+  Original,
 } from './journal-types.mts';
+import { applyFixes } from '../engine/edits/apply-edits.mts';
+import { checkRealPath } from '../engine/edits/real-paths.mts';
+import { indexListing } from '../engine/edits/untrack.mts';
+import { sourceOf } from '../engine/edits/check-fixes.mts';
+import { isStrictlyInside } from '../../../shared/filesystem.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 import { isLeftOut, originalEditLines } from '../lines/edit-lines.mts';
 
@@ -33,7 +34,7 @@ export function createJournal(projectRoot: string): Journal {
 function missingTop(projectRoot: string, file: string) {
   return [...file.matchAll(/[\\/]/gu)]
     .map((separator) => file.slice(0, separator.index))
-    .filter((directory) => directory.startsWith(projectRoot) && directory !== projectRoot)
+    .filter((directory) => isStrictlyInside(projectRoot, directory))
     .find((directory) => !existsSync(directory));
 }
 

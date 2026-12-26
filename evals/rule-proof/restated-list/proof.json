@@ -1,0 +1,44 @@
+{
+  "issue": 5034,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["restated-list"],
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "restated-list"
+  ],
+  "expect": "Reports a union type that writes out the same strings as a constant list it could be derived from. No wrong reports.",
+  "cases": [
+    {
+      "name": "renovate-status-check-when",
+      "kind": "fix",
+      "repo": "https://github.com/renovatebot/renovate",
+      "commit": "67fa755507c9ea4095d9239ec881b11c8d95a8c5",
+      "fixed": "df8fe3dab8ecf39f89f370cd5b46e2d2998a918d",
+      "files": ["lib/config/types.ts", "lib/config/validation.ts"],
+      "at": [{ "file": "lib/config/types.ts", "lines": [46, 46] }]
+    },
+    {
+      "name": "renovate-config",
+      "kind": "sample",
+      "repo": "https://github.com/renovatebot/renovate",
+      "commit": "2c7a468fa39fc46602eb6138b4c1b913a4bec8f4",
+      "files": ["lib/config"]
+    }
+  ]
+}

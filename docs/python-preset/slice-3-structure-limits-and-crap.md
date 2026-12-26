@@ -9,7 +9,7 @@ Part of the [Python preset guide](../python-preset.md).
   file or folder already over a limit fails only when it grows, and a folder moved to a new path is
   matched to its old path.
 - **Rules.** The shared structure rule (`shared/rules/structure.mts`) and CRAP rule
-  (`shared/rules/crap.mts`) run on Python with the TypeScript and Java ids, limits and messages:
+  (`shared/rules/test-quality/crap.mts`) run on Python with the TypeScript and Java ids, limits and messages:
   `function-lines-limit` (50), `function-statements-limit` (15), `function-control-nesting-limit`
   (2), `function-parameters-limit` (3), `crap-score-limit` (9, `thresholds.crapLimit` overrides it)
   and `crap-coverage-unknown`. `shared/policy.mts` marks them enforced for Python and
@@ -105,13 +105,13 @@ Part of the [Python preset guide](../python-preset.md).
   them from `structure.json`; a failing
   structure step is the only failure, `structure-failed`, and CRAP then has nothing to score.
 - **Coverage join.** `languages/python/ingest/crap.mts` takes the per-function entries of the
-  coverage.py JSON report PY1 already produces (`files.<path>.functions`, coverage.py 7.6 or newer)
+  coverage.py JSON report the test run already produces (`files.<path>.functions`, coverage.py 7.6 or newer)
   and joins each function to the entry with the same qualified name (`A.m`, `A.m.inner`, the
   names coverage.py reports) whose lines (`executed_lines`, `missing_lines`, `excluded_lines`) lie
   inside the range from the `def` line to the last line of the function. `start_line` is not used, because only recent coverage.py
   versions report it. Coverage of a function is the lower of its line and branch percentage, as for
   JaCoCo, and CRAP is `ccn^2 * (1 - coverage)^3 + ccn`, shared with Java
-  (`ingestCrapRows` in `shared/ingest/lizard-crap.mts`). A function with no statements and no
+  (`ingestCrapRows` in `shared/function-reports/lizard-crap.mts`). A function with no statements and no
   branches counts as fully covered: a docstring-only stub, and a function whose lines coverage.py
   excludes (`# pragma: no cover`, `if TYPE_CHECKING:`, a multi-line `@overload` stub). Definitions
   that share a name in a scope (a `@property` getter and its `@x.setter`, `@singledispatch`

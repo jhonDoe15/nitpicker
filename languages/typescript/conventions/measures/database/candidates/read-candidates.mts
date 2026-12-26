@@ -6,19 +6,15 @@ import {
 } from '../../../../preset/eslint-plugin/rules/support/orm/builders.mts';
 import {
   MANAGER_WORDS,
+  PRISMA_READS,
+  REPOSITORY_READS,
   REPOSITORY_WORDS,
-  methodsOf,
+  SEQUELIZE_READS,
 } from '../../../../preset/eslint-plugin/rules/support/orm/models.mts';
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 
-const wordsOf: (name: string) => string[] = untypedWordsOf;
-
-const READ = 'read';
 const STARTS = ['selectFrom', 'createQueryBuilder'];
-const PRISMA_READS = [...methodsOf('prisma', READ)];
-const REPOSITORY_READS = [...methodsOf('typeorm', READ), ...methodsOf('mikro', READ)];
-const SEQUELIZE_READS = [...methodsOf('sequelize', READ)];
 const RECEIVER_WORDS = new Set([...REPOSITORY_WORDS, ...MANAGER_WORDS]);
 const ESCAPE = /\\[^ntrbfv'"\\`]/u;
 const TOKEN = /[\w$]+/gu;
@@ -104,9 +100,9 @@ function isTableCall(text: string, tokens: ReadonlySet<string>): boolean {
 function hasMethodCall(
   text: string,
   tokens: ReadonlySet<string>,
-  { names, receiver }: { readonly names: readonly string[]; readonly receiver: Receiver },
+  { names, receiver }: { readonly names: ReadonlySet<string>; readonly receiver: Receiver },
 ): boolean {
-  return names.some((name) => tokens.has(name) && isMethodCall(text, name, receiver));
+  return [...names].some((name) => tokens.has(name) && isMethodCall(text, name, receiver));
 }
 
 function hasAny(tokens: ReadonlySet<string>, names: Iterable<string>): boolean {

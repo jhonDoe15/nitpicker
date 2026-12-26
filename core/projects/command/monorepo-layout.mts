@@ -5,24 +5,15 @@ import { inspectRepository } from '../plan/inspect.mts';
 import { suggestedProjects } from '../plan/suggested-projects.mts';
 import { existingConfig } from '../../init/files/config-file.mts';
 import { frontendPairLayout } from './frontend-pair.mts';
-import type { Member, MonorepoLayout, ProjectEntry } from '../../init/monorepo/monorepo-types.mts';
+import type { Member, MonorepoLayout } from '../../init/monorepo/monorepo-types.mts';
 
 type PlanMember = {
   readonly path: string;
-  readonly folder?: string;
+  readonly folder: string;
   readonly absolute: string;
   readonly preset: string;
   readonly overlay?: { readonly declared?: true } | undefined;
 };
-
-type Inspection = {
-  readonly plan?: { readonly source: string; readonly projects: readonly PlanMember[] };
-};
-
-const inspect: (query: { readonly root: string; readonly repositoryRoot: string }) => Inspection =
-  inspectRepository;
-const suggested: (root: string) => readonly ProjectEntry[] = suggestedProjects;
-const markerOf: (root: string) => unknown = detectedPreset;
 
 function declaresPreset(absolute: string): boolean {
   const existing = existingConfig(absolute);
@@ -30,10 +21,9 @@ function declaresPreset(absolute: string): boolean {
 }
 
 function planMember(project: PlanMember): Member {
-  const folder = project.folder ?? project.path;
   return {
     path: project.path,
-    folder,
+    folder: project.folder,
     absolute: project.absolute,
     preset: project.preset,
     declared: project.overlay?.declared === true || declaresPreset(project.absolute),
@@ -41,11 +31,11 @@ function planMember(project: PlanMember): Member {
 }
 
 function holdsNoProject(root: string): boolean {
-  return markerOf(root) === undefined && !existsSync(path.join(root, 'package.json'));
+  return detectedPreset(root) === undefined && !existsSync(path.join(root, 'package.json'));
 }
 
 export function monorepoLayout(root: string, repository: string): MonorepoLayout | undefined {
-  const { plan } = inspect({ root, repositoryRoot: repository });
+  const { plan } = inspectRepository({ root, repositoryRoot: repository });
   if (plan !== undefined) {
     return { source: plan.source, members: plan.projects.map(planMember), entries: [] };
   }
@@ -53,7 +43,7 @@ export function monorepoLayout(root: string, repository: string): MonorepoLayout
   if (paired !== undefined) {
     return paired;
   }
-  const entries = holdsNoProject(root) ? suggested(root) : [];
+  const entries = holdsNoProject(root) ? suggestedProjects(root) : [];
   if (entries.length === 0) {
     return undefined;
   }

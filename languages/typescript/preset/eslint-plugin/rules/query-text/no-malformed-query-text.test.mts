@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-malformed-query-text.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'malformed' as const }] }));
 }
 
-ruleTester.run('no-malformed-query-text', rule, {
+ruleTester.run('no-malformed-query-text', {
   valid: cases([
     "const sql = 'SELECT * FROM t WHERE a = ?';",
     "let where = ' WHERE 1 = 1'; if (group) { where += ' AND group_id LIKE ?'; params.push(group); }",
@@ -24,8 +23,14 @@ ruleTester.run('no-malformed-query-text', rule, {
     "const q = 'SELECT a >= 1 AS big FROM t';",
     "run('SELECT * FROM t WHERE a = ' + 'b');",
     "const msg = 'Select a value ='",
+    "const q = 'SELECT * FROM t' + ' WHERE a = ' + id + ' AND b = ' + other;",
+    'const n = a - b;',
+    "let q = ''; if (x) q = 'SELECT * FROM t WHERE a =';",
     "qb.append(' AND a = ').append(value);",
     "function f() { return ' AND a = '; }",
+    "factory()('SELECT * FROM t WHERE a = ');",
+    "const q = 'SELECT * FROM t WHERE a = ' + `${id}`;",
+    'latex`\\unicode`;',
   ]),
   invalid: failing([
     "function f() { let where = ''; if (group) { where += ' AND group_id LIKE '; params.push(group); } return where; }",
@@ -39,4 +44,9 @@ ruleTester.run('no-malformed-query-text', rule, {
     'const s = "if redis.call(\'get\', k) == v then" + "redis.call(\'del\', k) end";',
     'function f() { return `SELECT * FROM t WHERE a = `; }',
   ]),
+});
+
+ruleTester.run('no-malformed-query-text: a tagged query with an invalid escape', {
+  valid: cases(['const q = sql`SELECT * FROM t WHERE a = \\u${id}`;']),
+  invalid: [],
 });

@@ -2,9 +2,12 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { STRUCTURE_REPORT } from '../adapters/analysis/python-structure.mts';
-import { createMetrics, pythonUsable, script } from './python-helpers.mts';
-import { readPythonStructureFindings } from './typed/metric-views.mts';
+import {
+  STRUCTURE_REPORT,
+  readPythonStructureFindings,
+} from '../adapters/analysis/python-structure.mts';
+import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
+import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
 const { directory: scratchDirectory, cleanup, field, functionsOf, metricsOf } = createMetrics();
 
@@ -250,7 +253,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
           directory,
           path.join(directory, 'listing.txt'),
         ],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
       );
 
       expect([result.status, result.stderr]).toEqual([
@@ -417,7 +420,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
       const result = spawnSync(
         'python3',
         [script, output, directory, path.join(directory, 'listing.txt')],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS },
       );
       if (result.status !== 0) {
         throw result.error ?? new Error(result.stderr);
@@ -464,7 +467,7 @@ describe.skipIf(!pythonUsable())('with python3 3.10 or newer on the PATH', () =>
           rule: 'function-control-nesting-limit',
           symbol: 'deep',
           message:
-            'deep nests control flow 3 deep (limit 2). Return early instead of nesting. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["sample.py"],"function":"deep","reason":"..."} to "exceptions" in nitpicker.config.json.',
+            'deep nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["sample.py"],"function":"deep","reason":"..."} to "exceptions" in nitpicker.config.json.',
         },
       ]);
     });

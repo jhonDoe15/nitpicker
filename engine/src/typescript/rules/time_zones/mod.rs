@@ -6,7 +6,7 @@ mod library_calls;
 pub mod no_local_time_zone;
 mod tables;
 
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
@@ -19,7 +19,20 @@ pub struct Env<'c, 'a, 's> {
 impl<'s> Env<'_, '_, 's> {
     /// Whether the name an identifier stands for is declared in the file (`variableOf(...)?.defs.length > 0`).
     pub fn has_variable(&self, identifier: Node<'s>) -> bool {
-        identifier.name().is_some_and(|name| self.scopes.variable_by_name(&name, identifier.start()).is_some())
+        identifier
+            .name()
+            .is_some_and(|name| self.scopes.variable_by_name(&name, identifier.start()).is_some())
+    }
+
+    /// `initializer(variableOf(...))`: what the one declaration of the variable an identifier names starts with.
+    pub fn initializer(&self, identifier: Node<'s>) -> Option<Node<'s>> {
+        let definitions = bindings::definitions(self.scopes, identifier)?;
+        let [definition] = definitions.as_slice() else {
+            return None;
+        };
+        let plain =
+            definition.kind == DefKind::Variable && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
+        definition.node.node("init").filter(|_| plain)
     }
 }
 
@@ -112,6 +125,9 @@ impl Problem {
                 "",
             ),
         };
-        template.replace("{effect}", EFFECT).replace("{name}", name).replace("{utc}", utc)
+        template
+            .replace("{effect}", EFFECT)
+            .replace("{name}", name)
+            .replace("{utc}", utc)
     }
 }

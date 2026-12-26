@@ -1,11 +1,17 @@
 //! `unchecked cast`: a cast to a type that is not reifiable, from a type that does not decide its type arguments, at
 //! the position javac gives the operand. Casts the engine cannot decide leave the file to javac.
-use super::{Unchecked, reifiable};
-use crate::engine::source::children;
+mod judge;
+
+use super::super::cast::typed_by_cast;
+use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
 use crate::java::errorprone::nodes::position;
-use crate::java::types::expr::{Call, unwrap};
-use crate::java::types::model::{OBJECT, Type};
+use crate::java::helpers::declares_anonymous_class;
+use crate::java::javac::lint::cast::var_local;
+use crate::java::types::expr::unwrap;
+use crate::java::types::model::Type;
 use tree_sitter::Node;
+
+const HANDLE_RESULT_CHECKED_FROM: u32 = 25;
 
 pub fn check(unchecked: &Unchecked) {
     let mut casts = Vec::new();
@@ -18,7 +24,9 @@ pub fn check(unchecked: &Unchecked) {
         match decided(unchecked, cast) {
             Some(true) => {
                 let operand = cast.child_by_field_name("value").unwrap_or(cast);
-                unchecked.lint.report(line_at(operand), super::UNCHECKED, "unchecked cast".to_string());
+                unchecked
+                    .lint
+                    .report(line_at(operand), super::UNCHECKED, "unchecked cast".to_string());
             }
             Some(false) => {}
             None => unchecked.hand_back(cast, "an unchecked cast the engine cannot decide"),
@@ -28,8 +36,14 @@ pub fn check(unchecked: &Unchecked) {
 
 /// The line of the position javac gives a node.
 pub fn line_at(node: Node) -> usize {
-    let at = position(node);
-    node.descendant_for_byte_range(at, at).map_or(node.start_position().row, |found| found.start_position().row) + 1
+    line_of(node, position(node))
+}
+
+/// The line of the innermost node at the position, below or at `node`.
+pub fn line_of(node: Node, at: usize) -> usize {
+    node.descendant_for_byte_range(at, at)
+        .map_or(node.start_position().row, |found| found.start_position().row)
+        + 1
 }
 
 /// Whether the cast is unchecked; nothing when the engine cannot tell.
@@ -38,111 +52,87 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cast.walk()).collect();
     let [written] = types.as_slice() else {
         let targets: Option<Vec<Type>> = types.iter().map(|kind| resolver.generic_type_node(*kind)).collect();
-        return if targets.is_some_and(|targets| targets.iter().all(|target| unchecked.known(target) && reifiable(target))) { Some(false) } else { None };
+        return if targets.is_some_and(|targets| {
+            targets
+                .iter()
+                .all(|target| unchecked.known(target) && cast_reifiable(target))
+        }) {
+            Some(false)
+        } else {
+            None
+        };
     };
-    let target = resolver.generic_type_node(*written).filter(|target| unchecked.known(target))?;
+    let target = resolver
+        .generic_type_node(*written)
+        .filter(|target| unchecked.known(target))?;
     let value = unwrap(cast.child_by_field_name("value")?);
-    if reifiable(&target) {
-        if through_raw(unchecked, value) {
-            unchecked.lint.hand_back(&[super::super::cast::CAST], cast, "a cast of a call through a raw type, whose result javac erases");
-        }
-        return Some(false);
-    }
-    if matches!(value.kind(), "lambda_expression" | "method_reference") {
-        return Some(false);
-    }
-    if erased_result(unchecked, value) {
-        unchecked.lint.hand_back(&[super::UNCHECKED, super::super::cast::CAST], cast, "a cast of a call whose result holds a type variable");
-        return Some(false);
-    }
-    if anonymous(value) {
+    if !object_bound_unbounded()
+        && object_bound_array(&target)
+        && !matches!(resolver.type_of(value), Some(Type::Class(..)))
+    {
         return None;
     }
-    let source = resolver.type_of(value).filter(|source| *source == Type::Null || unchecked.known(source))?;
-    judged(unchecked, &source, &target)
+    if cast_reifiable(&target)
+        || matches!(value.kind(), "lambda_expression" | "method_reference")
+        || (erased_handle_result() && typed_by_cast(resolver, value))
+    {
+        return Some(false);
+    }
+    if inferred_result(unchecked, value) {
+        unchecked.lint.hand_back(
+            &[super::UNCHECKED, super::super::cast::CAST],
+            cast,
+            "a cast of a call whose result is inferred",
+        );
+        return Some(false);
+    }
+    if declares_anonymous_class(value) {
+        return None;
+    }
+    let source = resolver
+        .type_of(value)
+        .filter(|source| *source == Type::Null || unchecked.known(source))?;
+    if !resolver.unambiguous(cast, &source) || !resolver.unambiguous(cast, &target) {
+        return None;
+    }
+    judge::Judge { unchecked, at: cast }.cast(&source, &target)
 }
 
-/// A value whose type the engine can get wrong for both `unchecked` and `cast`: a call whose result is a type variable
-/// where it is called (the engine can give `List<T>.get` its erasure, `Object`), a generic method called through a
-/// raw type, `getClass()`
-/// (`Class<? extends X>` to javac), and a `var` local, which takes such a type from its initializer.
-fn erased_result(unchecked: &Unchecked, value: Node) -> bool {
+/// Whether javac gives a call of a signature polymorphic method the type it is cast to, so that the cast is never
+/// unchecked. javac 25 checks it as a cast from `Object`.
+fn erased_handle_result() -> bool {
+    crate::java::types::project::jdk_major() < HANDLE_RESULT_CHECKED_FROM
+}
+
+/// A value whose type the engine can get wrong: a call that does not resolve or whose result javac infers, a `?:` or
+/// `switch` of several types, and a `var` local, which takes such a type from its initializer.
+pub(super) fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
     match value.kind() {
         "method_invocation" => unchecked.resolver.resolve_call(value).is_none_or(|call| {
-            let map = unchecked.lint.index.member_map(&call.receiver, &call.declaring);
-            generic_through_raw(&call) || call.method.name == "getClass" || call.method.generic_returns.substitute(&map).mentions_variable()
+            let erased = call.raw && !call.method.is_static;
+            let inferred =
+                |part: &Type| matches!(part, Type::Variable(name) if call.method.type_parameters.contains(name));
+            !erased && call.method.generic_returns.contains(&inferred)
         }),
-        "identifier" => var_local(unchecked, value),
+        "identifier" => var_local(unchecked.lint.file, value),
+        "ternary_expression" => mixed_branches(unchecked, value),
+        "switch_expression" => true,
         _ => false,
     }
 }
 
-/// A generic method called through a raw type, whose result javac erases: `(String[]) raw.toArray(new String[0])`.
-fn through_raw(unchecked: &Unchecked, value: Node) -> bool {
-    value.kind() == "method_invocation" && unchecked.resolver.resolve_call(value).is_some_and(|call| generic_through_raw(&call))
-}
-
-fn generic_through_raw(call: &Call) -> bool {
-    call.raw && !call.method.type_parameters.is_empty()
-}
-
-fn var_local(unchecked: &Unchecked, name: Node) -> bool {
-    let file = unchecked.lint.file;
-    let Some(body) = crate::engine::source::ancestor(name, &["method_declaration", "constructor_declaration", "lambda_expression", "class_body"]) else { return false };
-    let mut found = false;
-    crate::engine::source::walk(body, |node| {
-        if node.kind() == "local_variable_declaration" && node.child_by_field_name("type").is_some_and(|written| file.text_of(written) == "var") {
-            let declared = node.children_by_field_name("declarator", &mut node.walk()).filter_map(|part| part.child_by_field_name("name")).any(|declared| file.text_of(declared) == file.text_of(name));
-            found |= declared;
-        }
-    });
-    found
-}
-
-fn anonymous(value: Node) -> bool {
-    value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body")
-}
-
-/// javac's verdict for a cast from `source` to a target that is not reifiable. The engine can lose a bounded wildcard
-/// of a declared type (`Iterator<? extends E>` read as `Iterator<E>`), so a source with type arguments decides only
-/// where a `?` or a bound is still there.
-fn judged(unchecked: &Unchecked, source: &Type, target: &Type) -> Option<bool> {
-    if *source == Type::Null || (source == target && !matches!(source, Type::Class(_, arguments) if !arguments.is_empty())) {
-        return Some(false);
+/// A `?:` whose branches do not have one type, so that javac makes one up for them.
+fn mixed_branches(unchecked: &Unchecked, value: Node) -> bool {
+    let branch = |name: &str| value.child_by_field_name(name).map(unwrap);
+    let (Some(one), Some(other)) = (branch("consequence"), branch("alternative")) else {
+        return true;
+    };
+    if inferred_result(unchecked, one) || inferred_result(unchecked, other) {
+        return true;
     }
-    match (source, target) {
-        (Type::Class(..) | Type::Array(_), Type::Variable(_)) => Some(true),
-        (Type::Array(from), Type::Array(to)) => judged(unchecked, from, to),
-        (Type::Class(name, arguments), Type::Array(_)) if arguments.is_empty() && plain(unchecked, name) => Some(true),
-        (Type::Class(from, arguments), Type::Class(to, wanted)) => class_cast(unchecked, (from, arguments), (to, wanted)),
-        _ => None,
-    }
-}
-
-fn class_cast(unchecked: &Unchecked, (from, arguments): (&str, &[Type]), (to, wanted): (&str, &[Type])) -> Option<bool> {
-    let index = unchecked.lint.index;
-    let source = Type::Class(from.to_string(), arguments.to_vec());
-    if arguments.is_empty() {
-        if index.generic(from) {
-            return None;
-        }
-        if index.is_subtype(from, to) {
-            return index.arguments_as(&source, to).filter(|seen| seen == wanted).map(|_| false);
-        }
-        return plain(unchecked, from).then_some(true);
-    }
-    let wild = arguments.iter().any(|given| matches!(given, Type::Wildcard | Type::Bounded(..)));
-    if from == to && wild {
-        let widened = arguments.iter().zip(wanted).all(|(given, asked)| given == asked || matches!(given, Type::Wildcard | Type::Bounded(..)));
-        return widened.then_some(true);
-    }
-    None
-}
-
-/// A class with no generic class among its supertypes: a cast from it decides nothing about type arguments.
-fn plain(unchecked: &Unchecked, class: &str) -> bool {
-    let index = unchecked.lint.index;
-    class == OBJECT
-        || (index.complete(class)
-            && index.lineage(class).iter().all(|name| index.get(name).is_some_and(|info| info.type_parameters.is_empty() && info.generic_supers.iter().all(|kind| matches!(kind, Type::Class(_, arguments) if arguments.is_empty())))))
+    let (one, other) = (unchecked.resolver.type_of(one), unchecked.resolver.type_of(other));
+    let object = Some(Type::class(crate::java::types::model::OBJECT));
+    one.is_none()
+        || other.is_none()
+        || (one != object && other != object && one != other && one != Some(Type::Null) && other != Some(Type::Null))
 }

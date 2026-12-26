@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
+import { factOrThrow, jarFacts } from '../jar-facts/jar-facts.mts';
 import { entriesRunProcessors } from '../spotbugs/processors/processor-entries.mts';
 
 const OUTPUT_ARGUMENTS = 2;
@@ -17,8 +17,6 @@ const OWN_CLASSES = '--own-classes=';
 const GENERATED_ROOT = '--generated-root=';
 const RELEASE = '--release=';
 const SOURCE = '--source=';
-const MANIFEST = 'META-INF/MANIFEST.MF';
-const LOMBOK_VERSION = /^Lombok-Version:\s*(\S+)\s*$/mu;
 const JDK_MODULE = /^--(?:add-exports|patch-module)=(?:java|jdk)\./u;
 const PAIRED = ['--add-exports', '--patch-module'];
 
@@ -123,9 +121,8 @@ function lombokVersionIn(entry: string): string | undefined {
   if (!existsSync(entry) || statSync(entry).isDirectory()) {
     return undefined;
   }
-  const read = readZipOrFailure(entry);
-  const manifest = read.kind === 'zip' ? read.zip.text(MANIFEST) : undefined;
-  return LOMBOK_VERSION.exec(manifest ?? '')?.[1];
+  const read = jarFacts.scanOf(entry);
+  return read.kind === 'scan' ? factOrThrow(read.scan.lombokVersionExact) : undefined;
 }
 
 export function lombokVersions(head: readonly string[]): string[] {
@@ -152,13 +149,6 @@ export function ownPackages(classDirectories: readonly string[]): string[] {
     .flatMap(packagesIn);
   const sorted = [...new Set(found)].toSorted();
   return sorted.filter((name) => !sorted.some((other) => name.startsWith(`${other}.`)));
-}
-
-export function withProjectFlags(text: string, flags: readonly string[]): string {
-  const lines = text.split('\n');
-  const separator = lines.indexOf(SOURCES);
-  const added = flags.map((flag) => `${PROJECT_FLAG}${flag}`);
-  return [...lines.slice(0, separator), ...added, ...lines.slice(separator)].join('\n');
 }
 
 export function writeRunFile(

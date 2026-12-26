@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { largest, sharedPrefixLength } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const NAMED_SOURCES = /\.(java|kt|groovy|scala|py)$/u;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
@@ -90,7 +91,7 @@ function namePairs(
   const to = nameSegments(newPath, oldExtension);
   const pairs =
     from.length === 1
-      ? topLevelPairs({ name: from[0] ?? '', to, packageDirs, extension: oldExtension, newPath })
+      ? topLevelPairs({ name: present(from[0]), to, packageDirs, extension: oldExtension, newPath })
       : Array.from({ length: from.length - 1 }, (_, index) =>
           pairAt(from, to, from.length - index),
         ).filter(isMovedPair);
@@ -139,18 +140,25 @@ function topLevelPairs({
   readonly extension: string;
   readonly newPath: string;
 }): NamePair[] {
+  const rest = extension === 'py' ? packageRootedSegments(to, packageDirs, newPath) : undefined;
+  const importable =
+    rest !== undefined &&
+    rest.every((segment) => IDENTIFIER.test(segment)) &&
+    !(rest.length === 1 && rest[0] === name);
+  return importable ? [[name, rest.join('.')]] : [];
+}
+
+function packageRootedSegments(
+  to: readonly string[],
+  packageDirs: ReadonlySet<string>,
+  newPath: string,
+): readonly string[] | undefined {
   const isPackage = path.posix.basename(newPath) === `${PYTHON_PACKAGE}.py`;
   const checked = to.slice(0, isPackage ? to.length : to.length - 1);
   const dirs = checked.map((_, index) => to.slice(0, index + 1).join('/'));
   const start = dirs.length === 0 ? 0 : dirs.findIndex((directory) => packageDirs.has(directory));
-  const rest = to.slice(start);
-  const valid =
-    extension === 'py' &&
-    start !== -1 &&
-    dirs.slice(start).every((directory) => packageDirs.has(directory)) &&
-    rest.every((segment) => IDENTIFIER.test(segment)) &&
-    !(rest.length === 1 && rest[0] === name);
-  return valid ? [[name, rest.join('.')]] : [];
+  const rooted = start !== -1 && dirs.slice(start).every((directory) => packageDirs.has(directory));
+  return rooted ? to.slice(start) : undefined;
 }
 
 function pairAt(
@@ -178,7 +186,7 @@ function matchingRootLength(
   const lengths = Array.from({ length: to.length }, (_, length) => length);
   if (oldRoot.length === 0) {
     const keepsTopName = lengths.filter((length) => to[length] === firstName);
-    return keepsTopName.length === 1 ? (keepsTopName[0] ?? 0) : 0;
+    return keepsTopName.length === 1 ? present(keepsTopName[0]) : 0;
   }
   const scored = lengths.map((length) => ({
     length,
@@ -253,11 +261,11 @@ function remapPrefix(
   const found = ends
     .toSorted((left, right) => right - left)
     .map((end) => ({ end, key: token.slice(0, end) }))
-    .filter(({ key }) => !key.includes('$') && !key.includes(other))
+    .filter(({ key }) => !(key.includes('$') || key.includes(other)))
     .find(({ key }) => moves.has(key.replaceAll('/', '.')));
   return found === undefined
     ? undefined
-    : (moves.get(found.key.replaceAll('/', '.')) ?? '').replaceAll('.', () => separator) +
+    : present(moves.get(found.key.replaceAll('/', '.'))).replaceAll('.', () => separator) +
         token.slice(found.end);
 }
 
@@ -284,8 +292,9 @@ export function remapBareNames(text: string, bare: ReadonlyMap<string, string>):
   }
   const subject = remapSubject(text, bare);
   return subject.includes('(')
-    ? subject.replace(BARE_DESCRIPTOR, (whole: string, name: string) =>
-        bare.has(name) ? `L${(bare.get(name) ?? '').replaceAll('.', '/')};` : whole,
-      )
+    ? subject.replace(BARE_DESCRIPTOR, (whole: string, name: string) => {
+        const renamed = bare.get(name);
+        return renamed === undefined ? whole : `L${renamed.replaceAll('.', '/')};`;
+      })
     : subject;
 }

@@ -147,5 +147,6 @@
 ["t/Fixed.java", 30, 10, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on the outer type qualifying an inner type has no meaning under JSpecify.\n  Did you mean 'for (Fixed.@Nullable In j[] : inners) {}'?"],
 ["t/Fixed.java", 31, 17, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on a primitive type has no meaning under JSpecify.\n  Did you mean 'Object k = (/*c*/ int) 1;'?"],
 ["t/Fixed.java", 33, 5, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on a primitive type has no meaning under JSpecify.\n  Did you mean 'int n = 0;'?"],
-["t/Fixed.java", 36, 15, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on a primitive type has no meaning under JSpecify.\n  Did you mean 'void spread(int @NonNull ... values) {}'?"]
+["t/Fixed.java", 36, 15, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on a primitive type has no meaning under JSpecify.\n  Did you mean 'void spread(int @NonNull ... values) {}'?"],
+["u/Inherited.java", 9, 5, "[JSpecifyUnrecognizedAnnotationLocation] A nullness annotation on a primitive type has no meaning under JSpecify.\n  Did you mean 'int primitive;'?"]
 ]

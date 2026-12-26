@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { foundRuleLines } from '../typed/scan-found.mts';
-import { type Check, type Ruled } from '../typed/typed-scan.mts';
-import { httpValues as untypedHttpValues } from './http-values.mts';
+import { foundRuleLines } from '../typed/test-support/scan-found.mts';
+import { httpValues } from './http-values.mts';
 
-const httpValues: Check<Ruled> = untypedHttpValues;
 const WEB = 'class Web {';
 
 function found(lines: string[]): (string | number)[][] {

@@ -1,43 +1,34 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import {
-  argumentUnitOfCallName as untypedArgumentUnitOfCallName,
-  conversionExample as untypedConversionExample,
-  unitFactor as untypedUnitFactor,
-  unitLabel as untypedUnitLabel,
-  unitOfName as untypedUnitOfName,
+  argumentUnitOfCallName,
+  conversionExample,
+  unitFactor,
+  unitLabel,
+  unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
-import { unitMessage as untypedUnitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
+import { headOf } from '../../../../../../../shared/messages/cut/head-of.mts';
+import { unitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
 import type { CallInfo, UnitArgument, UnitBase, UnitToken, UnitValue } from './unit-shapes.mts';
 
 type Values = Record<string, string>;
 type ReportRequest = { offset: number; kind: string; values: Values };
-
-const argumentUnitOfCallName: (name: string) => string | undefined = untypedArgumentUnitOfCallName;
-const conversionExample: (
-  value: string,
-  from: string | undefined,
-  to: string | undefined,
-) => string = untypedConversionExample;
-const unitFactor: (left: string | undefined, right: string | undefined) => number =
-  untypedUnitFactor;
-const unitLabel: (unit: string | undefined) => string = untypedUnitLabel;
-const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
-const unitMessage: (kind: string, values: Values) => string = untypedUnitMessage;
 
 const MAX_TEXT = 40;
 const ELLIPSIS = '...';
 const KEEP = 'Keep epoch times in a `Long` or an `Instant`.';
 
 function shortened(text: string): string {
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : text;
+  return text.length > MAX_TEXT ? `${headOf(text, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : text;
 }
 
 function textOf(file: UnitBase, value: UnitValue): string {
   if (value.from === undefined || value.to === undefined || value.to < value.from) {
     return value.name ?? 'value';
   }
-  const start = file.tokens[value.from]?.start ?? 0;
-  const end = file.tokens[value.to]?.end ?? 0;
+  const spanned = file.tokens.slice(value.from, value.to + 1);
+  const { start } = present(spanned[0]);
+  const { end } = present(spanned.at(-1));
   return shortened(file.code.slice(start, end).replaceAll(/\s+/gu, ' '));
 }
 
@@ -105,7 +96,7 @@ export function reportArgument(
   }
   const text = textOf(file, value);
   report(file, {
-    offset: file.tokens[value.from ?? nameIndex]?.start ?? 0,
+    offset: present(file.tokens[value.from ?? nameIndex]).start,
     kind: 'argument',
     values: { callee, parameter, value: text, ...convertedValues(value.unit, unit, text) },
   });
@@ -121,7 +112,7 @@ export function reportAssigned(
   }
   const text = textOf(file, value);
   report(file, {
-    offset: file.tokens[index]?.start ?? 0,
+    offset: present(file.tokens[index]).start,
     kind: 'assigned',
     values: { target, value: text, ...convertedValues(value.unit, unit, text) },
   });
@@ -132,7 +123,7 @@ export function reportNarrowed(
   { index, value, operator }: { index: number; value: UnitValue; operator: string },
 ): void {
   report(file, {
-    offset: file.tokens[index]?.start ?? 0,
+    offset: present(file.tokens[index]).start,
     kind: 'narrowed',
     values: { value: textOf(file, value), operator },
   });
@@ -175,14 +166,9 @@ export function checkCall(
     reportArgument(file, { nameIndex, callee, unit: known, value, parameter: name });
   }
   checkPositional(file, { name, nameIndex, callee, positional });
-  for (const arg of args.filter(({ name: argName }) => argName !== undefined)) {
-    const parameter = arg.name ?? '';
-    reportArgument(file, {
-      nameIndex,
-      callee,
-      unit: unitOfName(parameter),
-      value: arg.value,
-      parameter,
-    });
+  for (const { name: parameter, value } of args) {
+    if (parameter !== undefined) {
+      reportArgument(file, { nameIndex, callee, unit: unitOfName(parameter), value, parameter });
+    }
   }
 }

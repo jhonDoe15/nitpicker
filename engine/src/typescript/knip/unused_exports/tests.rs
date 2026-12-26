@@ -1,4 +1,5 @@
-use super::unused_exports;
+use super::issues_in;
+use crate::typescript::knip::unused_files::analysed;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -14,28 +15,37 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+pub(super) fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let answer = unused_exports(&dir, &config);
+    let read = analysed(&dir, config).and_then(|known| issues_in(&known, config));
+    let answer = read.map_or_else(
+        |reasons| json!({ "handBack": reasons }),
+        |issues| json!({ "issues": issues }),
+    );
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
 
 /// The names reported per file and issue type, without positions.
-fn names(name: &str, files: &[(&str, &str)], config: Value) -> Value {
-    let found = answer(name, files, config);
-    let Some(issues) = found["issues"].as_array() else { return found };
+pub(super) fn names(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+    let found = answer(name, files, &config);
+    let Some(issues) = found["issues"].as_array() else {
+        return found;
+    };
     let mut short = serde_json::Map::new();
     for entry in issues {
         let mut kinds = serde_json::Map::new();
-        for kind in ["exports", "types", "duplicates"] {
+        for kind in ["exports", "types", "enumMembers", "namespaceMembers", "duplicates"] {
             let list = entry[kind].as_array().cloned().unwrap_or_default();
             let named: Vec<Value> = list.iter().map(name_of).collect();
             if !named.is_empty() {
                 kinds.insert(kind.to_string(), Value::Array(named));
             }
         }
-        short.insert(entry["file"].as_str().unwrap_or_default().to_string(), Value::Object(kinds));
+        short.insert(
+            entry["file"].as_str().unwrap_or_default().to_string(),
+            Value::Object(kinds),
+        );
     }
     Value::Object(short)
 }
@@ -51,11 +61,11 @@ fn name_of(item: &Value) -> Value {
 }
 
 fn hand_back(name: &str, files: &[(&str, &str)], config: Value) -> String {
-    let found = answer(name, files, config);
+    let found = answer(name, files, &config);
     found["handBack"][0].as_str().unwrap_or("none").to_string()
 }
 
-const MANIFEST: &str = r#"{"name":"fixture"}"#;
+pub(super) const MANIFEST: &str = r#"{"name":"fixture"}"#;
 
 // analyze (graph/analyze.ts) skips the entry src/index.ts; isReferenced finds `a` imported and used, `b` is not.
 #[test]
@@ -65,7 +75,10 @@ fn an_export_no_file_imports_is_unused() {
         ("src/index.ts", "import { a } from './a';\nconsole.log(a);\n"),
         ("src/a.ts", "export const a = 1;\nexport const b = 2;\n"),
     ];
-    assert_eq!(names("plain", &files, json!({})), json!({ "src/a.ts": { "exports": ["b"] } }));
+    assert_eq!(
+        names("plain", &files, json!({})),
+        json!({ "src/a.ts": { "exports": ["b"] } })
+    );
 }
 
 // The reporter writes knip's position: `pos` in UTF-16 units from the file start, `line` and `col` from 1.
@@ -76,10 +89,10 @@ fn issues_carry_knip_positions() {
         ("src/index.ts", "import './a';\n"),
         ("src/a.ts", "// é\nexport function f() {}\n"),
     ];
-    let found = answer("positions", &files, json!({}));
+    let found = answer("positions", &files, &json!({}));
     let expected = json!({ "file": "src/a.ts", "exports": [{ "name": "f", "line": 2, "col": 17, "pos": 21 }],
-        "types": [], "duplicates": [] });
-    assert_eq!(found, json!({ "issues": [expected], "handBack": null }));
+        "types": [], "enumMembers": [], "namespaceMembers": [], "duplicates": [] });
+    assert_eq!(found, json!({ "issues": [expected] }));
 }
 
 // getIssueType: type aliases, interfaces and enums are `types`.
@@ -88,9 +101,15 @@ fn unused_types_are_types() {
     let files = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import './a';\n"),
-        ("src/a.ts", "export type T = string;\nexport interface I { a: T }\nexport enum E { A }\n"),
+        (
+            "src/a.ts",
+            "export type T = string;\nexport interface I { a: T }\nexport enum E { A }\n",
+        ),
     ];
-    assert_eq!(names("types", &files, json!({})), json!({ "src/a.ts": { "types": ["T", "I", "E"] } }));
+    assert_eq!(
+        names("types", &files, json!({})),
+        json!({ "src/a.ts": { "types": ["T", "I", "E"] } })
+    );
 }
 
 // walkDown follows `export { a } from`, `export * from` and an aliased re-export to the file that imports the name.
@@ -98,13 +117,22 @@ fn unused_types_are_types() {
 fn re_exports_lead_to_the_importer() {
     let files = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "import { a, b, c } from './barrel';\nconsole.log(a, b, c);\n"),
-        ("src/barrel.ts", "export { a } from './a';\nexport * from './b';\nexport { x as c } from './c';\n"),
+        (
+            "src/index.ts",
+            "import { a, b, c } from './barrel';\nconsole.log(a, b, c);\n",
+        ),
+        (
+            "src/barrel.ts",
+            "export { a } from './a';\nexport * from './b';\nexport { x as c } from './c';\n",
+        ),
         ("src/a.ts", "export const a = 1;\nexport const a2 = 1;\n"),
         ("src/b.ts", "export const b = 1;\n"),
         ("src/c.ts", "export const x = 1;\n"),
     ];
-    assert_eq!(names("barrel", &files, json!({})), json!({ "src/a.ts": { "exports": ["a2"] } }));
+    assert_eq!(
+        names("barrel", &files, json!({})),
+        json!({ "src/a.ts": { "exports": ["a2"] } })
+    );
 }
 
 // A namespace import used by member (`ns.a`) references that member only; one used whole (`use(ns)`) makes
@@ -113,11 +141,17 @@ fn re_exports_lead_to_the_importer() {
 fn namespace_imports_reference_members_or_everything() {
     let files = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "import * as ns from './a';\nimport * as all from './b';\nconsole.log(ns.a);\nuse(all);\n"),
+        (
+            "src/index.ts",
+            "import * as ns from './a';\nimport * as all from './b';\nconsole.log(ns.a);\nuse(all);\n",
+        ),
         ("src/a.ts", "export const a = 1;\nexport const b = 2;\n"),
         ("src/b.ts", "export const c = 1;\n"),
     ];
-    assert_eq!(names("namespace", &files, json!({})), json!({ "src/a.ts": { "exports": ["b"] } }));
+    assert_eq!(
+        names("namespace", &files, json!({})),
+        json!({ "src/a.ts": { "exports": ["b"] } })
+    );
 }
 
 // The entry's exports are skipped unless includeEntryExports is on.
@@ -140,7 +174,10 @@ fn public_exports_are_not_reported() {
         ("src/index.ts", "import './a';\n"),
         ("src/a.ts", TAGGED),
     ];
-    assert_eq!(names("public", &files, json!({})), json!({ "src/a.ts": { "exports": ["c"] } }));
+    assert_eq!(
+        names("public", &files, json!({})),
+        json!({ "src/a.ts": { "exports": ["c"] } })
+    );
 }
 
 const USED_IN_USED: &str = "export interface Opts { a: number }\nexport const helper = () => 1;
@@ -167,7 +204,10 @@ fn aliased_exports_are_duplicates() {
         ("src/index.ts", "import { a, b } from './a';\nconsole.log(a, b);\n"),
         ("src/a.ts", "export const a = 1;\nexport const b = a;\n"),
     ];
-    assert_eq!(names("duplicates", &files, json!({})), json!({ "src/a.ts": { "duplicates": ["a|b"] } }));
+    assert_eq!(
+        names("duplicates", &files, json!({})),
+        json!({ "src/a.ts": { "duplicates": ["a|b"] } })
+    );
 }
 
 // IssueCollector drops issues in files matching `ignore` and issue types whose rule is off.
@@ -190,52 +230,85 @@ fn ignored_files_and_rules_that_are_off_report_nothing() {
 fn opaque_imports_and_require_reference_exports() {
     let files = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "lazy(() => import('./a'));\nimport('./b');\nconst c = require('./c');\nconsole.log(c);\n"),
+        (
+            "src/index.ts",
+            "lazy(() => import('./a'));\nimport('./b');\nconst c = require('./c');\nconsole.log(c);\n",
+        ),
         ("src/a.ts", "export const a = 1;\n"),
         ("src/b.ts", "export const b = 1;\n"),
         ("src/c.ts", "export default 1;\nexport const d = 1;\n"),
     ];
-    assert_eq!(names("opaque", &files, json!({})), json!({ "src/c.ts": { "exports": ["d"] } }));
+    assert_eq!(
+        names("opaque", &files, json!({})),
+        json!({ "src/c.ts": { "exports": ["d"] } })
+    );
 }
 
 // Constructs the port does not follow hand the workspace back to knip.
 #[test]
 fn unported_constructs_hand_back() {
-    let namespace = [
+    let common = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "import './a';\n"),
-        ("src/a.ts", "export namespace N { export const x = 1; }\n"),
+        ("src/index.ts", "import './a.js';\n"),
+        ("src/a.js", "module.exports = { b: 1 };\n"),
     ];
-    assert!(hand_back("ns-decl", &namespace, json!({})).starts_with("an exported namespace"));
-    let binding = [
-        ("package.json", MANIFEST),
-        ("src/index.ts", "const b = import('./b');\nconsole.log(b);\n"),
-        ("src/b.ts", "export const b = 1;\n"),
-    ];
-    assert!(hand_back("import-binding", &binding, json!({})).starts_with("a binding of import()"));
-    let plain = [("package.json", MANIFEST), ("src/index.ts", "export const x = 1;\n")];
-    assert_eq!(hand_back("config", &plain, json!({ "tags": ["-x"] })), "config tags");
-    let value = [
-        ("package.json", MANIFEST),
-        ("src/index.ts", "import * as ns from './a';\nconst copy = ns;\nconsole.log(copy);\n"),
-        ("src/a.ts", "export const a = 1;\n"),
-    ];
-    assert!(hand_back("ns-value", &value, json!({})).starts_with("namespace import ns used as a value"));
-}
-
-// analyze checks the members of a referenced enum unless the importer uses the enum whole; that is left to knip.
-#[test]
-fn referenced_enums_with_members_hand_back() {
-    let files = [
+    assert!(hand_back("commonjs", &common, json!({})).starts_with("CommonJS exports"));
+    let escaped = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import { E } from './a';\nconsole.log(E.A);\n"),
-        ("src/a.ts", "export enum E { A, B }\n"),
+        ("src/a.ts", "export enum E { A, 'b\\u0063' }\n"),
     ];
-    assert!(hand_back("enum", &files, json!({})).starts_with("members of enum E"));
+    assert!(hand_back("escape", &escaped, json!({})).starts_with("an escape in an enum member name"));
+}
+
+// analyze reports the members of a referenced enum that no file uses, unless the enum is used whole or enumerated.
+#[test]
+fn unused_members_of_a_referenced_enum_are_reported() {
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { E } from './a';\nconsole.log(E.A, E['B']);\n"),
+        ("src/a.ts", "export enum E { A, B, C }\n"),
+    ];
+    let found = answer("enum", &files, &json!({}));
+    let member = json!({ "namespace": "E", "name": "C", "line": 1, "col": 23, "pos": 22 });
+    assert_eq!(found["issues"][0]["enumMembers"], json!([member]));
     let whole = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import { E } from './a';\nlet e: E;\nconsole.log(e);\n"),
         ("src/a.ts", "export enum E { A, B }\n"),
     ];
     assert_eq!(names("enum-whole", &whole, json!({})), json!({}));
+    let keys = [
+        ("package.json", MANIFEST),
+        (
+            "src/index.ts",
+            "import { E } from './a';\nconsole.log(Object.keys(E));\n",
+        ),
+        ("src/a.ts", "export enum E { A, B }\n"),
+    ];
+    assert_eq!(names("enum-keys", &keys, json!({})), json!({}));
+}
+
+// A member used in its own file, through destructuring or by a tag is not reported.
+#[test]
+fn members_used_in_the_file_destructured_or_tagged_are_used() {
+    let files = [
+        ("package.json", MANIFEST),
+        (
+            "src/index.ts",
+            "import { E } from './a';\nconst { A } = E;\nconsole.log(A);\n",
+        ),
+        (
+            "src/a.ts",
+            "export enum E {\n  A,\n  B,\n  /** @public */ C,\n  D,\n}\nexport const d = E.D;\n",
+        ),
+    ];
+    let found = answer("enum-used", &files, &json!({}));
+    let reported: Vec<&str> = found["issues"][0]["enumMembers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|member| member["name"].as_str())
+        .collect();
+    assert_eq!(reported, vec!["B"]);
 }

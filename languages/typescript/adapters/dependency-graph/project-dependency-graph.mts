@@ -2,40 +2,35 @@ import { createHash, randomBytes } from 'node:crypto';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  buildOnce as untypedBuildOnce,
-  TransientBuildError,
-} from '../../../../core/tooling/build-once/build-once.mts';
-import {
-  linkPolicyFile,
-  spawnSyncWithOutputFile,
-  toolBinaryPath,
-  trackTemporaryPath,
-  untrackTemporaryPath,
-} from '../typed/tooling.mts';
+import { buildOnceAsync } from '../../../../core/tooling/build-once/build-once-async.mts';
+import { toolBinaryPath } from '../typed/tooling.mts';
 import {
   ARCHITECTURE_CONFIG,
   dependencyGraphTsconfig,
 } from '../../preset/dependency-graph/cruise.mts';
 import { readLayout } from '../../preset/head-policy.mts';
-import { revivedExpression as untypedRevivedExpression } from '../../preset/project-tools/config-values.mts';
+import { revivedExpression } from '../../preset/project-tools/config-values.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import { policyPath } from '../static-checks/shared.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
+import { policyPath } from '../static-checks/policy/policy-path.mts';
 import {
   type GraphLayer,
   projectExcludePaths,
 } from './project-config/dependency-cruiser-layers.mts';
 import { projectGraphLayer } from './project-config/graph-layer.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
-import type { SpawnSyncReturns } from 'node:child_process';
-import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
-import { MAX_GRAPH_OUTPUT_BYTES } from './shared-graph/compact-graph.mts';
+import type { GraphEntryRequest } from './shared-graph/cruiser-process.mts';
 import {
-  type GraphEntryRequest,
-  reportSkippedFiles,
-  withGraphRequest,
-} from './shared-graph/cruiser-process.mts';
+  FRESH_MODULES_VARIABLE,
+  configModuleUrl,
+} from '../../../../shared/processes/run-hosts/fresh-modules.mts';
+import { type GraphHost, builtGraphText } from './shared-graph/graph-build.mts';
+
+const GRAPH_KEY_LENGTH = 32;
 
 export type CruiseViolation = {
   readonly rule?: unknown;
@@ -79,8 +74,6 @@ type Cruise = {
 };
 
 const TOOL = 'dependency-cruiser';
-const buildOnce: (key: string, build: () => string) => string = untypedBuildOnce;
-const revivedExpression: (value: unknown) => string = untypedRevivedExpression;
 
 const SUFFIX_BYTES = 6;
 const TSCONFIG_NAME = 'tsconfig.quality.json';
@@ -88,9 +81,12 @@ const LAYERS_MODULE = checkoutModuleUrl(
   pathToFileURL(path.join(import.meta.dirname, 'project-config', 'dependency-cruiser-layers.mjs')),
 ).href;
 
-export function loadDependencyGraph(request: DependencyGraphRequest): CruiseReport {
+export async function loadDependencyGraph(
+  request: DependencyGraphRequest,
+  host?: GraphHost,
+): Promise<CruiseReport> {
   const cruise = cruiseSpecification(request);
-  const text = buildOnce(graphKey(cruise), () => runCruise(cruise));
+  const text = await buildOnceAsync(graphKey(cruise), () => runCruise(cruise, host));
   return parseGraph(text);
 }
 
@@ -148,56 +144,18 @@ function graphKey(cruise: Cruise): string {
     cruise.tool,
     cruise.projectLayer,
   ];
-  return createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 32);
+  return createHash('sha256')
+    .update(JSON.stringify(identity))
+    .digest('hex')
+    .slice(0, GRAPH_KEY_LENGTH);
 }
 
-function spawnEntry(cruise: Cruise, spawnArguments: string[]) {
-  return spawnSyncWithOutputFile(process.execPath, spawnArguments, {
-    cwd: cruise.projectRoot,
-    encoding: 'utf8',
-    maxBuffer: MAX_GRAPH_OUTPUT_BYTES,
-    timeout: TOOL_RUN_CEILING_MS,
-  });
-}
-
-function runCruise(cruise: Cruise): string {
+async function runCruise(cruise: Cruise, host: GraphHost | undefined): Promise<string> {
   const wrapper = installWrapperConfig(cruise);
   try {
-    const result = withGraphRequest(entryRequest(cruise, wrapper.path), (spawnArguments) =>
-      spawnEntry(cruise, spawnArguments),
-    );
-    assertCruised(result);
-    reportSkippedFiles(
-      result.stderr,
-      () => listOf(fieldOf(JSON.parse(result.stdout), 'modules')).length,
-    );
-    return result.stdout;
+    return await builtGraphText(entryRequest(cruise, wrapper.path), host);
   } finally {
     wrapper.remove();
-  }
-}
-
-function assertCruised(result: SpawnSyncReturns<string>): void {
-  if (result.error !== undefined) {
-    throw result.error;
-  }
-  if (typeof result.signal === 'string') {
-    throw new TransientBuildError(describeProcessEnd(TOOL, result));
-  }
-  if (
-    !(result.status === 0 || result.status === 1) ||
-    (result.status === 1 && 'error' in parseJson(result.stdout))
-  ) {
-    throw new Error(describeProcessEnd(TOOL, result));
-  }
-}
-
-function parseJson(text: string): { readonly value: unknown } | { readonly error: unknown } {
-  try {
-    const value: unknown = JSON.parse(text);
-    return { value };
-  } catch (error) {
-    return { error };
   }
 }
 
@@ -225,7 +183,7 @@ function installWrapperConfig(cruise: Cruise): { readonly path: string; remove()
   );
   trackTemporaryPath(wrapperPath);
   try {
-    writeFileSync(wrapperPath, wrapperSource(cruise, typeScriptConfig.targetPath), {
+    writeFileSync(wrapperPath, wrapperSource(cruise, typeScriptConfig.targetPath, suffix), {
       flag: 'wx',
     });
   } catch (error) {
@@ -242,8 +200,8 @@ function installWrapperConfig(cruise: Cruise): { readonly path: string; remove()
   };
 }
 
-function layeredImports({ policyConfig, projectLayer }: Cruise): string[] {
-  const policy = `import policy from ${JSON.stringify(pathToFileURL(policyConfig).href)};`;
+function layeredImports({ policyConfig, projectLayer }: Cruise, suffix: string): string[] {
+  const policy = `import policy from ${JSON.stringify(configModuleUrl(policyConfig, { [FRESH_MODULES_VARIABLE]: suffix }))};`;
   if (projectLayer === undefined) {
     return [policy, 'const config = policy;'];
   }
@@ -254,9 +212,9 @@ function layeredImports({ policyConfig, projectLayer }: Cruise): string[] {
   ];
 }
 
-function wrapperSource(cruise: Cruise, typeScriptConfig: string): string {
+function wrapperSource(cruise: Cruise, typeScriptConfig: string, suffix: string): string {
   return [
-    ...layeredImports(cruise),
+    ...layeredImports(cruise, suffix),
     'export default {',
     '  ...config,',
     '  options: {',

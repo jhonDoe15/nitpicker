@@ -6,11 +6,12 @@
 use super::Context;
 use super::call_match::static_on_class;
 use super::positions::preferred;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::ancestor;
 use tree_sitter::Node;
 
 pub fn binder_identity_restored_dangerously(context: &Context, call: Node) {
-    if call.kind() != "method_invocation"
+    if call.tag() != "method_invocation"
         || !context.resolver.index.android_compatible
         || !static_on_class(context, call, "android.os.Binder", &["restoreCallingIdentity"])
         || ancestor(call, &["try_statement", "try_with_resources_statement"]).is_some()

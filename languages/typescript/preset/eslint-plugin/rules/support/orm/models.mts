@@ -1,102 +1,45 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import type { TSESTree } from '@typescript-eslint/utils';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { stringValue } from '../../security/security-values.mts';
+import { nameOf } from '../../typed/node-views.mts';
 import { isClientName, stepIn } from './builders.mts';
-import type { CallChain, ChainStep, OrmKind, OrmSite } from './chains.mts';
+import type { CallChain, ChainStep, OrmSite } from './chains.mts';
 import { tableKey } from './table-names.mts';
 
-const wordsOf: (name: string) => string[] = untypedWordsOf;
-
-const PRISMA = 'prisma';
-const SEQUELIZE = 'sequelize';
-const UPSERT = 'upsert';
-const UPDATE = 'update';
 const FIND_ONE = 'findOne';
 const PENULTIMATE = -2;
 const ANTEPENULTIMATE = -3;
-const PRISMA_MIN_STEPS = 3;
 
-const METHODS: Readonly<Record<string, Readonly<Record<OrmKind, ReadonlySet<string>>>>> = {
-  prisma: {
-    write: new Set([
-      'create',
-      'createMany',
-      'createManyAndReturn',
-      UPDATE,
-      'updateMany',
-      'updateManyAndReturn',
-      UPSERT,
-      'delete',
-      'deleteMany',
-    ]),
-    read: new Set([
-      'findUnique',
-      'findFirst',
-      'findMany',
-      'findUniqueOrThrow',
-      'findFirstOrThrow',
-      'count',
-    ]),
-  },
-  typeorm: {
-    write: new Set([
-      'save',
-      'insert',
-      UPDATE,
-      UPSERT,
-      'delete',
-      'remove',
-      'softDelete',
-      'softRemove',
-      'restore',
-      'recover',
-      'increment',
-      'decrement',
-    ]),
-    read: new Set([
-      'find',
-      'findBy',
-      FIND_ONE,
-      'findOneBy',
-      'findOneOrFail',
-      'findOneByOrFail',
-      'findAndCount',
-      'count',
-      'countBy',
-      'exist',
-      'exists',
-      'existsBy',
-    ]),
-  },
-  mikro: {
-    write: new Set([
-      'persistAndFlush',
-      'removeAndFlush',
-      'nativeInsert',
-      'nativeUpdate',
-      'nativeDelete',
-      UPSERT,
-      'upsertMany',
-      'insert',
-      'insertMany',
-    ]),
-    read: new Set(['find', FIND_ONE, 'findOneOrFail', 'findAndCount', 'count']),
-  },
-  sequelize: {
-    write: new Set([
-      'create',
-      'bulkCreate',
-      UPDATE,
-      'destroy',
-      UPSERT,
-      'increment',
-      'decrement',
-      'restore',
-      'findOrCreate',
-    ]),
-    read: new Set([FIND_ONE, 'findAll', 'findByPk', 'findAndCountAll', 'count']),
-  },
-};
+export const PRISMA_READS: ReadonlySet<string> = new Set([
+  'findUnique',
+  'findFirst',
+  'findMany',
+  'findUniqueOrThrow',
+  'findFirstOrThrow',
+  'count',
+]);
+export const REPOSITORY_READS: ReadonlySet<string> = new Set([
+  'find',
+  'findBy',
+  FIND_ONE,
+  'findOneBy',
+  'findOneOrFail',
+  'findOneByOrFail',
+  'findAndCount',
+  'count',
+  'countBy',
+  'exist',
+  'exists',
+  'existsBy',
+]);
+export const SEQUELIZE_READS: ReadonlySet<string> = new Set([
+  FIND_ONE,
+  'findAll',
+  'findByPk',
+  'findAndCountAll',
+  'count',
+]);
 export const REPOSITORY_WORDS: ReadonlySet<string> = new Set(['repository', 'repo', 'dao']);
 export const MANAGER_WORDS: ReadonlySet<string> = new Set([
   'manager',
@@ -128,96 +71,69 @@ const GLOBAL_OBJECTS = new Set([
 ]);
 const MODEL_NAME = /^[A-Z]/u;
 
-type Receiver = Pick<ChainStep, 'name' | 'args'>;
+type CalledStep = ChainStep & { readonly args: readonly TSESTree.Node[] };
+type Read = { readonly chain: CallChain; readonly method: CalledStep };
 
-export function methodsOf(orm: string, kind: OrmKind): ReadonlySet<string> {
-  return METHODS[orm]?.[kind] ?? new Set();
+function receiverOf({ root, steps }: CallChain): ChainStep {
+  return steps.at(PENULTIMATE) ?? { name: root, args: undefined };
 }
-
-function receiverOf({ root, steps }: CallChain): Receiver {
-  const previous = steps.at(PENULTIMATE);
-  return steps.length >= 2 && previous !== undefined ? previous : { name: root, args: undefined };
-}
-
-type ModelQuery = {
-  readonly chain: CallChain;
-  readonly method: ChainStep;
-  readonly kind: OrmKind;
-  readonly orms: readonly string[];
-};
 
 function argumentTable(node: TSESTree.Node | undefined): string | undefined {
-  if (node?.type === AST_NODE_TYPES.Identifier && MODEL_NAME.test(node.name)) {
-    return tableKey(node.name);
+  if (node?.type === AST_NODE_TYPES.Identifier) {
+    return MODEL_NAME.test(node.name) ? tableKey(node.name) : undefined;
   }
-  if (
-    node?.type === AST_NODE_TYPES.NewExpression &&
-    node.callee.type === AST_NODE_TYPES.Identifier
-  ) {
-    return tableKey(node.callee.name);
-  }
-  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
-    ? tableKey(node.value)
-    : undefined;
-}
-
-function prisma({ chain, method, kind, orms }: ModelQuery): OrmSite | undefined {
-  const { root, steps } = chain;
-  const model = steps.at(PENULTIMATE);
-  const client = steps.length >= PRISMA_MIN_STEPS ? steps.at(ANTEPENULTIMATE)?.name : root;
-  const modelName = model?.name;
-  const isModel =
-    model?.args === undefined && typeof modelName === 'string' && !modelName.startsWith('$');
-  const matches = orms.includes(PRISMA) && stepIn(methodsOf(PRISMA, kind), method);
-  return matches &&
-    method.args !== undefined &&
-    isModel &&
-    isClientName(client) &&
-    !MODEL_NAME.test(modelName)
-    ? { orm: PRISMA, table: tableKey(modelName) }
-    : undefined;
-}
-
-function repository({ chain, method, kind, orms }: ModelQuery): OrmSite | undefined {
-  const receiver = receiverOf(chain);
-  const orm = ['typeorm', 'mikro'].find(
-    (each) => orms.includes(each) && stepIn(methodsOf(each, kind), method),
+  return tableKey(
+    node?.type === AST_NODE_TYPES.NewExpression ? nameOf(node.callee) : literalText(node),
   );
-  if (orm === undefined || method.args === undefined || receiver.name === undefined) {
+}
+
+function literalText(node: TSESTree.Node | undefined): string | undefined {
+  return node?.type === AST_NODE_TYPES.Literal ? stringValue(node) : undefined;
+}
+
+function delegateName(model: ChainStep | undefined): string | undefined {
+  if (model?.name === undefined || model.args !== undefined) {
     return undefined;
   }
-  if (receiver.args !== undefined) {
-    const isGetter = REPOSITORY_GETTERS.has(receiver.name);
-    return isGetter ? { orm, table: argumentTable(receiver.args[0]) } : undefined;
-  }
-  const last = wordsOf(receiver.name).at(-1);
-  if (last !== undefined && REPOSITORY_WORDS.has(last)) {
-    return { orm, table: tableKey(receiver.name) };
-  }
-  return last !== undefined && MANAGER_WORDS.has(last)
-    ? { orm, table: argumentTable(method.args[0]) }
+  return model.name.startsWith('$') || MODEL_NAME.test(model.name) ? undefined : model.name;
+}
+
+function prisma({ chain: { root, steps }, method }: Read): OrmSite | undefined {
+  const client = steps.length > 2 ? steps.at(ANTEPENULTIMATE)?.name : root;
+  const delegate = delegateName(steps.at(PENULTIMATE));
+  return stepIn(PRISMA_READS, method) && isClientName(client) && delegate !== undefined
+    ? { table: tableKey(delegate) }
     : undefined;
 }
 
-function sequelize({ chain, method, kind, orms }: ModelQuery): OrmSite | undefined {
-  const receiver = receiverOf(chain);
-  const name = receiver.name ?? '';
+function repository({ chain, method }: Read): OrmSite | undefined {
+  const { name, args } = receiverOf(chain);
+  if (!stepIn(REPOSITORY_READS, method) || name === undefined) {
+    return undefined;
+  }
+  if (args !== undefined) {
+    return REPOSITORY_GETTERS.has(name) ? { table: argumentTable(args[0]) } : undefined;
+  }
+  const last = wordsOf(name).at(-1) ?? '';
+  if (REPOSITORY_WORDS.has(last)) {
+    return { table: tableKey(name) };
+  }
+  return MANAGER_WORDS.has(last) ? { table: argumentTable(method.args[0]) } : undefined;
+}
+
+function sequelize({ chain, method }: Read): OrmSite | undefined {
+  const { name = '', args } = receiverOf(chain);
   const isModel = (MODEL_NAME.test(name) && !GLOBAL_OBJECTS.has(name)) || name.endsWith('Model');
-  const matches = orms.includes(SEQUELIZE) && stepIn(methodsOf(SEQUELIZE, kind), method);
-  return matches && method.args !== undefined && receiver.args === undefined && isModel
-    ? { orm: SEQUELIZE, table: tableKey(name) }
+  return stepIn(SEQUELIZE_READS, method) && args === undefined && isModel
+    ? { table: tableKey(name) }
     : undefined;
 }
 
-export function modelSite(
-  chain: CallChain,
-  kind: OrmKind,
-  orms: readonly string[],
-): OrmSite | undefined {
-  const method = chain.steps.at(-1);
-  if (method === undefined) {
+export function modelSite(chain: CallChain): OrmSite | undefined {
+  const { name, args } = chain.steps.at(-1) ?? {};
+  if (args === undefined) {
     return undefined;
   }
-  const query = { chain, method, kind, orms };
-  return prisma(query) ?? repository(query) ?? sequelize(query);
+  const read = { chain, method: { name, args } };
+  return prisma(read) ?? repository(read) ?? sequelize(read);
 }

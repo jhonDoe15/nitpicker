@@ -1,15 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
-import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
-import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
+import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
+import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
+import { ambientFilesEnvironment } from '../../../../shared/engine/ambient-files/ambient-files-folder.mts';
+import { capacityOf, type Capacity } from './capacity.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import type { Finished, Launch, ProjectJob } from './launch.mts';
@@ -17,49 +20,19 @@ import { startWorkerPool, type WorkerPool } from './workers/worker-pool.mts';
 import {
   clearReports,
   failedOutcome,
-  runRow,
+  runRowsInTurn,
   type RunContext,
   type SelectedRun,
   selectedRunOf,
 } from './project-rows.mts';
+import { asError } from '../../../../shared/values/readers.mts';
 import type { MonorepoCli, ProjectOutcome, ProjectRow } from '../../project-types.mts';
 
-const CPUS_PER_PROJECT = 4;
-const SMALL_PROJECT_FILES = 100;
-const MEDIUM_PROJECT_FILES = 500;
-const projectFiles: (root: string) => readonly string[] = projectFilePaths;
 const WORKER_SCRIPT = fileURLToPath(
   checkoutModuleUrl(new URL('../../../project-worker.mjs', import.meta.url)),
 );
 
 type InOrder = (index: number, write: () => void) => void;
-
-type Capacity = { readonly slots: number; readonly weightOf: (row: ProjectRow) => number };
-
-function sizedWeight(row: ProjectRow, slots: number): number {
-  const files = projectFiles(row.project.absolute).length;
-  if (files <= SMALL_PROJECT_FILES) {
-    return 1;
-  }
-  return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CPUS_PER_PROJECT);
-}
-
-function capacityOf(rows: readonly ProjectRow[], cli: MonorepoCli): Capacity {
-  const selected = rows.filter(({ selection }) => selection.selected);
-  const inProcess = cli.analyzers !== undefined && cli.projectWorker === undefined;
-  if (inProcess || selected.length < 2) {
-    return { slots: 1, weightOf: () => 1 };
-  }
-  if (cli.options.jobs !== undefined) {
-    return { slots: Math.max(1, Math.min(selected.length, cli.options.jobs)), weightOf: () => 1 };
-  }
-  const slots = Math.max(1, availableParallelism());
-  const weights = new Map(selected.map((row) => [row, sizedWeight(row, slots)]));
-  const [lightest = slots, next = slots] = [...weights.values()].toSorted((a, b) => a - b);
-  return lightest + next > slots
-    ? { slots: 1, weightOf: () => 1 }
-    : { slots, weightOf: (row) => weights.get(row) ?? slots };
-}
 
 function inOrder(): InOrder {
   const waiting = new Map<number, () => void>();
@@ -86,19 +59,30 @@ function isSet(value: string | undefined): boolean {
   return (value ?? '') !== '';
 }
 
-function colorEnvironment(cli: MonorepoCli): NodeJS.ProcessEnv {
+export function colorEnvironment(
+  cli: Pick<MonorepoCli, 'environment' | 'stdout'>,
+): NodeJS.ProcessEnv {
   const { environment } = cli;
   const terminal = 'isTTY' in cli.stdout && cli.stdout.isTTY === true;
   const decided = isSet(environment['NO_COLOR']) || isSet(environment['FORCE_COLOR']);
   return terminal && !decided ? { ...environment, FORCE_COLOR: '1' } : environment;
 }
 
-function jobOf(context: RunContext, run: SelectedRun, resultFile: string): ProjectJob {
+function withJobEnvironment(context: RunContext, added: NodeJS.ProcessEnv): RunContext {
+  const { cli } = context;
+  return { ...context, cli: { ...cli, environment: { ...cli.environment, ...added } } };
+}
+
+function jobOf(
+  context: RunContext,
+  run: SelectedRun,
+  { label, resultFile }: { readonly label: string; readonly resultFile: string },
+): ProjectJob {
   const { cli } = context;
   return {
     input: {
       arguments_: cli.arguments_,
-      environment: cli.environment,
+      environment: withProcessPackage(cli.environment, label),
       interactive: cli.interactive,
       workingDirectory: cli.workingDirectory,
     },
@@ -143,10 +127,6 @@ async function launchPooled(pool: Pool, row: ProjectRow, launch: Launch): Promis
   }
 }
 
-function rejection(reason: unknown): Error {
-  return reason instanceof Error ? reason : new Error(String(reason));
-}
-
 async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<ProjectRow> {
   const { context, ordered } = pool;
   const run = selectedRunOf(row, context);
@@ -157,7 +137,10 @@ async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<Pr
   }
   const finished = await launchPooled(pool, row, {
     label: row.project.path,
-    job: jobOf(context, run, path.join(pool.resultsRoot, `${String(index)}.json`)),
+    job: jobOf(context, run, {
+      label: row.project.path,
+      resultFile: path.join(pool.resultsRoot, `${String(index)}.json`),
+    }),
   });
   const outcome = outcomeOfFinished(row, run, finished);
   ordered(index, () => {
@@ -171,27 +154,32 @@ async function allRowsRun(rows: readonly ProjectRow[], pool: Pool): Promise<read
   const finished: ProjectRow[] = [];
   for (const result of settled) {
     if (result.status === 'rejected') {
-      throw rejection(result.reason);
+      throw asError(result.reason);
     }
     finished.push(result.value);
   }
   return finished;
 }
 
+type Parallel = {
+  readonly context: RunContext;
+  readonly capacity: Capacity;
+  readonly stop: AbortSignal;
+};
+
 async function runRowsInParallel(
   rows: readonly ProjectRow[],
-  context: RunContext,
-  capacity: Capacity,
+  { context, capacity, stop }: Parallel,
 ): Promise<readonly ProjectRow[]> {
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
-  const broker = await startMemoryBroker(admissionMemoryMegabytes());
+  const broker = await startMemoryBroker(runMemoryMegabytes());
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
   const runHosts = await startRunHosts(context.cli.environment);
   const pool: Pool = {
-    context,
+    context: withJobEnvironment(context, typedServer.environment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
@@ -203,10 +191,12 @@ async function runRowsInParallel(
         ...typedServer.environment,
         ...runHosts.environment,
         ...importScansEnvironment(resultsRoot),
+        ...ambientFilesEnvironment(resultsRoot),
       },
       progress: context.cli.progress,
     }),
   };
+  stop.addEventListener('abort', pool.workers.stop, { once: true });
   try {
     return await allRowsRun(rows, pool);
   } finally {
@@ -221,9 +211,9 @@ async function runRowsInParallel(
 export function runRows(
   rows: readonly ProjectRow[],
   context: RunContext,
-): readonly ProjectRow[] | Promise<readonly ProjectRow[]> {
+): Promise<readonly ProjectRow[]> {
   const capacity = capacityOf(rows, context.cli);
   return capacity.slots > 1
-    ? runRowsInParallel(rows, context, capacity)
-    : rows.map((row) => runRow(row, context));
+    ? untilShutdown((stop) => runRowsInParallel(rows, { context, capacity, stop }))
+    : runRowsInTurn(rows, context);
 }

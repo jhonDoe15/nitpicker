@@ -9,7 +9,8 @@ import { nullableOf } from './returns.mts';
 import { sitesIn } from './uses.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-import type { MethodInfo, Nullable } from './declarations.mts';
+import type { Nullable } from './declarations.mts';
+import type { MethodInfo } from './model/methods.mts';
 import type { FileModel, ProjectClass, Target, Use } from './uses.mts';
 
 const WHERE = {
@@ -24,7 +25,7 @@ const MOSTLY = { part: 4, whole: 5 };
 const IMPORT = /^\s*import\s+([\w.]+(?:\.\*)?)\s*;/gmu;
 
 function importsOf(text: string): string[] {
-  return [...text.matchAll(IMPORT)].map((match) => match[1] ?? '');
+  return [...text.matchAll(IMPORT)].map((match) => String(match[1]));
 }
 
 const STATIC_IMPORT = /^\s*import\s+static\s+([\w.]+)\.(\w+)\s*;/gmu;
@@ -82,20 +83,31 @@ export const NULLABLE_RETURN_ALLOWED = nullableReturnMessage({
 
 type ModelledFile = { readonly file: string; readonly model: FileModel };
 
+function nullableMethods(
+  source: FileModel['source'],
+  methods: readonly MethodInfo[],
+  documented: ReturnType<typeof documentedNullable>,
+): Map<MethodInfo, Nullable> {
+  const nullable = new Map<MethodInfo, Nullable>();
+  for (const method of methods) {
+    const found = nullableOf(source, method, documented);
+    if (found !== undefined) {
+      nullable.set(method, found);
+    }
+  }
+  return nullable;
+}
+
 function modelOf(file: string, text: string): ModelledFile {
   const source = parseSource(text, { file, kotlin: false });
   const pkg = packageOf(text);
   const documented = documentedNullable(text);
-  const classes = classesOf(source, pkg).map((cls): ProjectClass => {
-    const nullable = new Map<MethodInfo, Nullable>();
-    for (const method of cls.methods) {
-      const found = nullableOf(source, method, documented);
-      if (found !== undefined) {
-        nullable.set(method, found);
-      }
-    }
-    return { ...cls, file, source, nullable };
-  });
+  const classes = classesOf(source, pkg).map((cls): ProjectClass => ({
+    ...cls,
+    file,
+    source,
+    nullable: nullableMethods(source, cls.methods, documented),
+  }));
   return {
     file,
     model: { source, pkg, imports: importsOf(text), statics: staticsOf(text), classes },
@@ -145,19 +157,18 @@ export function nullableReturnUses(sources: readonly SourceText[]): Reported[] {
     sitesIn(model, lookup).map((site) => ({ file, ...site })),
   );
   const counts = new Map<string, { total: number; checked: number }>();
-  for (const { target, outcome } of sites) {
-    const seen = counts.get(target.key) ?? { total: 0, checked: 0 };
-    counts.set(target.key, {
-      total: seen.total + 1,
-      checked: seen.checked + (outcome === 'checked' ? 1 : 0),
-    });
-  }
+  const counted = sites.map((site) => {
+    const callers = counts.get(site.target.key) ?? { total: 0, checked: 0 };
+    callers.total += 1;
+    callers.checked += site.outcome === 'checked' ? 1 : 0;
+    counts.set(site.target.key, callers);
+    return { ...site, callers };
+  });
   const reported = new Set<string>();
-  return sites.flatMap(({ file, target, use }) => {
-    const callers = counts.get(target.key) ?? { total: 0, checked: 0 };
+  return counted.flatMap(({ file, target, use, callers }) => {
     const origin = use === undefined ? undefined : originOf(target, callers);
     const symbol = `${target.owner}.${target.method.name}`;
-    const identity = `${file}:${String(use?.line)}:${symbol}`;
+    const identity = JSON.stringify([file, use?.line, symbol]);
     if (use === undefined || origin === undefined || reported.has(identity)) {
       return [];
     }

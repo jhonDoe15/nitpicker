@@ -1,9 +1,25 @@
-import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, typedStructureOf } from './test-support/project.mts';
+import { createProject, findingsOf, typedStructureOf } from './test-support/project.mts';
+
+const race = vi.hoisted(() => ({ afterListing: (_directory: string): void => {} }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    readdirSync(...args: Parameters<typeof actual.readdirSync>) {
+      const entries = actual.readdirSync(...args);
+      race.afterListing(String(args[0]));
+      return entries;
+    },
+  };
+});
 
 const engine = findEngine(process.env);
 const hasEngine =
@@ -30,6 +46,10 @@ function checksOf(call: string): string | undefined {
   return /--checks (?<checks>\S+)/u.exec(call)?.groups?.['checks'];
 }
 
+function checksAsked(calls: readonly string[]): string[] {
+  return calls.map(checksOf).filter((checks) => checks !== undefined);
+}
+
 it.runIf(hasEngine)(
   'asks one engine call for unused API and design signals and reports what the Node checks report',
   () => {
@@ -50,9 +70,9 @@ it.runIf(hasEngine)(
       NITPICKER_ENGINE: counted.binary,
       NITPICKER_TYPED_ENGINE: 'required',
     });
-    const viaNode = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+    const viaNode = withJavascriptOracle(() => typedStructureOf(root, {}));
 
-    expect(counted.calls().map(checksOf)).toEqual(['unused-api,design']);
+    expect(checksAsked(counted.calls())).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(viaNode);
     expect(
       Object.values(viaEngine).map((findings) => Array.isArray(findings) && findings.length > 0),
@@ -88,8 +108,8 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(checksAsked(logged.calls())).toEqual(['unused-api,design']);
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
@@ -104,20 +124,35 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
-    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(checksAsked(logged.calls())).toEqual(['unused-api,design']);
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructureOf(root, {})));
   },
 );
 
 it('reports a failed plan for its own check and still runs the other one', () => {
   const root = createProject({ files: { 'tsconfig.json': '{' } });
   folders.push(root);
-  const outcome = typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' });
+  const outcome = withJavascriptOracle(() => typedStructureOf(root, {}));
   const failure = outcome['design-signals'];
   expect(outcome['unused-api']).toEqual([]);
   expect(
     typeof failure === 'object' && 'error' in failure ? failure.error.split(':')[0] : failure,
   ).toBe('The TypeScript config could not be read');
+});
+
+it('reports nothing for the checks that asked the engine and names what did not run without it', async () => {
+  const root = scriptProject('/** @param {string} options */');
+  const { value, runNotes, failures } = await withEngineNotices(() =>
+    Promise.resolve(
+      typedStructureOf(root, { NITPICKER_ENGINE: 'off', NITPICKER_TYPED_ENGINE: undefined }),
+    ),
+  );
+
+  expect([value, failures]).toEqual([{ 'unused-api': [], 'design-signals': [] }, []]);
+  expect(runNotes.map(({ message }) => message.split(' did not run')[0])).toEqual([
+    'The unused-result, needless-parameter, repeated-caller-step and unread-result-field rules',
+    'The typed fact checks (unused API, design signals, public contract use)',
+  ]);
 });
 
 it('reports a failed engine run for every check that asked it', () => {
@@ -189,7 +224,59 @@ it.runIf(process.platform !== 'win32')(
     const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
 
     expect(outcome['design-signals']).toEqual(
-      typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' })['design-signals'],
+      withJavascriptOracle(() => typedStructureOf(root, {}))['design-signals'],
     );
   },
 );
+
+it('finishes the design-signals scan when a folder vanishes after its parent listed it', () => {
+  const root = createProject({
+    manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },
+    files: {
+      'packages/app/package.json': { name: 'app', private: true },
+      'packages/app/src/index.ts': 'export const value = 1;\n',
+      'packages/lib/package.json': { name: 'lib', private: true },
+      'packages/lib/scratch/run/report/jscpd-report.json': '{}\n',
+    },
+  });
+  folders.push(root);
+  const parent = path.join(root, 'packages/lib/scratch');
+  const scratch = path.join(parent, 'run');
+  race.afterListing = (directory) => {
+    if (directory === parent) {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  };
+
+  try {
+    expect(() => findingsOf(root)).not.toThrow();
+    expect(existsSync(scratch)).toBe(false);
+  } finally {
+    race.afterListing = () => {};
+  }
+});
+
+it('does not list the report folder of a workspace package in the design-signals scan', () => {
+  const root = createProject({
+    manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },
+    files: {
+      'packages/lib/package.json': { name: 'lib', private: true },
+      'packages/lib/src/index.ts': 'export const value = 1;\n',
+      'packages/lib/reports/quality/duplicates/jscpd-report.json': '{}\n',
+    },
+  });
+  folders.push(root);
+  const listed: string[] = [];
+  race.afterListing = (directory) => {
+    listed.push(path.relative(root, directory));
+  };
+
+  try {
+    findingsOf(root);
+  } finally {
+    race.afterListing = () => {};
+  }
+
+  expect(listed).toContain(path.join('packages', 'lib', 'reports'));
+  expect(listed.filter((directory) => directory.includes('quality'))).toEqual([]);
+});

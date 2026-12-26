@@ -13,9 +13,6 @@ type ScopedFiles = {
   readonly digest: string;
 };
 
-const matcherOf: (glob: string) => { readonly test: (file: string) => boolean } = globMatcher;
-const textOrder: (left: string, right: string) => number = byText;
-
 const FILE_LOCAL_ANALYZERS = new Set([
   'prettier-format',
   'eslint-errors',
@@ -55,13 +52,14 @@ function scopedInvocation(
   invocation: Invocation,
   { projectRoot, paths }: { readonly projectRoot: string; readonly paths: readonly string[] },
 ): Invocation {
-  const matchers = patternsOf(invocation.args).map((pattern) => matcherOf(pattern));
+  const matchers = patternsOf(invocation.args).map((pattern) => globMatcher(pattern));
   const files = paths.filter(
     (file) => matchers.some((matcher) => matcher.test(file)) && existsInside(projectRoot, file),
   );
   if (files.length === 0) {
     return {
       ...invocation,
+      launch: 'spawned',
       args: ['--input-type=module', '--eval', EMPTY_REPORT_SCRIPT],
     };
   }
@@ -98,15 +96,18 @@ function scopedAnalyzer(
 }
 
 function isFileLocal(analyzer: unknown): analyzer is ProfiledAnalyzer {
+  return hasFileLocalName(analyzer) && isBuiltInWithInvocation(analyzer);
+}
+
+function hasFileLocalName(analyzer: unknown): boolean {
+  const name = fieldOf(analyzer, 'name');
+  return typeof name === 'string' && FILE_LOCAL_ANALYZERS.has(name);
+}
+
+function isBuiltInWithInvocation(analyzer: unknown): boolean {
   return (
-    typeof analyzer === 'object' &&
-    analyzer !== null &&
-    'name' in analyzer &&
-    typeof analyzer.name === 'string' &&
-    FILE_LOCAL_ANALYZERS.has(analyzer.name) &&
-    'createInvocation' in analyzer &&
-    typeof analyzer.createInvocation === 'function' &&
-    (!('custom' in analyzer) || analyzer.custom !== true)
+    typeof fieldOf(analyzer, 'createInvocation') === 'function' &&
+    fieldOf(analyzer, 'custom') !== true
   );
 }
 
@@ -114,7 +115,7 @@ export function scopeToTouchedFiles(
   analyzers: readonly unknown[],
   touchedPaths: Iterable<string>,
 ): unknown[] {
-  const paths = [...touchedPaths].sort(textOrder);
+  const paths = [...touchedPaths].sort(byText);
   const digest = createHash('sha256').update(JSON.stringify(paths)).digest('hex');
   return analyzers.map((analyzer) =>
     isFileLocal(analyzer) ? scopedAnalyzer(analyzer, { paths, digest }) : analyzer,

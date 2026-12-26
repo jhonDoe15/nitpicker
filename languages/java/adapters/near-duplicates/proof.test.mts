@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findNearDuplicates, nearDuplicateFindings } from './test-support/engine-views.mts';
+import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import type { Refusal } from './test-support/engine-views.mts';
 import { useRuleViews } from './test-support/rule-views.mts';
 
@@ -208,17 +209,17 @@ describe('JVM copies proved equal by the solver', () => {
         {
           units: ['clampedIndex(int,int,int[])', 'clampedMin(int,int,int[])'],
           subject: 'local 1',
-          counterexample: '(size - 1) = -1, start = 0, size = 1',
+          counterexample: '(size - 1) = 0, start = -1, size = -1',
         },
         {
           units: ['sizeLabel(int,int)', 'sizeSwapped(int,int)'],
           subject: 'outcome 1',
-          counterexample: '(limit * 2) = -1, count = -1, limit = -2',
+          counterexample: '(limit * 2) = 0, count = -1, limit = -2',
         },
         {
           units: ['sizeName(int,int)', 'sizeSwapped(int,int)'],
           subject: 'outcome 1',
-          counterexample: '(max * 2) = -1, amount = -1, max = -2',
+          counterexample: '(max * 2) = 0, amount = -1, max = -2',
         },
       ],
     });

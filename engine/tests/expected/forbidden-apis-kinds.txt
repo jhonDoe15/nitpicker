@@ -1,0 +1,104 @@
+ERROR: Forbidden class use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, class declaration)
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on class declaration)
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on field declaration of 'f')
+ERROR: Forbidden annotation use: fx.Hidden [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on field declaration of 'g')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, type annotation on field declaration of 'h')
+ERROR: Forbidden interface use: java.lang.Iterable [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, field declaration of 'typed')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, type annotation on field declaration of 'typed')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on method declaration of '<init>(int)')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, parameter annotation on method declaration of '<init>(int)')
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:10)
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:11)
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on method declaration of 'm(java.lang.String,java.lang.String)')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, parameter annotation on method declaration of 'm(java.lang.String,java.lang.String)')
+ERROR: Forbidden annotation use: fx.Hidden [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, parameter annotation on method declaration of 'm(java.lang.String,java.lang.String)')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, type annotation on method declaration of 'tm(java.lang.String)')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, type annotation on method declaration of 'tm(java.lang.String)')
+ERROR: Forbidden field access: java.lang.System#out [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:15)
+ERROR: Forbidden method invocation: java.io.PrintStream#println(**) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:15)
+ERROR: Forbidden field access: java.lang.System#err [own message wins]
+ERROR:   in fx.Uses (Uses.java:16)
+ERROR: Forbidden method invocation: java.io.PrintStream#print(java.lang.String) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:16)
+ERROR: Forbidden class use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:17)
+ERROR: Forbidden class use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:18)
+ERROR: Forbidden field access: java.util.Collections#EMPTY_LIST [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:19)
+ERROR: Forbidden field access: fx.Uses$HasConst#CONST [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:20)
+ERROR: Forbidden field access: fx.Uses$HasConst#CONST [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:21)
+ERROR: Forbidden method invocation: java.lang.String#toLowerCase() [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:22)
+ERROR: Forbidden field access: java.io.File#separator [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:23)
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:24)
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:24)
+ERROR: Forbidden method invocation: java.lang.invoke.MethodHandle#invokeExact(**) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:30)
+ERROR: Forbidden method invocation: java.lang.invoke.MethodHandle#invoke(java.lang.Object[]) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:30)
+ERROR: Forbidden class/interface use: java.lang.Deprecated [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, deprecation on method declaration of 'depm()')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on method declaration of 'depm()')
+ERROR: Forbidden annotation use: java.lang.SafeVarargs [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, annotation on method declaration of 'va(java.lang.Object[])')
+ERROR: Forbidden class/interface use: java.lang.Runnable [plain: a default message]
+ERROR:   in fx.Uses (Uses.java, method declaration of 'lam()')
+ERROR: Forbidden field access: java.lang.System#out [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:36)
+ERROR: Forbidden method invocation: java.io.PrintStream#println(**) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:36)
+ERROR: Forbidden method invocation: java.lang.String#<init>(**) [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:38)
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:40)
+ERROR: Forbidden class/interface use: java.util.Vector [plain: a default message]
+ERROR:   in fx.Uses (Uses.java:40)
+ERROR: Forbidden class/interface use: java.lang.Deprecated [plain: a default message]
+ERROR:   in fx.Uses$DepClass (Uses.java, deprecation on class declaration)
+ERROR: Forbidden annotation use: java.lang.FunctionalInterface [plain: a default message]
+ERROR:   in fx.Uses$Fn (Uses.java, annotation on class declaration)
+ERROR: Forbidden method invocation: java.lang.String#<init>(java.lang.String) [plain: a default message]
+ERROR:   in fx.Uses$HasConst (Uses.java:27)
+ERROR: Forbidden field access: fx.Uses$HasConst#CONST [plain: a default message]
+ERROR:   in fx.Uses$HasConst (Uses.java:27)
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, annotation on record component declaration of 'a')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, type annotation on record component declaration of 'b')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, annotation on field declaration of 'a')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, type annotation on field declaration of 'b')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, type annotation on method declaration of '<init>(java.lang.String,java.lang.String)')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, parameter annotation on method declaration of '<init>(java.lang.String,java.lang.String)')
+ERROR: Forbidden annotation use: fx.Marker [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, annotation on method declaration of 'a()')
+ERROR: Forbidden annotation use: fx.TypeMark [plain: a default message]
+ERROR:   in fx.Uses$Rec (Uses.java, type annotation on method declaration of 'b()')

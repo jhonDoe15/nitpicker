@@ -1,9 +1,11 @@
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TSRS_VERSION } from '../../../adapters/typed-engine/compiler-binary.mts';
 import type { AnalyzerBody } from '../typed/analyzer-types.mts';
+import { withSizeScales } from '../memory-scales.mts';
 import { applyCompilerVersion } from './compiler-version.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-compiler-version-'));
@@ -37,6 +39,7 @@ function versionsOf(
 }
 
 const tsrs = { tools: { typescript: { compiler: 'tsrs' } } };
+const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
 
 describe('the compiler part of analyzer versions', () => {
   it('names the tsrs build in the versions of the checks that ask the compiler', () => {
@@ -64,6 +67,29 @@ describe('the compiler part of analyzer versions', () => {
     expect(version).toBe(`structure@1;TSRS_BINARY=${binary}@4:${String(mtimeMs)}`);
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'names the linter the config chooses in the versions of the lint checks',
+    () => {
+      const analyzers = [analyzer('eslint-lint'), analyzer('structure')];
+      const policy = {
+        tools: { eslint: { typedLinter: 'tsrs' }, typescript: { compiler: 'tsgo' } },
+      };
+
+      expect(versionsOf(analyzers, policy)).toEqual([
+        `eslint-lint@1;lint=tsrs@${TSRS_VERSION}`,
+        'structure@1',
+      ]);
+      expect(versionsOf(analyzers, policy, { TSRS_BINARY: path.join(root, 'missing') })).toEqual([
+        'eslint-lint@1;lint=tsgolint',
+        'structure@1',
+      ]);
+      expect(versionsOf([analyzer('eslint-lint')], {})).toEqual([
+        `eslint-lint@1;lint=tsrs@${TSRS_VERSION};tsrs@${TSRS_VERSION}`,
+      ]);
+      expect(versionsOf([analyzer('eslint-lint')], tsgo)).toEqual(['eslint-lint@1']);
+    },
+  );
+
   it('leaves tsgo runs, test runs and other languages alone', () => {
     const analyzers = [
       analyzer('structure'),
@@ -72,8 +98,6 @@ describe('the compiler part of analyzer versions', () => {
       analyzer('pmd', { packaged: false }),
       analyzer('eslint-lint', { versioned: false }),
     ];
-    const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
-
     expect(versionsOf(analyzers, tsgo)).toEqual([
       'structure@1',
       'coverage@1',
@@ -88,5 +112,16 @@ describe('the compiler part of analyzer versions', () => {
       'pmd@1',
       undefined,
     ]);
+  });
+
+  it('reserves more for tsgo than for tsrs, and still counts what the typed server holds', () => {
+    const served = { NITPICKER_TYPED_SERVER: '/tmp/nitpicker-ts-x/s' };
+    function programOf(policy: unknown, environment: Readonly<Record<string, string>>): number {
+      const sized = withSizeScales(analyzer('structure'), environment);
+      const [configured] = applyCompilerVersion([sized], policy, environment);
+      return Number(fieldOf(configured?.memoryScale, 'programMegabytes'));
+    }
+    expect(programOf(tsgo, {})).toBeGreaterThan(programOf(tsrs, {}));
+    expect(programOf(tsgo, served)).toBeLessThan(programOf(tsgo, {}));
   });
 });

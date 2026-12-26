@@ -29,8 +29,6 @@ export function fakeGoFormat(): ToolSet {
   return { executeFixCommand: (invocation) => callUntyped(tools.executeFixCommand, invocation) };
 }
 
-export { fakeJvmTools } from '../../../languages/java/fix/test-support/fake-jvm-tools.mts';
-
 /** A Java config that pins google-java-format, which the fake tools run: the fixture files give no decisive vote. */
 export const GOOGLE_JAVA_CONFIG =
   '{ "preset": "java", "conventions": { "java.formatter": "google" } }\n';

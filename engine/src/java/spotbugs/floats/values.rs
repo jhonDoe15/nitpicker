@@ -54,7 +54,10 @@ pub fn numeric(kind: &Type) -> Option<&'static str> {
 }
 
 fn floating(context: &Context, node: Node) -> bool {
-    matches!(context.resolver.type_of(node), Some(Type::Primitive("double" | "float")))
+    matches!(
+        context.resolver.type_of(node),
+        Some(Type::Primitive("double" | "float"))
+    )
 }
 
 /// The number javac folds an expression to, also arithmetic on constant fields the type index has no value for;
@@ -122,7 +125,10 @@ pub fn constant(context: &Context, node: Node) -> Option<Folded> {
 /// Whether a local is `final`, so that javac folds its constant into arithmetic.
 fn final_local(context: &Context, node: Node) -> bool {
     let held = stores(context, node, context.text(node));
-    let declared = held.first().and_then(|store| parent(*store)).filter(|declaration| declaration.kind() == "local_variable_declaration");
+    let declared = held
+        .first()
+        .and_then(|store| parent(*store))
+        .filter(|declaration| declaration.kind() == "local_variable_declaration");
     held.len() == 1 && declared.is_some_and(|declaration| has_modifier(declaration, "final"))
 }
 
@@ -133,14 +139,18 @@ fn constant_expression(context: &Context, node: Node) -> bool {
 
 /// Whether both sides fold to one number.
 pub fn same_constant(context: &Context, left: Node, right: Node) -> bool {
-    number(context, left, 0).zip(number(context, right, 0)).is_some_and(|((one, _), (two, _))| one == two)
+    number(context, left, 0)
+        .zip(number(context, right, 0))
+        .is_some_and(|((one, _), (two, _))| one == two)
 }
 
 /// The expression or variable a side reads, through casts that change nothing and locals copied from another.
 fn source<'t>(context: &Context, node: Node<'t>, depth: usize) -> Node<'t> {
     let node = unwrap(node);
     match node.kind() {
-        "cast_expression" if same_type(context, node) => node.child_by_field_name("value").map_or(node, |value| source(context, value, depth)),
+        "cast_expression" if same_type(context, node) => node
+            .child_by_field_name("value")
+            .map_or(node, |value| source(context, value, depth)),
         "identifier" if depth < DEPTH => match local_value(context, node).map(unwrap) {
             Some(value) if matches!(value.kind(), "identifier" | "field_access") => source(context, value, depth + 1),
             _ => node,
@@ -150,7 +160,9 @@ fn source<'t>(context: &Context, node: Node<'t>, depth: usize) -> Node<'t> {
 }
 
 pub fn same_type(context: &Context, cast: Node) -> bool {
-    let value = cast.child_by_field_name("value").and_then(|value| context.resolver.type_of(value));
+    let value = cast
+        .child_by_field_name("value")
+        .and_then(|value| context.resolver.type_of(value));
     value.is_some_and(|value| context.resolver.type_of(cast).is_some_and(|kind| kind == value))
 }
 
@@ -170,14 +182,26 @@ pub fn same(context: &Context, left: Node, right: Node) -> bool {
     if local(context, left) || local(context, right) {
         return local(context, left) && local(context, right) && context.text(left) == context.text(right);
     }
-    let (Some(one), Some(two)) = (field_key(context, left), field_key(context, right)) else { return false };
-    let shared = context.resolver.index.field(&one.0, &one.1).is_some_and(|(_, field)| field.flags & flag::STATIC != 0);
-    let receiver_of = |node: Node| if node.kind() == "field_access" && !shared { receiver(context, node) } else { String::new() };
+    let (Some(one), Some(two)) = (field_key(context, left), field_key(context, right)) else {
+        return false;
+    };
+    let shared = context
+        .resolver
+        .index
+        .field(&one.0, &one.1)
+        .is_some_and(|(_, field)| field.flags & flag::STATIC != 0);
+    let receiver_of = |node: Node| {
+        if node.kind() == "field_access" && !shared {
+            receiver(context, node)
+        } else {
+            String::new()
+        }
+    };
     one == two && receiver_of(left) == receiver_of(right)
 }
 
 fn public(context: &Context, key: &Key) -> bool {
-    context.resolver.index.field(&key.0, &key.1).is_some_and(|(_, field)| field.flags & flag::PUBLIC != 0)
+    context.resolver.index.field_has(&key.0, &key.1, flag::PUBLIC)
 }
 
 /// Whether a side is the result of floating point arithmetic: `+ - * / %` typed `double` or `float`, kept through
@@ -189,13 +213,26 @@ pub fn math(context: &Context, node: Node, depth: usize) -> Math {
         return Math::No;
     }
     match node.kind() {
-        "binary_expression" => Math::from(ARITHMETIC.contains(&operator(context, node)) && floating(context, node) && !constant_expression(context, node)),
-        "cast_expression" if same_type(context, node) => node.child_by_field_name("value").map_or(Math::No, |value| math(context, value, depth + 1)),
+        "binary_expression" => Math::from(
+            ARITHMETIC.contains(&operator(context, node))
+                && floating(context, node)
+                && !constant_expression(context, node),
+        ),
+        "cast_expression" if same_type(context, node) => node
+            .child_by_field_name("value")
+            .map_or(Math::No, |value| math(context, value, depth + 1)),
         "ternary_expression" => {
-            let branch = |name| node.child_by_field_name(name).map_or(Math::No, |value| math(context, value, depth + 1));
+            let branch = |name| {
+                node.child_by_field_name(name)
+                    .map_or(Math::No, |value| math(context, value, depth + 1))
+            };
             branch("consequence").or_math(branch("alternative"))
         }
-        "identifier" if local(context, node) => stores(context, node, context.text(node)).into_iter().fold(Math::No, |found, store| found.or_math(stored_math(context, store, depth))),
+        "identifier" if local(context, node) => stores(context, node, context.text(node))
+            .into_iter()
+            .fold(Math::No, |found, store| {
+                found.or_math(stored_math(context, store, depth))
+            }),
         "identifier" | "field_access" => match field_key(context, node) {
             Some(key) if !public(context, &key) && floating(context, node) => Math::Fields(vec![key]),
             _ => Math::No,
@@ -212,8 +249,12 @@ impl From<bool> for Math {
 
 fn stored_math(context: &Context, store: Node, depth: usize) -> Math {
     match store.kind() {
-        "variable_declarator" => store.child_by_field_name("value").map_or(Math::No, |value| math(context, value, depth + 1)),
-        "assignment_expression" if operator(context, store) == "=" => store.child_by_field_name("right").map_or(Math::No, |value| math(context, value, depth + 1)),
+        "variable_declarator" => store
+            .child_by_field_name("value")
+            .map_or(Math::No, |value| math(context, value, depth + 1)),
+        "assignment_expression" if operator(context, store) == "=" => store
+            .child_by_field_name("right")
+            .map_or(Math::No, |value| math(context, value, depth + 1)),
         _ => Math::Yes,
     }
 }

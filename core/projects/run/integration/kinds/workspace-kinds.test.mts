@@ -6,10 +6,11 @@ import { fakeAnalyzer } from '../../../../command/test-support/cli-harness.mts';
 import {
   projectFiles,
   useMonorepoFixtures,
+  violation,
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { manifest } from '../../test-support/package-manifest.mts';
-import { loadLanguages } from '../../../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
@@ -59,11 +60,11 @@ describe('a listed folder that declares a workspace', () => {
     ['npm', NPM, 'frontend/package.json'],
   ])(
     'stands for the %s workspace members and runs the dependents of a change',
-    (_, files, from) => {
+    async (_, files, from) => {
       const root = nestedWorkspace(files);
       writeFiles(root, { 'frontend/packages/a/src/index.ts': 'export const a = 1;\n' });
 
-      const result = run(root, ['--details']);
+      const result = await run(root, ['--details']);
 
       expect(result.plan.split('\n')).toEqual([
         `Monorepo: 4 projects listed in "projects" of nitpicker.config.json (3 from ${from}).`,
@@ -76,11 +77,11 @@ describe('a listed folder that declares a workspace', () => {
     },
   );
 
-  it('runs every member when the workspace lockfile changes', () => {
+  it('runs every member when the workspace lockfile changes', async () => {
     const root = nestedWorkspace(PNPM, { 'frontend/pnpm-lock.yaml': "lockfileVersion: '9.0'\n" });
     writeFiles(root, { 'frontend/pnpm-lock.yaml': "lockfileVersion: '9.0'\n\n" });
 
-    expect(statuses(run(root))).toEqual({
+    expect(statuses(await run(root))).toEqual({
       'frontend/packages/a': 'passed',
       'frontend/packages/b': 'passed',
       'frontend/packages/c': 'passed',
@@ -88,14 +89,14 @@ describe('a listed folder that declares a workspace', () => {
     });
   });
 
-  it('stays one project with "expand": false', () => {
+  it('stays one project with "expand": false', async () => {
     const root = nestedWorkspace(PNPM, {
       'nitpicker.config.json': JSON.stringify({
         projects: [{ path: 'frontend', expand: false }, 'backend'],
       }),
     });
 
-    expect(Object.keys(statuses(run(root)))).toEqual(['frontend', 'backend']);
+    expect(Object.keys(statuses(await run(root)))).toEqual(['frontend', 'backend']);
   });
 });
 
@@ -123,11 +124,11 @@ function nxRepository(extra: Record<string, string> = {}): string {
 }
 
 describe('an Nx workspace', () => {
-  it('gates each project from the top and runs the dependents of a changed lib', () => {
+  it('gates each project from the top and runs the dependents of a changed lib', async () => {
     const root = nxRepository();
     writeFiles(root, { 'libs/ui/src/index.ts': 'export const ui = 1;\n' });
 
-    const result = run(root, ['--details']);
+    const result = await run(root, ['--details']);
 
     expect(result.plan.split('\n')).toEqual([
       'Monorepo: 4 projects detected (Nx project.json). ' +
@@ -141,12 +142,12 @@ describe('an Nx workspace', () => {
     expect(result.exitCode).toBe(0);
   });
 
-  it('matches project.json folders with a "projects" glob', () => {
+  it('matches project.json folders with a "projects" glob', async () => {
     const root = nxRepository({
       'nitpicker.config.json': JSON.stringify({ projects: ['apps/*', 'libs/*'] }),
     });
 
-    expect(Object.keys(statuses(run(root)))).toEqual([
+    expect(Object.keys(statuses(await run(root)))).toEqual([
       'apps/admin',
       'apps/shop',
       'libs/data',
@@ -156,7 +157,7 @@ describe('an Nx workspace', () => {
 });
 
 describe('an Angular workspace', () => {
-  it('gates each project of angular.json from the top', () => {
+  it('gates each project of angular.json from the top', async () => {
     const angular = { projects: { shop: { root: 'projects/shop' }, ui: { root: 'projects/ui' } } };
     const root = repository({
       'package.json': JSON.stringify({ name: 'root', private: true }),
@@ -166,12 +167,15 @@ describe('an Angular workspace', () => {
     });
     writeFiles(root, { 'projects/ui/src/index.ts': 'export const ui = 1;\n' });
 
-    expect(statuses(run(root))).toEqual({ 'projects/shop': 'skipped', 'projects/ui': 'passed' });
+    expect(statuses(await run(root))).toEqual({
+      'projects/shop': 'skipped',
+      'projects/ui': 'passed',
+    });
   });
 });
 
 describe('a Gradle composite build of services', () => {
-  it('gates each included service from the top and runs only the changed one', () => {
+  it('gates each included service from the top and runs only the changed one', async () => {
     const root = repository({
       'settings.gradle': "includeBuild('services/orders')\nincludeBuild('services/users')\n",
       ...projectFiles('services/orders', {
@@ -185,7 +189,7 @@ describe('a Gradle composite build of services', () => {
     });
     writeFiles(root, { 'services/users/src/main/java/Users.java': 'class Users { }\n' });
 
-    expect(statuses(run(root))).toEqual({
+    expect(statuses(await run(root))).toEqual({
       'services/orders': 'skipped',
       'services/users': 'passed',
     });
@@ -198,7 +202,7 @@ describe('one folder gated by two presets', () => {
       'nitpicker.config.json': JSON.stringify({
         projects: [
           { path: '.', preset: 'java' },
-          { path: '.', preset: 'typescript' },
+          { path: '.', preset: DEFAULT_PRESET },
         ],
       }),
       ...projectFiles('.', {
@@ -210,14 +214,14 @@ describe('one folder gated by two presets', () => {
     });
   }
 
-  it('runs each preset for the files of its language, with its own reports', () => {
+  it('runs each preset for the files of its language, with its own reports', async () => {
     const root = jhipster();
     writeFiles(root, {
       'src/main/java/Shop.java': 'class Shop { }\n',
       'src/main/webapp/app/main.ts': 'export const changed = 1;\n',
     });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.headings).toEqual(['== .@java (java) ==', '== .@typescript (typescript) ==']);
     expect(statuses(result)).toEqual({ '.@java': 'passed', '.@typescript': 'passed' });
@@ -226,21 +230,21 @@ describe('one folder gated by two presets', () => {
     expect(existsSync(path.join(result.reports, '_root@typescript', 'summary.json'))).toBe(true);
   });
 
-  it('runs only the preset of the changed language', () => {
+  it('runs only the preset of the changed language', async () => {
     const root = jhipster();
     writeFiles(root, { 'src/main/webapp/app/main.ts': 'export const changed = 1;\n' });
 
-    expect(statuses(run(root))).toEqual({ '.@java': 'skipped', '.@typescript': 'passed' });
+    expect(statuses(await run(root))).toEqual({ '.@java': 'skipped', '.@typescript': 'passed' });
   });
 
-  it('runs the repository-wide checks once, in the first entry of the folder', () => {
+  it('runs the repository-wide checks once, in the first entry of the folder', async () => {
     const root = jhipster();
     writeFiles(root, {
       'src/main/java/Shop.java': 'class Shop { }\n',
       'src/main/webapp/app/main.ts': 'export const changed = 1;\n',
     });
 
-    const result = run(root, [], {
+    const result = await run(root, [], {
       analyzers: [fakeAnalyzer(), fakeAnalyzer('repository-hygiene')],
     });
     const tools = (report: string) =>
@@ -250,13 +254,13 @@ describe('one folder gated by two presets', () => {
     expect(tools('_root@typescript')).toEqual(['fake-quality-analyzer']);
   });
 
-  it('refuses one folder twice without two presets', () => {
+  it('refuses one folder twice without two presets', async () => {
     const root = repository({
       'nitpicker.config.json': JSON.stringify({ projects: ['.', { path: '.', preset: 'java' }] }),
       ...projectFiles('.', { 'pom.xml': '<project/>\n' }),
     });
 
-    expect(run(root).err).toBe(
+    expect((await run(root)).err).toBe(
       'nitpicker failed: nitpicker.config.json: "projects" lists . twice. ' +
         'To gate one folder with two presets, give each entry its own "preset"\n',
     );
@@ -264,7 +268,7 @@ describe('one folder gated by two presets', () => {
 });
 
 describe('TypeScript projects wired through tsconfig paths', () => {
-  it('runs the app that imports a changed library and says why', () => {
+  it('runs the app that imports a changed library and says why', async () => {
     const root = repository({
       'package.json': JSON.stringify({ name: 'root', workspaces: ['apps/*', 'libs/*'] }),
       'tsconfig.base.json': JSON.stringify({
@@ -287,15 +291,34 @@ describe('TypeScript projects wired through tsconfig paths', () => {
     });
     writeFiles(root, { 'libs/ui/src/index.ts': 'export const button = 2;\n' });
 
-    expect(run(root).plan.split('\n').slice(1)).toEqual([
+    expect((await run(root)).plan.split('\n').slice(1)).toEqual([
       '  run  apps/web (typescript): depends on libs/ui (tsconfig paths)',
       '  run  libs/ui (typescript): 1 changed file',
     ]);
   });
 });
 
+describe('a project that is new in the change', () => {
+  it('starts from an empty base instead of analyzing a folder the base does not have', async () => {
+    const root = repository({
+      'nitpicker.config.json': JSON.stringify({ projects: ['services/*'] }),
+      ...projectFiles('services/orders', { 'pyproject.toml': '[project]\nname = "orders"\n' }),
+    });
+    writeFiles(root, {
+      ...projectFiles('services/users', { 'pyproject.toml': '[project]\nname = "users"\n' }),
+      'services/users/src/a.ts': violation('new-project'),
+    });
+
+    const result = await run(root);
+
+    expect(statuses(result)).toEqual({ 'services/orders': 'skipped', 'services/users': 'failed' });
+    expect(result.json('services/users/new-findings.json')).toHaveLength(1);
+    expect(result.out).not.toContain('tool error');
+  });
+});
+
 describe('JVM projects that depend on each other by coordinates', () => {
-  it('runs the Maven service when the library it depends on changes', () => {
+  it('runs the Maven service when the library it depends on changes', async () => {
     const pom = (artifact: string, dependencies = ''): string =>
       `<project><groupId>com.acme</groupId><artifactId>${artifact}</artifactId>` +
       `<dependencies>${dependencies}</dependencies></project>\n`;
@@ -312,7 +335,7 @@ describe('JVM projects that depend on each other by coordinates', () => {
     });
     writeFiles(root, { 'libs/common/src/A.java': 'class A { }\n' });
 
-    expect(run(root).plan.split('\n').slice(1)).toEqual([
+    expect((await run(root)).plan.split('\n').slice(1)).toEqual([
       '  run  libs/common (java): 1 changed file',
       '  run  services/orders (java): depends on libs/common (com.acme:common)',
     ]);

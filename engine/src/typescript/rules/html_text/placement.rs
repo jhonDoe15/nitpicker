@@ -1,7 +1,8 @@
 //! `isPlacedInMarkup` for every value of a fragment in one pass each way, so a long `+` chain costs its length once
 //! instead of once per value.
-use super::parts::{Fragment, Part, is_js_space};
+use super::parts::{Fragment, Part};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 
 /// Whether a run of text, trimmed, holds a newline, `=`, `;`, `{` or `}`, fed one character at a time in either
 /// direction.
@@ -18,7 +19,7 @@ impl Run {
         if matches!(character, '=' | ';' | '{' | '}') {
             self.marked = true;
         }
-        if !is_js_space(character) {
+        if !is_space(character) {
             self.seen_text = true;
             self.inner_newline |= self.newline_after_text;
         } else if character == '\n' && self.seen_text {
@@ -78,8 +79,19 @@ fn after_each(parts: &[Part]) -> Vec<bool> {
 
 /// The values of `fragment` that sit inside a tag or as a whole text run between tags, in order.
 pub fn placed_values<'s>(fragment: &Fragment<'s>) -> Vec<Node<'s>> {
-    let values = fragment.parts.iter().filter_map(|part| if let Part::Value(value) = part { Some(*value) } else { None });
+    let values = fragment.parts.iter().filter_map(|part| {
+        if let Part::Value(value) = part {
+            Some(*value)
+        } else {
+            None
+        }
+    });
     let before = before_each(&fragment.parts);
     let after = after_each(&fragment.parts);
-    values.zip(before).zip(after).filter(|((_, (open, plain_before)), plain_after)| *open || (*plain_before && *plain_after)).map(|((value, _), _)| value).collect()
+    values
+        .zip(before)
+        .zip(after)
+        .filter(|((_, (open, plain_before)), plain_after)| *open || (*plain_before && *plain_after))
+        .map(|((value, _), _)| value)
+        .collect()
 }

@@ -1,7 +1,8 @@
 import { DELEGATE_SKIPS_DEFAULT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
-import { readDelegateSkipsDefaultFindings } from './delegate-skips-default.mts';
+import { delegateSkipsDefaultIn } from './delegate-skips-default.mts';
+import { mainSourceTypes } from '../type-declarations/declarations.mts';
 
 const projectWith = useTempProjects('nitpicker-delegate-default-');
 
@@ -12,10 +13,12 @@ function scan(files: Readonly<Record<string, string>>) {
       text.startsWith('package') ? `${text}\n` : `package shop;\n${text}\n`,
     ]),
   );
-  return readDelegateSkipsDefaultFindings(projectWith(sources), {
-    projects: [PROJECT],
-    kotlin: false,
-  });
+  return delegateSkipsDefaultIn(
+    mainSourceTypes(projectWith(sources), {
+      projects: [PROJECT],
+      kotlin: false,
+    }),
+  );
 }
 
 const INPUT = `public interface Input {
@@ -320,5 +323,21 @@ class Tracking implements Input {
       Tracking: `import other.Input;\n${wrapper('')}`,
     });
     expect(found).toEqual([]);
+  });
+
+  it('reads an interface inherited twice once', () => {
+    const found = scan({
+      Base: 'interface Base { default boolean ready() { return true; } }',
+      Left: 'interface Left extends Base { void close(); }',
+      Right: 'interface Right extends Base { void open(); }',
+      Input: 'interface Input extends Left, Right { }',
+      Tracking: `class Tracking implements Input {
+  private final Input inner;
+  public void close() { inner.close(); }
+  public void open() { inner.open(); }
+}`,
+    });
+
+    expect(found.map(({ symbol }) => symbol)).toEqual(['Tracking']);
   });
 });

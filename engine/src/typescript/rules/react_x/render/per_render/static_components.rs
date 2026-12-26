@@ -10,9 +10,15 @@ use oxc_semantic::SymbolId;
 
 pub const RULE: &str = "react-x/static-components";
 
-const MESSAGE: &str = "Cannot create components during render. Components created during render will reset their state each time they are \
-                       created. Declare components outside of render.";
-const DYNAMIC: [&str; 5] = ["ArrowFunctionExpression", "CallExpression", "ClassExpression", "FunctionExpression", "NewExpression"];
+const MESSAGE: &str = "Cannot create components during render. Components created during render will reset their state \
+                       each time they are created. Declare components outside of render.";
+const DYNAMIC: [&str; 5] = [
+    "ArrowFunctionExpression",
+    "CallExpression",
+    "ClassExpression",
+    "FunctionExpression",
+    "NewExpression",
+];
 const HINT: u32 = hint::NO_NUMBER
     | hint::NO_BOOLEAN
     | hint::NO_NULL
@@ -31,8 +37,11 @@ struct Render<'v> {
 impl<'v> Render<'v> {
     /// `createRenderBoundaryChecker`: inside a function or class component.
     fn inside(&self, node: Node<'v>) -> bool {
-        find_parent(node, |ancestor| (is_function(ancestor) || ancestor.is("ClassDeclaration") || ancestor.is("ClassExpression")) && self.renders.contains(&ancestor))
-            .is_some()
+        find_parent(node, |ancestor| {
+            (is_function(ancestor) || ancestor.is("ClassDeclaration") || ancestor.is("ClassExpression"))
+                && self.renders.contains(&ancestor)
+        })
+        .is_some()
     }
 
     /// `findDynamicCreationSite`.
@@ -43,7 +52,11 @@ impl<'v> Render<'v> {
         }
         match expression.kind() {
             "ConditionalExpression" => {
-                let branch = |key: &str, seen: &mut Vec<SymbolId>| expression.node(key).and_then(|branch| self.creation_site(scopes, branch, seen));
+                let branch = |key: &str, seen: &mut Vec<SymbolId>| {
+                    expression
+                        .node(key)
+                        .and_then(|branch| self.creation_site(scopes, branch, seen))
+                };
                 branch("consequent", seen).or_else(|| branch("alternate", seen))
             }
             "Identifier" | "JSXIdentifier" => self.source(scopes, variable(scopes, expression)?, seen),
@@ -53,10 +66,22 @@ impl<'v> Render<'v> {
 
     /// `findReassignmentCreationSite`.
     fn reassigned(&self, scopes: &Scopes<'_, 'v>, symbol: SymbolId, seen: &mut Vec<SymbolId>) -> Option<Node<'v>> {
-        for reference in scopes.references(symbol).into_iter().filter(|reference| reference.write) {
+        for reference in scopes
+            .references(symbol)
+            .into_iter()
+            .filter(|reference| reference.write)
+        {
             let identifier = reference.identifier;
-            let Some(assignment) = identifier.parent().filter(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(identifier)) else { continue };
-            if let Some(source) = assignment.node("right").and_then(|right| self.creation_site(scopes, right, seen)) {
+            let Some(assignment) = identifier
+                .parent()
+                .filter(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(identifier))
+            else {
+                continue;
+            };
+            if let Some(source) = assignment
+                .node("right")
+                .and_then(|right| self.creation_site(scopes, right, seen))
+            {
                 return Some(source);
             }
         }
@@ -80,7 +105,10 @@ impl<'v> Render<'v> {
             if !node.is("VariableDeclarator") {
                 continue;
             }
-            if let Some(source) = node.node("init").and_then(|init| self.creation_site(scopes, init, seen)) {
+            if let Some(source) = node
+                .node("init")
+                .and_then(|init| self.creation_site(scopes, init, seen))
+            {
                 return Some(source);
             }
             if let Some(source) = self.reassigned(scopes, symbol, seen) {
@@ -96,14 +124,18 @@ fn is_pick(node: Node) -> bool {
     let node = unwrap(node);
     match node.kind() {
         "Identifier" | "MemberExpression" => true,
-        "ConditionalExpression" => ["consequent", "alternate"].iter().all(|key| node.node(key).is_some_and(is_pick)),
+        "ConditionalExpression" => ["consequent", "alternate"]
+            .iter()
+            .all(|key| node.node(key).is_some_and(is_pick)),
         "LogicalExpression" => ["left", "right"].iter().all(|key| node.node(key).is_some_and(is_pick)),
         _ => false,
     }
 }
 
 fn returns_picks(function: Node) -> bool {
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     if !body.is("BlockStatement") {
         return is_pick(body);
     }
@@ -118,17 +150,26 @@ fn returns_picks(function: Node) -> bool {
 /// each render. `useMemo` counts only when its callback picks an existing component, and `useCallback` never does,
 /// since its callback is the component.
 fn is_stable_hook_call(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrap) else { return false };
+    let Some(callee) = call.node("callee").map(unwrap) else {
+        return false;
+    };
     let name = match callee.kind() {
         "Identifier" => callee.name(),
         "MemberExpression" => callee.node("property").and_then(|property| property.name()),
         _ => None,
     };
     let Some(name) = name else { return false };
-    let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+    let hook = name
+        .strip_prefix("use")
+        .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
     match name.as_ref() {
         "useCallback" => false,
-        "useMemo" => call.list("arguments").first().copied().flatten().is_some_and(|callback| is_function(callback) && returns_picks(callback)),
+        "useMemo" => call
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .is_some_and(|callback| is_function(callback) && returns_picks(callback)),
         _ => hook,
     }
 }
@@ -136,21 +177,30 @@ fn is_stable_hook_call(call: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut renders = components(context, HINT);
-    renders.extend(view.nodes().filter(|node| (node.is("ClassDeclaration") || node.is("ClassExpression")) && is_class_component(*node)));
+    renders.extend(
+        view.nodes()
+            .filter(|node| (node.is("ClassDeclaration") || node.is("ClassExpression")) && is_class_component(*node)),
+    );
     let render = Render { renders };
     let mut found = Vec::new();
     for opening in view.nodes().filter(|node| node.is("JSXOpeningElement")) {
-        let Some(name) = opening.node("name").filter(|name| name.is("JSXIdentifier")) else { continue };
+        let Some(name) = opening.node("name").filter(|name| name.is("JSXIdentifier")) else {
+            continue;
+        };
         if !name.name().is_some_and(|text| is_component_name(&text)) {
             continue;
         }
         let Some(symbol) = variable(scopes, name) else { continue };
-        let Some(first) = defs_of(scopes, symbol).into_iter().next() else { continue };
+        let Some(first) = defs_of(scopes, symbol).into_iter().next() else {
+            continue;
+        };
         if !render.inside(first.node) {
             continue;
         }
         let created = render.source(scopes, symbol, &mut Vec::new());
-        if created.is_some_and(|node| (node.is("CallExpression") && !is_stable_hook_call(node)) || node.is("NewExpression")) {
+        if created
+            .is_some_and(|node| (node.is("CallExpression") && !is_stable_hook_call(node)) || node.is("NewExpression"))
+        {
             found.push(name);
         }
     }

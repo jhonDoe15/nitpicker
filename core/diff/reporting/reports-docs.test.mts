@@ -5,13 +5,7 @@ import { textOf } from '../../../shared/values/readers.mts';
 import { SNAPSHOT_REPORT_FILE_NAMES } from '../../snapshot/reporters.mts';
 import { FIXES_FILE } from '../../command/fix/dry-run-report.mts';
 import { REPORT_FILE_NAMES } from './reporters.mts';
-import {
-  guidePages as untypedGuidePages,
-  guideText as untypedGuideText,
-} from '../../../shared/reference/build/guide-pages.mts';
-
-const guidePages: (guide: string) => string[] = untypedGuidePages;
-const guideText: (page: string) => string = untypedGuideText;
+import { guidePages, guideText } from '../../../shared/reference/build/guide-pages.mts';
 
 const REPOSITORY = path.join(import.meta.dirname, '../../..');
 const DOCS = path.join(REPOSITORY, 'docs');
@@ -62,8 +56,7 @@ describe('report files in the docs', () => {
     const named = [reportsSection(), readDoc('agents-snippet.md')].flatMap((text) =>
       [...text.matchAll(REPORT_FILE_PATTERN)].map(([, name]) => textOf(name)),
     );
-    expect(named).not.toHaveLength(0);
-    expect(named.filter((name) => !WRITTEN_FILES.has(name))).toEqual([]);
+    expect(new Set(named)).toEqual(WRITTEN_FILES);
   });
   it('names only files the CLI writes wherever the README and the guides mention a report', () => {
     const unknown = guides().flatMap(([file, text]) =>

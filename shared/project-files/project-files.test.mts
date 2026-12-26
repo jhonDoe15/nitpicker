@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { cachedTree } from './listing-cache.mts';
 import type { ListedEntry, TreeListing } from './project-files-types.mts';
-import { projectFilePaths, projectFilesUnder } from './project-files.mts';
+import { projectFilePaths, projectFilesUnder, projectFilesUnderEach } from './project-files.mts';
 import {
   relativeTo,
   useProjectFixtures,
@@ -34,6 +34,16 @@ describe('projectFilePaths in a Git checkout', () => {
       { ignored: ['.scratch/'], tracked: ['src/a.mjs'] },
     );
     nestedClone(root, 'clone');
+
+    expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs']);
+  });
+
+  it("leaves the run's own temporary files out of the listing", () => {
+    const root = gitProject({
+      ...SOURCES,
+      'src/.nitpicker-diff-typecheck.json': '{}',
+      '.nitpicker-diff-knip/config.json': '{}',
+    });
 
     expect(projectFilePaths(root)).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs']);
   });
@@ -170,6 +180,22 @@ describe('projectFilePaths with ignored files kept', () => {
   });
 });
 
+describe('projectFilesUnderEach', () => {
+  it('lists each root in turn, in one repository or not', () => {
+    const root = gitProject(SOURCES);
+    const outside = outsideGit({ 'x.mjs': '' });
+
+    expect(
+      projectFilesUnderEach([path.join(root, 'src'), path.join(root, 'src/deep'), outside]),
+    ).toEqual([
+      path.join(root, 'src/a.mjs'),
+      path.join(root, 'src/deep/b.mjs'),
+      path.join(root, 'src/deep/b.mjs'),
+      path.join(outside, 'x.mjs'),
+    ]);
+  });
+});
+
 describe('projectFilePaths outside Git', () => {
   it('walks the tree, skipping nested repositories and the requested folders', () => {
     const root = outsideGit({
@@ -233,6 +259,7 @@ describe('the cached listing of a tree', () => {
     const load = vi.fn(() => listing(submodules));
     const relist = vi.fn(() => relisted);
     cachedTree(top, { load, relist });
+    writeFileSync(path.join(top, 'a', 'new.txt'), '');
     utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
     const tree = cachedTree(top, { load, relist });
     return { tree, loads: load.mock.calls.length, relists: relist.mock.calls };
@@ -249,7 +276,7 @@ describe('the cached listing of a tree', () => {
     expect(tree?.files).toEqual(['a/link', 'a/new.txt', 'b/g.txt']);
     expect([...(tree?.links ?? [])]).toEqual(['a/link']);
     expect(loads).toBe(1);
-    expect(relists).toEqual([[top, 'a']]);
+    expect(relists).toEqual([[top, ['a']]]);
   });
 
   it('lists the whole tree again when the folder cannot be listed', () => {

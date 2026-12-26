@@ -1,10 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { listOf, requiredFields, requiredText } from '../../json/fields.mts';
+import {
+  PRESET_IDS,
+  PRESET_DESCRIPTORS,
+  type PresetId,
+} from '../../../shared/languages/presets.mts';
 import type { ComputedImportReview, Reader } from '../graph/import-graph.mts';
 
-export const LANGUAGES = ['java', 'kotlin', 'python', 'go', 'rust'] as const;
-export type Language = (typeof LANGUAGES)[number];
+export type Language = Exclude<PresetId, 'typescript' | 'javascript'>;
+export const LANGUAGES: readonly Language[] = PRESET_IDS.filter(
+  (id): id is Language => PRESET_DESCRIPTORS[id].language !== 'typescript',
+);
 
 export type Rule = {
   readonly id: string;
@@ -70,8 +77,8 @@ export function readFromDisk(file: string): string {
 export function byLanguage<T>(pick: (language: Language) => T): Record<Language, T> {
   return {
     java: pick('java'),
-    kotlin: pick('kotlin'),
     python: pick('python'),
+    kotlin: pick('kotlin'),
     go: pick('go'),
     rust: pick('rust'),
   };

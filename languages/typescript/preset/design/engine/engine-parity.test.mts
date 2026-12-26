@@ -1,10 +1,11 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
-import { createProject, factsOf, removeProject } from '../test-support/project.mts';
+import { createProject, factsOf, factsViaEngine, removeProject } from '../test-support/project.mts';
 
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
 const engine = findEngine(process.env);
@@ -64,6 +65,51 @@ const FILES = {
   ].join('\n'),
   'src/uses-global.ts':
     'export function useLimit(): number { return SCRIPT_LIMIT + scriptHelper(1); }\n',
+  'src/passes.ts': [
+    'export class Index { size = 3; knows(name: string) { return name.length < this.size; } }',
+    'export class Money { isZero() { return true; } equals(other: Money) { return other === this; } }',
+    'export interface Clock { isPast(time: number): boolean }',
+    'export class Ctx {',
+    '  readonly index = new Index();',
+    '  next = new Index();',
+    '  readonly spare?: Index;',
+    '  readonly price = new Money();',
+    '  constructor(readonly own: Index, readonly clock: Clock) {}',
+    '  usable() { return this.index.knows("a"); }',
+    '}',
+    'export function asks(ctx: Ctx) { if (ctx.index.knows("a") && (ctx.own).knows("b") && ctx.clock.isPast(1) && ctx.spare!.knows("c")) return 1; }',
+    'export function decides(ctx: Ctx) { if (ctx.next.knows("a") || ctx.price.isZero() || ctx.spare?.knows("b")) return 1; }',
+    'export function compares(ctx: Ctx) { if (ctx.index === ctx.own || ctx["index"].knows("a")) return 1; }',
+  ].join('\n'),
+  'src/steps.ts': [
+    'export class Job { open(): void {} async send(): Promise<void> {} close(): void {} }',
+    'export async function run(job: Job, mode: number): Promise<void> {',
+    '  job.open();',
+    '  try {',
+    '    await job.send();',
+    '    try { job.send(); } finally { job.open(); job.close(); }',
+    '    job.open();',
+    '  } catch { job.close(); } finally { job.close(); }',
+    '  switch (mode) { case 1: job.open(); job.close(); break; default: job.close(); }',
+    '  void job.open();; (await job.send()); job.close()!;',
+    '  if (mode > 2) job.close();',
+    '  return job.send();',
+    '}',
+  ].join('\n'),
+  'src/wired.ts': [
+    'declare const register: ClassDecorator;',
+    'declare const lookup: () => unknown;',
+    '@register export class Decorated {}',
+    'export class Cast { held = lookup() as string; }',
+    'export class Bang { held = (lookup())!; }',
+    'export class Shared { static readonly limit = 1; }',
+    '/** @deprecated */ export class Retired {}',
+    'export class Plain { constructor(private readonly inner: Cast) {} }',
+    'export class Overloaded { at(x: string): void; at(x: unknown): void { void x; } }',
+    'export function narrowed(value: Map<string, number>): Promise<Array<{ id: string }>> {',
+    '  return Promise.resolve([{ id: String(value.size) }]);',
+    '}',
+  ].join('\n'),
 };
 
 function statusLoggingEngine(): string {
@@ -84,7 +130,7 @@ function statusLoggingEngine(): string {
 function factsWith(root: string, setting: string): unknown {
   vi.stubEnv(SWITCH, setting);
   try {
-    return factsOf(root);
+    return factsViaEngine(root);
   } finally {
     vi.unstubAllEnvs();
   }
@@ -100,6 +146,6 @@ it.runIf(hasEngine)(
     const viaEngine = factsWith(root, 'required');
 
     expect(readFileSync(log, 'utf8')).toBe('typescript-typed 0\n');
-    expect(viaEngine).toEqual(factsWith(root, 'off'));
+    expect(viaEngine).toEqual(withJavascriptOracle(() => factsOf(root)));
   },
 );

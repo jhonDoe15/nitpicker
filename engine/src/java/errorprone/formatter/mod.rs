@@ -1,10 +1,12 @@
 //! What `String.format` does with a format string and arguments of known kinds, written from the
 //! `java.util.Formatter` documentation and checked against the JDK by `tests/formatter.rs`.
-mod parse;
-mod print;
-pub mod float;
+use std::fmt::Write as _;
+
 #[cfg(test)]
 mod cases;
+pub mod float;
+mod parse;
+mod print;
 
 pub use print::Arg;
 
@@ -34,7 +36,12 @@ impl Flags {
         self.0 & other.0 != 0
     }
     fn text(self) -> String {
-        ORDER.chars().enumerate().filter(|(bit, _)| self.0 & (1 << bit) != 0).map(|(_, c)| c).collect()
+        ORDER
+            .chars()
+            .enumerate()
+            .filter(|(bit, _)| self.0 & (1 << bit) != 0)
+            .map(|(_, c)| c)
+            .collect()
     }
 }
 
@@ -53,19 +60,23 @@ impl Spec {
         let mut text = String::from("%");
         text.push_str(&Flags(self.flags.0 & !Flags::UPPER.0).text());
         if self.index > 0 {
-            text.push_str(&format!("{}$", self.index));
+            let _ = write!(text, "{}$", self.index);
         }
         if self.width != -1 {
             text.push_str(&self.width.to_string());
         }
         if self.precision != -1 {
-            text.push_str(&format!(".{}", self.precision));
+            let _ = write!(text, ".{}", self.precision);
         }
         let upper = self.flags.has(Flags::UPPER);
         if self.date {
             text.push(if upper { 'T' } else { 't' });
         }
-        text.push(if upper { self.conversion.to_ascii_uppercase() } else { self.conversion });
+        text.push(if upper {
+            self.conversion.to_ascii_uppercase()
+        } else {
+            self.conversion
+        });
         text
     }
 }
@@ -125,7 +136,9 @@ pub fn validate(text: &str, args: &[Arg], jdk: u32) -> Option<String> {
     if let Err(failure) = print::run(&specs, args, jdk) {
         return Some(failure.message());
     }
-    let used = (0..=args.len()).find(|count| print::run(&specs, &args[..*count], jdk).is_ok()).unwrap_or(0);
+    let used = (0..=args.len())
+        .find(|count| print::run(&specs, &args[..*count], jdk).is_ok())
+        .unwrap_or(0);
     (used != args.len()).then(|| format!("extra format arguments: used {used}, provided {}", args.len()))
 }
 

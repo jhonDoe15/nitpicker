@@ -7,6 +7,7 @@ import {
   readJavaSource,
 } from '../adapters/review-rules/java-sources.mts';
 import { closingByDepth } from '../source/frames/bracket-depths.mts';
+import { underRoot } from '../builds/paths/module-path.mts';
 
 type Candidate = { open: number; supertypes: string[] };
 type Enclosing = Candidate & { close: number };
@@ -25,7 +26,7 @@ const SUPERTYPES = /\b(?:extends|implements)\b([\s\S]*)$/u;
 const SUPERTYPE_SEPARATOR = /\s*(?:,|\bimplements\b)\s*/u;
 const TEST_ANNOTATION = /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/u;
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
-const BRACKETS: Record<string, number> = { '{': 1, '(': 1, '}': -1, ')': -1 };
+const BRACKETS = { '{': 1, '(': 1, '}': -1, ')': -1 } satisfies Record<string, number>;
 
 function closingOf(text: string, open: number): number {
   const close = closingByDepth(text, open, BRACKETS);
@@ -45,8 +46,8 @@ function anonymousTypes(text: string): Candidate[] {
   return [...text.matchAll(ANONYMOUS_TYPE)].flatMap((match) => {
     const argumentsStart = match.index + match[0].length - 1;
     const after = closingOf(text, argumentsStart) + 1;
-    const open = after + (/^\s*/u.exec(text.slice(after))?.[0].length ?? 0);
-    return text[open] === '{' ? [{ open, supertypes: [match[1] ?? ''] }] : [];
+    const open = after + String(/^\s*/u.exec(text.slice(after))?.[0]).length;
+    return text[open] === '{' ? [{ open, supertypes: [String(match[1])] }] : [];
   });
 }
 
@@ -82,7 +83,7 @@ export function declaredIn(
         file !== '' &&
         roots.some((root) =>
           SOURCE_EXTENSIONS.some((extension) =>
-            existsSync(pathInside(projectRoot, `${root}/${file}${extension}`)),
+            existsSync(pathInside(projectRoot, underRoot(root, `${file}${extension}`))),
           ),
         )
       );
@@ -100,7 +101,7 @@ function isInFake(
     return false;
   }
   const start = offsetOf(text, { line });
-  const call = WAIT_CALL.exec(text.slice(start).split('\n')[0] ?? '')?.index ?? 0;
+  const call = WAIT_CALL.exec(String(text.slice(start).split('\n')[0]))?.index ?? 0;
   const type = enclosingType(text, start + call);
   if (type === undefined || TEST_ANNOTATION.test(text.slice(type.open, type.close))) {
     return false;

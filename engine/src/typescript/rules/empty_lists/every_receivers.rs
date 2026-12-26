@@ -9,10 +9,15 @@ const GUARD_FUNCTIONS: [&str; 5] = ["isNonEmpty", "isEmpty", "nonEmpty", "hasIte
 
 fn is_filter_call(node: Node) -> bool {
     node.is("CallExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("filter"))
+        && node.node("callee").is_some_and(|callee| {
+            callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("filter")
+        })
 }
 
-fn first_definition<'v>(scope: &Scope<'_, '_, 'v>, identifier: Node) -> Option<crate::typescript::rules::support::scope::Def<'v>> {
+fn first_definition<'v>(
+    scope: &Scope<'_, '_, 'v>,
+    identifier: Node,
+) -> Option<crate::typescript::rules::support::scope::Def<'v>> {
     let symbol = scope.scopes.variable_named(identifier)?;
     scope.scopes.defs(symbol).into_iter().next()
 }
@@ -22,7 +27,11 @@ fn is_parameter(scope: &Scope, identifier: Node) -> bool {
 }
 
 fn is_filtered_variable(scope: &Scope, identifier: Node) -> bool {
-    let Some(definition) = first_definition(scope, identifier).filter(|definition| definition.kind == DefKind::Variable) else { return false };
+    let Some(definition) =
+        first_definition(scope, identifier).filter(|definition| definition.kind == DefKind::Variable)
+    else {
+        return false;
+    };
     definition.node.node("init").is_some_and(is_filter_call)
 }
 
@@ -36,26 +45,48 @@ pub fn is_tracked_receiver(scope: &Scope, receiver: Node) -> bool {
 }
 
 fn property_name(node: Node) -> Option<String> {
-    if node.flag("computed") { None } else { name_of(node.node("property")) }
+    if node.flag("computed") {
+        None
+    } else {
+        name_of(node.node("property"))
+    }
 }
 
 fn is_guard(scope: &Scope, node: Node, target: &str) -> bool {
     if node.is("MemberExpression") && node.node("object").is_some_and(|object| scope.source(object) == target) {
-        return property_name(node).as_deref() == Some("length") || (node.flag("computed") && node.node("property").is_some_and(|property| scope.source(property) == "0"));
+        return property_name(node).as_deref() == Some("length")
+            || (node.flag("computed")
+                && node
+                    .node("property")
+                    .is_some_and(|property| scope.source(property) == "0"));
     }
     if !node.is("CallExpression") {
         return false;
     }
-    let Some(callee) = node.node("callee") else { return false };
+    let Some(callee) = node.node("callee") else {
+        return false;
+    };
     if callee.is("MemberExpression") {
-        let on_target = callee.node("object").is_some_and(|object| scope.source(object) == target);
+        let on_target = callee
+            .node("object")
+            .is_some_and(|object| scope.source(object) == target);
         return on_target && GUARD_CALLS.contains(&property_name(callee).unwrap_or_default().as_str());
     }
-    GUARD_FUNCTIONS.contains(&name_of(Some(callee)).unwrap_or_default().as_str()) && node.nodes("arguments").into_iter().any(|argument| scope.source(argument) == target)
+    GUARD_FUNCTIONS.contains(&name_of(Some(callee)).unwrap_or_default().as_str())
+        && node
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| scope.source(argument) == target)
 }
 
 pub fn is_guarded_against_empty(scope: &Scope, call: Node, receiver: Node) -> bool {
     let target = scope.source(receiver);
-    let holder = call.ancestors().find(|ancestor| is_function(*ancestor)).unwrap_or_else(|| call.view.program());
-    holder.descendants().into_iter().any(|node| is_guard(scope, node, target))
+    let holder = call
+        .ancestors()
+        .find(|ancestor| is_function(*ancestor))
+        .unwrap_or_else(|| call.view.program());
+    holder
+        .descendants()
+        .into_iter()
+        .any(|node| is_guard(scope, node, target))
 }

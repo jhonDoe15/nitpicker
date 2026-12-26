@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { parseAnalyzerReport, parseFinding } from './test-support/parsed-findings.mts';
 import { sampleFindings } from './test-support/sample-findings.mts';
 import { LABELS } from '../../labels/taxonomy.mts';
-import { compactMetricFindings as untypedCompactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
-
-const compactMetricFindings: (findings: readonly unknown[]) => readonly unknown[] =
-  untypedCompactMetricFindings;
+import { compactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
+import { parseAnalyzerReport, parseFinding } from './finding-schema.mts';
 
 const schema: unknown = parseJson(
   readFileSync(new URL('../../../spec/findings.schema.json', import.meta.url), 'utf8'),
@@ -46,20 +43,42 @@ const VALID_FINDING = {
   message: 'message',
   classification: 'enforceable',
 };
-const MALFORMED_FINDINGS = [
-  { ...VALID_FINDING, tool: '' },
-  { ...VALID_FINDING, rule: undefined },
-  { ...VALID_FINDING, path: '../outside.ts' },
-  { ...VALID_FINDING, path: '/abs/file.ts' },
-  { ...VALID_FINDING, path: 'C:/windows/file.ts' },
-  { ...VALID_FINDING, identity: 'bad\0id' },
-  { ...VALID_FINDING, classification: 'blocking' },
-  { ...VALID_FINDING, symbol: '' },
-  { ...VALID_FINDING, location: { line: 0 } },
-  { ...VALID_FINDING, location: { line: 1, column: 1.5 } },
-  { ...VALID_FINDING, classification: 'descriptive', metric: { name: 'm', value: Infinity } },
-  { ...VALID_FINDING, metric: { name: 'm', value: 1 } },
+const problemAt = (field: string, problem: string) => `$.findings[0].${field} ${problem}`;
+const emptyText = (field: string) => [
+  problemAt(field, 'is shorter than 1'),
+  problemAt(field, 'does not match ^[^\\u0000]+$'),
 ];
+const forbiddenPath = [problemAt('path', 'matches a forbidden schema')];
+const notWebAddress = problemAt('helpUri', 'does not match ^https?://\\S+$');
+const MALFORMED_FINDINGS = [
+  [{ ...VALID_FINDING, tool: '' }, emptyText('tool')],
+  [{ ...VALID_FINDING, rule: undefined }, [problemAt('rule', 'must be string')]],
+  [{ ...VALID_FINDING, path: '../outside.ts' }, forbiddenPath],
+  [{ ...VALID_FINDING, path: '/abs/file.ts' }, forbiddenPath],
+  [{ ...VALID_FINDING, path: 'C:/windows/file.ts' }, forbiddenPath],
+  [
+    { ...VALID_FINDING, identity: 'bad\0id' },
+    [problemAt('identity', 'does not match ^[^\\u0000]+$')],
+  ],
+  [
+    { ...VALID_FINDING, classification: 'blocking' },
+    [problemAt('classification', 'must be one of enforceable, descriptive, tool-error')],
+  ],
+  [{ ...VALID_FINDING, symbol: '' }, emptyText('symbol')],
+  [{ ...VALID_FINDING, location: { line: 0 } }, [problemAt('location.line', 'must be >= 1')]],
+  [
+    { ...VALID_FINDING, location: { line: 1, column: 1.5 } },
+    [problemAt('location.column', 'must be integer')],
+  ],
+  [
+    { ...VALID_FINDING, classification: 'descriptive', metric: { name: 'm', value: Infinity } },
+    [problemAt('metric.value', 'must be number')],
+  ],
+  [
+    { ...VALID_FINDING, metric: { name: 'm', value: 1 } },
+    [problemAt('classification', 'must equal descriptive')],
+  ],
+] as const;
 
 function assertSupportedKeywords(node: unknown): void {
   for (const keyword of Object.keys(fieldsOf(node))) {
@@ -273,15 +292,17 @@ describe('spec/findings.schema.json', () => {
 
   it.each(MALFORMED_FINDINGS)(
     'rejects the malformed finding %j like the reference parser',
-    (finding) => {
+    (finding, problems) => {
       expect(() => parseFinding(finding)).toThrow(TypeError);
-      expect(validate({ findings: [finding] })).not.toEqual([]);
+      expect(validate({ findings: [finding] })).toEqual(problems);
     },
   );
 
   it('rejects a report without findings and a finding with an extra field', () => {
-    expect(validate({})).not.toEqual([]);
-    expect(validate({ findings: [{ ...VALID_FINDING, extra: true }] })).not.toEqual([]);
+    expect(validate({})).toEqual(['$.findings is required']);
+    expect(validate({ findings: [{ ...VALID_FINDING, extra: true }] })).toEqual([
+      problemAt('extra', 'is not allowed'),
+    ]);
   });
 
   it('accepts optional symbol, location and metric fields', () => {
@@ -336,7 +357,7 @@ describe('spec/findings.schema.json', () => {
     expect(parseFinding(finding)).toEqual(finding);
     expect(validate({ findings: [finding] })).toEqual([]);
     expect(() => parseFinding(empty)).toThrow(TypeError);
-    expect(validate({ findings: [empty] })).not.toEqual([]);
+    expect(validate({ findings: [empty] })).toEqual(emptyText('ratchet.growthAdvice'));
   });
 
   it('rejects a metric or a ratchet that is not an object', () => {
@@ -372,7 +393,7 @@ describe('spec/findings.schema.json', () => {
     expect(parseFinding(finding)).toEqual(finding);
     expect(validate({ findings: [finding] })).toEqual([]);
     expect(() => parseFinding(empty)).toThrow(TypeError);
-    expect(validate({ findings: [empty] })).not.toEqual([]);
+    expect(validate({ findings: [empty] })).toEqual(emptyText('tokens[1]'));
   });
 
   it('accepts the units around a finding, also outside the project, and rejects a unit without a count', () => {
@@ -424,13 +445,16 @@ describe('spec/findings.schema.json', () => {
     expect(validate({ findings: [finding] })).toEqual([]);
   });
 
-  it.each(['', 'rules/rule.md', 'javascript:alert(1)', 'https://a b', 7])(
-    'rejects the helpUri %j',
-    (helpUri) => {
-      expect(() => parseFinding({ ...linkedFinding, helpUri })).toThrow(TypeError);
-      expect(validate({ findings: [{ ...linkedFinding, helpUri }] })).not.toEqual([]);
-    },
-  );
+  it.each([
+    ['', [...emptyText('helpUri'), notWebAddress]],
+    ['rules/rule.md', [notWebAddress]],
+    ['javascript:alert(1)', [notWebAddress]],
+    ['https://a b', [notWebAddress]],
+    [7, [problemAt('helpUri', 'must be string')]],
+  ])('rejects the helpUri %j', (helpUri, problems) => {
+    expect(() => parseFinding({ ...linkedFinding, helpUri })).toThrow(TypeError);
+    expect(validate({ findings: [{ ...linkedFinding, helpUri }] })).toEqual(problems);
+  });
 
   it('accepts the number of files of a folder finding and rejects zero', () => {
     const finding = {
@@ -447,7 +471,9 @@ describe('spec/findings.schema.json', () => {
     expect(parseFinding(finding)).toEqual(finding);
     expect(validate({ findings: [finding] })).toEqual([]);
     expect(() => parseFinding(none)).toThrow(TypeError);
-    expect(validate({ findings: [none] })).not.toEqual([]);
+    expect(validate({ findings: [none] })).toEqual([
+      problemAt('ratchet.folderFiles', 'must be >= 1'),
+    ]);
   });
 
   it('is exercised by a validator that covers every keyword the schema uses', () => {

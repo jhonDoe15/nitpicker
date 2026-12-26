@@ -72,6 +72,6 @@ describe.each([
       normalizeCrap({ summary: summary(functions), functions }, 'crap', { scoreLimit: 2 });
 
     expect(normalize(now)).toEqual(normalize(before));
-    expect(normalize(before).filter(({ rule }) => rule === 'crap-score-limit')).not.toEqual([]);
+    expect(normalize(before).some(({ rule }) => rule === 'crap-score-limit')).toBe(true);
   });
 });

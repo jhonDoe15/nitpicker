@@ -1,8 +1,8 @@
 import type { Node } from 'web-tree-sitter';
 import type { TypeSources } from '../../../extract-types.mts';
-import { chainOf } from '../../../jvm-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { importsOf } from '../../creation/exceptions/constructors.mts';
-import { field, present, required, squashed } from '../../syntax.mts';
+import { field, parentOf, present, required, squashed } from '../../syntax.mts';
 
 type Resolved = { key: string; node: Node; root: Node; release: () => void };
 type WorkItem = { owner: Node; root: Node };
@@ -37,7 +37,7 @@ function supertypesOf(owner: Node): Node[] {
   const implemented = field(owner, 'interfaces')?.namedChildren[0]?.namedChildren ?? [];
   const extending = owner.namedChildren
     .filter(({ type }) => type === 'extends_interfaces')
-    .flatMap((node) => node.namedChildren[0]?.namedChildren ?? []);
+    .flatMap((node) => present(node.namedChildren[0]).namedChildren);
   return [...extended, ...implemented, ...extending];
 }
 
@@ -160,7 +160,7 @@ export function inheritedProblem({
   typeSources: TypeSources;
 }): string | undefined {
   const owners = methods.flatMap((method) =>
-    chainOf(method.parent ?? undefined, (node) => node.parent ?? undefined).filter(({ type }) =>
+    chainOf(parentOf(method), (node) => node.parent ?? undefined).filter(({ type }) =>
       OWNERS.has(type),
     ),
   );

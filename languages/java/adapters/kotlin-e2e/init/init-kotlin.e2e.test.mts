@@ -1,7 +1,10 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { copyFixtureRepository, runInitThenAll } from '../test-support/views/kotlin-e2e-views.mts';
+import {
+  copyFixtureRepository,
+  runInitThenAll,
+} from '../../../../../core/init/test-support/init-then-all.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
@@ -16,14 +19,14 @@ describe.skipIf(!enabled)('nitpicker init then --all on a Kotlin project', () =>
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  it('runs a Gradle project without a setup error', () => {
+  it('runs a Gradle project without a setup error', async () => {
     const root = copyFixtureRepository({
       fixtureRoot: FIXTURE,
       prefix: 'nitpicker-init-kotlin-',
       ignored: ['/build/', '/.gradle/', '/.kotlin/', '/reports/'],
     });
     roots.push(root);
-    const result = runInitThenAll(root);
+    const result = await runInitThenAll(root);
 
     expect(result.init.exitCode, result.init.text).toBe(0);
     expect(result.init.text.split('\n').slice(0, 6)).toEqual([

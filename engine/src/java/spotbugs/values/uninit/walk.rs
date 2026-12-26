@@ -7,7 +7,12 @@ use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashSet;
 
-const NAMES: [&str; 4] = ["labeled_statement", "break_statement", "continue_statement", "type_pattern"];
+const NAMES: [&str; 4] = [
+    "labeled_statement",
+    "break_statement",
+    "continue_statement",
+    "type_pattern",
+];
 use tree_sitter::Node;
 
 /// A read of a field of the class through `this` that no write and no call came before.
@@ -31,7 +36,16 @@ pub struct Walk<'c, 'a> {
 
 impl<'c, 'a> Walk<'c, 'a> {
     pub fn new(context: &'c Context<'a>, own: &'c str) -> Self {
-        Walk { context, own, written: HashSet::new(), seen: HashSet::new(), stopped: false, loops: 0, finallies: Vec::new(), found: Vec::new() }
+        Walk {
+            context,
+            own,
+            written: HashSet::new(),
+            seen: HashSet::new(),
+            stopped: false,
+            loops: 0,
+            finallies: Vec::new(),
+            found: Vec::new(),
+        }
     }
 
     /// A non-static field of the class itself, not a constant the compiler puts in place of the read.
@@ -47,14 +61,25 @@ impl<'c, 'a> Walk<'c, 'a> {
         match node.kind() {
             "identifier" if super::hidden::bound_by_pattern(context, node) => None,
             "identifier" => match context.resolver.binding(node, context.text(node)) {
-                Some(Binding::Field(_, declaring, field)) if declaring.name == self.own => self.own_field(self.own, &field.name).map(|name| (name, true)),
+                Some(Binding::Field(_, declaring, field)) if declaring.name == self.own => {
+                    self.own_field(self.own, &field.name).map(|name| (name, true))
+                }
                 _ => None,
             },
             "field_access" => {
                 let object = unwrap(node.child_by_field_name("object")?);
                 let name = context.text(node.child_by_field_name("field")?);
-                let through_this = object.kind() == "this" || (object.kind() == "field_access" && self.names_own_this(object)) || self.cast_this(object);
-                let class = if through_this { Some(self.own.to_string()) } else { context.resolver.type_of(object).and_then(|kind| match kind.erased() { Type::Class(class, _) => Some(class), _ => None }) };
+                let through_this = object.kind() == "this"
+                    || (object.kind() == "field_access" && self.names_own_this(object))
+                    || self.cast_this(object);
+                let class = if through_this {
+                    Some(self.own.to_string())
+                } else {
+                    context.resolver.type_of(object).and_then(|kind| match kind.erased() {
+                        Type::Class(class, _) => Some(class),
+                        _ => None,
+                    })
+                };
                 self.own_field(&class?, name).map(|name| (name, through_this))
             }
             _ => None,
@@ -63,12 +88,26 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     fn cast_this(&self, object: Node) -> bool {
         object.kind() == "cast_expression"
-            && object.child_by_field_name("value").map(unwrap).is_some_and(|value| value.kind() == "this")
-            && self.context.resolver.type_of(object).is_some_and(|kind| kind.erased().name() == self.own)
+            && object
+                .child_by_field_name("value")
+                .map(unwrap)
+                .is_some_and(|value| value.kind() == "this")
+            && self
+                .context
+                .resolver
+                .type_of(object)
+                .is_some_and(|kind| kind.erased().name() == self.own)
     }
 
     fn names_own_this(&self, access: Node) -> bool {
-        access.child_by_field_name("field").is_some_and(|field| field.kind() == "this") && self.context.resolver.type_of(access).is_some_and(|kind| kind.erased().name() == self.own)
+        access
+            .child_by_field_name("field")
+            .is_some_and(|field| field.kind() == "this")
+            && self
+                .context
+                .resolver
+                .type_of(access)
+                .is_some_and(|kind| kind.erased().name() == self.own)
     }
 
     fn write(&mut self, target: Node<'a>) {
@@ -104,13 +143,24 @@ impl<'c, 'a> Walk<'c, 'a> {
         if object.is_some_and(|object| object.kind() == "super") {
             return true;
         }
-        let Some(call) = self.context.resolver.resolve_call(node) else { return false };
+        let Some(call) = self.context.resolver.resolve_call(node) else {
+            return false;
+        };
         if call.method.is_static || call.declaring == "java.lang.Object" {
             return false;
         }
         if call.method.name == "start" {
-            let class = if object.is_some() { call.receiver.erased().name() } else { self.own.to_string() };
-            return !self.context.resolver.index.get(&class).is_some_and(|info| info.is_interface);
+            let class = if object.is_some() {
+                call.receiver.erased().name()
+            } else {
+                self.own.to_string()
+            };
+            return !self
+                .context
+                .resolver
+                .index
+                .get(&class)
+                .is_some_and(|info| info.is_interface);
         }
         match object {
             None => self.context.resolver.index.is_subtype(self.own, &call.declaring),
@@ -127,11 +177,24 @@ impl<'c, 'a> Walk<'c, 'a> {
             return;
         }
         let kind = node.kind();
-        if kind == "lambda_expression" || kind == "class_body" || TYPE_DECLARATIONS.contains(&kind) || kind.ends_with("comment") {
+        // An annotation is no code: `@Label(title = "x")` names an element of the annotation, not the field `title`.
+        let annotation = matches!(kind, "annotation" | "marker_annotation");
+        if annotation
+            || kind == "lambda_expression"
+            || kind == "class_body"
+            || TYPE_DECLARATIONS.contains(&kind)
+            || kind.ends_with("comment")
+        {
             return;
         }
         match kind {
-            "identifier" if parent(node).is_some_and(|holder| NAMES.contains(&holder.kind()) || holder.child_by_field_name("name").is_some_and(|name| name.id() == node.id() && holder.kind() == "instanceof_expression")) => {}
+            "identifier"
+                if parent(node).is_some_and(|holder| {
+                    NAMES.contains(&holder.kind())
+                        || holder
+                            .child_by_field_name("name")
+                            .is_some_and(|name| name.id() == node.id() && holder.kind() == "instanceof_expression")
+                }) => {}
             "identifier" | "field_access" => {
                 if let Some((field, through_this)) = self.field_of(node) {
                     if through_this {
@@ -147,8 +210,13 @@ impl<'c, 'a> Walk<'c, 'a> {
                 }
             }
             "assignment_expression" => {
-                let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-                let plain = node.child_by_field_name("operator").is_some_and(|operator| self.context.text(operator) == "=");
+                let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+                else {
+                    return;
+                };
+                let plain = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| self.context.text(operator) == "=");
                 let left = unwrap(left);
                 if left.kind() == "array_access" || (!plain && self.field_of(left).is_none()) {
                     self.visit(left);
@@ -166,7 +234,9 @@ impl<'c, 'a> Walk<'c, 'a> {
                 }
             }
             "update_expression" => {
-                let Some(target) = named_children(node).into_iter().next() else { return };
+                let Some(target) = named_children(node).into_iter().next() else {
+                    return;
+                };
                 if self.field_of(unwrap(target)).is_some() {
                     self.write(target);
                 } else {
@@ -174,7 +244,9 @@ impl<'c, 'a> Walk<'c, 'a> {
                 }
             }
             "variable_declarator" => {
-                let Some(value) = node.child_by_field_name("value") else { return };
+                let Some(value) = node.child_by_field_name("value") else {
+                    return;
+                };
                 self.visit(value);
                 if parent(node).is_some_and(|holder| holder.kind() == "field_declaration")
                     && let Some(name) = node.child_by_field_name("name")
@@ -194,7 +266,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             "object_creation_expression" => {
                 for part in children(node) {
-                    if part.kind() != "type_identifier" && part.kind() != "generic_type" && part.kind() != "scoped_type_identifier" {
+                    if part.kind() != "type_identifier"
+                        && part.kind() != "generic_type"
+                        && part.kind() != "scoped_type_identifier"
+                    {
                         self.visit(part);
                     }
                 }
@@ -208,7 +283,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                 for part in children(node) {
                     self.visit(part);
                 }
-                let target = if kind == "return_statement" { None } else { super::loops::target(self.context, node) };
+                let target = if kind == "return_statement" {
+                    None
+                } else {
+                    super::loops::target(self.context, node)
+                };
                 self.leave(target);
             }
             "for_statement" => self.visit_loop(node, &["init"]),
@@ -216,8 +295,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             "while_statement" | "do_statement" => self.visit_loop(node, &[]),
             "try_statement" | "try_with_resources_statement" => {
                 let parts = children(node);
-                let (handlers, rest): (Vec<Node>, Vec<Node>) = parts.into_iter().partition(|part| part.kind() == "catch_clause");
-                let (finally, rest): (Vec<Node>, Vec<Node>) = rest.into_iter().partition(|part| part.kind() == "finally_clause");
+                let (handlers, rest): (Vec<Node>, Vec<Node>) =
+                    parts.into_iter().partition(|part| part.kind() == "catch_clause");
+                let (finally, rest): (Vec<Node>, Vec<Node>) =
+                    rest.into_iter().partition(|part| part.kind() == "finally_clause");
                 let block = finally.first().copied();
                 self.finallies.extend(block);
                 for part in rest {
@@ -253,12 +334,19 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     /// A loop: the parts javac runs once before it as usual, the rest as code whose reads are not reported.
     fn visit_loop(&mut self, node: Node<'a>, before: &[&str]) {
-        let first: Vec<Node> = before.iter().flat_map(|field| node.children_by_field_name(field, &mut node.walk()).collect::<Vec<_>>()).collect();
+        let first: Vec<Node> = before
+            .iter()
+            .flat_map(|field| node.children_by_field_name(field, &mut node.walk()).collect::<Vec<_>>())
+            .collect();
         for part in &first {
             self.visit(*part);
         }
         let back = usize::from(super::loops::back_edge(self.context, node));
-        let dead: Vec<Node> = if back == 0 { node.children_by_field_name("update", &mut node.walk()).collect() } else { Vec::new() };
+        let dead: Vec<Node> = if back == 0 {
+            node.children_by_field_name("update", &mut node.walk()).collect()
+        } else {
+            Vec::new()
+        };
         self.loops += back;
         for part in children(node) {
             if !first.iter().chain(&dead).any(|done| done.id() == part.id()) {
@@ -272,7 +360,9 @@ impl<'c, 'a> Walk<'c, 'a> {
     fn leave(&mut self, target: Option<Node<'a>>) {
         let kept = self.finallies.clone();
         for (at, block) in kept.iter().enumerate().rev() {
-            if target.is_some_and(|target| block.start_byte() < target.start_byte() || block.end_byte() > target.end_byte()) {
+            if target
+                .is_some_and(|target| block.start_byte() < target.start_byte() || block.end_byte() > target.end_byte())
+            {
                 break;
             }
             self.finallies.truncate(at);

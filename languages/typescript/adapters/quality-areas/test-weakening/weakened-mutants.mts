@@ -1,13 +1,16 @@
 import type { Finding } from '../../static-checks/shared.mts';
-import { hash } from '../typed/repository.mts';
 import {
   type Mutant,
   type MutationFile,
   type MutationReport,
   exceptionRoute,
-  mutantRuleId,
 } from '../typed/mutation.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import { mutantRuleId } from '../../../../../shared/policy.mts';
 import { type Hunk, baseLineOf } from './line-shifts.mts';
+
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
+import { shownCode } from '../../../../../shared/messages/format/shown-code.mts';
 
 type LineRange = readonly [number, number];
 
@@ -31,7 +34,6 @@ type EscapedMutants = { readonly filePath: string; readonly escaped: readonly Mu
 
 const CAUGHT_STATUSES = new Set(['Killed', 'Timeout']);
 const ESCAPED_STATUSES = new Set(['Survived', 'NoCoverage']);
-const CODE_LIMIT = 80;
 
 function startLine(mutant: Mutant): number | undefined {
   return mutant.location?.start?.line;
@@ -48,7 +50,7 @@ function rangesByFile(targets: readonly string[]): Map<string, LineRange[]> {
     const match = /^(.*):(\d+)-(\d+)$/u.exec(target);
     const [, file, first, last] = match ?? [];
     if (file !== undefined) {
-      ranges.set(file, [...(ranges.get(file) ?? []), [Number(first), Number(last)]]);
+      addToGroup(ranges, file, [Number(first), Number(last)]);
     }
   }
   return ranges;
@@ -159,11 +161,6 @@ function caughtKeys(baseFile: MutationFile | undefined): Set<string> {
   return new Set(keyedMutants(caught, (line) => line).map(({ key }) => key));
 }
 
-function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  return `\`${text.length > CODE_LIMIT ? `${text.slice(0, CODE_LIMIT)}…` : text}\``;
-}
-
 function weakenedMessage(
   filePath: string,
   mutant: Mutant,
@@ -171,7 +168,7 @@ function weakenedMessage(
   const change =
     mutant.original === undefined || mutant.replacement === undefined
       ? `${mutant.mutatorName} mutant`
-      : `${mutant.mutatorName} mutant (${inlineCode(mutant.original)} replaced with ${inlineCode(mutant.replacement)})`;
+      : `${mutant.mutatorName} mutant (\`${shownCode(mutant.original)}\` replaced with \`${shownCode(mutant.replacement)}\`)`;
   const outcome = mutant.status === 'NoCoverage' ? 'no test runs it now' : 'it survives now';
   const allowedForm = 'Restore the assertion that caught it, or add one.';
   const route = exceptionRoute(mutantRuleId(mutant.status), filePath);
@@ -184,7 +181,6 @@ function weakenedFinding(
   filePath: string,
   { mutant, key }: KeyedMutant,
 ): Finding & { readonly allowedForm: string } {
-  const line = startLine(mutant);
   const column = mutant.location?.start?.column;
   return {
     tool: analyzerName,
@@ -193,9 +189,10 @@ function weakenedFinding(
     identity: `weakened|${hash(key)}`,
     ...weakenedMessage(filePath, mutant),
     classification: 'enforceable',
-    ...(typeof line === 'number'
-      ? { location: { line, ...(typeof column === 'number' ? { column } : {}) } }
-      : {}),
+    location: {
+      line: Number(startLine(mutant)),
+      ...(typeof column === 'number' ? { column } : {}),
+    },
   };
 }
 

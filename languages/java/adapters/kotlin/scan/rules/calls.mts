@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   LOG_STRING_CONCATENATION,
   SHELL_COMMAND,
@@ -6,7 +7,8 @@ import {
 import { isCompositionRoot, literalAt, literalsIn } from '../kotlin-source.mts';
 import { logCalls } from '../log-calls.mts';
 import { operands } from '../logging/log-format-rules.mts';
-import { isConstantExpression, templatePieces } from '../security/sql-values.mts';
+import { isConstantExpression } from '../security/sql-values.mts';
+import { templatePieces } from '../security/sql-templates.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { ReportedCall } from '../log-calls.mts';
 import type { Span } from '../typed/rule-shapes.mts';
@@ -68,7 +70,7 @@ function builtMessage(scanned: Scanned, argument: Span): boolean {
   }
   return (
     FORMATTED.test(text) ||
-    operands(scanned.code, argument).some((operand) => !isConstantOperand(scanned, operand))
+    operands(scanned, argument).some((operand) => !isConstantOperand(scanned, operand))
   );
 }
 
@@ -89,11 +91,8 @@ export function logTemplates(scanned: Scanned): { rule: string; offset: number }
 
 export function shellCommands(scanned: Scanned): Flagged[] {
   return [...scanned.code.matchAll(LITERAL_PAIR)].flatMap(({ index, 0: text }) => {
-    const second = literalAt(scanned, index + text.length - 1);
-    const first = scanned.literals.find(({ end }) => end === index + 1);
-    if (first === undefined || second === undefined) {
-      return [];
-    }
+    const second = present(literalAt(scanned, index + text.length - 1));
+    const first = present(scanned.literals.find(({ end }) => end === index + 1));
     return SHELLS.has(first.text) && SHELL_FLAGS.has(second.text)
       ? [{ rule: SHELL_COMMAND, offset: first.start, subject: `${first.text} ${second.text}` }]
       : [];

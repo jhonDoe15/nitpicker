@@ -34,7 +34,7 @@ describe.skipIf(!enabled)('the ruff rule snapshot of the rule reference', () => 
   });
 
   it('has every rule of the installed ruff that the preset selects (run npm run gen:rules -- --refresh-ruff)', () => {
-    expect(installed.size).toBeGreaterThan(0);
+    expect(installed.has('F401')).toBe(true);
     expect([...installed].filter(([code, identity]) => snapshot.get(code) !== identity)).toEqual(
       [],
     );

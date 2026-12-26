@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import path from 'node:path';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 type Position = { readonly line: number; readonly column: number };
@@ -20,13 +21,11 @@ function readCompilerConfig(configPath: string): TypeScript.ParsedCommandLine {
   if (read.error !== undefined) {
     throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
   }
-  const config = ts.parseJsonConfigFileContent(
-    read.config,
-    ts.sys,
-    path.dirname(file),
-    { noCheck: false, noEmit: true },
-    file,
-  );
+  const config = parsedByOlderApi(ts, read.config, {
+    directory: path.dirname(file),
+    configPath: file,
+    added: { noCheck: false, noEmit: true },
+  });
   if (config.errors.length > 0) {
     throw new Error(
       config.errors

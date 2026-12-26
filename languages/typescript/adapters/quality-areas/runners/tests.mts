@@ -2,6 +2,7 @@ import type { Finding } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions, TextOutput } from '../typed/area-types.mts';
 import { runNodeTool, parseReportJson } from '../typed/tooling.mts';
 import path from 'node:path';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import {
@@ -12,13 +13,17 @@ import {
 import { coverageFailureFindings, toolErrorFinding } from '../reporting/test-report.mts';
 import { normalizeCrap } from '../reporting/tests.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
-import { readLayout } from '../../typed/head-policy.mts';
+import { readLayout } from '../../../preset/head-policy.mts';
 import { readSlowTestFindings } from '../../slow-tests/slow-tests.mts';
+import { retimeRecorded } from '../../slow-tests/rerun-timings.mts';
 import { runProjectTests } from '../../test-runners/run-project-tests.mts';
 import { projectTestRunner } from '../../test-runners/typed/runner-tools.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { mockPinVerdict } from '../../test-runners/mock-pin-rerun.mts';
-import { hasProjectTests, projectTestFiles } from '../../test-runners/test-run.mts';
+import {
+  hasProjectTests,
+  projectTestFiles,
+} from '../../test-runners/selection/project-test-files.mts';
 import {
   TESTS_FAILED_SKIPPED_RULE,
   TESTS_NOT_RUN_RULE,
@@ -43,6 +48,7 @@ export function runPolicyTests(options: QualityAreaOptions): Finding[] {
 async function preparedCoverage(
   options: QualityAreaOptions,
   directory: string,
+  runTests: typeof runProjectTests,
 ): Promise<Finding[]> {
   const prepared = preparedTestRun(options, directory);
   if (prepared.findings !== undefined) {
@@ -54,7 +60,9 @@ async function preparedCoverage(
   }
   return [
     ...readCoverageFindings(options, prepared.report),
-    ...(await readSlowTestFindings(options, prepared.report)),
+    ...(await readSlowTestFindings(options, prepared.report, (_, suspects) =>
+      retimeRecorded(options, suspects, runTests),
+    )),
   ];
 }
 
@@ -65,12 +73,12 @@ export async function runCoverage(
 ): Promise<Finding[]> {
   const prepared = options.preparedTestResults;
   if (prepared !== undefined && prepared !== '') {
-    return preparedCoverage(options, prepared);
+    return preparedCoverage(options, prepared, runTests);
   }
   const run = await runTests(options);
   if (run.failed) {
     await rm(path.join(options.projectRoot, COVERAGE_REPORT_PATH), { force: true });
-    const mockPin = await mockPinVerdict(options, run, output);
+    const mockPin = await mockPinVerdict(options, run, { output });
     return coverageFailureFindings(options, run, { mockPin });
   }
   if (run.report.numTotalTests === 0) {
@@ -87,13 +95,14 @@ export async function runCoverage(
 function keepCoverageReport(options: QualityAreaOptions): void {
   const directory = options.keepCoverageReport;
   const source = path.join(options.projectRoot, COVERAGE_REPORT_PATH);
-  if (directory === undefined || directory === '' || !existsSync(source)) {
+  if (directory === undefined || directory === '') {
     return;
   }
-  const target = path.resolve(directory, `${options.snapshot}-coverage-final.json`);
-  if (path.relative(directory, target).startsWith('..')) {
-    return;
-  }
+  const target = insideFolder(
+    directory,
+    `${options.snapshot}-coverage-final.json`,
+    'Kept coverage report',
+  );
   mkdirSync(directory, { recursive: true });
   copyFileSync(source, target);
 }

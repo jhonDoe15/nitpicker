@@ -3,7 +3,7 @@
 use super::unnecessary::State;
 use crate::engine::source::SourceFile;
 use crate::java::pmd::coded::ctx::Ctx;
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
 const ALPHA: &str = "[A-Za-z]";
@@ -12,7 +12,9 @@ const SPACE: &str = "[ \\t\\n\\x0B\\x0C\\r]";
 const ANY: &str = "[^\\n\\r\\x{85}\\x{2028}\\x{2029}]";
 
 fn type_part() -> String {
-    format!("((?:{ALPHA}{WORD}*\\.)*(?:{ALPHA}{WORD}*))?(?:#{WORD}*(?:\\(([.A-Za-z0-9_ \\t\\n\\x0B\\x0C\\r,\\[\\]]*)\\))?)?")
+    format!(
+        "((?:{ALPHA}{WORD}*\\.)*(?:{ALPHA}{WORD}*))?(?:#{WORD}*(?:\\(([.A-Za-z0-9_ \\t\\n\\x0B\\x0C\\r,\\[\\]]*)\\))?)?"
+    )
 }
 
 static PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -31,7 +33,8 @@ static PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     .collect()
 });
 
-static PARAMETER_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new("[ \\t\\n\\x0B\\x0C\\r]*,[ \\t\\n\\x0B\\x0C\\r]*").expect("split"));
+static PARAMETER_SPLIT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[ \\t\\n\\x0B\\x0C\\r]*,[ \\t\\n\\x0B\\x0C\\r]*").expect("split"));
 
 /// PMD's `removeCommentMarkup` for one line.
 fn without_markup(line: &str) -> &str {
@@ -41,10 +44,8 @@ fn without_markup(line: &str) -> &str {
         3
     } else if line.starts_with("//") || line.starts_with("/*") {
         2
-    } else if line.starts_with('*') {
-        1
     } else {
-        0
+        usize::from(line.starts_with('*'))
     };
     line[from..].trim_matches(|c: char| c <= ' ')
 }
@@ -55,7 +56,11 @@ fn lines(text: &str) -> Vec<&str> {
     while !rest.is_empty() {
         let end = rest.find(['\n', '\r']).unwrap_or(rest.len());
         found.push(&rest[..end]);
-        let skip = if rest[end..].starts_with("\r\n") { 2 } else { usize::from(end < rest.len()) };
+        let skip = if rest[end..].starts_with("\r\n") {
+            2
+        } else {
+            usize::from(end < rest.len())
+        };
         rest = &rest[end + skip..];
     }
     found
@@ -77,7 +82,7 @@ fn doc_comments(file: &SourceFile) -> Vec<String> {
         let kids: Vec<_> = node.children(&mut cursor).collect();
         stack.extend(kids.into_iter().rev());
     }
-    all.sort_by_key(|node| node.start_byte());
+    all.sort_by_key(crate::engine::tree::Node::start_byte);
     for node in all {
         let text = file.text_of(node);
         let line = node.start_position().row;
@@ -110,27 +115,25 @@ pub fn references(ctx: &Ctx, state: &mut State) -> bool {
     for comment in doc_comments(ctx.file) {
         let filtered: Vec<&str> = lines(&comment).into_iter().map(without_markup).collect();
         let text = filtered.join("\n");
-        for pattern in PATTERNS.iter() {
-            for found in pattern.captures_iter(&text) {
-                if let Some(name) = found.get(1) {
-                    if !named(ctx, state, name.as_str()) {
-                        return false;
-                    }
-                }
-                if let Some(parameters) = found.get(2).filter(|_| pattern.captures_len() > 2) {
-                    for parameter in PARAMETER_SPLIT.split(parameters.as_str()) {
-                        if !named(ctx, state, parameter) {
-                            return false;
-                        }
-                    }
-                }
-                if state.singles.is_empty() {
-                    return true;
-                }
+        for found in PATTERNS.iter().flat_map(|pattern| pattern.captures_iter(&text)) {
+            if !reference_names(&found).all(|name| named(ctx, state, name)) {
+                return false;
+            }
+            if state.singles.is_empty() {
+                return true;
             }
         }
     }
     true
+}
+
+/// The class a reference names, then the types of the parameters written behind it.
+fn reference_names<'t>(found: &Captures<'t>) -> impl Iterator<Item = &'t str> {
+    let parameters = found
+        .get(2)
+        .map(|parameters| PARAMETER_SPLIT.split(parameters.as_str()));
+    let class = found.get(1).map(|name| name.as_str());
+    class.into_iter().chain(parameters.into_iter().flatten())
 }
 
 fn named(ctx: &Ctx, state: &mut State, reference: &str) -> bool {
@@ -142,10 +145,16 @@ fn named(ctx: &Ctx, state: &mut State, reference: &str) -> bool {
     let index = ctx.machine.resolver.index;
     let compact: String = reference.chars().filter(|c| !c.is_whitespace()).collect();
     if !state.wide_types.is_empty() {
-        let Some(class) = class_part(&compact) else { return false };
-        state.wide_types.retain(|entry| !index.has(&format!("{}.{class}", entry.name)));
+        let Some(class) = class_part(&compact) else {
+            return false;
+        };
+        state
+            .wide_types
+            .retain(|entry| !index.has(&format!("{}.{class}", entry.name)));
     }
-    state.wide_static.retain(|entry| !(index.has(&entry.name) && index.has(&format!("{}.{reference}", entry.name))));
+    state
+        .wide_static
+        .retain(|entry| !(index.has(&entry.name) && index.has(&format!("{}.{reference}", entry.name))));
     true
 }
 
@@ -158,6 +167,7 @@ fn class_part(name: &str) -> Option<&str> {
     let class = &name[..end];
     let mut chars = class.chars();
     let first = chars.next()?;
-    let valid = (first.is_alphabetic() || first == '_' || first == '$') && chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$' || c == '.');
+    let valid = (first.is_alphabetic() || first == '_' || first == '$')
+        && chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$' || c == '.');
     valid.then_some(class)
 }

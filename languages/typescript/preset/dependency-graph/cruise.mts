@@ -1,14 +1,15 @@
-import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
-import { spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
+import type { SpawnSyncReturns } from 'node:child_process';
+import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
 import path from 'node:path';
 import { isInsideRoot } from '../layout/source-root/root-paths.mts';
-import { linkPolicyFile as untypedLinkPolicyFile } from '../../../../core/tooling/policy-links.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { readLayout as untypedReadLayout } from '../head-policy.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { readLayout } from '../head-policy.mts';
 import { EXCLUDED_PATH_PATTERN } from '../layout.mts';
-import { layoutTransformFor as untypedLayoutTransformFor } from '../tool-configs.mts';
+import { layoutTransformFor } from '../tool-configs.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
+import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
 import {
   cruiserNodeArguments,
@@ -22,31 +23,14 @@ import type {
   GraphModule,
 } from './graph-types.mts';
 
+const MAX_GRAPH_BYTES = 50 * 1024 * 1024;
+
 type TsconfigTransform = (text: string, targetPath: string) => string;
-type LinkedConfig = { readonly targetPath: string; readonly remove: () => void };
 type ToolRun = {
   readonly policyRoot: string;
   readonly projectRoot: string;
   readonly name: string;
 };
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-const spawnSyncWithOutputFile: (
-  command: string,
-  args: readonly string[],
-  options: SpawnSyncOptionsWithStringEncoding,
-) => SpawnSyncReturns<string> = untypedSpawnSyncWithOutputFile;
-const linkPolicyFile: (
-  source: string,
-  target: string,
-  transform: TsconfigTransform,
-) => LinkedConfig = untypedLinkPolicyFile;
-const readLayout: () => Layout & { readonly excludePattern?: string | undefined } =
-  untypedReadLayout;
-const layoutTransformFor: (
-  policyFileName: string,
-  layout: Layout,
-) => TsconfigTransform | undefined = untypedLayoutTransformFor;
 
 const projectRoot = path.resolve(import.meta.dirname, '../../../..');
 const dependencyCruiser = path.join(
@@ -69,14 +53,14 @@ export function graphTsconfigFrom(transform: TsconfigTransform | undefined): Tsc
   if (transform === undefined) {
     throw new TypeError(`No layout transform for ${POLICY_TYPESCRIPT_CONFIG}`);
   }
-  return (text, targetPath) => {
+  return forOlderCompilers((text, targetPath) => {
     const config = fieldsOf(parseJson(transform(text, targetPath)));
     const compilerOptions = {
       ...fieldsOf(config['compilerOptions']),
       rewriteRelativeImportExtensions: false,
     };
     return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
-  };
+  });
 }
 
 function withProjectTypeScriptConfig(
@@ -118,7 +102,7 @@ function spawnDependencyCruiser(
       cwd: projectRoot,
       env: { ...process.env, ...environment },
       encoding: 'utf8',
-      maxBuffer: 50 * 1024 * 1024,
+      maxBuffer: MAX_GRAPH_BYTES,
       timeout: TOOL_RUN_CEILING_MS,
     },
   );
@@ -162,7 +146,9 @@ export function cruise(
   paths: readonly string[],
   { typeScriptRoot = projectRoot }: { readonly typeScriptRoot?: string } = {},
 ): DependencyGraph {
-  if (paths.length === 0) return { modules: [] };
+  if (paths.length === 0) {
+    return { modules: [] };
+  }
   const result = withProjectTypeScriptConfig(
     {
       policyRoot: projectRoot,
@@ -206,32 +192,38 @@ function internalTarget(
   dependency: GraphDependency,
   { modulePaths, root }: EdgeContext,
 ): string | undefined {
-  if (typeof dependency.resolved !== 'string') return undefined;
+  if (typeof dependency.resolved !== 'string') {
+    return undefined;
+  }
   const target = normalizePath(dependency.resolved);
   return modulePaths.has(target) && isWithinRoot(target, root) ? target : undefined;
 }
 
 function recordEdge(
-  edgeKinds: Map<string, GraphEdge['kind']>,
+  edgeKinds: Map<string, GraphEdge>,
   { source, target, dependency }: { source: string; target: string; dependency: GraphDependency },
 ): void {
-  const key = `${source}\0${target}`;
+  const key = JSON.stringify([source, target]);
   const kind = isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime';
-  if (edgeKinds.get(key) !== 'runtime') {
-    edgeKinds.set(key, kind);
+  if (edgeKinds.get(key)?.kind !== 'runtime') {
+    edgeKinds.set(key, { source, target, kind });
   }
 }
 
 function recordModuleEdges(
-  edgeKinds: Map<string, GraphEdge['kind']>,
+  edgeKinds: Map<string, GraphEdge>,
   module: GraphModule,
   context: EdgeContext,
 ): void {
   const source = normalizePath(module.source);
-  if (!isWithinRoot(source, context.root)) return;
+  if (!isWithinRoot(source, context.root)) {
+    return;
+  }
   for (const dependency of module.dependencies ?? []) {
     const target = internalTarget(dependency, context);
-    if (target !== undefined) recordEdge(edgeKinds, { source, target, dependency });
+    if (target !== undefined) {
+      recordEdge(edgeKinds, { source, target, dependency });
+    }
   }
 }
 
@@ -244,13 +236,12 @@ export function internalEdges(graph: unknown, sourceRoot: string): GraphEdge[] {
     root: normalizePath(sourceRoot).replace(/\/$/, ''),
     modulePaths: new Set(graph.modules.map((module) => normalizePath(module.source))),
   };
-  const edgeKinds = new Map<string, GraphEdge['kind']>();
-  for (const module of graph.modules) recordModuleEdges(edgeKinds, module, context);
+  const edgeKinds = new Map<string, GraphEdge>();
+  for (const module of graph.modules) {
+    recordModuleEdges(edgeKinds, module, context);
+  }
 
-  return [...edgeKinds].map(([key, kind]) => {
-    const [source = '', target = ''] = key.split('\0');
-    return { source, target, kind };
-  });
+  return [...edgeKinds.values()];
 }
 
 export function projectSources(

@@ -1,0 +1,205 @@
+{
+  "preset": "java",
+  "disable": ["mutation"],
+  "exclude": ["**/fixtures/**"],
+  "exceptions": [
+    {
+      "rule": "errorprone/PackageLocation",
+      "paths": ["gradle/**"],
+      "reason": "The build scripts compile these folders by path at run time, so a folder is named after the helper it holds and not after the package."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/design/JsonOut.java",
+        "gradle/design/resolve/Project.java",
+        "gradle/design/resolve/Typer.java",
+        "gradle/design/scan/BodyScanner.java",
+        "gradle/design/scan/Mutations.java",
+        "gradle/design/syntax/Names.java"
+      ],
+      "reason": "These walks go one level down a syntax tree, a type or a JSON value per call, or one supertype up while visiting each type once, and the program runs with a 32 MB stack."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/design/facts/Lombok.java"],
+      "reason": "A lombok.config that cannot be read counts as one that renames the getters, so they are left out and not guessed."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": [
+        "gradle/errorprone/report/sources/ImmutableReach.java",
+        "gradle/errorprone/report/sources/LombokConfig.java"
+      ],
+      "reason": "A jar that cannot be opened is javac's to report: it may hold the Immutable annotation, so that check stays on, and Lombok cannot run from it."
+    },
+    {
+      "rule": "pmd/PathFromParameter",
+      "paths": ["gradle/errorprone/report/jobs/SourceSet.java"],
+      "reason": "The folder is named after a slice of the compile, such as slice-2, and the build that starts this program chooses where it goes."
+    },
+    {
+      "rule": "errorprone/DefaultPackage",
+      "paths": [
+        "gradle/CpdReport.java",
+        "gradle/StructureMetrics.java",
+        "gradle/generated/GeneratedClasses.java"
+      ],
+      "reason": "Gradle, Maven, the shared JVM hosts and the parity scripts start these programs by the name of their file."
+    },
+    {
+      "rule": "spotbugs/PATH_TRAVERSAL_IN",
+      "paths": [
+        "gradle/CpdReport.java",
+        "gradle/StructureMetrics.java",
+        "gradle/structure/StructureReport.java"
+      ],
+      "reason": "The build that starts these programs names the files and folders to read and write, and no input comes from anyone else."
+    },
+    {
+      "rule": "pmd/AvoidCatchingGenericException",
+      "paths": ["gradle/CpdReport.java"],
+      "reason": "A file that PMD cannot read for any reason is listed as skipped, so it does not cost the report of all the others."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/CpdReport.java"],
+      "reason": "PMD lexes the file again and puts the same lexical error in its report, which is where it is read."
+    },
+    {
+      "rule": "duplicates/duplicate-clone",
+      "paths": ["gradle/design/JsonOut.java"],
+      "reason": "This program and the Kotlin one are compiled apart, each from its own folder, so each needs its own JSON writer."
+    },
+    {
+      "rule": "pmd/CloseResource",
+      "paths": ["gradle/host/ToolHost.java"],
+      "reason": "The thread that answers a connection closes it, not the loop that accepts it."
+    },
+    {
+      "rule": "pmd/AvoidThreadGroup",
+      "paths": ["gradle/host/job/MainThread.java"],
+      "reason": "A tool's main program counts as running until its last thread ends, and only a thread group lists the threads that a program started."
+    },
+    {
+      "rule": "pmd/UnboundedWait",
+      "paths": ["gradle/host/job/MainThread.java", "gradle/host/load/JobExit.java"],
+      "reason": "A tool and its shutdown hooks may take as long as they need, as in a JVM of their own. The client holds the time limit and kills the host when it passes."
+    },
+    {
+      "rule": "forbiddenapis/new-thread",
+      "paths": [
+        "gradle/host/ToolHost.java",
+        "gradle/host/job/MainThread.java",
+        "gradle/host/load/JobExit.java"
+      ],
+      "reason": "A program runs on a thread of its own named main, as the java command does it, and hands over its shutdown hooks as unstarted threads. Each connection gets a new thread too, because a pooled one would keep what a tool left in its thread-locals."
+    },
+    {
+      "rule": "pmd/AvoidCatchingThrowable",
+      "paths": ["gradle/host/job/MainThread.java"],
+      "reason": "The java command prints whatever main throws, an Error too, and exits with status 1. A hosted program has to end the same way."
+    },
+    {
+      "rule": "errorprone/SystemOut",
+      "paths": ["gradle/host/job/MainThread.java", "gradle/host/io/JobStreams.java"],
+      "reason": "The host answers with what a tool writes to the standard streams, so it replaces them and prints the messages of the java command there."
+    },
+    {
+      "rule": "pmd/SystemPrintln",
+      "paths": ["gradle/host/job/MainThread.java"],
+      "reason": "The program ends with the messages the java command prints on standard error, and the host sends them to its client."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": [
+        "gradle/host/HostCharset.java",
+        "gradle/host/HostFiles.java",
+        "gradle/host/Reply.java",
+        "gradle/host/ToolHost.java",
+        "gradle/host/job/JdkTools.java",
+        "gradle/host/job/MainThread.java",
+        "gradle/host/load/ExitRewriter.java",
+        "gradle/host/load/HostLoader.java",
+        "gradle/host/load/OpenJars.java"
+      ],
+      "reason": "These failures are expected answers: an unknown encoding or locale, a file that cannot be touched or removed while the host ends, a client that left, a missing main class, a jar that was only read, a jar location that the JDK's own loader handles, a package that another thread defined first, a class file that the JVM has to judge itself, and any failure of a tool, which is sent to the client."
+    },
+    {
+      "rule": "errorprone/InconsistentOverloads",
+      "paths": ["gradle/host/load/Exit.java"],
+      "reason": "These methods stand in for instance methods of Runtime in a tool's bytecode, where the receiver always comes before the arguments."
+    },
+    {
+      "rule": "errorprone/BanClassLoader",
+      "paths": ["gradle/host/job/MainPrograms.java", "gradle/host/load/HostLoader.java"],
+      "reason": "Loading a tool from the class path the build resolved is what the host is for."
+    },
+    {
+      "rule": "javac/deprecation",
+      "paths": ["gradle/host/load/ToolClass.java"],
+      "reason": "A class path that a jar manifest names need not be a valid URI, so only the URL constructor reads every location."
+    },
+    {
+      "rule": "pmd/AvoidCatchingGenericException",
+      "paths": ["gradle/host/ToolHost.java", "gradle/host/load/ExitRewriter.java"],
+      "reason": "A tool may fail in any way and a class file may be malformed in any way. The client still needs an answer, and an unreadable class goes to the JVM as it is."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": ["gradle/kotlin-psi/json/Json.java"],
+      "reason": "The writer goes one level down a JSON value per call, and the program runs with a 512 MB stack."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
+        "gradle/kotlin-psi/catches/Handler.java",
+        "gradle/kotlin-psi/design/resolve/Typer.java",
+        "gradle/kotlin-psi/design/walk/Walk.java",
+        "gradle/kotlin-psi/facts/FactsCollector.java",
+        "gradle/kotlin-psi/facts/launches/UseLaunches.java",
+        "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
+        "gradle/kotlin-psi/facts/updates/ValueScan.java",
+        "gradle/kotlin-psi/metrics/MetricsCollector.java",
+        "gradle/kotlin-psi/mutation/MutationFacts.java"
+      ],
+      "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
+    },
+    {
+      "rule": "structure/near-duplicate",
+      "paths": ["gradle/kotlin-psi/json/Json.java", "gradle/kotlin-psi/syntax/Lines.java"],
+      "reason": "The build compiles each helper program from its own folder, so this one cannot share a class with the Java ones."
+    },
+    {
+      "rule": "structure/duplicate-definition",
+      "paths": ["gradle/kotlin-psi/syntax/Nullable.java"],
+      "reason": "The build compiles each helper program from its own folder, so each needs its own annotation."
+    },
+    {
+      "rule": "forbiddenapis/new-thread",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java"],
+      "reason": "The parser and the walks go as deep as the source is nested, and only a thread of its own gets a stack that is large enough."
+    },
+    {
+      "rule": "pmd/UnboundedWait",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java"],
+      "reason": "The program is done when its thread is. The build that starts it holds the time limit."
+    },
+    {
+      "rule": "pmd/AvoidCatchingGenericException",
+      "paths": ["gradle/kotlin-psi/Reports.java"],
+      "reason": "A failure of the design facts is written to the report, and a file whose mutation facts fail is reported and left out, so neither costs the other reports."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java", "gradle/kotlin-psi/Reports.java"],
+      "reason": "The program answers a failure with its exit code, and a source that cannot be measured is reported and left out."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/kotlin-psi/design/DesignFacts.java"],
+      "reason": "A function that is nested too deeply for the stack is reported and left out, and so is every fact that points to it."
+    }
+  ]
+}

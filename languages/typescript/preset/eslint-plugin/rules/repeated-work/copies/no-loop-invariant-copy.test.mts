@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-loop-invariant-copy.mts';
 
 const messageId = 'copyPerPass';
 
@@ -22,7 +21,7 @@ const EXPECTED = [
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
 
-tester.run('no-loop-invariant-copy', rule, {
+tester.run('no-loop-invariant-copy', {
   valid: cases(`
 export function f(xs: Row[], buf: number[], history: number[][]) { for (const x of xs) { fill(buf, x);
   history.push([...buf]); } }
@@ -48,6 +47,11 @@ export function f(xs: Row[], out: Report[]) { const lines = ["a", "b"]; for (con
 export function f(lines: string[], out: Report[]) { for (const x of [1, 2]) { out.push({ x, lines: [...lines] }); } }
 
 export function f(lines: string[], out: Report[]) { out.push({ lines: [...lines] }); }
+
+export function f(xs: Row[], out: Report[]) { for (const x of xs) { out.push({ x, list: make() }); } }
+
+export function f(xs: Row[], out: Report[], args: string[]) { for (const x of xs) {
+  out.push({ x, list: make(...args) }); } }
 
 export function f(xs: Row[], lines: string[]) { for (const x of xs) { send([...lines], x); } }
 declare function send(lines: string[], x: Row): void;

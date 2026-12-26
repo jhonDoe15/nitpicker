@@ -1,14 +1,15 @@
 //! PreferTestParameter: `@TestParameters` that lists every constant of an enum or both booleans of the only parameter.
+use super::Context;
 use super::annotation_args::annotation_value;
-use super::consts::{constant, Const};
+use super::consts::{Const, constant};
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::hierarchy::formals;
 use super::inject_checks::{annotation_class, annotations_of};
 use super::nodes::name_position;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::named_children;
-use crate::java::types::model::{flag, Type};
+use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const TEST_PARAMETER: &str = "com.google.testing.junit.testparameterinjector.TestParameter";
@@ -20,7 +21,8 @@ fn is_word(character: char) -> bool {
 
 /// `Pattern.compile("\\b" + Pattern.quote(constant) + "\\b").matcher(value).find()`.
 fn mentions(value: &str, constant: &str) -> bool {
-    let boundary = |before: Option<char>, after: Option<char>| before.is_some_and(is_word) != after.is_some_and(is_word);
+    let boundary =
+        |before: Option<char>, after: Option<char>| before.is_some_and(is_word) != after.is_some_and(is_word);
     value.match_indices(constant).any(|(at, found)| {
         let before = value[..at].chars().next_back();
         let after = value[at + found.len()..].chars().next();
@@ -30,7 +32,10 @@ fn mentions(value: &str, constant: &str) -> bool {
 
 fn strings_of(context: &Context, value: Node, found: &mut Vec<String>) {
     if value.kind() == "element_value_array_initializer" {
-        for part in named_children(value).into_iter().filter(|part| !part.kind().ends_with("comment")) {
+        for part in named_children(value)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+        {
             strings_of(context, part, found);
         }
     } else if let Some(Const::Str(text)) = constant(context, value) {
@@ -43,7 +48,12 @@ fn expected_constants(context: &Context, kind: &Type) -> Vec<String> {
         Type::Primitive("boolean") => vec!["true".to_string(), "false".to_string()],
         Type::Class(name, _) if name == "java.lang.Boolean" => vec!["true".to_string(), "false".to_string()],
         Type::Class(name, _) => match context.resolver.index.get(name) {
-            Some(info) if info.flags & flag::ENUM != 0 => info.fields.iter().filter(|field| field.flags & flag::ENUM != 0).map(|field| field.name.clone()).collect(),
+            Some(info) if info.flags & flag::ENUM != 0 => info
+                .fields
+                .iter()
+                .filter(|field| field.flags & flag::ENUM != 0)
+                .map(|field| field.name.clone())
+                .collect(),
             _ => Vec::new(),
         },
         _ => Vec::new(),
@@ -51,16 +61,24 @@ fn expected_constants(context: &Context, kind: &Type) -> Vec<String> {
 }
 
 pub fn prefer_test_parameter(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" {
+    if method.tag() != "method_declaration" {
         return;
     }
     let parameters = formals(method);
     let [parameter] = parameters.as_slice() else { return };
     let parameter = *parameter;
-    if annotations_of(parameter).into_iter().any(|annotation| annotation_class(context, annotation).as_deref() == Some(TEST_PARAMETER)) {
+    if annotations_of(parameter)
+        .into_iter()
+        .any(|annotation| annotation_class(context, annotation).as_deref() == Some(TEST_PARAMETER))
+    {
         return;
     }
-    let Some(kind) = parameter.child_by_field_name("type").and_then(|written| context.resolver.type_node(written)) else { return };
+    let Some(kind) = parameter
+        .child_by_field_name("type")
+        .and_then(|written| context.resolver.type_node(written))
+    else {
+        return;
+    };
     let expected = expected_constants(context, &kind);
     if expected.is_empty() {
         return;
@@ -79,7 +97,11 @@ pub fn prefer_test_parameter(context: &Context, method: Node) {
         }
         removed.push(annotation);
     }
-    if !expected.iter().all(|name| values.iter().any(|value| mentions(value, name))) || values.len() != expected.len() {
+    if !expected
+        .iter()
+        .all(|name| values.iter().any(|value| mentions(value, name)))
+        || values.len() != expected.len()
+    {
         return;
     }
     let mut fix = Fix::new();

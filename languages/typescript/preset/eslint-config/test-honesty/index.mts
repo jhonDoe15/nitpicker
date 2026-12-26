@@ -1,14 +1,17 @@
 import path from 'node:path';
-import vitest from '@vitest/eslint-plugin';
 import type { ESLint, Linter } from 'eslint';
-import jest from 'eslint-plugin-jest';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { codeExtensions } from '../../layout.mts';
 import { escapeHatchLinterOptions } from '../strict/strict-escape-hatches.mts';
 import { type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
-import { testAreaGlobsFor } from '../typed/glob-views.mts';
+import { testAreaGlobsFor } from '../strict-tests.mts';
 import { restrictedMatchers } from './restricted-matchers.mts';
 import { browserTestPlugins, browserTestRuleIds } from './browser-tests/browser-test-rules.mts';
+import type { MockClearingScope } from './mock-clearing/mock-clearing.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
+
+const vitest = policyPlugin('@vitest/eslint-plugin');
+const jest = policyPlugin('eslint-plugin-jest');
 
 type TestLayout = ScopeLayout & {
   readonly unitTestGlobs: string[];
@@ -24,10 +27,17 @@ type Restores = {
 type StubOptions = {
   readonly runner?: string;
   readonly setupFiles?: string[];
+  readonly setupFilesBesideTests?: string[];
   readonly stubRestores?: readonly Restores[];
-  readonly mockClearingScopes?: readonly string[];
+  readonly mockClearingScopes?: readonly MockClearingScope[];
   readonly testRootsOnDisk?: string[];
   readonly assertionFunctionNames?: string[];
+};
+
+type MockClearingBlock = {
+  readonly clearing: MockClearingScope['clearing'];
+  readonly entry: Linter.RuleEntry;
+  readonly areas: readonly string[];
 };
 
 const ERROR = 'error';
@@ -125,6 +135,7 @@ function honestyRulesBlock(
       'nitpicker/no-comments': [ERROR, { suppressionsOnly: true }],
       'nitpicker/no-shared-test-state': ERROR,
       'nitpicker/no-uncleared-shared-mock': ERROR,
+      'nitpicker/no-undefined-orm-filter': ERROR,
       'nitpicker/no-copy-pasted-tests': [ERROR, runnerOption],
       'nitpicker/fake-timers-require-restore': ERROR,
       'nitpicker/no-real-time-random-or-network': [ERROR, runnerOption],
@@ -135,6 +146,9 @@ function honestyRulesBlock(
       'nitpicker/no-unowned-async-assertion': ERROR,
       'nitpicker/no-weak-assertion': ERROR,
       'nitpicker/no-fixed-port-in-tests': ERROR,
+      'nitpicker/no-unhandled-request-passthrough': ERROR,
+      'nitpicker/no-moving-image-in-tests': ERROR,
+      'nitpicker/no-inherited-git-environment': ERROR,
       'nitpicker/no-listing-order-in-assertions': ERROR,
       'nitpicker/no-wall-clock-bound-in-tests': ERROR,
       ...matcherRules(runner),
@@ -142,32 +156,55 @@ function honestyRulesBlock(
   };
 }
 
-function mockClearingBlocks(scopes: readonly string[]) {
-  if (scopes.length === 0) {
-    return [];
-  }
+function mockClearingBlock(
+  scopes: readonly MockClearingScope[],
+  { clearing, entry, areas }: MockClearingBlock,
+) {
+  const folders = scopes
+    .filter((each) => each.clearing === clearing)
+    .map(({ scope }) => path.posix.join(scope === '.' ? '' : scope, `**/*.${codeExtensions}`));
+  const files = areas.flatMap((area) => folders.map((folder) => [area, folder]));
+  return files.length === 0
+    ? []
+    : [
+        {
+          files,
+          plugins: { nitpicker: nitpickerRules },
+          rules: { 'nitpicker/no-uncleared-shared-mock': entry },
+        },
+      ];
+}
+
+function mockClearingBlocks(
+  layout: TestLayout,
+  { scopes, areas }: { scopes: readonly MockClearingScope[]; areas: readonly string[] },
+) {
   return [
-    {
-      files: scopes.map((scope) =>
-        scope === '.' ? `**/*.${codeExtensions}` : path.posix.join(scope, `**/*.${codeExtensions}`),
-      ),
-      plugins: { nitpicker: nitpickerRules },
-      rules: { 'nitpicker/no-uncleared-shared-mock': 'off' },
-    },
+    ...mockClearingBlock(scopes, {
+      clearing: 'restores',
+      entry: [ERROR, { restoresAll: true }],
+      areas,
+    }).map((block) => ({ ...block, ignores: layout.excludedGlobs })),
+    ...mockClearingBlock(scopes, { clearing: 'clears', entry: 'off', areas }),
   ];
 }
 
-function setupFileBlocks(setupFiles: string[]) {
-  if (setupFiles.length === 0) {
-    return [];
-  }
-  return [
-    {
-      files: setupFiles,
-      plugins: { nitpicker: nitpickerRules },
-      rules: { 'nitpicker/no-production-imports-in-setup-files': ERROR },
+function setupFileBlocks(setupFiles: string[], setupFilesBesideTests: string[]) {
+  const beside = {
+    files: setupFilesBesideTests,
+    plugins: { nitpicker: nitpickerRules },
+    rules: { 'nitpicker/no-production-imports-in-setup-files': ERROR },
+  };
+  const all = {
+    files: setupFiles,
+    plugins: { nitpicker: nitpickerRules },
+    rules: {
+      'nitpicker/no-unhandled-request-passthrough': ERROR,
+      'nitpicker/no-moving-image-in-tests': ERROR,
+      'nitpicker/no-inherited-git-environment': ERROR,
     },
-  ];
+  };
+  return [beside, all].filter(({ files }) => files.length > 0);
 }
 
 export function testHonestyConfigFor(
@@ -175,6 +212,7 @@ export function testHonestyConfigFor(
   {
     runner = 'vitest',
     setupFiles = [],
+    setupFilesBesideTests = setupFiles,
     stubRestores = [],
     mockClearingScopes = [],
     testRootsOnDisk = layout.testRoots,
@@ -201,7 +239,7 @@ export function testHonestyConfigFor(
       plugins: { nitpicker: nitpickerRules },
       rules: { 'nitpicker/no-uncollected-tests': [ERROR, runnerOption] },
     },
-    ...setupFileBlocks(setupFiles),
-    ...mockClearingBlocks(mockClearingScopes),
+    ...setupFileBlocks(setupFiles, setupFilesBesideTests),
+    ...mockClearingBlocks(layout, { scopes: mockClearingScopes, areas: files }),
   ]);
 }

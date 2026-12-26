@@ -4,15 +4,22 @@ import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import type { ConfigLayer } from '../../../shared/values/config-types.mts';
-import { fieldOf, isPlainObject, messageOf, textOf } from '../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  isPlainObject,
+  messageOf,
+  textOf,
+  withoutByteOrderMark,
+} from '../../../shared/values/readers.mts';
 import { validateExtends } from './settings.mts';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 
 type Extension = { readonly file: string; readonly label: string; readonly from: ConfigLayer };
 
 export function parseConfigFile(file: string, label: string): unknown {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
+    parsed = JSON.parse(withoutByteOrderMark(readFileSync(file, 'utf8')));
   } catch (error) {
     throw new Error(`${label} is not valid JSON: ${messageOf(error)}`, { cause: error });
   }
@@ -35,10 +42,6 @@ export function repositoryRootOf(directory: string): string {
       { cause: error },
     );
   }
-}
-
-function labelOf(repositoryRoot: string, file: string): string {
-  return path.relative(repositoryRoot, file).split(path.sep).join('/');
 }
 
 function extendedFile({
@@ -87,7 +90,7 @@ export function readLayers(
       validateExtendsOf(layer);
       root ??= repositoryRootOf(path.dirname(layer.file));
       const file = extendedFile({ layer, repositoryRoot: root });
-      const label = labelOf(root, file);
+      const label = posixRelative(root, file);
       rejectCycle(layers, { file, label, from: layer });
       layers.push(readLayer(file, label));
     }

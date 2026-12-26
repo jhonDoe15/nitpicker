@@ -28,24 +28,41 @@ pub struct Bound {
 pub type Env<'p> = Vec<(&'p str, Bound)>;
 
 const OPTIONAL_FIELDS: &[&str] = &["return_type", "type_parameters"];
-const OPTIONAL_KINDS: &[&str] = &["visibility_modifier", "function_modifiers", "where_clause", "attribute_item", "inner_attribute_item"];
+const OPTIONAL_KINDS: &[&str] = &[
+    "visibility_modifier",
+    "function_modifiers",
+    "where_clause",
+    "attribute_item",
+    "inner_attribute_item",
+];
 const LET_TYPE: (&str, &str) = ("let_declaration", "type");
 
 pub use crate::custom::java::pattern::evened;
 
 fn meta_of(text: &str) -> Option<Meta> {
-    let valid = |rest: &str| !rest.is_empty() && rest.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+    let valid = |rest: &str| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_')
+    };
     if let Some(rest) = text.strip_prefix(MANY).filter(|rest| valid(rest)) {
         return Some(Meta::Many(rest.to_string()));
     }
-    text.strip_prefix(ONE).filter(|rest| valid(rest)).map(|rest| Meta::One(rest.to_string()))
+    text.strip_prefix(ONE)
+        .filter(|rest| valid(rest))
+        .map(|rest| Meta::One(rest.to_string()))
 }
 
 /// The metavariable a node's whole text is, as written or in a form `language::rust::placed` gave it so it reads in
 /// its place (`$X;`, `$X,`, `$X!{}`, `$X: __NpAny`, `$X => __NpAny`).
 fn standing(written: &str) -> Option<Meta> {
     let bare = written.trim_end_matches([';', ',']);
-    let bare = bare.strip_suffix("!{}").or_else(|| bare.strip_suffix(":__NpAny")).or_else(|| bare.strip_suffix("=>__NpAny")).unwrap_or(bare);
+    let bare = bare
+        .strip_suffix("!{}")
+        .or_else(|| bare.strip_suffix(":__NpAny"))
+        .or_else(|| bare.strip_suffix("=>__NpAny"))
+        .unwrap_or(bare);
     meta_of(bare)
 }
 
@@ -54,14 +71,29 @@ fn own(tree: &RustTree, text: &str, id: u32) -> Pat {
     let kids: Vec<Pat> = node.children.iter().map(|kid| own(tree, text, *kid)).collect();
     let written = evened(tree.source(text, id));
     let meta = standing(&written);
-    Pat { kind: node.kind, field: node.field, marks: node.marks.clone(), text: written, meta, kids }
+    Pat {
+        kind: node.kind,
+        field: node.field,
+        marks: node.marks.clone(),
+        text: written,
+        meta,
+        kids,
+    }
 }
 
 /// Reads a snippet into a pattern, or says why it cannot be one: it must be one whole node.
 pub fn compile(snippet: &str) -> Result<Pat, String> {
     let (text, start, end) = crate::custom::language::rust::placed(snippet)?;
     let tree = crate::engine::runner::parse_text(&text, &crate::rust::Rust).ok_or("the pattern does not parse")?;
-    let file = crate::engine::source::SourceFile { path: "pattern.rs".into(), text: text.clone(), tree, names: Default::default(), lone_returns: Vec::new() };
+    let file = crate::engine::source::SourceFile {
+        path: "pattern.rs".into(),
+        text: text.clone(),
+        tree,
+        names: Default::default(),
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    };
     let built = RustTree::of(&file);
     let ends = |node_end: usize| node_end == end || (node_end == end + 1 && text[end..].starts_with(';'));
     let fits = |node: &crate::rust::tree::Node| node.start == start && ends(node.end) && node.kind != "source_file";
@@ -90,7 +122,9 @@ impl Pat {
     }
 
     fn writes(&self, field: Option<&str>, kind: &str) -> bool {
-        self.kids.iter().any(|kid| kid.kind == kind || (field.is_some() && kid.field == field))
+        self.kids
+            .iter()
+            .any(|kid| kid.kind == kind || (field.is_some() && kid.field == field))
     }
 }
 
@@ -105,7 +139,12 @@ impl<'p> Compare<'_> {
             return true;
         }
         if let Some((_, earlier)) = env.iter().find(|(seen, _)| *seen == name) {
-            return earlier.nodes.len() == taken.nodes.len() && earlier.nodes.iter().zip(&taken.nodes).all(|(left, right)| self.same(*left, *right));
+            return earlier.nodes.len() == taken.nodes.len()
+                && earlier
+                    .nodes
+                    .iter()
+                    .zip(&taken.nodes)
+                    .all(|(left, right)| self.same(*left, *right));
         }
         env.push((name, taken));
         true
@@ -122,32 +161,53 @@ impl<'p> Compare<'_> {
         if pattern.kids.is_empty() && node.children.is_empty() {
             return pattern.text == evened(self.tree.source(self.text, id));
         }
-        let kids: Vec<u32> = node.children.iter().copied().filter(|kid| {
-            let found = &self.tree.nodes[*kid as usize];
-            let optional = OPTIONAL_KINDS.contains(&found.kind)
-                || found.field.is_some_and(|field| OPTIONAL_FIELDS.contains(&field) || (node.kind, field) == LET_TYPE);
-            !optional || pattern.writes(found.field, found.kind)
-        }).collect();
+        let kids: Vec<u32> = node
+            .children
+            .iter()
+            .copied()
+            .filter(|kid| {
+                let found = &self.tree.nodes[*kid as usize];
+                let optional = OPTIONAL_KINDS.contains(&found.kind)
+                    || found
+                        .field
+                        .is_some_and(|field| OPTIONAL_FIELDS.contains(&field) || (node.kind, field) == LET_TYPE);
+                !optional || pattern.writes(found.field, found.kind)
+            })
+            .collect();
         self.list(&pattern.kids, &kids, env)
     }
 
     fn list(&self, written: &'p [Pat], found: &[u32], env: &mut Env<'p>) -> bool {
-        let Some((first, rest)) = written.split_first() else { return found.is_empty() };
+        let Some((first, rest)) = written.split_first() else {
+            return found.is_empty();
+        };
         if let Some(Meta::Many(name)) = &first.meta {
             if rest.is_empty() {
                 return self.bind(name, Bound { nodes: found.to_vec() }, env);
             }
-            let fixed = rest.iter().filter(|item| !matches!(item.meta, Some(Meta::Many(_)))).count();
+            let fixed = rest
+                .iter()
+                .filter(|item| !matches!(item.meta, Some(Meta::Many(_))))
+                .count();
             for split in 0..=found.len().saturating_sub(fixed) {
                 let mark = env.len();
-                if self.bind(name, Bound { nodes: found[..split].to_vec() }, env) && self.list(rest, &found[split..], env) {
+                if self.bind(
+                    name,
+                    Bound {
+                        nodes: found[..split].to_vec(),
+                    },
+                    env,
+                ) && self.list(rest, &found[split..], env)
+                {
                     return true;
                 }
                 env.truncate(mark);
             }
             return false;
         }
-        let Some((head, tail)) = found.split_first() else { return false };
+        let Some((head, tail)) = found.split_first() else {
+            return false;
+        };
         let mark = env.len();
         if self.node(first, *head, env) && self.list(rest, tail, env) {
             return true;
@@ -165,6 +225,9 @@ impl<'p> Compare<'_> {
         if one.children.is_empty() {
             return evened(self.tree.source(self.text, left)) == evened(self.tree.source(self.text, right));
         }
-        one.children.iter().zip(&other.children).all(|(one, other)| self.same(*one, *other))
+        one.children
+            .iter()
+            .zip(&other.children)
+            .all(|(one, other)| self.same(*one, *other))
     }
 }

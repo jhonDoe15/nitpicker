@@ -1,16 +1,18 @@
 //! `no-uncoerced-request-input`: number, bigint, boolean and date fields read from the query string, path, headers or
-//! a multipart form as text that the declaration never converts. The plugin rule walks the TypeScript compiler's
-//! syntax tree without a type checker; `tree` reads that tree off the ESTree view.
+//! a multipart form as text that the declaration never converts, and booleans cast from environment or URL text. The plugin rule walks the TypeScript compiler's
+//! syntax tree; `tree` reads that tree off the ESTree view, and `files` follows a declaration into another file.
 pub mod bindings;
 pub mod calls;
 mod fields;
 pub mod nest;
 pub mod order;
+mod text_sources;
 pub mod tree;
 
-use self::fields::{Finding, Kind};
 use self::fields::shapes::{is_property_assignment, object_entries};
-use self::tree::{Tree, T};
+use self::fields::{Finding, Kind};
+use self::tree::files::Files;
+use self::tree::{T, Tree};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -21,6 +23,18 @@ const CONVERTING_SCHEMA: &str = "a DTO or schema that converts it";
 pub struct Located<'v> {
     pub finding: Finding<'v>,
     pub source: String,
+    /// What reads the request, which is reported for a field that another file declares.
+    pub binding: T<'v>,
+}
+
+impl<'v> Located<'v> {
+    fn anchor(&self, tree: &Tree<'v>) -> T<'v> {
+        if tree.is_own(self.finding.node.node) {
+            self.finding.node
+        } else {
+            self.binding
+        }
+    }
 }
 
 fn fix_of(library: &str, kind: &Kind) -> Option<&'static str> {
@@ -29,7 +43,9 @@ fn fix_of(library: &str, kind: &Kind) -> Option<&'static str> {
         ("zod", Kind::Integer) => "z.coerce.number().int()",
         ("zod", Kind::Bigint) => "z.coerce.bigint()",
         ("zod", Kind::Date) => "z.coerce.date()",
-        ("zod", Kind::Boolean) => "z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true')",
+        ("zod", Kind::Boolean) => {
+            "z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true')"
+        }
         ("valibot", Kind::Number) => "v.pipe(v.string(), v.toNumber(), v.number())",
         ("valibot", Kind::Bigint) => "v.pipe(v.string(), v.toBigint())",
         ("valibot", Kind::Date) => "v.pipe(v.string(), v.toDate())",
@@ -73,7 +89,11 @@ fn node_problems<'v>(tree: &Tree<'v>, node: Node<'v>) -> Vec<Located<'v>> {
     if node.is("CallExpression") {
         return calls::call_problems(tree, node);
     }
-    if node.is("Property") && is_literal_property(node) { calls::route_schema_problems(tree, node) } else { Vec::new() }
+    if node.is("Property") && is_literal_property(node) {
+        calls::route_schema_problems(tree, node)
+    } else {
+        Vec::new()
+    }
 }
 
 /// The start the compiler gives a node: a parameter or member starts at its first decorator.
@@ -82,7 +102,13 @@ pub fn start_of(tree: &Tree, t: T) -> u32 {
     if t.level > 0 {
         return start;
     }
-    t.node.nodes("decorators").iter().map(Node::start).chain([start]).min().unwrap_or(start)
+    t.node
+        .nodes("decorators")
+        .iter()
+        .map(Node::start)
+        .chain([start])
+        .min()
+        .unwrap_or(start)
 }
 
 fn message(located: &Located) -> String {
@@ -90,35 +116,59 @@ fn message(located: &Located) -> String {
     let field = &located.finding.field;
     let source = &located.source;
     let form = &problem.form;
-    let fix = problem.fix.clone().or_else(|| fix_of(problem.library, &problem.kind).map(str::to_string)).unwrap_or_else(|| "undefined".to_string());
+    let fix = problem
+        .fix
+        .clone()
+        .or_else(|| fix_of(problem.library, &problem.kind).map(str::to_string))
+        .unwrap_or_else(|| "undefined".to_string());
     if problem.cast {
-        return format!("{field} arrives from the {source} as text, and {form} turns \"false\" into true. Compare the text instead: {fix}.");
+        return format!(
+            "{field} arrives from the {source} as text, and {form} turns \"false\" into true. Compare the text instead: {fix}."
+        );
     }
     if problem.library == "param" || problem.library == "type" {
-        return format!("{field} arrives from the {source} as text, but {form} claims otherwise and nothing at the declaration converts it. Convert it there with {fix}.");
+        return format!(
+            "{field} arrives from the {source} as text, but {form} claims otherwise and nothing at the declaration converts it. Convert it there with {fix}."
+        );
     }
-    format!("{field} arrives from the {source} as text, so {form} rejects every request that sets it. Convert the text where the field is declared: {fix}.")
+    format!(
+        "{field} arrives from the {source} as text, so {form} rejects every request that sets it. Convert the text where the field is declared: {fix}."
+    )
 }
 
 pub fn check(context: &mut Context) {
-    let Some(tree) = Tree::of(context) else { return };
+    let files = Files::default();
+    let Some(tree) = Tree::of(context, &files) else { return };
     let mut known = HashMap::new();
-    let mut sites: Vec<(usize, u32, Node)> = tree.view.nodes().filter(|node| is_method_declaration(*node) || node.is("CallExpression") || (node.is("Property") && is_literal_property(*node))).map(|node| (order::depth(&tree, node, &mut known), node.start(), node)).collect();
+    let mut sites: Vec<(usize, u32, Node)> = tree
+        .view
+        .nodes()
+        .filter(|node| {
+            is_method_declaration(*node)
+                || node.is("CallExpression")
+                || (node.is("Property") && is_literal_property(*node))
+        })
+        .map(|node| (order::depth(&tree, node, &mut known), node.start(), node))
+        .collect();
     sites.sort_by_key(|(depth, start, _)| (*depth, *start));
     let mut reported: Vec<(String, u32)> = Vec::new();
     let mut found = Vec::new();
     for (_, _, site) in sites {
         for located in node_problems(&tree, site) {
-            let key = (located.finding.field.clone(), start_of(&tree, located.finding.node));
+            let key = (located.finding.field.clone(), start_of(&tree, located.anchor(&tree)));
             if !reported.contains(&key) {
                 reported.push(key);
                 found.push(located);
             }
         }
     }
-    for located in found {
-        let start = start_of(&tree, located.finding.node);
-        let (_, end) = tree.span(located.finding.node);
+    let casts_only = context.setting(&format!("{RULE}.casts-only")) == Some("true");
+    for located in found
+        .into_iter()
+        .filter(|located| !casts_only || located.finding.problem.cast)
+    {
+        let start = start_of(&tree, located.anchor(&tree));
+        let (_, end) = tree.span(located.anchor(&tree));
         context.report_range(RULE, start, Some(end), message(&located));
     }
 }

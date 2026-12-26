@@ -1,24 +1,26 @@
+import { mavenModule } from '../test-support/maven-module.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
+import { familyTasks, spotbugsTask } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
-import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
+import { readReactor } from '../maven-project.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 const trees = temporaryTrees('nitpicker-maven-manifest-');
 
 afterEach(trees.cleanup);
 
-function singleModule(): ModuleDescription {
+function singleModule(): MavenModule {
   const root = trees.tree({
     'pom.xml': '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   });
-  const [module] = reactorModules(
+  const [module] = readReactor(
     root,
     `<?xml version="1.0"?>
 <project>
@@ -75,7 +77,20 @@ describe('moduleManifest', () => {
       testAwaitility: false,
       published: false,
       runsFailsafe: false,
+      compiler: singleModule()['compiler'],
     });
+  });
+
+  it('lists the roots outside the module relative to it, and only when there are some', () => {
+    const classpaths = { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] };
+    const module = singleModule();
+    const manifestOf = (outsideSourceRoots: string[]) =>
+      moduleManifest({ module: { ...module, outsideSourceRoots }, classpaths, pinned: {} });
+
+    expect([
+      manifestOf([path.resolve(module.basedir, '../shared/src/main/java')])['outsideSourceRoots'],
+      manifestOf([])['outsideSourceRoots'],
+    ]).toEqual([['../shared/src/main/java'], undefined]);
   });
 
   it.each([
@@ -112,8 +127,72 @@ describe('moduleManifest', () => {
   });
 });
 
+describe('familyTasks', () => {
+  const base = {
+    module: mavenModule(),
+    reportDir: '/project/target/nitpicker',
+    tools: {},
+    configs: {},
+    environment: {},
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
+  };
+  const request = {
+    structure: { ...base, reportDir: 'structure' },
+    checkstyle: { ...base, reportDir: 'style', pinned: {}, style: {} },
+    checks: {
+      ...{ ...base, pinned: {}, coverageModule: base.module },
+      ...{ springArch: false, springRoles: undefined },
+    },
+    errorProne: { ...base, reportDir: 'errorprone' },
+    pmd: { ...base, reportDir: 'pmd', spring: false, reactor: false },
+  };
+
+  it('runs the families as one engine task when the engine is there', () => {
+    expect(familyTasks({ together: true, ...request }).map(({ name }) => name)).toEqual([
+      'runEngineFamilies',
+    ]);
+  });
+
+  it('runs Error Prone, PMD, Checkstyle and the structure metrics as tasks of their own otherwise', () => {
+    const tasks = familyTasks({ together: false, ...request });
+
+    expect(tasks.map(({ name, options }) => [name, options])).toEqual([
+      ['runErrorProne', request.errorProne],
+      ['runPmd', request.pmd],
+      ['runCheckstyle', request.checkstyle],
+      ['runStructure', request.structure],
+    ]);
+  });
+});
+
+describe('spotbugsTask', () => {
+  const run = { reportDir: '/reports', tools: {}, configs: {}, projectRoot: '/repo' };
+  const spotbugsModule = mavenModule();
+
+  it.each([
+    [
+      { auxClasspath: ['/classes'], spotbugsModule },
+      'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+    ],
+    [{ auxClasspath: undefined, spotbugsModule }, undefined],
+  ])('leaves a module with Kotlin sources to SpotBugs: %j', (kotlin, reason) => {
+    const environment = { JAVA_HOME: '/jdk' };
+    const { options } = spotbugsTask({
+      ...run,
+      kotlin,
+      classpaths: { mainCompile: ['/m2/a.jar'] },
+      environment,
+    });
+
+    expect(fieldOf(options, 'leftBecause')).toBe(reason);
+    expect(fieldOf(options, 'engine')).toEqual(
+      reason === undefined ? { compileClasspath: ['/m2/a.jar'], environment } : undefined,
+    );
+  });
+});
+
 describe('buildAndTest', () => {
-  function mavenArguments(module: ModuleDescription): readonly string[] {
+  function mavenArguments(module: MavenModule): readonly string[] {
     const calls: (readonly string[])[] = [];
     buildAndTest({
       projectRoot: '/repo',
@@ -154,7 +233,7 @@ describe('buildAndTest', () => {
   );
 
   it('skips Spring AOT processing unless the tests run in AOT mode', () => {
-    const aotArguments = (module: Partial<ModuleDescription>): string[] =>
+    const aotArguments = (module: Partial<MavenModule>): string[] =>
       mavenArguments({ ...singleModule(), ...module }).filter((arg: string) => arg.includes('aot'));
 
     expect([

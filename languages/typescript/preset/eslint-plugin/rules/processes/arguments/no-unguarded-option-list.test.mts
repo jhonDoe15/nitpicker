@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-option-list.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs';";
@@ -8,7 +7,7 @@ function invalid(code: string, messageId = 'emptyOptionValue') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unguarded-option-list', rule, {
+tester.run('no-unguarded-option-list', {
   valid: [
     `${CP} export function lint(dirs) { spawnSync('linter', ['--dir', dirs.join(','), '--format', 'sarif']); }`,
     `${CP} export function lint(all) { const dirs = all.filter(exists); if (dirs.length === 0) return; spawnSync('linter', ['--dir', dirs.join(',')]); }`,
@@ -22,6 +21,7 @@ tester.run('no-unguarded-option-list', rule, {
     `${CP} export function lint(all) { const dirs = all.filter(exists); spawnSync('linter', [\`--dir=\${dirs.join(',')}\`]); }`,
     'export function config(globs) { const files = globs.filter(Boolean); if (files.length > 0) blocks.push({ files, rules: {} }); }',
     'export function config(globs) { blocks.push({ files: globs, rules: {} }); }',
+    'export function config(globs, key) { const files = globs.filter(Boolean); blocks.push({ [key]: 1, files }); }',
     `${CP} export function f(all) { const dirs = all.filter(Boolean); if (dirs.join(',') === '') return; spawnSync('x', ['--dir', dirs.join(',')]); }`,
     `${CP} export function f(all) { const dirs = all.filter(Boolean); const [first] = dirs; if (!first) return; spawnSync('x', ['--dir', dirs.join(',')]); }`,
     `${CP} export function f(all) { const dirs = all.filter(Boolean); for (const d of dirs) { spawnSync('x', ['--dir', dirs.join(',')]); } }`,
@@ -42,6 +42,25 @@ tester.run('no-unguarded-option-list', rule, {
     invalid(
       'export function config(globs) { const files = globs.filter(Boolean); return [{ files, languageOptions: {} }]; }',
       'emptyFiles',
+    ),
+  ],
+});
+
+const linting = (body: string) => `${CP} export async function lint(all) { ${body} }`;
+
+tester.run('no-unguarded-option-list list origins', {
+  valid: [
+    linting("spawnSync('linter', args);"),
+    linting("let dirs = all.filter(exists); spawnSync('linter', ['--dir', dirs.join(',')]);"),
+    linting("spawnSync('linter', ['--dir', unknown.join(',')]);"),
+    `${CP} declare const dirs: string[]; spawnSync('linter', ['--dir', dirs.join(',')]);`,
+    `${CP} const dirs = all.filter(exists); export function lint() { spawnSync('linter', ['--dir', dirs.join(',')]); }`,
+  ],
+  invalid: [
+    invalid(linting("spawnSync('linter', ['--dir', all.filter(exists).join(',')]);")),
+    invalid(linting("const dirs = await fg('*'); spawnSync('linter', ['--dir', dirs.join(',')]);")),
+    invalid(
+      `${CP} const dirs = all.filter(exists); spawnSync('linter', ['--dir', dirs.join(',')]);`,
     ),
   ],
 });

@@ -91,6 +91,21 @@ describe('folder depth', () => {
     ).toEqual([]);
   });
 
+  it('skips generated output under build/generated, not a hand-written build folder', () => {
+    expect(
+      depthFindings([
+        source('root/build/generated/a/b/c/d.ts'),
+        source('root/build/hand/a/b/c/d.ts'),
+      ]).map(({ path }) => path),
+    ).toEqual(['root/build/hand/a/b/c']);
+    expect(
+      depthFindings([
+        source('root/xbuild/generated/a/b/c/d.ts'),
+        source('mybuild/generated/a/b/c/d.ts'),
+      ]).map(({ path }) => path),
+    ).toEqual(['root/xbuild/generated/a/b/c', 'mybuild/generated/a/b/c']);
+  });
+
   describe('against the base', () => {
     function compare(
       baseFiles: readonly DepthFile[],
@@ -244,5 +259,18 @@ describe('class limits', () => {
     expect(compare(25, 26).newFindings.map(({ message }) => message)).toEqual([
       `Class A grew from 25 to 26 methods (limit 20). Put the new method in a new class. ${HINT('class-methods-limit', 'src/main/java/A.java')}`,
     ]);
+  });
+});
+
+describe('a message key that names no check', () => {
+  it('is refused', () => {
+    const entry = { file: 'A.java', name: 'A', kind: 'class', methods: 30, start: 1 };
+
+    expect(() =>
+      classLimitFindings([entry], {
+        analyzerName: 'structure',
+        messageKeys: { classMethods: 'nowhere' },
+      }),
+    ).toThrow('"nowhere" is not a message key');
   });
 });

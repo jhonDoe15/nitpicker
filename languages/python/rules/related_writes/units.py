@@ -1,10 +1,11 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name, walk_statements, words_of
+from collections import namedtuple
 from effect_kinds.tables import WRITE
 from kinds.names import chain_names
 from kinds.sites import outer_calls
+from nodes.enclosing import contains_start, steps_up_to
 from transactions.scopes import DATABASE_WORDS, TRANSACTIONS, transaction_label
 
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
@@ -13,16 +14,8 @@ DJANGO_MANAGER = "objects"
 Block = namedtuple("Block", "node label django owners expression")
 
 
-def ancestors(node, parents, function):
-    child = node
-    parent = parents.get(id(child))
-    while parent is not None and parent is not function:
-        yield child, parent
-        child, parent = parent, parents.get(id(parent))
-
-
 def is_incidental(node, parents, function):
-    for child, parent in ancestors(node, parents, function):
+    for child, parent in steps_up_to(node, parents, function):
         if isinstance(parent, LOOPS) and child in parent.body:
             return True
         if isinstance(parent, ast.ExceptHandler):
@@ -99,14 +92,8 @@ def is_decorated_atomic(function, scope):
     )
 
 
-def spans(block, node):
-    start = (block.lineno, block.col_offset)
-    end = (block.end_lineno, block.end_col_offset)
-    return start <= (node.lineno, node.col_offset) <= end
-
-
 def enclosing(blocks, node):
-    return [block for block in blocks if spans(block.node, node)]
+    return [block for block in blocks if contains_start(block.node, node)]
 
 
 def session_base(call, sessions=frozenset()):

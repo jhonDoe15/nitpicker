@@ -30,9 +30,14 @@ fn provided<'v>(scopes: &Scopes<'_, 'v>, opening: Node<'v>) -> Option<(Construct
         return None;
     }
     let attribute = opening.nodes("attributes").into_iter().find(|attribute| {
-        attribute.is("JSXAttribute") && attribute.node("name").is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("value"))
+        attribute.is("JSXAttribute")
+            && attribute
+                .node("name")
+                .is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("value"))
     })?;
-    let value = attribute.node("value").filter(|value| value.is("JSXExpressionContainer"))?;
+    let value = attribute
+        .node("value")
+        .filter(|value| value.is("JSXExpressionContainer"))?;
     Some((construction(scopes, value.node("expression"))?, from_19))
 }
 
@@ -40,7 +45,9 @@ pub fn context_value(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found: Vec<(Node, Construction, bool)> = Vec::new();
     for opening in view.nodes().filter(|node| node.is("JSXOpeningElement")) {
-        let Some(function) = enclosing_function(opening) else { continue };
+        let Some(function) = enclosing_function(opening) else {
+            continue;
+        };
         if let Some((construction, from_19)) = provided(scopes, opening) {
             found.push((function, construction, from_19));
         }
@@ -50,28 +57,46 @@ pub fn context_value(context: &mut Context) {
     }
     let renders = components(context, hint::DEFAULT);
     for (_, construction, from_19) in found.into_iter().filter(|(function, _, _)| renders.contains(function)) {
-        let suggestion = if construction.kind == Kind::Function { "Consider wrapping it in a useCallback hook." } else { "Consider wrapping it in a useMemo hook." };
+        let suggestion = if construction.kind == Kind::Function {
+            "Consider wrapping it in a useCallback hook."
+        } else {
+            "Consider wrapping it in a useMemo hook."
+        };
         let message = format!(
             "A/an '{}' passed as the value prop to the context provider should not be constructed. It will change on every render. {suggestion}.",
             readable_kind(construction.node)
         );
-        let conditions = if from_19 { vec![(FROM_REACT_19.0.to_string(), FROM_REACT_19.1.to_string())] } else { Vec::new() };
-        context.report_when(CONTEXT_VALUE, construction.node.start(), Some(construction.node.end()), message, conditions);
+        let conditions = if from_19 {
+            vec![(FROM_REACT_19.0.to_string(), FROM_REACT_19.1.to_string())]
+        } else {
+            Vec::new()
+        };
+        context.report_when(
+            CONTEXT_VALUE,
+            construction.node.start(),
+            Some(construction.node.end()),
+            message,
+            conditions,
+        );
     }
 }
 
 /// The properties a component's first parameter destructures, directly or by a declarator in its own body.
 fn destructured<'v>(view_declarators: &[Node<'v>], component: Node<'v>) -> Vec<Node<'v>> {
-    let Some(props) = component.nodes("params").first().copied() else { return Vec::new() };
+    let Some(props) = component.nodes("params").first().copied() else {
+        return Vec::new();
+    };
     if props.is("ObjectPattern") {
         return props.nodes("properties");
     }
-    let Some(name) = props.name().filter(|_| props.is("Identifier")) else { return Vec::new() };
+    let Some(name) = props.name().filter(|_| props.is("Identifier")) else {
+        return Vec::new();
+    };
     view_declarators
         .iter()
         .filter(|declarator| enclosing_function(**declarator) == Some(component))
         .filter(|declarator| declarator.node("init").and_then(|init| init.name()).as_deref() == Some(name.as_ref()))
-        .flat_map(|declarator| declarator.node("id").map(|id| id.nodes("properties")).unwrap_or_default())
+        .flat_map(|declarator| declarator.node("id").map_or_default(|id| id.nodes("properties")))
         .collect()
 }
 
@@ -87,13 +112,20 @@ pub fn default_props(context: &mut Context) {
         .collect();
     for component in components(context, hint::DEFAULT) {
         for property in destructured(&declarators, component) {
-            let Some(value) = property.node("value").filter(|value| property.is("Property") && value.is("AssignmentPattern")) else { continue };
+            let Some(value) = property
+                .node("value")
+                .filter(|value| property.is("Property") && value.is("AssignmentPattern"))
+            else {
+                continue;
+            };
             let Some(right) = value.node("right") else { continue };
             if construction(scopes, Some(value)).is_none() {
                 continue;
             }
             let kind = readable_kind(right);
-            let message = format!("A/an '{kind}' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of '{kind}'.");
+            let message = format!(
+                "A/an '{kind}' as default prop. This could lead to potential infinite render loop in React. Use a variable instead of '{kind}'."
+            );
             context.report_range(DEFAULT_PROPS, right.start(), Some(right.end()), message);
         }
     }

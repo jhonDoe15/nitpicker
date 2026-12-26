@@ -18,9 +18,15 @@ const MAP: &str = "java.util.concurrent.ConcurrentHashMap";
 fn map_call(context: &Context, node: Node, name: &str) -> bool {
     let node = unwrap(node);
     node.kind() == "method_invocation"
-        && node.child_by_field_name("name").is_some_and(|called| context.text(called) == name)
-        && node.child_by_field_name("object").is_some_and(|object| object.kind() != "super")
-        && context.resolver.resolve_call(node).is_some_and(|call| call.declaring == MAP && matches!(call.receiver.erased(), Type::Class(name, _) if name == MAP))
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|called| context.text(called) == name)
+        && node
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() != "super")
+        && context.resolver.resolve_call(node).is_some_and(|call| {
+            call.declaring == MAP && matches!(call.receiver.erased(), Type::Class(name, _) if name == MAP)
+        })
 }
 
 /// The value a local variable got from its last assignment before `at`.
@@ -37,16 +43,23 @@ fn value_before<'a>(context: &Context<'a>, nodes: &[Node<'a>], local: Node<'a>) 
         match node.kind() {
             "local_variable_declaration" => {
                 for declarator in declarators(*node) {
-                    if declarator.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) {
+                    if declarator
+                        .child_by_field_name("name")
+                        .is_some_and(|declared| context.text(declared) == name)
+                    {
                         note(declarator.start_byte(), declarator.child_by_field_name("value"));
                     }
                 }
             }
-            "assignment_expression" => {
-                if node.child_by_field_name("left").is_some_and(|left| left.kind() == "identifier" && context.text(left) == name) {
-                    let plain = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
-                    note(node.start_byte(), node.child_by_field_name("right").filter(|_| plain));
-                }
+            "assignment_expression"
+                if node
+                    .child_by_field_name("left")
+                    .is_some_and(|left| left.kind() == "identifier" && context.text(left) == name) =>
+            {
+                let plain = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=");
+                note(node.start_byte(), node.child_by_field_name("right").filter(|_| plain));
             }
             _ => {}
         }
@@ -61,7 +74,10 @@ fn from_call<'a>(context: &Context<'a>, nodes: &[Node<'a>], value: Node<'a>, nam
         return true;
     }
     value.kind() == "identifier"
-        && matches!(context.resolver.binding(value, context.text(value)), Some(Binding::Local(_)))
+        && matches!(
+            context.resolver.binding(value, context.text(value)),
+            Some(Binding::Local(_))
+        )
         && value_before(context, nodes, value).is_some_and(|held| map_call(context, held, name))
 }
 
@@ -70,20 +86,28 @@ fn missing<'a>(context: &Context<'a>, nodes: &[Node<'a>], test: Node<'a>) -> boo
     let test = unwrap(test);
     match test.kind() {
         "binary_expression" => {
-            let operator = test.child_by_field_name("operator").map(|operator| context.text(operator));
-            let (Some(left), Some(right)) = (test.child_by_field_name("left"), test.child_by_field_name("right")) else { return false };
+            let operator = test
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator));
+            let (Some(left), Some(right)) = (test.child_by_field_name("left"), test.child_by_field_name("right"))
+            else {
+                return false;
+            };
             match operator {
                 Some("&&") => missing(context, nodes, left) || missing(context, nodes, right),
                 Some("==") => {
                     let null = |node: Node| unwrap(node).kind() == "null_literal";
-                    (null(right) && from_call(context, nodes, left, "get")) || (null(left) && from_call(context, nodes, right, "get"))
+                    (null(right) && from_call(context, nodes, left, "get"))
+                        || (null(left) && from_call(context, nodes, right, "get"))
                 }
                 _ => false,
             }
         }
         "unary_expression" => {
             test.child(0).is_some_and(|operator| context.text(operator) == "!")
-                && test.child_by_field_name("operand").is_some_and(|operand| from_call(context, nodes, operand, "containsKey"))
+                && test
+                    .child_by_field_name("operand")
+                    .is_some_and(|operand| from_call(context, nodes, operand, "containsKey"))
         }
         _ => false,
     }
@@ -93,11 +117,23 @@ pub fn check<'a>(context: &Context<'a>, own: &str, nodes: &[Node<'a>], label: &s
     let mut reported = HashSet::new();
     for node in nodes {
         let (condition, branch) = match node.kind() {
-            "if_statement" | "while_statement" | "for_statement" => (node.child_by_field_name("condition"), node.child_by_field_name(if node.kind() == "if_statement" { "consequence" } else { "body" })),
-            "ternary_expression" => (node.child_by_field_name("condition"), node.child_by_field_name("consequence")),
+            "if_statement" | "while_statement" | "for_statement" => (
+                node.child_by_field_name("condition"),
+                node.child_by_field_name(if node.kind() == "if_statement" {
+                    "consequence"
+                } else {
+                    "body"
+                }),
+            ),
+            "ternary_expression" => (
+                node.child_by_field_name("condition"),
+                node.child_by_field_name("consequence"),
+            ),
             _ => continue,
         };
-        let (Some(condition), Some(branch)) = (condition, branch) else { continue };
+        let (Some(condition), Some(branch)) = (condition, branch) else {
+            continue;
+        };
         if !missing(context, nodes, condition) {
             continue;
         }
@@ -111,11 +147,24 @@ pub fn check<'a>(context: &Context<'a>, own: &str, nodes: &[Node<'a>], label: &s
             if !reported.insert(put.id()) {
                 continue;
             }
-            let line = put.child_by_field_name("arguments").map_or_else(|| context.line(put), |arguments| context.line(arguments));
+            let line = put
+                .child_by_field_name("arguments")
+                .map_or_else(|| context.line(put), |arguments| context.line(arguments));
             let message = format!("Sequence of calls to {MAP} may not be atomic in {label}");
             let package = names::package_of(&names::binary(context, own)).to_string();
-            let at = format!("function:{MAP}.put(Object, Object)|{package}@{}", names::binary(context, own));
-            context.report_listed(PATTERN, put, line, message, at, 2, vec![MAP.to_string(), label.to_string()]);
+            let at = format!(
+                "function:{MAP}.put(Object, Object)|{package}@{}",
+                names::binary(context, own)
+            );
+            context.report_listed(
+                PATTERN,
+                put,
+                line,
+                message,
+                at,
+                2,
+                vec![MAP.to_string(), label.to_string()],
+            );
         }
     }
 }

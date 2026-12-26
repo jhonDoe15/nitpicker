@@ -1,10 +1,25 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.scope.*;
+import com.sun.source.tree.ArrayTypeTree;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.PrimitiveTypeTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TypeCastTree;
+import java.util.List;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.scope.Local;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Typer {
   public final Project project;
@@ -19,13 +34,14 @@ public final class Typer {
     this.references = new References(this);
   }
 
-  public Ty tyOf(Tree type, Ctx c) {
+  public Ty tyOf(@Nullable Tree type, Ctx c) {
+    return type == null || Names.isInferred(type) ? Ty.UNKNOWN : writtenType(type, c);
+  }
+
+  private Ty writtenType(Tree type, Ctx c) {
     return switch (type) {
-      case null -> Ty.UNKNOWN;
       case PrimitiveTypeTree primitive -> Ty.text(Names.typeText(primitive));
       case ArrayTypeTree array -> Ty.text(Names.typeText(array));
-      case IdentifierTree identifier when identifier.getName().contentEquals("var") -> Ty.UNKNOWN;
-      case WildcardTree wildcard -> Ty.UNKNOWN;
       default -> {
         TypeInfo resolved = project.resolveTree(type, c.site());
         yield resolved != null ? Ty.of(resolved) : Ty.text(Names.typeText(type));
@@ -33,7 +49,10 @@ public final class Typer {
     };
   }
 
-  public Ty typeOf(Tree tree, Ctx c) {
+  public Ty typeOf(@Nullable Tree tree, Ctx c) {
+    if (tree == null) {
+      return Ty.UNKNOWN;
+    }
     Tree expression = Names.unparen(tree);
     return switch (expression) {
       case IdentifierTree identifier -> identifierType(identifier.getName().toString(), c);
@@ -62,27 +81,33 @@ public final class Typer {
     return left.equals(right) ? left : Ty.UNKNOWN;
   }
 
-  private Ty returnType(MethodInfo target) {
-    if (target == null || target.ctor || target.returnType == null) {
-      return Ty.UNKNOWN;
-    }
-    return tyOf(target.returnType, new Ctx(target.owner, target.typeVars));
+  private Ty returnType(@Nullable MethodInfo target) {
+    return target == null ? Ty.UNKNOWN : tyOf(target.returnType, Ctx.forSignature(target));
   }
 
   private Ty identifierType(String name, Ctx c) {
-    if (name.equals("this")) {
+    if ("this".equals(name)) {
       return Ty.of(c.owner);
     }
-    if (name.equals("super")) {
+    if ("super".equals(name)) {
       project.link(c.owner);
-      return c.owner.superclass == null ? Ty.UNKNOWN : Ty.of(c.owner.superclass);
+      return c.owner.relations.superclass() == null
+          ? Ty.UNKNOWN
+          : Ty.of(c.owner.relations.superclass());
     }
     Local local = c.lookup(name);
-    return local != null ? local.ty : fieldType(lookup.bareField(name, c.owner));
+    return local != null ? local.ty() : fieldType(lookup.bareField(name, c.owner));
   }
 
-  public Ty fieldType(FieldInfo field) {
+  public Ty fieldType(@Nullable FieldInfo field) {
     return field == null ? Ty.UNKNOWN : tyOf(field.tree.getType(), Ctx.forType(field.owner));
+  }
+
+  public boolean isCollaborator(FieldInfo field) {
+    TypeInfo type = field.isFinal() ? fieldType(field).type() : null;
+    return type != null
+        && ("class".equals(type.designKind()) || "interface".equals(type.designKind()))
+        && lookup.chain(type).stream().noneMatch(TypeInfo::definesEquality);
   }
 
   private Ty selectType(MemberSelectTree select, Ctx c) {
@@ -96,10 +121,10 @@ public final class Typer {
     if (field != null) {
       return fieldType(field);
     }
-    return name.equals("length") && typeOf(base, c).isArray() ? Ty.text("int") : Ty.UNKNOWN;
+    return "length".equals(name) && typeOf(base, c).isArray() ? Ty.text("int") : Ty.UNKNOWN;
   }
 
-  private FieldInfo selectedField(MemberSelectTree select, Ctx c) {
+  private @Nullable FieldInfo selectedField(MemberSelectTree select, Ctx c) {
     String name = select.getIdentifier().toString();
     Tree base = Names.unparen(select.getExpression());
     if (Names.isThis(base)) {
@@ -110,7 +135,7 @@ public final class Typer {
     return owner == null ? null : lookup.field(owner, name);
   }
 
-  public TypeInfo typeNameOf(Tree tree, Ctx c) {
+  public @Nullable TypeInfo typeNameOf(Tree tree, Ctx c) {
     List<String> parts = Names.segments(Names.unparen(tree));
     if (parts.isEmpty()) {
       return null;
@@ -122,7 +147,7 @@ public final class Typer {
     return project.resolveQualified(parts, c.site());
   }
 
-  public String keyOf(Tree tree, Ctx c) {
+  public @Nullable String keyOf(Tree tree, Ctx c) {
     Tree expression = Names.unwrap(tree);
     if (expression instanceof IdentifierTree identifier) {
       return identifierKey(identifier.getName().toString(), c);
@@ -134,9 +159,9 @@ public final class Typer {
     return ownField ? "this." + ((MemberSelectTree) expression).getIdentifier() : null;
   }
 
-  private String identifierKey(String name, Ctx c) {
-    if (name.equals("this") || name.equals("super")) {
-      return "this";
+  private @Nullable String identifierKey(String name, Ctx c) {
+    if ("this".equals(name)) {
+      return name;
     }
     Local local = c.lookup(name);
     if (local != null) {
@@ -146,7 +171,7 @@ public final class Typer {
     return field != null && lookup.chain(c.owner).contains(field.owner) ? "this." + name : null;
   }
 
-  public FieldInfo fieldRef(Tree tree, Ctx c) {
+  public @Nullable FieldInfo fieldRef(Tree tree, Ctx c) {
     return switch (Names.unparen(tree)) {
       case IdentifierTree identifier -> bareField(identifier.getName().toString(), c);
       case MethodInvocationTree call -> accessedField(call, c);
@@ -155,13 +180,13 @@ public final class Typer {
     };
   }
 
-  private FieldInfo bareField(String name, Ctx c) {
+  private @Nullable FieldInfo bareField(String name, Ctx c) {
     return c.lookup(name) != null ? null : lookup.bareField(name, c.owner);
   }
 
-  private FieldInfo accessedField(MethodInvocationTree call, Ctx c) {
+  private @Nullable FieldInfo accessedField(MethodInvocationTree call, Ctx c) {
     MethodInfo target = calls.resolve(call, c).target();
-    boolean accessor = target != null && target.accessorField != null;
-    return accessor ? lookup.field(target.owner, target.accessorField) : null;
+    String accessed = target == null ? null : target.accessorField();
+    return target == null || accessed == null ? null : lookup.field(target.owner, accessed);
   }
 }

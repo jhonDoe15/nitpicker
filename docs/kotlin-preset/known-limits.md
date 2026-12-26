@@ -5,7 +5,7 @@ Part of the [Kotlin preset guide](../kotlin-preset.md).
 - Multi-module builds: every project with the Kotlin plugin is analyzed and its findings carry
   the project's folder, as for Java. A build where no project applies the Kotlin plugin is a tool
   error saying so. A comparison gates the affected modules only, see
-  [multi-module builds](multi-module-scope.md).
+  [multi-module builds](../java-preset/multi-module-scope.md).
 - Kotlin and Java files are linted in main and test sources, as in the Java preset. Generated
   sources under the build directory are skipped.
 - The Kotlin metrics step needs network access to Maven Central for `kotlin-compiler-embeddable`
@@ -85,8 +85,10 @@ Part of the [Kotlin preset guide](../kotlin-preset.md).
   [JDK versions](../java-preset.md#jdk-versions)).
 - ArchUnit rule tests written in Kotlin run with the other tests, but the resolution of their
   findings to source files is only verified for Java.
-- The kotlinc lint compiles the sources a second time with the pinned compiler, so it adds a
+- The kotlinc lint compiles the sources a second time with the project's Kotlin version, so it adds a
   compile's time to the run, and a compiler plugin that the module applies some other way than
   through the Kotlin Gradle plugin is not loaded (the run is then `kotlinc/lint-not-run`).
+- The source checks read the code inside `${...}` of a string like any other code, except the rules that
+  parse whole expressions (`SimplerBooleanLogic`, `OperandSlip`, `TimeUnitMismatch`), and automatic fixes leave it alone.
 - The source checks read code shapes, not types: a logger or repository under another name, an I/O
   call behind a helper, or a secret read through a constant is not seen.

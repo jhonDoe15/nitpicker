@@ -86,6 +86,18 @@ off (a PR that adds or removes React keeps linting on both sides); a misspelled 
   ternary or `&&` guard, since each render builds a new one (not in an async component or a
   `*.server.*` file, where each request builds one); `react-x/no-create-ref` reports
   `createRef()` in a function component.
+- **No answer shown without checking that it is the latest one**
+  (`nitpicker/react-no-out-of-order-response`). `onChange={(e) => search(e.target.value)}` starts a
+  request for every change, and the answers can arrive in another order: when the one for "be" comes
+  after the one for "berlin", the list shows results for an earlier value. Reported when `onChange`,
+  `onInput` or `onChangeText`, directly or through functions of the same file, awaits a request made
+  from the event's value (`fetch`, `axios` or a client's `get`) and a `useState` setter gets what
+  came back. Abort the previous request, or keep a number in a ref and compare it before the setter.
+  Not reported when something may already keep old answers away: a condition that reads anything that
+  can have changed since the request, a ref, a signal, a request number or a lock, options built
+  somewhere else, a setter that takes an updater or also stores the value, a state that is compared
+  with something, a control that can be locked or waits between changes, a call in a timer. Requests
+  made in another file and `.then(...)` callbacks are not checked.
 - **No state update built from a stale value** (`nitpicker/react-no-stale-state-update`). A
   `useState` setter given an array, an object or arithmetic that reads its own state
   (`setItems([...items, tag])`, `setForm({ ...form, dirty: true })`, `setPage(page + 1)`) uses the
@@ -214,9 +226,16 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `React.memo(...)` and no comparison function (declared in the same file, or exported by a project
   file the file imports, also through `export { Row } from './row'`) that is rendered, in a
   component body or in a `.map`, `.flatMap` or `Array.from` callback there, with a prop written as
-  an object or array literal, a function, a `.bind(...)` call or a JSX element, or with a `const`
-  or function declared in that body to one of those, never skips. One finding per element names
-  each such prop and its stable form: a constant at module level or `useMemo` for objects, arrays
+  an object or array literal, a function, a `.bind(...)` call, a JSX element, a list worked out
+  there (`Object.keys`/`values`/`entries`/`fromEntries(...)`, `.filter`, `.map`, `.flatMap`,
+  `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`) or a branch of `??`, `||` or
+  `? :` that is one of those, or with a `const` or function declared in that body to one of them,
+  cannot skip a render while that value is new. `slice` and `concat` are not read, because text has them too. For an empty list in a
+  branch, such as `tags ?? []`, the advice is to keep the empty one at module level. A fallback
+  on a value that comes from a `use*` call, such as `data?.items ?? []` after
+  `const { data } = useQuery()`, is missing only while loading and is not read, unless it follows a
+  lookup by a key that changes. One finding
+  per element names each such prop and its stable form: a constant at module level or `useMemo` for objects, arrays
   and elements, `useCallback` for functions. Inside a list callback, where hooks cannot be called,
   the message says to pass the item and a stable handler or to move the row into its own
   component. `key`, `ref` and `children`, an element with JSX or `{expression}` children, a prop
@@ -225,10 +244,26 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   never renders again by itself), a `memo` with a comparison function, components from packages
   and a project that lists `babel-plugin-react-compiler` or `react-compiler-runtime` in an
   enclosing `package.json` (the compiler memoizes the values) are not reported.
+- **No effect dependency a hook rebuilds on every render**
+  (`nitpicker/react-no-unstable-hook-dependency`). A `useEffect` or `useLayoutEffect` that lists a
+  value taken from a custom hook of the project (the whole result, a destructured property or an
+  array element) runs after every render when the hook returns a new object, array or function each
+  time: the hook's every `return` is a literal, a function, or a call of a project function that
+  only returns such values, followed through imports and re-exports. It is reported only when the
+  effect also acts on the outside: sets state, calls `fetch`, `sendBeacon`, `.then`, `.send`,
+  `.subscribe`, `.addEventListener`, `.pushState`, `.replaceState`, or `push` or `replace` of a
+  `router`, `history` or `navigation`. An effect with a condition that reads a state or ref value
+  the effect writes itself, hooks from packages, `async` hooks, values the hook memoizes and projects with the React
+  Compiler are not reported.
 - **No store selector that returns a new value** (`nitpicker/react-no-unstable-selector-result`).
-  An inline selector whose returned expression is an object or array literal,
-  `Object.keys`/`values`/`entries`/`fromEntries(...)`, or ends in `.filter`, `.map`, `.flatMap`,
-  `.toSorted` or `.toReversed`, passed alone to react-redux `useSelector` (also a typed hook made
+  A selector written inline, or declared in the same file as a `const` or function, that returns an
+  object or array literal, `Object.keys`/`values`/`entries`/`fromEntries(...)`, the result of
+  `.filter`, `.map`, `.flatMap`, `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`, or
+  a branch of `? :` that is one of those, or the fallback of `??` or `||` after a lookup by a key
+  that changes (`byId[id] ?? []`, `byId[id]?.tags ?? []` or `byId.get(id) ?? []`, new on every call
+  while the entry is missing; a fallback after a plain path, a written or constant key or a
+  function call is not read, because it often never runs; an empty list or object literal in a
+  branch or early return is a guard for a missing value and is not read either), passed alone to react-redux `useSelector` (also a typed hook made
   with `useSelector.withTypes()` or `TypedUseSelectorHook`), to a hook made with Zustand `create`,
   or as the second argument of Zustand `useStore(store, selector)`. With react-redux the component
   renders again after every dispatched action; Zustand 5 throws "Maximum update depth exceeded" and
@@ -236,10 +271,14 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   use `createSelector` or pass `shallowEqual`, with Zustand wrap the selector in `useShallow(...)`.
   The hook must be named `use*` and is resolved through its import to the project file that
   creates it (re-exports are followed), so a `createWithEqualityFn` store, a hook wrapped by a
-  helper, a hook from a package, a call with an equality argument, a selector defined elsewhere
+  helper, a hook from a package, a call with an equality argument, a selector from another file
   and one that returns a stored value or a primitive (`find`, `length`) are not reported. `slice`
-  and `concat` (a string result is a primitive), `sort` (the same array) and a fallback such as
-  `state.items ?? []` (new only while the value is missing) are not treated as new values.
+  and `concat` (a string result is a primitive) and `sort` on the stored list (the same array) are
+  not treated as new values.
+  The rule also reads the function given to react-redux `connect` as `mapStateToProps`, also
+  through a factory: a property of the returned object that is new on every call is reported,
+  because `connect` compares the properties one by one. A `connect` with a `mergeProps` argument,
+  its own `areStatePropsEqual` or `pure: false` is not reported.
 - **A stable `subscribe` and a cached snapshot for `useSyncExternalStore`**
   (`nitpicker/react-no-unstable-store-subscribe`). A `subscribe` argument written inline, or bound
   to a function declared in the same component or hook body outside `useCallback`, is a new
@@ -584,6 +623,13 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   that adopts an icon package does not report every old svg. Existing files are baselined by path. A
   new icon or illustration that is a design decision needs an exception for the file.
 
+## Known upstream bugs
+
+- Rules that work out a constant's value (`react-x`, `react-dom`, `react-web-api` and `regexp` rules)
+  read the names in its initializer where the initializer stands. The plugins look those names up
+  from the place that uses the constant, so with `const x = 1; const a = x;` they take `a` for 2
+  inside a block that declares its own `const x = 2`. The preset does not copy this.
+
 ## Known differences from the original rules
 
 The maintainers decided in #3900 that a rule is hardened against false positives even where it then
@@ -705,7 +751,9 @@ setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter 
   library forces: `nitpicker/no-promise-chain`).
 
 `eslint-plugin-regexp` (MIT) supplies the `regexp/` rules (super-linear backtracking, the `g` and
-`y` flags, and dead or redundant pattern parts) in every project, React or not.
+`y` flags, and dead or redundant pattern parts) in every project, React or not. Where a rule's message
+or fix would hold half of a character such as an emoji, the message shows that half as an escape
+(`\ude00`), and the fix rewrites the whole character or is left out.
 
 The plugins are `eslint-plugin-react-hooks`, `eslint-plugin-react-x`, `eslint-plugin-react-dom` and
 `eslint-plugin-react-web-api` (the last three are eslint-react, MIT, pinned to one version),

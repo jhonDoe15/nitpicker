@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  openOutputFile as untypedOpenOutputFile,
+  openOutputFile,
   spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile,
 } from './output-file.mts';
 import { removeTrackedTemporaryPaths } from '../temporary-files.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type Collected = {
   error?: Error & {
@@ -22,26 +23,18 @@ type Collected = {
   stderr: string | Buffer;
   output: unknown[];
 };
-type OutputFile = {
-  directory: string;
-  descriptor: number;
-  size: () => number;
-  read: (encoding: BufferEncoding | null) => string | Buffer;
-  remove: () => void;
-};
 
 const spawnSyncWithOutputFile: (
   command: string,
   args: string[],
   options?: SpawnSyncOptions,
 ) => Collected = untypedSpawnSyncWithOutputFile;
-const openOutputFile: () => OutputFile = untypedOpenOutputFile;
 
 const REPORT_BYTES = 3 * 1024 * 1024;
 const GIT_TIMEOUT_MS = 30_000;
 const LARGE_BUFFER = 16 * 1024 * 1024;
 const GIT_ENVIRONMENT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };

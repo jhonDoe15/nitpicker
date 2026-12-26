@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath } from '../../../../../shared/paths/contained-path.mts';
+import { threadId } from 'node:worker_threads';
+import { containedPath, insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { HOST_MAIN_CLASS } from './host-config.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
@@ -37,16 +38,9 @@ export function isAlive(pid: number | undefined): boolean {
   return attempt(() => process.kill(pid, SIGNAL_ALIVE)).ok;
 }
 
-function procCommand(pid: number): string {
-  const file = path.resolve(PROC, String(pid), 'cmdline');
-  if (!file.startsWith(PROC + path.sep)) {
-    return '';
-  }
-  return readFileSync(file, 'utf8');
-}
-
 function commandOf(pid: number): string {
-  const proc = attempt(() => procCommand(pid));
+  const commandLine = path.join(String(pid), 'cmdline');
+  const proc = attempt(() => readFileSync(insideFolder(PROC, commandLine, 'Process file'), 'utf8'));
   if (proc.ok) {
     return proc.value;
   }
@@ -69,14 +63,14 @@ export function forgetHost(dir: string, key: string): void {
 
 export function stopHost(dir: string, key: string): void {
   const pid = hostPid(dir, key);
-  if (pid !== undefined && isHostProcess(pid) && !attempt(() => process.kill(pid, 'SIGKILL')).ok) {
-    rmSync(hostFile(dir, key, READY), { force: true });
+  if (pid !== undefined && isHostProcess(pid)) {
+    attempt(() => process.kill(pid, 'SIGKILL'));
   }
   forgetHost(dir, key);
 }
 
 export function takeLease(dir: string, key: string): string {
-  const lease = insideDirectory(dir, `${key}${LEASE}${String(process.pid)}`);
+  const lease = insideDirectory(dir, `${key}${LEASE}${String(process.pid)}-${String(threadId)}`);
   writeFileSync(lease, '');
   return lease;
 }

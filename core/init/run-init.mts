@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { packageVersion } from '../help/package-version.mts';
 import { INIT_USAGE_TEXT } from '../help/usage-text.mts';
-import { detectProject, initLanguages } from './detection/detect-project.mts';
+import { detectProject, initLanguages, OWN_DESCRIBERS } from './detection/detect-project.mts';
 import { appendSnippet, hasSnippet, INSTRUCTION_FILES } from './files/agents-md.mts';
 import { placeWorkflow, workflowPath } from './files/ci-workflow.mts';
 import { placeConfig } from './files/config-file.mts';
@@ -77,7 +77,7 @@ export function runInitCommand(cli: InitCli): ExitCode {
     return withLanguages(initLanguages(run.projectRoot), () => initProject(cli, run));
   }
   const { projectRoot: root, repository, nodeVersion } = run;
-  return withLanguages(['python'], () => {
+  return withLanguages([...OWN_DESCRIBERS], () => {
     const result = runMonorepoInit(layout, { root, repository, nodeVersion, options });
     cli.stdout.write(result.text);
     return result.exitCode;

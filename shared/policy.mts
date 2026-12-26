@@ -1,3 +1,4 @@
+import { PRESET_IDS } from './languages/presets.mts';
 import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
@@ -18,6 +19,12 @@ import {
 import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/fact-rules.mts';
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
+import { FAMILY_RULE_IDS, familyRules } from './project-rules/families/family-rules.mts';
+import {
+  PROJECT_CHECK_RULE_IDS,
+  projectCheckRules,
+} from './project-rules/families/project-check-rules.mts';
+import { STATED_RULE_IDS, statedRules } from './project-rules/families/stated-rules.mts';
 
 export {
   EXCEPTION_HINT,
@@ -30,16 +37,6 @@ export {
 } from './messages/messages.mts';
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
-
-export const LANGUAGES: readonly string[] = [
-  'typescript',
-  'javascript',
-  'java',
-  'python',
-  'kotlin',
-  'go',
-  'rust',
-];
 
 export const RULE_IDS = {
   functionLines: 'function-lines-limit',
@@ -75,6 +72,9 @@ export const RULE_IDS = {
   docCommentContent: 'doc-comment-content',
   ...SOURCE_RULE_IDS,
   ...DESIGN_RULE_IDS,
+  ...FAMILY_RULE_IDS,
+  ...STATED_RULE_IDS,
+  ...PROJECT_CHECK_RULE_IDS,
 };
 
 export const FUNCTION_STRUCTURE_LIMITS = {
@@ -110,6 +110,8 @@ const FILE_EXCEPTION_RULES = [
   ...HYGIENE_EXCEPTION_RULES,
   ...HISTORY_EXCEPTION_RULES,
   ...sharedFactExceptionRules(),
+  ...Object.values(STATED_RULE_IDS),
+  ...Object.values(PROJECT_CHECK_RULE_IDS),
 ];
 
 const PATH_EXCEPTION_RULES = [
@@ -164,32 +166,39 @@ const CATALOG: RuleEntry[] = [
   {
     id: RULE_IDS.functionLines,
     check: STRUCTURE_CHECK,
-    limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.lines.limit)} lines`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.lines.limit)} lines; a function inside one already over the limit is not reported again`,
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionStatements,
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.statements.limit)} statements`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionControlNesting,
     check: STRUCTURE_CHECK,
     limit: `control nesting deeper than ${String(FUNCTION_STRUCTURE_LIMITS.maxControlNesting.limit)}`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionParameters,
     check: STRUCTURE_CHECK,
     limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters (not on a Java \`@Override\` method)`,
-    enforcedBy: withGo(withKotlin(ALL, true)),
+    enforcedBy: { ...withGo(withKotlin(ALL, true)), rust: true },
   },
   {
     id: RULE_IDS.functionComplexity,
     check: STRUCTURE_CHECK,
     limit: `cyclomatic complexity above ${String(FUNCTION_STRUCTURE_LIMITS.complexity.limit)}`,
-    enforcedBy: { typescript: false, java: true, python: true, kotlin: true, go: true },
+    enforcedBy: {
+      typescript: false,
+      java: true,
+      python: true,
+      kotlin: true,
+      go: true,
+      rust: true,
+    },
   },
   {
     id: RULE_IDS.crapScoreLimit,
@@ -224,12 +233,12 @@ const CATALOG: RuleEntry[] = [
   {
     id: RULE_IDS.duplicateClone,
     check: 'duplicates',
-    limit: `jscpd in \`${DUPLICATES_MODE}\` mode, also over sources with names and literals normalized (at least 100 tokens, except code that only repeats one or two statements); any new clone fails`,
+    limit: `jscpd in \`${DUPLICATES_MODE}\` mode, also over sources with names and literals normalized (at least 100 tokens, except code that only repeats one or two statements; Java clones that no member holds 5 lines of, lists of distinct declarations or literals and pure forwarding methods are left out); any new clone fails`,
     enforcedBy: withGo(withKotlin(ALL, true)),
   },
   ...couplingRules(RULE_IDS, {
     everyLanguage: withGo(withKotlin(ALL, true)),
-    withoutGo: withKotlin(ALL, true),
+    withoutGo: { ...withKotlin(ALL, true), rust: true },
   }),
   {
     id: RULE_IDS.noProductionRuntime,
@@ -264,13 +273,16 @@ const CATALOG: RuleEntry[] = [
   testConsoleRule(RULE_IDS),
   docCommentRule(RULE_IDS),
   ...designRules(DESIGN_RULE_IDS),
+  ...familyRules(FAMILY_RULE_IDS),
+  ...statedRules(STATED_RULE_IDS),
+  ...projectCheckRules(PROJECT_CHECK_RULE_IDS),
 ];
 
 function isEnforced(column: Enforcement | undefined): boolean {
   return column !== undefined && column !== false;
 }
 
-export const RULES = CATALOG.map((rule) => withLanguageColumns(rule, LANGUAGES));
+export const RULES = CATALOG.map((rule) => withLanguageColumns(rule, PRESET_IDS));
 
 export const TYPESCRIPT_PROJECT_EXCEPTION_RULES = RULES.filter(
   ({ check, enforcedBy }) =>

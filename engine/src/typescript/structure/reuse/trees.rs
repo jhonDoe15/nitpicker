@@ -1,55 +1,21 @@
-//! Language-neutral trees of function bodies for the near-duplicate rules, shaped as the Node analyzer builds
-//! them from the compiler's tree: same node kinds, same values, same line ranges.
+//! The trees of TypeScript function bodies for the near-duplicate rules, built from oxc's tree in the shape the Node
+//! analyzer builds from the compiler's tree: same node kinds, same values, same line ranges.
 use super::references::Span;
+pub use crate::near::units::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, flat, is_space, none};
 use crate::typescript::ParsedFile;
 use crate::typescript::strings::{self, Halves};
-pub use crate::typescript::strings::is_space;
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    Argument, ArrayExpressionElement, ArrowFunctionBody, ArrowFunctionExpression, AssignmentTarget,
+    AssignmentTargetMaybeDefault, AssignmentTargetProperty, BindingPattern, BindingRestElement, BlockStatement,
+    CallExpression, ChainElement, ComputedMemberExpression, Expression, ForStatementInit, ForStatementLeft,
+    FormalParameters, Function, FunctionBody, JSXAttribute, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement,
+    JSXFragment, LabelIdentifier, ObjectProperty, ObjectPropertyKind, PrivateFieldExpression, PropertyKey,
+    PropertyKind, SimpleAssignmentTarget, Statement, StaticMemberExpression, TSThisParameter, TSTypeAnnotation,
+    TemplateLiteral, VariableDeclaration,
+};
 use oxc_span::GetSpan;
 use oxc_syntax::number::ToJsString;
-use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-
-#[derive(Serialize, Clone, Debug, Default)]
-pub struct TreeNode {
-    pub kind: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub literal: Option<&'static str>,
-    pub children: Vec<TreeNode>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub start: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub end: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub binding: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    /// Set by the Java trees on a name or member that a `volatile` field can change between reads.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unstable: Option<bool>,
-}
-
-pub const SNIPPET_LENGTH: usize = 60;
-pub const SNIPPET_KINDS: &[&str] = &["call", "new", "member", "index", "binary", "unary", "update", "assign", "conditional", "lambda", "expression"];
-
-pub fn flat(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut spaced = false;
-    for character in text.chars() {
-        if is_space(character) {
-            if !spaced {
-                out.push(' ');
-            }
-            spaced = true;
-        } else {
-            out.push(character);
-            spaced = false;
-        }
-    }
-    out
-}
 
 /// The text with white space runs folded, cut after `limit` UTF-16 code units; `None` past the end.
 fn flat_start(text: &str, limit: usize) -> (String, bool) {
@@ -97,10 +63,6 @@ fn sp(node: &impl GetSpan) -> Span {
     (span.start, span.end)
 }
 
-pub fn none() -> TreeNode {
-    TreeNode { kind: "none", ..TreeNode::default() }
-}
-
 pub enum Lambda<'a> {
     Function(&'a Function<'a>),
     Arrow(&'a ArrowFunctionExpression<'a>),
@@ -112,7 +74,11 @@ impl Lambda<'_> {
             Lambda::Function(function) => (function.r#async, function.generator),
             Lambda::Arrow(arrow) => (arrow.r#async, false),
         };
-        let text = format!("{}{}", if is_async { "async" } else { "" }, if generator { "*" } else { "" });
+        let text = format!(
+            "{}{}",
+            if is_async { "async" } else { "" },
+            if generator { "*" } else { "" }
+        );
         (!text.is_empty()).then_some(text)
     }
 }
@@ -123,19 +89,37 @@ pub struct Trees<'t, 'a> {
     pub imported: &'t HashMap<String, String>,
 }
 
-impl<'t, 'a> Trees<'t, 'a> {
+impl<'a> Trees<'_, 'a> {
     pub fn at(&self, kind: &'static str, span: Span, children: Vec<TreeNode>) -> TreeNode {
         let lines = &self.file.lines;
-        TreeNode { kind, children, start: Some(lines.line(span.0)), end: Some(lines.line(span.1)), ..TreeNode::default() }
+        TreeNode {
+            kind,
+            children,
+            start: Some(lines.line(span.0)),
+            end: Some(lines.line(span.1)),
+            ..TreeNode::default()
+        }
     }
-    pub fn valued(&self, kind: &'static str, value: impl Into<String>, span: Span, children: Vec<TreeNode>) -> TreeNode {
-        TreeNode { value: Some(value.into()), ..self.at(kind, span, children) }
+    pub fn valued(
+        &self,
+        kind: &'static str,
+        value: impl Into<String>,
+        span: Span,
+        children: Vec<TreeNode>,
+    ) -> TreeNode {
+        TreeNode {
+            value: Some(value.into()),
+            ..self.at(kind, span, children)
+        }
     }
     fn grouped(&self, value: impl Into<String>, span: Span, children: Vec<TreeNode>) -> TreeNode {
         self.valued("expression", value, span, children)
     }
     fn literal(&self, literal: &'static str, value: impl Into<String>, span: Span) -> TreeNode {
-        TreeNode { literal: Some(literal), ..self.valued("literal", value, span, Vec::new()) }
+        TreeNode {
+            literal: Some(literal),
+            ..self.valued("literal", value, span, Vec::new())
+        }
     }
     fn text(&self, span: Span) -> String {
         flat(self.file.slice(span.0, span.1))
@@ -150,12 +134,22 @@ impl<'t, 'a> Trees<'t, 'a> {
         let (binding, value) = if self.bound.contains(text) {
             ("bound", text.to_string())
         } else {
-            ("free", self.imported.get(text).cloned().unwrap_or_else(|| text.to_string()))
+            (
+                "free",
+                self.imported.get(text).cloned().unwrap_or_else(|| text.to_string()),
+            )
         };
-        TreeNode { binding: Some(binding), text: Some(text.to_string()), ..self.valued("name", value, span, Vec::new()) }
+        TreeNode {
+            binding: Some(binding),
+            text: Some(text.to_string()),
+            ..self.valued("name", value, span, Vec::new())
+        }
     }
     fn opaque(&self, kind: &'static str, syntax: &str, span: Span) -> TreeNode {
-        self.valued(kind, format!("{syntax}:{}", self.text(span)), span, Vec::new())
+        self.snippet(
+            self.valued(kind, format!("{syntax}:{}", self.text(span)), span, Vec::new()),
+            span,
+        )
     }
     pub fn type_of(&self, annotation: Option<&TSTypeAnnotation<'a>>) -> TreeNode {
         match annotation {
@@ -172,9 +166,12 @@ impl<'t, 'a> Trees<'t, 'a> {
             PropertyKey::StaticIdentifier(name) => Some(name.name.to_string()),
             PropertyKey::PrivateIdentifier(name) => Some(format!("#{}", name.name)),
             PropertyKey::StringLiteral(literal) => Some(self.file.halves.string(literal.value)),
-            PropertyKey::TemplateLiteral(template) if template.expressions.is_empty() => {
-                Some(template.quasis.first().map(|quasi| self.file.halves.template(quasi)).unwrap_or_default())
-            }
+            PropertyKey::TemplateLiteral(template) if template.expressions.is_empty() => Some(
+                template
+                    .quasis
+                    .first()
+                    .map_or_default(|quasi| self.file.halves.template(quasi)),
+            ),
             PropertyKey::NumericLiteral(number) => Some(number.value.to_js_string()),
             _ => None,
         }
@@ -182,15 +179,27 @@ impl<'t, 'a> Trees<'t, 'a> {
 
     fn member(&self, prefix: &str, key: &PropertyKey<'a>, computed: bool, span: Span, body: TreeNode) -> TreeNode {
         let node = match (computed, key.as_expression()) {
-            (true, Some(expression)) => self.grouped(format!("{prefix}-computed"), span, vec![self.expression(expression), body]),
-            _ => self.grouped(format!("{prefix}:{}", self.key(key).unwrap_or_else(|| "undefined".to_string())), span, vec![body]),
+            (true, Some(expression)) => self.grouped(
+                format!("{prefix}-computed"),
+                span,
+                vec![self.expression(expression), body],
+            ),
+            _ => self.grouped(
+                format!("{prefix}:{}", self.key(key).unwrap_or_else(|| "undefined".to_string())),
+                span,
+                vec![body],
+            ),
         };
         self.snippet(node, span)
     }
 
     fn template_part(&self, template: &TemplateLiteral<'a>, index: usize) -> TreeNode {
         let quasi = &template.quasis[index];
-        let start = if index == 0 { template.span.start } else { quasi.span.start };
+        let start = if index == 0 {
+            template.span.start
+        } else {
+            quasi.span.start
+        };
         let cooked = self.file.halves.template(quasi);
         self.literal("string", self.file.halves.quoted(&cooked), (start, quasi.span.end))
     }
@@ -198,7 +207,10 @@ impl<'t, 'a> Trees<'t, 'a> {
     fn template(&self, template: &TemplateLiteral<'a>) -> TreeNode {
         let span = sp(template);
         if template.expressions.is_empty() {
-            let cooked = template.quasis.first().map(|quasi| self.file.halves.template(quasi)).unwrap_or_default();
+            let cooked = template
+                .quasis
+                .first()
+                .map_or_default(|quasi| self.file.halves.template(quasi));
             return self.literal("string", self.file.halves.quoted(&cooked), span);
         }
         let mut children = vec![self.template_part(template, 0)];
@@ -228,24 +240,38 @@ impl<'t, 'a> Trees<'t, 'a> {
     fn static_member(&self, member: &StaticMemberExpression<'a>) -> TreeNode {
         let span = sp(member);
         let value = format!("{}{}", if member.optional { "?." } else { "" }, member.property.name);
-        self.snippet(self.valued("member", value, span, vec![self.expression(&member.object)]), span)
+        self.snippet(
+            self.valued("member", value, span, vec![self.expression(&member.object)]),
+            span,
+        )
     }
     fn private_member(&self, member: &PrivateFieldExpression<'a>) -> TreeNode {
         let span = sp(member);
         let value = format!("{}#{}", if member.optional { "?." } else { "" }, member.field.name);
-        self.snippet(self.valued("member", value, span, vec![self.expression(&member.object)]), span)
+        self.snippet(
+            self.valued("member", value, span, vec![self.expression(&member.object)]),
+            span,
+        )
     }
     fn computed_member(&self, member: &ComputedMemberExpression<'a>) -> TreeNode {
         let span = sp(member);
         let children = vec![self.expression(&member.object), self.expression(&member.expression)];
-        let node = if member.optional { self.grouped("optional-index", span, children) } else { self.at("index", span, children) };
+        let node = if member.optional {
+            self.grouped("optional-index", span, children)
+        } else {
+            self.at("index", span, children)
+        };
         self.snippet(node, span)
     }
     fn call(&self, call: &CallExpression<'a>) -> TreeNode {
         let span = sp(call);
         let mut children = vec![self.expression(&call.callee)];
         children.extend(self.arguments(&call.arguments));
-        let node = if call.optional { self.grouped("optional-call", span, children) } else { self.at("call", span, children) };
+        let node = if call.optional {
+            self.grouped("optional-call", span, children)
+        } else {
+            self.at("call", span, children)
+        };
         self.snippet(node, span)
     }
     /// A node the compiler keeps only for its type syntax or parentheses: the tree shows what it wraps.
@@ -257,11 +283,17 @@ impl<'t, 'a> Trees<'t, 'a> {
         let span = sp(property);
         if property.shorthand {
             let name = self.key(&property.key).unwrap_or_default();
-            let node = self.grouped(format!("property:{name}"), span, vec![self.name(&name, sp(&property.key))]);
+            let node = self.grouped(
+                format!("property:{name}"),
+                span,
+                vec![self.name(&name, sp(&property.key))],
+            );
             return self.snippet(node, span);
         }
         let function = match &property.value {
-            Expression::FunctionExpression(function) if property.method || property.kind != PropertyKind::Init => Some(&**function),
+            Expression::FunctionExpression(function) if property.method || property.kind != PropertyKind::Init => {
+                Some(&**function)
+            }
             _ => None,
         };
         match function {
@@ -271,9 +303,21 @@ impl<'t, 'a> Trees<'t, 'a> {
                     PropertyKind::Set => "set",
                     PropertyKind::Init => "method",
                 };
-                self.member(prefix, &property.key, property.computed, span, self.lambda(&Lambda::Function(function), span))
+                self.member(
+                    prefix,
+                    &property.key,
+                    property.computed,
+                    span,
+                    self.lambda(&Lambda::Function(function), span),
+                )
             }
-            None => self.member("property", &property.key, property.computed, span, self.expression(&property.value)),
+            None => self.member(
+                "property",
+                &property.key,
+                property.computed,
+                span,
+                self.expression(&property.value),
+            ),
         }
     }
 
@@ -281,7 +325,15 @@ impl<'t, 'a> Trees<'t, 'a> {
         match target {
             AssignmentTargetMaybeDefault::AssignmentTargetWithDefault(with) => {
                 let span = sp(&**with);
-                self.snippet(self.valued("assign", "=", span, vec![self.target(&with.binding), self.expression(&with.init)]), span)
+                self.snippet(
+                    self.valued(
+                        "assign",
+                        "=",
+                        span,
+                        vec![self.target(&with.binding), self.expression(&with.init)],
+                    ),
+                    span,
+                )
             }
             other => self.target(other.to_assignment_target()),
         }
@@ -299,9 +351,21 @@ impl<'t, 'a> Trees<'t, 'a> {
             AssignmentTarget::TSTypeAssertion(cast) => self.wrapped(&cast.expression, sp(&**cast)),
             AssignmentTarget::ArrayAssignmentTarget(array) => {
                 let span = sp(&**array);
-                let mut children: Vec<TreeNode> =
-                    array.elements.iter().map(|element| element.as_ref().map_or_else(none, |element| self.maybe_default(element))).collect();
-                children.extend(array.rest.as_ref().map(|rest| self.spread(sp(&**rest), self.target(&rest.target))));
+                let mut children: Vec<TreeNode> = array
+                    .elements
+                    .iter()
+                    .map(|element| {
+                        element
+                            .as_ref()
+                            .map_or_else(none, |element| self.maybe_default(element))
+                    })
+                    .collect();
+                children.extend(
+                    array
+                        .rest
+                        .as_ref()
+                        .map(|rest| self.spread(sp(&**rest), self.target(&rest.target))),
+                );
                 self.snippet(self.grouped("array", span, children), span)
             }
             AssignmentTarget::ObjectAssignmentTarget(object) => {
@@ -313,14 +377,26 @@ impl<'t, 'a> Trees<'t, 'a> {
                         AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(short) => {
                             let span = sp(&**short);
                             let name = self.name(&short.binding.name, sp(&short.binding));
-                            self.snippet(self.grouped(format!("property:{}", short.binding.name), span, vec![name]), span)
+                            self.snippet(
+                                self.grouped(format!("property:{}", short.binding.name), span, vec![name]),
+                                span,
+                            )
                         }
-                        AssignmentTargetProperty::AssignmentTargetPropertyProperty(pair) => {
-                            self.member("property", &pair.name, pair.computed, sp(&**pair), self.maybe_default(&pair.binding))
-                        }
+                        AssignmentTargetProperty::AssignmentTargetPropertyProperty(pair) => self.member(
+                            "property",
+                            &pair.name,
+                            pair.computed,
+                            sp(&**pair),
+                            self.maybe_default(&pair.binding),
+                        ),
                     })
                     .collect();
-                children.extend(object.rest.as_ref().map(|rest| self.spread(sp(&**rest), self.target(&rest.target))));
+                children.extend(
+                    object
+                        .rest
+                        .as_ref()
+                        .map(|rest| self.spread(sp(&**rest), self.target(&rest.target))),
+                );
                 self.snippet(self.grouped("object", span, children), span)
             }
         }
@@ -350,7 +426,11 @@ impl<'t, 'a> Trees<'t, 'a> {
                     if !value.is_empty() {
                         let raw = self.file.slice(span.0, span.1);
                         let lead = raw.len() - raw.trim_start_matches(is_space).len();
-                        out.push(self.literal("string", self.file.halves.quoted(value), (span.0 + lead as u32, span.1)));
+                        out.push(self.literal(
+                            "string",
+                            self.file.halves.quoted(value),
+                            (span.0 + lead as u32, span.1),
+                        ));
                     }
                 }
                 JSXChild::Element(element) => out.push(self.jsx_element(element)),
@@ -369,10 +449,15 @@ impl<'t, 'a> Trees<'t, 'a> {
     fn jsx_attribute_value(&self, attribute: &JSXAttribute<'a>) -> TreeNode {
         match &attribute.value {
             None => self.literal("boolean", "true", sp(attribute)),
-            Some(JSXAttributeValue::StringLiteral(literal)) => self.literal("string", self.file.halves.quoted(&self.file.halves.string(literal.value)), sp(&**literal)),
-            Some(JSXAttributeValue::ExpressionContainer(container)) => {
-                container.expression.as_expression().map_or_else(none, |expression| self.expression(expression))
-            }
+            Some(JSXAttributeValue::StringLiteral(literal)) => self.literal(
+                "string",
+                self.file.halves.quoted(&self.file.halves.string(literal.value)),
+                sp(&**literal),
+            ),
+            Some(JSXAttributeValue::ExpressionContainer(container)) => container
+                .expression
+                .as_expression()
+                .map_or_else(none, |expression| self.expression(expression)),
             Some(JSXAttributeValue::Element(element)) => self.jsx_element(element),
             Some(JSXAttributeValue::Fragment(fragment)) => self.jsx_fragment(fragment),
         }
@@ -385,15 +470,24 @@ impl<'t, 'a> Trees<'t, 'a> {
             .attributes
             .iter()
             .map(|item| match item {
-                JSXAttributeItem::SpreadAttribute(spread) => self.grouped("spread", sp(&**spread), vec![self.expression(&spread.argument)]),
+                JSXAttributeItem::SpreadAttribute(spread) => {
+                    self.grouped("spread", sp(&**spread), vec![self.expression(&spread.argument)])
+                }
                 JSXAttributeItem::Attribute(attribute) => {
                     let name = self.text(sp(&attribute.name));
-                    self.grouped(format!("attribute:{name}"), sp(&**attribute), vec![self.jsx_attribute_value(attribute)])
+                    self.grouped(
+                        format!("attribute:{name}"),
+                        sp(&**attribute),
+                        vec![self.jsx_attribute_value(attribute)],
+                    )
                 }
             })
             .collect();
         children.extend(self.jsx_children(&element.children));
-        self.snippet(self.grouped(format!("jsx:{}", self.text(sp(&opening.name))), span, children), span)
+        self.snippet(
+            self.grouped(format!("jsx:{}", self.text(sp(&opening.name))), span, children),
+            span,
+        )
     }
 
     fn jsx_fragment(&self, fragment: &JSXFragment<'a>) -> TreeNode {
@@ -415,12 +509,20 @@ impl<'t, 'a> Trees<'t, 'a> {
         let span = sp(expression);
         match expression {
             Expression::Identifier(name) => self.name(&name.name, span),
-            Expression::StringLiteral(literal) => self.literal("string", self.file.halves.quoted(&self.file.halves.string(literal.value)), span),
+            Expression::StringLiteral(literal) => self.literal(
+                "string",
+                self.file.halves.quoted(&self.file.halves.string(literal.value)),
+                span,
+            ),
             Expression::TemplateLiteral(template) => self.template(template),
             Expression::NumericLiteral(number) => self.literal("number", number.value.to_js_string(), span),
-            Expression::BigIntLiteral(_) => self.literal("bigint", strings::big_integer(self.file.slice(span.0, span.1)), span),
+            Expression::BigIntLiteral(_) => {
+                self.literal("bigint", strings::big_integer(self.file.slice(span.0, span.1)), span)
+            }
             Expression::RegExpLiteral(_) => self.literal("regexp", self.file.slice(span.0, span.1), span),
-            Expression::BooleanLiteral(literal) => self.literal("boolean", if literal.value { "true" } else { "false" }, span),
+            Expression::BooleanLiteral(literal) => {
+                self.literal("boolean", if literal.value { "true" } else { "false" }, span)
+            }
             Expression::NullLiteral(_) => self.literal("null", "null", span),
             Expression::ThisExpression(_) => self.at("this", span, Vec::new()),
             Expression::Super(_) => self.name("super", span),
@@ -434,36 +536,68 @@ impl<'t, 'a> Trees<'t, 'a> {
                 self.snippet(self.valued("binary", logical.operator.as_str(), span, children), span)
             }
             Expression::PrivateInExpression(private) => {
-                let children = vec![self.opaque("expression", "PrivateIdentifier", sp(&private.left)), self.expression(&private.right)];
+                let children = vec![
+                    self.opaque("expression", "PrivateIdentifier", sp(&private.left)),
+                    self.expression(&private.right),
+                ];
                 self.snippet(self.valued("binary", "in", span, children), span)
             }
             Expression::AssignmentExpression(assignment) => {
                 let children = vec![self.target(&assignment.left), self.expression(&assignment.right)];
-                self.snippet(self.valued("assign", assignment.operator.as_str(), span, children), span)
+                self.snippet(
+                    self.valued("assign", assignment.operator.as_str(), span, children),
+                    span,
+                )
             }
             Expression::SequenceExpression(sequence) => self.sequence(&sequence.expressions),
-            Expression::UnaryExpression(unary) => {
-                self.snippet(self.valued("unary", unary.operator.as_str(), span, vec![self.expression(&unary.argument)]), span)
-            }
-            Expression::AwaitExpression(awaited) => self.snippet(self.valued("unary", "await", span, vec![self.expression(&awaited.argument)]), span),
+            Expression::UnaryExpression(unary) => self.snippet(
+                self.valued(
+                    "unary",
+                    unary.operator.as_str(),
+                    span,
+                    vec![self.expression(&unary.argument)],
+                ),
+                span,
+            ),
+            Expression::AwaitExpression(awaited) => self.snippet(
+                self.valued("unary", "await", span, vec![self.expression(&awaited.argument)]),
+                span,
+            ),
             Expression::UpdateExpression(update) => {
-                let value = format!("{}{}", if update.prefix { "prefix" } else { "postfix" }, update.operator.as_str());
-                self.snippet(self.valued("update", value, span, vec![self.simple_target(&update.argument)]), span)
+                let value = format!(
+                    "{}{}",
+                    if update.prefix { "prefix" } else { "postfix" },
+                    update.operator.as_str()
+                );
+                self.snippet(
+                    self.valued("update", value, span, vec![self.simple_target(&update.argument)]),
+                    span,
+                )
             }
             Expression::ConditionalExpression(conditional) => {
-                let children =
-                    vec![self.expression(&conditional.test), self.expression(&conditional.consequent), self.expression(&conditional.alternate)];
+                let children = vec![
+                    self.expression(&conditional.test),
+                    self.expression(&conditional.consequent),
+                    self.expression(&conditional.alternate),
+                ];
                 self.snippet(self.at("conditional", span, children), span)
             }
             Expression::CallExpression(call) => self.call(call),
             Expression::ImportExpression(import) => {
-                let mut children = vec![self.name("import", (span.0, span.0 + 6)), self.expression(&import.source)];
+                let mut children = vec![
+                    self.name("import", (span.0, span.0 + 6)),
+                    self.expression(&import.source),
+                ];
                 children.extend(import.options.as_ref().map(|options| self.expression(options)));
                 self.snippet(self.at("call", span, children), span)
             }
             Expression::NewExpression(new) => {
                 let callee = sp(&new.callee);
-                let mut children = vec![self.valued("type", self.text(callee), callee, Vec::new())];
+                let class = self.valued("type", self.text(callee), callee, Vec::new());
+                let mut children = vec![TreeNode {
+                    text: class.value.clone(),
+                    ..class
+                }];
                 children.extend(self.arguments(&new.arguments));
                 self.snippet(self.at("new", span, children), span)
             }
@@ -484,14 +618,28 @@ impl<'t, 'a> Trees<'t, 'a> {
             Expression::TSNonNullExpression(cast) => self.wrapped(&cast.expression, span),
             Expression::TSInstantiationExpression(cast) => self.wrapped(&cast.expression, span),
             Expression::ArrowFunctionExpression(arrow) => self.snippet(self.lambda(&Lambda::Arrow(arrow), span), span),
-            Expression::FunctionExpression(function) => self.snippet(self.lambda(&Lambda::Function(function), span), span),
+            Expression::FunctionExpression(function) => {
+                self.snippet(self.lambda(&Lambda::Function(function), span), span)
+            }
             Expression::YieldExpression(yielded) => {
-                let child = yielded.argument.as_ref().map_or_else(none, |argument| self.expression(argument));
-                self.snippet(self.grouped(if yielded.delegate { "yield*" } else { "yield" }, span, vec![child]), span)
+                let child = yielded
+                    .argument
+                    .as_ref()
+                    .map_or_else(none, |argument| self.expression(argument));
+                self.snippet(
+                    self.grouped(if yielded.delegate { "yield*" } else { "yield" }, span, vec![child]),
+                    span,
+                )
             }
             Expression::ClassExpression(class) => {
-                let span = (class.decorators.first().map_or(span.0, |decorator| decorator.span.start.min(span.0)), span.1);
-                self.snippet(self.opaque("expression", "ClassExpression", span), span)
+                let span = (
+                    class
+                        .decorators
+                        .first()
+                        .map_or(span.0, |decorator| decorator.span.start.min(span.0)),
+                    span.1,
+                );
+                self.opaque("expression", "ClassExpression", span)
             }
             Expression::ObjectExpression(object) => {
                 let children = object
@@ -499,7 +647,9 @@ impl<'t, 'a> Trees<'t, 'a> {
                     .iter()
                     .map(|property| match property {
                         ObjectPropertyKind::ObjectProperty(property) => self.object_property(property),
-                        ObjectPropertyKind::SpreadProperty(spread) => self.spread(sp(&**spread), self.expression(&spread.argument)),
+                        ObjectPropertyKind::SpreadProperty(spread) => {
+                            self.spread(sp(&**spread), self.expression(&spread.argument))
+                        }
                     })
                     .collect();
                 self.snippet(self.grouped("object", span, children), span)
@@ -509,7 +659,9 @@ impl<'t, 'a> Trees<'t, 'a> {
                     .elements
                     .iter()
                     .map(|element| match element {
-                        ArrayExpressionElement::SpreadElement(spread) => self.spread(sp(&**spread), self.expression(&spread.argument)),
+                        ArrayExpressionElement::SpreadElement(spread) => {
+                            self.spread(sp(&**spread), self.expression(&spread.argument))
+                        }
                         ArrayExpressionElement::Elision(_) => none(),
                         other => self.expression(other.to_expression()),
                     })
@@ -522,11 +674,11 @@ impl<'t, 'a> Trees<'t, 'a> {
             }
             Expression::JSXElement(element) => self.jsx_element(element),
             Expression::JSXFragment(fragment) => self.jsx_fragment(fragment),
-            _ => self.opaque("expression", "Unknown", span),
+            Expression::V8IntrinsicExpression(_) => self.opaque("expression", "Unknown", span),
         }
     }
 
-    fn binding_element(&self, key: String, span: Span, value: &BindingPattern<'a>) -> TreeNode {
+    fn binding_element(&self, key: &str, span: Span, value: &BindingPattern<'a>) -> TreeNode {
         let children = match value {
             BindingPattern::AssignmentPattern(with) => vec![self.pattern(&with.left), self.expression(&with.right)],
             other => vec![self.pattern(other), none()],
@@ -536,7 +688,10 @@ impl<'t, 'a> Trees<'t, 'a> {
 
     fn rest_element(&self, rest: &BindingRestElement<'a>) -> TreeNode {
         let span = sp(rest);
-        self.snippet(self.grouped("binding:...", span, vec![self.pattern(&rest.argument), none()]), span)
+        self.snippet(
+            self.grouped("binding:...", span, vec![self.pattern(&rest.argument), none()]),
+            span,
+        )
     }
 
     pub fn pattern(&self, pattern: &BindingPattern<'a>) -> TreeNode {
@@ -553,7 +708,7 @@ impl<'t, 'a> Trees<'t, 'a> {
                             (false, true) => "[]".to_string(),
                             (false, false) => self.key(&property.key).unwrap_or_else(|| "[]".to_string()),
                         };
-                        self.binding_element(key, sp(property), &property.value)
+                        self.binding_element(&key, sp(property), &property.value)
                     })
                     .collect();
                 children.extend(object.rest.as_ref().map(|rest| self.rest_element(rest)));
@@ -563,7 +718,11 @@ impl<'t, 'a> Trees<'t, 'a> {
                 let mut children: Vec<TreeNode> = array
                     .elements
                     .iter()
-                    .map(|element| element.as_ref().map_or_else(none, |element| self.binding_element(String::new(), sp(element), element)))
+                    .map(|element| {
+                        element
+                            .as_ref()
+                            .map_or_else(none, |element| self.binding_element("", sp(element), element))
+                    })
                     .collect();
                 children.extend(array.rest.as_ref().map(|rest| self.rest_element(rest)));
                 self.snippet(self.grouped("array-pattern", span, children), span)
@@ -572,11 +731,20 @@ impl<'t, 'a> Trees<'t, 'a> {
         }
     }
 
-    fn parameters(&self, this: Option<&TSThisParameter<'a>>, parameters: &FormalParameters<'a>, span: Span) -> TreeNode {
+    fn parameters(
+        &self,
+        this: Option<&TSThisParameter<'a>>,
+        parameters: &FormalParameters<'a>,
+        span: Span,
+    ) -> TreeNode {
         let mut children = Vec::new();
         if let Some(this) = this {
             let name = self.name("this", (this.this_span.start, this.this_span.end));
-            children.push(self.at("parameter", sp(this), vec![self.type_of(this.type_annotation.as_deref()), name]));
+            children.push(self.at(
+                "parameter",
+                sp(this),
+                vec![self.type_of(this.type_annotation.as_deref()), name],
+            ));
         }
         for parameter in &parameters.items {
             let own = sp(parameter);
@@ -585,12 +753,20 @@ impl<'t, 'a> Trees<'t, 'a> {
                 Some(initializer) => self.grouped("default", own, vec![name, self.expression(initializer)]),
                 None => name,
             };
-            children.push(self.at("parameter", own, vec![self.type_of(parameter.type_annotation.as_deref()), target]));
+            children.push(self.at(
+                "parameter",
+                own,
+                vec![self.type_of(parameter.type_annotation.as_deref()), target],
+            ));
         }
         if let Some(rest) = &parameters.rest {
             let own = sp(&**rest);
             let target = self.grouped("rest", own, vec![self.pattern(&rest.rest.argument)]);
-            children.push(self.at("parameter", own, vec![self.type_of(rest.type_annotation.as_deref()), target]));
+            children.push(self.at(
+                "parameter",
+                own,
+                vec![self.type_of(rest.type_annotation.as_deref()), target],
+            ));
         }
         self.at("parameters", span, children)
     }
@@ -601,7 +777,11 @@ impl<'t, 'a> Trees<'t, 'a> {
             .iter()
             .map(|directive| {
                 let literal = &directive.expression;
-                let value = self.literal("string", self.file.halves.quoted(&self.file.halves.string(literal.value)), sp(literal));
+                let value = self.literal(
+                    "string",
+                    self.file.halves.quoted(&self.file.halves.string(literal.value)),
+                    sp(literal),
+                );
                 self.at("evaluate", sp(directive), vec![value])
             })
             .collect();
@@ -623,7 +803,11 @@ impl<'t, 'a> Trees<'t, 'a> {
                     other => {
                         let expression = other.to_expression();
                         let own = sp(expression);
-                        self.at("block", own, vec![self.at("return", own, vec![self.expression(expression)])])
+                        self.at(
+                            "block",
+                            own,
+                            vec![self.at("return", own, vec![self.expression(expression)])],
+                        )
                     }
                 };
                 vec![self.parameters(None, &arrow.params, span), body]
@@ -632,13 +816,23 @@ impl<'t, 'a> Trees<'t, 'a> {
     }
 
     fn lambda(&self, lambda: &Lambda<'a>, span: Span) -> TreeNode {
-        TreeNode { value: lambda.modifiers(), ..self.at("lambda", span, self.lambda_parts(lambda, span)) }
+        TreeNode {
+            value: lambda.modifiers(),
+            ..self.at("lambda", span, self.lambda_parts(lambda, span))
+        }
     }
 
     fn declarations(&self, declaration: &VariableDeclaration<'a>, out: &mut Vec<TreeNode>) {
         for declarator in &declaration.declarations {
-            let initializer = declarator.init.as_ref().map_or_else(none, |initializer| self.expression(initializer));
-            let children = vec![self.type_of(declarator.type_annotation.as_deref()), self.pattern(&declarator.id), initializer];
+            let initializer = declarator
+                .init
+                .as_ref()
+                .map_or_else(none, |initializer| self.expression(initializer));
+            let children = vec![
+                self.type_of(declarator.type_annotation.as_deref()),
+                self.pattern(&declarator.id),
+                initializer,
+            ];
             out.push(self.at("declare", sp(declarator), children));
         }
     }
@@ -665,7 +859,10 @@ impl<'t, 'a> Trees<'t, 'a> {
     }
 
     fn labelled(&self, kind: &'static str, label: Option<&LabelIdentifier<'a>>, span: Span) -> TreeNode {
-        TreeNode { value: label.map(|label| label.name.to_string()), ..self.at(kind, span, Vec::new()) }
+        TreeNode {
+            value: label.map(|label| label.name.to_string()),
+            ..self.at(kind, span, Vec::new())
+        }
     }
 
     fn opaque_statement(&self, syntax: &str, span: Span, out: &mut Vec<TreeNode>) {
@@ -678,22 +875,42 @@ impl<'t, 'a> Trees<'t, 'a> {
         match statement {
             Statement::BlockStatement(block) => out.push(self.block(block)),
             Statement::VariableDeclaration(declaration) => self.declarations(declaration, out),
-            Statement::ExpressionStatement(evaluated) => out.push(self.at("evaluate", span, vec![self.expression(&evaluated.expression)])),
+            Statement::ExpressionStatement(evaluated) => {
+                out.push(self.at("evaluate", span, vec![self.expression(&evaluated.expression)]));
+            }
             Statement::IfStatement(branch) => {
-                let otherwise = branch.alternate.as_ref().map_or_else(none, |alternate| self.block_of(alternate));
-                out.push(self.at("if", span, vec![self.expression(&branch.test), self.block_of(&branch.consequent), otherwise]));
+                let otherwise = branch
+                    .alternate
+                    .as_ref()
+                    .map_or_else(none, |alternate| self.block_of(alternate));
+                out.push(self.at(
+                    "if",
+                    span,
+                    vec![
+                        self.expression(&branch.test),
+                        self.block_of(&branch.consequent),
+                        otherwise,
+                    ],
+                ));
             }
             Statement::ReturnStatement(returned) => {
-                let value = returned.argument.as_ref().map_or_else(none, |argument| self.expression(argument));
+                let value = returned
+                    .argument
+                    .as_ref()
+                    .map_or_else(none, |argument| self.expression(argument));
                 out.push(self.at("return", span, vec![value]));
             }
-            Statement::ThrowStatement(thrown) => out.push(self.at("throw", span, vec![self.expression(&thrown.argument)])),
+            Statement::ThrowStatement(thrown) => {
+                out.push(self.at("throw", span, vec![self.expression(&thrown.argument)]));
+            }
             Statement::BreakStatement(jump) => out.push(self.labelled("break", jump.label.as_ref(), span)),
             Statement::ContinueStatement(jump) => out.push(self.labelled("continue", jump.label.as_ref(), span)),
             Statement::ForStatement(looped) => {
                 let mut first = Vec::new();
                 match &looped.init {
-                    Some(ForStatementInit::VariableDeclaration(declaration)) => self.declarations(declaration, &mut first),
+                    Some(ForStatementInit::VariableDeclaration(declaration)) => {
+                        self.declarations(declaration, &mut first);
+                    }
                     Some(other) => {
                         let expression = other.to_expression();
                         first.push(self.at("evaluate", sp(expression), vec![self.expression(expression)]));
@@ -701,16 +918,25 @@ impl<'t, 'a> Trees<'t, 'a> {
                     None => {}
                 }
                 let test = looped.test.as_ref().map_or_else(none, |test| self.expression(test));
-                let update: Vec<TreeNode> =
-                    looped.update.iter().map(|update| self.at("evaluate", sp(update), vec![self.expression(update)])).collect();
-                let children = vec![self.at("block", span, first), test, self.at("block", span, update), self.block_of(&looped.body)];
+                let update: Vec<TreeNode> = looped
+                    .update
+                    .iter()
+                    .map(|update| self.at("evaluate", sp(update), vec![self.expression(update)]))
+                    .collect();
+                let children = vec![
+                    self.at("block", span, first),
+                    test,
+                    self.at("block", span, update),
+                    self.block_of(&looped.body),
+                ];
                 out.push(self.at("for", span, children));
             }
             Statement::ForOfStatement(looped) => {
                 let target = match &looped.left {
-                    ForStatementLeft::VariableDeclaration(declaration) => {
-                        declaration.declarations.first().map_or_else(none, |declarator| self.pattern(&declarator.id))
-                    }
+                    ForStatementLeft::VariableDeclaration(declaration) => declaration
+                        .declarations
+                        .first()
+                        .map_or_else(none, |declarator| self.pattern(&declarator.id)),
                     other => self.target(other.to_assignment_target()),
                 };
                 let parts = vec![target, self.expression(&looped.right), self.block_of(&looped.body)];
@@ -735,8 +961,16 @@ impl<'t, 'a> Trees<'t, 'a> {
                 children.push(self.block_of(&looped.body));
                 out.push(grouped("for-in", children));
             }
-            Statement::WhileStatement(looped) => out.push(self.at("while", span, vec![self.expression(&looped.test), self.block_of(&looped.body)])),
-            Statement::DoWhileStatement(looped) => out.push(self.at("do", span, vec![self.block_of(&looped.body), self.expression(&looped.test)])),
+            Statement::WhileStatement(looped) => out.push(self.at(
+                "while",
+                span,
+                vec![self.expression(&looped.test), self.block_of(&looped.body)],
+            )),
+            Statement::DoWhileStatement(looped) => out.push(self.at(
+                "do",
+                span,
+                vec![self.block_of(&looped.body), self.expression(&looped.test)],
+            )),
             Statement::SwitchStatement(switch) => {
                 let mut children = vec![self.expression(&switch.discriminant)];
                 for case in &switch.cases {
@@ -750,23 +984,44 @@ impl<'t, 'a> Trees<'t, 'a> {
             }
             Statement::TryStatement(attempt) => {
                 let handler = attempt.handler.as_ref().map_or_else(none, |handler| {
-                    let parameter = handler.param.as_ref().map_or_else(none, |parameter| self.pattern(&parameter.pattern));
-                    self.valued("statement", "catch", sp(&**handler), vec![parameter, self.block(&handler.body)])
+                    let parameter = handler
+                        .param
+                        .as_ref()
+                        .map_or_else(none, |parameter| self.pattern(&parameter.pattern));
+                    self.valued(
+                        "statement",
+                        "catch",
+                        sp(&**handler),
+                        vec![parameter, self.block(&handler.body)],
+                    )
                 });
-                let finalizer = attempt.finalizer.as_ref().map_or_else(none, |finalizer| self.block(finalizer));
+                let finalizer = attempt
+                    .finalizer
+                    .as_ref()
+                    .map_or_else(none, |finalizer| self.block(finalizer));
                 out.push(grouped("try", vec![self.block(&attempt.block), handler, finalizer]));
             }
-            Statement::LabeledStatement(labelled) => out.push(grouped(&format!("label:{}", labelled.label.name), vec![self.block_of(&labelled.body)])),
+            Statement::LabeledStatement(labelled) => out.push(grouped(
+                &format!("label:{}", labelled.label.name),
+                vec![self.block_of(&labelled.body)],
+            )),
             Statement::EmptyStatement(_) => {}
             Statement::FunctionDeclaration(function) => {
                 if function.body.is_some() {
                     let name = function.id.as_ref().map_or("default", |id| id.name.as_str());
-                    let children = vec![none(), self.name(name, span), self.lambda(&Lambda::Function(function), span)];
+                    let children = vec![
+                        none(),
+                        self.name(name, span),
+                        self.lambda(&Lambda::Function(function), span),
+                    ];
                     out.push(self.at("declare", span, children));
                 }
             }
             Statement::ClassDeclaration(class) => {
-                let start = class.decorators.first().map_or(span.0, |decorator| decorator.span.start.min(span.0));
+                let start = class
+                    .decorators
+                    .first()
+                    .map_or(span.0, |decorator| decorator.span.start.min(span.0));
                 self.opaque_statement("ClassDeclaration", (start, span.1), out);
             }
             Statement::DebuggerStatement(_) => self.opaque_statement("LastStatement", span, out),
@@ -774,7 +1029,9 @@ impl<'t, 'a> Trees<'t, 'a> {
             Statement::TSTypeAliasDeclaration(_) => self.opaque_statement("TypeAliasDeclaration", span, out),
             Statement::TSInterfaceDeclaration(_) => self.opaque_statement("InterfaceDeclaration", span, out),
             Statement::TSEnumDeclaration(_) => self.opaque_statement("EnumDeclaration", span, out),
-            Statement::TSNamespaceDeclaration(_) | Statement::TSExternalModuleDeclaration(_) | Statement::TSGlobalDeclaration(_) => {
+            Statement::TSNamespaceDeclaration(_)
+            | Statement::TSExternalModuleDeclaration(_)
+            | Statement::TSGlobalDeclaration(_) => {
                 self.opaque_statement("ModuleDeclaration", span, out);
             }
             Statement::TSImportEqualsDeclaration(_) => self.opaque_statement("ImportEqualsDeclaration", span, out),

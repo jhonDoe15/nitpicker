@@ -2,6 +2,7 @@
 use super::Context;
 use super::mirror_to_string::{SYMBOL, TYPE as TYPE_NAME, matches_mirror, type_fix};
 use super::shape::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
@@ -16,22 +17,25 @@ const PRINT_NAMES: [&str; 3] = ["print", "println", "append"];
 /// `SuggestedFixes.qualifyType` for a class: from the innermost class out, up to the first name that is visible.
 pub(super) fn qualify_type(context: &Context, at: Node, qualified: &str) -> String {
     let parts: Vec<&str> = qualified.split('.').collect();
-    let first = parts.iter().position(|part| part.starts_with(char::is_uppercase)).unwrap_or(parts.len() - 1);
-    let mut names: Vec<&str> = Vec::new();
+    let first = parts
+        .iter()
+        .position(|part| part.starts_with(char::is_uppercase))
+        .unwrap_or(parts.len() - 1);
+    let mut start = first;
     for position in (first..parts.len()).rev() {
-        names.insert(0, parts[position]);
+        start = position;
         let found = context.resolver.class_name(at, parts[position]);
         if found.as_deref() == Some(&parts[..=position].join(".")) {
             break;
         }
         if position == first {
             if found.is_some() || context.resolver.is_variable(at, parts[position]) {
-                names.splice(0..0, parts[..first].iter().copied());
+                start = 0;
             }
             break;
         }
     }
-    names.join(".")
+    parts[start..].join(".")
 }
 
 /// The type the way `SuggestedFixes.prettyType` prints it.
@@ -52,13 +56,26 @@ pub(super) fn pretty(context: &Context, at: Node, kind: &Type) -> String {
 fn plain_final(context: &Context, kind: &Type) -> bool {
     let Type::Class(name, _) = kind else { return false };
     let index = context.resolver.index;
-    let Some(info) = index.get(name).filter(|info| info.flags & flag::FINAL != 0 && info.flags & flag::RECORD == 0) else { return false };
+    let Some(info) = index
+        .get(name)
+        .filter(|info| info.flags & flag::FINAL != 0 && info.flags & flag::RECORD == 0)
+    else {
+        return false;
+    };
     if info.name.contains('&') || !index.complete(name) {
         return false;
     }
-    !index.lineage(name).iter().filter(|above| above.as_str() != OBJECT).filter_map(|above| index.get(above)).any(|above| {
-        above.methods.iter().any(|method| method.name == "toString" && method.parameters.is_empty() && !method.is_static)
-    })
+    !index
+        .lineage(name)
+        .iter()
+        .filter(|above| above.as_str() != OBJECT)
+        .filter_map(|above| index.get(above))
+        .any(|above| {
+            above
+                .methods
+                .iter()
+                .any(|method| method.name == "toString" && method.parameters.is_empty() && !method.is_static)
+        })
 }
 
 /// Which of the two checks built on the same walk is running.
@@ -75,7 +92,9 @@ fn matches_type(context: &Context, matched: Node, kind: &Type, mode: Mode) -> bo
     match mode {
         Mode::Symbol | Mode::Type => matches_mirror(context, matched, kind, mode == Mode::Symbol),
         Mode::Object => plain_final(context, kind),
-        Mode::Stream => matches!(kind, Type::Class(name, _) if name == STREAM || context.resolver.index.is_subtype(name, STREAM)),
+        Mode::Stream => {
+            matches!(kind, Type::Class(name, _) if name == STREAM || context.resolver.index.is_subtype(name, STREAM))
+        }
         Mode::LiteProto => lite_proto(context, kind).is_some(),
     }
 }
@@ -87,26 +106,47 @@ fn descends(context: &Context, name: &str, above: &str) -> bool {
 /// `Some(true)` for a lite proto enum, `Some(false)` for a lite proto message.
 fn lite_proto(context: &Context, kind: &Type) -> Option<bool> {
     let Type::Class(name, _) = kind else { return None };
-    let message = descends(context, name, "com.google.protobuf.MessageLite") && !descends(context, name, "com.google.protobuf.Message") && name != "com.google.protobuf.UnknownFieldSet";
+    let message = descends(context, name, "com.google.protobuf.MessageLite")
+        && !descends(context, name, "com.google.protobuf.Message")
+        && name != "com.google.protobuf.UnknownFieldSet";
     if message {
         return Some(false);
     }
     let lite_enum = descends(context, name, "com.google.protobuf.Internal.EnumLite")
         && !descends(context, name, "com.google.protobuf.ProtocolMessageEnum")
         && !descends(context, name, "com.google.protobuf.Descriptors.EnumValueDescriptor")
-        && !descends(context, name, "com.google.protobuf.AbstractMessageLite.InternalOneOfEnum");
+        && !descends(
+            context,
+            name,
+            "com.google.protobuf.AbstractMessageLite.InternalOneOfEnum",
+        );
     lite_enum.then_some(true)
 }
 
-const STRIPPED_LOG_METHODS: [&str; 10] = ["atVerbose", "atFine", "atFiner", "atFinest", "atDebug", "atConfig", "atInfo", "v", "d", "i"];
+const STRIPPED_LOG_METHODS: [&str; 10] = [
+    "atVerbose",
+    "atFine",
+    "atFiner",
+    "atFinest",
+    "atDebug",
+    "atConfig",
+    "atInfo",
+    "v",
+    "d",
+    "i",
+];
 
-/// Whether the matched tree or one of its ancestors is a call chain that goes through a log method the optimizer strips.
+/// Whether the matched tree or one of its ancestors is a call chain that goes through a log method the optimizer
+/// strips.
 fn stripped_log_message(context: &Context, matched: Node) -> bool {
     let mut current = Some(matched);
     while let Some(at) = current {
         let mut chain = Some(at);
         while let Some(call) = chain.filter(|call| call.kind() == "method_invocation") {
-            if call.child_by_field_name("name").is_some_and(|name| STRIPPED_LOG_METHODS.contains(&context.text(name))) {
+            if call
+                .child_by_field_name("name")
+                .is_some_and(|name| STRIPPED_LOG_METHODS.contains(&context.text(name)))
+            {
                 return true;
             }
             chain = call.child_by_field_name("object");
@@ -129,9 +169,17 @@ fn report(context: &Context, matched: Node, at: Node, kind: &Type, mode: Mode, e
         return context.report_fixed("LiteProtoToString", matched, preferred(at), message, &[]);
     }
     if matches!(mode, Mode::Symbol | Mode::Type) {
-        let (name, shown) = if mode == Mode::Symbol { (SYMBOL, "Element") } else { (TYPE_NAME, "TypeMirror") };
+        let (name, shown) = if mode == Mode::Symbol {
+            (SYMBOL, "Element")
+        } else {
+            (TYPE_NAME, "TypeMirror")
+        };
         let message = format!("{shown}#toString shouldn't be used as it is expensive and fragile.");
-        let fixes: Vec<_> = if mode == Mode::Type && explicit { type_fix(context, matched, at).into_iter().collect() } else { Vec::new() };
+        let fixes: Vec<_> = if mode == Mode::Type && explicit {
+            type_fix(context, matched, at).into_iter().collect()
+        } else {
+            Vec::new()
+        };
         return context.report_fixed(name, matched, preferred(at), &message, &fixes);
     }
     if mode == Mode::Stream {
@@ -140,7 +188,11 @@ fn report(context: &Context, matched: Node, at: Node, kind: &Type, mode: Mode, e
     }
     let Type::Class(name, _) = kind else { return };
     let simple = name.rsplit('.').next().unwrap_or(name);
-    let written = context.resolver.symbolic().type_of(at).filter(|written| written.name() == kind.name());
+    let written = context
+        .resolver
+        .symbolic()
+        .type_of(at)
+        .filter(|written| written.name() == kind.name());
     let shown = pretty(context, matched, written.as_ref().unwrap_or(kind));
     let message = format!(
         "{shown} is final and does not override Object.toString, so converting it to a string will print its identity (e.g. `{simple}@4488aabb`) instead of useful information."
@@ -153,7 +205,11 @@ fn handle(context: &Context, matched: Node, stringified: Node, mode: Mode) {
 }
 
 fn handle_kind(context: &Context, matched: Node, stringified: Node, mode: Mode, explicit: bool) {
-    if let Some(kind) = context.resolver.type_of(stringified).filter(|kind| matches_type(context, matched, kind, mode)) {
+    if let Some(kind) = context
+        .resolver
+        .type_of(stringified)
+        .filter(|kind| matches_type(context, matched, kind, mode))
+    {
         report(context, matched, stringified, &kind, mode, explicit);
     }
 }
@@ -176,50 +232,61 @@ fn element_of_varargs(context: &Context, args: &[Node], at: usize, count: usize)
 }
 
 fn call(context: &Context, node: Node, mode: Mode) {
-    let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
+    let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
+        return;
+    };
     let args = arguments(node);
     let object = node.child_by_field_name("object");
     if args.is_empty() && !(name == "toString" && object.is_some()) {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(node) else { return };
+    let Some(resolved) = context.resolver.resolve_call(node) else {
+        return;
+    };
     let method = &resolved.method;
     let index = context.resolver.index;
     let receiver = resolved.receiver.name();
-    let object_only = method.parameters.len() == 1 && matches!(&method.parameters[0], Type::Class(parameter, _) if parameter == OBJECT);
-    let formatted = method.detail.annotations.iter().any(|annotation| annotation == FORMAT_METHOD);
-    let mut implicit = false;
-    if !method.is_static && object_only && PRINT_NAMES.contains(&name) {
-        let printing = name != "append" && index.is_subtype(&receiver, "java.io.PrintStream");
-        if printing || (name == "append" && receiver == "java.lang.StringBuilder") {
-            args.iter().for_each(|arg| handle(context, node, *arg, mode));
-        }
+    let is_static = method.is_static;
+    let takes_object = matches!(&method.parameters[..], [Type::Class(parameter, _)] if parameter == OBJECT);
+    let handle_all = || args.iter().for_each(|argument| handle(context, node, *argument, mode));
+    let prints = || {
+        !is_static
+            && PRINT_NAMES.contains(&name)
+            && match name {
+                "append" => receiver == "java.lang.StringBuilder",
+                _ => index.is_subtype(&receiver, "java.io.PrintStream"),
+            }
+    };
+    let converts =
+        is_static && name == "valueOf" && resolved.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type);
+    if takes_object && (converts || prints()) {
+        handle_all();
     }
-    if method.is_static && object_only && name == "valueOf" && resolved.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type) {
-        args.iter().for_each(|arg| handle(context, node, *arg, mode));
+    if !is_static
+        && method.parameters.is_empty()
+        && name == "toString"
+        && let Some(object) = object
+    {
+        handle_kind(context, node, object, mode, true);
     }
-    if !method.is_static && method.parameters.is_empty() && name == "toString" {
-        if let Some(object) = object {
-            handle_kind(context, node, object, mode, true);
-        }
-    }
-    if formatted {
-        implicit = true;
-    }
-    if (method.is_static && name == "format" && resolved.declaring == STRING) || (!method.is_static && name == "formatted" && receiver == STRING) {
-        implicit = true;
-    }
-    if implicit && method.varargs {
+    let is_format = method
+        .detail
+        .annotations
+        .iter()
+        .any(|annotation| annotation == FORMAT_METHOD)
+        || is_static && name == "format" && resolved.declaring == STRING
+        || !is_static && name == "formatted" && receiver == STRING;
+    if is_format && method.varargs {
         for (at, arg) in args.iter().enumerate() {
             if element_of_varargs(context, &args, at, method.parameters.len()) {
                 handle(context, node, *arg, mode);
             }
         }
     }
-    if !method.is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
-        args.iter().for_each(|arg| handle(context, node, *arg, mode));
+    if !is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
+        handle_all();
     }
-    if !method.is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
+    if !is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
         joined(context, node, &args, method, mode);
     }
 }
@@ -230,26 +297,39 @@ fn joined(context: &Context, node: Node, args: &[Node], method: &crate::java::ty
         for (at, arg) in args.iter().enumerate() {
             let kind = context.resolver.type_of(*arg);
             match kind {
-                Some(Type::Array(element)) if args.len() == count && at + 1 == count => handle_typed(context, node, *arg, &element, mode),
+                Some(Type::Array(element)) if args.len() == count && at + 1 == count => {
+                    handle_typed(context, node, *arg, &element, mode);
+                }
                 Some(kind) => handle_typed(context, node, *arg, &kind, mode),
                 None => {}
             }
         }
     } else if matches!(method.parameters.as_slice(), [Type::Class(parameter, _)] if parameter == "java.lang.Iterable") {
         let Some(arg) = args.first() else { return };
-        let Some(kind) = context.resolver.type_of(*arg) else { return };
-        if let Some(element) = context.resolver.index.arguments_as(&kind, "java.lang.Iterable").and_then(|shown| shown.into_iter().next()) {
+        let Some(kind) = context.resolver.type_of(*arg) else {
+            return;
+        };
+        if let Some(element) = context
+            .resolver
+            .index
+            .arguments_as(&kind, "java.lang.Iterable")
+            .and_then(|shown| shown.into_iter().next())
+        {
             handle_typed(context, node, *arg, &element, mode);
         }
     }
 }
 
 fn binary(context: &Context, node: Node, mode: Mode) {
-    let operator = node.child_by_field_name("operator").map(|operator| context.text(operator));
+    let operator = node
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator));
     if operator != Some("+") {
         return;
     }
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return;
+    };
     if !context.resolver.type_is(node, STRING) {
         return;
     }
@@ -258,26 +338,40 @@ fn binary(context: &Context, node: Node, mode: Mode) {
 }
 
 fn compound(context: &Context, node: Node, mode: Mode) {
-    let operator = node.child_by_field_name("operator").map(|operator| context.text(operator));
+    let operator = node
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator));
     if operator != Some("+=") {
         return;
     }
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-    if context.resolver.type_of(left).is_some_and(|kind| kind == Type::class(STRING)) {
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return;
+    };
+    if context
+        .resolver
+        .type_of(left)
+        .is_some_and(|kind| kind == Type::class(STRING))
+    {
         handle(context, node, right, mode);
     }
 }
 
 fn reference(context: &Context, node: Node, mode: Mode) {
     let parts = children(node);
-    let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else { return };
+    let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else {
+        return;
+    };
     let name = context.text(last);
     if !matches!(name, "toString" | "valueOf") {
         return;
     }
     let index = context.resolver.index;
-    let Some(target) = context.resolver.type_of(node) else { return };
-    let Some((class, function)) = index.functional_method(&target.name()) else { return };
+    let Some(target) = context.resolver.type_of(node) else {
+        return;
+    };
+    let Some((class, function)) = index.functional_method(&target.name()) else {
+        return;
+    };
     if function.parameters.len() != 1 {
         return;
     }
@@ -296,7 +390,7 @@ fn reference(context: &Context, node: Node, mode: Mode) {
 }
 
 fn dispatch(context: &Context, node: Node, mode: Mode) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => call(context, node, mode),
         "binary_expression" => binary(context, node, mode),
         "assignment_expression" => compound(context, node, mode),

@@ -12,6 +12,8 @@ import type {
   Translation,
 } from './plan/oxlint-shapes.mts';
 
+const ERROR = 'error';
+
 type TranslatedRule = {
   readonly name: string;
   readonly plugin?: PluginRequest;
@@ -50,7 +52,8 @@ const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
   'jest/prefer-called-with',
   'jest/require-to-throw-message',
 ]);
-export const PARITY_BRIDGED_RULES = new Set([
+export const PARITY_BRIDGED_RULES: ReadonlySet<string> = new Set([
+  '@typescript-eslint/no-unused-private-class-members',
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
@@ -76,9 +79,9 @@ const ESLINT_DEFAULTS_FOR_NATIVE_RULES = new Map<string, Readonly<Record<string,
 const MESSAGE_PLACEHOLDER = /\{\{\s*[^{}\s]+\s*\}\}/gu;
 const SEVERITIES = new Map<unknown, string>([
   [1, 'warn'],
-  [2, 'error'],
+  [2, ERROR],
   ['warn', 'warn'],
-  ['error', 'error'],
+  [ERROR, ERROR],
 ]);
 
 export function nativeRuleIndex(listedRules: readonly ListedRule[]): NativeRules {
@@ -180,7 +183,9 @@ function addBridgedRule(
 ): void {
   const entry = plugins.get(plugin.alias) ?? { ...plugin, ruleNames: [] };
   const { rule } = splitRuleId(ruleId);
-  if (!entry.ruleNames.includes(rule)) entry.ruleNames.push(rule);
+  if (!entry.ruleNames.includes(rule)) {
+    entry.ruleNames.push(rule);
+  }
   plugins.set(plugin.alias, entry);
 }
 

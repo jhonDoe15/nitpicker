@@ -1,9 +1,9 @@
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { resolveLayout } from '../../../layout.mts';
 import { i18nScopeConfigFor } from '../i18n-scope.mts';
 
 const i18nConfig = [
-  { languageOptions: { parser: tseslint.parser } },
+  { languageOptions: { parser: typescriptParser } },
   ...(await i18nScopeConfigFor(resolveLayout())),
 ];
 

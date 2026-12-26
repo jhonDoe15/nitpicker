@@ -1,0 +1,1 @@
+rows.sort((a, b) => (mode !== other ? 1 : a.v - b.v));

@@ -22,11 +22,22 @@ fn javac(dir: &Path) -> PathBuf {
     let mut paths = Vec::new();
     for at in 0..JARS {
         let path = sources.join("l").join(format!("L{at}.java"));
-        std::fs::write(&path, format!("package l;\npublic class L{at}<T extends Number> {{ public T get() {{ return null; }} }}\n")).expect("source");
+        std::fs::write(
+            &path,
+            format!("package l;\npublic class L{at}<T extends Number> {{ public T get() {{ return null; }} }}\n"),
+        )
+        .expect("source");
         paths.push(path);
     }
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-    let status = std::process::Command::new(javac).arg("-d").arg(&classes).args(&paths).env_remove("JAVA_TOOL_OPTIONS").status();
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
+    let status = std::process::Command::new(javac)
+        .arg("-d")
+        .arg(&classes)
+        .args(&paths)
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status();
     assert!(status.expect("javac runs").success());
     classes
 }
@@ -40,7 +51,9 @@ fn jars(dir: &Path) -> Vec<PathBuf> {
             let mut writer = zip::ZipWriter::new(std::fs::File::create(&jar).expect("jar"));
             let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
             writer.start_file(format!("l/L{at}.class"), options).expect("entry");
-            writer.write_all(&std::fs::read(classes.join("l").join(format!("L{at}.class"))).expect("class")).expect("bytes");
+            writer
+                .write_all(&std::fs::read(classes.join("l").join(format!("L{at}.class"))).expect("class"))
+                .expect("bytes");
             writer.finish().expect("written");
             jar
         })
@@ -60,11 +73,26 @@ fn spin(at: usize) {
 #[test]
 fn the_class_file_read_ends_while_other_files_wait_for_it() {
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-wildcard-lock-{}", std::process::id()));
-    let options = crate::engine::Options { classpath: jars(&dir), ..crate::engine::Options::default() };
+    let options = crate::java::settings::Settings {
+        classpath: jars(&dir),
+        ..Default::default()
+    }
+    .options();
     let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(SOURCE, &tree);
-    let file = SourceFile { path: "p/Box.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(THREADS).build().expect("pool");
+    let file = SourceFile {
+        path: "p/Box.java".to_string(),
+        text: SOURCE.to_string(),
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    };
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(THREADS)
+        .build()
+        .expect("pool");
     let mut ended = true;
     for _ in 0..ROUNDS {
         let project = Arc::new(build(std::slice::from_ref(&file), &options));
@@ -74,11 +102,20 @@ fn the_class_file_read_ends_while_other_files_wait_for_it() {
             let (project, sender) = (Arc::clone(&project), sender.clone());
             pool.spawn(move || {
                 spin(at);
-                let _ = sender.send(project.index.super_wildcards_may_report());
+                let index = &project.index;
+                let _ = sender.send(if at % 2 == 0 {
+                    index.super_wildcards_may_report()
+                } else {
+                    index.inline_me_names().is_empty() && index.guarded_names().is_empty()
+                });
             });
         }
         let deadline = Instant::now() + LIMIT;
-        ended = (0..ASKS).all(|_| receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())).is_ok());
+        ended = (0..ASKS).all(|_| {
+            receiver
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .is_ok()
+        });
         if !ended {
             break;
         }

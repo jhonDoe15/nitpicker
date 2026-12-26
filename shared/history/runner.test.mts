@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { useHistoryRepositories } from '../../core/diff/git/test-support/history-repository.mts';
 import { configurationFiles } from '../hygiene/analyzers.mts';
@@ -81,6 +81,7 @@ describe('the history configuration hash', () => {
       'hygiene/cli.mts',
       'hygiene/rules.mts',
       'hygiene/tracked-files.mts',
+      'languages/presets.mts',
       'lists/items.mjs',
       'lists/lists.mts',
       'logic/typed/term-types.mts',
@@ -102,12 +103,27 @@ describe('the history configuration hash', () => {
       'traversal.mts',
       'values/config-types.mts',
       'values/findings.mts',
+      'values/json/pieces/json-pieces.mts',
+      'values/json/pieces/piece-frames.mts',
       'values/readers.mts',
     ]);
   });
 });
 
 describe('runHistoryCheck', () => {
+  it('reads the current directory when no project root is given', () => {
+    const current = vi.spyOn(process, 'cwd').mockReturnValue(roots.full);
+    const run = (given: { projectRoot?: string }) =>
+      runHistoryCheck({
+        check: 'change-history',
+        ...given,
+        policy: { history: { coChange: true } },
+      }).map(({ identity }) => identity);
+
+    expect(run({})).toEqual(['src/billing|src/invoicing']);
+    current.mockRestore();
+  });
+
   it('rejects a check it does not know', () => {
     expect(() => runHistoryCheck({ check: 'nope', projectRoot: '/' })).toThrow(
       new Error('Unknown history check: nope'),
@@ -157,11 +173,11 @@ describe('runHistoryCli', () => {
   it.each([
     [
       ['--check', 'nope', '--project-root', '/'],
-      `History check failed: Unknown history check: nope. ${linkSentence('analyzerCrashed') ?? ''}\n`,
+      `History check failed: Unknown history check: nope. ${linkSentence('analyzerCrashed')}\n`,
     ],
     [
       ['--nope', 'x'],
-      `History check failed: Invalid history argument: --nope. ${linkSentence('analyzerCrashed') ?? ''}\n`,
+      `History check failed: Invalid history argument: --nope. ${linkSentence('analyzerCrashed')}\n`,
     ],
   ])('exits 2 with the cause for %j', (commandArguments, stderr) => {
     expect(run(commandArguments, {})).toEqual({ status: 2, stdout: '', stderr });

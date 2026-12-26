@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { runRecipes as untypedRunRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
+import { runRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
 import type { FixInputs, ProjectRecipe } from '../typed/project-types.mts';
+import { directWriter } from '../../../../../core/fix/engine/writer.mts';
 
 type FixtureFiles = Readonly<Record<string, string | undefined>>;
 type FixRequest = {
@@ -19,18 +20,6 @@ type FixtureProjects = {
   treeOf(root: string): [string, string][];
 };
 
-type RunSettings = {
-  inputs: FixInputs;
-  projectRoot: string;
-  files: { path: string }[];
-  recipes: ProjectRecipe[];
-  preset: string;
-  selectedRules: string[];
-  accepts: () => boolean;
-};
-
-const runRecipes: (settings: RunSettings) => RecipeRun = untypedRunRecipes;
-
 const TSCONFIG = {
   compilerOptions: {
     strict: true,
@@ -41,6 +30,11 @@ const TSCONFIG = {
     skipLibCheck: true,
   },
   include: ['src', 'test'],
+};
+
+export const SCAFFOLD = {
+  'tsconfig.json': JSON.stringify(TSCONFIG),
+  'package.json': '{"type":"module"}',
 };
 
 function treeOf(root: string): [string, string][] {
@@ -62,8 +56,7 @@ export function useFixtureProjects(): FixtureProjects {
   function create(files: FixtureFiles): string {
     const root = temporaryRoot('nitpicker-project-fix-');
     const all: FixtureFiles = {
-      'tsconfig.json': JSON.stringify(TSCONFIG),
-      'package.json': '{"type":"module"}',
+      ...SCAFFOLD,
       ...files,
     };
     for (const [name, text] of Object.entries(all)) {
@@ -87,6 +80,7 @@ export function useFixtureProjects(): FixtureProjects {
     const result = runRecipes({
       projectRoot,
       files: changed.map((name) => ({ path: name })),
+      writer: directWriter(projectRoot),
       recipes: [recipe],
       preset: 'typescript',
       selectedRules: rule === undefined ? [] : [rule],

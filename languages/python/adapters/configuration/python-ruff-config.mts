@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
-import { execute } from '../execution/python-process.mts';
+import { execute } from '../execution/processes/python-process.mts';
 const FILTERED_CONFIG = 'nitpicker-ruff.toml';
 const PREVIEW_SELECTIONS = 'nitpicker-ruff-preview.json';
 type RulesParse =
@@ -77,7 +77,7 @@ function previewSelections(selected: readonly string[], known: InstalledRules): 
 function filteredConfig(context: ToolContext): string {
   const text = readFileSync(RUFF_CONFIG, 'utf8');
   const known = installedRules(context);
-  const selected = [...text.matchAll(SELECTED_RULE)].map(([, code]) => code ?? '');
+  const selected = [...text.matchAll(SELECTED_RULE)].map((match) => String(match[1]));
   writeFileSync(
     path.join(context.reportRoot, PREVIEW_SELECTIONS),
     JSON.stringify(known === undefined ? [] : previewSelections(selected, known)),

@@ -52,9 +52,9 @@ export type StyleFactory = (context: StyleContext) => StyleParts;
 
 type DetectedEntry = {
   readonly choice: unknown;
-  readonly source?: string;
-  readonly files?: number;
-  readonly from?: string;
+  readonly source?: string | undefined;
+  readonly files?: number | undefined;
+  readonly from?: string | undefined;
   readonly overrides?: unknown;
   readonly [field: string]: unknown;
 };
@@ -71,8 +71,6 @@ export type ResolvedLayout = {
   readonly sourceRoots: readonly string[];
   readonly testRoots: readonly string[];
 };
-
-export type GlobMatcher = { readonly test: (file: string) => boolean };
 
 export type HeadPolicy = Readonly<Record<string, unknown>>;
 export type ProjectChoices = Readonly<Record<string, ProjectChoice>>;
@@ -133,18 +131,3 @@ export type DetectRequest = {
   readonly accepts: Accepts | undefined;
   readonly sources: Sources;
 };
-
-export type ComparedRequest = {
-  readonly root: string;
-  readonly config: NitpickerConfig;
-  readonly directory?: string | undefined;
-  readonly resolvers: {
-    readonly resolveHeadPolicy: (config: NitpickerConfig, projectRoot: string) => unknown;
-    readonly resolveComparison: (
-      repositoryRoot: string,
-      baseRef: string,
-    ) => { readonly mergeBaseSha: string };
-  };
-};
-
-export type ComparedResult = { readonly conventions: unknown; readonly printed: string };

@@ -10,12 +10,15 @@
 //! analysis. Any other class (a test fixtures folder, the shaded part of a jar) has no home and is analysed in
 //! the view of the module that depends on it.
 mod order;
+pub mod release;
+pub mod session;
+mod stamps;
 
 use super::class_file;
 use super::classes::store::{Entry, Jar, Store};
 use super::request::Module;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Where the classes of a dependency entry were compiled: all in one module, or each class of a jar by its
@@ -44,21 +47,29 @@ fn real(entry: &str) -> PathBuf {
 /// where it is, or `None` for a name that more than one module has.
 type Compiled = HashMap<String, Option<(usize, u64, PathBuf)>>;
 
-fn compiled(store: &Store, modules: &[Module]) -> Compiled {
+fn compiled(store: &Store, modules: &[&Module]) -> Compiled {
     let mut found = Compiled::new();
     for (at, module) in modules.iter().enumerate() {
         for folder in unique(module.main.iter().map(|folder| real(folder))) {
-            for name in store.files_in(&folder).iter().filter(|name| class_file(name)) {
-                let file = folder.join(name);
-                let size = std::fs::metadata(&file).map(|file| file.len()).ok();
-                let owner = found.entry(name.clone()).or_insert(size.map(|size| (at, size, file)));
-                if owner.as_ref().is_some_and(|(known, ..)| *known != at) || size.is_none() {
-                    *owner = None;
-                }
+            let names = store.files_in(&folder);
+            for name in names.iter().filter(|name| class_file(name)) {
+                add_compiled(&mut found, at, &folder, name);
             }
         }
     }
     found
+}
+
+/// Keeps a class file that one module alone has, and that can be read.
+fn add_compiled(found: &mut Compiled, at: usize, folder: &Path, name: &str) {
+    let file = folder.join(name);
+    let size = std::fs::metadata(&file).map(|file| file.len()).ok();
+    let owner = found
+        .entry(name.to_string())
+        .or_insert(size.map(|size| (at, size, file)));
+    if owner.as_ref().is_some_and(|(known, ..)| *known != at) || size.is_none() {
+        *owner = None;
+    }
 }
 
 /// The home of each class of a jar that is a copy of a class file of a module.
@@ -68,12 +79,17 @@ fn jar_homes(jar: &Jar, compiled: &Compiled) -> Option<Home> {
         let same = jar.size(name) == Some(*size) && jar.read(name)? == std::fs::read(file).ok()?;
         same.then(|| (name.clone(), *module))
     };
-    let homes: HashMap<String, usize> = jar.names.iter().filter(|name| class_file(name)).filter_map(home).collect();
+    let homes: HashMap<String, usize> = jar
+        .names
+        .iter()
+        .filter(|name| class_file(name))
+        .filter_map(home)
+        .collect();
     (!homes.is_empty()).then(|| Home::Classes(Arc::new(homes)))
 }
 
-/// The homes of the dependency entries of each module.
-fn homes(store: &Store, modules: &[Module]) -> Vec<HashMap<String, Home>> {
+/// The homes of the dependency entries of each module of `wanted`, among all `modules`.
+fn homes(store: &Store, modules: &[&Module], wanted: &[&Module]) -> Vec<HashMap<String, Home>> {
     let mut owners: HashMap<PathBuf, Option<usize>> = HashMap::new();
     for (at, module) in modules.iter().enumerate() {
         for folder in &module.main {
@@ -94,9 +110,35 @@ fn homes(store: &Store, modules: &[Module]) -> Vec<HashMap<String, Home>> {
         }
         Entry::Neither => None,
     };
-    let of =
-        |module: &Module| module.dependency.iter().filter_map(|entry| Some((entry.clone(), home(entry)?))).collect();
-    modules.iter().map(of).collect()
+    let of = |module: &&Module| {
+        module
+            .dependency
+            .iter()
+            .filter_map(|entry| Some((entry.clone(), home(entry)?)))
+            .collect()
+    };
+    wanted.iter().map(of).collect()
+}
+
+/// The entries of a module's own class path, which the modules behind it add to the lookups of others.
+fn lookup(module: &Module) -> Vec<Arc<str>> {
+    let entries = module.main.iter().chain(&module.classpath).chain(&module.dependency);
+    entries.map(|entry| Arc::from(entry.as_str())).collect()
+}
+
+fn named(homes: &HashMap<String, Home>, module: &Module, at: usize) -> Vec<usize> {
+    let named = module
+        .dependency
+        .iter()
+        .filter_map(|entry| homes.get(entry))
+        .flat_map(modules_of);
+    unique(named.filter(|home| *home != at))
+}
+
+/// The entries of `further` that the class path of `own` lacks.
+fn lacking<'a>(own: &[Arc<str>], further: impl Iterator<Item = &'a Arc<str>>) -> Vec<Arc<str>> {
+    let own: HashSet<&Arc<str>> = own.iter().collect();
+    unique(further.filter(|entry| !own.contains(entry)).cloned())
 }
 
 /// The modules a home names, lowest first.
@@ -120,31 +162,55 @@ impl Build {
     /// Every module on its own, as the Java pass sees it: no homes, any order.
     pub fn apart(modules: usize) -> Build {
         let homes = (0..modules).map(|_| HashMap::new()).collect();
-        Build { homes, needs: vec![Vec::new(); modules], behind: vec![Vec::new(); modules], used: vec![false; modules] }
+        Build {
+            homes,
+            needs: vec![Vec::new(); modules],
+            behind: vec![Vec::new(); modules],
+            used: vec![false; modules],
+        }
     }
 
     pub fn of(store: &Store, modules: &[Module]) -> Build {
-        let homes = homes(store, modules);
-        let of = |(at, module): (usize, &Module)| {
-            let named = module.dependency.iter().filter_map(|entry| homes[at].get(entry)).flat_map(modules_of);
-            unique(named.filter(|home| *home != at))
-        };
+        let all: Vec<&Module> = modules.iter().collect();
+        let homes = homes(store, &all, &all);
+        let of = |(at, module): (usize, &Module)| named(&homes[at], module, at);
         let mut needs: Vec<Vec<usize>> = modules.iter().enumerate().map(of).collect();
         let order = order::acyclic(&mut needs);
-        let lookup = |module: &Module| -> Vec<Arc<str>> {
-            let entries = module.main.iter().chain(&module.classpath).chain(&module.dependency);
-            entries.map(|entry| Arc::from(entry.as_str())).collect()
-        };
         let lookups: Vec<Vec<Arc<str>>> = modules.iter().map(lookup).collect();
         let mut behind: Vec<Vec<Arc<str>>> = vec![Vec::new(); modules.len()];
         let mut used = vec![false; modules.len()];
         for at in order {
-            let own: HashSet<&Arc<str>> = lookups[at].iter().collect();
-            let further = needs[at].iter().flat_map(|home| lookups[*home].iter().chain(&behind[*home]));
-            behind[at] = unique(further.filter(|entry| !own.contains(entry)).cloned());
+            let further = needs[at]
+                .iter()
+                .flat_map(|home| lookups[*home].iter().chain(&behind[*home]));
+            behind[at] = lacking(&lookups[at], further);
             needs[at].iter().for_each(|home| used[*home] = true);
         }
-        Build { homes, needs, behind, used }
+        Build {
+            homes,
+            needs,
+            behind,
+            used,
+        }
+    }
+
+    /// The build as the last of `modules` sees it, when the others are already analysed: `behind` holds what each
+    /// of the others has behind it. Other modules may read what the last one finds out.
+    pub fn last(store: &Store, modules: &[&Module], behind: &[&[Arc<str>]]) -> Build {
+        let at = behind.len();
+        let module = modules[at];
+        let mut homes_of = homes(store, modules, &[module]);
+        let needs = named(&homes_of[0], module, at);
+        let further = needs
+            .iter()
+            .flat_map(|home| lookup(modules[*home]).into_iter().chain(behind[*home].to_vec()));
+        let further: Vec<Arc<str>> = further.collect();
+        let mut build = Build::apart(modules.len());
+        build.behind[at] = lacking(&lookup(module), further.iter());
+        build.homes[at] = homes_of.remove(0);
+        build.needs[at] = needs;
+        build.used[at] = true;
+        build
     }
 
     /// The module whose analysis a module reads for a class of one of its dependency entries; `resource` is the
@@ -181,7 +247,12 @@ mod tests {
         let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
         std::fs::create_dir_all(root.join(name)).expect("folder");
         let dependency: Vec<String> = dependency.iter().map(|name| folder(name)).collect();
-        Module { main: vec![folder(name)], classpath: dependency.clone(), dependency, ..Module::default() }
+        Module {
+            main: vec![folder(name)],
+            classpath: dependency.clone(),
+            dependency,
+            ..Module::default()
+        }
     }
 
     #[test]

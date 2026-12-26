@@ -1,8 +1,10 @@
+import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { escapeRegExp } from '../../paths/glob.mts';
-import { readJson, trackedText } from './known-files.mts';
+import { readJson } from '../../values/json/json-read.mts';
+import { trackedText } from './known-files.mts';
 import { holdsSources } from './output-sources.mts';
-import { fieldOf, stringsIn } from '../../values/readers.mts';
+import { fieldOf, stringsIn, textOf } from '../../values/readers.mts';
 
 type OutputContext = {
   readonly projectRoot: string;
@@ -40,7 +42,7 @@ export function buildOutputFolders(projectRoot: string, files: readonly string[]
   for (const file of files) {
     const folder = outputFolderOf(file, projectDirectories);
     if (folder !== undefined) {
-      filesByFolder.set(folder, [...(filesByFolder.get(folder) ?? []), file]);
+      addToGroup(filesByFolder, folder, file);
     }
   }
   const context = { projectRoot, tracked, manifests };
@@ -48,9 +50,12 @@ export function buildOutputFolders(projectRoot: string, files: readonly string[]
     ([folder, folderFiles]) =>
       !(isShipped(projectRoot, tracked, folder) || isSourceFolder(folder, folderFiles, context)),
   );
+  const byDirectory = new Map(
+    manifests.map((manifest): [string, string] => [directoryOf(manifest), manifest]),
+  );
   return {
     files: new Set(flagged.flatMap(([, folderFiles]) => folderFiles)),
-    folders: flagged.map(([folder]) => ({ folder, anchor: anchorManifest(folder, manifests) })),
+    folders: flagged.map(([folder]) => ({ folder, anchor: anchorManifest(folder, byDirectory) })),
   };
 }
 
@@ -75,15 +80,15 @@ function isReferenced(
   const reference = new RegExp(`(?:^|[\\s"'=:(./])${escapeRegExp(name)}/([\\w./-]+)`, 'gu');
   return siblings.some((manifest) =>
     [...trackedText(projectRoot, manifest).matchAll(reference)].some((match) =>
-      tracked.has(path.posix.normalize(`${folder}/${match[1] ?? ''}`)),
+      tracked.has(path.posix.normalize(`${folder}/${textOf(match[1])}`)),
     ),
   );
 }
 
-function anchorManifest(folder: string, manifests: readonly string[]): string | undefined {
-  const byDirectory = new Map(
-    manifests.map((manifest): [string, string] => [directoryOf(manifest), manifest]),
-  );
+function anchorManifest(
+  folder: string,
+  byDirectory: ReadonlyMap<string, string>,
+): string | undefined {
   const segments = folder.split('/').slice(0, -1);
   const ancestors = segments.map((_, index) =>
     segments.slice(0, segments.length - index).join('/'),
@@ -143,7 +148,7 @@ function actionEntries(
   return ACTION_FILES.map((name) => path.posix.join(parent, name))
     .filter((file) => tracked.has(file))
     .flatMap((file) =>
-      [...trackedText(projectRoot, file).matchAll(ACTION_ENTRY)].map((match) => match[1] ?? ''),
+      [...trackedText(projectRoot, file).matchAll(ACTION_ENTRY)].map((match) => textOf(match[1])),
     );
 }
 

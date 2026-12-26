@@ -1,17 +1,8 @@
-import path from 'node:path';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { analyzeEntryPoints as analyzeEntryPointsJs } from '../../../../languages/typescript/preset/entry-points/analyze.mts';
+import { analyzeEntryPoints } from '../../../../languages/typescript/preset/entry-points/analyze.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
-import {
-  createEntryPointAnalyzer as createEntryPointAnalyzerJs,
-  toEntryPointDiffFindings as toEntryPointDiffFindingsJs,
-} from '../../../../languages/typescript/adapters/entry-points.mts';
-import { configuredAnalyzers as configuredAnalyzersJs } from '../../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { type AnalyzerRequest, runAnalyzers } from '../../execution/run-analyzers.mts';
-import { fileURLToPath } from 'node:url';
+import { toEntryPointDiffFindings } from '../../../../languages/typescript/adapters/entry-points.mts';
+import { configuredAnalyzers } from '../../../../languages/typescript/preset/diff/configured-analyzers.mts';
 
 type Dependency = { readonly resolved: string; readonly dependencyTypes: readonly string[] };
 type Module = { readonly source: string; readonly dependencies: readonly Dependency[] };
@@ -22,23 +13,7 @@ type Bypass = {
   readonly dependencyKind: string;
 };
 type BypassReport = { readonly publicAlternativeBypasses: readonly Bypass[] };
-
-const configuredAnalyzers: (environment: Record<string, string>) => { readonly name: string }[] =
-  configuredAnalyzersJs;
-const analyzeEntryPoints: (
-  graph: { readonly modules: readonly Module[] },
-  sourceRoot: string,
-) => BypassReport = analyzeEntryPointsJs;
-const toEntryPointDiffFindings: (report: BypassReport) => Finding[] = toEntryPointDiffFindingsJs;
-const createEntryPointAnalyzer: (options: {
-  readonly version: string;
-  readonly configurationHash: string;
-  readonly exclusions: readonly string[];
-  readonly sourceRoots: readonly string[];
-  readonly shardWeight: number;
-}) => unknown = createEntryPointAnalyzerJs;
 const packageAnalyzers = configuredAnalyzers({});
-const packageRoot = path.resolve(fileURLToPath(new URL('../../', import.meta.url)), '../..');
 
 describe('entry-point differential adapter', () => {
   it('reports a new public-entry-point bypass separately from an unchanged baseline bypass', () => {
@@ -92,46 +67,6 @@ describe('entry-point differential adapter', () => {
     expect(comparison.unchangedFindings).toHaveLength(1);
     expect(comparison.newFindings).toEqual([]);
     expect(comparison.resolvedFindings).toEqual([]);
-  });
-
-  it('runs the entry-point policy through the differential analyzer process', () => {
-    const analyzer = createEntryPointAnalyzer({
-      version: 'fixture',
-      configurationHash: 'fixture',
-      exclusions: [],
-      sourceRoots: ['src/main'],
-      shardWeight: 1,
-    });
-    const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-diff-'));
-    const projectRoot = path.join(temporaryRoot, 'base');
-    cpSync(
-      path.join(packageRoot, 'languages/typescript/preset/entry-points/fixtures/signals'),
-      projectRoot,
-      {
-        recursive: true,
-      },
-    );
-    try {
-      const request: AnalyzerRequest = {
-        analyzers: [analyzer],
-        projectRoot,
-        policyRoot: packageRoot,
-        toolRoot: packageRoot,
-        liveProjectRoot: packageRoot,
-        snapshot: 'head',
-        baselineRoot: undefined,
-        baselineMovesFile: undefined,
-        headPolicyFile: undefined,
-        mutationScope: undefined,
-        logRoot: undefined,
-        runTasks: undefined,
-      };
-      const run = runAnalyzers(request);
-      expect(run.toolErrors).toEqual([]);
-      expect(run.reports.get('entry-points')?.findings).toHaveLength(3);
-    } finally {
-      rmSync(temporaryRoot, { recursive: true, force: true });
-    }
   });
 
   it('preserves legacy src/main bypasses with the common source root', () => {

@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { ts, chainOf, depthFirst, syntaxChildren } from './typed.mts';
+import { ts, chainOf, chainEnd, depthFirst } from './typed.mts';
+import { syntaxChildren } from '../../syntax/children.mts';
 
 type Node = TypeScript.Node;
 type Closure =
@@ -46,9 +47,7 @@ export function isWrapper(
 }
 
 export function unwrap(node: Node): Node {
-  return (
-    chainOf(node, (current) => (isWrapper(current) ? current.expression : undefined)).at(-1) ?? node
-  );
+  return chainEnd(node, (current) => (isWrapper(current) ? current.expression : undefined));
 }
 
 export function isValueWrapper(parent: Node, child: Node): boolean {
@@ -57,10 +56,8 @@ export function isValueWrapper(parent: Node, child: Node): boolean {
 
 export function unwrapValue(node: Node): Node {
   const unwrapped = unwrap(node);
-  return (
-    chainOf(unwrapped, (current) =>
-      ts.isAwaitExpression(current) ? unwrap(current.expression) : undefined,
-    ).at(-1) ?? unwrapped
+  return chainEnd(unwrapped, (current) =>
+    ts.isAwaitExpression(current) ? unwrap(current.expression) : undefined,
   );
 }
 
@@ -154,13 +151,9 @@ export function thisOwner(node: Node): Closure | undefined {
 
 export function memberName(node: Node & { readonly name?: Node | undefined }): string | undefined {
   const name = node.name;
-  if (name === undefined) {
-    return undefined;
-  }
-  if (ts.isComputedPropertyName(name)) {
-    return `[${name.expression.getText()}]`;
-  }
-  return name.getText();
+  return (
+    name && (ts.isComputedPropertyName(name) ? `[${name.expression.getText()}]` : name.getText())
+  );
 }
 
 export function staticName(node: Node): string | undefined {

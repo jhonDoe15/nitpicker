@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Located, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import {
-  reactorBlocksWithoutTimeout as untypedReactorBlocksWithoutTimeout,
-  unboundedWaits as untypedUnboundedWaits,
-} from './unbounded-waits.mts';
-
-const reactorBlocksWithoutTimeout: Check<Located> = untypedReactorBlocksWithoutTimeout;
-const unboundedWaits: Check<Located> = untypedUnboundedWaits;
+import type { Check, Located } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { reactorBlocksWithoutTimeout, unboundedWaits } from './unbounded-waits.mts';
 
 function lines(rule: Check<Located>, source: string) {
   const scanned = scanKotlinSource(source);
@@ -118,5 +113,23 @@ describe('unboundedWaits', () => {
     ],
   ])('passes %s', (_name, source) => {
     expect(lines(unboundedWaits, source)).toEqual([]);
+  });
+});
+
+describe('held values of other kinds', () => {
+  it('waits on nothing through a publisher', () => {
+    expect(lines(unboundedWaits, `${REACTOR}fun a(m: Mono<String>) = m.get()\n`)).toEqual([]);
+  });
+
+  it('does not call a latch a publisher', () => {
+    const source = `${REACTOR}fun a(latch: java.util.concurrent.CountDownLatch) = latch.block()\n`;
+
+    expect(lines(reactorBlocksWithoutTimeout, source)).toEqual([]);
+  });
+
+  it('knows a parameter behind an annotation', () => {
+    const source = `${CONCURRENT}class A(@Inject latch: CountDownLatch) {\n    init { latch.await() }\n}\n`;
+
+    expect(lines(unboundedWaits, source)).toEqual([8]);
   });
 });

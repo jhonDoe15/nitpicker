@@ -1,7 +1,16 @@
 //! PMD's `ReachingDefsVisitor` for statements: blocks, conditionals, switches, loops, labels and jumps.
-use super::span::{Pass, SpanId, add_all};
 use super::Tri;
+use super::loops::Loop;
+use super::span::{Pass, SpanId, add_all};
 use crate::java::pmd::coded::ctx::TYPE_DECLARATIONS;
+
+/// What the branches of a switch come to together: the state after the last one, where they jump to, and whether each
+/// of them ends with a jump.
+struct Branches {
+    end: SpanId,
+    successors: Vec<SpanId>,
+    all_abrupt: bool,
+}
 
 impl Pass<'_, '_, '_, '_> {
     pub fn children(&mut self, node: u32, mut data: SpanId) -> SpanId {
@@ -21,13 +30,14 @@ impl Pass<'_, '_, '_, '_> {
         if TYPE_DECLARATIONS.contains(&name) {
             return self.type_declaration(node, data);
         }
+        if let Some(ring) = self.loop_parts(node) {
+            return self.looped(node, data, &ring);
+        }
         match name {
             "Block" => self.breakable(node, data, |pass| pass.block(node, data)),
             "SwitchStatement" | "SwitchExpression" => self.switch(node, data),
-            "IfStatement" => self.breakable(node, data, |pass| {
-                pass.conditional(data, ctx.nth(node, 0), ctx.nth(node, 1), ctx.nth(node, 2))
-            }),
-            "ConditionalExpression" => self.conditional(data, ctx.nth(node, 0), ctx.nth(node, 1), ctx.nth(node, 2)),
+            "IfStatement" => self.breakable(node, data, |pass| pass.conditional(node, data)),
+            "ConditionalExpression" => self.conditional(node, data),
             "SynchronizedStatement" => self.breakable(node, data, |pass| {
                 let body = pass.children(node, data);
                 let in_static = pass.in_static_context(node);
@@ -35,35 +45,23 @@ impl Pass<'_, '_, '_, '_> {
                 body
             }),
             "TryStatement" => self.try_statement(node, data),
-            "CatchClause" => {
-                let result = self.children(node, data);
-                let parameter = ctx.kid(node, "CatchParameter").and_then(|parameter| ctx.kid(parameter, "VariableId"));
-                if let Some(parameter) = parameter {
-                    self.delete_var(result, super::plain(parameter));
-                }
-                result
-            }
+            "CatchClause" => self.catch_clause(node, data),
             "LambdaExpression" => {
                 let body = ctx.kids(node).last().copied();
                 let fork = self.fork_capturing_non_local(data);
                 self.visit_opt(body, fork);
                 data
             }
-            "WhileStatement" => self.looped(node, data, None, ctx.nth(node, 0), None, ctx.nth(node, 1), true, None),
-            "DoStatement" => self.looped(node, data, None, ctx.nth(node, 1), None, ctx.nth(node, 0), false, None),
-            "ForeachStatement" => {
-                let variable = ctx
-                    .kid(node, "LocalVariableDeclaration")
-                    .and_then(|declaration| ctx.kid(declaration, "VariableDeclarator"))
-                    .and_then(|declarator| ctx.kid(declarator, "VariableId"));
-                self.looped(node, data, ctx.nth(node, 1), None, None, ctx.nth(node, 2), true, variable)
+            "ContinueStatement" | "BreakStatement" | "YieldStatement" | "ThrowStatement" | "ReturnStatement" => {
+                self.jump(node, data)
             }
-            "ForStatement" => {
-                let body = ctx.kids(node).last().copied();
-                let condition = ctx.kids(node).iter().copied().find(|kid| Some(*kid) != body && ctx.is_expression(*kid));
-                let (init, update) = (ctx.kid(node, "ForInit"), ctx.kid(node, "ForUpdate"));
-                self.looped(node, data, init, condition, update, body, true, None)
-            }
+            _ => self.expression(node, data),
+        }
+    }
+
+    fn jump(&mut self, node: u32, data: SpanId) -> SpanId {
+        let ctx = self.ctx;
+        match ctx.name(node) {
             "ContinueStatement" => self.do_break(data, label(ctx, node), true),
             "BreakStatement" => self.breakable(node, data, |pass| pass.do_break(data, label(ctx, node), false)),
             "YieldStatement" => {
@@ -74,13 +72,65 @@ impl Pass<'_, '_, '_, '_> {
                 self.children(node, data);
                 self.abrupt_by_throw(data, false)
             }
-            "ReturnStatement" => {
+            _ => {
                 self.children(node, data);
                 let target = self.spans[data].ret;
                 self.abrupt_completion(data, target)
             }
-            _ => self.expression(node, data),
         }
+    }
+
+    fn catch_clause(&mut self, node: u32, data: SpanId) -> SpanId {
+        let ctx = self.ctx;
+        let result = self.children(node, data);
+        let parameter = ctx
+            .kid(node, "CatchParameter")
+            .and_then(|parameter| ctx.kid(parameter, "VariableId"));
+        if let Some(parameter) = parameter {
+            self.delete_var(result, super::plain(parameter));
+        }
+        result
+    }
+
+    fn loop_parts(&self, node: u32) -> Option<Loop> {
+        let ctx = self.ctx;
+        let last = ctx.kids(node).last().copied();
+        Some(match ctx.name(node) {
+            "WhileStatement" => Loop {
+                condition: ctx.nth(node, 0),
+                body: ctx.nth(node, 1),
+                check_first: true,
+                ..Loop::default()
+            },
+            "DoStatement" => Loop {
+                condition: ctx.nth(node, 1),
+                body: ctx.nth(node, 0),
+                ..Loop::default()
+            },
+            "ForeachStatement" => Loop {
+                init: ctx.nth(node, 1),
+                body: ctx.nth(node, 2),
+                check_first: true,
+                variable: ctx
+                    .kid(node, "LocalVariableDeclaration")
+                    .and_then(|declaration| ctx.kid(declaration, "VariableDeclarator"))
+                    .and_then(|declarator| ctx.kid(declarator, "VariableId")),
+                ..Loop::default()
+            },
+            "ForStatement" => Loop {
+                init: ctx.kid(node, "ForInit"),
+                condition: ctx
+                    .kids(node)
+                    .iter()
+                    .copied()
+                    .find(|kid| Some(*kid) != last && ctx.is_expression(*kid)),
+                update: ctx.kid(node, "ForUpdate"),
+                body: last,
+                check_first: true,
+                variable: None,
+            },
+            _ => return None,
+        })
     }
 
     fn block(&mut self, node: u32, data: SpanId) -> SpanId {
@@ -90,7 +140,7 @@ impl Pass<'_, '_, '_, '_> {
         for kid in ctx.kids(node).to_vec() {
             state = self.visit(kid, state);
             if ctx.is(kid, "LocalVariableDeclaration") {
-                kill.extend(ctx.kids_named(kid, "VariableDeclarator").filter_map(|at| ctx.kid(at, "VariableId")));
+                kill.extend(ctx.declared_variables(kid));
             }
         }
         for variable in kill {
@@ -101,12 +151,32 @@ impl Pass<'_, '_, '_, '_> {
 
     fn switch(&mut self, node: u32, data: SpanId) -> SpanId {
         let ctx = self.ctx;
-        let mut before = self.visit_opt(ctx.nth(node, 0), data);
+        let before = self.visit_opt(ctx.nth(node, 0), data);
         let break_target = self.fork(before);
         self.breaks.unnamed.push(break_target);
         self.labels(node, break_target, None);
-        let total = ctx.flag(node, "DefaultCase") || ctx.is(node, "SwitchExpression") || ctx.flag(node, "ExhaustiveEnumSwitch");
-        let mut successors: Vec<SpanId> = Vec::new();
+        let total =
+            ctx.flag(node, "DefaultCase") || ctx.is(node, "SwitchExpression") || ctx.flag(node, "ExhaustiveEnumSwitch");
+        let branches = self.switch_branches(node, before);
+        let before = self.breaks.unnamed.pop().unwrap_or(before);
+        let successors = branches.successors;
+        let external: Vec<SpanId> = successors.iter().copied().filter(|target| *target != before).collect();
+        let completes = if total && branches.all_abrupt && external.len() == successors.len() {
+            Tri::Yes
+        } else if successors.is_empty() || successors == [break_target] {
+            Tri::No
+        } else {
+            Tri::Unknown
+        };
+        let result = self.absorb(before, Some(branches.end));
+        self.spans[result].abrupt = completes;
+        self.spans[result].targets = external;
+        result
+    }
+
+    fn switch_branches(&mut self, node: u32, before: SpanId) -> Branches {
+        let ctx = self.ctx;
+        let mut successors = Vec::new();
         let mut all_abrupt = true;
         let mut current = before;
         for branch in ctx.kids(node).to_vec() {
@@ -118,36 +188,26 @@ impl Pass<'_, '_, '_, '_> {
                 let fork = self.fork(before);
                 let start = self.absorb(fork, Some(current));
                 current = self.visit(branch, start);
-                let falls = match self.spans[current].abrupt {
-                    Tri::Yes => Tri::No,
-                    Tri::No => Tri::Yes,
-                    Tri::Unknown => Tri::Unknown,
-                };
+                let falls = self.spans[current].abrupt.opposite();
                 self.flow.falls.insert(branch, falls);
-                let targets = self.spans[current].targets.clone();
-                add_all(&mut successors, &targets);
-                all_abrupt &= self.spans[current].abrupt == Tri::Yes;
+                add_all(&mut successors, &self.spans[current].targets);
+                all_abrupt &= falls == Tri::No;
                 if falls == Tri::No {
                     current = self.fork(before);
                 }
             }
         }
-        before = self.breaks.unnamed.pop().unwrap_or(before);
-        let external: Vec<SpanId> = successors.iter().copied().filter(|target| *target != before).collect();
-        let completes = if total && all_abrupt && external.len() == successors.len() {
-            Tri::Yes
-        } else if successors.is_empty() || (successors.len() == 1 && successors[0] == break_target) {
-            Tri::No
-        } else {
-            Tri::Unknown
-        };
-        let result = self.absorb(before, Some(current));
-        self.spans[result].abrupt = completes;
-        self.spans[result].targets = external;
-        result
+        Branches {
+            end: current,
+            successors,
+            all_abrupt,
+        }
     }
 
-    pub fn conditional(&mut self, before: SpanId, condition: Option<u32>, then: Option<u32>, other: Option<u32>) -> SpanId {
+    /// An `if` or a `?:`.
+    fn conditional(&mut self, node: u32, before: SpanId) -> SpanId {
+        let ctx = self.ctx;
+        let (condition, then, other) = (ctx.nth(node, 0), ctx.nth(node, 1), ctx.nth(node, 2));
         let mut then_state = self.fork(before);
         let mut else_state = if other.is_some() { self.fork(before) } else { before };
         self.link(before, condition, then_state, else_state, true);
@@ -186,7 +246,10 @@ impl Pass<'_, '_, '_, '_> {
 
     pub fn breakable(&mut self, statement: u32, input: SpanId, run: impl FnOnce(&mut Self) -> SpanId) -> SpanId {
         let ctx = self.ctx;
-        if !ctx.parent(statement).is_some_and(|parent| ctx.is(parent, "LabeledStatement")) {
+        if !ctx
+            .parent(statement)
+            .is_some_and(|parent| ctx.is(parent, "LabeledStatement"))
+        {
             return run(self);
         }
         let placeholder = self.fork_empty(input);

@@ -11,9 +11,9 @@ import { isReuseProductionPath, projectPathOf } from '../structure/reuse/reuse-p
 import { sharedUsedByOneFeature } from './shared-usage.mts';
 import { featureLayout } from '../architecture/strict-layout.mts';
 import { perLayout } from '../head-policy.mts';
-import { stabilityUnits } from './feature-layout.mts';
+import { stabilityUnits } from './features/feature-layout.mts';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
-import { computeCoupling } from '../../../../shared/rules/coupling.mts';
+import { computeCoupling } from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoles,
   PUBLIC_FACES,
@@ -91,7 +91,8 @@ function packageName(modulePath: string, sourceRoot: string): string {
   const relativePath = isProjectRoot(sourceRoot)
     ? modulePath
     : modulePath.slice(sourceRoot.length).replace(/^\//, '');
-  return relativePath.includes('/') ? (relativePath.split('/')[0] ?? '(root)') : '(root)';
+  const slash = relativePath.indexOf('/');
+  return slash === -1 ? '(root)' : relativePath.slice(0, slash);
 }
 
 function sharedUsage(

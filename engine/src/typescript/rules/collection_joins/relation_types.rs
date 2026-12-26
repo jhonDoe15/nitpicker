@@ -1,6 +1,6 @@
-//! `relation-types.mts`: what the compiler says about ORM relations. A property is a to-many relation when its
-//! declared type is an array or a `Collection`, looked for through `Ref`, `Reference` and `Promise` wrappers; the
-//! entity a find returns is the element of its awaited list, tuple or `rows`.
+//! What the compiler says about ORM relations. A property is a to-many relation when its declared type is an array or
+//! a `Collection`, looked for through `Ref`, `Reference` and `Promise` wrappers; the entity a find returns is the
+//! element of its awaited list, tuple or `rows`.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
@@ -41,7 +41,9 @@ fn is_nested(outer: &str, inner: &str) -> bool {
 pub fn crossed_collections(joined: &Joined) -> Option<(String, String)> {
     let collections: Vec<&String> = joined.0.iter().filter(|(_, many)| *many).map(|(key, _)| key).collect();
     collections.iter().enumerate().find_map(|(index, first)| {
-        let second = collections[index + 1..].iter().find(|other| !(is_nested(first, other) || is_nested(other, first)))?;
+        let second = collections[index + 1..]
+            .iter()
+            .find(|other| !(is_nested(first, other) || is_nested(other, first)))?;
         Some(((*first).clone(), (*second).clone()))
     })
 }
@@ -58,7 +60,9 @@ pub fn type_of_node(types: &mut Types, node: Node) -> Option<Type> {
 /// `getTypeAtLocation` of a call: asked by the call's kind, since a call statement without a semicolon has the
 /// statement's extent.
 fn type_of_call(types: &mut Types, call: Node) -> Option<Type> {
-    let found = types.handle_at(Some(kind::CALL_EXPRESSION), call.start(), call.end()).and_then(|handle| types.type_at_handle(&handle));
+    let found = types
+        .handle_at(Some(kind::CALL_EXPRESSION), call.start(), call.end())
+        .and_then(|handle| types.type_at_handle(&handle));
     if found.is_none() {
         types.refuse("the compiler has no type for a query call");
     }
@@ -66,10 +70,15 @@ fn type_of_call(types: &mut Types, call: Node) -> Option<Type> {
 }
 
 fn type_arguments(types: &mut Types, kind: &Type) -> Vec<Type> {
-    if kind.target.is_none() { Vec::new() } else { types.type_arguments(kind) }
+    if kind.target.is_none() {
+        Vec::new()
+    } else {
+        types.type_arguments(kind)
+    }
 }
 
-fn name_of(types: &mut Types, kind: &Type) -> Option<String> {
+/// The name of the type's alias, else of its symbol.
+pub fn name_of(types: &mut Types, kind: &Type) -> Option<String> {
     if kind.alias_symbol.is_some() {
         return types.alias_name(kind);
     }
@@ -82,20 +91,34 @@ fn parts(types: &mut Types, kind: &Type) -> Vec<Type> {
 }
 
 fn first_argument(types: &mut Types, kind: &Type) -> Option<Type> {
-    types.alias_arguments(kind).into_iter().next().or_else(|| type_arguments(types, kind).into_iter().next())
+    types
+        .alias_arguments(kind)
+        .into_iter()
+        .next()
+        .or_else(|| type_arguments(types, kind).into_iter().next())
 }
 
 fn part_relation(types: &mut Types, part: &Type) -> Option<Relation> {
     if types.is_array_type(part) {
-        return Some(Relation { many: true, target: type_arguments(types, part).into_iter().next() });
+        return Some(Relation {
+            many: true,
+            target: type_arguments(types, part).into_iter().next(),
+        });
     }
     let name = name_of(types, part)?;
-    COLLECTIONS.contains(&name.as_str()).then(|| Relation { many: true, target: first_argument(types, part) })
+    COLLECTIONS.contains(&name.as_str()).then(|| Relation {
+        many: true,
+        target: first_argument(types, part),
+    })
 }
 
 fn unwrapped_part(types: &mut Types, part: &Type) -> Option<Type> {
     let name = name_of(types, part)?;
-    if WRAPPERS.contains(&name.as_str()) { first_argument(types, part) } else { None }
+    if WRAPPERS.contains(&name.as_str()) {
+        first_argument(types, part)
+    } else {
+        None
+    }
 }
 
 fn relation_of(types: &mut Types, declared: &Type) -> Option<Relation> {
@@ -112,14 +135,25 @@ fn relation_of(types: &mut Types, declared: &Type) -> Option<Relation> {
                 pending += 1;
                 plain = types.non_nullable(&inner)?;
             }
-            _ => return Some(Relation { many: false, target: members.into_iter().next() }),
+            _ => {
+                return Some(Relation {
+                    many: false,
+                    target: members.into_iter().next(),
+                });
+            }
         }
     }
 }
 
 /// `declaredType`: the type written on the property's first declaration, else the type of the declaration.
 fn declared_type(types: &mut Types, symbol: &Symbol) -> Option<Type> {
-    let Some(declaration) = symbol.value_declaration.clone().or_else(|| symbol.declarations.first().cloned()) else { return types.type_of_symbol(symbol) };
+    let Some(declaration) = symbol
+        .value_declaration
+        .clone()
+        .or_else(|| symbol.declarations.first().cloned())
+    else {
+        return types.type_of_symbol(symbol);
+    };
     let (index, _, path) = parse_handle(&declaration)?;
     let path = path.to_string();
     let table = types.table_of(&path)?;
@@ -138,11 +172,15 @@ pub fn relation_named(types: &mut Types, owner: Option<&Type>, name: &str) -> Op
 
 /// `relationsTo`: the owner's properties whose relation targets the symbol of `target`.
 pub fn relations_to(types: &mut Types, owner: Option<&Type>, target: Option<&Type>) -> Vec<(String, Relation)> {
-    let (Some(owner), Some(wanted)) = (owner, target.and_then(|target| target.symbol)) else { return Vec::new() };
+    let (Some(owner), Some(wanted)) = (owner, target.and_then(|target| target.symbol)) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for symbol in types.properties(owner) {
         let relation = declared_type(types, &symbol).and_then(|declared| relation_of(types, &declared));
-        if let Some(relation) = relation.filter(|relation| relation.target.as_ref().and_then(|target| target.symbol) == Some(wanted)) {
+        if let Some(relation) =
+            relation.filter(|relation| relation.target.as_ref().and_then(|target| target.symbol) == Some(wanted))
+        {
             found.push((symbol.name.clone(), relation));
         }
     }
@@ -159,7 +197,11 @@ pub fn type_argument_of(types: &mut Types, call: Node) -> Option<Type> {
 /// `instanceOf`: what the first construct signature of the node's type returns.
 pub fn instance_of(types: &mut Types, node: Node) -> Option<Type> {
     let found = type_of_node(types, node)?;
-    let signatures: Option<Vec<Signature>> = types.about("getSignaturesOfType:construct-list", found.id, json!({ "type": found.id, "kind": 1 }));
+    let signatures: Option<Vec<Signature>> = types.about(
+        "getSignaturesOfType:construct-list",
+        found.id,
+        json!({ "type": found.id, "kind": 1 }),
+    );
     let signature = signatures.unwrap_or_default().into_iter().next()?;
     types.return_type(&signature)
 }
@@ -201,15 +243,27 @@ pub fn result_entity(types: &mut Types, call: Node) -> Option<Type> {
             kept.push(part);
         }
     }
-    if kept.len() == 1 { list_element(types, kept.remove(0)) } else { kept.into_iter().next() }
+    if kept.len() == 1 {
+        list_element(types, kept.remove(0))
+    } else {
+        kept.into_iter().next()
+    }
+}
+
+/// `declaringFile`: the file that declares the signature the call resolves to, when it lies in one of these packages.
+pub fn declaring_file(types: &mut Types, call: Node, packages: &[&str]) -> Option<String> {
+    let declaration = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end())?;
+    let (_, _, path) = parse_handle(&declaration)?;
+    let normalized = path.replace('\\', "/");
+    packages
+        .iter()
+        .any(|name| normalized.contains(&format!("/node_modules/{name}/")))
+        .then_some(normalized)
 }
 
 /// `declaredInPackage`: the signature the call resolves to is declared in one of these packages.
 pub fn declared_in_package(types: &mut Types, call: Node, packages: &[&str]) -> bool {
-    let Some(declaration) = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end()) else { return false };
-    let Some((_, _, path)) = parse_handle(&declaration) else { return false };
-    let normalized = path.replace('\\', "/");
-    packages.iter().any(|name| normalized.contains(&format!("/node_modules/{name}/")))
+    declaring_file(types, call, packages).is_some()
 }
 
 /// `joinPaths`: each dotted path's relations from the root entity, keyed by the path so far.
@@ -218,8 +272,14 @@ pub fn join_paths(types: &mut Types, root: Option<Type>, paths: &[Vec<String>]) 
     for segments in paths {
         let (mut key, mut owner) = (String::new(), root.clone());
         for segment in segments {
-            let Some(relation) = relation_named(types, owner.as_ref(), segment) else { break };
-            key = if key.is_empty() { segment.clone() } else { format!("{key}.{segment}") };
+            let Some(relation) = relation_named(types, owner.as_ref(), segment) else {
+                break;
+            };
+            key = if key.is_empty() {
+                segment.clone()
+            } else {
+                format!("{key}.{segment}")
+            };
             joined.set(key.clone(), relation.many);
             owner = relation.target;
         }

@@ -1,6 +1,6 @@
 //! `scopes/Permits.java`: whether a semaphore has one permit, from where it is made or the field it is kept in.
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{ICONST_0, ICONST_5, ICONST_M1, NEW, PUTFIELD, PUTSTATIC};
+use crate::java::bytecode::code::opcodes::{ICONST_0, ICONST_5, ICONST_M1, NEW};
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
@@ -17,7 +17,9 @@ pub(super) struct Permits<'a> {
 fn constant(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<i32> {
     let value = value?;
     for source in Origins::new(flow).identity(Some(value)).terminals.items() {
-        let Some(insn) = flow.insn(*source as usize) else { continue };
+        let Some(insn) = flow.insn(*source as usize) else {
+            continue;
+        };
         if (ICONST_M1..=ICONST_5).contains(&insn.opcode) {
             return Some(i32::from(insn.opcode) - i32::from(ICONST_0));
         }
@@ -32,7 +34,10 @@ fn constant(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<i32> {
 
 /// `Permits.created`: the permits of a semaphore made at the node.
 fn created(flow: &MethodFlow, index: usize) -> Option<i32> {
-    if flow.call(index).is_some_and(|call| &*call.owner == "kotlinx/coroutines/sync/SemaphoreKt") {
+    if flow
+        .call(index)
+        .is_some_and(|call| &*call.owner == "kotlinx/coroutines/sync/SemaphoreKt")
+    {
         return constant(flow, flow.argument(index, 0));
     }
     let insn = flow.insn(index)?;
@@ -47,7 +52,10 @@ fn created(flow: &MethodFlow, index: usize) -> Option<i32> {
 
 impl<'a> Permits<'a> {
     pub(super) fn new(program: &'a Program) -> Permits<'a> {
-        Permits { program, counts: RefCell::default() }
+        Permits {
+            program,
+            counts: RefCell::default(),
+        }
     }
 
     pub(super) fn single(&self, flow: &MethodFlow, acquire: usize) -> bool {
@@ -71,22 +79,16 @@ impl<'a> Permits<'a> {
             return *known;
         }
         let mut count = None;
-        for flow in self.program.all() {
-            for index in 0..flow.len() {
-                if !flow.analyzed() {
-                    break;
-                }
-                let put = flow.field(index).filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
-                if !put.is_some_and(|put| put.name == field.name && put.owner == field.owner) {
-                    continue;
-                }
+        for flow in self.program.all().iter().filter(|flow| flow.analyzed()) {
+            for index in (0..flow.len()).filter(|index| flow.stores_to(*index, field)) {
                 let operands = flow.operands(index);
                 let Some(stored) = operands.last() else { continue };
-                for source in Origins::new(&flow).identity(Some(stored)).terminals.items() {
-                    if let Some(found) = created(&flow, *source as usize) {
-                        count = Some(found);
-                    }
-                }
+                let sources = Origins::new(flow).identity(Some(stored)).terminals;
+                let mut made = sources
+                    .items()
+                    .iter()
+                    .filter_map(|source| created(flow, *source as usize));
+                count = made.next_back().or(count);
             }
         }
         self.counts.borrow_mut().insert(key, count);

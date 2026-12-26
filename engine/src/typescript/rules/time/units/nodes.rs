@@ -1,27 +1,33 @@
-//! `unit-nodes.mts`: wrappers, property names and the dotted text of a callee.
-use super::names::is_js_space;
+//! Wrappers, property names and the dotted text of a callee.
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 use std::borrow::Cow;
 
-const WRAPPERS: [&str; 5] =
-    ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "ChainExpression"];
+const WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "ChainExpression",
+];
 const MAX_TEXT: usize = 40;
 const ELLIPSIS: &str = "...";
 
-pub fn unwrap(mut node: Node) -> Node {
-    while WRAPPERS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    nodes::unwrap(node, &WRAPPERS)
 }
 
 /// `typeof node.value === 'string'` on a `Literal`.
-pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
-    if node.is("Literal") && !node.has("bigint") && !node.has("regex") { node.text("value") } else { None }
+pub fn string_literal(node: Node<'_>) -> Option<Cow<'_, str>> {
+    if node.is("Literal") && !node.has("bigint") && !node.has("regex") {
+        node.text("value")
+    } else {
+        None
+    }
 }
 
-pub fn property_name<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
+pub fn property_name(node: Node<'_>) -> Option<Cow<'_, str>> {
     if !node.is("MemberExpression") {
         return None;
     }
@@ -42,7 +48,11 @@ pub fn callee_text(callee: Node) -> Option<String> {
             names.extend(property_name(current));
         }
         let named_member = current.is("MemberExpression") && property_name(current).is_some();
-        link = if named_member { current.node("object").map(unwrap) } else { None };
+        link = if named_member {
+            current.node("object").map(unwrap)
+        } else {
+            None
+        };
     }
     if names.is_empty() {
         return None;
@@ -57,7 +67,7 @@ pub fn shown(source: &str, node: Node) -> String {
     let mut collapsed = String::with_capacity(raw.len());
     let mut in_space = false;
     for c in raw.chars() {
-        if is_js_space(c) {
+        if is_space(c) {
             if !in_space {
                 collapsed.push(' ');
             }

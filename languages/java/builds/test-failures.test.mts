@@ -9,7 +9,7 @@ import {
   freshReports,
   moduleName,
 } from './test-failures.mts';
-import { temporaryRootMaker } from '../__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const directory = temporaryRootMaker('nitpicker-test-failures-');
 
@@ -335,5 +335,35 @@ describe('failingTestsError', () => {
 describe('moduleName', () => {
   it('is the dot for the root project and the directory for a module', () => {
     expect([moduleName(''), moduleName('core')]).toEqual(['.', 'core']);
+  });
+});
+
+describe('failedCaseEntries of sparse reports', () => {
+  const entriesIn = (xml: string) => {
+    const file = path.join(directory(), 'TEST-x.xml');
+    writeFileSync(file, xml);
+    return failedCaseEntries(file);
+  };
+
+  it('reads each suite of a testsuites report, in the default package too', () => {
+    const trace = 'java.lang.AssertionError\n\tat CartTest.adds(CartTest.java:7)\n';
+
+    expect(
+      entriesIn(
+        '<testsuites><testsuite name="CartTest"><testcase name="adds">' +
+          `<failure>${trace}</failure></testcase></testsuite></testsuites>`,
+      ),
+    ).toEqual([
+      {
+        text: 'CartTest.adds: ',
+        detail: { name: 'CartTest.adds', message: '', file: 'CartTest.java', line: 7 },
+      },
+    ]);
+  });
+
+  it('names a case that gives no class, name or message', () => {
+    expect(entriesIn('<testsuite><testcase><error message="  "/></testcase></testsuite>')).toEqual([
+      { text: '.: ', detail: { name: '.', message: '' } },
+    ]);
   });
 });

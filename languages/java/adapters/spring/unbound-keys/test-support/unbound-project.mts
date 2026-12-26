@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unboundPropertyProblems } from '../unbound-keys.mts';
-import { callUntyped } from '../../../typed/java-values.mts';
-import { fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { fieldsOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { metadataJson, writeJar } from './metadata-jar.mts';
 import type { MetadataProperty } from './metadata-jar.mts';
 
@@ -15,6 +14,7 @@ type ProjectOptions = {
   readonly jarName?: string;
   readonly metadata?: Metadata;
   readonly classpath?: readonly string[];
+  readonly libraries?: Readonly<Record<string, Readonly<Record<string, string | Buffer>>>>;
 };
 type Files = Readonly<Record<string, string>>;
 
@@ -76,8 +76,8 @@ function fileIn(root: string, name: string): string {
 function writeProject(
   roots: string[],
   files: Files,
-  { jarName = 'spring-boot-3.5.5.jar', metadata = BOOT_METADATA }: ProjectOptions,
-): { root: string; jar: string } {
+  { jarName = 'spring-boot-3.5.5.jar', metadata = BOOT_METADATA, libraries = {} }: ProjectOptions,
+): { root: string; jar: string; libraries: string[] } {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-unbound-'));
   roots.push(root);
   for (const [name, text] of Object.entries(files)) {
@@ -88,26 +88,32 @@ function writeProject(
   const jar = fileIn(root, `libs/${jarName}`);
   mkdirSync(path.dirname(jar), { recursive: true });
   writeJar(jar, { 'META-INF/spring-configuration-metadata.json': metadataJson(metadata) });
-  return { root, jar };
+  const libraryJars = Object.entries(libraries).map(([name, entries]) => {
+    const file = fileIn(root, `libs/${name}`);
+    writeJar(file, entries);
+    return file;
+  });
+  return { root, jar, libraries: libraryJars };
 }
 
 function problemsIn(roots: string[], files: Files, options: ProjectOptions): string[] {
-  const { root, jar } = writeProject(roots, files, options);
-  return listOf(
-    callUntyped(unboundPropertyProblems, root, {
-      classpath: options.classpath ?? [jar],
-      sourceRoots: ['src/main/java', 'src/main/kotlin'],
-      testSourceRoots: ['src/test/java', 'src/test/kotlin'],
-      resourceRoots: ['src/main/resources'],
-    }),
-  ).map((problem) => {
+  const { root, jar, libraries } = writeProject(roots, files, options);
+  return unboundPropertyProblems(root, {
+    classpath: options.classpath ?? [jar, ...libraries],
+    sourceRoots: ['src/main/java', 'src/main/kotlin'],
+    testSourceRoots: ['src/test/java', 'src/test/kotlin'],
+    resourceRoots: ['src/main/resources'],
+  }).map((problem) => {
     const { path: file, line, message } = fieldsOf(problem);
     return `${textOf(file)}:${String(line)} ${textOf(message).replace(/ Declare a key[\s\S]*/u, '')}`;
   });
 }
 
 export function scratchProjects(): {
-  write: (files: Files, options?: ProjectOptions) => { root: string; jar: string };
+  write: (
+    files: Files,
+    options?: ProjectOptions,
+  ) => { root: string; jar: string; libraries: string[] };
   problemsIn: (files: Files, options?: ProjectOptions) => string[];
   remove: () => void;
 } {

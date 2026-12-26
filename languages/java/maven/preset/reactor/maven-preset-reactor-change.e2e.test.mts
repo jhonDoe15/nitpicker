@@ -7,9 +7,9 @@ import {
   enabled,
   maven,
   fixtures,
-  EMPTY_CATCH,
   copyOf,
 } from '../../__tests__/maven-preset-project.mts';
+import { EMPTY_CATCH } from '../../test-support/maven-e2e-sources.mts';
 
 describe.skipIf(!enabled)('Java preset on a Maven reactor change', () => {
   useMavenPresetProject();
@@ -30,7 +30,7 @@ describe.skipIf(!enabled)('Java preset on a Maven reactor change', () => {
     );
 
     expect(failing).toEqual(
-      ['errorprone EmptyCatch', 'pit mutant-nocoverage'].map(
+      ['coupling unused-class', 'errorprone EmptyCatch', 'pit mutant-nocoverage'].map(
         (finding) => `${finding} app/src/main/java/demo/app/Parser.java`,
       ),
     );

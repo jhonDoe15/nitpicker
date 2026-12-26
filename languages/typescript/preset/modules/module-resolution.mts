@@ -4,10 +4,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
-import {
-  chainOf as untypedChainOf,
-  parentDirectory as untypedParentDirectory,
-} from '../../../../shared/traversal.mts';
+import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
 import { aliasedSpecifier } from './specifiers/aliased-specifier.mts';
 import { packageName as packageNameOf } from './specifiers/package-name.mts';
 import { parsedTsconfig, readJsonc, referencedTsconfigs } from './tsconfig-files.mts';
@@ -19,10 +16,6 @@ import type {
   ReachStep,
   ResolveOptions,
 } from './typed/module-types.mts';
-
-const chainOf: (start: string, parent: (directory: string) => string | undefined) => string[] =
-  untypedChainOf;
-const parentDirectory: (directory: string) => string | undefined = untypedParentDirectory;
 
 const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'];
 const BASE_URL = 'baseUrl';
@@ -102,6 +95,11 @@ function resolverFor(directory: string): ModuleResolver {
   return cachedValue(resolvers, key, () => createResolver(configFile, directory));
 }
 
+/** The compiler options, `paths` and base URL included, that a module name in a file of `directory` resolves with. */
+export function pathOptionsOf(directory: string): TypeScript.CompilerOptions {
+  return resolverFor(directory).options;
+}
+
 function pathPatternMatcher(pattern: string): (specifier: string) => boolean {
   const star = pattern.indexOf('*');
   if (star === -1) {
@@ -124,7 +122,7 @@ function isPackageSpecifier(specifier: string): boolean {
   return (
     PACKAGE_SPECIFIER.test(specifier) &&
     !specifier.startsWith('node:') &&
-    !BUILTINS.has(specifier.split('/')[0] ?? '')
+    !BUILTINS.has(String(specifier.split('/')[0]))
   );
 }
 
@@ -172,23 +170,31 @@ function packageResult(
   return source === undefined ? { kind: 'package', name } : { kind: 'package', name, path: source };
 }
 
+function packageOrIgnored(
+  resolver: ModuleResolver,
+  specifier: string,
+  containingFile: string,
+): ModuleResolution {
+  return isPackageSpecifier(specifier)
+    ? packageResult(resolver, specifier, containingFile)
+    : IGNORED;
+}
+
 export function resolveModuleSpecifier(
   written: string,
   containingFile: string,
   options: ResolveOptions = {},
 ): ModuleResolution {
-  const aliases = options.aliases ?? [];
-  const specifier = aliasedSpecifier(aliases, written);
+  const specifier = aliasedSpecifier(options.aliases ?? [], written);
   const resolver = resolverFor(path.dirname(containingFile));
   const isPattern = resolver.pathPatterns.some((matches) => matches(specifier));
-  const isLocal = specifier.startsWith('.') || path.isAbsolute(specifier);
-  const mayBeProjectFile = isLocal || isPattern || resolver.hasBaseUrl;
+  const isOwnPath = specifier.startsWith('.') || path.isAbsolute(specifier) || isPattern;
+  const mayBeProjectFile = isOwnPath || resolver.hasBaseUrl;
   const file = mayBeProjectFile ? projectModule(resolver, specifier, containingFile) : undefined;
   if (file !== undefined) {
     return { kind: 'file', path: file };
   }
-  const isPackage = !isLocal && !isPattern && isPackageSpecifier(specifier);
-  return isPackage ? packageResult(resolver, specifier, containingFile) : IGNORED;
+  return isOwnPath ? IGNORED : packageOrIgnored(resolver, specifier, containingFile);
 }
 
 function followedFilesOf(

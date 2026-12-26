@@ -6,16 +6,16 @@ import type * as Vite from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import type { TestProjectConfiguration, ViteUserConfig } from 'vitest/config';
 
-function isVite(module: unknown): module is typeof Vite {
-  return typeof module === 'object' && module !== null && 'loadConfigFromFile' in module;
+export function assertVite(module: unknown): asserts module is typeof Vite {
+  if (typeof module !== 'object' || module === null || !('loadConfigFromFile' in module)) {
+    throw new Error('nitpicker found no Vite next to the Vitest this project installs.');
+  }
 }
 async function loadConfigFromFile(file: string) {
   const fromVitest = createRequire(createRequire(import.meta.url).resolve('vitest/package.json'));
   const viteRoot = path.dirname(fromVitest.resolve('vite/package.json'));
   const vite: unknown = await import(pathToFileURL(path.join(viteRoot, 'dist/node/index.js')).href);
-  if (!isVite(vite)) {
-    throw new Error('nitpicker found no Vite next to the Vitest this project installs.');
-  }
+  assertVite(vite);
   return vite.loadConfigFromFile({ command: 'serve', mode: 'test' }, file);
 }
 type NitpickerPolicy = {
@@ -29,7 +29,7 @@ function readPolicy(file: string | undefined): NitpickerPolicy {
   const parsed: unknown = file ? JSON.parse(readFileSync(file, 'utf8')) : {};
   return isPolicy(parsed) ? parsed : {};
 }
-const policy = readPolicy(process.env.NITPICKER_POLICY);
+const policy = readPolicy(process.env['NITPICKER_POLICY']);
 const PROJECT_ROOT = /^\.?(?:[/\\]\.?)*$/u;
 function under(root: string, glob: string): string {
   return PROJECT_ROOT.test(root) ? glob : `${root}/${glob}`;
@@ -118,11 +118,14 @@ function workspaceConfig(root: string): string | undefined {
   }
   return undefined;
 }
-function fromWorkspace<T extends { setupFiles?: unknown }>(test: T, directory: string) {
+function fromWorkspace<
+  T extends { setupFiles?: unknown; include?: unknown; projects?: unknown; workspace?: unknown },
+>(test: T, directory: string) {
   const setupFiles = setupFilesOf(test.setupFiles).map((file) =>
     file.startsWith('.') ? path.resolve(directory, file) : file,
   );
-  return { ...test, include: undefined, projects: undefined, workspace: undefined, setupFiles };
+  const { include: _include, projects: _projects, workspace: _workspace, ...rest } = test;
+  return { ...rest, setupFiles };
 }
 async function projectAt(projectPath: string): Promise<InlineProject> {
   const isFile = statSync(projectPath).isFile();
@@ -160,7 +163,7 @@ function pinnedProjects(
 ): TestProjectConfiguration[] {
   const paths = entries
     .filter((entry) => typeof entry === 'string')
-    .map((entry) => entry.replace('<rootDir>', root));
+    .map((entry) => entry.replace('<rootDir>', () => root));
   return [
     ...[...new Set(projectPaths(paths, root))].map(projectAt),
     ...entries.flatMap((entry): TestProjectConfiguration[] => {
@@ -206,37 +209,40 @@ const configWithoutProjectConfig = {
     coverage,
   },
 };
-function definesOwnTests(test: object = {}) {
+function definesOwnTests(test: object) {
   return ['projects', 'workspace', 'include'].some((key) => Reflect.get(test, key) !== undefined);
+}
+function layeredTest(test: NonNullable<ViteUserConfig['test']>, root: string) {
+  const { testNamePattern: _name, dir: _dir, outputFile: _out, ...ownTest } = test;
+  return {
+    ...ownTest,
+    ...(test.projects && { projects: pinnedProjects(test.projects, root) }),
+    ...(definesOwnTests(test)
+      ? {}
+      : { include: [...sourceRoots, ...testRoots].flatMap(testFiles) }),
+    exclude: [...(test.exclude ?? []), ...nitpickerExclude],
+    reporters: [],
+    maxWorkers: 4,
+    ...globalPins,
+    ...perProjectPins,
+    ...timeoutPins(test),
+    coverage,
+  };
 }
 async function layeredOnProjectConfig(projectConfigFile: string, root: string) {
   const loaded = await loadConfigFromFile(projectConfigFile);
   const directory = path.dirname(projectConfigFile);
-  const found = loaded?.config ?? {};
-  const workspace = { ...found, test: fromWorkspace(found.test ?? {}, directory) };
+  const found = { ...loaded?.config };
+  const workspace = { ...found, test: fromWorkspace({ ...found.test }, directory) };
   const project = directory === root ? found : workspace;
-  const { testNamePattern: _name, dir: _dir, outputFile: _out, ...ownTest } = project.test ?? {};
   return {
     ...project,
     plugins: [...(project.plugins ?? []), stripCoverageIgnoreHints],
-    test: {
-      ...ownTest,
-      ...(project.test?.projects && { projects: pinnedProjects(project.test.projects, root) }),
-      ...(definesOwnTests(project.test)
-        ? {}
-        : { include: [...sourceRoots, ...testRoots].flatMap(testFiles) }),
-      exclude: [...(project.test?.exclude ?? []), ...nitpickerExclude],
-      reporters: [],
-      maxWorkers: 4,
-      ...globalPins,
-      ...perProjectPins,
-      ...timeoutPins(project.test),
-      coverage,
-    },
+    test: layeredTest({ ...project.test }, root),
   };
 }
 function timeoutLimits() {
-  const parsed: unknown = JSON.parse(process.env.NITPICKER_TEST_TIMEOUT_LIMITS ?? '{}');
+  const parsed: unknown = JSON.parse(process.env['NITPICKER_TEST_TIMEOUT_LIMITS'] || '{}');
   const limits = new Map<string, unknown>(Object.entries(isPolicy(parsed) ? parsed : {}));
   const testTimeout = limits.get('testTimeoutMs');
   const hookTimeout = limits.get('hookTimeoutMs');
@@ -245,16 +251,10 @@ function timeoutLimits() {
   }
   return { testTimeout, ...(typeof hookTimeout === 'number' && { hookTimeout }) };
 }
-
 function setupFilesOf(value: unknown): string[] {
   return [value].flat().filter((entry): entry is string => typeof entry === 'string');
 }
-
-function timeoutSettings<T extends object>(test: T) {
-  const setup = process.env.NITPICKER_TEST_TIMEOUT_SETUP;
-  if (setup === undefined) {
-    return test;
-  }
+function timeoutSettings<T extends object>(test: T, setup: string) {
   const existing = 'setupFiles' in test ? test.setupFiles : [];
   return { ...test, ...timeoutLimits(), setupFiles: [setup, ...setupFilesOf(existing)] };
 }
@@ -265,7 +265,8 @@ export async function layeredConfig(root = process.cwd()): Promise<ViteUserConfi
   const config = await (projectConfigFile === undefined
     ? configWithoutProjectConfig
     : layeredOnProjectConfig(projectConfigFile, projectRoot));
-  if (!process.env['NITPICKER_TEST_TIMEOUT_SETUP']) {
+  const setup = process.env['NITPICKER_TEST_TIMEOUT_SETUP'];
+  if (!setup) {
     return config;
   }
   const projects = await Promise.all(
@@ -274,11 +275,11 @@ export async function layeredConfig(root = process.cwd()): Promise<ViteUserConfi
       if (typeof project !== 'object') {
         throw new Error('Nitpicker timeout scopes require inline Vitest projects.');
       }
-      return { ...project, test: timeoutSettings(project.test ?? {}) };
+      return { ...project, test: timeoutSettings({ ...project.test }, setup) };
     }),
   );
   const withProjects = config.test.projects === undefined ? {} : { projects };
-  return { ...config, test: { ...timeoutSettings(config.test), ...withProjects } };
+  return { ...config, test: { ...timeoutSettings(config.test, setup), ...withProjects } };
 }
 
 async function projectPlugins(root: string) {

@@ -35,12 +35,11 @@ function caseFor(javascript: boolean, extension: string, banned: string, allowed
 
 describeEngineParity({
   title: 'repeated string literals',
-  itTitle: 'reports the third use in production code only, on both engines',
+  itTitle: 'reports the third use in production code only',
   rule: 'nitpicker/no-repeated-string-literal',
   prefix: 'nitpicker-repeated-string-',
   policy: 'production-policy',
   environment: process.env,
-  typeAwareFallback: false,
   cases: [
     caseFor(false, 'ts', BANNED, ALLOWED),
     caseFor(true, 'mjs', BANNED.replaceAll(': string', ''), ALLOWED.replaceAll(': string', '')),

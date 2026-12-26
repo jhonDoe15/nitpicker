@@ -3,12 +3,16 @@
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::time_zones::bindings::{Binding, destructured_property, is_from_packages, key_name, of_definition};
+use crate::typescript::rules::time_zones::bindings::{
+    Binding, destructured_property, is_from_packages, key_name, of_definition,
+};
 use regex::Regex;
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
-static SCHEMA_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i-u:schema|codec|validat|type|ajv|struct|parser)").expect("pattern"));
+static SCHEMA_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i-u:schema|codec|validat|type|ajv|struct|parser)").expect("pattern"));
 
 /// A validation library as the preset describes it, given as a fact.
 #[derive(Deserialize, Default)]
@@ -41,7 +45,10 @@ impl<'v> Receivers<'_, 'v, '_> {
 
     pub fn library_binding(&self, identifier: Node<'v>, packages: &[String]) -> Option<Binding> {
         let packages: Vec<&str> = packages.iter().map(String::as_str).collect();
-        self.defs(identifier)?.iter().filter_map(of_definition).find(|binding| is_from_packages(&binding.source, &packages))
+        self.defs(identifier)?
+            .iter()
+            .filter_map(of_definition)
+            .find(|binding| is_from_packages(&binding.source, &packages))
     }
 
     /// `initializer`: the value of the one plain `name = value` declaration of the variable.
@@ -56,7 +63,10 @@ impl<'v> Receivers<'_, 'v, '_> {
     pub fn destructuring(&self, identifier: Node<'v>) -> Option<(Node<'v>, String)> {
         let defs = self.defs(identifier)?;
         let [only] = defs.as_slice() else { return None };
-        let pattern = only.node.node("id").filter(|id| only.kind == DefKind::Variable && id.is("ObjectPattern"))?;
+        let pattern = only
+            .node
+            .node("id")
+            .filter(|id| only.kind == DefKind::Variable && id.is("ObjectPattern"))?;
         let init = only.node.node("init").filter(|init| !is_require(*init))?;
         let method = destructured_property(pattern, only.name).and_then(key_name)?;
         Some((init, method))
@@ -64,7 +74,10 @@ impl<'v> Receivers<'_, 'v, '_> {
 
     /// `isUnresolved`: every declaration of the name is a parameter or an import (or it has none).
     pub fn is_unresolved(&self, identifier: Node<'v>) -> bool {
-        self.defs(identifier).unwrap_or_default().iter().all(|definition| matches!(definition.kind, DefKind::Parameter | DefKind::ImportBinding))
+        self.defs(identifier)
+            .unwrap_or_default()
+            .iter()
+            .all(|definition| matches!(definition.kind, DefKind::Parameter | DefKind::ImportBinding))
     }
 
     pub fn is_derived(&self, start: Option<Node<'v>>, packages: &[String]) -> bool {
@@ -74,7 +87,9 @@ impl<'v> Receivers<'_, 'v, '_> {
         while index < pending.len() {
             let current = pending[index];
             index += 1;
-            let Some(node) = current.filter(|node| !seen.contains(node)) else { continue };
+            let Some(node) = current.filter(|node| !seen.contains(node)) else {
+                continue;
+            };
             seen.push(node);
             match node.kind() {
                 "Identifier" if self.library_binding(node, packages).is_some() => return true,
@@ -92,6 +107,12 @@ impl<'v> Receivers<'_, 'v, '_> {
         SCHEMA_NAME.is_match(&self.text[receiver.start() as usize..receiver.end() as usize])
     }
 
+    /// `hasLibraryType`: whether the type of the value is declared in one of the packages.
+    pub fn has_library_type(&self, receiver: Node, packages: &[String]) -> bool {
+        self.scopes
+            .ask(|types| types.is_declared_in_package(receiver, packages))
+    }
+
     pub fn is_namespace_receiver(&self, receiver: Node<'v>, packages: &[String]) -> bool {
         receiver.is("Identifier") && self.library_binding(receiver, packages).is_some()
     }
@@ -99,10 +120,24 @@ impl<'v> Receivers<'_, 'v, '_> {
 
 /// `requireSource(...) !== undefined`: `require` called with a literal first.
 fn is_require(init: Node) -> bool {
-    let call = if init.is("AwaitExpression") { init.node("argument") } else { Some(init) };
-    let Some(call) = call.filter(|call| call.is("CallExpression")) else { return false };
-    let callee = call.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
-    callee && call.list("arguments").first().copied().flatten().is_some_and(|first| first.is("Literal"))
+    let call = if init.is("AwaitExpression") {
+        init.node("argument")
+    } else {
+        Some(init)
+    };
+    let Some(call) = call.filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    let callee = call
+        .node("callee")
+        .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
+    callee
+        && call
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .is_some_and(|first| first.is("Literal"))
 }
 
 pub fn is_schema_name(name: &str) -> bool {
@@ -113,7 +148,19 @@ pub fn is_schema_name(name: &str) -> bool {
 pub fn method_name_of(member: Node) -> Option<String> {
     let property = member.node("property")?;
     if member.flag("computed") {
-        return property.text("value").filter(|_| property.is("Literal") && matches!(property.get("value"), crate::typescript::rules::support::view::Value::Text(..))).map(|name| name.into_owned());
+        return property
+            .text("value")
+            .filter(|_| {
+                property.is("Literal")
+                    && matches!(
+                        property.get("value"),
+                        crate::typescript::rules::support::view::Value::Text(..)
+                    )
+            })
+            .map(Cow::into_owned);
     }
-    property.name().filter(|_| property.is("Identifier")).map(|name| name.into_owned())
+    property
+        .name()
+        .filter(|_| property.is("Identifier"))
+        .map(Cow::into_owned)
 }

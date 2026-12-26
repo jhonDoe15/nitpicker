@@ -1,8 +1,10 @@
+import type { SpawnResult } from '../adapters/typed/java-values.mts';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { analyzeJavaSnapshot } from '../adapters/java-runner.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { analyzeJavaSnapshot, MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
+import { onlyPlainOptions } from '../builds/host/client/host-client.mts';
 import {
   mavenErrorSummary,
   mavenTarget,
@@ -29,6 +31,7 @@ function project(files: Readonly<Record<string, FileSpec>> = {}) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -94,6 +97,19 @@ describe.skipIf(process.platform === 'win32')('mavenTarget', () => {
   });
 });
 
+describe.skipIf(process.platform === 'win32')('the Maven options of a run', () => {
+  it('limits only a short run to the fast compiler', () => {
+    vi.stubEnv('MAVEN_OPTS', '-Xmx1g');
+    const root = project({ mvn: { text: '#!/bin/sh\necho "$MAVEN_OPTS"\n', mode: 0o755 } });
+    const run = { projectRoot: root, maven: path.join(root, 'mvn'), args: ['help'] };
+
+    expect([runMaven(run), runMaven({ ...run, length: 'short' })]).toEqual([
+      '-Xmx1g\n',
+      '-XX:TieredStopAtLevel=1 -Xmx1g\n',
+    ]);
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('Maven failures', () => {
   it('names the ways to provide Maven when it is not installed', () => {
     const root = project();
@@ -154,6 +170,40 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(() => run(137)).toThrow('PIT failed with exit code 137: no diagnostic output');
   });
 
+  it('passes on a spawn error that is neither a missing program nor a timeout', () => {
+    const denied = Object.assign(new Error('spawn denied'), { code: 'EACCES' });
+    const spawn = () => ({
+      stdout: '',
+      stderr: '',
+      status: null,
+      signal: null,
+      error: denied,
+    });
+    const cwd = project();
+
+    expect(() => runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn })).toThrow(
+      denied,
+    );
+    expect(() => runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn })).toThrow(denied);
+  });
+
+  it('names the signal when Maven or a Java tool is killed after printing output', () => {
+    const killed = (stdout: string) => (): SpawnResult => ({
+      stdout,
+      stderr: '',
+      status: null,
+      signal: 'SIGKILL',
+    });
+    const cwd = project();
+
+    expect(() =>
+      runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn: killed('[ERROR] heap') }),
+    ).toThrow(/killed by SIGKILL[\s\S]*\[ERROR\] heap/u);
+    expect(() =>
+      runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn: killed(''), accept: () => false }),
+    ).toThrow('PIT was killed by SIGKILL');
+  });
+
   it('reports a failed Maven build of the analyzed project as java/maven-failure', () => {
     const root = project({ 'pom.xml': {} });
     const maven = project({
@@ -163,10 +213,10 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(analyzeJavaSnapshot(root, { maven: path.join(maven, 'mvn') }).findings).toEqual([
       {
         tool: 'java',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
-        message: `Maven failed in ${root}:\n[ERROR] broken pom\n${String(linkSentence('mavenFails'))}`,
+        identity: MAVEN_FAILURE_RULE,
+        message: `Maven failed in ${root}:\n[ERROR] broken pom\n${linkSentence('mavenFails')}`,
         classification: 'tool-error',
       },
     ]);
@@ -184,10 +234,10 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     ).toEqual([
       {
         tool: 'kotlin',
-        rule: 'maven-failure',
+        rule: MAVEN_FAILURE_RULE,
         path: '.',
-        identity: 'maven-failure',
-        message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${String(linkSentence('mavenFails'))}`,
+        identity: MAVEN_FAILURE_RULE,
+        message: `The kotlin preset needs a Maven project that applies kotlin-maven-plugin; this one does not. Use the java preset for its Java sources. ${linkSentence('mavenFails')}`,
         classification: 'tool-error',
       },
     ]);
@@ -221,5 +271,40 @@ describe('testRerunArguments', () => {
       '-Dsurefire.rerunFailingTestsCount=2',
       '-Dfailsafe.rerunFailingTestsCount=0',
     ]);
+  });
+});
+
+describe("the engine's log", () => {
+  it('is not passed to Maven or to PIT, which run the code of the project', () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const passed: unknown[] = [];
+    const spawn = (
+      _command: string,
+      _args: readonly string[],
+      options?: { env?: Readonly<Record<string, string | undefined>> | undefined },
+    ) => {
+      passed.push(options?.env?.['NITPICKER_ENGINE_CRASHES'] ?? 'none');
+      return { pid: 1, output: [], status: 0, signal: null, stdout: '', stderr: '' };
+    };
+    const cwd = project();
+
+    runMaven({ projectRoot: cwd, args: ['test'], spawn });
+    runJava({ tool: 'PIT', java: 'java', args: [], cwd, environment: 'without-engine-log', spawn });
+
+    expect(passed).toEqual(['none', 'none']);
+  });
+});
+
+describe('a Java tool that does not run the code of the project', () => {
+  it('gets only options that a shared tool JVM takes', () => {
+    const hosted: boolean[] = [];
+    const spawn = (_command: string, _args: readonly string[], options: object = {}) => {
+      hosted.push(onlyPlainOptions(options));
+      return { pid: 1, output: [], status: 0, signal: null, stdout: '', stderr: '' };
+    };
+
+    runJava({ tool: 'Checkstyle', java: 'java', args: [], cwd: project(), spawn });
+
+    expect(hosted).toEqual([true]);
   });
 });

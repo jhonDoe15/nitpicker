@@ -1,9 +1,12 @@
+import {
+  type ExecuteFixCommand,
+  failureText,
+} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import path from 'node:path';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { failureOf } from '../tools/failure-of.mts';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { JAVAC_EXPORTS } from '../../maven/maven-lint.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
 import {
   type FormatterPlan,
   readWorkspaceFile,
@@ -15,9 +18,9 @@ import {
 type JavaFormatRequest = {
   readonly style: string;
   readonly flags?: readonly string[];
-  readonly classpath: unknown;
-  readonly java: unknown;
-  readonly executeFixCommand: unknown;
+  readonly classpath: readonly string[] | undefined;
+  readonly java: string;
+  readonly executeFixCommand: ExecuteFixCommand;
 };
 type Formatted = {
   readonly formatted: Map<string, string>;
@@ -25,26 +28,21 @@ type Formatted = {
 };
 
 const OPERATION = 'java-format-fix';
-const javacExports: readonly string[] = JAVAC_EXPORTS;
-
-function formatterOf(style: string): unknown {
-  return fieldOf(JAVA_FORMATTERS, style);
-}
 
 export function javaFormatterPlan(
   style: string,
-  pinned: unknown,
-  version: unknown,
+  pinned: PinnedTools,
+  version: string | undefined,
 ): FormatterPlan | undefined {
-  const formatter = formatterOf(style);
+  const formatter = JAVA_FORMATTERS[style];
   return formatter === undefined
     ? undefined
     : {
-        label: textOf(fieldOf(formatter, 'label')),
+        label: formatter.label,
         operation: OPERATION,
         tools: {
           'java-format': {
-            coordinates: textOf(callUntyped(fieldOf(formatter, 'coordinates'), pinned, version)),
+            coordinates: formatter.coordinates(pinned, version),
             transitive: true,
           },
         },
@@ -58,7 +56,7 @@ function writtenEntries(
   const entries = [...sources].map(([name, content], index) => ({
     name,
     content,
-    relative: `${String(index)}/${name.split('/').at(-1) ?? name}`,
+    relative: `${String(index)}/${path.posix.basename(name)}`,
   }));
   for (const { relative, content } of entries) {
     writeWorkspaceFile(directory, relative, content);
@@ -73,10 +71,11 @@ export function javaFormat({
   java,
   executeFixCommand,
 }: JavaFormatRequest): (sources: ReadonlyMap<string, string | Uint8Array>) => Formatted {
-  const formatter = formatterOf(style);
-  const label = textOf(fieldOf(formatter, 'label'));
-  const mainClass = textOf(fieldOf(formatter, 'mainClass'));
-  const flags = textsOf(fieldOf(formatter, 'flags'));
+  const formatter = JAVA_FORMATTERS[style];
+  if (formatter === undefined) {
+    throw new TypeError(`${style} is not a Java formatter`);
+  }
+  const { label, mainClass, flags } = formatter;
   return function format(sources) {
     return withWorkspace((directory) => {
       const entries = writtenEntries(directory, sources);
@@ -86,23 +85,23 @@ export function javaFormat({
         java,
         classpath,
         mainClass,
-        jvmArgs: javacExports,
+        jvmArgs: JAVAC_EXPORTS,
         args: [
           ...flags,
           ...optionFlags,
           '--replace',
-          ...entries.map(({ relative }): string => containedPath(directory, relative)),
+          ...entries.map(({ relative }) => containedPath(directory, relative)),
         ],
         cwd: directory,
         acceptedStatuses: [0, 1],
         executeFixCommand,
       });
-      const stderr = textOf(fieldOf(result, 'stderr'));
+      const { stderr } = result;
       const unformattable = entries
-        .filter(({ relative }) => stderr.includes(`${textOf(containedPath(directory, relative))}:`))
+        .filter(({ relative }) => stderr.includes(`${containedPath(directory, relative)}:`))
         .map(({ name }) => name);
-      if (fieldOf(result, 'status') !== 0 && unformattable.length === 0) {
-        throw new Error(`${label} failed: ${failureOf(result)}`);
+      if (result.status !== 0 && unformattable.length === 0) {
+        throw new Error(`${label} failed: ${failureText(result)}`);
       }
       return {
         formatted: new Map(

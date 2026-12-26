@@ -30,11 +30,7 @@ fn analyze(name: &str, source: &str) -> BTreeSet<Row> {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| {
-            finding["rule"]
-                .as_str()
-                .is_some_and(|rule| rule.starts_with("AT_"))
-        })
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("AT_")))
         .map(|finding| {
             (
                 finding["rule"].as_str().expect("rule").to_string(),
@@ -48,13 +44,13 @@ fn analyze(name: &str, source: &str) -> BTreeSet<Row> {
 /// Issue #2782: AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE for ++ on a boxed field.
 #[test]
 fn issue_2782_boxed_increment_reports_nonatomic_operation() {
-    let source = r#"public class X {
+    let source = r"public class X {
     int f; Integer boxed;
     void bx3() { int v = f; boxed++; f = v; }
     int readBoxed() { return boxed; }
     void sync() { synchronized (this) { } }
 }
-"#;
+";
     let found = analyze("X", source);
     assert!(
         found.contains(&(
@@ -141,12 +137,12 @@ fn issue_2782_boxed_variants_and_negatives() {
 /// Issue #2773: AT_STALE_THREAD_WRITE_OF_PRIMITIVE for a write through a local holding `this`.
 #[test]
 fn issue_2773_write_through_local_reassigned_to_this() {
-    let source = r#"public class Q {
+    let source = r"public class Q {
     int f, g;
     void k9() { int x = f; synchronized (this) { g = 1; } f = x; }
     void k19(Q r) { int x = f; r = this; r.f = x; }
 }
-"#;
+";
     let found = analyze("Q", source);
     let expected: BTreeSet<Row> = [
         (
@@ -167,7 +163,7 @@ fn issue_2773_write_through_local_reassigned_to_this() {
 
 #[test]
 fn issue_2773_local_slot_zero_flow_variants_and_negatives() {
-    let source = r#"public class QFlow {
+    let source = r"public class QFlow {
     int f;
     int read() { synchronized (this) { } return f; }
     void uninitLocal() { QFlow r; r = this; r.f = 1; }
@@ -177,20 +173,12 @@ fn issue_2773_local_slot_zero_flow_variants_and_negatives() {
     void conditional(QFlow r, boolean cond) { if (cond) { r = this; } r.f = 1; }
     void otherParam(QFlow r) { r.f = 1; }
 }
-"#;
+";
     let found = analyze("QFlow", source);
     let msg = "Shared primitive variable \"f\" in one thread may not yield the value of the most recent write from another thread".to_string();
     let expected: BTreeSet<Row> = [
-        (
-            "AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(),
-            4,
-            msg.clone(),
-        ),
-        (
-            "AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(),
-            5,
-            msg.clone(),
-        ),
+        ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 4, msg.clone()),
+        ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 5, msg.clone()),
         ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 6, msg),
     ]
     .into_iter()

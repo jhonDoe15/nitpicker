@@ -12,7 +12,9 @@ const USELESS_CLASS: &str = "regexp/no-useless-character-class";
 /// The ranges no-obscure-range allows, from the `regexp/allowed-ranges` setting: `all`, or `low-high` code point
 /// pairs joined by `;`; letters and digits without it. `None` for a setting the plugin throws on.
 pub fn allowed_ranges(setting: Option<&str>) -> Option<Vec<(u32, u32)>> {
-    let Some(setting) = setting else { return Some(vec![(0x30, 0x39), (0x41, 0x5a), (0x61, 0x7a)]) };
+    let Some(setting) = setting else {
+        return Some(vec![(0x30, 0x39), (0x41, 0x5a), (0x61, 0x7a)]);
+    };
     if setting == "all" {
         return Some(vec![(0, 0x10ffff)]);
     }
@@ -30,13 +32,19 @@ fn escape_kind(raw: &str) -> Option<&'static str> {
             (Regex::new(r"^\\c[A-Za-z]$").expect("control"), "control"),
             (Regex::new(r"^\\x[0-9A-Fa-f]{2}$").expect("hex"), "hexadecimal"),
             (Regex::new(r"^\\u[0-9A-Fa-f]{4}$").expect("unicode"), "unicode"),
-            (Regex::new(r"^\\u\{[0-9A-Fa-f]{1,8}\}$").expect("code point"), "unicode code point"),
+            (
+                Regex::new(r"^\\u\{[0-9A-Fa-f]{1,8}\}$").expect("code point"),
+                "unicode code point",
+            ),
         ]
     });
     if !raw.starts_with('\\') {
         return None;
     }
-    KINDS.iter().find(|(pattern, _)| pattern.is_match(raw)).map(|(_, kind)| *kind)
+    KINDS
+        .iter()
+        .find(|(pattern, _)| pattern.is_match(raw))
+        .map(|(_, kind)| *kind)
 }
 
 fn is_hex_like(raw: &str) -> bool {
@@ -56,20 +64,38 @@ pub fn check(run: &mut Run) {
                 run.report_node(BACKSPACE, id, "Unexpected '[\\b]'. Use '\\u0008' instead.".to_string());
             }
             Kind::CharacterClassRange => {
-                let (min, max) = (run.pattern.node(node.children[0]).clone(), run.pattern.node(node.children[1]).clone());
+                let (min, max) = (
+                    run.pattern.node(node.children[0]).clone(),
+                    run.pattern.node(node.children[1]).clone(),
+                );
                 if run.wants(OBSCURE) && min.value != max.value {
                     let (low, high) = (run.raw(node.children[0]), run.raw(node.children[1]));
                     let control = escape_kind(&low) == Some("control") && escape_kind(&high) == Some("control");
                     let octal = escape_kind(&low) == Some("octal") && escape_kind(&high) == Some("octal");
                     let hex = (is_hex_like(&low) || min.value == 0) && is_hex_like(&high);
-                    let plain = escape_kind(&low).is_none() && escape_kind(&high).is_none() && allowed.iter().any(|(from, to)| *from <= min.value && max.value <= *to);
+                    let plain = escape_kind(&low).is_none()
+                        && escape_kind(&high).is_none()
+                        && allowed.iter().any(|(from, to)| *from <= min.value && max.value <= *to);
                     if !(control || octal || hex || plain) {
-                        let range = format!("{} ({} - {})", mention(&run.raw(id)), code_point(min.value), code_point(max.value));
-                        run.report_node(OBSCURE, id, format!("Unexpected obscure character range. The characters of {range} are not obvious."));
+                        let range = format!(
+                            "{} ({} - {})",
+                            mention(&run.raw(id)),
+                            code_point(min.value),
+                            code_point(max.value)
+                        );
+                        run.report_node(
+                            OBSCURE,
+                            id,
+                            format!("Unexpected obscure character range. The characters of {range} are not obvious."),
+                        );
                     }
                 }
                 if min.value == max.value || min.value + 1 == max.value {
-                    run.report_node(USELESS_RANGE, id, "Unexpected unnecessary character ranges. The hyphen is unnecessary.".to_string());
+                    run.report_node(
+                        USELESS_RANGE,
+                        id,
+                        "Unexpected unnecessary character ranges. The hyphen is unnecessary.".to_string(),
+                    );
                 }
             }
             _ => {}
@@ -87,12 +113,16 @@ fn useless_classes(run: &mut Run, id: Id) {
     }
     let pattern = run.pattern;
     let node = pattern.node(id);
-    if node.kind != Kind::CharacterClass || node.negate {
+    if !node.is_plain_class() {
         return;
     }
     let parent = pattern.parent(id).map(|parent| pattern.node(parent).kind);
     if node.children.len() != 1 && parent == Some(Kind::CharacterClass) {
-        run.report_node(USELESS_CLASS, id, "Unexpected unnecessary nesting character class. Can remove brackets.".to_string());
+        run.report_node(
+            USELESS_CLASS,
+            id,
+            "Unexpected unnecessary nesting character class. Can remove brackets.".to_string(),
+        );
         return;
     }
     let [element] = node.children.as_slice() else { return };
@@ -104,7 +134,10 @@ fn useless_classes(run: &mut Run, id: Id) {
     let inner = pattern.node(element);
     let (kind, additional) = match inner.kind {
         Kind::Character => {
-            let numbered = raw.len() > 1 && raw.starts_with('\\') && raw[1..].chars().all(|digit| digit.is_ascii_digit()) && !raw.starts_with("\\0");
+            let numbered = raw.len() > 1
+                && raw.starts_with('\\')
+                && raw[1..].chars().all(|digit| digit.is_ascii_digit())
+                && !raw.starts_with("\\0");
             if raw == "\\b" || numbered || inner.value == u32::from('=') || !unwraps(run, id, &raw) {
                 return;
             }
@@ -117,7 +150,12 @@ fn useless_classes(run: &mut Run, id: Id) {
             ("character class range", " and range")
         }
         Kind::ClassStringDisjunction => {
-            let classes = pattern.ancestors(id).any(|ancestor| matches!(pattern.node(ancestor).kind, Kind::CharacterClass | Kind::ExpressionCharacterClass));
+            let classes = pattern.ancestors(id).any(|ancestor| {
+                matches!(
+                    pattern.node(ancestor).kind,
+                    Kind::CharacterClass | Kind::ExpressionCharacterClass
+                )
+            });
             if !classes {
                 return;
             }
@@ -127,7 +165,11 @@ fn useless_classes(run: &mut Run, id: Id) {
         Kind::CharacterClass | Kind::ExpressionCharacterClass => ("character class", ""),
         _ => return,
     };
-    run.report_node(USELESS_CLASS, id, format!("Unexpected character class with one {kind}. Can remove brackets{additional}."));
+    run.report_node(
+        USELESS_CLASS,
+        id,
+        format!("Unexpected character class with one {kind}. Can remove brackets{additional}."),
+    );
 }
 
 /// `canUnwrapped`: whether writing `text` in place of the node leaves the neighbouring text meaning the same.

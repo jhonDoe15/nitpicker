@@ -1,10 +1,12 @@
 import ast
+import functools
 import importlib
 import json
 import os
 import re
 import sys
 import tokenize
+from collections.abc import Sequence
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -154,9 +156,11 @@ def file_results(context, modules):
 
 def build_project(paths, options, findings=None):
     from index.project import Project
+    from index.siblings import link_siblings
+    from walking.kept import each_file
 
     project = Project(options, paths)
-    for path in paths:
+    for path in each_file(paths):
         try:
             source = parse_file(path)
         except RecursionError:
@@ -165,18 +169,28 @@ def build_project(paths, options, findings=None):
             continue
         if source is not None:
             project.add(FileContext(path, source[0], source[1], project))
+    link_siblings(project)
     return project
+
+
+def longest_of_each_kind(contexts: Sequence[FileContext]) -> frozenset[int]:
+    by_length = sorted(range(len(contexts)), key=lambda index: len(contexts[index].text))
+    return frozenset({contexts[index].tests: index for index in by_length}.values())
 
 
 def check_all(paths, options, modules):
     from checks.comments import stub_findings
     from security.support import support_files
+    from workers.forked import Sharing, built_to_stay, forked_map
 
     findings = [item for path in paths for item in stub_findings(path)]
-    project = build_project(paths, options, findings)
+    project = built_to_stay()(build_project)(paths, options, findings)
     allowances = []
-    for context in project.contexts.values():
-        found, allowed = file_results(context, modules)
+    contexts = list(project.contexts.values())
+    sharing = Sharing(options.get("workerLimit"), longest_of_each_kind(contexts))
+    for found, allowed in forked_map(
+        functools.partial(file_results, modules=modules), contexts, sharing
+    ):
         findings.extend(found)
         allowances.extend(allowed)
     support = project.memo("security-support-files", support_files)
@@ -217,6 +231,7 @@ def main(arguments):
         skipped(out_file)
         return
     options = read_options(arguments)
+    options["workerLimit"] = os.environ.get("NITPICKER_MAX_PARALLEL")
     with open(list_file, encoding="utf-8") as handle:
         paths_to_check = [line.strip() for line in handle if line.strip()]
     results = check_all(paths_to_check, options, load_checks())

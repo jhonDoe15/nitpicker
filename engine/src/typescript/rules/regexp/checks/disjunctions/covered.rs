@@ -100,7 +100,10 @@ impl<'a, 'r> Covered<'a, 'r> {
         if !self.omit_right {
             return nodes.to_vec();
         }
-        let keep = nodes.iter().rposition(|node| !matches!(**node, Norm::Optional(..))).map_or(0, |at| at + 1);
+        let keep = nodes
+            .iter()
+            .rposition(|node| !matches!(**node, Norm::Optional(..)))
+            .map_or(0, |at| at + 1);
         nodes[..keep].to_vec()
     }
 
@@ -133,24 +136,24 @@ impl<'a, 'r> Covered<'a, 'r> {
                         return Ok(false);
                     }
                     if let Some(less) = decrement(left_id, left_max, right_max) {
-                        return self.alt_nodes(&with(less, &left), &right);
+                        return self.alt_nodes(&with(less, left), right);
                     }
                     if let Some(less) = decrement(right_id, right_max, left_max) {
-                        return self.alt_nodes(&left, &with(less, &right));
+                        return self.alt_nodes(left, &with(less, right));
                     }
                 } else {
                     if !self.covered(&le, &right_element)? {
                         return Ok(false);
                     }
-                    if !self.alt_nodes(&with(le.clone(), &left), &right)? {
+                    if !self.alt_nodes(&with(le.clone(), left), right)? {
                         return Ok(false);
                     }
                     if let Some(less) = decrement(right_id, right_max, 1.0) {
-                        return self.alt_nodes(&left, &with(less, &right));
+                        return self.alt_nodes(left, &with(less, right));
                     }
                 }
             } else if let Norm::Optional(left_id, left_max) = *le {
-                if self.alt_nodes(&left, &with(re.clone(), &right))? {
+                if self.alt_nodes(left, &with(re.clone(), right))? {
                     return Ok(true);
                 }
                 let left_element = self.element(left_id)?;
@@ -158,7 +161,7 @@ impl<'a, 'r> Covered<'a, 'r> {
                     return Ok(false);
                 }
                 if let Some(less) = decrement(left_id, left_max, 1.0)
-                    && self.alt_nodes(&with(less, &left), &right)?
+                    && self.alt_nodes(&with(less, left), right)?
                 {
                     return Ok(true);
                 }
@@ -178,5 +181,8 @@ fn decrement(id: Id, max: f64, by: f64) -> Option<Rc<Norm>> {
     if max <= by {
         return None;
     }
-    Some(Rc::new(Norm::Optional(id, if max == f64::INFINITY { max } else { max - by })))
+    Some(Rc::new(Norm::Optional(
+        id,
+        if max == f64::INFINITY { max } else { max - by },
+    )))
 }

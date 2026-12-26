@@ -1,5 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 type NotRunReports = {
   readonly blank?: Readonly<Record<string, string>>;
@@ -7,6 +9,7 @@ type NotRunReports = {
 };
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
+const EMPTY_CHECKSTYLE = '<checkstyle></checkstyle>';
 
 function notRunReason(task: string): string {
   return `its Gradle task ${task} failed`;
@@ -17,7 +20,7 @@ const NOT_RUN_BY_TASK: Readonly<Record<string, NotRunReports>> = {
   nitpickerPmd: { blank: { 'pmd.sarif': EMPTY_SARIF } },
   nitpickerSpotbugs: { blank: { 'spotbugs.sarif': EMPTY_SARIF } },
   nitpickerFormat: { blank: { 'format.txt': '' } },
-  nitpickerCheckstyleConfig: { blank: { 'checkstyle.xml': '<checkstyle></checkstyle>' } },
+  nitpickerCheckstyleConfig: { blank: { 'checkstyle.xml': EMPTY_CHECKSTYLE } },
   nitpickerJacoco: { blank: { 'jacoco.xml': '<report name="no main classes"></report>' } },
   nitpickerErrorProne: {
     blank: { 'errorprone-skipped.txt': notRunReason('nitpickerErrorProne') },
@@ -28,19 +31,30 @@ const NOT_RUN_BY_TASK: Readonly<Record<string, NotRunReports>> = {
   nitpickerStructure: { blank: { 'structure-skipped.txt': notRunReason('nitpickerStructure') } },
 };
 
+const CHECKSTYLE_ENGINE_TASK = /^nitpickerCheckstyle(\w)(\w*)Engine$/u;
+function notRunReportsOf(task: string): NotRunReports | undefined {
+  const engine = CHECKSTYLE_ENGINE_TASK.exec(task);
+  if (engine === null) {
+    return NOT_RUN_BY_TASK[task];
+  }
+  const sourceSet = `${textOf(engine[1]).toLowerCase()}${textOf(engine[2])}`;
+  const report = sourceSet === 'main' ? 'checkstyle.xml' : `checkstyle-${sourceSet}.xml`;
+  return { blank: { [report]: EMPTY_CHECKSTYLE } };
+}
+
 export function toolTaskKeepsProject(task: string): boolean {
-  return Object.hasOwn(NOT_RUN_BY_TASK, task);
+  return notRunReportsOf(task) !== undefined;
 }
 
 export function markTasksNotRun(reportRoot: string, tasks: readonly string[]): void {
   for (const task of tasks) {
-    const { blank = {}, remove = [] } = NOT_RUN_BY_TASK[task] ?? {};
+    const { blank = {}, remove = [] } = notRunReportsOf(task) ?? {};
     mkdirSync(reportRoot, { recursive: true });
     for (const file of remove) {
-      rmSync(path.join(reportRoot, file), { force: true });
+      rmSync(insideFolder(reportRoot, file, 'The report'), { force: true });
     }
     for (const [file, content] of Object.entries(blank)) {
-      writeFileSync(path.join(reportRoot, file), content);
+      writeFileSync(insideFolder(reportRoot, file, 'The report'), content);
     }
   }
 }

@@ -52,6 +52,99 @@ describe('duplicate-branch on Java', () => {
     ]);
   });
 
+  it.each(['default', 'case null, default', 'case null'])(
+    'avoids a label merge with %s',
+    (label) => {
+      const text = inClass(
+        '  int price(String size) {',
+        '    return switch (size) {',
+        '      case "XL" -> 40;',
+        '      case "M" -> 20;',
+        `      ${label} -> 20;`,
+        ...(label === 'case null' ? ['      default -> 30;'] : []),
+        '    };',
+        '  }',
+      );
+
+      expect(branches(text)).toEqual([
+        '6 enforceable: The cases on lines 5 and 6 have the same body. ' +
+          'Check whether these cases should behave alike and change any that should differ.',
+      ]);
+    },
+  );
+
+  it('keeps an empty input guard ahead of the stream predicate it protects', () => {
+    const text = inClass(
+      '  int health(List<String> items) {',
+      '    if (items.isEmpty()) { return 0; }',
+      '    else if (items.stream().allMatch(this::ok)) { return 1; }',
+      '    else { return 0; }',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([]);
+  });
+
+  it('keeps a later condition behind its null guard', () => {
+    const text = inClass(
+      '  int score(boolean strict, String name) {',
+      '    if (strict) { return 0; }',
+      '    else if (name == null) { return 1; }',
+      '    else if (name.isEmpty()) { return 0; }',
+      '    return 2;',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([]);
+  });
+
+  it('distinguishes the receivers of the same accessor', () => {
+    const text = inClass(
+      '  int score(String left, String right) {',
+      '    if (left.isEmpty()) { return 0; }',
+      '    else if (right.isEmpty()) { return 1; }',
+      '    else { return 0; }',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([
+      '5 enforceable: The arms for `left.isEmpty()` (line 3) and `else` (line 5) have the same body. ' +
+        'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.',
+    ]);
+  });
+
+  it('still compares arms across an independent condition', () => {
+    const text = inClass(
+      '  int score(boolean wide, boolean deep, boolean tall) {',
+      '    if (wide) { return 1; }',
+      '    else if (deep) { return 2; }',
+      '    else if (tall) { return 1; }',
+      '    return 0;',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([
+      '5 enforceable: The arms for `wide` (line 3) and `tall` (line 5) have the same body. ' +
+        'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.',
+    ]);
+  });
+
+  it('still reports adjacent duplicates after a guard with the same body', () => {
+    const text = inClass(
+      '  int score(String name, boolean strict) {',
+      '    if (name == null) { return 0; }',
+      '    else if (name.isEmpty()) { return 2; }',
+      '    else if (strict) { return 0; }',
+      '    else { return 0; }',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([
+      '6 enforceable: The arms for `strict` (line 5) and `else` (line 6) have the same body. ' +
+        'Merge them into one arm, or change the arm that was meant to differ.',
+    ]);
+  });
+
   it('leaves a two-arm if/else and a ternary to Error Prone DuplicateBranches', () => {
     const text = inClass(
       '  int same(int n, boolean flag) {',
@@ -189,5 +282,41 @@ describe('duplicate-branch on Kotlin', () => {
     ].join('\n');
 
     expect(branches(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
+  });
+
+  const file = 'src/main/kotlin/shop/Rules.kt';
+
+  it('does not suggest a label merge with else', () => {
+    const text = [
+      'class Rules {',
+      '  fun label(code: Int): String {',
+      '    return when (code) {',
+      '      1 -> { audit(code); audit(code + 1); "low" }',
+      '      2 -> "mid"',
+      '      else -> { audit(code); audit(code + 1); "low" }',
+      '    }',
+      '  }',
+      '  fun audit(code: Int) {}',
+      '}',
+    ].join('\n');
+
+    expect(branches(text, file)).toEqual([
+      '6 enforceable: The cases on lines 4 and 6 have the same body. Check whether these cases should behave alike and change any that should differ.',
+    ]);
+  });
+
+  it('respects a guard between equal arms', () => {
+    const text = [
+      'class Rules {',
+      '  fun price(order: Order): Int {',
+      '    if (order.total > 100) { audit(order); audit(order); return 1 }',
+      '    else if (order.total > 50) { return 2 }',
+      '    else if (order.total > 10) { audit(order); audit(order); return 1 }',
+      '    return 0',
+      '  }',
+      '}',
+    ].join('\n');
+
+    expect(branches(text, file)).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { printLine, writeReport } from '../../../../shared/report-output/report-output.mts';
 import { analyzeProductionFiles } from './analyze.mts';
-import { readLayout } from './typed/rule-views.mts';
-import type { Metric, Ranked } from './typed/analysis-types.mts';
+import { readLayout } from '../head-policy.mts';
+import { rankingLines } from './report-lines/ranking-lines.mts';
 
 const output = process.stdout;
 
@@ -22,24 +22,6 @@ const report = {
 };
 
 await writeReport({ projectRoot, outputPath, report, output });
-const rankings: Readonly<Record<string, readonly Ranked[]>> = report.rankings;
-const METRIC_NAMES = new Map<string, Metric>([
-  ['functionLines', 'lines'],
-  ['functionStatements', 'statements'],
-  ['functionControlNesting', 'maxControlNesting'],
-  ['functionParameters', 'parameters'],
-  ['classLines', 'lines'],
-  ['classMembers', 'members'],
-]);
-for (const [name, entries] of Object.entries(rankings)) {
-  printLine(output, `\n${name}:`);
-  const metricName = METRIC_NAMES.get(name);
-  for (const entry of entries.slice(0, 10)) {
-    const displayName = entry.function ?? entry.class;
-    const metric = metricName === undefined ? undefined : entry[metricName];
-    printLine(
-      output,
-      `${String(metric)}\t${entry.source}:${String(entry.start)}\t${String(displayName)}`,
-    );
-  }
+for (const line of rankingLines(report.rankings)) {
+  printLine(output, line);
 }

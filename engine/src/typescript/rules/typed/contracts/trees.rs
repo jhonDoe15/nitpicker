@@ -3,6 +3,7 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::kind as k;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 /// The class a member is declared in: its handle and name, and the text of the member's name.
@@ -29,11 +30,16 @@ impl Types {
     /// The class that holds a member, when the member is in a class declaration or a class expression.
     pub fn class_member(&mut self, member: &str) -> Option<Member> {
         let (table, index, path) = self.tree_of_handle(member)?;
-        let parent = table.parent(index).filter(|parent| matches!(table.kind(*parent), k::CLASS_DECLARATION | k::CLASS_EXPRESSION))?;
+        let parent = table
+            .parent(index)
+            .filter(|parent| matches!(table.kind(*parent), k::CLASS_DECLARATION | k::CLASS_EXPRESSION))?;
         let name = table.child(index, "name")?;
         Some(Member {
             class: table.handle(parent, &path),
-            class_name: table.child(parent, "name").and_then(|name| table.text(name)).map(|name| name.into_owned()),
+            class_name: table
+                .child(parent, "name")
+                .and_then(|name| table.text(name))
+                .map(Cow::into_owned),
             name_text: table.node_text(name).to_string(),
         })
     }
@@ -44,9 +50,16 @@ impl Types {
         if table.kind(index) != k::PROPERTY_ACCESS_EXPRESSION {
             return None;
         }
-        let name = table.child(index, "name").and_then(|name| table.text(name))?.into_owned();
+        let name = table
+            .child(index, "name")
+            .and_then(|name| table.text(name))?
+            .into_owned();
         let object = table.child(index, "expression")?;
-        Some(Access { object: table.handle(object, &path), name, text: table.node_text(index).to_string() })
+        Some(Access {
+            object: table.handle(object, &path),
+            name,
+            text: table.node_text(index).to_string(),
+        })
     }
 
     /// The callee of a call: the handle of its `expression`.

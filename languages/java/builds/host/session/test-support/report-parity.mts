@@ -7,18 +7,30 @@ const JVM_NOTICE = /^(?:NOTE: )?Picked up /u;
 const WORK_DIRECTORY = /\/tmp\/nitpicker-maven-\w+/gu;
 const SECONDS = /in \d+(?:\.\d+)?s/gu;
 const TIMESTAMP = /timestamp="[^"]*"/gu;
+const BUILD_STAMP = /"stamp":"[0-9a-f-]{36}"/gu;
 const FRAME_LOADER = /(?<=\bat )\w+\/\/(?=[\w.$<>]+\()/gu;
 
-function normalized(text: string, root: string, name: string): string {
-  const canonical = name.endsWith('.json') ? JSON.stringify(JSON.parse(text), sortedKeys) : text;
-  return canonical
-    .replaceAll(root, '<root>')
+function withoutNotices(text: string): string {
+  return text
     .split('\n')
     .filter((line) => !JVM_NOTICE.test(line))
-    .join('\n')
+    .join('\n');
+}
+
+function canonicalValue(key: string, value: unknown): unknown {
+  return typeof value === 'string' ? withoutNotices(value) : sortedKeys(key, value);
+}
+
+function normalized(text: string, root: string, name: string): string {
+  const canonical = name.endsWith('.json')
+    ? JSON.stringify(JSON.parse(text), canonicalValue)
+    : text;
+  return withoutNotices(canonical)
+    .replaceAll(root, '<root>')
     .replaceAll(WORK_DIRECTORY, '<work>')
     .replaceAll(SECONDS, 'in <seconds>')
     .replaceAll(TIMESTAMP, 'timestamp="<time>"')
+    .replaceAll(BUILD_STAMP, '"stamp":"<stamp>"')
     .replaceAll(FRAME_LOADER, '');
 }
 

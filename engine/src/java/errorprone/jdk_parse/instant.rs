@@ -56,20 +56,20 @@ pub fn epoch_day(year: i64, month: i64, day: i64) -> i64 {
     total - 719_528
 }
 
-fn epoch_seconds(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, plus_day: i64, offset: i64) -> Option<i64> {
-    if !(1..=12).contains(&month) || day < 1 || day > month_length(year, month) || hour > 23 || minute > 59 || second > 59 {
-        return None;
-    }
-    if offset.abs() > 18 * 3600 {
-        return None;
-    }
-    let days = epoch_day(year, month, day) + plus_day;
-    Some(days * 86_400 + hour * 3600 + minute * 60 + second - offset)
+fn epoch_seconds((year, month, day): (i64, i64, i64), (hour, minute, second): (i64, i64, i64)) -> Option<i64> {
+    let is_date = (1..=12).contains(&month) && day >= 1 && day <= month_length(year, month);
+    let is_time = hour <= 23 && minute <= 59 && second <= 59;
+    (is_date && is_time).then(|| epoch_day(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second)
 }
 
 pub fn instant(ctx: &mut Ctx, text: &[u16], position: usize) -> Result<isize, String> {
     let mut inner = ctx.copy();
-    let end = parse(&mut inner, if ctx.jdk >= 26 { INSTANT_26 } else { INSTANT }, text, position)?;
+    let end = parse(
+        &mut inner,
+        if ctx.jdk >= 26 { INSTANT_26 } else { INSTANT },
+        text,
+        position,
+    )?;
     if end < 0 {
         return Ok(end);
     }
@@ -86,7 +86,8 @@ pub fn instant(ctx: &mut Ctx, text: &[u16], position: usize) -> Result<isize, St
         second = 59;
     }
     let year = i64::from((year_parsed as i32) % 10_000);
-    let Some(mut seconds) = epoch_seconds(year, month, day, hour, minute, second, days, offset) else {
+    let local = epoch_seconds((year, month, day), (hour, minute, second)).filter(|_| offset.abs() <= 18 * 3600);
+    let Some(mut seconds) = local.map(|local| local + days * 86_400 - offset) else {
         return Ok(!(position as isize));
     };
     let Some(shift) = (year_parsed / 10_000).checked_mul(SECONDS_PER_10000_YEARS) else {
@@ -94,5 +95,9 @@ pub fn instant(ctx: &mut Ctx, text: &[u16], position: usize) -> Result<isize, St
     };
     seconds = seconds.wrapping_add(shift);
     let success = ctx.set(Field::InstantSeconds, seconds, position, end as usize);
-    Ok(if success < 0 { success } else { ctx.set(Field::Nano, nano, position, success as usize) })
+    Ok(if success < 0 {
+        success
+    } else {
+        ctx.set(Field::Nano, nano, position, success as usize)
+    })
 }

@@ -1,0 +1,394 @@
+{
+  "issue": 5416,
+  "language": "rust",
+  "rules": [
+    "no-inherited-git-environment-in-tests"
+  ],
+  "expect": "Reports test code that runs a writing git command in another folder with the parent environment. No wrong reports.",
+  "cases": [
+    {
+      "name": "leaked-commits-into-the-repository",
+      "kind": "fix",
+      "repo": "https://github.com/fallow-rs/fallow",
+      "commit": "65840e95587ae606f8b2d062fd5119f22cea5a7f",
+      "fixed": "41ee834269bca14bcdf20ed553bc74dc450c6b39",
+      "files": [
+        "crates/cli/tests/audit_tests.rs",
+        "crates/cli/tests/health_tests.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/cli/tests/audit_tests.rs",
+          "lines": [
+            39,
+            142
+          ]
+        },
+        {
+          "file": "crates/cli/tests/health_tests.rs",
+          "lines": [
+            30,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "name": "git-init-under-a-hook",
+      "kind": "fix",
+      "repo": "https://github.com/elasticdotventures/_b00t_",
+      "commit": "798cfd21aa23cf962beda2c19fc7048204b8503c",
+      "fixed": "bbe4d29c50375937081993396686fd02984b8a9a",
+      "files": [
+        "b00t-cli/src/datum_utils.rs"
+      ],
+      "at": [
+        {
+          "file": "b00t-cli/src/datum_utils.rs",
+          "lines": [
+            1199,
+            1230
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hook-test-wrote-the-real-repository",
+      "kind": "fix",
+      "repo": "https://github.com/pr0d1r2/sherd",
+      "commit": "334bc84fd81717f87d30593bdb8f7f10bfb2d13e",
+      "fixed": "d78453e4f76474f008428220ae13902a28002bca",
+      "files": [
+        "tests/install_hooks.rs"
+      ],
+      "at": [
+        {
+          "file": "tests/install_hooks.rs",
+          "lines": [
+            21,
+            21
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fixture-git-inherited-under-precommit",
+      "kind": "fix",
+      "repo": "https://github.com/yukineko/claude-harnesses",
+      "commit": "8b9efffec06fdc2351a476062f70a5cb1965ff1b",
+      "fixed": "81aaed3dd7fc4732055b3eead3a154009ea7866e",
+      "files": [
+        "crates/precommit-audit/src/git.rs",
+        "crates/precommit-audit/tests/backlog_9c57995e.rs",
+        "crates/precommit-audit/tests/integration.rs",
+        "crates/precommit-audit/tests/launcher_missing_binary.rs",
+        "crates/precommit-audit/tests/panic_fails_closed.rs",
+        "crates/precommit-audit/tests/trust_worktree.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/precommit-audit/src/git.rs",
+          "lines": [
+            283,
+            283
+          ]
+        },
+        {
+          "file": "crates/precommit-audit/tests/integration.rs",
+          "lines": [
+            19,
+            19
+          ]
+        },
+        {
+          "file": "crates/precommit-audit/tests/trust_worktree.rs",
+          "lines": [
+            27,
+            27
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hook-exported-git-env-in-scratch-repo",
+      "kind": "fix",
+      "repo": "https://github.com/percy-raskova/babylon",
+      "commit": "c8fd9ffb2aa65788725fb4d47c5f89e8534f351c",
+      "fixed": "fc22deb29711ba62beee717bd77c5d447a33d149",
+      "files": [
+        "rust/crates/bsl-lint/src/repo.rs",
+        "rust/crates/bsl-lint/tests/citation_drift.rs"
+      ],
+      "at": [
+        {
+          "file": "rust/crates/bsl-lint/tests/citation_drift.rs",
+          "lines": [
+            93,
+            93
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hook-fixture-repositories",
+      "kind": "fix",
+      "repo": "https://github.com/fmsouza/lanekeep",
+      "commit": "88f2e5bc67086f5a57761069098b70ee20992184",
+      "fixed": "e840e588c8a77ce800f651dbaa084f330084ef1a",
+      "files": [
+        "crates/lanekeep-cli/tests/incremental.rs",
+        "crates/lanekeep-core/src/changed.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/lanekeep-cli/tests/incremental.rs",
+          "lines": [
+            44,
+            44
+          ]
+        },
+        {
+          "file": "crates/lanekeep-core/src/changed.rs",
+          "lines": [
+            153,
+            153
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pane-status-tests",
+      "kind": "fix",
+      "repo": "https://github.com/affromero/gitpane",
+      "commit": "8792b6d111a44153502e3b8f566cf8b1df6cdb53",
+      "fixed": "7f93b82cd68039391bd16ea152312ee294c86c4a",
+      "files": [
+        "src/git/status/tests_refs.rs",
+        "src/watcher.rs"
+      ],
+      "at": [
+        {
+          "file": "src/git/status/tests_refs.rs",
+          "lines": [
+            188,
+            188
+          ]
+        },
+        {
+          "file": "src/watcher.rs",
+          "lines": [
+            515,
+            515
+          ]
+        }
+      ]
+    },
+    {
+      "name": "workflow-runner-tests",
+      "kind": "fix",
+      "repo": "https://github.com/jdx/arbitre",
+      "commit": "5dd73d63ed084384d9da766ba27516ea1381ab8d",
+      "fixed": "6b15d0a748a92c7ea67f1b0328420594e1b1468d",
+      "files": [
+        "crates/arbitre-rules/src/rules/paths_filter/tests.rs",
+        "crates/arbitre-runner/src/rundir.rs",
+        "crates/arbitre-workflow/src/graph/tests.rs",
+        "crates/arbitre/tests/update.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/arbitre-rules/src/rules/paths_filter/tests.rs",
+          "lines": [
+            279,
+            279
+          ]
+        },
+        {
+          "file": "crates/arbitre-runner/src/rundir.rs",
+          "lines": [
+            591,
+            662
+          ]
+        },
+        {
+          "file": "crates/arbitre-workflow/src/graph/tests.rs",
+          "lines": [
+            379,
+            379
+          ]
+        },
+        {
+          "file": "crates/arbitre/tests/update.rs",
+          "lines": [
+            438,
+            438
+          ]
+        }
+      ]
+    },
+    {
+      "name": "terminal-git-runner",
+      "kind": "fix",
+      "repo": "https://github.com/vmux-ai/vmux",
+      "commit": "8b1dbb0a13a17175d0fdcc3f48cd04e89da1f8c5",
+      "fixed": "f045525985b2687ea9817b4a2d423ad1c3052971",
+      "files": [
+        "crates/vmux_git/src/runner.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/vmux_git/src/runner.rs",
+          "lines": [
+            313,
+            313
+          ]
+        }
+      ]
+    },
+    {
+      "name": "library-comparison-fixtures",
+      "kind": "fix",
+      "repo": "https://github.com/aislopware/slop-desk",
+      "commit": "c6f8f341789f8185465de56da2fc5bab89397827",
+      "fixed": "2e1e58e3f5b34008a28c6f6881fc0c5df9e82cc9",
+      "files": [
+        "rust/slopdesk-git/tests/parity.rs"
+      ],
+      "at": [
+        {
+          "file": "rust/slopdesk-git/tests/parity.rs",
+          "lines": [
+            83,
+            83
+          ]
+        }
+      ]
+    },
+    {
+      "name": "asserted-clean-environment",
+      "kind": "fix",
+      "repo": "https://github.com/rubyatscale/codeowners-rs",
+      "commit": "699075bc607c8c6020761e5d962084f88c6f2fb4",
+      "fixed": "189382edef88363dbc6988f57c74726287223aec",
+      "files": [
+        "src/tracked_files.rs",
+        "tests/common/mod.rs"
+      ],
+      "at": [
+        {
+          "file": "src/tracked_files.rs",
+          "lines": [
+            37,
+            75
+          ]
+        },
+        {
+          "file": "tests/common/mod.rs",
+          "lines": [
+            78,
+            124
+          ]
+        }
+      ]
+    },
+    {
+      "name": "convco",
+      "kind": "sample",
+      "repo": "https://github.com/convco/convco",
+      "commit": "52ba67a33683c152a8131454626154dcf6e17b43",
+      "files": [
+        "Cargo.toml",
+        "tests"
+      ]
+    },
+    {
+      "name": "drift",
+      "kind": "sample",
+      "repo": "https://github.com/gmr/drift",
+      "commit": "4cbd24609ed01b9660c11f345c1cb62ffe05a28c",
+      "files": [
+        "Cargo.toml",
+        "tests"
+      ]
+    },
+    {
+      "name": "wtree",
+      "kind": "sample",
+      "repo": "https://github.com/hve4638/wtree",
+      "commit": "0c490fd49e622e1d8bf50e97606fe20fdc01c2d2",
+      "files": [
+        "Cargo.toml",
+        "tests"
+      ]
+    },
+    {
+      "name": "trench",
+      "kind": "sample",
+      "repo": "https://github.com/sadiksaifi/trench",
+      "commit": "68fb486e5227e1752e8dc7a1d7b930ab3d0d1393",
+      "files": [
+        "Cargo.toml",
+        "src",
+        "tests"
+      ]
+    },
+    {
+      "name": "sentry-cli",
+      "kind": "sample",
+      "repo": "https://github.com/getsentry/sentry-cli",
+      "commit": "f2eac78069b3a767617f9e91362506fef5c0d6de",
+      "files": [
+        "src/utils"
+      ]
+    },
+    {
+      "name": "esp-generate",
+      "kind": "sample",
+      "repo": "https://github.com/esp-rs/esp-generate",
+      "commit": "23eb499287bb47c26789eaa2d5575f3e0e501be8",
+      "files": [
+        "src"
+      ]
+    },
+    {
+      "name": "lintje",
+      "kind": "sample",
+      "repo": "https://github.com/lintje/lintje",
+      "commit": "db4bdd1abc5507eee7d9d92a06f107b9b48147c5",
+      "files": [
+        "src"
+      ]
+    },
+    {
+      "name": "croque-clears-the-environment",
+      "kind": "sample",
+      "repo": "https://github.com/Ryooooooga/croque",
+      "commit": "f3f801df3a49362039da0564a4b7ea039c15eb73",
+      "files": [
+        "src",
+        "tests"
+      ]
+    },
+    {
+      "name": "girt",
+      "kind": "sample",
+      "repo": "https://github.com/joshka/girt",
+      "commit": "4eaead6094e3ea59fe6cd1521e8313eff677ac10",
+      "files": [
+        "src/fetch",
+        "src/refs",
+        "src/retention",
+        "tests"
+      ]
+    },
+    {
+      "name": "git-wrapper-production-code",
+      "kind": "sample",
+      "repo": "https://github.com/kalkin/rust-git-wrapper",
+      "commit": "659bc9f3b75e176dc74e5e0f9f4e8f2bc09c5a4c",
+      "files": [
+        "src"
+      ]
+    }
+  ]
+}

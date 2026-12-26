@@ -1,10 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
 import { CARRIED_VARIABLE } from '../../preset/eslint-config/production/carried-variable.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'eslint-runner.mjs'),
@@ -37,7 +35,7 @@ type EslintInvocationRoots = {
   readonly carried?: readonly string[] | undefined;
 };
 
-type EslintInvocation = { command: string; args: string[]; cwd: string };
+type EslintInvocation = { command: string; args: string[]; cwd: string; launch: 'hosted' };
 
 type OptionalArgumentSettings = {
   readonly liveProjectRoot: string | undefined;
@@ -69,7 +67,7 @@ function invocationOf(
     ...patterns.flatMap((pattern) => ['--pattern', pattern]),
     ...policyFiles.flatMap((policyFile) => ['--policy-file', policyFile]),
   ];
-  return { command: process.execPath, args, cwd: toolRoot };
+  return { command: process.execPath, args, cwd: toolRoot, launch: 'hosted' };
 }
 
 export function createEslintAnalyzer(settings: EslintAnalyzerSettings): {

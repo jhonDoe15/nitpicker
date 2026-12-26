@@ -3,8 +3,10 @@
 use super::Context;
 use super::nodes::name_position;
 use super::nullness_placement::{
-    Mark, PRIMITIVES, annotations_in, brackets, conflicting, delete_all, element, is_annotation, primitive_found, relevant_ones, spread_marks, targets,
+    Mark, PRIMITIVES, annotations_in, brackets, conflicting, delete_all, element, is_annotation, primitive_found,
+    relevant_ones, spread_marks, targets,
 };
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent};
 use crate::java::helpers::{declarators, modifiers};
 use crate::java::types::model::target;
@@ -26,56 +28,77 @@ struct Declared<'t> {
 }
 
 fn declared<'t>(context: &Context, node: Node<'t>) -> Vec<Declared<'t>> {
-    let annotations = modifiers(node).map(|found| annotations_in(context, found)).unwrap_or_default();
-    let kind = node.child_by_field_name("type");
-    let mut entries: Vec<(usize, Node, Option<Node>, &'static str)> = Vec::new();
-    match node.kind() {
-        "field_declaration" | "constant_declaration" | "local_variable_declaration" => {
-            let element_kind = if node.kind() == "local_variable_declaration" { "LOCAL_VARIABLE" } else { "FIELD" };
-            for declarator in declarators(node) {
-                entries.push((name_position(declarator), node, declarator.child_by_field_name("dimensions"), element_kind));
-            }
+    let of_kind = |position: usize, element_kind: &'static str| Declared {
+        holder: node,
+        position,
+        annotations: modifiers(node).map_or_default(|found| annotations_in(context, found)),
+        late: Vec::new(),
+        kind: node.child_by_field_name("type"),
+        name_dims: Vec::new(),
+        spread: None,
+        element_kind,
+    };
+    let with_dims = |named: Node<'t>, element_kind| Declared {
+        name_dims: brackets(context, named.child_by_field_name("dimensions")),
+        ..of_kind(name_position(named), element_kind)
+    };
+    match node.tag() {
+        "field_declaration" | "constant_declaration" => {
+            let declarators = declarators(node).into_iter();
+            declarators.map(|declarator| with_dims(declarator, "FIELD")).collect()
+        }
+        "local_variable_declaration" => {
+            let declarators = declarators(node).into_iter();
+            declarators
+                .map(|declarator| with_dims(declarator, "LOCAL_VARIABLE"))
+                .collect()
         }
         "formal_parameter" | "catch_formal_parameter" => {
-            let element_kind = if parent(node).and_then(parent).is_some_and(|owner| owner.kind() == "record_declaration") { "RECORD_COMPONENT" } else { "PARAMETER" };
-            entries.push((name_position(node), node, node.child_by_field_name("dimensions"), element_kind));
+            let owner = parent(node).and_then(parent);
+            let is_component = owner.is_some_and(|owner| owner.kind() == "record_declaration");
+            vec![with_dims(
+                node,
+                if is_component { "RECORD_COMPONENT" } else { "PARAMETER" },
+            )]
         }
-        "resource" if node.child_by_field_name("name").is_some() => entries.push((name_position(node), node, None, "LOCAL_VARIABLE")),
-        "enhanced_for_statement" => entries.push((name_position(node), node, node.child_by_field_name("dimensions"), "LOCAL_VARIABLE")),
+        "resource" if node.child_by_field_name("name").is_some() => {
+            vec![of_kind(name_position(node), "LOCAL_VARIABLE")]
+        }
+        "enhanced_for_statement" => vec![with_dims(node, "LOCAL_VARIABLE")],
         "spread_parameter" => {
-            let declarator = named_children(node).into_iter().find(|part| part.kind() == "variable_declarator");
-            let kind = named_children(node).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator") && !is_annotation(*part));
-            return declarator
-                .map(|declarator| {
-                    let spread = Some(spread_marks(context, node));
-                    Declared { holder: node, position: name_position(declarator), annotations, late: Vec::new(), kind, name_dims: Vec::new(), spread, element_kind: "PARAMETER" }
-                })
-                .into_iter()
-                .collect();
+            let parts = named_children(node);
+            let declarator = parts.iter().find(|part| part.kind() == "variable_declarator");
+            let is_type =
+                |part: &&Node| !matches!(part.kind(), "modifiers" | "variable_declarator") && !is_annotation(**part);
+            let found = declarator.map(|declarator| Declared {
+                kind: parts.iter().find(is_type).copied(),
+                spread: Some(spread_marks(context, node)),
+                ..of_kind(name_position(*declarator), "PARAMETER")
+            });
+            found.into_iter().collect()
         }
-        "enum_constant" => {
-            return vec![Declared { holder: node, position: node.start_byte(), annotations, late: Vec::new(), kind: None, name_dims: Vec::new(), spread: None, element_kind: "FIELD" }];
-        }
+        "enum_constant" => vec![Declared {
+            kind: None,
+            ..of_kind(node.start_byte(), "FIELD")
+        }],
         "receiver_parameter" => {
-            let annotations = annotations_in(context, node);
-            let named = named_children(node).into_iter().filter(|part| !is_annotation(*part)).collect::<Vec<_>>();
-            let (Some(kind), Some(name)) = (named.first().copied(), named.get(1).copied()) else { return Vec::new() };
-            return vec![Declared { holder: node, position: name.start_byte(), annotations, late: Vec::new(), kind: Some(kind), name_dims: Vec::new(), spread: None, element_kind: "PARAMETER" }];
+            let mut named = named_children(node).into_iter().filter(|part| !is_annotation(*part));
+            let (Some(kind), Some(name)) = (named.next(), named.next()) else {
+                return Vec::new();
+            };
+            vec![Declared {
+                annotations: annotations_in(context, node),
+                kind: Some(kind),
+                ..of_kind(name.start_byte(), "PARAMETER")
+            }]
         }
-        "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration" => {
-            let late = if node.kind() == "method_declaration" { annotations_in(context, node) } else { Vec::new() };
-            let name_dims = brackets(context, node.child_by_field_name("dimensions"));
-            return vec![Declared { holder: node, position: name_position(node), annotations, late, kind, name_dims, spread: None, element_kind: "METHOD" }];
-        }
-        _ => {}
+        "method_declaration" => vec![Declared {
+            late: annotations_in(context, node),
+            ..with_dims(node, "METHOD")
+        }],
+        "constructor_declaration" | "annotation_type_element_declaration" => vec![with_dims(node, "METHOD")],
+        _ => Vec::new(),
     }
-    entries
-        .into_iter()
-        .map(|(position, holder, dims, element_kind)| {
-            let name_dims = brackets(context, dims);
-            Declared { holder, position, annotations: annotations.clone(), late: Vec::new(), kind, name_dims, spread: None, element_kind }
-        })
-        .collect()
 }
 
 impl<'t> Declared<'t> {
@@ -106,7 +129,11 @@ impl<'t> Declared<'t> {
 fn declaration_annotation(bits: Option<u16>, element_kind: &str) -> bool {
     match bits {
         None => true,
-        Some(bits) => bits & target::bit(element_kind) != 0 || (element_kind == "RECORD_COMPONENT" && bits & (target::bit("FIELD") | target::bit("PARAMETER") | target::bit("METHOD")) != 0),
+        Some(bits) => {
+            bits & target::bit(element_kind) != 0
+                || (element_kind == "RECORD_COMPONENT"
+                    && bits & (target::bit("FIELD") | target::bit("PARAMETER") | target::bit("METHOD")) != 0)
+        }
     }
 }
 
@@ -115,14 +142,33 @@ fn type_use(bits: Option<u16>) -> bool {
 }
 
 fn multiple_on_declaration(context: &Context, declared: &Declared) {
-    let mut listed: Vec<Mark> = declared.annotations.iter().filter(|annotation| declaration_annotation(targets(context, annotation), declared.element_kind)).cloned().collect();
+    let mut listed: Vec<Mark> = declared
+        .annotations
+        .iter()
+        .filter(|annotation| declaration_annotation(targets(context, annotation), declared.element_kind))
+        .cloned()
+        .collect();
     let all = declared.all_brackets(context);
-    let named = declared.element().map(|kind| if kind.kind() == "generic_type" { kind.named_child(0).unwrap_or(kind) } else { kind });
-    let scoped = named.filter(|kind| kind.kind() == "scoped_type_identifier").map(|kind| annotations_in(context, kind)).unwrap_or_default();
+    let named = declared.element().map(|kind| {
+        if kind.kind() == "generic_type" {
+            kind.named_child(0).unwrap_or(kind)
+        } else {
+            kind
+        }
+    });
+    let scoped = named
+        .filter(|kind| kind.kind() == "scoped_type_identifier")
+        .map_or_default(|kind| annotations_in(context, kind));
     if let Some(outer) = all.first() {
         listed.extend(outer.iter().cloned());
     } else if !union(declared.holder) {
-        listed.extend(declared.annotations.iter().filter(|annotation| type_use(targets(context, annotation))).cloned());
+        listed.extend(
+            declared
+                .annotations
+                .iter()
+                .filter(|annotation| type_use(targets(context, annotation)))
+                .cloned(),
+        );
         listed.extend(declared.late.iter().cloned());
         listed.extend(scoped);
     }
@@ -132,10 +178,14 @@ fn multiple_on_declaration(context: &Context, declared: &Declared) {
 /// A multi-catch parameter: javac's union type carries none of the type annotations written before it.
 fn union(holder: Node) -> bool {
     holder.kind() == "catch_formal_parameter"
-        && named_children(holder).into_iter().find(|part| part.kind() == "catch_type").is_some_and(|kind| named_children(kind).len() > 1)
+        && named_children(holder)
+            .into_iter()
+            .find(|part| part.kind() == "catch_type")
+            .is_some_and(|kind| named_children(kind).len() > 1)
 }
 
-const ARRAY_MESSAGE: &str = "@Nullable type annotations should not be used for primitive types since they cannot be null";
+const ARRAY_MESSAGE: &str =
+    "@Nullable type annotations should not be used for primitive types since they cannot be null";
 
 fn primitive_array(context: &Context, declared: &Declared) {
     let all = declared.all_brackets(context);
@@ -148,7 +198,9 @@ fn primitive_array(context: &Context, declared: &Declared) {
         .iter()
         .filter(|annotation| {
             targets(context, annotation).is_some_and(|bits| {
-                let declaration = ["METHOD", "FIELD", "LOCAL_VARIABLE", "PARAMETER"].iter().any(|name| bits & target::bit(name) != 0);
+                let declaration = ["METHOD", "FIELD", "LOCAL_VARIABLE", "PARAMETER"]
+                    .iter()
+                    .any(|name| bits & target::bit(name) != 0);
                 !declaration && bits & target::bit("TYPE_USE") != 0
             })
         })
@@ -156,13 +208,23 @@ fn primitive_array(context: &Context, declared: &Declared) {
         .collect();
     let Some(first) = typed.first() else { return };
     let mut fix = delete_all(&typed);
-    let dims_annotations: Vec<Mark> = if declared.late.is_empty() { all.iter().find(|group| !group.is_empty()).cloned().unwrap_or_default() } else { declared.late.clone() };
+    let dims_annotations: Vec<Mark> = if declared.late.is_empty() {
+        all.iter().find(|group| !group.is_empty()).cloned().unwrap_or_default()
+    } else {
+        declared.late.clone()
+    };
     let on_array = !relevant_ones(&dims_annotations).is_empty();
     if typed.len() == relevant.len() && !on_array {
         let shown: Vec<&str> = typed.iter().map(|annotation| annotation.shown(context)).collect();
         fix = fix.insert(element.end_byte(), format!(" {} ", shown.join(" ")));
     }
-    context.report_fixed("NullablePrimitiveArray", declared.holder, first.start, ARRAY_MESSAGE, &[fix]);
+    context.report_fixed(
+        "NullablePrimitiveArray",
+        declared.holder,
+        first.start,
+        ARRAY_MESSAGE,
+        &[fix],
+    );
 }
 
 /// A `var` whose inferred type is primitive.
@@ -170,7 +232,10 @@ fn inferred_primitive(context: &Context, declared: &Declared, kind: Node) -> boo
     kind.kind() == "type_identifier"
         && context.text(kind) == "var"
         && matches!(
-            context.resolver.declared_type(declared.holder, None).or_else(|| context.resolver.type_of(declared.holder.child_by_field_name("name")?)),
+            context
+                .resolver
+                .declared_type(declared.holder, None)
+                .or_else(|| context.resolver.type_of(declared.holder.child_by_field_name("name")?)),
             Some(crate::java::types::model::Type::Primitive(_))
         )
 }
@@ -179,7 +244,9 @@ pub fn declaration_checks(context: &Context, node: Node) {
     for declared in declared(context, node) {
         multiple_on_declaration(context, &declared);
         let primitive = declared.all_brackets(context).is_empty()
-            && declared.element().is_some_and(|kind| PRIMITIVES.contains(&kind.kind()) || inferred_primitive(context, &declared, kind));
+            && declared
+                .element()
+                .is_some_and(|kind| PRIMITIVES.contains(&kind.kind()) || inferred_primitive(context, &declared, kind));
         if primitive {
             primitive_found(context, declared.holder, &declared.written());
         }
@@ -188,7 +255,13 @@ pub fn declaration_checks(context: &Context, node: Node) {
             let relevant = relevant_ones(&declared.written());
             if let Some(first) = relevant.first() {
                 let message = "void-returning methods should not be annotated with nullness annotations, since they cannot return null";
-                context.report_fixed("NullableVoid", declared.holder, first.start, message, &[delete_all(&relevant)]);
+                context.report_fixed(
+                    "NullableVoid",
+                    declared.holder,
+                    first.start,
+                    message,
+                    &[delete_all(&relevant)],
+                );
             }
         }
     }

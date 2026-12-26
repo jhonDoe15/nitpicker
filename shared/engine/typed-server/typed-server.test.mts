@@ -1,66 +1,30 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { connect, type Socket } from 'node:net';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
+import { parseJson, textOf } from '../../values/readers.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
+import { recordingLedger } from './test-support/recording-ledger.mts';
+import { type Answer, answerOf, exchange, NO_ANSWER } from './test-support/exchange.mts';
+import { FAKE_ENGINE } from './test-support/fake-engine.mts';
 
 const servers: TypedServer[] = [];
-
-const FAKE_ENGINE = [
-  "const { createInterface } = require('node:readline');",
-  'let busy = false;',
-  "createInterface({ input: process.stdin }).on('line', (line) => {",
-  '  const { args } = JSON.parse(line);',
-  "  if (args[0] === 'crash') process.exit(9);",
-  "  if (args[0] === 'hang') return;",
-  "  if (args[0] === 'limit') {",
-  '    const stderr = String(process.env.GOMEMLIMIT);',
-  "    process.stdout.write(JSON.stringify({ status: 0, stderr }) + '\\n');",
-  '    return;',
-  '  }',
-  "  if (args[0] === 'noise') { process.stdout.write('noise\\n'); return; }",
-  '  if (args[0] === \'noisy\') { process.stdout.write(\'noise\\n{"status":0,"stderr":"late"}\\n\'); return; }',
-  "  if (args[0] === 'big') {",
-  "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'x'.repeat(4e6) }) + '\\n'); return;",
-  '  }',
-  "  if (args[0] === 'argv') { process.stdout.write(JSON.stringify({ status: 0, stderr: process.argv.slice(2).join(' ') }) + '\\n'); return; }",
-  "  if (args[0] === 'quit') {",
-  "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'bye' }) + '\\n', () => process.exit(0));",
-  '    return;',
-  '  }',
-  '  const overlapping = busy;',
-  '  busy = true;',
-  '  setTimeout(() => {',
-  '    busy = false;',
-  "    const stderr = args[0] + ' pid ' + process.pid + (overlapping ? ' overlapping' : '');",
-  "    process.stdout.write(JSON.stringify({ status: 0, stderr }) + '\\n');",
-  '  }, 20);',
-  '});',
-].join('\n');
+const folders: string[] = [];
 
 type Started = {
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
   readonly memory?: Semaphore;
   readonly environment?: Record<string, string>;
+  readonly calls?: number;
+  readonly measure?: (pid: number) => number | undefined;
+  readonly sampleMs?: number;
 };
 
-function ledger(): Semaphore & { readonly events: string[] } {
-  const events: string[] = [];
-  return {
-    events,
-    acquire: (weight) => {
-      events.push(`lease ${String(weight)}`);
-      return Promise.resolve(() => {
-        events.push('release');
-      });
-    },
-  };
-}
+const ledger = recordingLedger;
 
 async function started({ environment = {}, ...options }: Started = {}): Promise<string> {
   const server = await startTypedServer(environment, {
@@ -74,30 +38,6 @@ async function started({ environment = {}, ...options }: Started = {}): Promise<
     throw new Error('no typed server');
   }
   return address;
-}
-
-type Answer = { readonly status: number; readonly stderr: string };
-
-const NO_ANSWER: Answer = { status: -1, stderr: 'no answer' };
-
-function answerOf(value: unknown): Answer {
-  return { status: Number(fieldOf(value, 'status')), stderr: textOf(fieldOf(value, 'stderr')) };
-}
-
-function exchange(address: string, send: (socket: Socket) => void): Promise<Answer> {
-  return new Promise((resolve) => {
-    const socket = connect(address);
-    let text = '';
-    socket.setEncoding('utf8');
-    socket.on('data', (chunk: string) => {
-      text += chunk;
-    });
-    socket.on('close', () => {
-      resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
-    });
-    socket.on('error', () => undefined);
-    send(socket);
-  });
 }
 
 function call(address: string, first: string): Promise<Answer> {
@@ -114,15 +54,75 @@ function callInPieces(address: string, padding: number): Promise<Answer> {
   });
 }
 
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 100));
+type Pending = {
+  readonly weights: number[];
+  readonly signals: AbortSignal[];
+  readonly grants: (() => void)[];
+  readonly released: string[];
+};
+
+const ROOM_MEGABYTES = 1280;
+
+function pendingMemory(refuse = false): Semaphore & Pending {
+  const pending: Pending = { weights: [], signals: [], grants: [], released: [] };
+  return {
+    ...pending,
+    acquire: (weight, signal) => {
+      if (weight !== ROOM_MEGABYTES) {
+        return new Promise(() => undefined);
+      }
+      pending.weights.push(weight);
+      if (signal !== undefined) {
+        pending.signals.push(signal);
+      }
+      if (refuse) {
+        return Promise.reject(new Error('refused'));
+      }
+      return new Promise((resolve) => {
+        pending.grants.push(() => {
+          resolve(() => pending.released.push('release'));
+        });
+      });
+    },
+  };
+}
+
+function abortable(): Semaphore {
+  return {
+    acquire: (_weight, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          reject(new Error('aborted'));
+        });
+      }),
+  };
+}
+
+type Arrivals = {
+  readonly environment: Record<string, string>;
+  readonly reached: (names: readonly string[]) => Promise<void>;
+};
+
+function arrivals(): Arrivals {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-typed-arrivals-'));
+  folders.push(folder);
+  const file = path.join(folder, 'arrivals');
+  return {
+    environment: { ARRIVALS: file },
+    reached: (names) =>
+      vi.waitFor(
+        () => {
+          const seen = existsSync(file) ? readFileSync(file, 'utf8').trimEnd().split('\n') : [];
+          expect(seen.toSorted()).toEqual(names);
+        },
+        { timeout: 5000, interval: 10 },
+      ),
+  };
 }
 
 function pidOf(answer: Answer): string {
-  return answer.stderr.split(' pid ')[1] ?? '';
+  return answer.stderr.split(' ')[2] ?? '';
 }
-
-const folders: string[] = [];
 
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -137,13 +137,144 @@ afterEach(async () => {
 });
 
 describe('typed server', () => {
-  it('answers every call on one engine, one call at a time', async () => {
-    const address = await started();
+  it('answers every call on one engine, one call at a time when it may take one', async () => {
+    const address = await started({ calls: 1 });
     const answers = await Promise.all(['a', 'b', 'c'].map((name) => call(address, name)));
     expect(answers.map(({ status }) => status)).toEqual([0, 0, 0]);
     expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['a', 'b', 'c']);
     expect(answers.some(({ stderr }) => stderr.includes('overlapping'))).toBe(false);
     expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('answers calls at once on one engine, up to the calls it may take', async () => {
+    const address = await started({ calls: 2 });
+    const answers = await Promise.all(['slow', 'b', 'c'].map((name) => call(address, name)));
+    expect(answers.map(({ stderr }) => stderr.split(' ')[0])).toEqual(['slow', 'b', 'c']);
+    expect(answers.map(({ stderr }) => stderr.includes('overlapping'))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('runs a further call at once only with room leased for its program', async () => {
+    const memory = ledger();
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ stderr }) => stderr.includes('overlapping'))).toEqual([false, true]);
+    expect(memory.events).toEqual(['lease 3072', 'lease 1280', 'release']);
+  });
+
+  it('leases its own processes as lasting and the room of a further call as temporary', async () => {
+    const memory = ledger();
+    const lasting = ledger();
+    const marked = { ...memory, acquireLasting: lasting.acquire };
+    const address = await started({ memoryMegabytes: 2560, memory: marked, calls: 4 });
+    await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(lasting.events).toEqual(['lease 3072']);
+    expect(memory.events).toEqual(['lease 1280', 'release']);
+  });
+
+  it('runs calls one after another while the ledger has no room for another program', async () => {
+    const full: Semaphore = { acquire: () => new Promise(() => undefined) };
+    const address = await started({ memory: full, calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ status, stderr }) => [status, stderr.includes('overlapping')])).toEqual([
+      [0, false],
+      [0, false],
+    ]);
+  });
+
+  it('withdraws its ask for room once no call waits', async () => {
+    const signals: AbortSignal[] = [];
+    const full: Semaphore = {
+      acquire: (_weight, signal) => {
+        if (signal !== undefined) {
+          signals.push(signal);
+        }
+        return new Promise(() => undefined);
+      },
+    };
+    const address = await started({ memory: full, calls: 4 });
+    await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false, true]);
+  });
+
+  it('queues the calls beyond the calls it may take until one ends', async () => {
+    const address = await started({ calls: 2 });
+    const answers = await Promise.all([
+      call(address, 'slow'),
+      call(address, 'b'),
+      call(address, 'c'),
+    ]);
+    expect(answers.map(({ status }) => status)).toEqual([0, 0, 0]);
+    expect(new Set(answers.map(pidOf)).size).toBe(1);
+  });
+
+  it('asks for room once for all waiting calls and again once it is granted', async () => {
+    const memory = pendingMemory();
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    const answers = Promise.all([call(address, 'slow'), call(address, 'b'), call(address, 'c')]);
+    await vi.waitFor(() => {
+      expect(memory.weights).toHaveLength(1);
+    });
+    memory.grants.at(0)?.();
+    await vi.waitFor(() => {
+      expect(memory.weights).toHaveLength(2);
+    });
+    memory.grants.at(1)?.();
+    expect((await answers).map(({ status }) => status)).toEqual([0, 0, 0]);
+    expect(memory.released).toEqual(['release', 'release']);
+  });
+
+  it('runs a call on its own when its ask for room is refused', async () => {
+    const memory = pendingMemory(true);
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ status, stderr }) => [status, stderr.includes('overlapping')])).toEqual([
+      [0, false],
+      [0, false],
+    ]);
+    expect(memory.weights).toHaveLength(1);
+  });
+
+  it('forgets an ask for room that is aborted once nothing waits for it', async () => {
+    const address = await started({ memory: abortable(), calls: 4 });
+    const answers = await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(answers.map(({ status }) => status)).toEqual([0, 0]);
+  });
+
+  it('gives back room that is granted after nothing waits for it any more', async () => {
+    const memory = pendingMemory();
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 4 });
+    await Promise.all([call(address, 'slow'), call(address, 'b')]);
+    expect(memory.signals.map(({ aborted }) => aborted)).toEqual([true]);
+    memory.grants.at(0)?.();
+    await vi.waitFor(() => {
+      expect(memory.released).toEqual(['release']);
+    });
+  });
+
+  it('keeps the engine for the other calls when one caller goes away', async () => {
+    const { environment, reached } = arrivals();
+    const address = await started({ calls: 2, environment });
+    const slow = call(address, 'slow');
+    const socket = connect(address);
+    socket.on('error', () => undefined);
+    socket.write(`${JSON.stringify({ args: ['hang'] })}\n`);
+    await reached(['hang', 'slow']);
+    socket.destroy();
+    const answer = await slow;
+    expect([answer.status, answer.stderr.includes('overlapping')]).toEqual([0, false]);
+  });
+
+  it('refuses a job line that is not a JSON object', async () => {
+    const address = await started();
+    const answer = await exchange(address, (socket) => {
+      socket.write('[1]\n');
+    });
+    expect(answer).toEqual({ status: 2, stderr: 'a typed job is a JSON object' });
   });
 
   it('gives the compiler a soft memory limit unless one is set', async () => {
@@ -155,7 +286,7 @@ describe('typed server', () => {
 
   it("leases the compiler's limit from the run's ledger while an engine runs", async () => {
     const memory = ledger();
-    const address = await started({ memoryMegabytes: 2560, memory });
+    const address = await started({ memoryMegabytes: 2560, memory, calls: 1 });
     expect(memory.events).toEqual([]);
 
     await Promise.all([call(address, 'a'), call(address, 'b')]);
@@ -167,6 +298,39 @@ describe('typed server', () => {
     });
     await call(address, 'c');
     expect(memory.events).toEqual(['lease 3072', 'release', 'lease 3072']);
+  });
+
+  it('grows its lease to the measured size of the engine while it runs, and gives it all back', async () => {
+    const memory = ledger();
+    const address = await started({
+      memoryMegabytes: 2560,
+      memory,
+      calls: 1,
+      measure: () => 3372,
+      sampleMs: 10,
+    });
+
+    expect((await call(address, 'slow')).status).toBe(0);
+    expect(memory.events).toEqual(['lease 3072', 'lease 512']);
+    expect((await call(address, 'quit')).stderr).toBe('bye');
+    await vi.waitFor(() => {
+      expect(memory.events).toEqual(['lease 3072', 'lease 512', 'release', 'release']);
+    });
+  });
+
+  it('leases the engine without measuring it when the platform cannot measure', async () => {
+    const memory = ledger();
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    try {
+      const address = await started({ memoryMegabytes: 2560, memory, calls: 1 });
+      expect((await call(address, 'quit')).stderr).toBe('bye');
+      await vi.waitFor(() => {
+        expect(memory.events).toEqual(['lease 3072', 'release']);
+      });
+    } finally {
+      Object.defineProperty(process, 'platform', platform ?? { value: 'linux' });
+    }
   });
 
   it('answers typed calls while its lease still waits for memory', async () => {
@@ -183,46 +347,46 @@ describe('typed server', () => {
   it('leaves a call unanswered when the engine stops, so it runs alone, and starts a new engine', async () => {
     const address = await started();
     const before = await call(address, 'a');
-    const crashed = call(address, 'crash');
-    await settle();
-    const after = call(address, 'b');
-    expect(await crashed).toEqual(NO_ANSWER);
-    expect((await after).status).toBe(0);
-    expect(pidOf(await after)).not.toBe(pidOf(before));
+    expect(await call(address, 'crash')).toEqual(NO_ANSWER);
+    const after = await call(address, 'b');
+    expect(after.status).toBe(0);
+    expect(pidOf(after)).not.toBe(pidOf(before));
   });
 
   it('stops the engine of a call whose caller went away', async () => {
-    const address = await started();
+    const { environment, reached } = arrivals();
+    const memory = ledger();
+    const address = await started({ memoryMegabytes: 2560, memory, environment });
     const before = await call(address, 'a');
     const socket = connect(address);
     socket.on('error', () => undefined);
     socket.write(`${JSON.stringify({ args: ['hang'] })}\n`);
-    await settle();
+    await reached(['a', 'hang']);
     socket.destroy();
-    await settle();
+    await vi.waitFor(() => {
+      expect(memory.events).toEqual(['lease 3072', 'release']);
+    });
     const after = await call(address, 'b');
     expect(after.status).toBe(0);
     expect(pidOf(after)).not.toBe(pidOf(before));
   });
 
   it('closes while a call runs without waiting for it', async () => {
-    const address = await started();
+    const { environment, reached } = arrivals();
+    const address = await started({ environment });
     const hung = call(address, 'hang');
-    await settle();
+    await reached(['hang']);
     await servers.splice(0).at(0)?.close();
     expect(await hung).toEqual(NO_ANSWER);
   });
 
   it('stops a call that takes longer than the limit', async () => {
-    const address = await started({ limitMs: 200 });
-    const hung = call(address, 'hang');
-    await settle();
-    const after = await call(address, 'b');
-    expect(await hung).toEqual({
+    const address = await started({ limitMs: 1000 });
+    expect(await call(address, 'hang')).toEqual({
       status: 1,
-      stderr: 'the typed checks took longer than 0.2 seconds',
+      stderr: 'the typed checks took longer than 1 seconds',
     });
-    expect(after.status).toBe(0);
+    expect((await call(address, 'b')).status).toBe(0);
   });
 
   it('leaves a call unanswered when the engine writes something that is not an answer', async () => {
@@ -263,9 +427,12 @@ describe('typed server', () => {
   });
 
   it('starts a new engine for the next call when the engine exits between calls', async () => {
-    const address = await started();
+    const memory = ledger();
+    const address = await started({ memoryMegabytes: 2560, memory });
     const before = await call(address, 'quit');
-    await settle();
+    await vi.waitFor(() => {
+      expect(memory.events).toEqual(['lease 3072', 'release']);
+    });
     const after = await call(address, 'b');
     expect([before.stderr, after.status]).toEqual(['bye', 0]);
   });

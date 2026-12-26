@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  ignoredConfigNotice as untypedIgnoredConfigNotice,
-  precedenceLayers as untypedPrecedenceLayers,
+  ignoredConfigNotice,
+  precedenceLayers as layersOf,
 } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import type {
@@ -14,21 +14,20 @@ import type {
   ToolChoice,
   ToolSpec,
 } from './declared-types.mts';
-import { BUILD_DECLARED_TOOLS } from '../../../catalog/gradle-presets.mts';
+import { BUILD_DECLARED_TOOLS } from '../../../../../core/tooling/runner-language/precedence-tools.mts';
 import { directorySource, readDeclaredBuild } from './declared-build.mts';
 import { ERRORPRONE } from './errorprone/errorprone-declared.mts';
 import { PIT } from './pit-declared.mts';
 import { SPOTBUGS } from './spotbugs-declared.mts';
 import { TESTS } from './test-retries-declared.mts';
 
-const layersOf: (precedence?: string[]) => PrecedenceLayers = untypedPrecedenceLayers;
 function precedenceLayers(precedence: readonly string[] | undefined): PrecedenceLayers {
   return layersOf(precedence === undefined ? undefined : [...precedence]);
 }
 
-const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIgnoredConfigNotice;
+type DeclaredTool = (typeof BUILD_DECLARED_TOOLS)[number];
 
-const TOOLS: Readonly<Record<string, ToolSpec | undefined>> = {
+const TOOLS: Readonly<Record<DeclaredTool, ToolSpec>> = {
   spotbugs: SPOTBUGS,
   errorprone: ERRORPRONE,
   pit: PIT,
@@ -38,7 +37,7 @@ const TOOLS: Readonly<Record<string, ToolSpec | undefined>> = {
 function requireReadablePoms(build: DeclaredBuild): void {
   const broken = build.poms.find((pom) => pom.failure !== undefined);
   if (broken !== undefined) {
-    throw new Error(`Could not read ${broken.file}: ${broken.failure ?? ''}`);
+    throw new Error(`Could not read ${broken.file}: ${String(broken.failure)}`);
   }
 }
 
@@ -47,7 +46,7 @@ export function declaredToolChoices(
   { toolPrecedence = {}, policyRoot }: DeclaredPolicy = {},
 ): Record<string, ToolChoice> {
   const root = policyRoot ?? projectRoot;
-  const chosen = BUILD_DECLARED_TOOLS.map((tool): [string, PrecedenceLayers] => [
+  const chosen = BUILD_DECLARED_TOOLS.map((tool): [DeclaredTool, PrecedenceLayers] => [
     tool,
     precedenceLayers(toolPrecedence[tool]),
   ]).filter(([, layers]) => layers.usesProject);
@@ -57,16 +56,8 @@ export function declaredToolChoices(
   const build = readDeclaredBuild(directorySource(root));
   requireReadablePoms(build);
   return Object.fromEntries(
-    chosen.map(([tool, layers]) => [tool, toolOf(tool).choice(build, { layers, root })]),
+    chosen.map(([tool, layers]) => [tool, TOOLS[tool].choice(build, { layers, root })]),
   );
-}
-
-function toolOf(tool: string): ToolSpec {
-  const found = TOOLS[tool];
-  if (found === undefined) {
-    throw new Error(`Unknown declared tool ${tool}`);
-  }
-  return found;
 }
 
 function portable(argument: string, policyRoot: string): string {
@@ -104,7 +95,7 @@ function filesOf(declarations: readonly Declaration[]): string {
 export function declaredToolNotices(config: unknown, source: BuildSource): string[] {
   const build = readDeclaredBuild(source);
   return BUILD_DECLARED_TOOLS.flatMap((tool) => {
-    const spec = toolOf(tool);
+    const spec = TOOLS[tool];
     const declarations = spec.declarations(build);
     const relevant = spec.noticeable?.(declarations) ?? declarations;
     if (relevant.length === 0) {

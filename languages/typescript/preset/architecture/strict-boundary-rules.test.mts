@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEPENDENCY_RULES as untypedDependencyRules } from '../../../../shared/exceptions/rule-tools.mts';
+import { DEPENDENCY_RULES } from '../../../../shared/exceptions/rule-tools.mts';
 import untypedCruiserConfig from '../defaults/dependency-cruiser.config.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { NO_IMPORT_OUTSIDE_ROOTS } from './outside-roots/outside-roots.mts';
@@ -18,7 +18,7 @@ import {
   sharedReachPath as untypedSharedReachPath,
   STRICT_BOUNDARY_RULE_NAMES,
   strictBoundaryRules as untypedStrictBoundaryRules,
-  strictBoundaryRulesFor as untypedStrictBoundaryRulesFor,
+  strictBoundaryRulesFor,
 } from './strict-boundary-rules.mts';
 import {
   testFilePathPatterns as untypedTestFilePathPatterns,
@@ -37,15 +37,12 @@ type Exception = {
 };
 
 const strictBoundaryRules: readonly BoundaryRule[] = untypedStrictBoundaryRules();
-const strictBoundaryRulesFor: (exceptions: readonly Exception[]) => readonly BoundaryRule[] =
-  untypedStrictBoundaryRulesFor;
 function sharedReachPath(violation: unknown, modules: unknown): string[] | undefined {
   const found: unknown = Reflect.apply(untypedSharedReachPath, undefined, [violation, modules]);
   return found === undefined ? undefined : textsOf(found);
 }
 const cruiserConfig: { readonly forbidden: readonly { readonly name: string }[] } =
   untypedCruiserConfig;
-const DEPENDENCY_RULES: readonly string[] = untypedDependencyRules;
 const strictConfig: FixtureConfig = untypedStrictConfig;
 const testFilePaths: readonly string[] = untypedTestFilePaths();
 function testFilePathPatterns(layout: unknown, projectRoot: string): unknown {
@@ -87,7 +84,7 @@ const violations: [string, string, string | undefined][] = [
   ['domain-imports-id-library', 'domain-does-not-import-id-libraries', 'as a parameter'],
   [
     'domain-reaches-io-through-shared',
-    'domain-does-not-reach-io-through-shared',
+    REACH_THROUGH_SHARED_RULE,
     'Move that dependency out of the shared module',
   ],
   ['import-cycle', 'no-production-cycles', undefined],
@@ -150,7 +147,7 @@ describe('strict boundary rules', () => {
       'domain-does-not-import-network-or-database-clients',
       'domain-does-not-import-node-io',
       'domain-does-not-import-the-logger',
-      'domain-does-not-reach-io-through-shared',
+      REACH_THROUGH_SHARED_RULE,
       'feature-internals-only-through-index',
       'features-do-not-import-composition-root',
       'features-do-not-import-other-feature-internals',
@@ -173,7 +170,7 @@ describe('npm package patterns in the domain rules', () => {
     ['domain-does-not-import-network-or-database-clients', 'pg'],
     ['domain-does-not-import-the-logger', 'pino'],
     ['domain-does-not-import-id-libraries', 'uuid'],
-    ['domain-does-not-reach-io-through-shared', 'pg'],
+    [REACH_THROUGH_SHARED_RULE, 'pg'],
   ];
 
   function matches(ruleName: string, target: string) {

@@ -11,13 +11,12 @@
 //!   in a constructor two with the same name.
 //! - Instance initializer blocks and instance field initializers are copied into every constructor that does not
 //!   start with `this(...)`, and reported in each; static ones belong to the static initializer.
-use super::super::{
-    Context, folds, names, nulls::redundant::line_before, place, sequence::runs_at,
-};
+use super::super::{Context, folds, names, nulls::redundant::line_before, place, sequence::runs_at};
 use super::{lambdas, nested};
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::flow::cfg::unwrap;
 use crate::java::helpers::has_modifier;
+pub(super) use crate::java::helpers::parameter_name;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
@@ -110,10 +109,7 @@ pub fn member<'a>(context: &Context<'a>, own: &str, class: Node<'a>, member: Nod
 }
 
 fn interface(class: Node) -> bool {
-    matches!(
-        class.kind(),
-        "interface_declaration" | "annotation_type_declaration"
-    )
+    matches!(class.kind(), "interface_declaration" | "annotation_type_declaration")
 }
 
 fn walk<'a>(
@@ -139,24 +135,18 @@ fn walk<'a>(
             instance,
             constructor: false,
         };
-        children(node)
-            .into_iter()
-            .for_each(|part| walk(context, own, part, &lambda, fixed, found));
+        for part in children(node) {
+            walk(context, own, part, &lambda, fixed, found);
+        }
         return;
     }
     assigned(context, own, node, unit, found);
-    children(node)
-        .into_iter()
-        .for_each(|part| walk(context, own, part, unit, fixed, found));
+    for part in children(node) {
+        walk(context, own, part, unit, fixed, found);
+    }
 }
 
-fn assigned<'a>(
-    context: &Context<'a>,
-    own: &str,
-    node: Node<'a>,
-    unit: &Unit<'a>,
-    found: &mut Vec<Found<'a>>,
-) {
+fn assigned<'a>(context: &Context<'a>, own: &str, node: Node<'a>, unit: &Unit<'a>, found: &mut Vec<Found<'a>>) {
     if node.kind() != "assignment_expression"
         || node
             .child_by_field_name("operator")
@@ -175,20 +165,16 @@ fn assigned<'a>(
         return;
     };
     let name = context.text(left).to_string();
-    let local = matches!(
-        context.resolver.binding(left, &name),
-        Some(Binding::Local(_))
-    );
+    let local = matches!(context.resolver.binding(left, &name), Some(Binding::Local(_)));
     if !(local || pattern_variable(context, unit.node, &name)) || caught(context, node, &name) {
         return;
     }
     let parameter = unit.parameters.contains(&name);
-    let priority =
-        if unit.constructor || (parameter && !stored_before(context, unit.node, &name, node)) {
-            1
-        } else {
-            2
-        };
+    let priority = if unit.constructor || (parameter && !stored_before(context, unit.node, &name, node)) {
+        1
+    } else {
+        2
+    };
     let info = context.resolver.index.get(own);
     let field = info.is_some_and(|info| {
         info.fields
@@ -235,9 +221,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
             let rhs = right.child_by_field_name("right");
             integral
                 && matches!(op, Some("+=" | "-="))
-                && target.is_some_and(|target| {
-                    target.kind() == "identifier" && context.text(target) == name
-                })
+                && target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name)
                 && rhs.is_some_and(|rhs| number(context, rhs).is_some())
         }
         "update_expression" => {
@@ -253,10 +237,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
             let typed = if postfix {
                 kind == Some(Type::Primitive("int"))
             } else {
-                matches!(
-                    kind,
-                    Some(Type::Primitive("int" | "short" | "byte" | "char"))
-                )
+                matches!(kind, Some(Type::Primitive("int" | "short" | "byte" | "char")))
             };
             typed && target.kind() == "identifier" && context.text(target) == name
         }
@@ -267,9 +248,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
 /// Whether the value of an assignment is thrown away: a statement of its own, or a `for` init or update.
 fn discarded(node: Node) -> bool {
     let mut current = node;
-    while let Some(holder) =
-        parent(current).filter(|holder| holder.kind() == "parenthesized_expression")
-    {
+    while let Some(holder) = parent(current).filter(|holder| holder.kind() == "parenthesized_expression") {
         current = holder;
     }
     match parent(current) {
@@ -314,10 +293,9 @@ fn pattern_variable(context: &Context, unit: Node, name: &str) -> bool {
     while let Some(node) = visit.pop() {
         let declared = match node.kind() {
             "instanceof_expression" => node.child_by_field_name("name"),
-            "type_pattern" | "record_pattern_component" => children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "identifier")
-                .last(),
+            "type_pattern" | "record_pattern_component" => {
+                children(node).into_iter().rfind(|part| part.kind() == "identifier")
+            }
             _ => None,
         };
         if declared.is_some_and(|declared| context.text(declared) == name) {
@@ -338,8 +316,7 @@ fn stored_before(context: &Context, unit: Node, name: &str, at: Node) -> bool {
         if node.id() != unit.id() && (nested(node) || node.kind() == "lambda_expression") {
             continue;
         }
-        let before =
-            runs_at(node) < mark || (runs_at(node) == mark && node.start_byte() > at.start_byte());
+        let before = runs_at(node) < mark || (runs_at(node) == mark && node.start_byte() > at.start_byte());
         if node.id() != at.id() && stores(context, node, name) && before {
             return true;
         }
@@ -409,15 +386,13 @@ fn number(context: &Context, node: Node) -> Option<i64> {
             }
         }
         "cast_expression" => {
-            let to = node
-                .child_by_field_name("type")
-                .map(|written| context.text(written));
+            let to = node.child_by_field_name("type").map(|written| context.text(written));
             let value = number(context, node.child_by_field_name("value")?)?;
             match to? {
                 "int" => Some(value),
-                "short" => Some(value as i16 as i64),
-                "char" => Some(value as u16 as i64),
-                "byte" => Some(value as i8 as i64),
+                "short" => Some(i64::from(value as i16)),
+                "char" => Some(i64::from(value as u16)),
+                "byte" => Some(i64::from(value as i8)),
                 _ => None,
             }
         }
@@ -442,38 +417,25 @@ fn unreached(node: Node) -> bool {
         if body.kind() == "block" {
             named_children(body)
                 .into_iter()
-                .filter(|part| !part.kind().ends_with("comment"))
-                .last()
+                .rfind(|part| !part.kind().ends_with("comment"))
         } else {
             Some(body)
         }
     });
-    last.flatten().is_some_and(|last| {
-        matches!(
-            last.kind(),
-            "break_statement" | "return_statement" | "throw_statement"
-        )
-    })
+    last.flatten()
+        .is_some_and(|last| matches!(last.kind(), "break_statement" | "return_statement" | "throw_statement"))
 }
 
 fn label(context: &Context, own: &str, class: Node, member: Node) -> String {
     match member.kind() {
         "compact_constructor_declaration" => names::method(context, own, class, None),
-        _ => names::around(
-            context,
-            member.child_by_field_name("body").unwrap_or(member),
-        )
-        .unwrap_or_default(),
+        _ => names::around(context, member.child_by_field_name("body").unwrap_or(member)).unwrap_or_default(),
     }
 }
 
 fn clinit(context: &Context, own: &str) -> String {
     let owner = names::binary(context, own);
-    let simple = owner
-        .rsplit(['.', '$'])
-        .next()
-        .unwrap_or_default()
-        .to_string();
+    let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
     format!("{owner}.<static initializer for {simple}>()")
 }
 
@@ -483,7 +445,7 @@ fn constructors(context: &Context, own: &str, class: Node) -> Vec<String> {
     if class.kind() == "object_creation_expression" {
         return vec![names::anonymous(context, own, class)];
     }
-    let declared: Vec<Node> = super::members(class)
+    let declared: Vec<Node> = crate::java::helpers::body_children(class)
         .into_iter()
         .filter(|part| {
             matches!(
@@ -505,9 +467,7 @@ fn constructors(context: &Context, own: &str, class: Node) -> Vec<String> {
         });
         first.is_some_and(|first| {
             first.kind() == "explicit_constructor_invocation"
-                && first
-                    .child(0)
-                    .is_some_and(|call| context.text(call) == "this")
+                && first.child(0).is_some_and(|call| context.text(call) == "this")
         })
     };
     declared
@@ -522,7 +482,7 @@ fn listed(context: &Context, class: Node, member: Node) -> Vec<String> {
         "compact_constructor_declaration" => class.child_by_field_name("parameters"),
         _ => member.child_by_field_name("parameters"),
     };
-    let declared = list.map(named_children).unwrap_or_default();
+    let declared = list.map_or_default(named_children);
     let names = declared
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -530,13 +490,4 @@ fn listed(context: &Context, class: Node, member: Node) -> Vec<String> {
         .filter_map(parameter_name)
         .map(|name| context.text(name).to_string())
         .collect()
-}
-
-pub(super) fn parameter_name(part: Node) -> Option<Node> {
-    part.child_by_field_name("name").or_else(|| {
-        let declarator = named_children(part)
-            .into_iter()
-            .find(|inner| inner.kind() == "variable_declarator")?;
-        declarator.child_by_field_name("name")
-    })
 }

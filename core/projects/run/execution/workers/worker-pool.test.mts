@@ -3,14 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { type JobStreams, workerStreamsOf, workOnJobs } from '../../../../project-job.mts';
+import { type JobStreams, scopeOf, workerStreamsOf, workOnJobs } from '../../../../project-job.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { JOB_END_MARKER, JOB_START_MARKER, jobStream } from './job-streams.mts';
 import { startWorkerPool } from './worker-pool.mts';
 
 const WORKER = path.join(import.meta.dirname, 'test-support/echo-worker.mts');
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-worker-pool-'));
-const progress: string[] = [];
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -24,7 +23,7 @@ function launchOf(name: string) {
   return { label: name, job };
 }
 
-function pool() {
+function pool(progress: string[] = []) {
   return startWorkerPool({
     workerScript: WORKER,
     environment: process.env,
@@ -34,7 +33,8 @@ function pool() {
 
 describe('project worker pool', () => {
   it('runs package jobs one after another in the same worker', async () => {
-    const workers = pool();
+    const progress: string[] = [];
+    const workers = pool(progress);
     const first = await workers.run(launchOf('web'));
     const second = await workers.run(launchOf('api'));
     await workers.close();
@@ -70,6 +70,19 @@ describe('project worker pool', () => {
     const [, nextPid] = next.stdout.split(' in ');
     expect(heavy.exitCode).toBe(0);
     expect(nextPid).not.toBe(heavyPid);
+  });
+
+  it('ends its workers on stop and refuses further jobs', async () => {
+    const workers = pool();
+    const first = await workers.run(launchOf('web'));
+    const [, pid] = first.stdout.split(' in ');
+
+    workers.stop();
+    const refused = await workers.run(launchOf('api'));
+    await workers.close();
+
+    expect(refused).toEqual({ exitCode: 2, stdout: '', stderr: '', error: 'the run was stopped' });
+    expect(() => process.kill(Number(pid), 0)).toThrow('ESRCH');
   });
 
   it('starts a new worker when an idle one has exited', async () => {
@@ -142,6 +155,15 @@ function jobLine(name: string): string {
   })}\n`;
 }
 
+function currentFolderJobLine(name: string): string {
+  return `${JSON.stringify({
+    input: { arguments_: ['--no-such-option'], environment: {}, interactive: false },
+    options: {},
+    extraCli: {},
+    resultFile: path.join(root, `${name}.json`),
+  })}\n`;
+}
+
 async function workedOn(
   lines: readonly string[],
   streams: Pick<JobStreams, 'stdout' | 'stderr'>,
@@ -163,6 +185,15 @@ function collector(): { readonly stream: PassThrough; readonly text: () => strin
   return { stream, text: () => Buffer.concat(chunks).toString('utf8') };
 }
 
+describe('scopeOf', () => {
+  it('reads the paths of the scope a job carries, and no scope when it carries none', () => {
+    expect([scopeOf({ paths: ['src', 2] }), scopeOf(undefined)]).toEqual([
+      { paths: ['src', '2'] },
+      undefined,
+    ]);
+  });
+});
+
 describe('project job loop', () => {
   it('marks each job on every stream and records a job that failed', async () => {
     const stdout = collector();
@@ -179,12 +210,30 @@ describe('project job loop', () => {
     expect([typeof fieldOf(result, 'error'), fieldOf(result, 'retire')]).toEqual(['string', false]);
   });
 
+  it('works in the current folder and retires a worker that holds too much memory', async () => {
+    const rss = vi.spyOn(process.memoryUsage, 'rss').mockReturnValue(2 * 1024 * 1024 * 1024);
+    try {
+      await workedOn([currentFolderJobLine('retiring')], {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+    } finally {
+      rss.mockRestore();
+    }
+
+    const result: unknown = JSON.parse(readFileSync(path.join(root, 'retiring.json'), 'utf8'));
+    expect(fieldOf(result, 'retire')).toBe(true);
+  });
+
   it('reads jobs from the worker input and reports progress on descriptor 3', () => {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
     const stderr = new PassThrough();
 
-    expect(workerStreamsOf({ stdin, stdout, stderr })).toEqual({
+    const env = { PROBE: 'set' };
+
+    expect(workerStreamsOf({ env, stdin, stdout, stderr })).toEqual({
+      environment: env,
       input: stdin,
       stdout,
       stderr,

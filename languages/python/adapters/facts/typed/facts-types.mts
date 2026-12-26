@@ -1,6 +1,7 @@
 import type { ExceptionEntry } from '../../configuration/python-exceptions.mts';
 import type { PackageFacts } from '../../../rules/libraries/package-facts.mts';
 import type { JsonNull, PythonModule } from '../../analysis/typed/python-graph-types.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 
 export type Site = {
   readonly line?: number | undefined;
@@ -53,6 +54,7 @@ type DocComment = {
   readonly qualifier: unknown;
   readonly lines: number;
   readonly detailed: boolean;
+  readonly kind?: 'type';
 };
 
 export type ScannedFile = {
@@ -73,6 +75,14 @@ export type ScannedFile = {
 
 export type Scanned = Readonly<Record<string, ScannedFile>>;
 
+export type ScannedEntry = { readonly file: string; readonly facts: ScannedFile };
+
+export function scannedEntries(scanned: Scanned): ScannedEntry[] {
+  return Object.entries(scanned)
+    .map(([file, facts]) => ({ file, facts }))
+    .sort((left, right) => byText(left.file, right.file));
+}
+
 export type NameRef = { readonly name: string; readonly alias?: string };
 
 export type LinkTarget = {
@@ -83,7 +93,7 @@ export type LinkTarget = {
 
 export type Resolver = {
   readonly fileOf: (stem: string | undefined) => string | undefined;
-  readonly moduleStem: (name: string) => string | undefined;
+  readonly moduleStem: (name: string, importer: string) => string | undefined;
   readonly baseStem: (
     file: string,
     reference: { readonly level: number; readonly module: string | JsonNull },
@@ -130,10 +140,18 @@ export type ModuleFact = {
   readonly compositionRoot?: true;
 };
 
+export type DefinitionFact = Omit<Definition, 'tag' | 'free'> & {
+  readonly file: string;
+  readonly text: string;
+  readonly key: string;
+  readonly entry: boolean;
+  readonly package?: string;
+};
+
 export type FactsBundle = {
   readonly modules: ModuleFact[];
   readonly packages: { readonly root: string; readonly published: boolean }[];
-  readonly definitions: Readonly<Record<string, unknown>>[];
+  readonly definitions: DefinitionFact[];
   readonly imports: ImportRecord[];
   readonly docComments: Readonly<Record<string, unknown>>[];
   readonly nearDuplicateUnits: Readonly<Record<string, unknown>>[];

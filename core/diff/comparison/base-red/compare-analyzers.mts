@@ -1,3 +1,4 @@
+import { messageOf } from '../../../../shared/values/readers.mts';
 import { compareFindings } from '../compare.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
 import type { Moves, MoveFields } from '../moved-names/declared/move-types.mts';
@@ -7,9 +8,9 @@ import {
 } from '../../reporting/report-model.mts';
 import {
   COMPILE_FAILED_SKIPPED_RULE,
-  TESTS_FAILED_RULES,
   TESTS_UNMEASURED_RULES,
   TOOL_SKIPPED_RULE,
+  RULE_CRASHED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import { withoutAnsi } from '../../../../shared/messages/terminal/terminal-text.mts';
 import { baseFailuresOf, baseNoteOf, redBaseAnalyzers } from './unknown-base.mts';
@@ -19,6 +20,8 @@ import {
   withoutHeadUnmeasured,
   withoutUnmeasuredMutants,
 } from './unknown-findings.mts';
+import { isComparable } from './comparable.mts';
+import { baseOnlyCrashes } from './crashed-base.mts';
 import { type MetadataMap, mergeMetadata } from '../../execution/report/analyzer-metadata.mts';
 import type { AnalyzerReport, Finding, ReportEntry } from '../../../../shared/values/findings.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
@@ -70,29 +73,13 @@ type ComparedContext = NamedContext & {
   readonly unknownFailures: readonly Finding[] | undefined;
 };
 
-const plainText: (text: string) => string = withoutAnsi;
-const redBaseOf: (request: {
-  readonly names: readonly string[];
-  readonly baseRun: ComparisonRun;
-  readonly headRun: ComparisonRun;
-}) => RedBase = redBaseAnalyzers;
-const failuresOf: (request: {
-  readonly name: string;
-  readonly baseRun: ComparisonRun;
-  readonly headRun: ComparisonRun;
-  readonly redBase: RedBase;
-}) => readonly Finding[] | undefined = baseFailuresOf;
-const noteOf: (name: string, finding: Finding) => ReportEntry = baseNoteOf;
-const testsFailedRules: readonly unknown[] = TESTS_FAILED_RULES;
-const testsUnmeasuredRules: readonly unknown[] = TESTS_UNMEASURED_RULES;
-
 export function compareAnalyzers(context: ComparisonRequest): {
   readonly outcomes: AnalyzerOutcome[];
   readonly notes: ReportEntry[];
 } {
   const { analyzers, baseRun, headRun, toolErrors } = context;
   const names = analyzers.map((analyzer, index) => nameOf(analyzer, index));
-  const redBase = redBaseOf({ names, baseRun, headRun });
+  const redBase = redBaseAnalyzers({ names, baseRun, headRun });
   const notes: ReportEntry[] = [];
   const outcomes = analyzers.map((analyzer, index) =>
     compareAnalyzer({ ...context, analyzer, index, toolErrors, notes, redBase }),
@@ -108,8 +95,8 @@ export function compareAnalyzers(context: ComparisonRequest): {
 }
 
 function withoutConsequenceNotes(notes: ReportEntry[]): ReportEntry[] {
-  return notes.some(({ rule }) => testsUnmeasuredRules.includes(rule))
-    ? notes.filter(({ rule }) => testsUnmeasuredRules.includes(rule))
+  return notes.some(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule))
+    ? notes.filter(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule))
     : notes;
 }
 
@@ -119,12 +106,25 @@ function baseFindingsOf({ name, baseRun, toolErrors, notes, redBase }: NamedCont
   if (failures === undefined) {
     return withoutEmittedToolErrors(findings, 'base', toolErrors);
   }
-  const failureNotes = failures.map((failure) => noteOf(name, failure));
+  const failureNotes = failures.map((failure) => baseNoteOf(name, failure));
   appendAll(notes, failureNotes);
   return withoutEmittedToolErrors(
     findings.filter((finding) => !failures.includes(finding)),
     'base',
     toolErrors,
+  );
+}
+
+function crashNotes(
+  name: string,
+  baseRun: ComparisonRun,
+  headReport: AnalyzerReport | undefined,
+): ReportEntry[] {
+  return baseOnlyCrashes(baseRun.reports.get(name), headReport).map((crash) =>
+    baseNoteOf(name, {
+      ...crash,
+      message: `${crash.message} Findings there that this change did not edit are not counted as new.`,
+    }),
   );
 }
 
@@ -134,15 +134,19 @@ function compareAnalyzer(context: AnalyzerContext): AnalyzerOutcome {
   const headReport = headRun.reports.get(name);
   const stopped = stoppedAtCompileErrors(headReport);
   const baseEmitted = baseFindingsOf({ ...context, name });
+  appendAll(context.notes, crashNotes(name, baseRun, headReport));
   const headEmitted = withoutEmittedToolErrors(headReport?.findings ?? [], 'head', toolErrors);
   const skipped = skippedToolsOf(toolErrors);
   const baseFindings = withoutTools(baseEmitted, skipped);
   const headFindings = withoutTools(headEmitted, skipped);
-  const unknownFailures = failuresOf({ ...context, name });
-  const comparable =
-    (stopped || baseRun.reports.get(name) !== undefined || unknownFailures !== undefined) &&
-    headReport !== undefined &&
-    !toolErrors.some((error) => blocksComparison(error, name, stopped));
+  const unknownFailures = baseFailuresOf({ ...context, name });
+  const comparable = isComparable(name, {
+    stopped,
+    baseReport: baseRun.reports.get(name),
+    headReport,
+    unknownFailures,
+    toolErrors,
+  });
   const compared = stopped ? { baseFindings: [], unknownFailures: undefined } : {};
   const result = comparable
     ? compareOrReportError({
@@ -177,17 +181,6 @@ function stoppedAtCompileErrors(report: AnalyzerReport | undefined): boolean {
   );
 }
 
-function blocksComparison(error: ReportEntry, name: string, stopped: boolean): boolean {
-  if (error.tool !== name) {
-    return false;
-  }
-  if (!stopped) {
-    return true;
-  }
-  const baseTestsFailed = error.snapshot === 'base' && testsFailedRules.includes(error.rule);
-  return error.rule !== COMPILE_FAILED_SKIPPED_RULE && !baseTestsFailed;
-}
-
 function compareOrReportError(context: ComparedContext): FindingComparison {
   const { name, baseFindings, headFindings, toolErrors } = context;
   try {
@@ -211,7 +204,7 @@ function compareOrReportError(context: ComparedContext): FindingComparison {
     toolErrors.push({
       tool: name,
       snapshot: 'comparison',
-      message: plainText(error instanceof Error ? error.message : String(error)),
+      message: withoutAnsi(messageOf(error)),
     });
     return emptyComparison();
   }
@@ -252,6 +245,9 @@ function withoutEmittedToolErrors(
   return findings.filter((finding) => {
     if (finding.classification !== 'tool-error') {
       return true;
+    }
+    if (snapshot === 'base' && finding.rule === RULE_CRASHED_RULE) {
+      return false;
     }
     toolErrors.push({
       tool: finding.tool,

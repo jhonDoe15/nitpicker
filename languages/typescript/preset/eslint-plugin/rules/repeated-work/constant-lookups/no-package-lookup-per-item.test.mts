@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-package-lookup-per-item.mts';
 
 const tester = typescriptRuleTester();
 
 const LOOKUP = (lookup: string) => ({ messageId: 'repeatedLookup', data: { lookup } });
 const HEAD = "import { createRequire } from 'node:module';\n";
 
-tester.run('no-package-lookup-per-item', rule, {
+tester.run('no-package-lookup-per-item', {
   valid: [
     `${HEAD}export function load() { return createRequire(import.meta.url)('typescript'); }`,
     `${HEAD}const api = createRequire(import.meta.url)('typescript');\nexport function names(files: string[]) { return files.map((file) => api.name(file)); }`,

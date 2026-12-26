@@ -1,8 +1,9 @@
 import ast
 
-from checks.common import dotted_name, finding
-from security.resolve.booleans import can_be_false, can_be_true, is_true
-from security.resolve.calls import argument, effective_calls, keyword_entries, text_of
+from checks.common import dotted_name, finding, has_imported_root, string_value
+from library_versions.behaviours import behaviour_answer
+from security.resolve.booleans import can_be_false, can_be_true, is_none, is_true
+from security.resolve.calls import argument, effective_calls, keyword_entries
 from security.resolve.scopes import MAX_HOPS, definition, values_of, where_of
 from security.support import exempt
 
@@ -35,6 +36,7 @@ LXML_PARSERS = {
     "lxml.objectify.makeparser",
 }
 RUAMEL = "ruamel.yaml.YAML"
+TORCH_DEFAULT = "torch/load-unpickles-by-default"
 
 
 def loader_is_safe(node, where, hops=0):
@@ -55,21 +57,38 @@ def loader_is_safe(node, where, hops=0):
 
 def ruamel_unsafe(kind):
     values = kind.elts if isinstance(kind, (ast.List, ast.Tuple)) else [kind]
-    return any(text_of(value) in UNSAFE_TYPES for value in values)
+    return any(string_value(value) in UNSAFE_TYPES for value in values)
 
 
-def keywords_of(call, where):
-    return {
-        key: (value, place)
-        for key, value, place in keyword_entries(call.keywords, where).items
-    }
+def options_of(entries):
+    return {key: (value, place) for key, value, place in entries.items}
+
+
+def passes_pickler(options, call, where):
+    third = call.args[2] if len(call.args) > 2 else None
+    pickler, place = options.get("pickle_module") or (third, where)
+    if pickler is None or isinstance(pickler, ast.Starred) or is_none(pickler, place):
+        return False
+    is_reference = isinstance(pickler, (ast.Name, ast.Attribute))
+    return not is_reference or has_imported_root(pickler, place.context.aliases)
+
+
+def torch_unpickles(call, where):
+    entries = keyword_entries(call.keywords, where)
+    options = options_of(entries)
+    weights = options.get("weights_only")
+    if weights is not None and not is_none(*weights):
+        return not is_true(*weights)
+    if passes_pickler(options, call, where):
+        return True
+    answer = behaviour_answer(where.context.project, TORCH_DEFAULT)
+    return entries.complete and answer == "holds"
 
 
 def option_problem(call, name, where):
-    options = keywords_of(call, where)
+    options = options_of(keyword_entries(call.keywords, where))
     if name == "torch.load":
-        weights = options.get("weights_only")
-        return None if weights is not None and is_true(*weights) else name
+        return name if torch_unpickles(call, where) else None
     if name in NUMPY_LOADS:
         allow = options.get("allow_pickle")
         return name if allow is not None and can_be_true(*allow) else None

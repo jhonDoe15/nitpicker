@@ -2,13 +2,9 @@ import { type Server, type Socket, createServer } from 'node:net';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createDirectoryStore,
-  createHttpStore,
-  createLayeredStore,
-  resolveCacheStore,
-} from './cache-stores.mts';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createDirectoryStore, createLayeredStore, resolveCacheStore } from './cache-stores.mts';
+import { createHttpStore } from './remote/http-store.mts';
 import { cacheKey, createFindingsCache } from './findings-cache.mts';
 import {
   type TestHttpServer,
@@ -21,6 +17,7 @@ import { linkSentence } from '../../../shared/messages/test-support/link-sentenc
 const cleanups: (() => unknown)[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const cleanup of cleanups.splice(0)) {
     await cleanup();
   }
@@ -39,11 +36,16 @@ async function server(options: { readonly token?: string } = {}): Promise<TestHt
 }
 
 afterAll(async () => {
-  for (const started of sharedServers.values()) {
-    await started.close();
-  }
+  const releases = [...sharedServers.values()].map((started) => started.close());
   sharedServers.clear();
-  for (const cleanup of serverCleanups) await cleanup();
+  const outcomes = await Promise.allSettled([
+    ...releases,
+    ...serverCleanups.map((cleanup) => cleanup()),
+  ]);
+  const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
 });
 
 function memoryRemote() {
@@ -116,7 +118,7 @@ const cacheOptions = { mergeBaseSha: 'abc', projectRelativePath: '.', directory:
 describe('http store', () => {
   it('stores and returns text under <base>/<key>.json, and treats an unknown key as a miss', async () => {
     const remote = await server();
-    const store = createHttpStore({ baseUrl: `${remote.url}/cache/` });
+    const store = createHttpStore({ environment: process.env, baseUrl: `${remote.url}/cache/` });
 
     expect(store.get('k1')).toBeUndefined();
     expect(store.put('k1', '{"a":1}\n')).toBe(true);
@@ -124,13 +126,28 @@ describe('http store', () => {
     expect(await remote.keys()).toEqual(['/cache/k1.json']);
   });
 
+  it('goes through the proxy the environment names', async () => {
+    const proxy = await server();
+    for (const name of ['HTTP_PROXY', 'http_proxy']) {
+      vi.stubEnv(name, proxy.url);
+    }
+    for (const name of ['NO_PROXY', 'no_proxy']) {
+      vi.stubEnv(name, '');
+    }
+
+    createHttpStore({ environment: process.env, baseUrl: 'http://cache.invalid' }).get('k');
+
+    expect(await proxy.requests()).toEqual([{ method: 'CONNECT', url: 'cache.invalid:80' }]);
+  });
+
   it('sends the configured auth header and misses without it', async () => {
     const remote = await server({ token: 'secret' });
     const authorized = createHttpStore({
+      environment: process.env,
       baseUrl: remote.url,
       authHeader: 'Authorization: Bearer secret',
     });
-    const anonymous = createHttpStore({ baseUrl: remote.url });
+    const anonymous = createHttpStore({ environment: process.env, baseUrl: remote.url });
 
     expect(authorized.put('k', 'v')).toBe(true);
     expect(authorized.get('k')).toBe('v');
@@ -143,10 +160,36 @@ describe('http store', () => {
     ).toHaveLength(2);
   });
 
+  it('sends the header from the environment and ignores a timeout that is not a number', async () => {
+    const remote = await server({ token: 'secret' });
+    const { remote: store, warnings } = resolveCacheStore({
+      projectRoot: temporaryDirectory(),
+      environment: {
+        NITPICKER_CACHE_URL: remote.url,
+        NITPICKER_CACHE_AUTH_HEADER: 'Authorization: Bearer secret',
+        NITPICKER_CACHE_TIMEOUT_MS: 'soon',
+      },
+    });
+
+    expect([store?.put('env-header', 'v'), store?.get('env-header'), warnings]).toEqual([
+      true,
+      'v',
+      [],
+    ]);
+  });
+
+  it('misses an entry too large to read', async () => {
+    const remote = await server();
+    const store = createHttpStore({ environment: process.env, baseUrl: remote.url });
+
+    expect(store.put('large', 'v'.repeat(33 * 1024 * 1024))).toBe(true);
+    expect(store.get('large')).toBeUndefined();
+  });
+
   it('degrades to a miss on server errors and stops calling a broken server', async () => {
     const remote = await server();
     await remote.failWith(500);
-    const store = createHttpStore({ baseUrl: remote.url });
+    const store = createHttpStore({ environment: process.env, baseUrl: remote.url });
 
     expect(store.get('k')).toBeUndefined();
     expect(store.get('k')).toBeUndefined();
@@ -156,13 +199,18 @@ describe('http store', () => {
 
   it('degrades to a miss when nothing listens or the server is too slow', () => {
     const unreachable = createHttpStore({
+      environment: process.env,
       baseUrl: `http://127.0.0.1:${String(connectionFixtures.closedPort)}`,
       timeoutMs: 500,
     });
     expect(unreachable.get('k')).toBeUndefined();
     expect(unreachable.put('k', 'v')).toBe(false);
 
-    const slow = createHttpStore({ baseUrl: connectionFixtures.silentUrl, timeoutMs: 100 });
+    const slow = createHttpStore({
+      environment: process.env,
+      baseUrl: connectionFixtures.silentUrl,
+      timeoutMs: 100,
+    });
     expect(slow.get('k')).toBeUndefined();
     expect(slow.put('k', 'v')).toBe(false);
   });
@@ -195,7 +243,7 @@ describe('layered store', () => {
 describe('findings cache over a remote store', () => {
   it('serves a published entry, and keeps it locally', async () => {
     const remote = await server();
-    const remoteStore = createHttpStore({ baseUrl: remote.url });
+    const remoteStore = createHttpStore({ environment: process.env, baseUrl: remote.url });
     const publisher = createFindingsCache({ store: remoteStore, ...cacheOptions });
     expect(publisher.write(analyzer, { findings: [finding] })).toBe(true);
 
@@ -248,7 +296,7 @@ describe('findings cache over a remote store', () => {
     const cache = createFindingsCache({
       store: createLayeredStore({
         local: createDirectoryStore(temporaryDirectory()),
-        remote: createHttpStore({ baseUrl: remote.url }),
+        remote: createHttpStore({ environment: process.env, baseUrl: remote.url }),
         writeRemote: true,
       }),
       ...cacheOptions,
@@ -286,10 +334,18 @@ describe('resolveCacheStore', () => {
         NITPICKER_CACHE_AUTH_HEADER: 'nope',
       },
     });
-    expect(header.remote).toBeDefined();
+    expect([typeof header.remote?.get, typeof header.remote?.put]).toEqual([
+      'function',
+      'function',
+    ]);
     expect(header.warnings).toEqual([
       `NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value". ${textOf(linkSentence('staleCache'))}`,
     ]);
+    const anonymous = resolveCacheStore({
+      projectRoot,
+      environment: { NITPICKER_CACHE_URL: 'https://cache.example.com/p' },
+    });
+    expect(anonymous.warnings).toEqual([]);
   });
 });
 

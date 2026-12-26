@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ingestRulesReport } from './rules-report.mts';
 import { FAN_OUT_SEPARATOR } from '../rules/hints/ast/ast-smell-advice.mts';
-import { applyRuleHints } from './typed/ingest-views.mts';
+import { applyRuleHints } from '../rules/rule-hints.mts';
 
 const entry = (overrides?: object) => ({
   rule: 'frozen-dataclass',
@@ -264,7 +264,7 @@ describe('rules script report', () => {
     [
       'unsafe-deserialization',
       'torch.load',
-      '`torch.load` unpickles arbitrary objects from the file on torch below 2.6, or with `weights_only=False`',
+      '`torch.load` unpickles arbitrary objects from the file with `weights_only=False` or a `pickle_module`, and by default on torch below 2.6',
     ],
     [
       'unsafe-deserialization',

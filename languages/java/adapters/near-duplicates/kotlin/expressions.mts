@@ -9,10 +9,12 @@ import {
   numberText,
   opaque,
   present,
+  required,
   textOf,
   typeNode,
 } from '../tree/nodes.mts';
-import { callOf, operatorText } from './calls.mts';
+import { callOf } from './calls.mts';
+import { liftingPrefix, operatorText } from './prefixes.mts';
 import { bodyOf } from './statements.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
@@ -33,18 +35,33 @@ const KEYWORD_NAMES: ReadonlyMap<string, (source: Node) => PlacedNode> = new Map
 const SIMPLE_TEMPLATE = /\$([A-Za-z_]\w*)/gu;
 
 function navigationOf(source: Node, context: KotlinContext): PlacedNode {
+  const type = context.qualified(source.text);
+  if (type !== undefined) {
+    return at(context.name(type, source), source);
+  }
   const [receiver, found] = codeChildren(source);
+  const from = present(receiver);
   const member = present(found);
   const safe = source.children.some((child) => child.type === '?.');
   const value = member.type === 'identifier' ? member.text : textOf(member);
   const unstable = context.unstable(value);
-  return at({ kind: 'member', value: safe ? `?.${value}` : value, ...unstable }, source, [
-    context.get(receiver),
-  ]);
+  const shape = { kind: 'member', value: safe ? `?.${value}` : value, ...unstable } as const;
+  return liftingPrefix(source, { child: from, shape: context.get(from) }, (lifted) =>
+    at(shape, source, [lifted]),
+  );
+}
+
+function indexOf(source: Node, context: KotlinContext): PlacedNode {
+  const [receiver, ...indexes] = codeChildren(source);
+  const from = present(receiver);
+  const shape = indexes.length === 1 ? 'index' : ({ kind: 'expression', value: '[]' } as const);
+  return liftingPrefix(source, { child: from, shape: context.get(from) }, (lifted) =>
+    at(shape, source, [lifted, ...indexes.map((index) => context.get(index))]),
+  );
 }
 
 function unaryOf(source: Node, context: KotlinContext): PlacedNode {
-  const argument = field(source, 'argument') ?? codeChildren(source)[0];
+  const argument = required(source, 'argument');
   const operator = operatorText(source);
   if (operator === '++' || operator === '--') {
     const prefix = present(source.children[0]).type === operator;
@@ -53,7 +70,9 @@ function unaryOf(source: Node, context: KotlinContext): PlacedNode {
     ]);
   }
   if (operator === '!!') {
-    return at({ kind: 'expression', value: '!!' }, source, [context.get(argument)]);
+    return liftingPrefix(source, { child: argument, shape: context.get(argument) }, (lifted) =>
+      at({ kind: 'expression', value: '!!' }, source, [lifted]),
+    );
   }
   return at({ kind: 'unary', value: operator }, source, [context.get(argument)]);
 }
@@ -183,12 +202,7 @@ export const EXPRESSIONS: Readonly<Record<string, KotlinConverter>> = {
   super_expression: (source, context) => context.name('super', source),
   navigation_expression: navigationOf,
   call_expression: callOf,
-  index_expression: (source, context) =>
-    at(
-      'index',
-      source,
-      codeChildren(source).map((child) => context.get(child)),
-    ),
+  index_expression: indexOf,
   binary_expression: binaryOf,
   unary_expression: unaryOf,
   in_expression: (source, context) =>
@@ -218,6 +232,8 @@ export const EXPRESSIONS: Readonly<Record<string, KotlinConverter>> = {
     ),
   infix_expression: infixOf,
   parenthesized_expression: inner,
+  spread_expression: (source, context) =>
+    at({ kind: 'expression', value: 'spread' }, source, [inner(source, context)]),
   lambda_literal: lambdaOf,
   callable_reference: (source) =>
     at({ kind: 'expression', value: `reference:${textOf(source)}` }, source),

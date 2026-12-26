@@ -1,0 +1,44 @@
+// Writes the module list with the source roots of each module to -Pnitpicker.reviewPlan once the task graph
+// is ready, so the source-only review rules and the reuse search can start while the tool tasks run (docs/internals/presets/java.md).
+def shared = gradle.ext.nitpickerReviewPlan
+def planArgument = shared.argument
+
+def rootsOf = { module ->
+    def project = gradle.rootProject.findProject(module.path)
+    if (project == null || !project.ext.has('nitpickerReviewRoots')) {
+        return null
+    }
+    def roots = project.ext.nitpickerReviewRoots()
+    if (project.ext.has('nitpickerKotlinReviewRoots')) {
+        roots.putAll(project.ext.nitpickerKotlinReviewRoots())
+    }
+    roots.published = project.ext.nitpickerPublishes()
+    roots
+}
+
+def writePlan = { File plan ->
+    def modules = shared.javaModules.collect { module -> module + [manifest: rootsOf(module)] }
+    if (modules.any { it.manifest == null }) {
+        return
+    }
+    def partial = new File(plan.parentFile, plan.name + '.partial')
+    partial.text = groovy.json.JsonOutput.toJson(modules)
+    java.nio.file.Files.move(partial.toPath(), plan.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+}
+
+gradle.projectsEvaluated {
+    if (gradle.parent != null || planArgument == null) {
+        return
+    }
+    gradle.taskGraph.whenReady { graph ->
+        def plan = new File(planArgument.toString())
+        if (plan.exists() || !graph.allTasks.any { it.name == 'nitpickerJava' }) {
+            return
+        }
+        try {
+            writePlan(plan)
+        } catch (Exception ignored) {
+            // Without a plan the review rules run after the build, as they would without this file.
+        }
+    }
+}

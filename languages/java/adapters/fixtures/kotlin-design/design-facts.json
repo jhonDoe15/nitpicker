@@ -13,6 +13,10 @@
       "role": "production"
     },
     {
+      "file": "src/passes/Passes.kt",
+      "role": "production"
+    },
+    {
       "file": "src/refs/Refs.kt",
       "role": "production"
     },
@@ -115,6 +119,124 @@
       "file": "src/dup/Second.kt",
       "name": "Second",
       "line": 7,
+      "kind": "module",
+      "exported": true
+    },
+    {
+      "id": "src/passes/Passes.kt#Index",
+      "file": "src/passes/Passes.kt",
+      "name": "Index",
+      "line": 3,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "size"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Clock",
+      "file": "src/passes/Passes.kt",
+      "name": "Clock",
+      "line": 7,
+      "kind": "interface",
+      "exported": true
+    },
+    {
+      "id": "src/passes/Passes.kt#Money",
+      "file": "src/passes/Passes.kt",
+      "name": "Money",
+      "line": 11,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "cents",
+          "private": true
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee",
+      "file": "src/passes/Passes.kt",
+      "name": "Fee",
+      "line": 19,
+      "kind": "class",
+      "exported": true,
+      "supertypes": ["src/passes/Passes.kt#Money"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Address",
+      "file": "src/passes/Passes.kt",
+      "name": "Address",
+      "line": 23,
+      "kind": "data",
+      "exported": true,
+      "fields": [
+        {
+          "name": "country"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents",
+      "file": "src/passes/Passes.kt",
+      "name": "Cents",
+      "line": 28,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "amount"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx",
+      "file": "src/passes/Passes.kt",
+      "name": "Ctx",
+      "line": 32,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "index"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "next"
+        },
+        {
+          "name": "spare"
+        },
+        {
+          "name": "price"
+        },
+        {
+          "name": "fee"
+        },
+        {
+          "name": "address"
+        },
+        {
+          "name": "name"
+        },
+        {
+          "name": "cents"
+        },
+        {
+          "name": "late"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt",
+      "file": "src/passes/Passes.kt",
+      "name": "Passes",
+      "line": 44,
       "kind": "module",
       "exported": true
     },
@@ -860,6 +982,621 @@
         }
       ],
       "returns": "Int"
+    },
+    {
+      "id": "src/passes/Passes.kt#Index.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Index",
+      "line": 3,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Index",
+      "exported": true,
+      "params": [
+        {
+          "name": "size",
+          "type": "Int"
+        }
+      ],
+      "ownFields": ["size"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Index.knows",
+      "file": "src/passes/Passes.kt",
+      "name": "knows",
+      "line": 4,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Index",
+      "exported": true,
+      "params": [
+        {
+          "name": "name",
+          "type": "String"
+        }
+      ],
+      "returns": "Boolean",
+      "ownFields": ["size"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Clock.isPast",
+      "file": "src/passes/Passes.kt",
+      "name": "isPast",
+      "line": 8,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Clock",
+      "exported": true,
+      "params": [
+        {
+          "name": "time",
+          "type": "Long"
+        }
+      ],
+      "returns": "Boolean"
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Money",
+      "line": 11,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "params": [
+        {
+          "name": "cents",
+          "type": "Long"
+        }
+      ],
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.isZero",
+      "file": "src/passes/Passes.kt",
+      "name": "isZero",
+      "line": 12,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.equals",
+      "file": "src/passes/Passes.kt",
+      "name": "equals",
+      "line": 14,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "params": [
+        {
+          "name": "other",
+          "type": "Any?"
+        }
+      ],
+      "returns": "Boolean",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.hashCode",
+      "file": "src/passes/Passes.kt",
+      "name": "hashCode",
+      "line": 16,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "returns": "Int",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Fee",
+      "line": 19,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Fee",
+      "exported": true,
+      "params": [
+        {
+          "name": "cents",
+          "type": "Long"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee.isWaived",
+      "file": "src/passes/Passes.kt",
+      "name": "isWaived",
+      "line": 20,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Fee",
+      "exported": true,
+      "returns": "Boolean",
+      "forward": {
+        "target": "src/passes/Passes.kt#Money.isZero",
+        "arguments": [],
+        "returned": true
+      },
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.isZero",
+          "line": 20,
+          "receiver": "this"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Address.isLocal",
+      "file": "src/passes/Passes.kt",
+      "name": "isLocal",
+      "line": 24,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Address",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["country"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Cents",
+      "line": 28,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Cents",
+      "exported": true,
+      "entry": true,
+      "params": [
+        {
+          "name": "amount",
+          "type": "Long"
+        }
+      ],
+      "ownFields": ["amount"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents.isZero",
+      "file": "src/passes/Passes.kt",
+      "name": "isZero",
+      "line": 29,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Cents",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["amount"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Ctx",
+      "line": 32,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "params": [
+        {
+          "name": "index",
+          "type": "src/passes/Passes.kt#Index"
+        },
+        {
+          "name": "clock",
+          "type": "src/passes/Passes.kt#Clock"
+        },
+        {
+          "name": "next",
+          "type": "src/passes/Passes.kt#Index"
+        },
+        {
+          "name": "spare",
+          "type": "src/passes/Passes.kt#Index"
+        }
+      ],
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.<init>",
+          "line": 33
+        },
+        {
+          "target": "src/passes/Passes.kt#Fee.<init>",
+          "line": 34
+        },
+        {
+          "target": "src/passes/Passes.kt#Cents.<init>",
+          "line": 37
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 1,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 2,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 3,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        }
+      ],
+      "ownFields": [
+        "index",
+        "clock",
+        "next",
+        "spare",
+        "price",
+        "fee",
+        "address",
+        "name",
+        "cents",
+        "late"
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.current:get",
+      "file": "src/passes/Passes.kt",
+      "name": "current",
+      "line": 38,
+      "kind": "accessor",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "returns": "src/passes/Passes.kt#Index",
+      "ownFields": ["next"],
+      "returnsField": "next"
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.ready",
+      "file": "src/passes/Passes.kt",
+      "name": "ready",
+      "line": 41,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 41,
+          "receiver": "this.index"
+        }
+      ],
+      "ownFields": ["index", "name"]
+    },
+    {
+      "id": "src/passes/Passes.kt#asks",
+      "file": "src/passes/Passes.kt",
+      "name": "asks",
+      "line": 44,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 44
+        },
+        {
+          "target": "src/passes/Passes.kt#Clock.isPast",
+          "line": 44
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index", "clock", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "name"],
+          "decided": ["name"],
+          "line": 44
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#asksOwn@Ctx",
+      "file": "src/passes/Passes.kt",
+      "name": "asksOwn",
+      "line": 46,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 46
+        },
+        {
+          "target": "src/passes/Passes.kt#Clock.isPast",
+          "line": 46
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "name"],
+          "decided": ["name"],
+          "line": 46
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#replaced",
+      "file": "src/passes/Passes.kt",
+      "name": "replaced",
+      "line": 48,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 48
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 48
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["next", "index"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["next", "index"],
+          "decided": ["next"],
+          "line": 48
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#values",
+      "file": "src/passes/Passes.kt",
+      "name": "values",
+      "line": 50,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.isZero",
+          "line": 51
+        },
+        {
+          "target": "src/passes/Passes.kt#Fee.isWaived",
+          "line": 51
+        },
+        {
+          "target": "src/passes/Passes.kt#Address.isLocal",
+          "line": 51
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["price", "fee", "address", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["price", "fee", "address", "name"],
+          "decided": ["price", "fee", "address", "name"],
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#compared",
+      "file": "src/passes/Passes.kt",
+      "name": "compared",
+      "line": 53,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        },
+        {
+          "name": "index",
+          "type": "src/passes/Passes.kt#Index"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 54
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index", "clock", "spare"],
+          "forwards": []
+        },
+        {
+          "param": 1,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "spare"],
+          "decided": ["index", "clock", "spare"],
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#inspected",
+      "file": "src/passes/Passes.kt",
+      "name": "inspected",
+      "line": 56,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 56
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index"],
+          "decided": ["index"],
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#asserted",
+      "file": "src/passes/Passes.kt",
+      "name": "asserted",
+      "line": 58,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 58
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["spare", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["spare", "name"],
+          "decided": ["name"],
+          "line": 58
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#computed",
+      "file": "src/passes/Passes.kt",
+      "name": "computed",
+      "line": 60,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Ctx.current:get",
+          "line": 60,
+          "receiver": "ctx"
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 60
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 60
+        },
+        {
+          "target": "src/passes/Passes.kt#Cents.isZero",
+          "line": 60
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["current", "late", "cents"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["current", "late", "cents"],
+          "decided": ["current", "late", "cents"],
+          "line": 60
+        }
+      ]
     },
     {
       "id": "src/refs/Refs.kt#double",
@@ -2144,7 +2881,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 43,
-          "receiver": "cart"
+          "receiver": "cart",
+          "statement": "956:0"
         }
       ],
       "paramUses": [
@@ -2309,7 +3047,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 54,
-          "receiver": "this.cart"
+          "receiver": "this.cart",
+          "statement": "1188:0"
         },
         {
           "target": "src/shop/Cart.kt#Cart.total",
@@ -3059,7 +3798,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 21,
-          "receiver": "this"
+          "receiver": "this",
+          "statement": "409:0"
         }
       ]
     },
@@ -3090,7 +3830,8 @@
         {
           "target": "src/shop/Extensions.kt#addAll@Cart",
           "line": 26,
-          "receiver": "cart"
+          "receiver": "cart",
+          "statement": "510:0"
         },
         {
           "target": "src/shop/Extensions.kt#isPaid@Order",
@@ -3127,7 +3868,8 @@
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW"]],
           "line": 31,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -3261,13 +4003,15 @@
         {
           "target": "src/shop/Hierarchy.kt#Resource.open",
           "line": 26,
-          "receiver": "f"
+          "receiver": "f",
+          "statement": "301:0"
         },
         {
           "target": "src/shop/Hierarchy.kt#FileRes.close",
           "line": 30,
           "receiver": "f",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "301:2"
         }
       ],
       "paramUses": [
@@ -3302,7 +4046,8 @@
         {
           "target": "src/shop/Hierarchy.kt#Resource.open",
           "line": 35,
-          "receiver": "f"
+          "receiver": "f",
+          "statement": "415:0"
         }
       ],
       "paramUses": [
@@ -3336,7 +4081,8 @@
         {
           "target": "src/shop/Hierarchy.kt#Pg.open",
           "line": 39,
-          "receiver": "pg"
+          "receiver": "pg",
+          "statement": "452:0"
         }
       ],
       "paramUses": [
@@ -3365,13 +4111,15 @@
         {
           "target": "src/shop/Hierarchy.kt#Pg.open",
           "line": 43,
-          "receiver": "pg"
+          "receiver": "pg",
+          "statement": "491:0"
         },
         {
           "target": "src/shop/Hierarchy.kt#Pg.close",
           "line": 47,
           "receiver": "pg",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "491:2"
         }
       ],
       "paramUses": [
@@ -3726,7 +4474,8 @@
         {
           "target": "src/shop/Resources.kt#Depot.close",
           "line": 23,
-          "receiver": "this.depot"
+          "receiver": "this.depot",
+          "statement": "422:0"
         }
       ],
       "paramUses": [
@@ -3898,7 +4647,8 @@
         {
           "target": "src/shop/Resources.kt#Depot.close",
           "line": 36,
-          "receiver": "depot"
+          "receiver": "depot",
+          "statement": "702:0"
         }
       ],
       "paramUses": [
@@ -4010,7 +4760,8 @@
         {
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW", "PAID"], ["SHIPPED"]],
-          "line": 4
+          "line": 4,
+          "selects": true
         }
       ]
     },
@@ -4041,7 +4792,8 @@
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW"]],
           "line": 10,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -4080,7 +4832,8 @@
           "subject": "src/shop/Order.kt#Account.level",
           "groups": [["gold", "silver"], ["bronze"]],
           "line": 16,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -4440,6 +5193,152 @@
       ]
     },
     {
+      "id": "src/shop/Rules.kt#answers",
+      "file": "src/shop/Rules.kt",
+      "name": "answers",
+      "line": 94,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 95,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersInBlocks",
+      "file": "src/shop/Rules.kt",
+      "name": "answersInBlocks",
+      "line": 100,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 101,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersPartly",
+      "file": "src/shop/Rules.kt",
+      "name": "answersPartly",
+      "line": 107,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 108,
+          "otherwise": true,
+          "selects": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersOrFails",
+      "file": "src/shop/Rules.kt",
+      "name": "answersOrFails",
+      "line": 113,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"], ["SHIPPED"]],
+          "line": 114,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersWithIdleArms",
+      "file": "src/shop/Rules.kt",
+      "name": "answersWithIdleArms",
+      "line": 120,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 121,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersByCall",
+      "file": "src/shop/Rules.kt",
+      "name": "answersByCall",
+      "line": 128,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 129,
+          "otherwise": true,
+          "selects": true
+        }
+      ]
+    },
+    {
       "id": "src/shop/Scopes.kt#Tx.open",
       "file": "src/shop/Scopes.kt",
       "name": "open",
@@ -4574,7 +5473,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 24,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "299:1"
         }
       ],
       "paramUses": [
@@ -4603,17 +5503,20 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 28,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "367:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 30,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "367:1"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.close",
           "line": 32,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "444:0"
         }
       ],
       "paramUses": [
@@ -4643,18 +5546,21 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 38,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "504:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 40,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "504:1"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.close",
           "line": 42,
           "receiver": "t",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "580:0"
         }
       ],
       "paramUses": [
@@ -4684,12 +5590,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 48,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "648:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 49,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "648:1"
         }
       ],
       "paramUses": [
@@ -4719,7 +5627,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 55,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "724:0"
         }
       ],
       "paramUses": [
@@ -4753,7 +5662,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 60,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "779:0"
         }
       ],
       "paramUses": [
@@ -4786,12 +5696,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 67,
-          "receiver": "it@1"
+          "receiver": "it@1",
+          "statement": "895:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 67,
-          "receiver": "it@2"
+          "receiver": "it@2",
+          "statement": "920:0"
         }
       ]
     },
@@ -4813,7 +5725,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 71,
-          "receiver": "item"
+          "receiver": "item",
+          "statement": "998:0"
         }
       ]
     },
@@ -4839,12 +5752,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 77,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "1084:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 78,
-          "receiver": "b"
+          "receiver": "b",
+          "statement": "1106:0"
         }
       ],
       "paramUses": [
@@ -4932,18 +5847,21 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 20,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "237:0"
         },
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 22,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "237:1"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 24,
           "receiver": "session",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "237:2"
         }
       ],
       "paramUses": [
@@ -4972,17 +5890,20 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 29,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:0"
         },
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 30,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:1"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 31,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:2"
         }
       ],
       "paramUses": [
@@ -5011,12 +5932,14 @@
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 36,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "476:0"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 38,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "554:0"
         }
       ],
       "paramUses": [
@@ -5070,7 +5993,8 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 48,
-          "receiver": "mine"
+          "receiver": "mine",
+          "statement": "720:0"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
@@ -5126,12 +6050,14 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 55,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "797:2"
         },
         {
           "target": "src/shop/Session.kt#Session.commit",
           "line": 56,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "797:3"
         }
       ],
       "paramUses": [

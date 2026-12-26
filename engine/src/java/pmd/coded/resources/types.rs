@@ -1,6 +1,8 @@
 //! What CloseResource asks of types and variables: whether a node has a resource type, PMD's runtime type of a
 //! variable, and the type name its message prints.
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::Ctx;
+pub use crate::java::pmd::coded::loops::foreach::initializer;
 use crate::java::pmd::coded::message::written_type;
 use crate::java::types::model::Type;
 
@@ -20,9 +22,14 @@ impl Settings {
         }
         let types = ctx.property_list(
             "types",
-            &["java.lang.AutoCloseable", "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet"],
+            &[
+                "java.lang.AutoCloseable",
+                "java.sql.Connection",
+                "java.sql.Statement",
+                "java.sql.ResultSet",
+            ],
         );
-        let simple_types = types.iter().map(|name| simple(name).to_string()).collect();
+        let simple_types = types.iter().map(|name| simple_name(name).to_string()).collect();
         let allowed = ctx.property_list(
             "allowedResourceTypes",
             &[
@@ -46,10 +53,6 @@ impl Settings {
     }
 }
 
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 /// The symbol of a node's type as PMD sees it: none, resolved, or unresolved with its simple name.
 pub enum Symbol {
     Resolved(Type),
@@ -66,9 +69,9 @@ pub fn symbol(ctx: &Ctx, id: u32) -> Option<Symbol> {
     }
     match &kind {
         Type::Null | Type::Wildcard | Type::Bounded(..) => None,
-        Type::Class(name, _) if ctx.machine.resolver.index.get(&kind.erased().name()).is_none() => {
-            Some(Symbol::Unresolved(name.rsplit(['.', '$']).next().unwrap_or(name).to_string()))
-        }
+        Type::Class(name, _) if ctx.machine.resolver.index.get(&kind.erased().name()).is_none() => Some(
+            Symbol::Unresolved(name.rsplit(['.', '$']).next().unwrap_or(name).to_string()),
+        ),
         _ => Some(Symbol::Resolved(kind)),
     }
 }
@@ -111,7 +114,11 @@ fn projected_var_type_depth(ctx: &Ctx, id: u32, depth: usize) -> Option<Type> {
 /// For a `? super` capture, which PMD types as a variable with the parameter's declared bound as its upper bound: that
 /// bound. The call/array-access/conditional itself, or a `var` declared with it.
 fn super_bound(ctx: &Ctx, id: u32) -> Option<Type> {
-    let expr = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() { initializer(ctx, id)? } else { id };
+    let expr = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() {
+        initializer(ctx, id)?
+    } else {
+        id
+    };
     if ctx.is(expr, "ConditionalExpression") {
         let (then, otherwise) = (ctx.nth(expr, 1)?, ctx.nth(expr, 2)?);
         if ctx.is(otherwise, "NullLiteral") {
@@ -162,16 +169,14 @@ pub fn allowed(ctx: &Ctx, settings: &Settings, id: Option<u32>) -> bool {
     id.is_some_and(|id| settings.allowed.iter().any(|kind| ctx.type_is_exactly(id, kind)))
 }
 
-/// The value a `VariableId` is declared with.
-pub fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
-    let declarator = ctx.parent(variable).filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
-    ctx.nth(declarator, 1)
-}
-
 /// The declaration that holds the modifiers and the written type of a `VariableId`.
 pub fn declaration(ctx: &Ctx, variable: u32) -> Option<u32> {
     let parent = ctx.parent(variable)?;
-    if ctx.is(parent, "VariableDeclarator") { ctx.parent(parent) } else { Some(parent) }
+    if ctx.is(parent, "VariableDeclarator") {
+        ctx.parent(parent)
+    } else {
+        Some(parent)
+    }
 }
 
 /// PMD `VariableId.getTypeNode()`.
@@ -199,7 +204,7 @@ pub fn type_name(ctx: &Ctx, variable: u32, kind: Option<u32>) -> Option<String> 
         return Some(out);
     }
     match symbol(ctx, kind) {
-        Some(Symbol::Resolved(found)) => Some(simple_name(&found)),
+        Some(Symbol::Resolved(found)) => Some(shown_name(&found)),
         Some(Symbol::Unresolved(name)) => Some(name),
         None => {
             let local = ctx.enclosing(variable, &["LocalVariableDeclaration"]);
@@ -214,12 +219,17 @@ pub fn type_name(ctx: &Ctx, variable: u32, kind: Option<u32>) -> Option<String> 
     }
 }
 
-fn simple_name(kind: &Type) -> String {
+fn shown_name(kind: &Type) -> String {
     match kind {
-        Type::Array(element) => format!("{}[]", simple_name(element)),
+        Type::Array(element) => format!("{}[]", shown_name(element)),
         Type::Class(name, _) => {
             let erased = name.split('&').next().unwrap_or(name);
-            erased.rsplit(['.', '$']).next().unwrap_or(erased).trim_start_matches(|c: char| c.is_ascii_digit()).to_string()
+            erased
+                .rsplit(['.', '$'])
+                .next()
+                .unwrap_or(erased)
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .to_string()
         }
         other => other.name(),
     }

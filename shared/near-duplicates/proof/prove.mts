@@ -1,7 +1,8 @@
-import { foldTerm, isBooleanValued, term } from '../../logic/terms.mts';
+import { foldTerm, isBooleanValued, key, term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
-import { counterexampleSync, decideSync } from '../../logic/sync/decide-sync.mts';
-import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
+import { isDecided } from '../../logic/sync/ahead-answers.mts';
+import { engineAnswers } from '../../logic/sync/engine-answers.mts';
+import { PLAIN_OPTIONS } from '../../logic/sync/decide-sync.mts';
 import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
 import { THRESHOLDS } from '../thresholds/thresholds.mts';
 import { KEY_MODES, keyOf } from '../tree/keys.mts';
@@ -22,14 +23,18 @@ export type Proof =
 type Check = { readonly subject: string; readonly query: Term };
 type Facts = { readonly integral: boolean; readonly valid: boolean };
 
+const NO_COUNTEREXAMPLE = 'none';
 const MAX_OUTCOMES = 12;
-const SOLVER_TIMEOUT_MS = 120_000;
 const INTEGER = /^-?\d+$/u;
 const ARITHMETIC = new Set(['+', '-', '*']);
 const NUMERIC = new Set([...ARITHMETIC, '<', '<=', '>', '>=', '===', '!==']);
 const LEAVES = new Set(['name', 'member', 'call', 'index']);
 const PARAMETER_ATOM = /name:"\$p(?<index>\d+)"/gu;
-const VALUE_ATOM = /name:"#value (?<text>[^"]*)"/gu;
+const VALUE_ATOM = /name:(?<quoted>"#value (?:[^"\\]|\\.)*")/gu;
+const VALUE_MARK = '#value ';
+const TAGGED_LITERAL =
+  /(?<!:)"\w*:(?:[^"\\\p{Cc}]|[\u007F-\u009F]|\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4}))*"/gu;
+const LITERAL_TAG = /^\w*:/u;
 const PARAMETER = /\$p(?<index>\d+)/gu;
 
 function and(left: Term, right: Term): Term {
@@ -54,9 +59,13 @@ function sameValue(left: Term, right: Term): Term {
     : term('binary', '===', [left, right]);
 }
 
+function isArithmetic({ kind, value = '' }: Term): boolean {
+  return (kind === 'unary' && value === '-') || (kind === 'binary' && ARITHMETIC.has(value));
+}
+
 function integralOf(node: Term, children: readonly Facts[]): boolean {
   if (node.kind === 'literal') {
-    return INTEGER.test(node.value ?? '');
+    return INTEGER.test(String(node.value));
   }
   if (LEAVES.has(node.kind)) {
     return node.integer === true;
@@ -64,10 +73,7 @@ function integralOf(node: Term, children: readonly Facts[]): boolean {
   if (node.kind === 'conditional') {
     return present(children[1]).integral && present(children[2]).integral;
   }
-  const arithmetic =
-    (node.kind === 'binary' && isOneOf(ARITHMETIC, node.value)) ||
-    (node.kind === 'unary' && node.value === '-');
-  return arithmetic && children.every((child) => child.integral);
+  return isArithmetic(node) && children.every((child) => child.integral);
 }
 
 function isNumericUse(node: Term): boolean {
@@ -121,10 +127,12 @@ function localChecks(left: Program, right: Program): Check[] | undefined {
   if (mine.length !== theirs.length || [...mine, ...theirs].some((value) => value === undefined)) {
     return undefined;
   }
-  return mine.map((value, index) => ({
-    subject: `local ${String(index + 1)}`,
-    query: sameValue(present(value), present(theirs[index])),
-  }));
+  return mine.flatMap((value, index) => {
+    const [own, other] = [present(value), present(theirs[index])];
+    return key(own) === key(other)
+      ? []
+      : [{ subject: `local ${String(index + 1)}`, query: sameValue(own, other) }];
+  });
 }
 
 function checksOf(sides: readonly [ProofSide, ProofSide]): Check[] | undefined {
@@ -163,31 +171,13 @@ function isSameSignature(sides: readonly [ProofSide, ProofSide]): boolean {
   return signature !== undefined && signature === other;
 }
 
-function optionsOf(query: Term): { timeoutMs: number; integers: boolean } {
-  return { timeoutMs: SOLVER_TIMEOUT_MS, integers: isIntegerQuery(query) };
-}
-
-function checkQuestion({ query }: Check, index: number): [string, DecisionQuestion] {
-  const { integers } = optionsOf(query);
-  return [String(index), { explain: false, conditions: [], query, options: { integers } }];
-}
-
-function settledFirst(
-  checks: readonly Check[],
-  answerFirst: AnswerFirst | undefined,
-): ReadonlyMap<string, unknown> {
-  return new Map(answerFirst === undefined ? [] : answerFirst(checks.map(checkQuestion)));
-}
-
-function firstFailed(
-  checks: readonly Check[],
-  answerFirst: AnswerFirst | undefined,
-): Check | undefined {
-  const settled = settledFirst(checks, answerFirst);
-  return checks.find(
-    ({ query }, index) =>
-      (settled.get(String(index)) ?? decideSync([], query, optionsOf(query))) !== 'true',
-  );
+function questionOf({ query }: Check): DecisionQuestion {
+  return {
+    explain: true,
+    conditions: [],
+    query,
+    options: { ...PLAIN_OPTIONS, integers: isIntegerQuery(query) },
+  };
 }
 
 function parameterNamer(
@@ -196,26 +186,33 @@ function parameterNamer(
   return (atom, index) => names[Number(index)] ?? atom;
 }
 
-function readable(counterexample: unknown, { tree }: ProofSide): string | undefined {
+const unquoted: (quoted: string) => string = JSON.parse;
+
+function valueText(quoted: string): string {
+  return unquoted(quoted)
+    .slice(VALUE_MARK.length)
+    .replaceAll(TAGGED_LITERAL, (literal) => unquoted(literal).replace(LITERAL_TAG, ''));
+}
+
+export function readable(counterexample: string, { tree }: ProofSide): string {
   const names = present(tree.children[1]).children.map(({ children: [, name] }) => {
     const found = present(name);
     return found.text ?? found.value;
   });
   const named = parameterNamer(names);
-  return typeof counterexample === 'string'
-    ? counterexample
-        .replaceAll(
-          VALUE_ATOM,
-          (_atom: string, text: string) => `(${text.replaceAll(PARAMETER, named)})`,
-        )
-        .replaceAll(PARAMETER_ATOM, named)
-    : undefined;
+  return counterexample
+    .replaceAll(
+      VALUE_ATOM,
+      (_atom: string, quoted: string) => `(${valueText(quoted).replaceAll(PARAMETER, named)})`,
+    )
+    .replaceAll(PARAMETER_ATOM, named);
 }
 
-function provedWith(
-  sides: readonly [ProofSide, ProofSide],
-  answerFirst: AnswerFirst | undefined,
-): Proof | undefined {
+/**
+ * Whether both functions do the same for every input: the engine's solver looks for values that tell a pair
+ * of checks apart. The first check it does not prove ends the proof, with the values it found, if any.
+ */
+export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | undefined {
   if (!(sides.every(isLargeEnough) && isSameSignature(sides))) {
     return undefined;
   }
@@ -223,29 +220,15 @@ function provedWith(
   if (checks === undefined || checks.length === 0) {
     return undefined;
   }
-  const failed = firstFailed(checks, answerFirst);
-  if (failed === undefined) {
+  const answers = engineAnswers(checks.map(questionOf));
+  const failed = checks.findIndex((_check, index) => answers[index] !== NO_COUNTEREXAMPLE);
+  if (failed === -1) {
     return { proved: true };
   }
-  const counterexample = counterexampleSync([], failed.query, optionsOf(failed.query));
+  const answer = answers[failed];
   return {
     proved: false,
-    subject: failed.subject,
-    counterexample: readable(counterexample, sides[0]),
+    subject: present(checks[failed]).subject,
+    counterexample: isDecided(answer) ? readable(answer, sides[0]) : undefined,
   };
-}
-
-export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | undefined {
-  return provedWith(sides, undefined);
-}
-
-/**
- * `proveSameLogic` that hands a pair's checks to `answerFirst` (the engine solver) in one batch and
- * asks Z3 only the checks it leaves open, in order, so the proof is the one Z3 alone would give.
- * The counterexample of a failed check stays Z3's.
- */
-export function proveSameLogicWith(
-  answerFirst: AnswerFirst | undefined,
-): (sides: readonly [ProofSide, ProofSide]) => Proof | undefined {
-  return (sides) => provedWith(sides, answerFirst);
 }

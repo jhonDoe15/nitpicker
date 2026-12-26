@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { effectsOnEngine, effectsRequest, startEffectsOnEngine } from './effects-engine.mts';
+import { effectsRequest, startEffectsOnEngine } from './effects-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-engine-');
 
@@ -101,16 +101,15 @@ describe('effectsRequest', () => {
   });
 });
 
-describe('effectsOnEngine', () => {
+describe('startEffectsOnEngine joined at once', () => {
   it('analyses every module in one engine run pointed at the JDK', () => {
     const { modules, context } = setup();
     const calls: Call[] = [];
 
-    effectsOnEngine(modules, context, { run: writing(calls) });
+    startEffectsOnEngine(modules, context, { run: writing(calls) })();
     expect(calls).toHaveLength(1);
     expect(calls[0]?.argumentList[0]).toBe('effects');
     expect(calls[0]?.argumentList.slice(2)).toEqual(['--jdk', context.javaHome]);
-    expect(fieldOf(calls[0]?.environment, 'NITPICKER_JDK')).toBeUndefined();
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
     expect(existsSync(calls[0]?.argumentList[1] ?? '')).toBe(false);
   });
@@ -120,7 +119,7 @@ describe('effectsOnEngine', () => {
     const calls: Call[] = [];
     const environment = { NITPICKER_ENGINE: 'off' };
 
-    effectsOnEngine(modules, { ...context, environment }, { run: writing(calls) });
+    startEffectsOnEngine(modules, { ...context, environment }, { run: writing(calls) })();
     expect(calls).toEqual([]);
     expect(unavailableTexts(modules)).toEqual([
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
@@ -133,7 +132,7 @@ describe('effectsOnEngine', () => {
     const { root, modules, context } = setup();
     const environment = { NITPICKER_ENGINE: path.join(root, 'missing-engine') };
 
-    effectsOnEngine(modules, { ...context, environment }, { run: writing([]) });
+    startEffectsOnEngine(modules, { ...context, environment }, { run: writing([]) })();
     expect(unavailableTexts(modules)[0]).toBe(
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
     );
@@ -144,7 +143,7 @@ describe('effectsOnEngine', () => {
     const calls: Call[] = [];
     const javaHome = path.join(root, 'jre');
 
-    effectsOnEngine(modules, { ...context, javaHome }, { run: writing(calls) });
+    startEffectsOnEngine(modules, { ...context, javaHome }, { run: writing(calls) })();
     expect(calls).toEqual([]);
     expect(unavailableTexts(modules)[1]).toBe(
       `The effects rules did not run: the engine cannot read the classes of the JDK at ${javaHome}`,
@@ -155,7 +154,7 @@ describe('effectsOnEngine', () => {
     const { modules, context } = setup();
     writeEngineScript(context.environment.NITPICKER_ENGINE);
 
-    effectsOnEngine(modules, context);
+    startEffectsOnEngine(modules, context)();
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
   });
 
@@ -163,7 +162,7 @@ describe('effectsOnEngine', () => {
     const { modules, context } = setup();
     const silent = (): EngineRun => ({ status: 3, stdout: '', stderr: '' });
 
-    effectsOnEngine(modules, context, { run: silent });
+    startEffectsOnEngine(modules, context, { run: silent })();
     expect(unavailableTexts(modules)).toEqual([
       'The effects rules did not run: the engine failed: exit status 3',
       'The effects rules did not run: the engine failed: exit status 3',
@@ -175,7 +174,7 @@ describe('effectsOnEngine', () => {
     const { modules, context } = setup();
     const idle = (): EngineRun => ({ status: 0, stdout: '', stderr: '' });
 
-    effectsOnEngine(modules, context, { run: idle });
+    startEffectsOnEngine(modules, context, { run: idle })();
     expect(unavailableTexts(modules)[0]).toBe(
       `The effects rules did not run: the engine failed: it wrote no report to ${modules[0]?.output ?? ''}`,
     );
@@ -189,7 +188,7 @@ describe('effectsOnEngine', () => {
       return { status: 2, stdout: '', stderr: 'nitpicker-engine effects: boom\n' };
     };
 
-    effectsOnEngine(modules, context, { run: failing });
+    startEffectsOnEngine(modules, context, { run: failing })();
     expect(unavailableTexts(modules)).toEqual([
       'The effects rules did not run: the engine failed: nitpicker-engine effects: boom',
       'The effects rules did not run: the engine failed: nitpicker-engine effects: boom',
@@ -208,7 +207,7 @@ describe('effectsOnEngine', () => {
       return result;
     };
 
-    effectsOnEngine(modules, context, { run: partial });
+    startEffectsOnEngine(modules, context, { run: partial })();
     expect(unavailableTexts(modules).every((text) => String(text).includes('engine failed'))).toBe(
       true,
     );

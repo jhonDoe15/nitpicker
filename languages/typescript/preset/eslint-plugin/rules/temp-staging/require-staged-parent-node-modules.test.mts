@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-staged-parent-node-modules.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ const STAGE = `const stage = mkdtempSync(path.join(tmpdir(), 'stage-'));`;
 const LINK = `for (const entry of readdirSync(projectRoot)) {
   symlinkSync(path.join(projectRoot, entry), path.join(stage, entry)); }`;
 
-tester.run('require-staged-parent-node-modules', rule, {
+tester.run('require-staged-parent-node-modules', {
   valid: [
     `function run() { ${STAGE} ${LINK} symlinkSync(path.join(parent, 'node_modules'), path.join(stage, 'node_modules'));
       writeFileSync(path.join(stage, 'tsconfig.json'), text); }`,

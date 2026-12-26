@@ -4,7 +4,8 @@
 //! else to the owner of the name under `baseUrl`. Re-exporting files carry reach on to their own packages.
 use super::text::{dirname, replace_first_star, resolve};
 use crate::typescript::import_scan::Scanned;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::FxHashMap;
+use std::sync::Arc;
 
 pub struct Package {
     pub dir: String,
@@ -18,91 +19,118 @@ pub struct Resolution<'a> {
     pub base_url: Option<&'a str>,
 }
 
-struct Owners {
-    longest_first: Vec<String>,
-}
-
-impl Owners {
-    fn new(directories: Vec<&str>) -> Owners {
-        let mut unique: Vec<String> = Vec::new();
-        for directory in directories {
-            if !unique.iter().any(|known| known == directory) {
-                unique.push(directory.to_string());
-            }
+/// The directory among `known` that owns the path: the closest one that is the path or holds it.
+fn closest<T: Copy>(known: &FxHashMap<&str, T>, path: &str) -> Option<T> {
+    let mut rest = path;
+    loop {
+        if let Some(found) = known.get(rest) {
+            return Some(*found);
         }
-        unique.sort_by_key(|directory| std::cmp::Reverse(directory.encode_utf16().count()));
-        Owners { longest_first: unique }
-    }
-
-    fn of(&self, absolute: &str) -> Option<&str> {
-        self.longest_first
-            .iter()
-            .find(|directory| absolute == directory.as_str() || absolute.strip_prefix(directory.as_str()).is_some_and(|rest| rest.starts_with('/')))
-            .map(String::as_str)
+        rest = &rest[..rest.rfind('/')?];
     }
 }
 
-fn alias_targets(aliases: &[(String, Vec<String>)], specifier: &str) -> Option<Vec<String>> {
-    let name: Vec<u16> = specifier.encode_utf16().collect();
-    for (pattern, targets) in aliases {
+struct Alias<'a> {
+    pattern: &'a str,
+    prefix: &'a str,
+    suffix: &'a str,
+    targets: &'a [String],
+}
+
+impl<'a> Alias<'a> {
+    fn new((pattern, targets): &'a (String, Vec<String>)) -> Alias<'a> {
         let mut pieces = pattern.split('*');
-        let prefix: Vec<u16> = pieces.next().unwrap_or_default().encode_utf16().collect();
-        let suffix: Vec<u16> = pieces.next().unwrap_or_default().encode_utf16().collect();
-        let matches = if pattern.contains('*') { name.starts_with(&prefix) && name.ends_with(&suffix) } else { specifier == pattern };
-        if matches {
-            let end = name.len().saturating_sub(suffix.len());
-            let middle: &[u16] = if prefix.len() < end { &name[prefix.len()..end] } else { &[] };
-            let replaced = targets.iter().map(|target| {
-                let target: Vec<u16> = target.encode_utf16().collect();
-                String::from_utf16_lossy(&replace_first_star(&target, middle))
-            });
-            return Some(replaced.collect());
+        Alias {
+            pattern,
+            prefix: pieces.next().unwrap_or_default(),
+            suffix: pieces.next().unwrap_or_default(),
+            targets,
         }
     }
-    None
+
+    fn matches(&self, specifier: &str) -> bool {
+        if self.pattern.len() == self.prefix.len() {
+            return specifier == self.pattern;
+        }
+        specifier.starts_with(self.prefix) && specifier.ends_with(self.suffix)
+    }
+
+    fn targets_of(&self, specifier: &str) -> Vec<String> {
+        let end = specifier.len().saturating_sub(self.suffix.len());
+        let middle = specifier.get(self.prefix.len()..end).unwrap_or_default();
+        let middle: Vec<u16> = middle.encode_utf16().collect();
+        let replaced = self.targets.iter().map(|target| {
+            let target: Vec<u16> = target.encode_utf16().collect();
+            String::from_utf16_lossy(&replace_first_star(&target, &middle))
+        });
+        replaced.collect()
+    }
 }
+
+/// A package directory, or the project root, by its place among the directories the scan knows.
+type Directory = usize;
 
 struct Targets<'a> {
-    resolution: &'a Resolution<'a>,
-    owners: Owners,
-    by_name: Vec<&'a Package>,
-    known: HashMap<String, Vec<String>>,
+    directories: FxHashMap<&'a str, Directory>,
+    by_name: FxHashMap<&'a str, Directory>,
+    aliases: Vec<Alias<'a>>,
+    base_url: Option<&'a str>,
+    /// What the names that are not relative lead to: the same from every file.
+    known: FxHashMap<&'a str, Vec<Directory>>,
 }
 
 impl<'a> Targets<'a> {
-    fn new(resolution: &'a Resolution<'a>) -> Targets<'a> {
-        let directories = std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
-        let mut by_name: Vec<&Package> = resolution.packages.iter().collect();
-        by_name.sort_by_key(|package| std::cmp::Reverse(package.name.encode_utf16().count()));
-        Targets { resolution, owners: Owners::new(directories.collect()), by_name, known: HashMap::new() }
+    fn new(resolution: &Resolution<'a>) -> Targets<'a> {
+        let mut directories = FxHashMap::from_iter([(resolution.project_root, 0)]);
+        let mut by_name = FxHashMap::default();
+        for package in resolution.packages {
+            let next = directories.len();
+            let directory = *directories.entry(package.dir.as_str()).or_insert(next);
+            by_name.entry(package.name.as_str()).or_insert(directory);
+        }
+        Targets {
+            directories,
+            by_name,
+            aliases: resolution.aliases.iter().map(Alias::new).collect(),
+            base_url: resolution.base_url,
+            known: FxHashMap::default(),
+        }
     }
 
-    fn owner(&self, absolute: &str) -> Option<String> {
-        self.owners.of(absolute).map(String::from)
+    fn owner(&self, absolute: &str) -> Option<Directory> {
+        closest(&self.directories, absolute)
     }
 
-    fn uncached(&self, file: &str, specifier: &str) -> Vec<String> {
-        if specifier.starts_with('.') {
-            return self.owner(&resolve(dirname(file), specifier)).into_iter().collect();
+    fn named(&self, specifier: &str) -> Vec<Directory> {
+        if let Some(directory) = closest(&self.by_name, specifier) {
+            return vec![directory];
         }
-        let named = self.by_name.iter().find(|it| specifier == it.name || specifier.strip_prefix(it.name.as_str()).is_some_and(|rest| rest.starts_with('/')));
-        if let Some(package) = named {
-            return vec![package.dir.clone()];
-        }
-        let candidates = match alias_targets(self.resolution.aliases, specifier) {
-            Some(aliased) => aliased,
-            None => self.resolution.base_url.map(|base| resolve(base, specifier)).into_iter().collect(),
+        let candidates = match self.aliases.iter().find(|alias| alias.matches(specifier)) {
+            Some(alias) => alias.targets_of(specifier),
+            None => self.base_url.map(|base| resolve(base, specifier)).into_iter().collect(),
         };
-        candidates.iter().filter_map(|candidate| self.owner(candidate)).collect()
+        candidates
+            .iter()
+            .filter_map(|candidate| self.owner(candidate))
+            .collect()
     }
 
-    fn of(&mut self, file: &str, specifier: &str) -> Vec<String> {
-        let key = if specifier.starts_with('.') { format!("{}\0{specifier}", dirname(file)) } else { specifier.to_string() };
-        if let Some(found) = self.known.get(&key) {
-            return found.clone();
+    /// The directories the names a file imports lead to, each once.
+    fn of(&mut self, file: &str, imports: &'a [String]) -> Vec<Directory> {
+        let mut found = Vec::new();
+        for specifier in imports {
+            if specifier.starts_with('.') {
+                found.extend(self.owner(&resolve(dirname(file), specifier)));
+                continue;
+            }
+            if !self.known.contains_key(specifier.as_str()) {
+                let named = self.named(specifier);
+                self.known.insert(specifier, named);
+            }
+            found.extend_from_slice(&self.known[specifier.as_str()]);
         }
-        let found = self.uncached(file, specifier);
-        self.known.insert(key, found.clone());
+        found.sort_unstable();
+        found.dedup();
         found
     }
 }
@@ -111,36 +139,46 @@ fn is_within(directory: &str, root: &str) -> bool {
     directory == root || directory.strip_prefix(root).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// The files that import a reached package, in their given order.
-pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &HashMap<String, Scanned>) -> Vec<String> {
+/// The files that import a reached package, in their given order. `scans` holds each file's scan, if it has one.
+pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &[Option<Arc<Scanned>>]) -> Vec<String> {
     let mut targets = Targets::new(resolution);
-    let imported: Vec<HashSet<String>> = files
+    let imported: Vec<Vec<Directory>> = files
         .iter()
-        .map(|file| {
-            let names = scans.get(file).map(|scan| scan.imports.as_slice()).unwrap_or_default();
-            names.iter().flat_map(|specifier| targets.of(file, specifier)).collect()
+        .zip(scans)
+        .map(|(file, scan)| {
+            scan.as_ref()
+                .map_or_default(|scan| targets.of(file, scan.imports.as_slice()))
         })
         .collect();
-    let directories = std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
-    let mut reached: HashSet<String> = directories.filter(|dir| is_within(dir, resolution.project_root)).map(String::from).collect();
-    let reexporting: Vec<(usize, String)> = files
+    let mut reached = vec![false; targets.directories.len()];
+    for (path, directory) in &targets.directories {
+        reached[*directory] = is_within(path, resolution.project_root);
+    }
+    let imports_any = |index: usize, among: &[bool]| imported[index].iter().any(|directory| among[*directory]);
+    let reexporting: Vec<(usize, Directory)> = files
         .iter()
+        .zip(scans)
         .enumerate()
-        .filter(|(_, file)| scans.get(*file).is_some_and(|scan| scan.reexports))
-        .filter_map(|(index, file)| targets.owner(file).map(|owner| (index, owner)))
+        .filter(|(_, (_, scan))| scan.as_ref().is_some_and(|scan| scan.reexports))
+        .filter_map(|(index, (file, _))| targets.owner(file).map(|owner| (index, owner)))
         .collect();
     loop {
-        let grown: Vec<&String> = reexporting
+        let grown: Vec<Directory> = reexporting
             .iter()
-            .filter(|(index, owner)| !reached.contains(owner) && imported[*index].iter().any(|dir| reached.contains(dir)))
-            .map(|(_, owner)| owner)
+            .filter(|(index, owner)| !reached[*owner] && imports_any(*index, &reached))
+            .map(|(_, owner)| *owner)
             .collect();
         if grown.is_empty() {
             break;
         }
-        let grown: Vec<String> = grown.into_iter().cloned().collect();
-        reached.extend(grown);
+        for owner in grown {
+            reached[owner] = true;
+        }
     }
-    let reaches = |index: usize| imported[index].iter().any(|dir| reached.contains(dir));
-    files.iter().enumerate().filter(|(index, _)| reaches(*index)).map(|(_, file)| file.clone()).collect()
+    files
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| imports_any(*index, &reached))
+        .map(|(_, file)| file.clone())
+        .collect()
 }

@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { chainOf } from '../jvm-views.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import type {
   KotlinContext,
   KotlinExtra,
@@ -15,6 +15,7 @@ import {
   codeChildren,
   field,
   fields,
+  parentOf,
   present,
   required,
   textOf,
@@ -60,7 +61,7 @@ function branchParent(node: Node): Node | undefined {
 }
 
 function isStatement(source: Node): boolean {
-  return STATEMENT_PARENTS.has(chainOf(source, branchParent).at(-1)?.parent?.type ?? '');
+  return STATEMENT_PARENTS.has(parentOf(present(chainOf(source, branchParent).at(-1))).type);
 }
 
 const OPEN_MODIFIERS = new Set(['open', 'override', 'abstract']);
@@ -88,14 +89,19 @@ function isType(node: Node): boolean {
   return node.type.endsWith('_type');
 }
 
+function parameterType(parameter: Node): string {
+  const type = codeChildren(parameter).find(isType);
+  return type === undefined
+    ? parameter.text.slice(parameter.text.indexOf(':') + 1).trim()
+    : textOf(type);
+}
+
 function parameterTypes(source: Node): string {
   const list = codeChildren(source).find((child) => child.type === 'function_value_parameters');
-  return list === undefined
-    ? ''
-    : codeChildren(list)
-        .filter((child) => child.type === 'parameter')
-        .map((parameter) => textOf(present(codeChildren(parameter).find(isType))))
-        .join(',');
+  return codeChildren(present(list))
+    .filter((child) => child.type === 'parameter')
+    .map(parameterType)
+    .join(',');
 }
 
 function propertyName(source: Node): string {
@@ -163,18 +169,24 @@ function isUnit(source: Node): boolean {
   return source.type === 'lambda_literal' && source.parent?.type === 'property_declaration';
 }
 
+const SIGNATURE_MODIFIERS = new Set(['vararg', 'noinline', 'crossinline']);
+
+type ParameterList = {
+  readonly parameters: readonly ShapeNode[];
+  readonly modifiers?: string | undefined;
+};
+
+function signatureModifiers(modifiers: Node): string | undefined {
+  const words = modifiers.text.split(/\s+/u).filter((word) => SIGNATURE_MODIFIERS.has(word));
+  return words.length === 0 ? undefined : words.join(' ');
+}
+
 function withDefault(
   parameters: readonly ShapeNode[],
   child: Node,
   context: KotlinContext,
 ): readonly ShapeNode[] {
-  if (child.type === 'parameter') {
-    return [...parameters, context.get(child)];
-  }
-  const last = parameters.at(-1);
-  if (last === undefined) {
-    return parameters;
-  }
+  const last = present(parameters.at(-1));
   const [type, name] = last.children;
   const value = at({ kind: 'expression', value: 'default' }, child, [
     present(name),
@@ -183,13 +195,25 @@ function withDefault(
   return [...parameters.slice(0, -1), { ...last, children: [present(type), value] }];
 }
 
+function withChild(list: ParameterList, child: Node, context: KotlinContext): ParameterList {
+  if (child.type === 'parameter_modifiers') {
+    return { ...list, modifiers: signatureModifiers(child) };
+  }
+  if (child.type !== 'parameter') {
+    return { parameters: withDefault(list.parameters, child, context) };
+  }
+  const parameter = context.get(child);
+  const marked = list.modifiers === undefined ? parameter : { ...parameter, value: list.modifiers };
+  return { parameters: [...list.parameters, marked] };
+}
+
 function parametersOf(source: Node, context: KotlinContext): PlacedNode {
   const list = codeChildren(source).find((child) => child.type === 'function_value_parameters');
-  const found = (list === undefined ? [] : codeChildren(list)).reduce<readonly ShapeNode[]>(
-    (parameters, child) => withDefault(parameters, child, context),
-    [],
+  const found = (list === undefined ? [] : codeChildren(list)).reduce<ParameterList>(
+    (read, child) => withChild(read, child, context),
+    { parameters: [] },
   );
-  const parameters = [...found];
+  const parameters = [...found.parameters];
   if (source.type === 'setter') {
     const name = present(codeChildren(source)[0]);
     parameters.push(at('parameter', name, [NONE, context.get(name)]));

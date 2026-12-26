@@ -38,7 +38,7 @@ public class Caches {
     }
 
     boolean claim(String name) {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (pending) { // R
             if (pending.contains(name)) {
                 return false;
@@ -49,40 +49,40 @@ public class Caches {
     }
 
     void release(String name) {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (pending) { // R
             pending.remove(name);
         }
     }
 
     void hit() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (lock) { // R
             lockedHits++;
         }
     }
 
     void onOwnClass() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (Caches.class) { // R
             classHits++;
         }
     }
 
     void onThis() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (this) { // R
             thisHits++;
         }
     }
 
-    // safe; needs engine lock facts to suppress
+    // safe
     synchronized int thisHits() { // R
         return thisHits;
     }
 
     void countOnce(String key) {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (counters) { // R
             if (!counters.containsKey(key)) {
                 counters.put(key, 1);
@@ -208,7 +208,7 @@ public class Caches {
     }
 
     void viaSparrow() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (lock) { // R
             addSparrow();
         }
@@ -225,7 +225,7 @@ public class Caches {
     }
 
     void underRoof() {
-        // safe; needs engine lock facts to suppress
+        // safe
         synchronized (lock) { // R
             if (spareCount < ROOF) {
                 spareCount++;

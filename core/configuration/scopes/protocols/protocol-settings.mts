@@ -1,14 +1,13 @@
-import { configError } from '../../../../shared/config.mts';
-import { isPlainObject } from '../../views/config-views.mts';
-import { isNonEmptyString } from '../../views/validation-views.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { configError, isNonEmptyString } from '../../../../shared/config.mts';
+import { fieldOf, textOf, isPlainObject } from '../../../../shared/values/readers.mts';
 
-const PROTOCOL_KEYS = ['type', 'open', 'close', 'steps', 'reason'];
-const MEMBER_LISTS = ['open', 'close', 'steps'];
+const STEPS_KEY = 'steps';
+const PROTOCOL_KEYS = ['type', 'open', 'close', STEPS_KEY, 'reason'];
+const MEMBER_LISTS = ['open', 'close', STEPS_KEY];
 
 function validateMembers(entry: Record<string, unknown>, key: string, label: string): void {
   const members = entry[key];
-  if (members === undefined && key === 'steps') {
+  if (members === undefined && key === STEPS_KEY) {
     return;
   }
   if (!Array.isArray(members) || members.length === 0 || !members.every(isNonEmptyString)) {

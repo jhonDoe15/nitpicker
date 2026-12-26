@@ -87,23 +87,38 @@ fn const_kind(info: &MemberInfo, owner_kind: Option<&str>) -> Option<&'static st
     if kind != "field" {
         return Some(kind);
     }
-    let constant = owner_kind == Some(INTERFACE) || (info.modifiers.contains("static") && info.modifiers.contains("final"));
+    let constant =
+        owner_kind == Some(INTERFACE) || (info.modifiers.contains("static") && info.modifiers.contains("final"));
     constant.then_some("const")
 }
 
 fn supertypes_of(layout: &Layout, member: Member, body: Range) -> String {
-    let header = Range { from: member.start, to: body.from.saturating_sub(1) };
-    let mark = layout.top_level(header).into_iter().find(|index| matches!(layout.text(*index), "extends" | "implements" | ":"));
+    let header = Range {
+        from: member.start,
+        to: body.from.saturating_sub(1),
+    };
+    let mark = layout
+        .top_level(header)
+        .into_iter()
+        .find(|index| matches!(layout.text(*index), "extends" | "implements" | ":"));
     match mark {
-        Some(mark) if mark < header.to => {
-            layout.tokens[mark..header.to].iter().map(|token| token.text.as_str()).collect::<Vec<_>>().join(" ")
-        }
+        Some(mark) if mark < header.to => layout.tokens[mark..header.to]
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
         _ => String::new(),
     }
 }
 
 /// The static members and constants of one type body.
-fn static_members(layout: &Layout, names: &mut MemberNames, owner: (&str, Option<&'static str>), body: Range, supertypes: &str) -> Vec<Found> {
+fn static_members(
+    layout: &Layout,
+    names: &mut MemberNames,
+    owner: (&str, Option<&'static str>),
+    body: Range,
+    supertypes: &str,
+) -> Vec<Found> {
     let (owner, owner_kind) = owner;
     let mut found = Vec::new();
     for member in layout.members(body) {
@@ -113,12 +128,20 @@ fn static_members(layout: &Layout, names: &mut MemberNames, owner: (&str, Option
         if info.is_type {
             continue;
         }
-        let is_static = info.modifiers.contains("static") || (owner_kind == Some(INTERFACE) && info.kind == Some("field"));
+        let is_static =
+            info.modifiers.contains("static") || (owner_kind == Some(INTERFACE) && info.kind == Some("field"));
         let kind = const_kind(&info, owner_kind);
         let constructor = info.kind == Some("function") && name == owner;
         if is_static && kind.is_some() && !constructor && !info.modifiers.contains("override") {
             let (owner, supertypes) = (Some(owner.to_string()), Some(supertypes.to_string()));
-            found.push(Found { info, name, kind, member, owner, supertypes });
+            found.push(Found {
+                info,
+                name,
+                kind,
+                member,
+                owner,
+                supertypes,
+            });
         }
     }
     found
@@ -126,7 +149,10 @@ fn static_members(layout: &Layout, names: &mut MemberNames, owner: (&str, Option
 
 fn top_level(layout: &Layout, names: &mut MemberNames, header_end: usize) -> Vec<Found> {
     let mut found = Vec::new();
-    for member in layout.members(Range { from: header_end, to: layout.tokens.len() }) {
+    for member in layout.members(Range {
+        from: header_end,
+        to: layout.tokens.len(),
+    }) {
         let info = layout.member(member);
         let Some(name) = info.name.clone() else { continue };
         names.add(&name);
@@ -141,14 +167,24 @@ fn top_level(layout: &Layout, names: &mut MemberNames, header_end: usize) -> Vec
             _ => Vec::new(),
         };
         let kind = info.kind;
-        found.push(Found { info, name, kind, member, owner: None, supertypes: None });
+        found.push(Found {
+            info,
+            name,
+            kind,
+            member,
+            owner: None,
+            supertypes: None,
+        });
         found.extend(members);
     }
     found
 }
 
 fn export_name(found: &Found) -> String {
-    found.owner.as_ref().map_or_else(|| found.name.clone(), |owner| format!("{owner}.{}", found.name))
+    found
+        .owner
+        .as_ref()
+        .map_or_else(|| found.name.clone(), |owner| format!("{owner}.{}", found.name))
 }
 
 fn overload_key(found: &Found) -> (Option<&'static str>, Option<String>, String) {
@@ -168,8 +204,15 @@ fn definition(layout: &Layout, found: &Found, context: &Context) -> Definition {
     let exported = !found.info.modifiers.contains("private");
     let base = export_name(found);
     let overloaded = context.overloads.get(&overload_key(found)).copied().unwrap_or(0) > 1;
-    let qualified = if overloaded { format!("{base}({})", lookups::signature(layout, found.info.paren)) } else { base.clone() };
-    let used_locally = context.positions.get(found.name.as_str()).is_some_and(|indexes| indexes.iter().any(|index| *index < start || *index >= end));
+    let qualified = if overloaded {
+        format!("{base}({})", lookups::signature(layout, found.info.paren))
+    } else {
+        base.clone()
+    };
+    let used_locally = context
+        .positions
+        .get(found.name.as_str())
+        .is_some_and(|indexes| indexes.iter().any(|index| *index < start || *index >= end));
     let line_of = |index: usize| tokens.get(index).map(|token| token.line);
     let entry = if found.info.is_type {
         context.main_types.contains(&found.name) || lookups::has_discovery_annotation(tokens, start, end)
@@ -209,8 +252,16 @@ pub fn read(source: &str) -> Definitions {
     for item in &found {
         *overloads.entry(overload_key(item)).or_insert(0) += 1;
     }
-    let main_types = found.iter().filter(|item| item.name == "main").filter_map(|item| item.owner.clone()).collect();
-    let context = Context { overloads, main_types, positions: lookups::name_positions(&tokens, header.end) };
+    let main_types = found
+        .iter()
+        .filter(|item| item.name == "main")
+        .filter_map(|item| item.owner.clone())
+        .collect();
+    let context = Context {
+        overloads,
+        main_types,
+        positions: lookups::name_positions(&tokens, header.end),
+    };
     let definitions = found.iter().map(|item| definition(&layout, item, &context)).collect();
     Definitions {
         package_name: header.package_name,

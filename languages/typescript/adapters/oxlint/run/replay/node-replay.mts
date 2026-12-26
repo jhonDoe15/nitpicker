@@ -20,6 +20,7 @@ export type NodeReplay = {
 
 type Sections = {
   readonly file: readonly string[];
+  readonly ownFile: readonly string[];
   readonly rule: readonly string[];
   readonly typedFile: readonly string[];
   readonly typedRule: readonly string[];
@@ -95,8 +96,7 @@ function coveredFiles(replay: NodeReplay, ruleId: string): ReadonlySet<string> |
   return replay.plainRules.has(ruleId) ? replay.plainFiles : undefined;
 }
 
-function replayable(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): string[] {
-  const typed = new Set(plan.typedPluginRules);
+function replayable(typed: ReadonlySet<string>, group: PlanGroup, replay: NodeReplay): string[] {
   const program = new Set(group.programRules ?? []);
   return Object.keys(group.rules).filter(
     (ruleId) =>
@@ -115,8 +115,8 @@ function isCovered(replay: NodeReplay, rules: readonly string[], file: string): 
   );
 }
 
-function splitGroup(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): PlanGroup[] {
-  const rules = replayable(plan, group, replay);
+function splitGroup(typed: ReadonlySet<string>, group: PlanGroup, replay: NodeReplay): PlanGroup[] {
+  const rules = replayable(typed, group, replay);
   if (rules.length === 0) {
     return [group];
   }
@@ -136,7 +136,9 @@ function splitGroup(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): Pla
  * stay in a group of their own, where oxlint's plugin host runs the rule as before.
  */
 export function withNodeReplay(plan: OxlintPlan, replay: NodeReplay | undefined): OxlintPlan {
-  return replay === undefined
-    ? plan
-    : { ...plan, groups: plan.groups.flatMap((group) => splitGroup(plan, group, replay)) };
+  if (replay === undefined) {
+    return plan;
+  }
+  const typed = new Set(plan.typedPluginRules);
+  return { ...plan, groups: plan.groups.flatMap((group) => splitGroup(typed, group, replay)) };
 }

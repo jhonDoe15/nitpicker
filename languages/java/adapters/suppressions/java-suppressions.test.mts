@@ -10,25 +10,14 @@ import { ERROR_PRONE_MESSAGE } from './errorprone/errorprone-escapes.mts';
 import {
   INLINE_SUPPRESSIBLE_RULES,
   INLINE_SUPPRESSION_RULE,
-  fileFindings as fileFindingsUntyped,
-  readInlineSuppressionFindings as readInlineSuppressionFindingsUntyped,
+  fileFindings,
+  readInlineSuppressionFindings,
 } from './java-suppressions.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 
 const roots: string[] = [];
 const { gitCheckout } = useGitCheckouts();
-
-function fileFindings(source: string, filePath: string): JavaFinding[] {
-  return findingsOf(callUntyped(fileFindingsUntyped, source, filePath));
-}
-
-function readInlineSuppressionFindings(
-  projectRoot: string,
-  sourceRoots: readonly string[],
-): JavaFinding[] {
-  return findingsOf(callUntyped(readInlineSuppressionFindingsUntyped, projectRoot, sourceRoots));
-}
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -137,7 +126,7 @@ describe('fileFindings', () => {
         .filter((finding) => finding.tool === 'pmd')
         .map(
           (finding) =>
-            `${String(finding.location?.line)}${afterMessage(textOf(finding.message), MESSAGE)}`,
+            `${String(finding.location.line)}${afterMessage(textOf(finding.message), MESSAGE)}`,
         ),
     ).toEqual([
       '2 Found: "PMD.X".',
@@ -284,7 +273,7 @@ describe('fileFindings for Error Prone', () => {
       fileFindings(source, 'A.java').map((finding) => [
         finding.tool,
         finding.rule,
-        finding.location?.line,
+        finding.location.line,
         finding.message,
       ]),
     ).toEqual([
@@ -374,7 +363,7 @@ describe('readInlineSuppressionFindings', () => {
 
     expect(
       readInlineSuppressionFindings(root, ['src/main/java', 'src/missing']).map(
-        (finding) => `${finding.path}:${String(finding.location?.line)}`,
+        (finding) => `${finding.path}:${String(finding.location.line)}`,
       ),
     ).toEqual(['src/main/java/shop/A.java:2']);
   });
@@ -394,6 +383,17 @@ describe('the Java skill', () => {
   });
 });
 
+describe('an annotation with nothing after it', () => {
+  it('is reported when the file ends right after it', () => {
+    const [finding] = fileFindings('@SuppressWarnings("PMD")', 'src/main/java/A.java');
+
+    expect([finding?.location.line, finding?.message.split(' Found: ')[1]?.slice(0, 6)]).toEqual([
+      1,
+      '"PMD".',
+    ]);
+  });
+});
+
 describe('readInlineSuppressionFindings in a Git checkout', () => {
   it('reads the files of the checkout, not ignored folders or nested checkouts', () => {
     const silenced = '@SuppressWarnings("PMD")\nclass A {}\n';
@@ -409,5 +409,19 @@ describe('readInlineSuppressionFindings in a Git checkout', () => {
     expect(
       readInlineSuppressionFindings(root, ['src/main/java']).map(({ path: file }) => file),
     ).toEqual(['src/main/java/A.java']);
+  });
+});
+
+describe('suppressions under a source root that holds the test folder', () => {
+  it('are reported once, and not from build output', () => {
+    const suppressed = '@SuppressWarnings("PMD.Any")\nclass A {}\n';
+    const root = gitCheckout({
+      'mod/build.gradle': '',
+      'mod/demo/A.java': suppressed,
+      'mod/build/stale/A.java': suppressed,
+      'mod/tests/A.java': suppressed,
+    });
+    const found = readInlineSuppressionFindings(root, ['mod', 'mod/tests']);
+    expect(found.map(({ path: file }) => file)).toEqual(['mod/demo/A.java', 'mod/tests/A.java']);
   });
 });

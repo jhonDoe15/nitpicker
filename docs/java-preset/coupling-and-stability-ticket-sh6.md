@@ -2,15 +2,17 @@
 
 Part of the [Java preset guide](../java-preset.md).
 
-- **What runs.** The init script's `nitpickerJdeps` task (a dependency of `nitpickerJava`) runs the
-  JDK's `jdeps -verbose:class -filter:none` once over the main and test class directories and
+- **What runs.** The init script's `nitpickerJdeps` task (a dependency of `nitpickerJava`) asks the
+  engine's `java-class-edges`, which prints the same edges as JDK 21's `jdeps -verbose:class -filter:none`
+  from the class files, and runs jdeps itself only when the engine is off, missing, hands a class file
+  or folder back (exit status 3) or fails, once over the main and test class directories and
   splits the edges by the side that declares the source class: `jdeps.txt` in the report directory
   (main classes), `jdeps-classes.txt` (the main classes, one binary name per line) and
   `jdeps-test.txt` (test classes), which only the [test-only class check](review-rules.md) reads. A
   test source set is one a `Test` task runs or one whose name has the word `it` or a word
   starting with `test` (`integrationTest`, `testFixtures`, not `latest`) and that is not generated (Spring Boot's `aotTest`, see Spring AOT); the task
   compiles only those, so a `jmh` or `benchmark` source set is neither compiled for it nor counted
-  as a test. Maven runs the same single jdeps call over
+  as a test. Maven does the same (engine first, one jdeps call as the fallback) over
   `target/classes` and `target/test-classes` (`builds/jdeps-reports.mts`). Neither build holds
   the jdeps output in memory: Gradle splits it line by line as jdeps writes it, Maven writes it to
   a file in the report directory and splits that in 1 MB chunks, so a module of any size works.
@@ -18,11 +20,20 @@ Part of the [Java preset guide](../java-preset.md).
   `nitpickerJdeps` task lives in `languages/java/gradle/nitpicker.init.gradle`.
 - **Conversion.** `languages/java/adapters/metrics/java-coupling.mts` parses the class graph, folds nested classes
   into their top-level class, keeps only edges between two main classes, computes the metrics and
-  hands the neutral report to `evaluateCoupling` in `shared/rules/coupling.mts`. The findings are
+  hands the neutral report to `evaluateCoupling` in `shared/rules/coupling/coupling.mts`. The findings are
   the TypeScript ones: report-only `coupling`, `module-coupling`, `package-coupling` and
   `stability-direction-metric` metrics, and the enforceable `stability-direction` finding
   (`<package> depends on less stable package <package>`), under the tool name `coupling`. The
   policy (`shared/policy.mts`) marks `stability-direction` as enforced for Java.
+- **Groovy and Scala classes.** `other-language-classes.txt` in the report directory, written with
+  `permits.txt`, names the source file of each class that Groovy or Scala compiled (the `SourceFile`
+  attribute). `languages/java/adapters/metrics/other-languages/` looks for it in the module's
+  `src/<source set>/groovy` and `src/<source set>/scala` folders and in its Java source roots, by package
+  folder; a Scala file may leave out the leading packages. A class whose file is not found gets no
+  finding of its own, but still counts in the metrics of the others.
+- **Java classes in other folders.** A `.java` class is looked for by its package folder in the Java source
+  roots and in the `groovy` and `scala` folders beside them (joint compilation), then by the package a file
+  of that name declares. When nothing is found, a finding names the path it would have in the first root.
 - **Same semantics as TypeScript, at Java granularity.** The TypeScript preset's module is a source
   file and its package the top-level directory under the source root; here a module is a source
   file (a top-level class with its nested classes) and a package a Java package. Fan-in and fan-out
@@ -30,7 +41,7 @@ Part of the [Java preset guide](../java-preset.md).
   instability is `fanOut / (fanIn + fanOut)`, and a package pair whose source is more stable than
   its target is reported once.
 - **Feature packages.** A feature folder (`**/features/<name>`, the `layout.featureRoots`
-  default) is one unit, as in every preset (see [Stability direction](usage.md#stability-direction)):
+  default) is one unit, as in every preset (see [Stability direction](../usage.md#stability-direction)):
   the classes directly in the feature package are its public face, an edge between them and the
   feature's sub-packages does not count in either direction, an edge between two sub-packages of
   one feature is checked per package, and an edge to or from another feature or package is

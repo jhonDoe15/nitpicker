@@ -8,9 +8,7 @@ import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import type { FixOutcome } from '../../../../core/fix/typed/fix-types.mts';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import type { FakeJvmTools, RecordedLaunch } from './fake-jvm-tools.mts';
 import { javaFixOptions } from './fix-options.mts';
 
@@ -26,11 +24,11 @@ export const TOOLS_PROPERTY = '-Pnitpicker.fix.tools=';
 
 type Files = Readonly<Record<string, string>>;
 type Repository = { readonly root: string };
-type FixPolicy = { readonly headPolicy?: object; readonly config?: object };
-
-export function linkSentence(key: string): string {
-  return textOf(callUntyped(untypedLinkSentence, key));
-}
+type FixPolicy = {
+  readonly headPolicy?: object;
+  readonly config?: object;
+  readonly selectedRules?: readonly string[];
+};
 
 export function fixCache(): string {
   return temporaryRoot('nitpicker-fix-cache-');
@@ -46,17 +44,18 @@ export function topic(base: Files, changes: Files): Repository {
 export function fix(
   repository: Repository,
   tools: FakeJvmTools,
-  { headPolicy = {}, config = { preset: 'java' } }: FixPolicy = {},
-): FixOutcome {
-  return fixWorkingTree(
-    javaFixOptions({
+  { headPolicy = {}, config = { preset: 'java' }, selectedRules }: FixPolicy = {},
+): Promise<FixOutcome> {
+  return fixWorkingTree({
+    ...javaFixOptions({
       root: repository.root,
       executeFixCommand: tools.executeFixCommand,
       headPolicy: { exclude: [], conventions: {}, ...headPolicy },
       config,
       cacheHome: fixCache(),
     }),
-  );
+    selectedRules,
+  });
 }
 
 export function read(repository: Repository, name: string): string {

@@ -1,10 +1,8 @@
-import { readHeadPolicy as untypedReadHeadPolicy } from '../../head-policy.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import { optionalText, fieldOf } from '../../../../../shared/values/readers.mts';
 import { DEFAULT_TEST_RUNNER, TEST_RUNNERS } from '../runners.mts';
 import type { RunnerName } from '../typed/command-types.mts';
 import type { RunnerVocabulary } from '../typed/vocabulary-types.mts';
-
-const readHeadPolicy: () => unknown = untypedReadHeadPolicy;
 
 const EVENT_OR_TICK = 'an awaited event or promise, or mock.timers.tick';
 const EVENT_OR_CLOCK = 'an awaited event or promise, or a fake clock advanced with clock.tickAsync';
@@ -19,7 +17,7 @@ const MATCHER_ANY =
   'an asymmetric matcher (`expect.any`, `expect.stringContaining`, `expect.objectContaining`): assert the whole value with `toEqual`';
 
 const EXPECT_FRAGMENT_FORMS =
-  '`toContain`, or `toMatch` with a pattern that is not anchored `^...$`';
+  '`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag';
 const EXPECT_PARTIAL_FORMS =
   '`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`';
 const VARIED_FIELD_ON_ITS_OWN =
@@ -79,7 +77,7 @@ const VOCABULARY: Readonly<Record<RunnerName, RunnerVocabulary>> = {
   node: {
     wholeOutput: '`assert.deepStrictEqual` or `assert.strictEqual`',
     fragmentForms:
-      "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$`",
+      "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$` or has the `m` flag",
     wholeValue: '`assert.deepStrictEqual`',
     partialForms: '`assert.partialDeepStrictEqual`',
     variedField: VARIED_FIELD_ON_ITS_OWN,
@@ -109,7 +107,7 @@ const VOCABULARY: Readonly<Record<RunnerName, RunnerVocabulary>> = {
   mocha: {
     wholeOutput: '`expect(...).to.deep.equal` or `assert.deepStrictEqual`',
     fragmentForms:
-      '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$`',
+      '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$` or has the `m` flag',
     wholeValue: '`expect(...).to.deep.equal` or `assert.deepStrictEqual`',
     partialForms:
       '`include` or `contain` with an object, `include.members`, `containSubset`, `assert.partialDeepStrictEqual`',

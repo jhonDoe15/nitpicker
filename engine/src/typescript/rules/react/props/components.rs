@@ -1,11 +1,8 @@
-//! `react-components.mts`: the component functions of a file with the `if` statements they hold.
+//! The component functions of a file with the `if` statements they hold.
+use crate::typescript::rules::naming::forms::COMPONENT_NAME;
 use crate::typescript::rules::react::{is_function, name_of};
 use crate::typescript::rules::support::view::Node;
-use regex::Regex;
 use std::collections::HashMap;
-use std::sync::LazyLock;
-
-static COMPONENT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Za-z0-9]*$").expect("pattern"));
 
 /// A function that returns JSX and holds `if` statements, in source order.
 pub struct Component<'s> {
@@ -43,7 +40,11 @@ fn call_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return name_of(Some(callee));
     }
-    if callee.is("MemberExpression") { name_of(callee.node("property")) } else { None }
+    if callee.is("MemberExpression") {
+        name_of(callee.node("property"))
+    } else {
+        None
+    }
 }
 
 /// `declaratorOf`: the variable declarator a function is bound to, directly or as the argument of a `memo` or
@@ -51,9 +52,14 @@ fn call_name(callee: Node) -> Option<String> {
 fn declarator_name(function: Node) -> Option<String> {
     let parent = function.parent()?;
     let wrapper = parent.is("CallExpression")
-        && parent.node("callee").and_then(call_name).is_some_and(|name| name == "memo" || name == "forwardRef");
+        && parent
+            .node("callee")
+            .and_then(call_name)
+            .is_some_and(|name| name == "memo" || name == "forwardRef");
     let holder = if wrapper { parent.parent()? } else { parent };
-    let id = holder.node("id").filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?;
+    let id = holder
+        .node("id")
+        .filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?;
     name_of(Some(id))
 }
 
@@ -69,11 +75,20 @@ pub fn components<'s>(nodes: impl Iterator<Item = Node<'s>>) -> Vec<Component<'s
         match node.kind() {
             "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" => {
                 let body = node.node("body").filter(|body| !body.is("BlockStatement"));
-                frames.insert(node.index, Frame { returns_jsx: is_jsx_value(body), ifs: Vec::new() });
+                frames.insert(
+                    node.index,
+                    Frame {
+                        returns_jsx: is_jsx_value(body),
+                        ifs: Vec::new(),
+                    },
+                );
                 order.push(node);
             }
             "ReturnStatement" | "IfStatement" => {
-                let Some(frame) = node.ancestors().find(|ancestor| is_function(*ancestor)).and_then(|f| frames.get_mut(&f.index))
+                let Some(frame) = node
+                    .ancestors()
+                    .find(|ancestor| is_function(*ancestor))
+                    .and_then(|f| frames.get_mut(&f.index))
                 else {
                     continue;
                 };
@@ -91,7 +106,10 @@ pub fn components<'s>(nodes: impl Iterator<Item = Node<'s>>) -> Vec<Component<'s
         let frame = frames.remove(&function.index).unwrap_or_default();
         let named = function_name(function).is_some_and(|name| COMPONENT_NAME.is_match(&name));
         if frame.returns_jsx && named {
-            found.push(Component { function, ifs: frame.ifs });
+            found.push(Component {
+                function,
+                ifs: frame.ifs,
+            });
         }
     }
     found

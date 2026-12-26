@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { childrenOf, typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import type { LineSpan, Run, RunRegion, UnitNode } from '../typed/extract-types.mts';
-import { statementWindows } from '../typed/typed-views.mts';
+import { statementWindows } from '../../../../../../shared/fix/recipes/extract/windows.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();
@@ -46,12 +46,14 @@ function matches(window: Run, span: LineSpan, sourceFile: TypeScript.SourceFile)
 }
 
 export function lastStatement(statements: Run): TypeScript.Statement {
-  return statements.at(-1) ?? statements[0];
+  const [first, ...rest] = statements;
+  return rest.at(-1) ?? first;
 }
 
-function runsOf(window: readonly TypeScript.Statement[]): Run[] {
-  const [first, ...rest] = window;
-  return first === undefined ? [] : [[first, ...rest]];
+function isRun(
+  window: TypeScript.Statement[],
+): window is [TypeScript.Statement, ...TypeScript.Statement[]] {
+  return window.length > 0;
 }
 
 export function runStatements(
@@ -63,7 +65,8 @@ export function runStatements(
     return undefined;
   }
   const found = statementLists(unit.body)
-    .flatMap((list) => statementWindows(list).flatMap(runsOf))
+    .flatMap((list) => statementWindows(list))
+    .filter(isRun)
     .filter((window) => matches(window, span, sourceFile));
   return found.length === 1 ? found[0] : undefined;
 }

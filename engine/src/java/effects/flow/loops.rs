@@ -7,7 +7,11 @@
 //! reads.
 use super::method::MethodFlow;
 use super::origins::Origins;
-use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
+use super::reach::leaving;
+use crate::java::bytecode::code::opcodes::{
+    GOTO, IRETURN, JSR, LOOKUPSWITCH, PUTFIELD, PUTSTATIC, RETURN, TABLESWITCH,
+};
+use crate::java::context::lifecycle::{ATOMIC_FLAG, STOP_SIGNALS, signal_owner, worker_body};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,11 +22,23 @@ pub struct Loop {
     /// Node ranges `[from, to)` of the retry attempts.
     pub attempts: Vec<(usize, usize)>,
     pub fixed: bool,
+    /// The loop runs for the life of the worker whose body it is: the method is a worker body
+    /// (`context::lifecycle::worker_body`) and every exit of the loop tests a stop signal (a boolean field, or a
+    /// call of `context::lifecycle::STOP_SIGNALS`), or the loop has no conditional exit.
+    pub polling: bool,
+    /// Whether each node from `start` on is in a branch that always leaves the loop (`flow::reach::leaving`); empty
+    /// when none is.
+    leaving: Vec<bool>,
 }
 
 impl Loop {
     pub fn contains(&self, index: usize) -> bool {
         index >= self.start && index <= self.end
+    }
+
+    /// Whether the node can run once per pass: it is in the loop, and not in a branch that always leaves it (#5831).
+    pub fn repeats(&self, index: usize) -> bool {
+        self.contains(index) && !self.leaving.get(index - self.start).copied().unwrap_or(false)
     }
 
     pub fn attempt(&self, index: usize) -> bool {
@@ -54,7 +70,9 @@ impl Region<'_> {
         if !self.inside(successor) {
             return true;
         }
-        let Some(next) = real(self.flow, successor) else { return true };
+        let Some(next) = real(self.flow, successor) else {
+            return true;
+        };
         if returns(self.flow.opcode(next)) {
             return true;
         }
@@ -74,20 +92,30 @@ impl Region<'_> {
             return false;
         }
         let origins = Origins::new(self.flow);
-        let from = |call: usize, at: usize| self.flow.operands(at).iter().any(|operand| {
-            origins.depends_on(Some(operand), |source| source == call)
-        });
+        let from = |call: usize, at: usize| {
+            self.flow
+                .operands(at)
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), |source| source == call))
+        };
         let other_element = |call: usize, at: usize| self.inside(at) && element(at) && !from(call, at);
         let takes_other = |call: usize| {
             let operands = self.flow.operands(call);
-            operands.iter().any(|operand| origins.depends_on(Some(operand), |at| other_element(call, at)))
+            operands
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), |at| other_element(call, at)))
         };
         let inside = |index: usize| self.inside(index) && io(index) && !takes_other(index);
         for index in self.start..=self.end {
             if !self.conditional(index) || !self.exits(index) {
                 continue;
             }
-            if self.flow.operands(index).iter().any(|operand| origins.depends_on(Some(operand), inside)) {
+            if self
+                .flow
+                .operands(index)
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), inside))
+            {
                 return true;
             }
         }
@@ -101,6 +129,45 @@ impl Region<'_> {
         let exit = |index: &usize| self.conditional(*index) && self.exits(*index);
         let mut exits = (self.start..=self.end).filter(exit).peekable();
         taken.peek().is_some() && taken.all(fixed) && exits.peek().is_some() && exits.all(bound)
+    }
+
+    /// Whether every conditional exit tests only a stop signal: a boolean field the loop does not write, or a JDK
+    /// stop-signal call; a loop that switches is not read.
+    fn polls(&self) -> bool {
+        let range = || self.start..=self.end;
+        let written = |name: &str| {
+            range().any(|index| {
+                [PUTFIELD, PUTSTATIC].map(i32::from).contains(&self.flow.opcode(index))
+                    && self.flow.field(index).is_some_and(|field| &*field.name == name)
+            })
+        };
+        let flag = ATOMIC_FLAG.replace('.', "/");
+        let signal = |producer: u32| {
+            let at = producer as usize;
+            self.flow
+                .field(at)
+                .is_some_and(|field| &*field.desc == "Z" && !written(&field.name))
+                || self.flow.call(at).is_some_and(|call| {
+                    &*call.desc == "()Z"
+                        && ((STOP_SIGNALS.contains(&&*call.name) && signal_owner(&call.owner))
+                            || (&*call.name == "get" && *call.owner == *flag))
+                })
+        };
+        let switches = range().any(|index| {
+            [TABLESWITCH, LOOKUPSWITCH]
+                .map(i32::from)
+                .contains(&self.flow.opcode(index))
+        });
+        !switches
+            && range()
+                .filter(|index| self.conditional(*index) && self.exits(*index))
+                .all(|index| {
+                    let operands = self.flow.operands(index);
+                    !operands.is_empty()
+                        && operands
+                            .iter()
+                            .all(|operand| !operand.is_empty() && operand.iter().all(|at| signal(*at)))
+                })
     }
 
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
@@ -139,9 +206,23 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> 
         }
     }
     let found = |(start, end): (&usize, &usize)| {
-        let region = Region { flow, start: *start, end: *end };
+        let region = Region {
+            flow,
+            start: *start,
+            end: *end,
+        };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
-        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]) }
+        let polling = worker_body(&flow.def().name, &*flow.def().desc == "()V") && flow.analyzed() && region.polls();
+        let (fixed, leaving) = (region.fixed([element, fixed, bound]), leaving(flow, *start, *end));
+        Loop {
+            start: *start,
+            end: *end,
+            paging,
+            attempts,
+            fixed,
+            polling,
+            leaving,
+        }
     };
     regions.iter().map(found).collect()
 }

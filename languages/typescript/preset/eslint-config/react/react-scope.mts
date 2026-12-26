@@ -1,8 +1,6 @@
 import { optionalText } from '../../../../../shared/values/readers.mts';
 import type { Linter } from 'eslint';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { codeExtensions } from '../../layout.mts';
 import {
   defaultStylingApproach,
@@ -17,14 +15,14 @@ import {
   type ScopeLayout,
   linterConfigs,
 } from '../typed/config-types.mts';
-import { domainGlobsFor } from '../typed/glob-views.mts';
-import { stylingApproachFor as untypedStylingApproachFor } from './react-styling.mts';
+import { stylingApproachFor } from './react-styling.mts';
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import {
   REACT_PLATFORM_SETTING,
   thirdPartyReactRuleIds,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { domainGlobsFor } from '../strict/strict-domain.mts';
 import {
   isReactNativePackage,
   productionScope,
@@ -32,18 +30,17 @@ import {
   readDependencyNames,
   storyGlobs,
   testsCleanUpAutomatically,
-} from '../typed/scope-views.mts';
+} from '../scope-support.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
+
+const ERROR = 'error';
 
 export { isReactProject } from '../scope-support.mts';
 
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
-const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRuleIds.includes(id));
-
-const stylingApproachFor: (input: {
-  projectRoot: string;
-  react: ReactScope;
-  layout: ResolvedLayout | undefined;
-}) => unknown = untypedStylingApproachFor;
+const typedRules = new Set(typedRuleIds);
+const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRules.has(id));
 
 function scannableLayout(layout: ResolvedLayout) {
   return typeof layout.projectCodeFiles === 'function' ? layout : undefined;
@@ -97,18 +94,18 @@ export async function reactSyntaxConfigFor(
       ...reactVersionSettings(react.major),
       plugins: { nitpicker: nitpickerRules, ...reactPlugins },
       rules: {
-        'react-hooks/rules-of-hooks': 'error',
-        'react-hooks/exhaustive-deps': 'error',
+        'react-hooks/rules-of-hooks': ERROR,
+        'react-hooks/exhaustive-deps': ERROR,
         ...Object.fromEntries(
-          [...nitpickerReactRuleIds, ...untypedThirdPartyRuleIds].map((id) => [id, 'error']),
+          [...nitpickerReactRuleIds, ...untypedThirdPartyRuleIds].map((id) => [id, ERROR]),
         ),
         ...accessibilityRuleOptions,
-        'nitpicker/no-runtime-exclusive-props-check': 'error',
-        'nitpicker/react-no-effect-derived-state': 'error',
-        'nitpicker/react-no-effect-data-fetching': 'error',
-        'nitpicker/react-no-hardcoded-colors': 'error',
+        'nitpicker/no-runtime-exclusive-props-check': ERROR,
+        'nitpicker/react-no-effect-derived-state': ERROR,
+        'nitpicker/react-no-effect-data-fetching': ERROR,
+        'nitpicker/react-no-hardcoded-colors': ERROR,
         'nitpicker/react-single-styling-approach': [
-          'error',
+          ERROR,
           { approach: react.styling ?? defaultStylingApproach },
         ],
       },
@@ -119,7 +116,7 @@ export async function reactSyntaxConfigFor(
       plugins: { nitpicker: nitpickerRules, 'testing-library': testingLibraryPlugin },
       settings: testingLibrarySettings,
       rules: {
-        ...Object.fromEntries(reactTestRuleIds.map((id) => [id, 'error'])),
+        ...Object.fromEntries(reactTestRuleIds.map((id) => [id, ERROR])),
         ...(react.reactNative === true ? { 'testing-library/no-test-id-queries': 'off' } : {}),
         ...(react.autoCleanup === false ? { 'testing-library/no-manual-cleanup': 'off' } : {}),
       },
@@ -156,13 +153,13 @@ async function reactTypedConfigFor(layout: ResolvedLayout, platform: string | un
       ...platformSettings(platform),
       plugins: { '@typescript-eslint': tseslint.plugin, 'react-x': reactPlugins['react-x'] },
       rules: {
-        ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, 'error']))),
+        ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, ERROR]))),
         '@typescript-eslint/no-confusing-void-expression': [
-          'error',
+          ERROR,
           { ignoreVoidReturningFunctions: true },
         ],
         '@typescript-eslint/no-misused-promises': [
-          'error',
+          ERROR,
           { checksVoidReturn: { attributes: false } },
         ],
       },

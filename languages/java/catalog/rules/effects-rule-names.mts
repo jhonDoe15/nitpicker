@@ -18,6 +18,13 @@ export const JOB_LOOP_WITHOUT_ITEM_ISOLATION = 'JobLoopWithoutItemIsolation';
 export const SOFT_DELETE_FILTER_MISSING = 'SoftDeleteFilterMissing';
 export const DELETED_ITEM_IN_MEMORY = 'DeletedItemInMemory';
 export const HANDLER_WITHOUT_AUTH = 'HandlerWithoutAuth';
+export const OVERRIDE_DROPS_BASE_STATE = 'OverrideDropsBaseState';
+export const STATIC_IO_ACCESS = 'StaticIoAccess';
+export const ENTITY_RELOADED_AFTER_BULK_UPDATE = 'EntityReloadedAfterBulkUpdate';
+export const ASYNC_READ_BEFORE_COMMIT = 'AsyncReadBeforeCommit';
+export const SWALLOWED_ROLLBACK = 'SwallowedRollback';
+export const LOST_UPDATE = 'LostUpdate';
+export const LAST_DAY_LEFT_OUT = 'LastDayLeftOut';
 
 export const EFFECTS_RULE_NAMES: readonly string[] = [
   IO_CALL_IN_LOOP,
@@ -40,4 +47,11 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   SOFT_DELETE_FILTER_MISSING,
   DELETED_ITEM_IN_MEMORY,
   HANDLER_WITHOUT_AUTH,
+  OVERRIDE_DROPS_BASE_STATE,
+  STATIC_IO_ACCESS,
+  ENTITY_RELOADED_AFTER_BULK_UPDATE,
+  ASYNC_READ_BEFORE_COMMIT,
+  SWALLOWED_ROLLBACK,
+  LOST_UPDATE,
+  LAST_DAY_LEFT_OUT,
 ];

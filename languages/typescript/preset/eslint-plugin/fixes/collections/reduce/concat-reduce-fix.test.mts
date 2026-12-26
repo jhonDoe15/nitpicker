@@ -1,6 +1,5 @@
 import { fixCases, typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/collections/no-accumulator-concat.mts';
 
 const header = [
   'type Row = {',
@@ -41,7 +40,7 @@ function fn(body: string, parameters = 'rows: Row[]') {
 
 const { fixes, declines } = fixCases({ typed, header, errors: ERR });
 
-tester.run('no-accumulator-concat reduce fixes', rule, {
+tester.run('no-accumulator-concat reduce fixes', {
   valid: [],
   invalid: [
     fixes(fn('rows.reduce((acc, r) => acc.concat(r.tags), [])'), fn('rows.flatMap((r) => r.tags)')),
@@ -131,7 +130,7 @@ tester.run('no-accumulator-concat reduce fixes', rule, {
   ],
 });
 
-lowLib.tester.run('no-accumulator-concat reduce fixes without flatMap', rule, {
+lowLib.tester.run('no-accumulator-concat reduce fixes without flatMap', {
   valid: [],
   invalid: [
     {
@@ -142,7 +141,7 @@ lowLib.tester.run('no-accumulator-concat reduce fixes without flatMap', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-accumulator-concat reduce fixes without types', rule, {
+typescriptRuleTester().run('no-accumulator-concat reduce fixes without types', {
   valid: [],
   invalid: [
     { code: 'rows.reduce((acc, r) => acc.concat(r.tags), []);', errors: ERR, output: null },

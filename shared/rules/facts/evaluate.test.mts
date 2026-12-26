@@ -1,15 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { LANGUAGES, RULES } from '../../policy.mts';
-import { DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
-import { exceptionHint } from '../exceptions.mts';
-import { sharedFactFindings } from './evaluate.mts';
 import {
+  enforcementOf,
   FACT_RULE_LANGUAGES,
   FACT_RULE_LISTS,
   OWN_TOOL,
   registeredFactRules,
   sharedFactExceptionRules,
 } from '../../project-rules/fact-rules.mts';
+import { describe, expect, it } from 'vitest';
+import { RULES } from '../../policy.mts';
+import { PRESET_IDS } from '../../languages/presets.mts';
+import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { exceptionHint } from '../exceptions.mts';
+import { sharedFactFindings } from './evaluate.mts';
 import {
   exception,
   firstOf,
@@ -25,7 +27,7 @@ const PERSISTENCE = 'foreign-feature-persistence';
 function factRulesOf(language: string): string[] {
   return Object.entries(FACT_RULE_LANGUAGES)
     .filter(([, languages]) => {
-      const column = languages[language];
+      const column = enforcementOf(languages, language);
       return column === true || column === 'partial';
     })
     .map(([rule]) => rule);
@@ -45,7 +47,7 @@ describe('the shared fact rules', () => {
     const registered = Object.entries(FACT_RULE_LANGUAGES);
     expect(
       registered.map(([rule, languages]) => [rule, Object.keys(languages).toSorted()]),
-    ).toEqual(registered.map(([rule]) => [rule, LANGUAGES.toSorted()]));
+    ).toEqual(registered.map(([rule]) => [rule, PRESET_IDS.toSorted()]));
     expect(
       registered.map(([rule]) => [rule, RULES.find(({ id }) => id === rule)?.enforcedBy]),
     ).toEqual(
@@ -70,7 +72,7 @@ describe('the shared fact rules', () => {
         python: true,
         kotlin: true,
         go: true,
-        rust: false,
+        rust: true,
       })),
     );
     expect(registeredFactRules('typescript')).not.toContain(FEATURE_RULES[0]);
@@ -220,7 +222,7 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       CONSOLE,
-      ...DESIGN_RULES,
+      ...DESIGN_RULES.filter((rule) => !['refused-member', 'pass-through-module'].includes(rule)),
     ];
     expect(registeredFactRules('python')).toEqual(python);
     expect(registeredFactRules('go')).toEqual([
@@ -238,12 +240,15 @@ describe('the shared fact rules', () => {
       'test-only-export',
       'doc-comment-content',
       'test-console-output',
-      ...DESIGN_RULES,
+      ...DESIGN_RULES.filter((rule) => !['refused-member', 'pass-through-module'].includes(rule)),
     ]);
     withLanguageRegistered('public-alternative-bypass', 'go', () => {
-      expect(sharedFactExceptionRules()).toEqual(
-        python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
-      );
+      expect(sharedFactExceptionRules()).toEqual([
+        ...python.toSpliced(python.indexOf('result-slip') + 1, 0, 'integer-slip'),
+        ...MODEL_DESIGN_RULES.filter((rule) => rule === 'shallow-module'),
+        'refused-member',
+        'pass-through-module',
+      ]);
       expect(registeredFactRules('go').includes('public-alternative-bypass')).toBe(true);
       expect(registeredFactRules('python')).toEqual(python);
     });

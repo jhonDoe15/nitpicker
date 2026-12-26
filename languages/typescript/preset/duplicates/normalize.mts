@@ -1,16 +1,16 @@
 import { optionalText } from '../../../../shared/values/readers.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import { readLayout } from '../../adapters/typed/head-policy.mts';
+import { sharesOnlyRowShape } from './rows/row-shapes.mts';
+import { sourceRoot, type JscpdClone } from './typed.mts';
+import { readLayout } from '../head-policy.mts';
+import { evaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
+import { jscpdClones } from '../../../../core/tooling/jscpd/jscpd-clones.mts';
 import {
-  evaluateDuplicates,
-  jscpdClones,
   renamedClones,
   renamedFindings,
-  sourceRoot,
-  type JscpdClone,
-  withoutImportOnlyClones,
   withoutRenamedCopies,
-} from './typed.mts';
+} from '../../../../shared/renamed-clones/findings.mts';
+import { withoutImportOnlyClones } from '../../../../core/tooling/jscpd/import-only.mts';
 
 const IDENTIFIER = String.raw`[\p{L}_$][\p{L}\p{N}_$]*`;
 const FUNCTION_DECLARATION = String.raw`\bfunction\s*(?:\*\s*)?${IDENTIFIER}\s*[<(]`;
@@ -59,11 +59,12 @@ export function normalizeDuplicates(
     ),
     'typescript',
   );
+  const isRowShape = sharesOnlyRowShape(projectRoot);
   const renamed =
     renamedReport === undefined
       ? []
       : renamedClones(jscpdClones(renamedReport, []), { projectRoot, syntax: 'typescript' }).filter(
-          (clone) => !isRepeatedTestData(clone, isTestFile, clone.original),
+          (clone) => !(isRepeatedTestData(clone, isTestFile, clone.original) || isRowShape(clone)),
         );
   return [
     ...evaluateDuplicates(withoutRenamedCopies(plain, renamed), analyzerName),

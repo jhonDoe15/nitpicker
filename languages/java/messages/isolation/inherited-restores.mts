@@ -1,12 +1,11 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import {
   importsOf,
   packageOf,
   pathInside,
   readJavaSource,
 } from '../../adapters/review-rules/java-sources.mts';
-import { escapeRegExp } from '../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { sourceFileOf, sourceLocator } from '../../adapters/source-locator/source-locator.mts';
 import { dropClearedPmdFindings } from './cleared-findings.mts';
 
 type RestoreFinding = {
@@ -170,12 +169,11 @@ function locator(
   projectRoot: string,
   roots: readonly string[],
 ): (fqcn: string) => string | undefined {
-  return (fqcn) =>
-    roots
-      .map((root) =>
-        pathInside(projectRoot, path.posix.join(root, `${fqcn.replaceAll('.', '/')}.java`)),
-      )
-      .find((candidate) => existsSync(candidate));
+  const locate = sourceLocator(projectRoot, roots);
+  return (fqcn) => {
+    const file = sourceFileOf(locate, fqcn, undefined);
+    return file?.endsWith('.java') === true ? pathInside(projectRoot, file) : undefined;
+  };
 }
 
 function restoredOrUnreadable(

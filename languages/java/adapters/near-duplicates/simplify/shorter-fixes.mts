@@ -1,6 +1,6 @@
 import type { Node, Parser } from 'web-tree-sitter';
 import { shorterConditions } from '../../../../../shared/rules/shorter/condition-sites.mts';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { Unit } from '../jvm-types.mts';
 
 type Site = ReturnType<typeof shorterConditions>[number];
@@ -66,12 +66,12 @@ function nodeFor(root: Node, site: Site): Node | undefined {
     (node) => node.startPosition.row + 1 === site.node.start && compact(node.text) === wanted,
   );
   const ids = new Set(found.map(({ id }) => id));
-  const outermost = found.filter((node) => !ids.has(node.parent?.id ?? -1));
+  const outermost = found.filter((node) => !ids.has(Number(node.parent?.id)));
   return outermost.length === 1 ? outermost[0] : undefined;
 }
 
 function replacement(node: Node, form: string): string {
-  return OPERATOR_PARENTS.has(node.parent?.type ?? '') ? `(${form})` : form;
+  return OPERATOR_PARENTS.has(String(node.parent?.type)) ? `(${form})` : form;
 }
 
 function fixOf(root: Node, site: Site, file: string): ShorterFix[] {

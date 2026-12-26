@@ -5,12 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pythonClassLimitFindings } from '../adapters/size/python-size.mts';
 import { classesReportOf } from '../adapters/size/typed/classes-report-reader.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { createMetrics, pythonUsable, script } from './python-helpers.mts';
-import {
-  listProductionModules,
-  pythonFileLimitFindings,
-  writeSourceListing,
-} from './typed/metric-views.mts';
+import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
+import { listProductionModules, writeSourceListing } from '../adapters/analysis/python-sources.mts';
+import { pythonFileLimitFindings } from '../adapters/analysis/python-structure.mts';
+import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
 const { directory, cleanup } = createMetrics();
 
@@ -30,7 +28,10 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
   const project = { sourceRoots };
   const { listing } = writeSourceListing({ projectRoot: root, reportRoot, project });
   const output = [path.join(reportRoot, 's.json'), root, listing, path.join(reportRoot, 'c.json')];
-  const result = spawnSync('python3', [script, ...output], { encoding: 'utf8' });
+  const result = spawnSync('python3', [script, ...output], {
+    encoding: 'utf8',
+    timeout: PROBE_TIMEOUT_MS,
+  });
   expect(result.stderr).toBe('');
   const report = classesReportOf(readFileSync(path.join(reportRoot, 'c.json'), 'utf8'));
   const modules = listProductionModules(root, sourceRoots);

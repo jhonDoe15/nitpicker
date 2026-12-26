@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-eager-initial-value.mts';
 
 const tester = createReactRuleTester();
 
@@ -20,7 +19,7 @@ function invalid(
   return { filename, code: inPanel(body), errors: [{ messageId, data }] };
 }
 
-tester.run('react-no-eager-initial-value', rule, {
+tester.run('react-no-eager-initial-value', {
   valid: [
     'const [times, setTimes] = useState(() => getTimes(range, now));',
     'const [runner] = useState(() => new AlertingQueryRunner());',
@@ -29,6 +28,7 @@ tester.run('react-no-eager-initial-value', rule, {
     'const [value] = useState(props.initial);',
     'const [value] = useState(range.from);',
     'const [value] = useState(null);',
+    'const [value] = useState(range.from.toString());',
     'const [value] = useState(initial);',
     'const [times] = useState(getTimes(range, now));',
     'const [list] = useState(items.filter(isActive));',
@@ -106,7 +106,7 @@ tester.run('react-no-eager-initial-value', rule, {
   ],
 });
 
-tester.run('react-no-eager-initial-value server components', rule, {
+tester.run('react-no-eager-initial-value server components', {
   valid: [
     {
       filename,
@@ -115,6 +115,18 @@ tester.run('react-no-eager-initial-value server components', rule, {
     {
       filename: filename.replace('panel', 'providers.server'),
       code: 'export function Page() { const client = new QueryClient(); return <p />; }',
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('react-no-eager-initial-value with unnamed callees', {
+  valid: [
+    valid('const [value] = useState(factories[0]());'),
+    valid('const [value] = useState(build()());'),
+    {
+      filename,
+      code: "import { createStore } from 'redux'; export const store = createStore(reducer);",
     },
   ],
   invalid: [],

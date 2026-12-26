@@ -4,18 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect } from 'vitest';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { run } from '../../execution/python-process.mts';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
-import { FACTS_REPORT } from '../python-facts.mts';
+import { run } from '../../execution/processes/python-process.mts';
+import { createToolContext } from '../../python-tools.mts';
+import { FACTS_REPORT, readFactFindings, collectFacts } from '../python-facts.mts';
 import type { IngestedFinding } from '../../typed/report/report-types.mts';
-import { readFactFindings } from '../../typed/report/report-views.mts';
-import { collectFacts, type FactsReport } from '../../test-support/views/test-views.mts';
+import type { FactsBundle } from '../typed/facts-types.mts';
 
 type FactsProject = {
   factsOf: (
     files: Files,
     options?: { base?: Files; moves?: unknown },
-  ) => FactsReport & { findings: () => IngestedFinding[] };
+  ) => FactsBundle & { findings: () => IngestedFinding[] };
   nearDuplicates: (files: Files) => IngestedFinding[];
   cleanup: () => void;
 };

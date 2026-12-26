@@ -26,11 +26,16 @@ pub fn check<'t>(context: &Context, own: &str, label: &str, body: Node<'t>) {
     let mut seen: HashMap<(String, String, &'static str), (usize, Option<(Node<'t>, usize)>)> = HashMap::new();
     let mut order = Vec::new();
     for node in nodes.into_iter().filter(|node| operands::comparison(context, *node)) {
-        let Some(kind) = operands::floating(context, node) else { continue };
+        let Some(kind) = operands::floating(context, node) else {
+            continue;
+        };
         if !operands::alone(context, node) {
             continue;
         }
-        let sides = ["left", "right"].map(|side| node.child_by_field_name(side).map(|side| operands::identity(context, side, kind)).unwrap_or_default());
+        let sides = ["left", "right"].map(|side| {
+            node.child_by_field_name(side)
+                .map_or_default(|side| operands::identity(context, side, kind))
+        });
         let [left, right] = sides;
         let key = (left, right, kind);
         let entry = seen.entry(key.clone()).or_insert_with(|| {
@@ -43,9 +48,19 @@ pub fn check<'t>(context: &Context, own: &str, label: &str, body: Node<'t>) {
         }
     }
     for key in order {
-        let Some((node, line)) = seen.get(&key).and_then(|entry| entry.1) else { continue };
+        let Some((node, line)) = seen.get(&key).and_then(|entry| entry.1) else {
+            continue;
+        };
         let message = format!("{label} incorrectly handles {} value", key.2);
         let shown = operands::place(context, own, node, key.2);
-        context.report_listed(PATTERN, node, line, message, shown, 2, vec![label.to_string(), key.2.to_string()]);
+        context.report_listed(
+            PATTERN,
+            node,
+            line,
+            message,
+            shown,
+            2,
+            vec![label.to_string(), key.2.to_string()],
+        );
     }
 }

@@ -5,5 +5,5 @@ export function normalized(name: string): string {
 }
 
 export function headWord(name: string): string {
-  return (name.split(WORD_BREAK).at(-1) ?? '').toLowerCase().replace(/s$/u, '');
+  return name.split(WORD_BREAK).slice(-1).join('').toLowerCase().replace(/s$/u, '');
 }

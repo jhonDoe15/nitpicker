@@ -1,7 +1,7 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { withHint } from './typed/rule-views.mts';
-import { withoutFixes } from './rule-hints.mts';
+import { ruleNamed } from './typed/rule-views.mts';
+import { withoutFixes, withHint } from './rule-hints.mts';
 
 const hint = ' Add an exception.';
 
@@ -122,5 +122,11 @@ describe('withoutFixes', () => {
     };
 
     expect(withoutFixes(fixing).meta).toEqual({ type: 'problem' });
+  });
+});
+
+describe('ruleNamed', () => {
+  it('throws for a name the plugin has no rule for', () => {
+    expect(() => ruleNamed({}, 'purity')).toThrow('No rule named purity');
   });
 });

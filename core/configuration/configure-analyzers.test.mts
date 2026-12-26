@@ -9,13 +9,14 @@ import {
 import { createJavaAnalyzer } from '../../languages/java/adapters/java-analyzer.mts';
 import { createGoAnalyzers } from '../../languages/go/adapters/go-analyzer.mts';
 import { configureAnalyzers } from './configure-analyzers.mts';
+import { presetAnalyzers } from './preset-analyzers.mts';
 import { analyzersOf, type Analyzer } from '../../shared/values/analyzers.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import { analyzerNamed } from './test-support/analyzer-access.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { describeConfigOverrides } from './config.mts';
 import { validateConfig } from './validate.mts';
-import { loadAllLanguages } from '../languages/language-table.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
 await loadAllLanguages();
 
@@ -36,6 +37,26 @@ function goAnalyzers(): Analyzer[] {
 }
 
 describe('configureAnalyzers', () => {
+  it('starts a custom analyzer with the environment of the run', () => {
+    const config = { analyzers: [{ name: 'house-rules', command: './check.sh' }] };
+
+    const configured = configureAnalyzers([], config, {
+      headPolicy: undefined,
+      environment: { HOUSE: 'rules' },
+    });
+
+    expect(
+      fieldOf(
+        analyzerNamed(configured, 'house-rules').createInvocation({ projectRoot: '/work' }),
+        'env',
+      ),
+    ).toEqual({
+      HOUSE: 'rules',
+      NITPICKER_ANALYZER: 'house-rules',
+      NITPICKER_PROJECT_ROOT: '/work',
+    });
+  });
+
   it('applies disable, custom analyzers and the legacy inventory in one place', () => {
     const config = {
       disable: ['duplicates'],
@@ -109,7 +130,7 @@ describe('configureAnalyzers', () => {
   });
 
   it('leaves the mutation analyzer of another preset alone', () => {
-    const config = { preset: 'typescript', exclude: ['gen/**'] };
+    const config = { preset: DEFAULT_PRESET, exclude: ['gen/**'] };
 
     const configured = configureAnalyzers(packageAnalyzers, config, {
       headPolicy: resolveHeadPolicy(config),
@@ -162,7 +183,7 @@ describe('the baseline moves file', () => {
   }
 
   it('reaches the TypeScript structure analyzer, whose sibling-copy-edit reads the base', () => {
-    const args = configuredArguments('typescript', packageAnalyzers, 'structure');
+    const args = configuredArguments(DEFAULT_PRESET, packageAnalyzers, 'structure');
 
     expect(args.slice(-4)).toEqual([
       '--baseline-root',
@@ -282,5 +303,20 @@ describe('analyzer timeouts', () => {
     expect(
       describeConfigOverrides({ analyzerTimeoutMinutes: { java: 60 }, disable: ['crap'] }),
     ).toEqual(['disable: ["crap"]']);
+  });
+});
+
+describe('a config that names a preset no language serves', () => {
+  it('adds only the repository checks and leaves the analyzers as they are', () => {
+    const config = { preset: 'cobol' };
+    const analyzers = presetAnalyzers(config, undefined, {});
+    const configured = configureAnalyzers(analyzers, config, {
+      headPolicy: undefined,
+      environment: {},
+    });
+
+    expect(configured.map(({ name }) => name)).toEqual(
+      analyzersOf(analyzers).map(({ name }) => name),
+    );
   });
 });

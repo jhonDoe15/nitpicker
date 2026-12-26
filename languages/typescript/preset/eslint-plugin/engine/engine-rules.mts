@@ -6,29 +6,27 @@ import { MODULE_ENGINE_RULES } from './module-rules/module-rule-facts.mts';
 import { REACT_ENGINE_RULES } from './react-rules/react-engine-rules.mts';
 import { RUNTIME_ENGINE_RULES } from './runtime-rules.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
-import { productionModulePath } from '../test-isolation/production-source.mts';
-import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../layout.mts';
+import { loadsProductionModule } from '../test-isolation/production-source.mts';
+import { stylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
 import {
   isExemptPath,
   reachesProduction,
 } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
-import { readLayout } from '../rules/typed/policy-views.mts';
+import { readLayout } from '../../head-policy.mts';
 import path from 'node:path';
-import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
+import { featureOf } from './facts/contract-feature.mts';
 import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import { joinsFact } from './facts/joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
-import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
+import { centralHandler } from './react-rules/react-project-facts.mts';
 import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';
 import { LOGIC_ENGINE_RULES } from './logic-rules/logic-engine-rules.mts';
 import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
-
-const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const TYPED = { needs: 'types' } as const;
 const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };
@@ -91,8 +89,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'no-internal-module-mocks',
     {
       conditions: {
-        'production-module': (value, filename) =>
-          productionModulePath(value, filename) !== undefined,
+        'production-module': loadsProductionModule,
       },
     },
   ],
@@ -159,6 +156,8 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-shared-test-state', {}],
   ['no-silent-catch', {}],
   ['no-log-and-rethrow', {}],
+  ['no-unhandled-request-passthrough', {}],
+  ['no-moving-image-in-tests', {}],
   ['no-string-as-regex', TYPED],
   ['no-swapped-arguments', TYPED],
   [
@@ -192,6 +191,9 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ],
   ['no-unmapped-exception', TYPED],
   ['no-unscoped-record-access', TYPED],
+  ['no-optional-orm-filter', TYPED],
+  ['no-full-list-for-early-answer', TYPED],
+  ['no-key-list-lookup', TYPED],
   ['no-unatomic-writes', { facts: jsonFacts('orms', 'opensTransactions') }],
   ['no-unbounded-query-array', {}],
   ['no-unordered-query', {}],
@@ -200,13 +202,14 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-unresolved-relative-url', {}],
   ['no-unsafe-deserialization', { facts: optionFacts('yamlMajor') }],
   ['no-unstripped-remote-text', {}],
-  ['no-uncoerced-request-input', {}],
+  ['no-uncoerced-request-input', { facts: optionFacts('castsOnly') }],
   [
     'no-untrimmed-request-text',
     { facts: (filename) => ({ 'global-trimmer': String(hasGlobalTrimmer(filename)) }) },
   ],
   ['no-slash-only-redirect-guard', {}],
   ['no-route-without-auth', { facts: jsonFacts('entries') }],
+  ['no-misplaced-middleware', {}],
   ['no-sql-string-building', { facts: optionFacts('sqlLibrary') }],
   ['no-weak-hash', {}],
   ['no-unversioned-orm-entity', TYPED],

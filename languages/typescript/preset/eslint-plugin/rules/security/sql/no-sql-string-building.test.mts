@@ -1,10 +1,6 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import {
-  rule as noSqlStringBuilding,
-  taggedForm as untypedTaggedForm,
-} from './no-sql-string-building.mts';
+import { taggedForm } from './test-support/tagged-form.mts';
 
-const taggedForm: (library?: string) => string = untypedTaggedForm;
 const tester = typescriptRuleTester();
 const built = (kind: string) => [{ messageId: 'sqlBuilt', data: { kind, tagged: taggedForm() } }];
 const template = built('a template literal');
@@ -20,9 +16,10 @@ const sharedInertParts = [
   `export const find = () => pool.query(\`SELECT * FROM t WHERE x = \${part${String(DIAMONDS)}}\`);`,
 ].join('\n');
 
-tester.run('no-sql-string-building', noSqlStringBuilding, {
+tester.run('no-sql-string-building', {
   valid: [
     sharedInertParts,
+    'export const f = (box, n) => { box.sql += "x"; n -= 1; return n; };',
     'export const find = (id) => pool.query("SELECT * FROM users WHERE id = $1", [id]);',
     'export const find = (id) => pool.query("SELECT * FROM users WHERE id = ?", [id]);',
     'export const find = (id) => db.execute(`SELECT * FROM users WHERE id = :id`, { id });',
@@ -33,6 +30,10 @@ tester.run('no-sql-string-building', noSqlStringBuilding, {
     'const BASE = "SELECT * FROM users"; export const all = () => pool.query(BASE + " ORDER BY name");',
     'export const page = (n) => pool.query(`SELECT * FROM users LIMIT ${Number(n)}`);',
     'export const page = (n) => pool.query(`SELECT * FROM users LIMIT ${Math.min(n, 100)}`);',
+    ...['~id', 'void id', '-id', '!id', 'typeof id', 'delete box.id'].map(
+      (value) =>
+        `export const find = (id, box) => db.query(\`select * from t where a = \${${value}}\`);`,
+    ),
     'export const page = (items) => pool.query(`SELECT * FROM users LIMIT ${items.length}`);',
     'export const many = (ids) => pool.query(`SELECT * FROM users WHERE id IN (${ids.map(() => "?").join(",")})`, ids);',
     'export const many = (ids) => { const marks = ids.map((_, i) => `$${i + 1}`).join(", "); return pool.query(`SELECT * FROM users WHERE id IN (${marks})`, ids); };',
@@ -163,4 +164,85 @@ tester.run('no-sql-string-building', noSqlStringBuilding, {
       errors: [template, template].flat(),
     },
   ],
+});
+
+const statement = 'SELECT * FROM users WHERE';
+const marked = (body: string) => `export const find = (ids) => { ${body} };`;
+const inList = (list: string) => `pool.query(\`${statement} id IN (\${${list}})\`)`;
+const filtered = (list: string) => `pool.query(\`${statement} \${${list}.join(" AND ")}\`)`;
+
+tester.run('no-sql-string-building on lists built in code', {
+  valid: [
+    marked(
+      `return ${inList('Array.from({ length: ids.length }, (_, i) => `$${i + 1}`).join(", ")')};`,
+    ),
+    marked(`return ${inList('ids.map(() => { return "?"; }).join()')};`),
+    marked(`return ${inList('["?", ...["?"]].join()')};`),
+    marked(`let marks = ["?"]; marks = ids.map(() => "?"); return ${inList('marks.join()')};`),
+    marked(
+      `const marks = ["?"]; marks[0] = "?"; use(marks.length); return ${inList('marks.join()')};`,
+    ),
+    marked(`return ${inList('new Array(ids.length).fill("?").join()')};`),
+    marked(`return ${inList('Array.from(["?"]).join()')};`),
+    marked(`return ${inList('["?"].filter(Boolean).join()')};`),
+    'export const page = (offset) => pool.query(`SELECT * FROM users OFFSET ${-offset}`);',
+    'export const page = (page, size) => pool.query(`SELECT * FROM users OFFSET ${page * size}`);',
+    'export const save = (sql, table) => { sql += table; return pool.query(sql); };',
+    'export const find = (id) => getOrm().literal("name = " + id);',
+    'export const find = (id) => users.where("id = " + id);',
+    'export const find = (id) => this.db.where("id = " + id);',
+  ],
+  invalid: [
+    marked(`return ${inList('ids.map(toText).join()')};`),
+    marked(`return ${inList('ids.map((id) => { if (!id) return; return id; }).join()')};`),
+    marked(`return ${inList('["?", , ids].join()')};`),
+    marked(`let marks = ["?"]; marks = ids; return ${inList('marks.join()')};`),
+    marked(`let marks = ["?"]; marks++; return ${inList('marks.join()')};`),
+    marked(`var marks = ["?"]; var marks = ids; return ${inList('marks.join()')};`),
+    marked(`const conditions = []; addFilters(conditions); return ${filtered('conditions')};`),
+    marked(`const conditions = []; conditions.join = () => ids; return ${filtered('conditions')};`),
+    marked(`const marks = ["?"]; marks.fill(ids); return ${inList('marks.join()')};`),
+    marked(`return ${inList('new Array(3).fill().join()')};`),
+    marked(`return ${inList('new Array(3).fill(ids).join()')};`),
+    marked(`return ${inList('MARKS.join()')};`),
+    marked(`return ${inList('["?"].concat(ids).join()')};`),
+    marked(`return ${inList('getMarks().join()')};`),
+    marked(
+      `const known = new Set(); if (!known.has(ids)) throw new Error(); return ${inList('ids')};`,
+    ),
+    'export const all = () => pool.query(`SELECT * FROM ${TABLE_NAME}`);',
+    'export const find = () => pool.query(`SELECT * FROM users WHERE id = ${factory()()}`);',
+    'export const find = (id) => pool.query(`SELECT * FROM users WHERE id = ${id.toBase64()}`);',
+    'export const page = async () => pool.query(`SELECT * FROM users LIMIT ${await getLimit()}`);',
+    'export const find = (id) => getRunner()(`SELECT * FROM users WHERE id = ${id}`);',
+  ].map((code) => ({ code, errors: template })),
+});
+
+tester.run('no-sql-string-building on builders and appended text', {
+  valid: [],
+  invalid: [
+    'export const find = (clause, id) => { clause += id; return knex.whereRaw(clause); };',
+    'export const find = (id) => { let clause; clause += id; return knex.whereRaw(clause); };',
+    'export const find = (id) => userRepo.createQueryBuilder("u").leftJoin("u.team", "t").where("u.id = " + id);',
+    'export const find = (id) => getDb().raw("SELECT * FROM users WHERE id = " + id);',
+    'export const find = (id) => pool.query(["SELECT * FROM users WHERE id =", , id].join(" "));',
+  ].map((code, index) => ({
+    code,
+    errors: index === 4 ? built('a string method') : concatenation,
+  })),
+});
+
+tester.run('no-sql-string-building on a clause with two values', {
+  valid: [],
+  invalid: [
+    { code: 'export const find = (a, b) => qb.where(`a = ${a} AND b = ${b}`);', errors: template },
+  ],
+});
+
+tester.run('no-sql-string-building: formatted starts and unary values', {
+  valid: [
+    'import mysql from "mysql2"; export function f(id) { let sql = mysql.format("SELECT * FROM t WHERE a = ?", [id]); sql += " LIMIT 1"; return pool.query(sql); }',
+    'export const f = async (id) => pool.query(`SELECT * FROM t WHERE a = ${typeof id}`);',
+  ],
+  invalid: [],
 });

@@ -1,10 +1,9 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import { typeormCases } from '../../../../test-support/queries/batch-cases.mts';
 
 const { project, pair } = typeormCases(ormProject('typeorm-groups'), 'batchGroups');
 
-project.tester.run('typeorm lists grouped by key', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lists grouped by key', {
   valid: [],
   invalid: [
     pair(

@@ -1,0 +1,129 @@
+=== github label name
+--- src/a.ts
+import { octokit } from './lib';
+export async function f(owner, repo, name) {
+  const label = await octokit.rest.issues.getLabel({ owner, repo, name }).catch(() => null);
+  if (!label) await octokit.rest.issues.createLabel({ owner, repo, name, color: 'red' });
+}
+=== github release tag
+--- src/a.ts
+import { octokit } from './lib';
+export async function f(owner, repo, tag) {
+  const release = await octokit.rest.repos.getReleaseByTag({ owner, repo, tag }).catch(() => null);
+  if (!release) await octokit.rest.repos.createRelease({ owner, repo, tag_name: tag });
+}
+=== github ref
+--- src/a.ts
+import { octokit } from './lib';
+export async function f(owner, repo, ref, sha) {
+  const existing = await octokit.rest.git.getRef({ owner, repo, ref }).catch(() => null);
+  if (!existing) await octokit.rest.git.createRef({ owner, repo, ref: `refs/${ref}`, sha });
+}
+=== k8s secret
+--- src/a.ts
+import { k8s } from './lib';
+export async function f(name, ns, body) {
+  const existing = await k8s.readNamespacedSecret(name, ns).catch(() => null);
+  if (!existing) await k8s.createNamespacedSecret(ns, body);
+}
+=== k8s namespace object
+--- src/a.ts
+import { k8s } from './lib';
+export async function f(name) {
+  const existing = await k8s.readNamespace({ name }).catch(() => null);
+  if (!existing) await k8s.createNamespace({ body: { metadata: { name } } });
+}
+=== aws role name
+--- src/a.ts
+import { iam } from './lib';
+export async function f(RoleName, doc) {
+  const role = await iam.send(new GetRoleCommand({ RoleName })).catch(() => null);
+  if (!role) await iam.send(new CreateRoleCommand({ RoleName, AssumeRolePolicyDocument: doc }));
+}
+=== aws function name
+--- src/a.ts
+import { iam } from './lib';
+export async function f(name, Code) {
+  const existing = await iam.send(new GetFunctionCommand({ FunctionName: name })).catch(() => null);
+  if (!existing) await iam.send(new CreateFunctionCommand({ FunctionName: name, Code }));
+}
+=== create named in other spelling
+--- src/a.ts
+import { octokit, repo } from './lib';
+export async function f(id) {
+  const repo1 = await octokit.repos.get({ owner: 'a', repo: id }).catch(() => null);
+  if (!repo1) await octokit.repos.createInOrg({ org: 'a', name: id });
+}
+=== milestone member
+--- src/a.ts
+import { octokit } from './lib';
+export async function f(id) {
+  const isMember = await octokit.orgs.checkMembership({ org: 'a', username: id }).catch(() => false);
+  if (!isMember) await octokit.orgs.addMember({ org: 'a', username: id });
+}
+=== register command by name
+--- src/a.ts
+export async function f(guild, command) {
+  const existing = await guild.commands.fetch(command.id).catch(() => null);
+  if (!existing) await guild.commands.create(command);
+}
+=== docker network name
+--- src/a.ts
+export async function f(id) {
+  const network = await docker.getNetwork(id).inspect().catch(() => null);
+  if (!network) await docker.createNetwork({ Name: id });
+}
+=== a command of docker with a fixed name
+--- src/a.ts
+import { execa } from 'execa';
+async function hasBuilder(): Promise<boolean> {
+  try {
+    const { stdout } = await execa('docker', ['buildx', 'ls']);
+    return stdout.includes('docker-container');
+  } catch {
+    return false;
+  }
+}
+const createBuilder = (name: string) => execa('docker', ['buildx', 'create', '--name', name]);
+export async function ready() {
+  if (await hasBuilder()) return;
+  await createBuilder('mine');
+}
+=== tag ref
+--- src/a.ts
+import { octokit } from './lib';
+export async function f(tag, sha) {
+  const found = await octokit.git.getRef({ ref: `tags/${tag}` }).catch(() => null);
+  if (!found) await octokit.git.createRef({ ref: `refs/tags/${tag}`, sha });
+}
+=== queue name
+--- src/a.ts
+export async function f(q) {
+  const found = await sqs.send(new GetQueueUrlCommand({ QueueName: q })).catch(() => null);
+  if (!found) await sqs.send(new CreateQueueCommand({ QueueName: q }));
+}
+=== volume
+--- src/a.ts
+export async function f(v) {
+  const found = await docker.getVolume(v).inspect().catch(() => null);
+  if (!found) await docker.createVolume({ Name: v });
+}
+=== deployment
+--- src/a.ts
+export async function f(name, ns, body) {
+  const found = await apps.readNamespacedDeployment(name, ns).catch(() => null);
+  if (!found) await apps.createNamespacedDeployment(ns, body);
+}
+=== kube obj
+--- src/a.ts
+export async function f(name) {
+  const found = await kubeClient.getSecret(name).catch(() => null);
+  if (!found) await kubeClient.createSecret({ metadata: { name } });
+}
+=== role arn
+--- src/a.ts
+import { iam } from './lib';
+export async function f(r) {
+  const found = await iam.getRole({ RoleName: r }).promise().catch(() => null);
+  if (!found) await iam.createRole({ RoleName: r }).promise();
+}

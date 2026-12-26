@@ -1,4 +1,5 @@
 export { matchesFrom as marksFrom } from '../../../scan/kotlin-brackets.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { slotOf } from '../typed/indexing.mts';
 import type { TextSource, TextTables } from '../typed/discovery-types.mts';
 const OPENER_OF: Record<string, string | undefined> = { ')': '(', ']': '[', '}': '{' };
@@ -25,7 +26,7 @@ function pairTable(code: string): Pick<TextTables, 'openFor' | 'closeFor'> {
     if (OPENERS.has(mark)) {
       stacks[mark]?.push(index);
     } else {
-      const open = stacks[OPENER_OF[mark] ?? '(']?.pop();
+      const open = stacks[present(OPENER_OF[mark])]?.pop();
       openFor[index] = open ?? -1;
       closeFor[open ?? code.length] = index;
     }
@@ -51,6 +52,14 @@ export function remembered(scanned: TextSource, key: string, build: () => unknow
     memo.set(key, build());
   }
   return memo.get(key);
+}
+
+export function rememberedMatches<Found>(
+  scanned: TextSource,
+  { key, keyword }: { readonly key: string; readonly keyword: RegExp },
+  found: (match: RegExpExecArray) => Found[],
+): Found[] {
+  return remembered(scanned, key, () => [...scanned.code.matchAll(keyword)].flatMap(found));
 }
 
 export function execAt(code: string, pattern: RegExp, at: number): RegExpExecArray | undefined {

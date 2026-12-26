@@ -14,7 +14,11 @@ const CASES: &[(&str, &str, &[&str])] = &[
     ("null-collection-comments", "ReturnsNullCollection", &[]),
     ("overloads-overriding", "InconsistentOverloads", &[]),
     ("immutable-enums", "ImmutableEnumChecker", &[]),
-    ("type-variable-statics", "StaticQualifiedUsingExpression,ReturnValueIgnored,BooleanLiteral", &[]),
+    (
+        "type-variable-statics",
+        "StaticQualifiedUsingExpression,ReturnValueIgnored,BooleanLiteral",
+        &[],
+    ),
     ("raw-casts-in-conditionals", "PatternMatchingInstanceof", &[]),
     ("splitter-last-argument", "StringSplitter", &[]),
     ("method-reference-receivers", "NullAway", &["--nullaway-packages", "na"]),
@@ -53,7 +57,11 @@ const CASES: &[(&str, &str, &[&str])] = &[
     ("qualified-anonymous-generic", "NonCanonicalType", &[]),
     ("inferred-boolean-arguments", "BooleanLiteral", &[]),
     ("inferred-boolean-arguments-2", "BooleanLiteral", &[]),
-    ("switch-expression-var-2", "MissingCasesInEnumSwitch,MissingDefault", &[]),
+    (
+        "switch-expression-var-2",
+        "MissingCasesInEnumSwitch,MissingDefault",
+        &[],
+    ),
     ("parenthesized-reads", "ModifiedButNotUsed", &[]),
     ("map-key-shapes", "NullAway", &["--nullaway-packages", "p"]),
     ("map-key-shapes-2", "NullAway", &["--nullaway-packages", "p"]),
@@ -68,7 +76,8 @@ fn root() -> PathBuf {
 
 fn library(case: &str) -> Vec<PathBuf> {
     let folder = root().join(case).join("lib");
-    let mut found: Vec<PathBuf> = std::fs::read_dir(folder).map(|listed| listed.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
+    let mut found: Vec<PathBuf> =
+        std::fs::read_dir(folder).map_or_default(|listed| listed.flatten().map(|entry| entry.path()).collect());
     found.retain(|file| file.extension().is_some_and(|extension| extension == "java"));
     found.sort();
     found
@@ -80,15 +89,36 @@ fn engine_rows(case: &str, checks: &str, options: &[&str]) -> BTreeSet<String> {
     std::fs::create_dir_all(&classes).expect("folder");
     let sources = library(case);
     if !sources.is_empty() {
-        let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-        let compiled = Command::new(javac).arg("-g").arg("-d").arg(&classes).args(&sources).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs");
+        let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+            .join("bin")
+            .join("javac");
+        let compiled = Command::new(javac)
+            .arg("-g")
+            .arg("-d")
+            .arg(&classes)
+            .args(&sources)
+            .env_remove("JAVA_TOOL_OPTIONS")
+            .status()
+            .expect("javac runs");
         assert!(compiled.success(), "{case}: the library compiles");
     }
     let out = dir.join("out.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(root().join(case).join("src")).args(["--rules", "_ErrorProne", "--errorprone-only", checks, "--classpath"]).arg(&classes);
-    assert!(command.args(options).arg("--out").arg(&out).status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    command
+        .arg(root().join(case).join("src"))
+        .args(["--rules", "_ErrorProne", "--errorprone-only", checks, "--classpath"])
+        .arg(&classes);
+    assert!(
+        command
+            .args(options)
+            .arg("--out")
+            .arg(&out)
+            .status()
+            .expect("engine runs")
+            .success()
+    );
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let wanted: Vec<&str> = checks.split(',').collect();
     report["findings"]
@@ -97,9 +127,25 @@ fn engine_rows(case: &str, checks: &str, options: &[&str]) -> BTreeSet<String> {
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| wanted.contains(&rule)))
         .map(|finding| {
-            let file = finding["file"].as_str().expect("file").rsplit(['/', '\\']).next().unwrap_or_default().to_string();
-            let message = finding["message"].as_str().expect("message").lines().next().unwrap_or_default().to_string();
-            format!("{case}|{file}|{}|{}|{message}", finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"))
+            let file = finding["file"]
+                .as_str()
+                .expect("file")
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            let message = finding["message"]
+                .as_str()
+                .expect("message")
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            format!(
+                "{case}|{file}|{}|{}|{message}",
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column")
+            )
         })
         .collect()
 }
@@ -108,7 +154,11 @@ fn engine_rows(case: &str, checks: &str, options: &[&str]) -> BTreeSet<String> {
 fn each_case_reports_what_error_prone_reports() {
     let expected = std::fs::read_to_string(root().join("expected.txt")).expect("expected rows");
     for (case, checks, options) in CASES {
-        let wanted: BTreeSet<String> = expected.lines().filter(|line| line.starts_with(&format!("{case}|"))).map(str::to_string).collect();
+        let wanted: BTreeSet<String> = expected
+            .lines()
+            .filter(|line| line.starts_with(&format!("{case}|")))
+            .map(str::to_string)
+            .collect();
         assert_eq!(engine_rows(case, checks, options), wanted, "{case}");
     }
 }

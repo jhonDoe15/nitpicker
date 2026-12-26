@@ -5,16 +5,14 @@ import type { Bindings, Declaration, FunctionLike } from './callback-types.mts';
 const ts = typescriptApi();
 
 export function unwrap(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf(node, (current) =>
-      ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isNonNullExpression(current)
-        ? current.expression
-        : undefined,
-    ).at(-1) ?? node
-  );
+  return chainOf(node, (current) =>
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current)
+      ? current.expression
+      : undefined,
+  ).reduce((_, current) => current, node);
 }
 
 export function ancestorsOf(node: TypeScript.Node): TypeScript.Node[] {
@@ -155,6 +153,15 @@ function identifierReference(
   return declaration && functionLike(declaration) ? { value: declaration } : undefined;
 }
 
+function memberValue(
+  member: TypeScript.ClassElement | undefined,
+): { readonly value: TypeScript.Node } | undefined {
+  if (member && ts.isPropertyDeclaration(member) && member.initializer) {
+    return { value: member.initializer };
+  }
+  return member && functionLike(member) ? { value: member } : undefined;
+}
+
 function thisMemberReference(
   node: TypeScript.Node,
 ): { readonly value: TypeScript.Node } | undefined {
@@ -164,10 +171,7 @@ function thisMemberReference(
   const member = containingClass(node)?.members.find(
     (item) => item.name && memberName(item.name) === node.name.text,
   );
-  if (member && ts.isPropertyDeclaration(member) && member.initializer) {
-    return { value: member.initializer };
-  }
-  return member && functionLike(member) ? { value: member } : undefined;
+  return memberValue(member);
 }
 
 function referencedValue(

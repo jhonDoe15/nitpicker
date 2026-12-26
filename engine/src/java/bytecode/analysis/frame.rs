@@ -1,6 +1,12 @@
 //! ASM's `Frame`: the locals and the operand stack before an instruction, and the effect of each instruction on them.
 use super::{Analysed, Interpreter, Unanalyzable, Value};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ALOAD, ANEWARRAY, ARETURN, ARRAYLENGTH, ASTORE, ATHROW, CHECKCAST, DCMPG, DNEG, DREM, DUP, DUP_X1,
+    DUP_X2, DUP2, DUP2_X1, DUP2_X2, GETFIELD, GETSTATIC, GOTO, I2L, I2S, IADD, IALOAD, IASTORE, IF_ACMPNE, IF_ICMPEQ,
+    IFEQ, IFLE, IFNONNULL, IFNULL, IINC, ILOAD, INEG, INSTANCEOF, INVOKEDYNAMIC, INVOKESTATIC, INVOKEVIRTUAL, IRETURN,
+    ISHL, ISTORE, JSR, LCMP, LDC, LOOKUPSWITCH, LXOR, MONITORENTER, MONITOREXIT, MULTIANEWARRAY, NEW, NEWARRAY, NOP,
+    POP, POP2, PUTFIELD, PUTSTATIC, RET, RETURN, SALOAD, SASTORE, SWAP, TABLESWITCH,
+};
 use crate::java::bytecode::code::{Insn, Operand};
 use crate::java::bytecode::descriptor;
 
@@ -16,7 +22,11 @@ const EMPTY_STACK: Unanalyzable = Unanalyzable("Cannot pop operand off an empty 
 
 impl<V: Value> Frame<V> {
     pub(super) fn new(locals: Vec<V>, max_stack: u16) -> Frame<V> {
-        Frame { locals: locals.len() as u16, values: locals, max_stack }
+        Frame {
+            locals: locals.len() as u16,
+            values: locals,
+            max_stack,
+        }
     }
 
     pub fn locals(&self) -> &[V] {
@@ -28,7 +38,9 @@ impl<V: Value> Frame<V> {
     }
 
     fn local(&self, index: usize) -> Analysed<&V> {
-        self.locals().get(index).ok_or(Unanalyzable("Trying to get an inexistant local variable"))
+        self.locals()
+            .get(index)
+            .ok_or(Unanalyzable("Trying to get an inexistant local variable"))
     }
 
     fn set_local(&mut self, index: usize, value: V) -> Analysed<()> {
@@ -82,7 +94,13 @@ impl<V: Value> Frame<V> {
     }
 
     /// `Frame.execute`: pops the operands of the instruction at node `at` and pushes its result.
-    pub(super) fn execute<I>(&mut self, at: usize, insn: &Insn, interpreter: &mut I, returns: Option<&V>) -> Analysed<()>
+    pub(super) fn execute<I>(
+        &mut self,
+        at: usize,
+        insn: &Insn,
+        interpreter: &mut I,
+        returns: Option<&V>,
+    ) -> Analysed<()>
     where
         I: Interpreter<Value = V>,
     {
@@ -118,7 +136,15 @@ impl<V: Value> Frame<V> {
                 let value = interpreter.unary_operation(at, insn, &operand)?;
                 self.push(value)?;
             }
-            IFEQ..=IFLE | TABLESWITCH | LOOKUPSWITCH | PUTSTATIC | ATHROW | MONITORENTER | MONITOREXIT | IFNULL | IFNONNULL => {
+            IFEQ..=IFLE
+            | TABLESWITCH
+            | LOOKUPSWITCH
+            | PUTSTATIC
+            | ATHROW
+            | MONITORENTER
+            | MONITOREXIT
+            | IFNULL
+            | IFNONNULL => {
                 let operand = self.pop()?;
                 interpreter.unary_operation(at, insn, &operand)?;
             }
@@ -135,7 +161,9 @@ impl<V: Value> Frame<V> {
             RETURN => {}
             INVOKEVIRTUAL..=INVOKEDYNAMIC => self.invoke(at, insn, interpreter)?,
             MULTIANEWARRAY => {
-                let Operand::MultiNewArray { dimensions, .. } = &insn.operand else { return Err(ILLEGAL) };
+                let Operand::MultiNewArray { dimensions, .. } = &insn.operand else {
+                    return Err(ILLEGAL);
+                };
                 let operands = self.pop_many(usize::from(*dimensions))?;
                 let value = interpreter.nary_operation(at, insn, &operands)?;
                 self.push(value)?;

@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../typed/java-values.mts';
 import {
   chmodSync,
   cpSync,
@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,14 +73,11 @@ function spawnReturn(envelope: {
   readonly status: number;
   readonly stdout?: string;
   readonly stderr?: string;
-}): SpawnSyncReturns<string> {
+}): SpawnResult {
   return {
-    pid: 1,
-    output: ['', '', ''],
     stdout: JSON.stringify({ stdout: '', stderr: '', ...envelope }),
     stderr: '',
     status: 0,
-    signal: null,
   };
 }
 
@@ -172,9 +170,23 @@ describe('buildFindings report cleanup', () => {
 
     expect(report.findings).toEqual([]);
   });
+
+  it('returns findings for a budget without a command timeout', () => {
+    const report = buildFindings(gradleProject(), {
+      gradle: 'gradle',
+      budget: {},
+      spawn: (_command, _args, options) => {
+        writeEmptyModuleReport(reportDirFrom(options));
+        return spawnReturn({ status: 0 });
+      },
+    });
+
+    expect(report.findings).toEqual([]);
+  });
 });
 
 const SOURCE_FOLDER = 'src/main/java/demo';
+const JUST_WRITTEN = 4_000_000_000;
 const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
 
 function statsAfterGradle(): {
@@ -193,6 +205,7 @@ function statsAfterGradle(): {
     spawn: (_command, _args, options) => {
       cpSync(reportBaseOf(root), reportDirFrom(options), { recursive: true });
       writeFileSync(path.join(root, SOURCE_FOLDER, 'Generated.java'), '');
+      utimesSync(path.join(root, SOURCE_FOLDER), JUST_WRITTEN, JUST_WRITTEN);
       exited.calls = fsMock.statSync.mock.calls.length;
       return spawnReturn({ status: 0 });
     },
@@ -202,7 +215,7 @@ function statsAfterGradle(): {
 }
 
 describe('buildFindings project listing', () => {
-  it('checks the folder Gradle wrote to once for the whole report read', () => {
+  it('checks the folder Gradle wrote to once, however many folders the report read asks about', () => {
     const { folder, calls } = statsAfterGradle();
     const folderStats = calls.filter(([file]) => file === folder);
 
@@ -295,5 +308,24 @@ describe('buildFindings with the effects engine beside the report read', () => {
 
     expect(run).toThrow(/^The java preset found no Checkstyle report for project :$/u);
     expect(existsSync(engine.done)).toBe(true);
+  });
+});
+
+describe('buildFindings under the kotlin preset', () => {
+  it('asks for the Kotlin plugin when the Gradle build reports no Kotlin module', () => {
+    const projectRoot = gradleProject();
+
+    expect(() =>
+      buildFindings(projectRoot, {
+        gradle: 'gradle',
+        policy: { preset: 'kotlin' },
+        spawn: (_command, _args, options) => {
+          writeEmptyModuleReport(reportDirFrom(options));
+          return spawnReturn({ status: 0 });
+        },
+      }),
+    ).toThrow(
+      'The kotlin preset needs a project that applies the Kotlin plugin (org.jetbrains.kotlin.jvm, org.jetbrains.kotlin.multiplatform or org.jetbrains.kotlin.android for Gradle, kotlin-maven-plugin for Maven); this one does not',
+    );
   });
 });

@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import { batchCases } from '../../../../test-support/queries/batch-cases.mts';
@@ -50,7 +49,7 @@ const COUPON_AFTER = `${HEAD.replace('{ Repository }', '{ Repository, In }')}${[
   '',
 ].join('\n')}`;
 
-main.project.tester.run('typeorm key columns', ioInLoop, {
+main.project.tester.run('no-io-in-loop: typeorm key columns', {
   valid: [
     main.clean(
       `${HEAD}class Wrapper {\n  findOneBy(where: { id: number }) {\n    return where;\n  }\n}\n` +
@@ -71,12 +70,12 @@ main.project.tester.run('typeorm key columns', ioInLoop, {
   ],
 });
 
-old.project.tester.run('typeorm before 0.3', ioInLoop, {
+old.project.tester.run('no-io-in-loop: typeorm before 0.3', {
   valid: [],
   invalid: [old.declines(`${HEAD}${lookup('User', 'id: key', 'ids')}`)],
 });
 
-mysql.project.tester.run('typeorm on MySQL', ioInLoop, {
+mysql.project.tester.run('no-io-in-loop: typeorm on MySQL', {
   valid: [],
   invalid: [
     mysql.declines(`${HEAD}${lookup('User', 'email: key')}`),
@@ -84,17 +83,17 @@ mysql.project.tester.run('typeorm on MySQL', ioInLoop, {
   ],
 });
 
-mssql.project.tester.run('typeorm on SQL Server', ioInLoop, {
+mssql.project.tester.run('no-io-in-loop: typeorm on SQL Server', {
   valid: [],
   invalid: [mssql.declines(`${HEAD}${lookup('Coupon', 'code: key')}`)],
 });
 
-postgres.project.tester.run('typeorm on PostgreSQL', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: typeorm on PostgreSQL', {
   valid: [],
   invalid: [postgres.fixes(COUPON_BEFORE, COUPON_AFTER)],
 });
 
-typescriptRuleTester().run('typeorm lookups without type information', ioInLoop, {
+typescriptRuleTester().run('no-io-in-loop: typeorm lookups without type information', {
   valid: [],
   invalid: [{ code: COUPON_BEFORE, errors: [{ messageId: 'query' }] }],
 });

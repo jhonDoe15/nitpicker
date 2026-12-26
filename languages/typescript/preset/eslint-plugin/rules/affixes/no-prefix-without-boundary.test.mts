@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-prefix-without-boundary.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'prefix' | 'suffix' | 'origin', codes: readonly stri
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-prefix-without-boundary', rule, {
+ruleTester.run('no-prefix-without-boundary', {
   valid: cases([
     `if (pathname === base || pathname.startsWith(\`\${base}/\`)) {}`,
     "if (pathname === base || pathname.startsWith(base + '/')) {}",
@@ -81,6 +80,22 @@ ruleTester.run('no-prefix-without-boundary', rule, {
     ...failing('origin', [
       "if (redirectUri.startsWith('http://localhost')) {}",
       "const ok = value.startsWith('https://example.com');",
+    ]),
+  ],
+});
+
+ruleTester.run('no-prefix-without-boundary over a list of bounded prefixes', {
+  valid: cases([
+    "const roots = sourceRoots.map((root) => (root === '.' ? '' : `${root}/`)); " +
+      'files.filter((file) => !roots.some((root) => file.startsWith(root)));',
+    "const roots = [`${base}/`, 'src/']; roots.some((root) => file.startsWith(root));",
+  ]),
+  invalid: [
+    ...failing('prefix', [
+      'const roots = sourceRoots.map((root) => root); roots.some((root) => file.startsWith(root));',
+      'const roots = [`${base}/`, base]; roots.some((root) => filePath.startsWith(root));',
+      "const roots = ['src/']; roots.push(base); roots.some((root) => filePath.startsWith(root));",
+      'sourceRoots.some((root) => filePath.startsWith(root));',
     ]),
   ],
 });

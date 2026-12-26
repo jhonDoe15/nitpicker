@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { callUntyped, findingsOf } from '../typed/java-values.mts';
+import { findingsOf } from '../typed/java-values.mts';
 import { readUnrunTestFindings } from './unrun-tests.mts';
 
 const { gitCheckout } = useGitCheckouts();
@@ -27,13 +27,11 @@ function read(
   manifest: Readonly<Record<string, unknown>>,
 ) {
   const projectRoot = projectWith(files);
-  return findingsOf(
-    callUntyped(readUnrunTestFindings, {
-      projectRoot,
-      reportRoot: path.join(projectRoot, 'target/nitpicker'),
-      manifest,
-    }),
-  );
+  return readUnrunTestFindings({
+    projectRoot,
+    reportRoot: path.join(projectRoot, 'target/nitpicker'),
+    manifest,
+  });
 }
 
 function maven(runsFailsafe: boolean, testSourceRoots = ['src/test/java']) {
@@ -101,19 +99,28 @@ describe('readUnrunTestFindings on Maven', () => {
 describe('readUnrunTestFindings in a Maven submodule', () => {
   it('names the project-relative path in the exception', () => {
     const projectRoot = projectWith({ 'src/test/java/shop/OrderIT.java': JAVA_IT });
-    const [found] = findingsOf(
-      callUntyped(readUnrunTestFindings, {
-        projectRoot,
-        reportRoot: path.join(projectRoot, 'target/nitpicker'),
-        manifest: maven(false),
-        modulePath: 'checks',
-      }),
-    );
+    const [found] = readUnrunTestFindings({
+      projectRoot,
+      reportRoot: path.join(projectRoot, 'target/nitpicker'),
+      manifest: maven(false),
+      modulePath: 'checks',
+    });
 
-    expect([found?.path, found?.message?.split('"paths":')[1]]).toEqual([
+    expect([found?.path, found?.message.split('"paths":')[1]]).toEqual([
       'src/test/java/shop/OrderIT.java',
       '["checks/src/test/java/shop/OrderIT.java"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
+  });
+});
+
+describe('readUnrunTestFindings without a package', () => {
+  it('matches a test class of the default package by its plain name', () => {
+    const files = {
+      'src/test/java/OrderIT.java': JAVA_IT.replace('package shop;\n\n', ''),
+      'target/nitpicker/test-results/surefire/TEST-OrderIT.xml': '<testsuite/>',
+    };
+
+    expect(read(files, maven(false))).toEqual([]);
   });
 });
 
@@ -140,7 +147,7 @@ describe('readUnrunTestFindings on Gradle', () => {
       },
     );
 
-    expect(found.map(({ path: file, message }) => [file, message?.split(':')[0]])).toEqual([
+    expect(found.map(({ path: file, message }) => [file, message.split(':')[0]])).toEqual([
       [
         'src/integrationTest/java/shop/OrderSliceTest.java',
         'Register a Test task for the integrationTest source set (testClassesDirs = sourceSets.integrationTest.output.classesDirs, classpath = sourceSets.integrationTest.runtimeClasspath) so OrderSliceTest runs',

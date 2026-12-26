@@ -1,12 +1,9 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories, pathInside } from '../../../shared/filesystem.mts';
-
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
-const within: (root: string, relative: string) => string | undefined = pathInside;
+import { ancestorDirectories, isDirectory, pathInside } from '../../../shared/filesystem.mts';
 
 export function insideProject(root: string, relative: string): string {
-  const file = within(root, relative);
+  const file = pathInside(root, relative);
   if (file === undefined) {
     throw new Error(`${relative} is outside ${root}`);
   }
@@ -15,10 +12,6 @@ export function insideProject(root: string, relative: string): string {
 
 export function hasProjectFile(root: string, ...names: string[]): boolean {
   return names.some((name) => existsSync(insideProject(root, name)));
-}
-
-function isFolder(file: string): boolean {
-  return statSync(file, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
 function blockingFile(root: string, relative: string): string | undefined {
@@ -37,7 +30,7 @@ export function assertNothingInTheWay(root: string, relative: string): void {
       `${file} is a file, so nitpicker init cannot create ${relative} inside it. Rename or remove ${file}, or make the change by hand.`,
     );
   }
-  if (isFolder(insideProject(root, relative))) {
+  if (isDirectory(insideProject(root, relative))) {
     throw new Error(
       `${relative} is a folder, so nitpicker init cannot write it as a file. Rename or remove the folder, or make the change by hand.`,
     );
@@ -51,7 +44,7 @@ export function projectFileText(root: string, relative: string): string | undefi
 }
 
 function resolvedTarget(file: string): string | undefined {
-  const present = [file, ...ancestorsOf(path.dirname(file))].find(
+  const present = [file, ...ancestorDirectories(path.dirname(file))].find(
     (candidate) => lstatSync(candidate, { throwIfNoEntry: false }) !== undefined,
   );
   if (present === undefined || !existsSync(present)) {
@@ -65,7 +58,7 @@ function linkProblem(root: string, target: string | undefined): string | undefin
     return 'is a symbolic link to a missing file';
   }
   const realRoot = realpathSync(root);
-  return within(realRoot, path.relative(realRoot, target)) === undefined
+  return pathInside(realRoot, path.relative(realRoot, target)) === undefined
     ? `resolves through a symbolic link to ${target}, outside ${root}`
     : undefined;
 }

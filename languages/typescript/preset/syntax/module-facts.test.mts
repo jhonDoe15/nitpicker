@@ -1,14 +1,12 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
-  exportLine as untypedExportLine,
-  fileAliasReads as untypedFileAliasReads,
+  exportLine,
+  fileAliasReads,
   fileDynamicImports,
   fileExports,
+  fileImports,
 } from './module-facts.mts';
-
-const exportLine: (file: ts.SourceFile, name: string) => number | undefined = untypedExportLine;
-const fileAliasReads: (file: ts.SourceFile) => { text: string }[] = untypedFileAliasReads;
 
 function parse(text: string): ts.SourceFile {
   return ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest, true);
@@ -67,5 +65,22 @@ export { other } from './other';
       8,
       undefined,
     ]);
+  });
+});
+
+describe('the line of an exported name', () => {
+  it.each([
+    ['export namespace target {}', 'target', 1],
+    ["export import target = require('a');", 'target', 1],
+    ['const a = 1;\nexport default a;', 'default', 2],
+    ['export default function () {}', 'default', 1],
+    ['load();\nexport const target = 1;', 'target', 2],
+    ["export import { target } from 'a';", 'target', undefined],
+  ])('reads %j', (text, name, line) => {
+    expect(exportLine(parse(text), name)).toBe(line);
+  });
+
+  it('lists no imports for an import that binds nothing', () => {
+    expect(fileImports(parse("import './a';"))).toEqual([]);
   });
 });

@@ -1,9 +1,15 @@
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
-import { closingIndex, enclosingOpen, splitArguments } from '../../shared/kotlin-scan.mts';
-import type { KotlinFound, ScannedKotlin, Span } from '../../shared/kotlin-scan.mts';
+import {
+  closingIndex,
+  enclosingOpen,
+  splitArguments,
+} from '../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinFound, ScannedKotlin } from '../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../adapters/near-duplicates/extract-types.mts';
 import { statementPrefix } from '../../../shared/spans.mts';
 import { isLongExpression } from './delay-argument.mts';
 import { delayImport } from './delay-import.mts';
+import { captured } from '../../shared/captured.mts';
 
 const SUSPEND_FUN =
   /\bsuspend\s+(?:(?:inline|operator|infix|tailrec|external|actual|expect)\s+)*fun\b/gu;
@@ -51,7 +57,7 @@ function sleepsIn(scanned: ScannedKotlin, body: Span): readonly Sleep[] {
     const open = start + match[0].length - 1;
     const { parts } = splitArguments(code, open);
     const [argument] = parts;
-    const end = start + (match[1]?.length ?? 0) + SLEEP_NAME.length;
+    const end = start + captured(match, 1).length + SLEEP_NAME.length;
     const accepted =
       parts.length === 1 &&
       !scanned.comments.some((comment) => comment.start < end && start < comment.end) &&

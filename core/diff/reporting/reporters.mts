@@ -22,7 +22,7 @@ import {
   prettyJsonItems,
   prettyJsonPieces,
   writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+} from '../../../shared/values/json/pieces/json-pieces.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import type { ReferenceLinks } from '../../../shared/reference/typed/entry-types.mts';
 
@@ -101,8 +101,6 @@ const DIFF_REPORTS: readonly ReportFile<ReportData>[] = [
   },
 ];
 
-const within: (root: string, relative: string) => string | undefined = pathInside;
-
 export const REPORT_FILE_NAMES = DIFF_REPORTS.map(({ name }) => name);
 
 function outsideOutput(outputRoot: string, name: string): never {
@@ -110,7 +108,7 @@ function outsideOutput(outputRoot: string, name: string): never {
 }
 
 function reportPath(outputRoot: string, name: string): string {
-  return within(outputRoot, name) ?? outsideOutput(outputRoot, name);
+  return pathInside(outputRoot, name) ?? outsideOutput(outputRoot, name);
 }
 
 export function clearReports(outputRoot: string, names: readonly string[]): void {

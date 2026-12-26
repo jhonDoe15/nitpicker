@@ -1,7 +1,8 @@
-import { gitCheckout, nestedCheckout } from '../test-support/git-checkout-views.mts';
+import { gitCheckout } from '../test-support/git-checkout-views.mts';
+import { nestedCheckout } from '../../../../../core/diff/git/test-support/git-checkout.mts';
 import { describe, expect, it } from 'vitest';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
-import { exceptionHint } from './test-support/kotlin-finding-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { useTempProjects } from './test-support/temp-projects.mts';
 import { findingsOf } from './test-support/findings-list.mts';
@@ -308,5 +309,13 @@ describe('kotlinFiles in a Git checkout', () => {
 
     expect(kotlinFiles(root, 'src/main/kotlin')).toEqual(['src/main/kotlin/A.kt']);
     expect(kotlinFiles(root, 'src/main/missing')).toEqual([]);
+  });
+});
+
+describe('an unused parameter suppression on a declaration cut short', () => {
+  it('hides no parameter when the function has no parameter list', () => {
+    const root = projectWith({ 'src/main/kotlin/A.kt': '@Suppress("UNUSED_PARAMETER")\nfun\n' });
+
+    expect(readSuppressionFindings(root, { sourceRoots: ['src/main/kotlin'] })).toEqual([]);
   });
 });

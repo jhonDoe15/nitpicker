@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../syntax/typed.mts';
 import { descendants, isAssignmentOperator, isStep, unwrap } from '../syntax/nodes.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
 const COLLECTIONS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet', 'Array', 'Object']);
 const FACTORIES = new Set(['Array.from', 'Object.create', 'Object.fromEntries']);
@@ -51,22 +52,28 @@ function thisMemberName(left: TypeScript.Node): string | undefined {
   return isThisAccess ? left.name.text : undefined;
 }
 
+function assignedValue(
+  node: TypeScript.Node,
+): readonly [string, TypeScript.Expression] | undefined {
+  if (ts.isPropertyDeclaration(node)) {
+    return node.initializer && [node.name.getText(), node.initializer];
+  }
+  if (!(ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken))) {
+    return undefined;
+  }
+  const name = thisMemberName(node.left);
+  return name === undefined ? undefined : [name, node.right];
+}
+
 export function assignedValues(
   classNode: TypeScript.ClassDeclaration,
 ): Map<string, TypeScript.Expression[]> {
   const values = new Map<string, TypeScript.Expression[]>();
-  for (const node of descendants(classNode)) {
-    const initializer = ts.isPropertyDeclaration(node) ? node.initializer : undefined;
-    const assigned =
-      ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken)
-        ? thisMemberName(node.left)
-        : undefined;
-    const name =
-      initializer !== undefined && ts.isPropertyDeclaration(node) ? node.name.getText() : assigned;
-    const value = initializer ?? (ts.isBinaryExpression(node) ? node.right : undefined);
-    if (name !== undefined && value !== undefined) {
-      values.set(name, [...(values.get(name) ?? []), value]);
-    }
+  for (const [name, value] of descendants(classNode).flatMap((node) => {
+    const assigned = assignedValue(node);
+    return assigned === undefined ? [] : [assigned];
+  })) {
+    addToGroup(values, name, value);
   }
   return values;
 }

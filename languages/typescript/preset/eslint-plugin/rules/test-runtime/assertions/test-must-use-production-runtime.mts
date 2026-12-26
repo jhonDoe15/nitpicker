@@ -1,41 +1,13 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import {
-  reachableModules as untypedReachableModules,
-  resolveModuleSpecifier as untypedResolveModuleSpecifier,
+  reachableModules,
+  resolveModuleSpecifier,
 } from '../../../../modules/module-resolution.mts';
-import {
-  moduleReferencesOf as untypedModuleReferencesOf,
-  statementSources as untypedStatementSources,
-} from '../../../../modules/module-sources.mts';
-import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
-import { perLayout, readLayout } from '../../typed/policy-views.mts';
+import { moduleReferencesOf } from '../../../../modules/module-sources.mts';
+import { readLayout, perLayout } from '../../../../head-policy.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
-import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
+import { isTestsAsAWhole } from '../../../../layout/source-root/root-paths.mts';
 import { resolvesToPackageProduction } from './production-targets/package-production.mts';
-
-type Options = readonly [{ readonly exemptPattern?: string; readonly runner?: string }?];
-type Context = Readonly<TSESLint.RuleContext<'missingRuntime', Options>>;
-type ModuleReference = {
-  readonly source: string;
-  readonly runtime: boolean;
-  readonly reexport: boolean;
-};
-type ReachStep =
-  | { readonly file: string; readonly truncated?: undefined }
-  | { readonly truncated: boolean; readonly file?: undefined };
-
-const reachableModules: (
-  entries: string,
-  specifiersOf: (file: string) => readonly string[],
-  limits: { readonly maxDepth: number; readonly maxFiles: number },
-) => Iterable<ReachStep> = untypedReachableModules;
-const resolveModuleSpecifier: (
-  written: string,
-  containingFile: string,
-) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
-const moduleReferencesOf: (file: string) => ModuleReference[] = untypedModuleReferencesOf;
-const statementSources: (statement: TSESTree.Node) => string[] = untypedStatementSources;
 
 function testRootPatternsFor({ testRoots }: { readonly testRoots: readonly string[] }) {
   const roots = testRoots.map(escapeRegExp).join('|');
@@ -86,19 +58,6 @@ function helperReaches(testFile: string, source: string): boolean {
   );
 }
 
-function isRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
-  if (node.importKind === 'type') {
-    return false;
-  }
-  if (node.specifiers.length === 0) {
-    return true;
-  }
-  return node.specifiers.some(
-    (specifier) =>
-      specifier.type !== AST_NODE_TYPES.ImportSpecifier || specifier.importKind !== 'type',
-  );
-}
-
 function isProductionModule(filename: string, source: string): boolean {
   const sourceRoot = readLayout().sourceRoots.find(
     (root) => source.includes(`/${root}/`) || source.startsWith(`${root}/`),
@@ -133,17 +92,6 @@ export function reachesProduction(filename: string, source: string): boolean {
   return helperReaches(filename, source);
 }
 
-function isProductionRequire(filename: string, node: TSESTree.CallExpression): boolean {
-  const [argument] = node.arguments;
-  return (
-    node.callee.type === AST_NODE_TYPES.Identifier &&
-    node.callee.name === 'require' &&
-    argument?.type === AST_NODE_TYPES.Literal &&
-    typeof argument.value === 'string' &&
-    reachesProduction(filename, argument.value)
-  );
-}
-
 function exemptPatternOf(options: readonly unknown[]): string {
   const pattern: unknown = Reflect.get(Object(options[0]), 'exemptPattern');
   return typeof pattern === 'string' ? pattern : testRootPatterns().exempt;
@@ -156,86 +104,9 @@ export function isExemptPath(
   const exemptTest = new RegExp(exemptPatternOf(context.options));
   const projectFile = path.relative(context.cwd, filename).replaceAll('\\', '/');
   return (
+    isTestsAsAWhole(readLayout()) ||
     !(readLayout().isRunnerTestFile(projectFile) || readLayout().isRunnerTestFile(filename)) ||
     exemptTest.test(filename) ||
     readLayout().isEndToEndTest(projectFile)
   );
 }
-
-function isExemptTest(context: Context, filename: string): boolean {
-  const projectFile = path.relative(context.cwd, filename).replaceAll('\\', '/');
-  return (
-    isExemptPath(context, filename) ||
-    isBrowserEndToEndTest({
-      sources: context.sourceCode.ast.body.flatMap(statementSources),
-      projectFile,
-      layout: readLayout(),
-    })
-  );
-}
-
-export const rule: TSESLint.RuleModule<'missingRuntime', Options> = {
-  meta: {
-    type: 'problem',
-    docs: {
-      description: 'Require tests to execute a production runtime dependency',
-    },
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          ...RUNNER_OPTION_PROPERTY,
-          exemptPattern: { type: 'string' },
-        },
-        additionalProperties: false,
-      },
-    ],
-    messages: {
-      missingRuntime:
-        'This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in {{helperFile}}.',
-    },
-  },
-  create(context) {
-    const filename = context.filename.replaceAll('\\', '/');
-    if (isExemptTest(context, filename)) {
-      return {};
-    }
-
-    let program: TSESTree.Program | undefined;
-    let hasProductionRuntime = false;
-
-    return {
-      Program(node) {
-        program = node;
-      },
-      ImportDeclaration(node) {
-        if (isRuntimeImport(node) && reachesProduction(filename, node.source.value)) {
-          hasProductionRuntime = true;
-        }
-      },
-      ImportExpression(node) {
-        if (
-          node.source.type === AST_NODE_TYPES.Literal &&
-          typeof node.source.value === 'string' &&
-          reachesProduction(filename, node.source.value)
-        ) {
-          hasProductionRuntime = true;
-        }
-      },
-      CallExpression(node) {
-        if (isProductionRequire(filename, node)) {
-          hasProductionRuntime = true;
-        }
-      },
-      'Program:exit'() {
-        if (!hasProductionRuntime && program !== undefined) {
-          context.report({
-            node: program,
-            messageId: 'missingRuntime',
-            data: { helperFile: vocabularyOf(context).helperFile },
-          });
-        }
-      },
-    };
-  },
-};

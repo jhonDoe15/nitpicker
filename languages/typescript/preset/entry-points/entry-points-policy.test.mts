@@ -77,3 +77,49 @@ describe('production entry-point policy', () => {
     expect(() => analyzeEntryPoints({}, 'src/main')).toThrow(/modules array/);
   });
 });
+
+describe('entry points of a project whose source root is the project root', () => {
+  it('skips test targets and follows exports in a cycle once', () => {
+    const exported = (resolved: string) => ({ resolved, dependencyTypes: ['export'] });
+    const report = analyzeEntryPoints(
+      {
+        modules: [
+          {
+            source: 'alpha/consumer.ts',
+            dependencies: [{ resolved: 'beta/store.ts' }, { resolved: 'beta/store.test.ts' }],
+          },
+          { source: 'beta/index.ts', dependencies: [exported('beta/public.ts')] },
+          { source: 'beta/public.ts', dependencies: [exported('beta/index.ts')] },
+          { source: 'beta/store.ts' },
+          { source: 'beta/store.test.ts' },
+        ],
+      },
+      '.',
+      options,
+    );
+
+    expect([
+      report.unexportedTargetImports.map((item) => item.target),
+      report.missingEntryPointImports,
+    ]).toEqual([['beta/store.ts'], []]);
+  });
+
+  it('names components by the first folder', () => {
+    const report = analyzeEntryPoints(
+      {
+        modules: [
+          { source: 'alpha/consumer.ts', dependencies: [{ resolved: 'beta/store.ts' }] },
+          { source: 'beta/index.ts' },
+          { source: 'beta/store.ts' },
+        ],
+      },
+      '.',
+      options,
+    );
+
+    expect([
+      Reflect.get(report, 'components'),
+      report.unexportedTargetImports.map((item) => item.target),
+    ]).toEqual([['alpha', 'beta'], ['beta/store.ts']]);
+  });
+});

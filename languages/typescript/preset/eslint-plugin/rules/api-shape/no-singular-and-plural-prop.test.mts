@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-singular-and-plural-prop.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/ui/panel.tsx';
@@ -8,7 +7,7 @@ function pair(singular: string, plural: string) {
   return { messageId: 'singularAndPlural', data: { singular, plural } };
 }
 
-tester.run('no-singular-and-plural-prop', rule, {
+tester.run('no-singular-and-plural-prop', {
   valid: [
     'function Panel({ fields }: { fields?: string[] }) { return <div />; }',
     'type PanelProps = { fields: string[] }; function Panel(props: PanelProps) { return <div />; }',
@@ -62,8 +61,23 @@ tester.run('no-singular-and-plural-prop', rule, {
     'export type PanelProps = { [`field`]?: string; fields?: string[] };',
     'export interface PanelProps extends Base { fields?: string[] }',
     'function Panel(props: Missing.Props) { return <div />; }',
+    'export let fields: string[];',
+    'export const { field, fields } = options;',
+    'const { send } = options; export default send;',
+    'export default missing;',
+    'export { missing };',
+    "import { z } from 'zod'; export const Query = z['object']({ tag: z.string().optional(), tags: z.array(z.string()).optional() });",
+    "import { z } from 'zod'; export const Query = z.object({ tag: optionalText, tags: z.array(z.string()).optional() });",
+    "import { z } from 'zod'; export const Query = z.object({ tag: z.string().optional(), tags: textList.optional() });",
+    "import { z } from 'zod'; export const Query = z.object({ ...shared, tags: z.array(z.string()).optional() });",
+    'export type ListProps = { item?: Item; items?: Item[] | string };',
+    'export type ListProps = { item?: Item; items?: Item[] | string | undefined };',
   ].map((code) => ({ filename, code })),
   invalid: [
+    {
+      code: 'export abstract class Mailer { abstract send(recipient?: string, recipients?: string[]): void; }',
+      errors: [pair('recipient', 'recipients')],
+    },
     {
       code: 'function Panel(props: { field?: string; fields?: string[] }) { return <div />; }',
       errors: [pair('field', 'fields')],

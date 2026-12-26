@@ -2,6 +2,7 @@
 //! meet at, if any.
 use crate::typescript::lines::LineTable;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Boundary {
@@ -13,21 +14,41 @@ pub enum Boundary {
 }
 
 const DECLARATIONS: [&str; 8] = [
-    "ClassDeclaration", "FunctionDeclaration", "TSDeclareFunction", "TSEnumDeclaration", "TSInterfaceDeclaration", "TSModuleDeclaration",
-    "TSTypeAliasDeclaration", "VariableDeclaration",
+    "ClassDeclaration",
+    "FunctionDeclaration",
+    "TSDeclareFunction",
+    "TSEnumDeclaration",
+    "TSInterfaceDeclaration",
+    "TSModuleDeclaration",
+    "TSTypeAliasDeclaration",
+    "VariableDeclaration",
 ];
 const CONTROL_FLOW: [&str; 9] = [
-    "DoWhileStatement", "ForInStatement", "ForOfStatement", "ForStatement", "IfStatement", "ReturnStatement", "SwitchStatement", "TryStatement",
+    "DoWhileStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "ForStatement",
+    "IfStatement",
+    "ReturnStatement",
+    "SwitchStatement",
+    "TryStatement",
     "WhileStatement",
 ];
-const BLOCK_ENDED: [&str; 6] = ["BlockStatement", "ClassDeclaration", "FunctionDeclaration", "TSEnumDeclaration", "TSInterfaceDeclaration", "TSModuleDeclaration"];
+const BLOCK_ENDED: [&str; 6] = [
+    "BlockStatement",
+    "ClassDeclaration",
+    "FunctionDeclaration",
+    "TSEnumDeclaration",
+    "TSInterfaceDeclaration",
+    "TSModuleDeclaration",
+];
 const COMPACT: [&str; 2] = ["TSTypeAliasDeclaration", "VariableDeclaration"];
 
 pub struct Kinds<'l> {
     pub lines: &'l LineTable,
 }
 
-fn inner<'v>(statement: Node<'v>) -> Node<'v> {
+fn inner(statement: Node<'_>) -> Node<'_> {
     let exported = statement.is("ExportNamedDeclaration") || statement.is("ExportDefaultDeclaration");
     statement.node("declaration").filter(|_| exported).unwrap_or(statement)
 }
@@ -42,7 +63,7 @@ fn function_name(statement: Node) -> Option<String> {
     if !is_function {
         return None;
     }
-    declared.node("id").and_then(|id| id.name()).map(|name| name.into_owned())
+    declared.node("id").and_then(|id| id.name()).map(Cow::into_owned)
 }
 
 fn is_overload_pair(previous: Node, next: Node) -> bool {
@@ -55,7 +76,7 @@ impl Kinds<'_> {
         self.lines.line(node.start()) != self.lines.line(node.end())
     }
 
-    fn is_declaration(&self, statement: Node) -> bool {
+    fn is_declaration(statement: Node) -> bool {
         DECLARATIONS.contains(&inner(statement).kind())
     }
 
@@ -68,7 +89,7 @@ impl Kinds<'_> {
     }
 
     fn declaration_boundary(&self, previous: Node, next: Node, commented: bool) -> Option<Boundary> {
-        let declared = self.is_declaration(previous) || self.is_declaration(next);
+        let declared = Self::is_declaration(previous) || Self::is_declaration(next);
         let compact = self.is_compact(previous) && self.is_compact(next) && !commented;
         (declared && !compact && !is_overload_pair(previous, next)).then_some(Boundary::Declaration)
     }
@@ -101,7 +122,11 @@ impl Kinds<'_> {
     }
 
     pub fn between(&self, previous: Node, next: Node, top_level: bool, commented: bool) -> Option<Boundary> {
-        let top = if top_level { self.top_level_boundary(previous, next, commented) } else { None };
+        let top = if top_level {
+            self.top_level_boundary(previous, next, commented)
+        } else {
+            None
+        };
         if top.is_some() || (top_level && is_import(previous)) {
             return top;
         }

@@ -10,6 +10,7 @@ import {
   DISJOINT_FILES,
   FORWARDING_FILES,
   NO_CLUMP_FILES,
+  ONE_QUESTION_FILES,
   OWNING_HOP_FILES,
   POLICY_FILES,
   SHARED_CALLER_FILES,
@@ -38,7 +39,7 @@ export const SCENARIOS = [
   },
   {
     branch: 'threading',
-    title: 'reports a context passed whole through callables that read two of its six fields',
+    title: 'reports a context passed whole through callables that read one of its six fields',
     files: THREADING_FILES,
     expected: ['context-threading internal/orders/place.go descriptive'],
   },
@@ -110,13 +111,20 @@ export const SCENARIOS = [
   },
   {
     branch: 'repeated-policy',
-    title: 'reports two packages that group the constants of one enum the same way',
+    title:
+      'reports two packages that ask the same yes or no question about the constants of one enum',
     files: POLICY_FILES,
     expected: ['repeated-policy-decision internal/pay/method.go descriptive'],
   },
   {
+    branch: 'one-question',
+    title: 'passes a switch over the enum that groups them like the only yes or no question',
+    files: ONE_QUESTION_FILES,
+    expected: [],
+  },
+  {
     branch: 'different-policy',
-    title: 'passes two packages that group the constants differently',
+    title: 'passes two packages whose yes or no questions group the constants differently',
     files: DIFFERENT_POLICY_FILES,
     expected: [],
   },

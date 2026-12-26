@@ -1,12 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { isStableRule } from '../adapters/configuration/python-ruff-config.mts';
 import { RUFF_IGNORE, RUFF_SELECT } from '../catalog/rules/python-rule-ids.mts';
-import { paragraphsOf as untypedParagraphsOf } from '../../../shared/reference/build/text.mts';
+import { paragraphsOf } from '../../../shared/reference/build/text.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { parseRuffRules } from './typed/ruff-rule-views.mts';
 import type { RuffRule, RuffSnapshot } from './typed/ruff-rule-views.mts';
-
-const paragraphsOf: (text: string) => string[] = untypedParagraphsOf;
 
 const CODE = /^([A-Z]+)(\d*)$/u;
 const MAXIMUM_OUTPUT = 64 * 1024 * 1024;
@@ -23,8 +21,8 @@ const WHY_PARAGRAPHS = 2;
 function isSelected(code: string): boolean {
   const [, letters = '', digits = ''] = CODE.exec(code) ?? [];
   return RUFF_SELECT.some((selector) => {
-    const [, selectorLetters = '', selectorDigits = ''] = CODE.exec(selector) ?? [];
-    return selectorLetters === letters && digits.startsWith(selectorDigits);
+    const parts = CODE.exec(selector);
+    return parts?.[1] === letters && digits.startsWith(String(parts[2]));
   });
 }
 
@@ -91,7 +89,7 @@ export function isOlderVersion(left: string, right: string): boolean {
   const differing = leftParts.findIndex((part, index) => part !== (rightParts[index] ?? 0));
   return differing === -1
     ? leftParts.length < rightParts.length
-    : (leftParts[differing] ?? 0) < (rightParts[differing] ?? 0);
+    : Number(leftParts[differing]) < (rightParts[differing] ?? 0);
 }
 
 function ruffVersion(ruff: string): string | undefined {

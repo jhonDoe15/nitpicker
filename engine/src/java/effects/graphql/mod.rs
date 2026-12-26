@@ -9,8 +9,9 @@ use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Sum, Summaries};
+use crate::java::effects::kinds::summaries::{Sum, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -42,7 +43,11 @@ impl First<'_> {
         if self.hit.is_some() || (&*target.owner == flow.owner_name() && self.program.anonymous(&target.owner)) {
             return;
         }
-        let call = Call { flow: flow.clone(), index, target: target.clone() };
+        let call = Call {
+            flow: flow.clone(),
+            index,
+            target: target.clone(),
+        };
         let kinds = self.summaries.at(self.program, &call);
         if kinds.contains(DATABASE) || kinds.contains(REMOTE) {
             self.hit = Some((call, kinds));
@@ -71,7 +76,8 @@ fn text(annotation: Option<&Annotation>, name: &str) -> Option<String> {
 fn marked(lists: &[Vec<Annotation>], position: usize) -> bool {
     let simple = |desc: &str| desc[desc.rfind('/').map_or(0, |slash| slash + 1)..].replace(';', "");
     let list = lists.get(position).map_or(&[][..], Vec::as_slice);
-    list.iter().any(|annotation| NOT_PARENT_ANNOTATIONS.contains(&simple(&annotation.desc).as_str()))
+    list.iter()
+        .any(|annotation| NOT_PARENT_ANNOTATIONS.contains(&simple(&annotation.desc).as_str()))
 }
 
 fn spring_parent(entry: &MethodFlow, mapping: &Annotation) -> Option<String> {
@@ -81,7 +87,9 @@ fn spring_parent(entry: &MethodFlow, mapping: &Annotation) -> Option<String> {
     }
     let method = entry.def();
     for (position, argument) in descriptor::arguments(&method.desc).into_iter().enumerate() {
-        let Some(kind) = argument.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')) else { continue };
+        let Some(kind) = argument.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')) else {
+            continue;
+        };
         let marked = marked(&method.visible_parameter_annotations, position)
             || marked(&method.invisible_parameter_annotations, position);
         if !marked && !NOT_PARENTS.iter().any(|prefix| kind.starts_with(prefix)) {
@@ -93,23 +101,29 @@ fn spring_parent(entry: &MethodFlow, mapping: &Annotation) -> Option<String> {
 
 pub fn run(program: &Program, summaries: &Summaries, list_types: Option<&HashSet<String>>, report: &mut Report) {
     let walker = Walker::new(program, false);
-    for entry in program.entries() {
+    for entry in program.entries().iter() {
         let (spring, dgs) = (entry.def().annotation(SPRING), entry.def().annotation(DGS));
         let parent = match (spring, dgs) {
-            (Some(spring), _) => spring_parent(&entry, spring),
+            (Some(spring), _) => spring_parent(entry, spring),
             (None, Some(dgs)) => text(Some(dgs), "parentType"),
             (None, None) => continue,
         };
-        let per_parent = parent.as_ref().is_some_and(|parent| list_types.is_some_and(|known| known.contains(parent)));
+        let per_parent = parent
+            .as_ref()
+            .is_some_and(|parent| list_types.is_some_and(|known| known.contains(parent)));
         if parent.as_deref().is_some_and(|parent| ROOTS.contains(&parent)) || !per_parent {
             continue;
         }
-        let mut first = First { program, summaries, hit: None };
-        walker.walk(&entry, Ctx::NONE, &mut first);
+        let mut first = First {
+            program,
+            summaries,
+            hit: None,
+        };
+        walker.walk(entry, Ctx::NONE, &mut first);
         let Some((call, kinds)) = first.hit else { continue };
         let kind = if kinds.contains(DATABASE) { DATABASE } else { REMOTE };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
-        let detail = format!("{}|{}", entry.name, path.join(">"));
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
+        let detail = format!("{}|{}", entry.name(), path.join(">"));
         let framework = if spring.is_some() { "spring" } else { "dgs" };
         let extra = vec![
             ("framework", framework.into()),

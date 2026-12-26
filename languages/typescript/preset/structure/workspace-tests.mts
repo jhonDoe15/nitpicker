@@ -2,15 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import { parentOf, typescriptApi } from '../../adapters/typed/typescript-program.mts';
+import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { propertyName } from '../syntax/property-names.mts';
-import {
-  exceptionMatcher,
-  exceptionRoute,
-  firstFileIn,
-  projectFilePaths,
-} from './typed/rule-views.mts';
+import { exceptionHint, exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { firstFileIn } from '../../../../shared/filesystem.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();
@@ -56,7 +53,7 @@ function pnpmPatterns(root: string): string[] {
   if (!existsSync(file)) {
     return [];
   }
-  const lines = readFileSync(file, 'utf8').split('\n');
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/u);
   const start = lines.findIndex((line) => /^packages\s*:/u.test(line));
   if (start === -1) {
     return [];
@@ -104,9 +101,7 @@ function stringElements(node: TypeScript.ArrayLiteralExpression): string[] {
 }
 
 function ownerName(node: TypeScript.Node): string | undefined {
-  const parent = parentOf(node);
-  const owner = parent === undefined ? undefined : parentOf(parent);
-  return owner === undefined ? undefined : propertyName(owner);
+  return propertyName(node.parent.parent);
 }
 
 function arrayProperty(
@@ -204,14 +199,7 @@ function uncollectedFinding(
   const files = `${String(count)} test file${count === 1 ? '' : 's'}`;
   const allowedForm =
     "Add a `test` script to its package.json, or add the package to the root test config's `projects`.";
-  const route = exceptionRoute({
-    rule: RULE,
-    path: `${packageDirectory}/${MANIFEST}`,
-    function: undefined,
-    name: undefined,
-    key: undefined,
-  });
-  const fix = `${allowedForm} ${route ?? ''}`;
+  const fix = `${allowedForm} ${exceptionHint(RULE, `${packageDirectory}/${MANIFEST}`)}`;
   return {
     tool: analyzerName,
     rule: RULE,

@@ -1,12 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { runJava } from './maven-command.mts';
-import { classEntries } from '../builds/classes/class-file.mts';
+import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
-import { callUntyped, type JavaSpawn } from '../adapters/typed/java-values.mts';
-import type { ToolClasspaths } from './typed/kotlin-types.mts';
+import { type JavaSpawn } from '../adapters/typed/java-values.mts';
+import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
 
 type ReportModule = { readonly surefireReports: string; readonly failsafeReports: string };
 type ArchunitMatch = (className: string) => boolean;
@@ -37,12 +37,8 @@ type JacocoRun = {
   readonly since: number;
   readonly testsRan: boolean;
   readonly spawn?: JavaSpawn | undefined;
-  readonly timeoutMs?: unknown;
+  readonly timeoutMs?: number | undefined;
 };
-
-const patternMatcher: (pattern: string) => { test(file: string): boolean } = globMatcher;
-const failedCases: (report: string, options: { readonly retriesPass: boolean }) => TestFailure[] =
-  failedCaseEntries;
 
 const DEFAULT_ARCHUNIT_INCLUDES = '**/*ArchTest.class,**/*ArchitectureTest.class';
 const JUNIT_ENGINE_JAR = /^junit-platform-engine-.+\.jar$/u;
@@ -56,7 +52,7 @@ export function archunitPatterns(includes: string = DEFAULT_ARCHUNIT_INCLUDES): 
 }
 
 export function archunitMatcher(includes: string = DEFAULT_ARCHUNIT_INCLUDES): ArchunitMatch {
-  const patterns = archunitPatterns(includes).map((pattern) => patternMatcher(pattern));
+  const patterns = archunitPatterns(includes).map((pattern) => globMatcher(pattern));
   return (className: string) => {
     const file = `${className.replaceAll('.', '/').replace(/\$.*$/u, '')}.class`;
     return patterns.some((pattern) => pattern.test(file));
@@ -133,12 +129,15 @@ export function collectTestResults({
   isArchunit,
   retriesPass,
   moduleName = '.',
-}: ArchunitRun & { readonly retriesPass?: unknown; readonly moduleName?: string }): TestOutcome {
+}: ArchunitRun & {
+  readonly retriesPass: boolean;
+  readonly moduleName?: string;
+}): TestOutcome {
   const reports = freshTestReports(module, since);
   copyArchunitReports(reports, reportDir, isArchunit);
   const failures = reports
     .filter((report) => !isArchunit(suiteNameOf(report)))
-    .flatMap((report) => failedCases(report, { retriesPass: retriesPass === true }));
+    .flatMap((report) => failedCaseEntries(report, { retriesPass }));
   requireArchunitRun(module, reports, isArchunit);
   return testOutcome({
     moduleName,
@@ -181,7 +180,7 @@ export function runJacocoReport(options: JacocoRun): void {
       `JaCoCo recorded no coverage in ${module.basedir}: the tests ran without its agent. If maven-surefire-plugin sets <argLine>, start it with @{argLine} so the agent stays attached`,
     );
   }
-  callUntyped(runJava, {
+  runJava({
     tool: 'JaCoCo',
     classpath: tools['jacoco'],
     mainClass: 'org.jacoco.cli.internal.Main',
@@ -198,7 +197,7 @@ export function runJacocoReport(options: JacocoRun): void {
       '--quiet',
     ],
     cwd: module.basedir,
-    accept: (result: unknown) => fieldOf(result, 'status') === 0,
+    accept: (result) => result.status === 0,
     spawn,
     timeoutMs,
   });
@@ -233,10 +232,10 @@ export function pitClasspath(tools: ToolClasspaths, testRuntime: readonly unknow
   const names = testRuntime.map((entry) => path.basename(textOf(entry)));
   const launcher = junitLauncherVersion(testRuntime);
   return [
-    ...(tools['pit'] ?? []),
-    ...(names.some((name) => JUNIT_ENGINE_JAR.test(name)) ? (tools['pit-junit5'] ?? []) : []),
-    ...(launcher === undefined ? [] : (tools[`launcher-${launcher}`] ?? [])),
-    ...(names.some((name) => TESTNG_JAR.test(name)) ? (tools['pit-testng'] ?? []) : []),
+    ...resolvedTool(tools, 'pit'),
+    ...(names.some((name) => JUNIT_ENGINE_JAR.test(name)) ? resolvedTool(tools, 'pit-junit5') : []),
+    ...(launcher === undefined ? [] : resolvedTool(tools, `launcher-${launcher}`)),
+    ...(names.some((name) => TESTNG_JAR.test(name)) ? resolvedTool(tools, 'pit-testng') : []),
   ];
 }
 

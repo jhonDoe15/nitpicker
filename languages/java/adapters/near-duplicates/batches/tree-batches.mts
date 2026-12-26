@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import { runTreeProcess } from '../tree-process.mts';
+import { runTreeProcess } from '../../../../../shared/near-duplicates/tree-sitter/tree-process.mts';
 
 type TreeRun = {
   readonly script: string;

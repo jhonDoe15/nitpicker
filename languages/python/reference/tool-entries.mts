@@ -115,22 +115,6 @@ const OTHER_ROWS: readonly OtherRow[] = [
   },
   {
     tool: DEPENDENCIES,
-    rule: 'unused-dependency',
-    page: TYPES_PAGE,
-    summary: 'A dependency in the project manifest that no code imports.',
-    why: 'Unused dependencies add install time and attack surface.',
-    allowed: 'Remove it from the manifest.',
-  },
-  {
-    tool: DEPENDENCIES,
-    rule: 'unlisted-dependency',
-    page: TYPES_PAGE,
-    summary: 'A package that code imports but the project manifest does not list.',
-    why: 'An import that works only because another package pulls it in breaks when that package changes.',
-    allowed: 'Add it to the project dependencies (a dev dependency group for tests and tooling).',
-  },
-  {
-    tool: DEPENDENCIES,
     rule: 'no-dev-dependency-in-production',
     page: TYPES_PAGE,
     summary: 'Production code imports a package that is only a dev dependency.',

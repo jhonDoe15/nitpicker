@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Layout } from '../../typed/head-policy.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import { isInMutationScope, pathInside } from '../typed/mutation.mts';
+import { isInMutationScope } from '../../../../../core/scope/mutation-scope.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { diffAgainstBase } from '../runners/mutation-scope.mts';
+import { diffAgainstBase } from '../runners/scope/mutation-scope.mts';
 import {
   type NameStatus,
   nameStatusEntries,
@@ -16,6 +17,8 @@ import {
   resolveProjectModule,
   withReExportedModules,
 } from './module-resolution.mts';
+
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
 export const MAX_TESTED_MODULES = 10;
 const UNCHANGED_CONTENT = /^[CR]100$/u;
@@ -39,7 +42,7 @@ function changedTestPaths(
       .map(({ to }) => to),
     base: entries
       .filter(
-        ({ status, from }) => !['A', 'C'].includes(status[0] ?? '') && layout.isTestFile(from),
+        ({ status, from }) => !['A', 'C'].includes(status.slice(0, 1)) && layout.isTestFile(from),
       )
       .map(({ from }) => from),
   };
@@ -74,7 +77,7 @@ function testImporters(project: ResolutionProject, layout: Layout): Map<string, 
   const importers = new Map<string, string[]>();
   for (const testPath of layout.projectCodeFiles(project.root).filter(layout.isTestFile)) {
     for (const imported of importedModules(project, testPath).filter(layout.isTestFile)) {
-      importers.set(imported, [...(importers.get(imported) ?? []), testPath]);
+      addToGroup(importers, imported, testPath);
     }
   }
   return importers;

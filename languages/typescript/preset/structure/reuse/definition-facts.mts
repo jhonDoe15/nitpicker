@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { hash as hashText } from '../../../../../shared/rules/finding-parts.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { persistenceOfModule } from './persistence-modules.mts';
 import type {
   ModuleResolution,
@@ -13,7 +13,7 @@ import type {
 } from './typed/reuse-types.mts';
 import type { Binding, DefinitionFact } from './typed/syntax-types.mts';
 
-const hash: (value: string) => string = hashText;
+const DEFAULT_EXPORT = 'default';
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
@@ -37,7 +37,7 @@ function importRecords(fact: ReuseFact): ImportRecord[] {
     ...fact.imports.map(({ specifier, defaultName, namespaceName, named: names }) => ({
       specifier,
       names: [
-        ...(defaultName === undefined ? [] : [named('default', defaultName)]),
+        ...(defaultName === undefined ? [] : [named(DEFAULT_EXPORT, defaultName)]),
         ...(namespaceName === undefined ? [] : [named('*', namespaceName)]),
         ...names.map(({ imported, local }) => named(imported, local)),
       ],
@@ -77,7 +77,7 @@ function neutralImports(fact: ReuseFact, resolve: Resolve): NeutralImport[] {
 
 function exportedAs(fact: ReuseFact, definition: DefinitionFact): string[] {
   return [
-    ...(definition.exported ? [definition.isDefault ? 'default' : definition.name] : []),
+    ...(definition.exported ? [definition.isDefault ? DEFAULT_EXPORT : definition.name] : []),
     ...fact.exports.locals
       .filter(({ local }) => local === definition.name)
       .map(({ exported }) => exported),
@@ -99,7 +99,9 @@ export function importSourceText(
 }
 
 function bindingText(binding: Binding, fact: ReuseFact, resolve: Resolve): string {
-  if (binding.kind === 'local') return `local:${binding.text}`;
+  if (binding.kind === 'local') {
+    return `local:${binding.text}`;
+  }
   const target = resolve(binding.specifier, fact.path);
   return `${importSourceText(target, binding.specifier, fact.path)}#${binding.imported}`;
 }
@@ -133,7 +135,7 @@ function neutralDefinition(
     size: definition.size,
     literal: definition.literal,
     usedLocally: definition.usedLocally,
-    entry: exportNames.some((name) => name === 'default' || HTTP_METHODS.has(name)),
+    entry: exportNames.some((name) => name === DEFAULT_EXPORT || HTTP_METHODS.has(name)),
   };
 }
 

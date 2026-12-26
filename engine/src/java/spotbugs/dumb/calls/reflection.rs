@@ -6,9 +6,10 @@
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;
 use super::super::super::names;
-use super::super::found::{Found, Findings};
+use super::super::found::{Findings, Found};
 use super::super::numbers::values::local_value;
-use super::randoms::{arguments, call_line};
+use super::randoms::call_line;
+use crate::java::helpers::arguments;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
@@ -41,19 +42,37 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
     if node.kind() != "method_invocation" || !context.wants(&[PATTERN]) {
         return;
     }
-    if node.child_by_field_name("name").is_none_or(|name| context.text(name) != "isAnnotationPresent") {
+    if node
+        .child_by_field_name("name")
+        .is_none_or(|name| context.text(name) != "isAnnotationPresent")
+    {
         return;
     }
     let [argument] = arguments(node)[..] else { return };
-    if context.resolver.resolve_call(node).is_none_or(|call| call.method.is_static || call.method.parameters.len() != 1) {
+    if context
+        .resolver
+        .resolve_call(node)
+        .is_none_or(|call| call.method.is_static || call.method.parameters.len() != 1)
+    {
         return;
     }
-    let Some(owner) = written_owner(context, own, node) else { return };
-    if context.resolver.index.get_seen(&owner).is_none_or(|info| info.is_interface) {
+    let Some(owner) = written_owner(context, own, node) else {
+        return;
+    };
+    if context
+        .resolver
+        .index
+        .get_seen(&owner)
+        .is_none_or(|info| info.is_interface)
+    {
         return;
     }
-    let Some(annotation) = literal(context, argument, 0) else { return };
-    let Some(info) = context.resolver.index.get_seen(&annotation) else { return };
+    let Some(annotation) = literal(context, argument, 0) else {
+        return;
+    };
+    let Some(info) = context.resolver.index.get_seen(&annotation) else {
+        return;
+    };
     if info.flags & flag::RUNTIME_RETENTION != 0 {
         return;
     }
@@ -61,10 +80,24 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
     let binary = names::binary(context, &owner);
     let package = names::package_of(&names::binary(context, own)).to_string();
     let qualified = binary.strip_prefix("java.lang.").unwrap_or(&binary);
-    let local = binary.strip_prefix(&format!("{package}.")).filter(|_| !package.is_empty());
+    let local = binary
+        .strip_prefix(&format!("{package}."))
+        .filter(|_| !package.is_empty());
     let lang = binary.strip_prefix("java.lang.").filter(|rest| !rest.contains('.'));
     let class = lang.or(local).unwrap_or(&binary);
-    let message = format!("Use of reflection to check for the presence the annotation {shown} which doesn't have runtime retention, in {label}");
-    let place = Some(format!("function:{qualified}.isAnnotationPresent(Class)|{package}@{class}.isAnnotationPresent(Class)"));
-    found.add(Found { pattern: PATTERN, node, line: call_line(context, node), priority: 1, message, place, arguments: vec![shown, label.to_string()] });
+    let message = format!(
+        "Use of reflection to check for the presence the annotation {shown} which doesn't have runtime retention, in {label}"
+    );
+    let place = Some(format!(
+        "function:{qualified}.isAnnotationPresent(Class)|{package}@{class}.isAnnotationPresent(Class)"
+    ));
+    found.add(Found {
+        pattern: PATTERN,
+        node,
+        line: call_line(context, node),
+        priority: 1,
+        message,
+        place,
+        arguments: vec![shown, label.to_string()],
+    });
 }

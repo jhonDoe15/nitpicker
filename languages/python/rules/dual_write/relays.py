@@ -2,6 +2,7 @@ import ast
 
 from checks.common import walk_statements
 from effect_kinds.tables import DATABASE, MESSAGE, WRITE
+from nodes.enclosing import contains_start
 from security.resolve.scopes import values_of, where_of
 
 LOOPS = (ast.For, ast.AsyncFor)
@@ -38,12 +39,6 @@ def reads_database(loop, scope):
     )
 
 
-def inside(loop, node):
-    start = (loop.lineno, loop.col_offset)
-    end = (loop.end_lineno, loop.end_col_offset)
-    return start <= (node.lineno, node.col_offset) <= end
-
-
 def after(first, second):
     return (second.lineno, second.col_offset) > (first.lineno, first.col_offset)
 
@@ -66,14 +61,14 @@ def collection_names(loop):
     return source | appended_names(loop)
 
 
-def relay_marks(message, loop, sites, scope):
+def relay_marks(message, loop, sites):
     names = target_names(loop)
     inner = [
         site
         for site in sites
         if WRITE in site.effects
         and site.node is not message.node
-        and inside(loop, site.node)
+        and contains_start(loop, site.node)
         and after(message.node, site.node)
         and mentions(site.node, names)
     ]
@@ -82,7 +77,7 @@ def relay_marks(message, loop, sites, scope):
         site
         for site in sites
         if WRITE in site.effects
-        and not inside(loop, site.node)
+        and not contains_start(loop, site.node)
         and after(loop, site.node)
         and mentions(site.node, collected)
     ]
@@ -98,7 +93,7 @@ def relay_sites(sites, function, scope):
             continue
         if not mentions(message.node, target_names(loop)):
             continue
-        marks = relay_marks(message, loop, sites, scope)
+        marks = relay_marks(message, loop, sites)
         if marks:
             exempt.add(id(message.node))
             exempt.update(id(mark.node) for mark in marks)

@@ -1,18 +1,18 @@
 //! Binding facts a Rust rule asks about, built once per file next to its `RustTree` and reached
 //! through `View::bindings`: the type the source gives each binding, where the value of a `let`
-//! binding is surely alive, the guards no binding holds, which body runs a node (async or sync),
-//! and the loop around it. They answer from the source alone; where it does not say, a hint is
-//! `Unknown` or a fact is absent, and a rule does not report.
+//! binding is surely alive, the function, closure or async block around a node, and the loop around
+//! it. They answer from the source and the crate model; where neither says, a
+//! hint is `Unknown` or a fact is absent, and a rule does not report.
 mod context;
 mod hints;
-mod scopes;
-mod temporaries;
+mod paths;
+pub(in crate::rust) mod scopes;
 #[cfg(test)]
 mod tests;
 
-pub use context::{Body, BodyKind, LoopContext};
-pub use hints::{Guard, Hint};
-pub use temporaries::Temporary;
+pub use context::{Body, LoopContext, is_async};
+pub use hints::{Hint, Typer};
+pub use paths::{base, head, written_path};
 
 use crate::rust::rules::support::View;
 use crate::rust::tree::RustTree;
@@ -46,13 +46,6 @@ pub struct Live {
     pub by: End,
 }
 
-impl Live {
-    /// Whether the value is alive at a byte of the file.
-    pub fn covers(&self, byte: usize) -> bool {
-        self.start <= byte && byte < self.end
-    }
-}
-
 /// What ends a value's life. Shadowing is not here: the shadowed value stays alive to the end of
 /// its block unless the shadowing `let` moves it (`let g = take(g);`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,30 +59,12 @@ pub enum End {
     Moved(u32),
     /// `x = ..`: the assignment, which drops the old value.
     Reassigned(u32),
-    /// The end of a temporary's statement, `if` condition, `match` or `if let`.
-    Statement,
 }
-
-/// The edition of the crate: it decides how long the temporaries of an `if let` scrutinee live.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edition {
-    /// To the end of the whole `if let`, `else` included.
-    E2021,
-    /// To the end of the `if let` block, dropped before `else`.
-    E2024,
-}
-
-/// The edition every file gets until the crate model (#3986, PR #4031) reads it from the crate's
-/// `Cargo.toml`. SEAM: 2024 gives `if let` temporaries the shorter life, so no rule reports a guard
-/// that is alive only under 2021's rules.
-pub const UNRESOLVED_EDITION: Edition = Edition::E2024;
 
 /// The binding facts of one file.
 pub struct Bindings {
-    tree: Rc<RustTree>,
     scopes: scopes::Scopes,
     by_node: HashMap<u32, usize>,
-    temporaries: Vec<Temporary>,
     context: context::Context,
 }
 
@@ -99,24 +74,27 @@ impl Bindings {
     pub fn shared(view: &View, tree: &Rc<RustTree>) -> Rc<Bindings> {
         LAST.with(|last| {
             let mut last = last.borrow_mut();
-            if let Some((_, facts)) = last.as_ref().filter(|(built, _)| Rc::ptr_eq(built, tree)) {
+            let kept = last
+                .as_ref()
+                .filter(|(built, path, _)| Rc::ptr_eq(built, tree) && *path == view.file.path);
+            if let Some((_, _, facts)) = kept {
                 return facts.clone();
             }
-            let facts = Rc::new(Bindings::of(view, tree.clone(), UNRESOLVED_EDITION));
-            *last = Some((tree.clone(), facts.clone()));
+            let facts = Rc::new(Bindings::of(view));
+            *last = Some((tree.clone(), view.file.path.clone(), facts.clone()));
             facts
         })
     }
 
-    /// The facts of the file a view reads, `if let` temporaries living by `edition`'s rules.
-    pub fn of(view: &View, tree: Rc<RustTree>, edition: Edition) -> Bindings {
-        let typer = hints::Typer::new(view);
-        let scopes = scopes::collect(view, &typer);
-        let known = |node: u32| scopes.hint_read_by(node);
-        let temporaries = temporaries::collect(view, &typer, &known, edition);
+    fn of(view: &View) -> Bindings {
+        let scopes = scopes::collect(view, &hints::Typer::new(view));
         let nodes = scopes.list.iter().enumerate();
         let by_node = nodes.map(|(at, binding)| (binding.node, at)).collect();
-        Bindings { tree, scopes, by_node, temporaries, context: context::Context::of(view) }
+        Bindings {
+            scopes,
+            by_node,
+            context: context::Context::of(view),
+        }
     }
 
     /// Every binding of the file, in document order.
@@ -134,32 +112,9 @@ impl Bindings {
         self.scopes.reads.get(&node).map(|at| &self.scopes.list[*at])
     }
 
-    /// Whether the value of a `let` binding is surely alive where a node starts.
-    pub fn alive_at(&self, binding: &Binding, node: u32) -> bool {
-        let start = self.tree.nodes[node as usize].start;
-        binding.live.as_ref().is_some_and(|live| live.covers(start))
-    }
-
-    /// The guards no binding holds, in document order.
-    pub fn temporaries(&self) -> &[Temporary] {
-        &self.temporaries
-    }
-
     /// The innermost function, closure or async block around a node.
     pub fn body(&self, node: u32) -> Option<Body> {
         self.context.body(node)
-    }
-
-    /// The body whose thread runs a node: a plain closure is passed over, since it runs where it
-    /// is called, but one handed to `spawn_blocking` or a thread is a sync body of its own.
-    pub fn runs_in(&self, node: u32) -> Option<Body> {
-        self.context.runs_in(node)
-    }
-
-    /// The `.await` points of a body: those in it and not in a body nested in it, so an `.await`
-    /// in an `async move` block that is returned or spawned is not one of the function's.
-    pub fn awaits(&self, body: u32) -> &[u32] {
-        self.context.awaits(body)
     }
 
     /// The innermost loop around a node in its body, and whether the branch holding the node
@@ -169,7 +124,8 @@ impl Bindings {
     }
 }
 
+type Built = (Rc<RustTree>, String, Rc<Bindings>);
+
 thread_local! {
-    /// The tree the facts were built for last on this thread, with those facts.
-    static LAST: RefCell<Option<(Rc<RustTree>, Rc<Bindings>)>> = const { RefCell::new(None) };
+    static LAST: RefCell<Option<Built>> = const { RefCell::new(None) };
 }

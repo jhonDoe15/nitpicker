@@ -44,6 +44,18 @@ describe('uselessAssignmentRecipe', () => {
       '  let value = read();\n  if (value > 0) value = 1;\n  value = 2;\n  return value;',
       [leftNote(4, RULE, 'the assignment is the only statement of a branch or loop')],
     ],
+    [
+      '  let value = /* none */ 0;\n  value = 1;\n  return value;',
+      [leftNote(3, RULE, 'a comment sits in the initializer')],
+    ],
+    [
+      '  let value;\n  value = read();\n  value = 2;\n  return value;',
+      [leftNote(4, RULE, EFFECTS)],
+    ],
+    [
+      '  let value;\n  value = /* first */ 1;\n  value = 2;\n  return value;',
+      [leftNote(4, RULE, 'a comment sits in the assignment')],
+    ],
   ])('leaves %j with a note', (statements, notes) => {
     const fixed = applied(uselessAssignmentRecipe, body(statements));
 

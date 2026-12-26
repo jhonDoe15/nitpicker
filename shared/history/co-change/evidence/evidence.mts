@@ -1,3 +1,4 @@
+import { byText } from '../../../text-order/by-text.mts';
 import { CO_CHANGE_EXAMPLES } from '../../../project-rules/hygiene-rules.mts';
 import type {
   CoChangeSettings,
@@ -8,6 +9,7 @@ import type {
   ModuleOf,
   PairEntry,
 } from '../../typed/history-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Aliases = Map<string, string>;
 type Pairs = Map<number, PairEntry>;
@@ -99,7 +101,7 @@ function countPairs({
   const pairs: Pairs = new Map();
   for (const { sha, modules } of touches) {
     const frequent = modules
-      .filter((id) => (commitsOf[id] ?? Number.NaN) >= minSupport)
+      .filter((id) => Number(commitsOf[id]) >= minSupport)
       .toSorted((left, right) => left - right);
     addCommitPairs(pairs, { sha, frequent });
   }
@@ -140,13 +142,6 @@ export function collectEvidence({
   };
 }
 
-function compareNames(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
-}
-
 function areNested(first: string, second: string): boolean {
   return second.startsWith(`${first}/`) || first.startsWith(`${second}/`);
 }
@@ -156,13 +151,13 @@ function describePair(
   { names, commitsOf }: CollectedEvidence,
 ): EvidencePair {
   const [firstId = 0, secondId = 0] = [Math.floor(key / ID_SPAN), key % ID_SPAN].toSorted(
-    (left, right) => compareNames(names[left] ?? '', names[right] ?? ''),
+    (left, right) => byText(textOf(names[left]), textOf(names[right])),
   );
-  const firstCommits = commitsOf[firstId] ?? 0;
-  const secondCommits = commitsOf[secondId] ?? 0;
+  const firstCommits = Number(commitsOf[firstId]);
+  const secondCommits = Number(commitsOf[secondId]);
   return {
-    first: names[firstId] ?? '',
-    second: names[secondId] ?? '',
+    first: textOf(names[firstId]),
+    second: textOf(names[secondId]),
     support: entry.support,
     examples: entry.examples,
     firstCommits,

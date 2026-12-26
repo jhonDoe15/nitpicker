@@ -1,4 +1,9 @@
-import { closingIndex, escapeRegExp, literalAt, splitArguments } from '../shared/kotlin-scan.mts';
+import {
+  closingIndex,
+  literalAt,
+  splitArguments,
+} from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 type ThrowCall = { readonly end: number; readonly message: string | undefined };
@@ -117,12 +122,11 @@ function guardAt(
     return [];
   }
   const body = bodyOf(scanned, close);
-  const thrown =
-    body === undefined ? undefined : throwCall(scanned, close + 1 + body[0].length, exceptionName);
-  const end =
-    body === undefined || thrown === undefined
-      ? undefined
-      : tailEnd(scanned, thrown, body[1] !== undefined);
+  if (body === undefined) {
+    return [];
+  }
+  const thrown = throwCall(scanned, close + 1 + body[0].length, exceptionName);
+  const end = thrown === undefined ? undefined : tailEnd(scanned, thrown, body[1] !== undefined);
   return thrown === undefined || end === undefined || /^[\s;]*else\b/u.test(code.slice(end))
     ? []
     : [{ start: match.index, end, condition: [open + 1, close], message: thrown.message }];

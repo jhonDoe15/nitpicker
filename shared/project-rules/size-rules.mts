@@ -104,7 +104,7 @@ function fileRules(enforcedBy: LanguageColumns): RuleEntry[] {
     {
       id: FILE_RULE_IDS.fileLines,
       check: STRUCTURE_TOOL,
-      limit: `more than ${String(FILE_LIMIT_DEFAULTS.fileLines)} lines in a source file or ${String(FILE_LIMIT_DEFAULTS.testFileLines)} in a test file; override with \`thresholds.fileLines\` and \`thresholds.testFileLines\``,
+      limit: `more than ${String(FILE_LIMIT_DEFAULTS.fileLines)} lines in a source file or ${String(FILE_LIMIT_DEFAULTS.testFileLines)} in a test file; pure Java \`@Override\` forwarders are not counted; override with \`thresholds.fileLines\` and \`thresholds.testFileLines\``,
       enforcedBy,
     },
     {
@@ -146,7 +146,7 @@ export function sizeRules({ all, withKotlin, withGo }: SizeColumns): RuleEntry[]
     },
     classRule(
       SIZE_RULE_IDS.classMethods,
-      `more than ${String(CLASS_LIMIT_DEFAULTS.classMethods)} methods in a class of the main Java sources, the Python source roots or the TypeScript and JavaScript sources, or on a Go type outside test files; override with \`thresholds.classMethods\``,
+      `more than ${String(CLASS_LIMIT_DEFAULTS.classMethods)} methods in a class (Java: a pure \`@Override\` forwarder is not counted; TypeScript: nor is a method that only calls the same method, with the same parameters, of a field typed as an interface the class \`implements\`) of the main Java sources, the Python source roots or the TypeScript and JavaScript sources, or on a Go type outside test files; override with \`thresholds.classMethods\``,
       withGo(classes),
     ),
     classRule(

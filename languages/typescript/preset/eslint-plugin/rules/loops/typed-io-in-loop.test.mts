@@ -1,5 +1,4 @@
-import { batchForm, GENERIC_FORM } from './advice/batch-forms.mts';
-import { rule as ioInLoop } from './no-io-in-loop.mts';
+import { GENERIC_FORM, KNEX_FORM, TYPEORM_FORM } from './test-support/batch-form-texts.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 
 const STORE = [
@@ -57,7 +56,7 @@ const dynamo = "import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-
 const knex = "import knex from 'knex';\nconst db = knex({});\n";
 const viewer = "import type { Viewer } from './store';\ndeclare const viewer: Viewer;\n";
 
-tester.run('no-io-in-loop with types', ioInLoop, {
+tester.run('no-io-in-loop with types', {
   valid: [
     loop('format(id);'),
     body('declare const sql: string; for (const id of ids) { use(sql.replace(/;$/, id)); }'),
@@ -69,6 +68,11 @@ tester.run('no-io-in-loop with types', ioInLoop, {
     loop('viewer.update(id);', viewer),
     loop('repo.create({ id });', typeorm),
     loop('entities.push(repo.create({ id }));', typeorm),
+    loop('const made = repo.create({ id }); use(made);', typeorm),
+    loop(
+      'entities.push(repo.create({ id }));',
+      "import { Repository } from 'typeorm';\ndeclare const repo: Repository<any>;\n",
+    ),
     `${typeorm}${body('const entities = ids.map((id) => repo.create({ id })); void entities;')}`,
     loop("const qb = repo.createQueryBuilder('a'); builders.push(qb);", typeorm),
     loop("sub.push(repo.createQueryBuilder('a').where('a.id = :id', { id }));", typeorm),
@@ -106,7 +110,7 @@ tester.run('no-io-in-loop with types', ioInLoop, {
       errors: [
         {
           messageId: 'query',
-          data: { callee: '`repo.findOneBy()`', form: batchForm('repo.findOneBy()', 'typeorm') },
+          data: { callee: '`repo.findOneBy()`', form: TYPEORM_FORM },
         },
       ],
     },
@@ -115,7 +119,7 @@ tester.run('no-io-in-loop with types', ioInLoop, {
       errors: [
         {
           messageId: 'query',
-          data: { callee: '`repo.save()`', form: batchForm('repo.save()', 'typeorm') },
+          data: { callee: '`repo.save()`', form: TYPEORM_FORM },
         },
       ],
     },
@@ -141,7 +145,7 @@ tester.run('no-io-in-loop with types', ioInLoop, {
       errors: [
         {
           messageId: 'query',
-          data: { callee: '`db().where()`', form: batchForm('db().where()', 'knex') },
+          data: { callee: '`db().where()`', form: KNEX_FORM },
         },
       ],
     },

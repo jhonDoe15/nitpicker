@@ -24,10 +24,12 @@ export type NitpickerConfig = {
   readonly base?: string;
   readonly analyzers?: readonly CustomAnalyzerEntry[];
   readonly customRules?: readonly string[];
+  readonly rules?: unknown;
   readonly disable?: readonly string[];
   readonly exceptions?: readonly ExceptionConfig[];
   readonly thresholds?: Readonly<Record<string, number>>;
   readonly exclude?: readonly string[];
+  readonly nestedProjects?: readonly string[];
   readonly layout?: { readonly sourceRoots?: readonly string[]; readonly [key: string]: unknown };
   readonly analyzerTimeoutMinutes?: unknown;
   readonly legacyInventory?: string;

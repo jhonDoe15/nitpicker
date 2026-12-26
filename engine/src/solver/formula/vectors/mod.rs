@@ -1,4 +1,4 @@
-//! `shared/logic/bitvectors/encode.mts`: Java, Kotlin and Go numbers of a fixed bit width. Each is the whole number
+//! Java, Kotlin and Go numbers of a fixed bit width. Each is the whole number
 //! its bits stand for, signed or not; a result that leaves the range wraps around by a whole multiple of two to the
 //! width, said with a fresh whole unknown. Every operation is defined for all operands, so its facts hold globally.
 mod bitwise;
@@ -6,13 +6,15 @@ pub mod derived;
 mod divide;
 mod literal;
 mod ranged;
+pub mod repeated;
 
 use super::{Arith, Bool, Compare, Refusal};
 use crate::solver::formula::encode::Encoding;
-pub use derived::Derived;
 use crate::typescript::rules::logic_terms::Term;
+pub use derived::Derived;
 use num_bigint::BigInt;
-use ranged::{choice, constant, difference, product, sum, Ranged};
+use ranged::{Ranged, choice, constant, difference, product, sum};
+use repeated::Operation;
 use std::rc::Rc;
 
 const LEAST_COMPARED_BITS: u32 = 32;
@@ -39,7 +41,10 @@ impl Width {
     }
 
     fn with_sign(self, signed: bool) -> Width {
-        Width { bits: self.bits, signed }
+        Width {
+            bits: self.bits,
+            signed,
+        }
     }
 
     /// The number in this width's range that has the same low bits as `value`.
@@ -61,7 +66,11 @@ pub struct Vector {
 
 impl Vector {
     fn ranged(&self) -> Ranged {
-        Ranged { value: self.value.clone(), least: self.least.clone(), most: self.most.clone() }
+        Ranged {
+            value: self.value.clone(),
+            least: self.least.clone(),
+            most: self.most.clone(),
+        }
     }
 
     /// `resized` then read in `width`: the bits kept or extended by this value's own sign, read as `width` says.
@@ -75,8 +84,12 @@ fn compared(compare: Compare, left: &Rc<Arith>, right: &Rc<Arith>) -> Rc<Bool> {
 }
 
 fn at_most(encoding: &mut Encoding, least: &BigInt, value: &Rc<Arith>, most: &BigInt) {
-    encoding.facts.push(compared(Compare::AtMost, &constant(least).value, value));
-    encoding.facts.push(compared(Compare::AtMost, value, &constant(most).value));
+    encoding
+        .facts
+        .push(compared(Compare::AtMost, &constant(least).value, value));
+    encoding
+        .facts
+        .push(compared(Compare::AtMost, value, &constant(most).value));
 }
 
 /// `value` read in `width`: itself when it fits, else the number with the same low bits.
@@ -84,13 +97,26 @@ pub fn wrapped(encoding: &mut Encoding, value: &Ranged, width: Width) -> Vector 
     use num_integer::Integer;
     let (low, high) = width.range();
     if value.least >= low && value.most <= high {
-        return Vector { value: value.value.clone(), width, least: value.least.clone(), most: value.most.clone() };
+        return Vector {
+            value: value.value.clone(),
+            width,
+            least: value.least.clone(),
+            most: value.most.clone(),
+        };
     }
     let span = width.span();
-    let (first, last) = ((&value.least - &low).div_floor(&span), (&value.most - &low).div_floor(&span));
+    let (first, last) = (
+        (&value.least - &low).div_floor(&span),
+        (&value.most - &low).div_floor(&span),
+    );
     if first == last {
         let shifted = difference(value, &constant(&(&span * &first)));
-        return Vector { value: shifted.value, width, least: shifted.least, most: shifted.most };
+        return Vector {
+            value: shifted.value,
+            width,
+            least: shifted.least,
+            most: shifted.most,
+        };
     }
     let own = match value.value.as_ref() {
         Arith::Unknown(unknown) => Some((*unknown, width)),
@@ -99,16 +125,33 @@ pub fn wrapped(encoding: &mut Encoding, value: &Ranged, width: Width) -> Vector 
     if let Some(made) = own.and_then(|key| encoding.wraps.get(&key)) {
         return made.clone();
     }
+    let mark = encoding.facts.len();
     let laps = encoding.fresh_whole();
     let result = encoding.fresh_whole();
     let unknown = Rc::new(Arith::Unknown(result));
-    let turns = Ranged { value: Rc::new(Arith::Unknown(laps)), least: first, most: last };
+    let turns = Ranged {
+        value: Rc::new(Arith::Unknown(laps)),
+        least: first,
+        most: last,
+    };
     at_most(encoding, &turns.least, &turns.value, &turns.most);
     at_most(encoding, &low, &unknown, &high);
     let defined = difference(value, &product(&constant(&span), &turns));
     encoding.facts.push(compared(Compare::Equal, &unknown, &defined.value));
-    encoding.derived.push(Derived::Wrap { result, laps, value: value.value.clone(), least: low.clone(), span });
-    let made = Vector { value: unknown, width, least: low, most: high };
+    encoding.follows_from(mark);
+    encoding.derived.push(Derived::Wrap {
+        result,
+        laps,
+        value: value.value.clone(),
+        least: low.clone(),
+        span,
+    });
+    let made = Vector {
+        value: unknown,
+        width,
+        least: low,
+        most: high,
+    };
     if let Some(key) = own {
         encoding.wraps.insert(key, made.clone());
     }
@@ -138,8 +181,12 @@ fn index_of(value: &Ranged) -> usize {
     }
 }
 
-fn negated(value: &Ranged) -> Ranged {
-    Ranged { value: Rc::new(Arith::Negated(value.value.clone())), least: -&value.most, most: -&value.least }
+pub fn negated(value: &Ranged) -> Ranged {
+    Ranged {
+        value: Rc::new(Arith::Negated(value.value.clone())),
+        least: -&value.most,
+        most: -&value.least,
+    }
 }
 
 fn absolute(encoding: &mut Encoding, operand: &Vector, width: Width) -> Vector {
@@ -154,12 +201,22 @@ fn unary(encoding: &mut Encoding, operator: Option<&str>, operand: &Vector, widt
     let value = operand.ranged();
     match operator {
         Some("-") => wrapped(encoding, &negated(&value), width),
-        Some("~") => wrapped(encoding, &difference(&negated(&value), &constant(&BigInt::from(1))), width),
+        Some("~") => wrapped(
+            encoding,
+            &difference(&negated(&value), &constant(&BigInt::from(1))),
+            width,
+        ),
         _ => wrapped(encoding, &value, width),
     }
 }
 
-fn binary(encoding: &mut Encoding, node: &Term, left: &Vector, right: &Vector, width: Width) -> Result<Vector, Refusal> {
+fn binary(
+    encoding: &mut Encoding,
+    node: &Term,
+    left: &Vector,
+    right: &Vector,
+    width: Width,
+) -> Result<Vector, Refusal> {
     let operator = node.value().ok_or(Refusal::UnknownOperator)?;
     if matches!(operator, "<<" | ">>" | ">>>") {
         return Ok(divide::shifted(encoding, operator, left, right, width));
@@ -176,16 +233,26 @@ fn binary(encoding: &mut Encoding, node: &Term, left: &Vector, right: &Vector, w
 }
 
 /// `vectorOf`: the fixed-width value of a node that carries a width, or nothing when an operand has none.
-pub fn vector_of(encoding: &mut Encoding, node: &Term, operands: &[Option<Vector>], test: Option<&Rc<Bool>>) -> Result<Option<Vector>, Refusal> {
+pub fn vector_of(
+    encoding: &mut Encoding,
+    node: &Term,
+    operands: &[Option<Vector>],
+    test: Option<&Rc<Bool>>,
+) -> Result<Option<Vector>, Refusal> {
     let Some(bits) = node.bits else { return Ok(None) };
     if bits == 0 || bits > MOST_BITS {
         return Err(Refusal::UnknownOperator);
     }
-    let width = Width { bits, signed: node.signed };
+    let width = Width {
+        bits,
+        signed: node.signed,
+    };
     if node.kind == "conditional" {
         let when_true = operands.get(1).ok_or(Refusal::MissingOperand)?;
         let when_false = operands.get(2).ok_or(Refusal::MissingOperand)?;
-        let (Some(when_true), Some(when_false)) = (when_true, when_false) else { return Ok(None) };
+        let (Some(when_true), Some(when_false)) = (when_true, when_false) else {
+            return Ok(None);
+        };
         let test = test.ok_or(Refusal::MissingOperand)?;
         let (first, second) = (when_true.read_as(encoding, width), when_false.read_as(encoding, width));
         return Ok(Some(wrapped(encoding, &choice(test, &first, &second), width)));
@@ -202,22 +269,42 @@ pub fn vector_of(encoding: &mut Encoding, node: &Term, operands: &[Option<Vector
     }
     let all: Vec<&Vector> = operands.iter().flatten().collect();
     let first = all.first().ok_or(Refusal::MissingOperand)?;
-    Ok(Some(match node.kind {
+    if let Some(kept) = encoding
+        .operations
+        .iter()
+        .find_map(|operation| operation.result_for(node, width, &all))
+    {
+        return Ok(Some(kept));
+    }
+    let made = match node.kind {
         "binary" => binary(encoding, node, first, all.get(1).ok_or(Refusal::MissingOperand)?, width)?,
         "unary" => unary(encoding, node.value(), first, width),
         "cast" => wrapped(encoding, &first.ranged(), width),
         _ => absolute(encoding, first, width),
-    }))
+    };
+    encoding.operations.push(Operation::new(node, width, &all, &made));
+    Ok(Some(made))
 }
 
 fn common(encoding: &mut Encoding, left: &Vector, right: &Vector) -> (Rc<Arith>, Rc<Arith>) {
     let bits = left.width.bits.max(right.width.bits).max(LEAST_COMPARED_BITS);
-    let width = Width { bits, signed: left.width.signed || right.width.signed };
-    (left.read_as(encoding, width).value, right.read_as(encoding, width).value)
+    let width = Width {
+        bits,
+        signed: left.width.signed || right.width.signed,
+    };
+    (
+        left.read_as(encoding, width).value,
+        right.read_as(encoding, width).value,
+    )
 }
 
 /// `vectorRelation`: both sides extended to a common width of at least 32 bits and compared signed when either is.
-pub fn related(encoding: &mut Encoding, operator: Option<&str>, left: &Vector, right: &Vector) -> Result<Rc<Bool>, Refusal> {
+pub fn related(
+    encoding: &mut Encoding,
+    operator: Option<&str>,
+    left: &Vector,
+    right: &Vector,
+) -> Result<Rc<Bool>, Refusal> {
     let (first, second) = common(encoding, left, right);
     Ok(match operator {
         Some("<") => compared(Compare::Below, &first, &second),

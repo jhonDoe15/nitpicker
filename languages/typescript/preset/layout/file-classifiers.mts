@@ -1,4 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   isInsideRoot,
   isProjectRoot,
@@ -8,8 +8,6 @@ import {
 } from './source-root/root-paths.mts';
 import type { FilePatterns } from './layout-types.mts';
 import type { LayoutClassifiers } from '../typed/layout-types.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 export function toPosix(file: string): string {
   return file.replaceAll('\\', '/');

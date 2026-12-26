@@ -1,5 +1,6 @@
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { failingHeadTests } from '../failing-tests/failing-tests.mts';
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   toolErrorHelpLine,
   troubleshootingLinkOf,
@@ -9,9 +10,10 @@ import {
   TESTS_FAILED_SKIPPED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import { singleLine } from '../format/text.mts';
-import { ANSI, pluralize, style } from './style.mts';
+import { ANSI, pluralize, style } from '../style/style.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export { ANSI, pluralize, style };
 
@@ -22,13 +24,6 @@ type ErrorGroup = {
 };
 
 type SummaryOptions = { readonly color: boolean; readonly projectRoot?: string | undefined };
-
-const oneLine: (value: unknown) => string = singleLine;
-const helpLineOf: (messages: readonly unknown[]) => string | undefined = toolErrorHelpLine;
-const linkOf: (message: string) => string | undefined = troubleshootingLinkOf;
-const escapeRegExp: (text: string) => string = untypedEscape;
-const testsFailedRule: unknown = TESTS_FAILED_RULE;
-const testsSkippedRule: unknown = TESTS_FAILED_SKIPPED_RULE;
 
 const ERROR_HEADLINE_LIMIT = 300;
 const ERROR_LINE_PATTERN = /error TS\d+|Error:|ERR_|Cannot find|not found|ENOENT/u;
@@ -49,16 +44,16 @@ export function splitToolErrors(toolErrors: readonly ReportEntry[]): {
 
 export function withoutSkipNotices<T extends ReportEntry>(toolErrors: readonly T[]): T[] {
   const listedSnapshots = new Set(
-    toolErrors.filter(({ rule }) => rule === testsFailedRule).map(({ snapshot }) => snapshot),
+    toolErrors.filter(({ rule }) => rule === TESTS_FAILED_RULE).map(({ snapshot }) => snapshot),
   );
   return toolErrors.filter(
-    ({ rule, snapshot }) => rule !== testsSkippedRule || !listedSnapshots.has(snapshot),
+    ({ rule, snapshot }) => rule !== TESTS_FAILED_SKIPPED_RULE || !listedSnapshots.has(snapshot),
   );
 }
 
 export function errorHeadline(message: unknown): string {
-  const link = linkOf(String(message));
-  const text = oneLine(String(message).replace(link ?? '', ''));
+  const link = troubleshootingLinkOf(String(message));
+  const text = singleLine(String(message).replace(link ?? '', ''));
   const start = Math.max(text.search(ERROR_LINE_PATTERN), 0);
   const headline = text.slice(start, start + ERROR_HEADLINE_LIMIT).trimEnd();
   const shown =
@@ -116,7 +111,7 @@ function groupLabel(members: readonly ReportEntry[]): string {
   const spans = new Set(entries.map(({ snapshots }) => snapshots.join(' and ')));
   if (spans.size === 1) {
     const names = listNames(entries.map(({ tool }) => tool));
-    return `${names}${snapshotSuffix(entries[0]?.snapshots ?? [])}`;
+    return `${names}${snapshotSuffix(present(entries[0]).snapshots)}`;
   }
   return listNames(entries.map(({ tool, snapshots }) => `${tool}${snapshotSuffix(snapshots)}`));
 }
@@ -141,7 +136,7 @@ function foldDependencySkips(errors: readonly ReportEntry[]): {
       kept.push(error);
       continue;
     }
-    folded.set(causeKey, [...(folded.get(causeKey) ?? []), textOf(groups?.['skipped'])]);
+    addToGroup(folded, causeKey, textOf(groups?.['skipped']));
   }
   return { kept, folded };
 }
@@ -196,7 +191,7 @@ export function toolErrorSummaryLines(
     message: relativeToRoot(String(error.message), projectRoot),
   }));
   const groups = groupErrors(relative);
-  const help = helpLineOf(shown.map(({ message }) => message));
+  const help = toolErrorHelpLine(shown.map(({ message }) => message));
   return [
     toolErrorHeading(shown, groups, color),
     ...groups.flatMap((group) => groupLines(group, color)),

@@ -1,0 +1,79 @@
+//! knip's dependency issues of one workspace, answered without a knip run: unused `dependencies` and
+//! `devDependencies`, `unlisted` packages, `unresolved` imports, unlisted `binaries` and referenced
+//! `optionalPeerDependencies`. The packages come from the plugin inputs (`handleInput`), the manifest's `imports` and
+//! every file the entries reach (`analyzeSourceFile` of `graph/build.ts`), in knip's order, because the first issue of
+//! a name in a file is the one it keeps. knip is ISC licensed. Whatever this port cannot answer hands the workspace
+//! back.
+mod deputy;
+mod inputs;
+mod issues;
+mod manifest;
+mod modules;
+mod published;
+
+#[cfg(test)]
+mod tests;
+
+use super::files::paths;
+use super::unused_files::{Analysed, Hand, export_targets, hand};
+use deputy::{Deputy, Reference};
+use issues::{Issue, Issues, Kind};
+use manifest::Manifest;
+use serde_json::Value;
+use std::path::Path;
+
+/// The dependency issues of a workspace whose files are read.
+pub(super) fn issues_in(dir: &Path, analysed: &Analysed, config: &Value) -> Result<Vec<Value>, Hand> {
+    let manifest = Manifest::read(dir)?;
+    if published::may_have_declarations(&manifest, dir) {
+        return hand("declaration files of a published package");
+    }
+    let mut deputy = Deputy::new(dir, &manifest)?;
+    let mut issues = Issues::new(&analysed.cwd, config)?;
+    for name in manifest_imports(&manifest) {
+        deputy.refer(&name);
+    }
+    inputs::handle_all(analysed, &manifest, &mut deputy, &mut issues)?;
+    let reader = modules::ImportReader::new(analysed, &manifest);
+    for (path, facts) in &analysed.facts {
+        let found = &facts.names;
+        let file = path.to_string_lossy();
+        if let Some(gap) = found.gaps.first() {
+            return hand(format!("{gap} in {file}"));
+        }
+        let imports = reader.imports(path, &found.named)?;
+        for import in &imports.packages {
+            let reference = Reference {
+                specifier: &import.specifier,
+                type_only: import.type_only,
+                resolved: import.resolved,
+            };
+            if !deputy.is_listed(&import.package, &reference) {
+                issues.add(Issue::at(Kind::Unlisted, &file, &import.package, import.place))?;
+            }
+        }
+        for missing in &imports.unresolved {
+            issues.add(Issue::at(Kind::Unresolved, &file, &missing.specifier, missing.place))?;
+        }
+    }
+    let manifest_file = paths::join(&analysed.cwd, "package.json");
+    for (kind, name) in deputy.settle() {
+        issues.add(Issue {
+            kind,
+            file: manifest_file.clone(),
+            name: name.clone(),
+            place: manifest.place(kind, &name),
+        })?;
+    }
+    issues.report(&manifest)
+}
+
+/// `getManifestImportDependencies`: the packages that the `#` imports of the manifest map to.
+fn manifest_imports(manifest: &Manifest) -> Vec<String> {
+    let imports = manifest.json.get("imports").and_then(Value::as_object);
+    let targets = imports.into_iter().flatten().filter(|(key, _)| key.starts_with('#'));
+    targets
+        .flat_map(|(_, value)| export_targets(value))
+        .filter_map(|target| super::follow::handle::package_name(&target).map(str::to_string))
+        .collect()
+}

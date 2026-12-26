@@ -1,5 +1,5 @@
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
-import { DESIGN_RULES } from '../../../../../../shared/project-rules/design/design-rules.mts';
+import { designRulesOf } from '../../../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../../../shared/rules/facts/evaluate.mts';
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import { fieldOf, messageOf } from '../../../../../../shared/values/readers.mts';
@@ -7,9 +7,6 @@ import { readKotlinDesign } from '../report/kotlin-report.mts';
 
 type Evaluator = (facts: unknown, options: unknown) => Finding[];
 type Environment = Record<string, string | undefined>;
-
-const evaluateShared: Evaluator = sharedFactFindings;
-const readPolicy: (environment: Environment) => unknown = readHeadPolicyFile;
 
 export const DESIGN_TOOL = 'structure';
 export const DESIGN_FAILURE_RULE = 'design-facts';
@@ -60,8 +57,8 @@ function evaluate(
       {
         language: 'kotlin',
         analyzerName: DESIGN_TOOL,
-        rules: DESIGN_RULES,
-        policy: readPolicy(environment ?? {}),
+        rules: designRulesOf('kotlin'),
+        policy: readHeadPolicyFile(environment ?? {}),
       },
     );
   } catch (error) {
@@ -73,7 +70,7 @@ export function kotlinDesignFindings(
   reportRoot: string,
   {
     environment,
-    evaluator = evaluateShared,
+    evaluator = sharedFactFindings,
   }: { environment?: Environment | undefined; evaluator?: Evaluator } = {},
 ): Finding[] {
   const { design, problem } = designOf(reportRoot);

@@ -7,9 +7,9 @@ import { writeSpringRuleset } from '../spring/proxies/proxy-ruleset.mts';
 import { effectsProperties } from '../effects/effects-options.mts';
 import { pitHistoryProperties } from '../../builds/pit-history/pit-history.mts';
 import { gradlePitDeadlineMs } from '../../builds/pit-failure/pit-failure.mts';
-import { REPORT_OVERHEAD_MS as untypedReportOverheadMs } from './gradle-budget.mts';
+import { REPORT_OVERHEAD_MS } from './gradle-budget.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type JavaPolicy, callUntyped } from '../typed/java-values.mts';
+import { type JavaPolicy } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
 import type { GradleOptions } from './gradle-process.mts';
 import { gradleToolEnvironment } from './memory/gradle-memory.mts';
@@ -29,7 +29,7 @@ type JsonFileTarget = { readonly target: string; readonly property: string };
 type OptionsRequest = {
   readonly projectRoot: string;
   readonly budget: JavaBudget;
-  readonly spawn: unknown;
+  readonly spawn: GradleOptions['spawn'];
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 
@@ -37,11 +37,6 @@ const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const CHECKSTYLE_EXPORT = 'checkstyle-nitpicker.xml';
 const MUTATION_SCOPE_FILE = 'mutation-scope.json';
 const CHANGED_FILES_FILE = 'changed-files.json';
-const REPORT_OVERHEAD_MS: number = untypedReportOverheadMs;
-
-function styleProperties(policy: JavaPolicy): string[] {
-  return textsOf(callUntyped(javaStyleProperties, policy));
-}
 
 function exportArguments(
   common: readonly string[],
@@ -50,7 +45,7 @@ function exportArguments(
   mkdirSync(directory, { recursive: true });
   return [
     ...common,
-    ...styleProperties(policy),
+    ...javaStyleProperties(policy),
     `-Pnitpicker.checkstyle.exportConfig=${path.join(directory, CHECKSTYLE_EXPORT)}`,
     '-I',
     initScript,
@@ -75,11 +70,11 @@ export function gradleOptions(
 
 function headFactProperties(projectRoot: string, policy: JavaPolicy, directory: string): string[] {
   mkdirSync(directory, { recursive: true });
-  const roles: unknown = writeSpringRoles(policy['springRoles'], directory);
-  const springRules: unknown = writeSpringRuleset(projectRoot, directory);
+  const roles = writeSpringRoles(policy['springRoles'], directory);
+  const springRules = writeSpringRuleset(projectRoot, directory);
   return [
-    ...styleProperties(policy),
-    ...textsOf(callUntyped(effectsProperties, projectRoot)),
+    ...javaStyleProperties(policy),
+    ...effectsProperties(projectRoot),
     ...(policy['spring'] === true ? ['-Pnitpicker.spring=true'] : []),
     ...(policy['featureFolders'] === true ? ['-Pnitpicker.featureFolders=true'] : []),
     ...(roles === undefined ? [] : [`-Pnitpicker.spring.roles=${textOf(roles)}`]),
@@ -96,11 +91,11 @@ function jsonFileProperty(value: unknown, { target, property }: JsonFileTarget):
 }
 
 function pitDeadlineProperties(budget: JavaBudget | undefined): string[] {
-  return budget === undefined
-    ? []
-    : [
-        `-Pnitpicker.pit.deadline=${String(Math.floor(gradlePitDeadlineMs(budget, REPORT_OVERHEAD_MS)))}`,
-      ];
+  const deadline =
+    budget === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.floor(gradlePitDeadlineMs(budget, REPORT_OVERHEAD_MS));
+  return Number.isFinite(deadline) ? [`-Pnitpicker.pit.deadline=${String(deadline)}`] : [];
 }
 
 export function gradleStages(
@@ -123,7 +118,7 @@ export function gradleStages(
     '--build-cache',
   ];
   const checkstyleBase = path.join(directory, CHECKSTYLE_EXPORT);
-  const choices: unknown = toolConfigChoices(projectRoot, policy);
+  const choices = toolConfigChoices(projectRoot, policy);
   const layersCheckstyle = fieldOf(fieldOf(choices, 'checkstyle'), 'project') !== undefined;
   return [
     ...(layersCheckstyle ? [() => exportArguments(common, { initScript, directory, policy })] : []),

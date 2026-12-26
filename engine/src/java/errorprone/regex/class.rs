@@ -32,7 +32,11 @@ impl Parser {
 
     /// The class whose `[` (or the character before its first item) is at `at`; read past its `]` when `consume`.
     pub fn class(&mut self, consume: bool) -> Parsed<()> {
-        let mut items = Items { node: false, bits: false, last_bits: false };
+        let mut items = Items {
+            node: false,
+            bits: false,
+            last_bits: false,
+        };
         let mut c = self.next();
         loop {
             match char::from_u32(c).unwrap_or('\u{1}') {
@@ -48,28 +52,12 @@ impl Parser {
                 }
                 '&' => {
                     c = self.next();
-                    if !is(c, '&') {
-                        self.at -= 1;
-                    } else {
-                        c = self.next();
-                        let mut right = false;
-                        while !is(c, ']') && !is(c, '&') {
-                            if !is(c, '[') {
-                                self.at -= 1;
-                            }
-                            self.class(is(c, '['))?;
-                            right = true;
-                            c = self.peek();
-                        }
-                        if !right && !items.node && !items.bits {
-                            return fail("Bad class syntax", self.at - 1);
-                        }
-                        if !right && items.node && items.last_bits {
-                            return fail("Bad intersection syntax", self.at - 1);
-                        }
-                        items = Items { node: true, bits: false, last_bits: false };
+                    if is(c, '&') {
+                        items = self.intersection(&items)?;
+                        c = self.peek();
                         continue;
                     }
+                    self.at -= 1;
                 }
                 '\0' if self.at >= self.length => return self.unclosed(),
                 ']' if items.node || items.bits => {
@@ -86,6 +74,31 @@ impl Parser {
         }
     }
 
+    /// The part of a class after `&&`, up to the next `&&` or the end.
+    fn intersection(&mut self, left: &Items) -> Parsed<Items> {
+        let mut c = self.next();
+        let mut has_right = false;
+        while !is(c, ']') && !is(c, '&') {
+            if !is(c, '[') {
+                self.at -= 1;
+            }
+            self.class(is(c, '['))?;
+            has_right = true;
+            c = self.peek();
+        }
+        if !has_right && !left.node && !left.bits {
+            return fail("Bad class syntax", self.at - 1);
+        }
+        if !has_right && left.node && left.last_bits {
+            return fail("Bad intersection syntax", self.at - 1);
+        }
+        Ok(Items {
+            node: true,
+            bits: false,
+            last_bits: false,
+        })
+    }
+
     /// One character, class escape or range; whether it is kept as bits.
     fn range(&mut self) -> Parsed<bool> {
         let c = self.peek();
@@ -93,7 +106,7 @@ impl Parser {
             self.at += 1;
             if is(self.raw(), 'p') || is(self.raw(), 'P') {
                 self.at += 1;
-                return self.family().map(|_| false);
+                return self.family().map(|()| false);
             }
             match self.escape(Place::Class)? {
                 Escaped::Char(value) => value,

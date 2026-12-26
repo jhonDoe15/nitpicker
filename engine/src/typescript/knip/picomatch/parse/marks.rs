@@ -1,6 +1,7 @@
 //! The brackets, braces and stars of picomatch's `parse`.
 use super::super::chars;
 use super::{ONE_CHAR, Parser, Token};
+use std::fmt::Write as _;
 
 const POSIX_CLASSES: [(&str, &str); 14] = [
     ("alnum", "a-zA-Z0-9"),
@@ -60,10 +61,10 @@ impl Parser {
 
     pub fn open_bracket(&mut self) {
         let mut value = "[".to_string();
-        if !self.remaining().contains(']') {
-            value = "\\[".to_string();
-        } else {
+        if self.remaining().contains(']') {
             self.increment("brackets");
+        } else {
+            value = "\\[".to_string();
         }
         self.push(Token::new("bracket", &value, None));
     }
@@ -92,7 +93,7 @@ impl Parser {
         let escaped = chars::escape_regex(&full);
         chars::cut(&mut self.output, full.encode_utf16().count());
         let both = format!("(?:{escaped}|{full})");
-        self.prev_mut().value = both.clone();
+        self.prev_mut().value.clone_from(&both);
         self.output.push_str(&both);
     }
 
@@ -119,9 +120,10 @@ impl Parser {
                     break;
                 }
                 if self.arena[id].kind != "dots" {
-                    range.insert(0, self.arena[id].value.clone());
+                    range.push(self.arena[id].value.clone());
                 }
             }
+            range.reverse();
             output = expand_range(range)?;
             self.backtrack = true;
         }
@@ -213,26 +215,32 @@ impl Parser {
         let prior_output = self.arena[prior].output.clone().unwrap_or_default();
         let prev_output = self.prev().output.clone().unwrap_or_default();
         if prior_kind == "slash" && prior_prev_kind != "bos" && !after_star && is_end {
-            chars::cut(&mut self.output, (prior_output.clone() + &prev_output).encode_utf16().count());
+            chars::cut(
+                &mut self.output,
+                (prior_output.clone() + &prev_output).encode_utf16().count(),
+            );
             self.arena[prior].output = Some(format!("(?:{prior_output}"));
             let output = format!("{globstar}|$)");
             let prev = self.prev_mut();
             prev.kind = "globstar";
             prev.output = Some(output.clone());
             prev.value.push('*');
-            self.output.push_str(&format!("(?:{prior_output}{output}"));
+            let _ = write!(self.output, "(?:{prior_output}{output}");
             return Some(());
         }
         if prior_kind == "slash" && prior_prev_kind != "bos" && rest.starts_with('/') {
             let end = if rest.chars().nth(1).is_some() { "|$" } else { "" };
-            chars::cut(&mut self.output, (prior_output.clone() + &prev_output).encode_utf16().count());
+            chars::cut(
+                &mut self.output,
+                (prior_output.clone() + &prev_output).encode_utf16().count(),
+            );
             self.arena[prior].output = Some(format!("(?:{prior_output}"));
             let output = format!("{globstar}\\/|\\/{end})");
             let prev = self.prev_mut();
             prev.kind = "globstar";
             prev.output = Some(output.clone());
             prev.value.push('*');
-            self.output.push_str(&format!("(?:{prior_output}{output}"));
+            let _ = write!(self.output, "(?:{prior_output}{output}");
             self.advance();
             self.push(Token::new("slash", "/", Some("")));
             return Some(());
@@ -262,6 +270,8 @@ impl Parser {
 fn expand_range(mut args: Vec<String>) -> Option<String> {
     args.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
     let simple = args.len() == 2
-        && args.iter().all(|arg| arg.chars().count() == 1 && arg.chars().all(|c| c.is_ascii_alphanumeric()));
+        && args
+            .iter()
+            .all(|arg| arg.chars().count() == 1 && arg.chars().all(|c| c.is_ascii_alphanumeric()));
     simple.then(|| format!("[{}]", args.join("-")))
 }

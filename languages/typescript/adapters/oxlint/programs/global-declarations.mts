@@ -4,11 +4,14 @@ import type TypeScript from 'typescript';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { spawnCollected } from '../oxlint-process.mts';
+import { collectorSettings } from './collector-settings.mts';
+import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
+import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 const MAX_LISTING_BYTES = 256 * 1024 * 1024;
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 
 export type ProgramListing = {
   readonly files: readonly string[];
@@ -31,7 +34,7 @@ export async function listProgramFiles({
   }
   const run = await spawnCollected(compiler, ['--project', 'tsconfig.json', '--listFilesOnly'], {
     cwd: stage,
-    env: environment,
+    env: { ...environment, ...collectorSettings(environment) },
     maxBuffer: MAX_LISTING_BYTES,
     timeoutMs,
   });
@@ -60,14 +63,14 @@ export function globalDeclarationFiles({ files, libraryDirectory }: ProgramListi
   const ts = typescriptApi();
   return files.filter(
     (file) =>
-      SOURCE_FILE.test(file) &&
+      CODE_FILE.test(file) &&
       !isStrictlyInside(libraryDirectory, file) &&
       declaresGlobals(ts, file),
   );
 }
 
 function declaresGlobals(ts: typeof TypeScript, file: string): boolean {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+  const source = ts.createSourceFile(file, decodedText(readFileSync(file)), ts.ScriptTarget.Latest);
   if (!ts.isExternalModule(source)) {
     return true;
   }
@@ -78,17 +81,6 @@ function declaresGlobals(ts: typeof TypeScript, file: string): boolean {
   ];
   return (
     references.some((list) => list.length > 0) ||
-    source.statements.some((statement) => augments(ts, statement))
-  );
-}
-
-function augments(ts: typeof TypeScript, statement: TypeScript.Statement): boolean {
-  if (ts.isNamespaceExportDeclaration(statement)) {
-    return true;
-  }
-  return (
-    ts.isModuleDeclaration(statement) &&
-    (ts.isStringLiteral(statement.name) ||
-      (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
+    source.statements.some((statement) => isAmbientStatement(ts, statement))
   );
 }

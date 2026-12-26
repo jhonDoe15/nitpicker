@@ -17,7 +17,8 @@ impl Fix {
     pub fn replace(start: usize, end: usize, text: impl Into<String>) -> Fix {
         Fix::new().and(start, end, text)
     }
-    /// Adds a replacement. A second insertion at the same place goes after the first; the same insertion twice counts once.
+    /// Adds a replacement. A second insertion at the same place goes after the first; the same insertion twice counts
+    /// once.
     pub fn and(mut self, start: usize, end: usize, text: impl Into<String>) -> Fix {
         let text = text.into();
         if let Some(existing) = self.edits.iter_mut().find(|edit| edit.0 == start && edit.1 == end) {
@@ -52,9 +53,6 @@ impl Fix {
     pub fn is_empty(&self) -> bool {
         self.edits.is_empty()
     }
-    pub fn changes_imports(&self) -> bool {
-        self.imports
-    }
     /// The whole text with the fix applied; `None` when edits overlap or fall outside the text.
     pub fn applied(&self, text: &str) -> Option<String> {
         let mut edits: Vec<&(usize, usize, String)> = self.edits.iter().collect();
@@ -77,7 +75,10 @@ impl Fix {
         let mut edits: Vec<&(usize, usize, String)> = self.edits.iter().collect();
         edits.sort_by_key(|edit| (edit.0, edit.1));
         let first = *edits.first()?;
-        if edits.iter().any(|edit| edit.1 > text.len() || !text.is_char_boundary(edit.0) || !text.is_char_boundary(edit.1)) {
+        if edits
+            .iter()
+            .any(|edit| edit.1 > text.len() || !text.is_char_boundary(edit.0) || !text.is_char_boundary(edit.1))
+        {
             return None;
         }
         let start = back(text, first.0, LINE_REACH);
@@ -96,8 +97,14 @@ impl Fix {
         }
         replaced.push_str(&text[at..end]);
         let edited = first.0 - start;
-        let line_start = if edited == 0 { 0 } else { replaced[..edited].rfind('\n').unwrap_or(0) };
-        let line_end = replaced[edited..].find('\n').map_or(replaced.len(), |found| edited + found);
+        let line_start = if edited == 0 {
+            0
+        } else {
+            replaced[..edited].rfind('\n').unwrap_or(0)
+        };
+        let line_end = replaced[edited..]
+            .find('\n')
+            .map_or(replaced.len(), |found| edited + found);
         let mut snippet = java_trim(&replaced[line_start..line_end]);
         if let Some(comment) = snippet.find("//") {
             snippet = java_trim(&snippet[..comment]);
@@ -111,9 +118,19 @@ pub fn sentence(text: &str, fixes: &[Fix]) -> String {
     let shown: Vec<String> = fixes
         .iter()
         .filter_map(|fix| fix.shown(text))
-        .map(|line| if line.is_empty() { "to remove this line".to_string() } else { format!("'{line}'") })
+        .map(|line| {
+            if line.is_empty() {
+                "to remove this line".to_string()
+            } else {
+                format!("'{line}'")
+            }
+        })
         .collect();
-    if shown.is_empty() { String::new() } else { format!("\n  Did you mean {}?", shown.join(" or ")) }
+    if shown.is_empty() {
+        String::new()
+    } else {
+        format!("\n  Did you mean {}?", shown.join(" or "))
+    }
 }
 
 fn java_trim(text: &str) -> &str {
@@ -160,25 +177,42 @@ mod tests {
     fn shows_the_first_changed_line() {
         let text = "class A {\n  int a, b; // two\n}\n";
         let at = text.find(", b").unwrap();
-        assert_eq!(sentence(text, &[Fix::replace(at, at + 1, ";int")]), "\n  Did you mean 'int a;int b;'?");
+        assert_eq!(
+            sentence(text, &[Fix::replace(at, at + 1, ";int")]),
+            "\n  Did you mean 'int a;int b;'?"
+        );
     }
 
     #[test]
     fn an_empty_line_is_a_removal() {
         let text = "class A {\n  ;\n}\n";
         let at = text.find(';').unwrap();
-        assert_eq!(sentence(text, &[Fix::replace(at, at + 1, ""), Fix::new()]), "\n  Did you mean to remove this line?");
+        assert_eq!(
+            sentence(text, &[Fix::replace(at, at + 1, ""), Fix::new()]),
+            "\n  Did you mean to remove this line?"
+        );
     }
 
     #[test]
     fn a_long_line_is_cut_where_error_prone_cuts_it() {
         let text = format!("{}x", "a".repeat(150));
-        assert_eq!(Fix::replace(150, 151, "y").shown(&text).unwrap(), format!("{}y", "a".repeat(100)));
+        assert_eq!(
+            Fix::replace(150, 151, "y").shown(&text).unwrap(),
+            format!("{}y", "a".repeat(100))
+        );
     }
 
     #[test]
     fn insertions_at_one_place_keep_their_order() {
         let text = "f();";
-        assert_eq!(Fix::new().insert(0, "a").insert(0, "b").insert(0, "a").shown(text).unwrap(), "abaf();");
+        assert_eq!(
+            Fix::new()
+                .insert(0, "a")
+                .insert(0, "b")
+                .insert(0, "a")
+                .shown(text)
+                .unwrap(),
+            "abaf();"
+        );
     }
 }

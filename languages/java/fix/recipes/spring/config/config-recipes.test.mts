@@ -150,6 +150,36 @@ describe('Spring properties recipes', () => {
 
     expect(read(PROPS)).toBe(expected);
   });
+  it.each([
+    ['two placeholders', `${env('A:s3cretpw')} ${env('B:t0psecret')}`],
+    ['text after the placeholder', `${env('A:s3cretpw')}-suffix}`],
+    ['an encoder prefix', `{noop}${env('PW:hunter2x')}`],
+    ['text before the placeholder', `prefix-${env('PW:hunter2x')}`],
+  ])('leaves a secret with %s as it is and says so', (_, value) => {
+    const text = `spring.datasource.password=${value}\n`;
+    const { read, result } = springFix({ files: sample(text), rule: 'literal-secret' });
+
+    expect(read(PROPS)).toBe(text);
+    expect(result.fixedFindings).toEqual([]);
+    expect(result.notes).toEqual([
+      `${PROPS}:1 spring/literal-secret: left as is, the value mixes text and placeholders; change it by hand`,
+    ]);
+  });
+  it.each([
+    [` ${env('A:hunter2')}`, ` ${env('A')}`],
+    [env('A:pa{ss'), env('A')],
+    [env('A:{x}'), env('A')],
+    [`${env('A:hunter2')} `, `${env('A')} `],
+  ])('removes the default of a quoted secret with spaces or braces (%j)', (from, to) => {
+    const file = 'src/main/resources/application.yml';
+    const text = `spring:\n  datasource:\n    password: "${from}"\n`;
+    const { read } = springFix({
+      files: { ...BUILDS.gradle, ...SOURCES.java, [file]: text },
+      rule: 'literal-secret',
+    });
+
+    expect(read(file)).toBe(text.replace(from, to));
+  });
   it('does not touch profile documents of tests, and values already allowed', () => {
     const files = {
       ...sample('spring.jpa.hibernate.ddl-auto=validate\n'),

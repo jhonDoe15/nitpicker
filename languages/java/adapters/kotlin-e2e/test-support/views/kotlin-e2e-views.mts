@@ -3,12 +3,6 @@ import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../../../shared/val
 import { callUntyped } from '../../../typed/java-values.mts';
 import { findingsOf } from '../../../kotlin/rules/test-support/findings-list.mts';
 import { resolveProjectHeadPolicy as untypedResolveProjectHeadPolicy } from '../../../../../../core/conventions/project-head-policy.mts';
-import {
-  copyFixtureRepository as untypedCopyFixtureRepository,
-  runInitThenAll as untypedRunInitThenAll,
-} from '../../../../../../core/init/test-support/init-then-all.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/rules/exceptions.mts';
-import { validateFacts as untypedValidateFacts } from '../../../../../../shared/rules/facts/schema.mts';
 import { kotlinDesignBundle as untypedKotlinDesignBundle } from '../../../kotlin/review-rules/design/kotlin-design.mts';
 import { analyzeWithIncludedBuild as untypedAnalyzeWithIncludedBuild } from '../../../test-support/gradle-e2e.mts';
 import { exceptionRoute as untypedExceptionRoute } from '../../../../../../shared/exceptions/rule-names.mts';
@@ -32,11 +26,11 @@ type RouteInput = {
 };
 
 function collect(root: string, options: CollectOptions): Finding[] {
-  return findingsOf(callUntyped(untypedCollectJavaFindings, root, options));
+  return findingsOf(untypedCollectJavaFindings(root, options));
 }
 
 function analyze(root: string, options: CollectOptions): SnapshotResult {
-  const snapshot = callUntyped(untypedAnalyzeJavaSnapshot, root, options);
+  const snapshot = untypedAnalyzeJavaSnapshot(root, options);
   return { ...fieldsOf(snapshot), findings: findingsOf(fieldOf(snapshot, 'findings')) };
 }
 
@@ -49,7 +43,7 @@ export function analyzeJavaSnapshot(root: string, options: CollectOptions = {}):
 }
 
 export function exceptionRoute(input: RouteInput): string {
-  const route: unknown = untypedExceptionRoute({
+  const route = untypedExceptionRoute({
     function: undefined,
     name: undefined,
     key: undefined,
@@ -57,15 +51,6 @@ export function exceptionRoute(input: RouteInput): string {
   });
   return typeof route === 'string' ? route : '';
 }
-
-type CommandOutput = { readonly exitCode: unknown; readonly text: string };
-type InitThenAll = {
-  readonly init: CommandOutput;
-  readonly all: CommandOutput;
-  readonly config: string;
-  readonly summary: unknown;
-  readonly toolErrors: unknown;
-};
 type IncludedBuild = {
   readonly status: unknown;
   readonly output: string;
@@ -73,18 +58,9 @@ type IncludedBuild = {
   readonly findings: Finding[];
   readonly nested: Finding[];
 };
-
-export const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-export const validateFacts: (facts: unknown) => unknown = untypedValidateFacts;
 export function kotlinDesignBundle(design: unknown): unknown {
   return callUntyped(untypedKotlinDesignBundle, design);
 }
-export const copyFixtureRepository: (input: {
-  readonly fixtureRoot: string;
-  readonly prefix: string;
-  readonly ignored: string[];
-}) => string = untypedCopyFixtureRepository;
-export const runInitThenAll: (root: string) => InitThenAll = untypedRunInitThenAll;
 export function analyzeWithIncludedBuild(
   fixture: string,
   options: { readonly gradle: string | undefined; readonly policy: CollectOptions },

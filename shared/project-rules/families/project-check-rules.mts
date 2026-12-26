@@ -1,0 +1,177 @@
+import type { RuleEntry, RuleKeys } from '../typed/rule-types.mts';
+
+export const PROJECT_CHECK_RULE_IDS = {
+  listItemFetch: 'list-item-fetch',
+  undefinedClientEnv: 'undefined-client-env',
+  serverActionWithoutAuth: 'server-action-without-auth',
+  stalePropCopy: 'stale-prop-copy',
+  lossyJsonType: 'lossy-json-type',
+  failedReadAsEmpty: 'failed-read-as-empty',
+  rescannedStreamText: 'rescanned-stream-text',
+  workOutlivesTimeout: 'work-outlives-timeout',
+  unchangedSearchInLoop: 'unchanged-search-in-loop',
+  skippedRequestValidation: 'skipped-request-validation',
+  overwrittenOptionalSpread: 'overwritten-optional-spread',
+  overwrittenMerge: 'overwritten-merge',
+  importedStateChange: 'no-imported-state-change',
+  unroundedCents: 'unrounded-cents',
+  ignoredFalsyValue: 'ignored-falsy-value',
+  paymentAmountFromRequest: 'payment-amount-from-request',
+};
+
+const SCRIPTS = {
+  typescript: true,
+  javascript: true,
+  java: false,
+  kotlin: false,
+  python: false,
+  go: false,
+  rust: false,
+};
+
+const IN_SCRIPTS = { check: 'structure', enforcedBy: SCRIPTS, reportOnly: true as const };
+
+const IN_TYPESCRIPT = { ...IN_SCRIPTS, enforcedBy: { ...SCRIPTS, javascript: false } };
+
+function failedReadAsEmptyRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
+  };
+}
+
+function rescannedStreamTextRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a message that arrives in chunks is searched, copied or parsed again from its start for every chunk, where its length comes from the data (`Content-Length` or a field of 32 bits or more), whole JSON lines come from a child process, standard input, a socket or a file, or all of it is parsed until it is complete; messages held to a mebibyte or less, server-sent events, web responses, plain lines and parsers that do not show their source are left alone',
+  };
+}
+
+function unchangedSearchInLoopRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a function that searches a graph or tree, by recursion, a list of work or a climb to the root, is called on every turn of a loop although nothing it reads changes there; loops that change what the search reads, wait, stop at the first answer or call code that cannot be read, searches that few turns reach, small graphs written out in the code, answers that are changed afterwards, and test files are left alone',
+  };
+}
+
+function workOutlivesTimeoutRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: work that a race against a timer, `p-timeout` or a helper of the project stops waiting for, which goes on and does harm that the code shows: it sends, charges or adds the same thing again when it is tried once more, runs on a connection, transaction or lock that was given back, arrives as a connection, client or lock that nobody closes, or goes on paying for model answers; reads, one repeatable write, keyed calls, work that gets a signal, reads a flag or is closed, transactions that end before the wait, plain HTTP requests, late work of packages whose effect is not shown, and test files are left alone',
+  };
+}
+
+function failureAndWaitRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    failedReadAsEmptyRule(ids.failedReadAsEmpty),
+    rescannedStreamTextRule(ids.rescannedStreamText),
+    workOutlivesTimeoutRule(ids.workOutlivesTimeout),
+    unchangedSearchInLoopRule(ids.unchangedSearchInLoop),
+  ];
+}
+
+function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
+    },
+    {
+      id: ids.overwrittenMerge,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
+    },
+  ];
+}
+
+function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.unroundedCents,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
+    },
+    {
+      id: ids.ignoredFalsyValue,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
+    },
+  ];
+}
+
+function importedStateChangeRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
+  };
+}
+
+function paymentAmountRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, one computed with a stored price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
+  };
+}
+
+export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.listItemFetch,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a list over runtime data whose rendered component, or one below it, asks a TanStack Query or SWR hook for data keyed by the entry, so the list sends a request for each entry; literal lists, lists cut to five or fewer, shared keys, queries that wait for the reader, filled caches, batching and other services are left alone',
+    },
+    {
+      id: ids.undefinedClientEnv,
+      ...IN_SCRIPTS,
+      limit:
+        "report-only: code that runs in the browser of a Next.js, Vite or Create React App and reads an environment variable that the bundler leaves undefined there: a name without the public prefix, or in Next.js a public name not spelled out as `process.env.NEXT_PUBLIC_NAME`; also a module that throws without it as it loads; server-only code, names the bundler's configuration provides, and shared code with another value for a missing one are left alone",
+    },
+    {
+      id: ids.serverActionWithoutAuth,
+      ...IN_SCRIPTS,
+      limit:
+        "report-only: an exported function of a `'use server'` module that a component or hook imports and that itself updates or deletes the record whose id its caller passes, without a check of who is signed in, in an app where most writing actions, and three or more, make one; an action that only creates, only counts, picks the record by a secret, is named like part of signing in or like something visitors do, writes through a database client that acts as the signed-in user, or calls something that may be a check is left alone",
+    },
+    {
+      id: ids.stalePropCopy,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a component that copies a prop into `useState` and never sets it from the prop again, rendered without a `key` where its parent can put another value from its own state in that prop while the component stays on screen; props named as a starting value, state about how it looks, dialogs that close before another value is picked, and lists are left alone',
+    },
+    {
+      id: ids.lossyJsonType,
+      ...IN_TYPESCRIPT,
+      limit:
+        'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+    },
+    ...failureAndWaitRules(ids),
+    ...overwrittenRules(ids),
+    importedStateChangeRule(ids.importedStateChange),
+    {
+      id: ids.skippedRequestValidation,
+      ...IN_TYPESCRIPT,
+      limit:
+        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
+    },
+    ...changedValueRules(ids),
+    paymentAmountRule(ids.paymentAmountFromRequest),
+  ];
+}

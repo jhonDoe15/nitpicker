@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../../test-support/projects/orm-project.mts';
 import { INSERT_HEAD, insertCases } from '../../../../../test-support/queries/write-cases.mts';
 
@@ -25,7 +24,7 @@ const unknown = insertCases(
   INSERT_HEAD,
 );
 
-postgres.project.tester.run('typeorm inserts that stay as they are', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: typeorm inserts that stay as they are', {
   valid: [],
   invalid: [
     postgres.declines(`export async function run() {
@@ -145,17 +144,17 @@ postgres.project.tester.run('typeorm inserts that stay as they are', ioInLoop, {
   ],
 });
 
-sqlite.project.tester.run('typeorm inserts when SQLite is a dependency', ioInLoop, {
+sqlite.project.tester.run('no-io-in-loop: typeorm inserts when SQLite is a dependency', {
   valid: [],
   invalid: [sqlite.declines(body)],
 });
 
-sqlServer.project.tester.run('typeorm inserts on SQL Server', ioInLoop, {
+sqlServer.project.tester.run('no-io-in-loop: typeorm inserts on SQL Server', {
   valid: [],
   invalid: [sqlServer.declines(body)],
 });
 
-unknown.project.tester.run('typeorm inserts with no known driver', ioInLoop, {
+unknown.project.tester.run('no-io-in-loop: typeorm inserts with no known driver', {
   valid: [],
   invalid: [unknown.declines(body)],
 });

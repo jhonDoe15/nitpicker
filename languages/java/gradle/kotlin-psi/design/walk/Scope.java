@@ -1,105 +1,104 @@
 package nitpicker.kotlinpsi.design.walk;
 
-import nitpicker.kotlinpsi.design.Ctx;
+import java.util.Set;
+import nitpicker.kotlinpsi.design.lookup.Binding;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.model.Ty;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtIsExpression;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
 
-public final class Scope {
-  public static final class Value {
-    public final Object id;
-    public final Ty type;
-    public final int param;
+final class Scope {
+  private static final Set<Object> EQUALITIES =
+      Set.of(KtTokens.EQEQ, KtTokens.EXCLEQ, KtTokens.EQEQEQ, KtTokens.EXCLEQEQEQ);
 
-    public Value(Object id, Ty type, int param) {
-      this.id = id;
-      this.type = type;
-      this.param = param;
-    }
-  }
+  record Value(Object id, Ty type, int parameter) {}
 
-  private final Ctx ctx;
-  private final Fun function;
+  final Ctx ctx;
+  final Fun function;
 
-  public Scope(Ctx ctx, Fun function) {
+  Scope(Ctx ctx, Fun function) {
     this.ctx = ctx;
     this.function = function;
   }
 
-  public boolean neutral(KtNameReferenceExpression ref) {
-    PsiElement parent = ref.getParent();
+  static boolean neutral(KtNameReferenceExpression reference) {
+    PsiElement parent = reference.getParent();
     while (parent instanceof KtParenthesizedExpression) {
       parent = parent.getParent();
     }
-    if (parent instanceof KtIsExpression) {
-      return true;
-    }
-    if (parent instanceof KtBinaryExpression) {
-      KtBinaryExpression binary = (KtBinaryExpression) parent;
-      Object token = binary.getOperationToken();
-      boolean equality = token == KtTokens.EQEQ || token == KtTokens.EXCLEQ || token == KtTokens.EQEQEQ
-          || token == KtTokens.EXCLEQEQEQ;
-      KtExpression other = Ps.parens(binary.getLeft()) == ref ? binary.getRight() : binary.getLeft();
-      return equality && Ps.parens(other) instanceof KtConstantExpression
-          && Ps.parens(other).getNode().getElementType() == org.jetbrains.kotlin.KtNodeTypes.NULL;
-    }
-    return false;
+    return parent instanceof KtIsExpression
+        || (parent instanceof KtBinaryExpression binary
+            && EQUALITIES.contains(binary.getOperationToken())
+            && (isNull(binary.getLeft()) || isNull(binary.getRight())));
   }
-  public int parameterOf(KtNameReferenceExpression ref) {
-    Binding binding = ctx.bindings.bind(ref);
-    return binding.kind == Binding.Kind.LOCAL ? paramIndex(binding.declaration) : -1;
+
+  private static boolean isNull(@Nullable KtExpression expression) {
+    return Shapes.isNullLiteral(Ps.parens(expression));
   }
-  public int paramIndex(PsiElement declaration) {
-    for (int i = 0; i < function.params.size(); i++) {
-      if (function.params.get(i) == declaration) {
-        return i;
-      }
-    }
-    return -1;
+
+  int parameterOf(@Nullable KtExpression expression) {
+    return Ps.parens(expression) instanceof KtNameReferenceExpression name
+        ? function.indexOf(ctx.bindings.bind(name).local())
+        : -1;
   }
-  public Prop thisField(KtExpression expression) {
+
+  @Nullable
+  Prop thisField(@Nullable KtExpression expression) {
+    return Ps.strip(expression) instanceof KtDotQualifiedExpression dot
+            && Ps.strip(dot.getReceiverExpression()) instanceof KtThisExpression self
+            && dot.getSelectorExpression() instanceof KtNameReferenceExpression selector
+            && ctx.typer.typeOf(self).owner == function.owner
+        ? ctx.members.prop(function.owner, selector.getReferencedName())
+        : null;
+  }
+
+  @Nullable
+  Value value(KtExpression expression) {
     KtExpression e = Ps.strip(expression);
-    if (!(e instanceof KtDotQualifiedExpression)) {
-      return null;
+    if (!(e instanceof KtNameReferenceExpression name)) {
+      return fieldValue(thisField(e));
     }
-    KtDotQualifiedExpression q = (KtDotQualifiedExpression) e;
-    KtExpression receiver = Ps.strip(q.getReceiverExpression());
-    if (receiver instanceof KtThisExpression && q.getSelectorExpression() instanceof KtNameReferenceExpression
-        && ctx.typer.typeOf(receiver).owner == function.owner && !function.owner.module()) {
-      KtExpression selector = q.getSelectorExpression();
-      return ctx.members.prop(function.owner, ((KtNameReferenceExpression) selector).getReferencedName());
-    }
-    return null;
+    Binding binding = ctx.bindings.bind(name);
+    PsiElement declaration = binding.local();
+    return declaration == null
+        ? fieldValue(binding.field())
+        : new Value(declaration, ctx.typer.localType(declaration), function.indexOf(declaration));
   }
-  public Value value(KtExpression expression) {
-    KtExpression e = Ps.strip(expression);
-    if (e instanceof KtNameReferenceExpression) {
-      Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-      if (binding.kind == Binding.Kind.LOCAL) {
-        Ty type = ctx.typer.localType(binding.declaration);
-        return new Value(binding.declaration, type, paramIndex(binding.declaration));
-      }
-      if (binding.kind == Binding.Kind.FIELD && !binding.receiver) {
-        return new Value(binding.prop, ctx.typer.propType(binding.prop), -1);
-      }
-      return null;
-    }
-    Prop prop = thisField(e);
-    return prop == null ? null : new Value(prop, ctx.typer.propType(prop), -1);
+
+  private @Nullable Value fieldValue(@Nullable Prop field) {
+    return field == null ? null : new Value(field, ctx.typer.propType(field), -1);
   }
-  public boolean escapes(PsiElement node) {
-    for (PsiElement p = node.getParent(); p != null && p != function.psi; p = p.getParent()) {
-      if (p instanceof KtLambdaExpression && !ctx.lambdas.transparent((KtLambdaExpression) p)
-          || p instanceof KtObjectLiteralExpression || p instanceof KtNamedFunction
-          || p instanceof KtClassOrObject && ctx.index.byPsi.get(p) == null) {
+
+  boolean escapes(PsiElement node) {
+    PsiElement p = node.getParent();
+    while (p != function.psi) {
+      if (separate(p)) {
         return true;
       }
+      p = p.getParent();
     }
     return false;
+  }
+
+  private boolean separate(PsiElement p) {
+    if (p instanceof KtLambdaExpression lambda) {
+      return !ctx.lambdas.transparent(lambda);
+    }
+    return p instanceof KtNamedFunction || p instanceof KtClassOrObject;
   }
 }

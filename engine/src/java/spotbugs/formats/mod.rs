@@ -11,7 +11,8 @@
 //!   size or its elements written out, not an array from a variable or `null`;
 //! - no other such call runs between the array and the call, as one inside its arguments does.
 mod fields;
-mod locals;
+pub(super) mod locals;
+mod sinks;
 
 use super::{Context, place, returns};
 use crate::engine::source::{ancestor, named_children, walk};
@@ -56,22 +57,44 @@ fn format_method(context: &Context, node: Node) -> Option<(String, usize)> {
     let call = context.resolver.resolve_call(node)?;
     let on = returns::made_on(context, &call);
     let parameters = returns::jdk::parameters(&call.method.parameters);
-    let (class, method, listed) = METHODS.iter().find(|(class, method, listed)| *class == on && *method == name && listed.join(",") == parameters)?;
-    let shown: Vec<&str> = listed.iter().map(|kind| kind.rsplit('.').next().unwrap_or(kind)).collect();
-    Some((format!("{}.{method}({})", class.strip_prefix("java.lang.").unwrap_or(class), shown.join(", ")), listed.len()))
+    let (class, method, listed) = METHODS
+        .iter()
+        .find(|(class, method, listed)| *class == on && *method == name && listed.join(",") == parameters)?;
+    let shown: Vec<&str> = listed
+        .iter()
+        .map(|kind| kind.rsplit('.').next().unwrap_or(kind))
+        .collect();
+    Some((
+        format!(
+            "{}.{method}({})",
+            class.strip_prefix("java.lang.").unwrap_or(class),
+            shown.join(", ")
+        ),
+        listed.len(),
+    ))
 }
 
 /// The format string and the arguments after it, or `None` when SpotBugs does not see the arguments array made.
 fn parts<'a>(context: &Context, node: Node<'a>, count: usize) -> Option<(Node<'a>, Vec<Node<'a>>)> {
-    let arguments: Vec<Node> = named_children(node.child_by_field_name("arguments")?).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let arguments: Vec<Node> = named_children(node.child_by_field_name("arguments")?)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     let (format, rest) = if count == 1 {
         (node.child_by_field_name("object")?, arguments)
     } else {
         let at = count - 2;
-        (*arguments.get(at)?, arguments.get(at + 1..).map(<[Node]>::to_vec).unwrap_or_default())
+        (
+            *arguments.get(at)?,
+            arguments.get(at + 1..).map_or_default(<[Node]>::to_vec),
+        )
     };
     if let [single] = rest.as_slice()
-        && (unwrap(*single).kind() == "null_literal" || context.resolver.type_of(*single).is_some_and(|kind| matches!(kind, Type::Array(_))))
+        && (unwrap(*single).kind() == "null_literal"
+            || context
+                .resolver
+                .type_of(*single)
+                .is_some_and(|kind| matches!(kind, Type::Array(_))))
     {
         return made_array(context, *single).then_some((format, rest));
     }
@@ -82,16 +105,24 @@ fn parts<'a>(context: &Context, node: Node<'a>, count: usize) -> Option<(Node<'a
 fn made_array(context: &Context, given: Node) -> bool {
     let mut array = unwrap(given);
     while array.kind() == "cast_expression" {
-        let Some(value) = array.child_by_field_name("value") else { return false };
+        let Some(value) = array.child_by_field_name("value") else {
+            return false;
+        };
         array = unwrap(value);
     }
     if array.kind() != "array_creation_expression" {
         return false;
     }
-    let sized: Vec<Node> = named_children(array).into_iter().filter(|part| part.kind() == "dimensions_expr").collect();
+    let sized: Vec<Node> = named_children(array)
+        .into_iter()
+        .filter(|part| part.kind() == "dimensions_expr")
+        .collect();
     match sized.as_slice() {
         [] => true,
-        [size] => size.named_child(0).and_then(|size| context.resolver.constant_number(size)).is_some(),
+        [size] => size
+            .named_child(0)
+            .and_then(|size| context.resolver.constant_number(size))
+            .is_some(),
         _ => false,
     }
 }
@@ -101,7 +132,8 @@ fn nested_format(context: &Context, arguments: &[Node]) -> bool {
     arguments.iter().any(|argument| {
         let mut found = false;
         walk(*argument, |inner| {
-            let deferred = ancestor(inner, &["lambda_expression", "class_body"]).is_some_and(|holder| holder.start_byte() >= argument.start_byte());
+            let deferred = ancestor(inner, &["lambda_expression", "class_body"])
+                .is_some_and(|holder| holder.start_byte() >= argument.start_byte());
             found |= !deferred && format_method(context, inner).is_some();
         });
         found
@@ -116,13 +148,21 @@ pub fn formats(context: &Context) {
     let mut seen = HashSet::new();
     let package = context.resolver.scope.package.clone();
     walk(context.file.tree.root_node(), |node| {
-        let Some((shown, count)) = format_method(context, node) else { return };
-        let Some((format, rest)) = parts(context, node, count) else { return };
-        if nested_format(context, &rest) {
+        let Some((shown, count)) = format_method(context, node) else {
+            return;
+        };
+        let Some((format, rest)) = parts(context, node, count) else {
+            return;
+        };
+        if nested_format(context, &rest) || (super::hardened() && sinks::into_file(context, node)) {
             return;
         }
-        let Some(text) = locals::value(context, &mut flows, format).filter(|text| text.contains('\n')) else { return };
-        let Some(arguments) = node.child_by_field_name("arguments") else { return };
+        let Some(text) = locals::value(context, &mut flows, format).filter(|text| text.contains('\n')) else {
+            return;
+        };
+        let Some(arguments) = node.child_by_field_name("arguments") else {
+            return;
+        };
         let line = context.line(arguments);
         for label in place::methods(context, node) {
             if !seen.insert((label.clone(), line, shown.clone(), text.clone())) {

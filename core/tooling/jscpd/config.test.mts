@@ -9,37 +9,16 @@ import {
   withHeadCheckoutFacts as untypedWithHeadCheckoutFacts,
 } from '../../../languages/typescript/preset/head-policy.mts';
 import { fieldAt, fieldsOf, listOf } from '../../../scripts/json/fields.mts';
-import {
-  HEAD_POLICY_ENV,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../../../shared/head-policy.mts';
+import { HEAD_POLICY_ENV, withHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { objectOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import {
-  layeredJscpdConfig as untypedLayeredJscpdConfig,
-  renamedJscpdSettings,
-  resolveJscpdPolicy as untypedResolveJscpdPolicy,
-} from './config.mts';
-import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
-import { loadAllLanguages } from '../../languages/language-table.mts';
+import { layeredJscpdConfig, renamedJscpdSettings, resolveJscpdPolicy } from './config.mts';
+import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd } from './run-jscpd.mts';
+import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
-type JscpdRun = {
-  cwd: string;
-  roots: string[];
-  format: string;
-  ignore: string[];
-  reportRoot: string;
-  together: boolean;
-  renamed: undefined;
-  environment: Readonly<Record<string, string | undefined>>;
-};
-
-const resolveJscpdPolicy: (settings: unknown, projectRoot: string) => unknown =
-  untypedResolveJscpdPolicy;
-const layeredJscpdConfig: (base: object, settings: unknown) => unknown = untypedLayeredJscpdConfig;
 function resolveHeadPolicy(config: object, projectRoot: string): object {
   return objectOf(callUntyped(untypedResolveHeadPolicy, config, projectRoot)) ?? {};
 }
@@ -47,9 +26,6 @@ function withHeadCheckoutFacts(policy: object, headPolicy: object): unknown {
   return callUntyped(untypedWithHeadCheckoutFacts, policy, headPolicy);
 }
 const NOT_OBJECTS: unknown[][] = [[[]], [null], [42]];
-const runJscpd: (run: JscpdRun) => void = untypedRunJscpd;
-const withHeadPolicyFile: (policy: unknown, operation: (policyFile: string) => void) => void =
-  untypedWithHeadPolicyFile;
 
 const roots: string[] = [];
 function temporaryRoot() {
@@ -97,7 +73,7 @@ describe('jscpd project config', () => {
     },
   );
 
-  it.each(['typescript', 'javascript', 'java', 'kotlin', 'python'])(
+  it.each([DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'])(
     'accepts all four orderings for %s',
     (preset) => {
       const accepted = ORDERINGS.map(([precedence]) =>
@@ -110,7 +86,7 @@ describe('jscpd project config', () => {
   );
 
   it.each(
-    ['typescript', 'javascript', 'java', 'kotlin', 'python'].flatMap((preset) =>
+    [DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'].flatMap((preset) =>
       [[], ['project', 'project'], ['unknown'], 'project'].map((precedence) => [
         preset,
         precedence,
@@ -171,7 +147,7 @@ describe('jscpd project config', () => {
     expect(() => resolveJscpdPolicy({ precedence: ['project'] }, root)).toThrow(message);
   });
 
-  it.each([undefined, 'typescript', 'javascript', 'java', 'kotlin', 'python'])(
+  it.each([undefined, DEFAULT_PRESET, 'javascript', 'java', 'kotlin', 'python'])(
     'tells a %s project without the opt-in that its .jscpd.json is ignored',
     (preset) => {
       const root = temporaryRoot();

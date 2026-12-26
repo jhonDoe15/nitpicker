@@ -1,9 +1,13 @@
+import type { GradleOptions } from '../gradle-wrapper/gradle-process.mts';
 import { gradleTarget, pinnedGradleVersion } from '../gradle-wrapper/gradle-command.mts';
 import { gradleOptions } from '../gradle-wrapper/gradle-stages.mts';
 import { type GradleResult, runGradle } from '../gradle-wrapper/gradle-process.mts';
 import { gradleLog, withGradleLog } from '../gradle-wrapper/diagnostics/failure-log.mts';
 import { condenseFailure, isRateLimited } from '../gradle-wrapper/diagnostics/failure-text.mts';
-import { gradleSpawnFailure } from '../gradle-wrapper/diagnostics/spawn-failure.mts';
+import {
+  gradleEnvironmentError,
+  gradleSpawnFailure,
+} from '../gradle-wrapper/diagnostics/environment-failure.mts';
 import { memoryAdvice } from '../gradle-wrapper/memory/gradle-memory.mts';
 import { type FailedToolRecord } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { usesConfigRetries } from '../../../../shared/conventions/tool-precedence.mts';
@@ -12,7 +16,7 @@ import { failingTestsError } from '../../builds/test-failures.mts';
 import { presetLabel, withCompileErrors } from '../../builds/compile-errors/compile-findings.mts';
 import { MINUTE_MS } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type JavaPolicy, callUntyped } from '../typed/java-values.mts';
+import { type JavaPolicy } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
 
 type StageCheck = {
@@ -28,7 +32,7 @@ type StageRun = Omit<StageCheck, 'command'> & {
   readonly args: unknown;
   readonly projectRoot: string;
   readonly gradle: string | undefined;
-  readonly spawn: unknown;
+  readonly spawn: GradleOptions['spawn'];
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 const RATE_LIMIT_ADVICE =
@@ -48,6 +52,10 @@ function failedStage(
   if (result.error !== undefined) {
     return gradleSpawnFailure(result.error, { command, budget, projectRoot });
   }
+  const environment = gradleEnvironmentError(outputOf(result));
+  if (environment !== undefined) {
+    return environment;
+  }
   const detail = condenseFailure(outputOf(result), projectRoot) || 'no diagnostic output';
   const where = policy.snapshot === 'base' ? 'on the base' : 'on your change';
   const retry = isRateLimited(outputOf(result)) ? `\n${RATE_LIMIT_ADVICE}` : '';
@@ -59,7 +67,7 @@ function failedStage(
 }
 
 function pathGradleAdvice(command: string, projectRoot: string): string {
-  const pinned: unknown = command === 'gradle' ? pinnedGradleVersion(projectRoot) : undefined;
+  const pinned = command === 'gradle' ? pinnedGradleVersion(projectRoot) : undefined;
   return typeof pinned === 'string'
     ? `\nThe build pins Gradle ${pinned} in gradle/wrapper/gradle-wrapper.properties, but no gradlew script ` +
         'was found, so the gradle on the PATH ran instead: add the wrapper script or set NITPICKER_GRADLE.'
@@ -107,7 +115,7 @@ function noteOrThrowFailure(
   if (result.error !== undefined) {
     throw error;
   }
-  const failure: unknown = callUntyped(withCompileErrors, error, outputOf(result), projectRoot);
+  const failure = withCompileErrors(error, outputOf(result), projectRoot);
   if (failedTools?.noteTasks({ output: outputOf(result), error: failure }) !== true) {
     throw failure;
   }
@@ -126,7 +134,7 @@ export function runGradleStage({
   environment,
   failedTools,
 }: StageRun): void {
-  const target: unknown = gradleTarget({
+  const target = gradleTarget({
     projectRoot,
     configured: gradle,
     args: textsOf(args),

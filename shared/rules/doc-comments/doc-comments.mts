@@ -2,6 +2,7 @@ import { MESSAGES, RULE_IDS, messageFields } from '../../policy.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactDocComment } from '../facts/typed/fact-types.mts';
 import { exceptionText } from '../exceptions.mts';
+import { ACRONYM_TO_WORD } from '../../patterns/text-patterns.mts';
 
 const STOPWORDS = new Set(
   `a an the this that of for to in on by with and or is are be it its get gets set sets return returns
@@ -52,27 +53,27 @@ export type DocCommentProblem =
 type TagPatterns = { readonly blockTag: RegExp; readonly marker?: RegExp };
 type Reading = { fenced: boolean; example: boolean; code: boolean };
 
+const SPLIT_PARTS = '$1 $2';
+
 function wordsOf(text: string): string[] {
   return text
-    .replace(/([a-z])([A-Z])/gu, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, '$1 $2')
-    .replace(/([A-Za-z])(\d)/gu, '$1 $2')
-    .replace(/(\d)([A-Za-z])/gu, '$1 $2')
+    .replace(/([a-z])([A-Z])/gu, SPLIT_PARTS)
+    .replace(ACRONYM_TO_WORD, SPLIT_PARTS)
+    .replace(/([A-Za-z])(\d)/gu, SPLIT_PARTS)
+    .replace(/(\d)([A-Za-z])/gu, SPLIT_PARTS)
     .split(/[^A-Za-z0-9]+/u)
     .filter((word) => word !== '')
     .map((word) => word.toLowerCase());
 }
 
 function stemVariants(word: string): string[] {
-  return SUFFIXES.filter(
+  const stems = SUFFIXES.filter(
     ([suffix = '']) => word.endsWith(suffix) && word.length - suffix.length >= MIN_STEM_LENGTH,
-  ).reduce(
-    (variants: string[], [suffix = '', extra = '']) => {
-      const stem = word.slice(0, -suffix.length);
-      return [...variants, stem, ...(extra === '' ? [] : [stem + extra])];
-    },
-    [word],
-  );
+  ).flatMap(([suffix = '', extra = '']) => {
+    const stem = word.slice(0, -suffix.length);
+    return extra === '' ? [stem] : [stem, stem + extra];
+  });
+  return [word, ...stems];
 }
 
 function pairedFences(lines: readonly string[]): Set<number> {
@@ -113,8 +114,7 @@ function afterType(text: string): string | undefined {
   return '';
 }
 
-function tagContent(line: string, blockTag: RegExp): string {
-  const [tag = ''] = blockTag.exec(line) ?? [];
+function tagContent(line: string, tag: string): string {
   const name = tag.slice(1).toLowerCase();
   const rest = line.slice(tag.length).trim();
   const typed = afterType(rest);
@@ -123,8 +123,12 @@ function tagContent(line: string, blockTag: RegExp): string {
   return named ? content.replace(NAME_WORD, '') : content;
 }
 
-function isMetadataTag(line: string, blockTag: RegExp): boolean {
-  return METADATA_TAGS.has((blockTag.exec(line)?.[0] ?? '').slice(1).toLowerCase());
+function isMetadataTag(tag: string): boolean {
+  return METADATA_TAGS.has(tag.slice(1).toLowerCase());
+}
+
+function lineContent(line: string, tag: string | undefined): string {
+  return tag === undefined ? line : tagContent(line, tag);
 }
 
 export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPatterns): boolean {
@@ -136,9 +140,9 @@ export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPa
     if (fences.has(index)) {
       insideFence = !insideFence;
     }
-    const startsTag = !insideFence && blockTag.test(line);
-    counted = startsTag ? !isMetadataTag(line, blockTag) : counted;
-    if (counted && HAS_WORD.test(startsTag ? tagContent(line, blockTag) : line)) {
+    const tag = insideFence ? undefined : blockTag.exec(line)?.[0];
+    counted = tag === undefined ? counted : !isMetadataTag(tag);
+    if (counted && HAS_WORD.test(lineContent(line, tag))) {
       return true;
     }
   }

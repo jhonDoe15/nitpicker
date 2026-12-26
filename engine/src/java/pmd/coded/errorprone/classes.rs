@@ -66,13 +66,13 @@ pub fn detached_test_case(ctx: &Ctx, out: &mut Vec<Hit>) {
     }
 }
 
-fn clone_method(ctx: &Ctx, method: u32) -> bool {
-    ctx.text(method, "Name") == "clone" && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
+fn is_instance_method_without_parameters(ctx: &Ctx, method: u32, name: &str) -> bool {
+    ctx.text(method, "Name") == name && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
 }
 
 pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &method in ctx.all("MethodDeclaration") {
-        if !clone_method(ctx, method) || ctx.has_modifier(method, "abstract") {
+        if !is_instance_method_without_parameters(ctx, method, "clone") || ctx.has_modifier(method, "abstract") {
             continue;
         }
         let Some(owner) = ctx.enclosing_type(method) else {
@@ -81,7 +81,7 @@ pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
         if ctx.has_modifier(owner, "final") {
             continue;
         }
-        let Some(own) = ctx.type_of(owner).map(|kind| kind.erased().name().to_string()) else {
+        let Some(own) = ctx.type_of(owner).map(|kind| kind.erased().name().clone()) else {
             continue;
         };
         let allocates = ctx
@@ -96,7 +96,7 @@ pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
 
 pub fn clone_method_must_implement_cloneable(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &method in ctx.all("MethodDeclaration") {
-        if !clone_method(ctx, method) {
+        if !is_instance_method_without_parameters(ctx, method, "clone") {
             continue;
         }
         if let Some(body) = ctx.kid(method, "Block")
@@ -130,35 +130,28 @@ fn equals_method(ctx: &Ctx, method: u32) -> bool {
         && !ctx.has_modifier(method, "static")
 }
 
-fn hash_code_method(ctx: &Ctx, method: u32) -> bool {
-    ctx.text(method, "Name") == "hashCode" && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
+/// The `equals` and the `hashCode` a class declares, up to where both are found.
+fn equality_methods(ctx: &Ctx, declaration: u32) -> (Option<u32>, Option<u32>) {
+    let (mut equals, mut hash_code) = (None, None);
+    for method in ctx.declarations(declaration, "MethodDeclaration") {
+        if equals_method(ctx, method) {
+            equals = Some(method);
+        } else if is_instance_method_without_parameters(ctx, method, "hashCode") {
+            hash_code = Some(method);
+        }
+        if equals.is_some() && hash_code.is_some() {
+            break;
+        }
+    }
+    (equals, hash_code)
 }
 
 pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let mut types = Vec::new();
-    for name in ["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"] {
-        types.extend(ctx.all(name).iter().copied().filter(|class| !ctx.flag(*class, "Interface")));
-    }
-    types.sort_unstable();
-    for declaration in types {
-        if ctx.type_is(declaration, "java.lang.Comparable") {
+    for declaration in ctx.all_of(&["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"]) {
+        if ctx.flag(declaration, "Interface") || ctx.type_is(declaration, "java.lang.Comparable") {
             continue;
         }
-        let (mut equals, mut hash_code) = (None, None);
-        for method in ctx.declarations(declaration, "MethodDeclaration") {
-            if equals_method(ctx, method) {
-                equals = Some(method);
-                if hash_code.is_some() {
-                    break;
-                }
-            } else if hash_code_method(ctx, method) {
-                hash_code = Some(method);
-                if equals.is_some() {
-                    break;
-                }
-            }
-        }
-        if let (Some(method), None) | (None, Some(method)) = (equals, hash_code) {
+        if let (Some(method), None) | (None, Some(method)) = equality_methods(ctx, declaration) {
             out.push(hit(method));
         }
     }

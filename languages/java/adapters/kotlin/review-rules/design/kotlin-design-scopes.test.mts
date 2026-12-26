@@ -2,8 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { DesignFinding } from './design-support.mts';
-import { callText, callsOf, designFindings, recordedFacts } from './design-support.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import type { DesignFinding } from './test-support/design-support.mts';
+import {
+  callText,
+  callsOf,
+  designFindings,
+  recordedFacts,
+} from './test-support/design-support.mts';
 
 const RECORDED = recordedFacts('kotlin-design');
 const SHOP = 'src/shop';
@@ -46,6 +52,23 @@ function typeOf(file: string, name: string) {
 function calls(file: string, name: string) {
   return callsOf(callable(file, name)).map(callText);
 }
+
+describe('the objects a holder keeps for good in the recorded facts', () => {
+  it.each([
+    ['asks', 44, ['index', 'clock', 'name'], ['name']],
+    ['asksOwn@Ctx', 46, ['index', 'clock', 'name'], ['name']],
+    ['replaced', 48, ['next', 'index'], ['next']],
+    ['values', 51, ['price', 'fee', 'address', 'name'], ['price', 'fee', 'address', 'name']],
+    ['compared', 54, ['index', 'clock', 'spare'], ['index', 'clock', 'spare']],
+    ['inspected', 56, ['index'], ['index']],
+    ['asserted', 58, ['spare', 'name'], ['name']],
+    ['computed', 60, ['current', 'late', 'cents'], ['current', 'late', 'cents']],
+  ])('decides nothing in %s by asking them a question', (name, line, fields, decided) => {
+    const found = RECORDED.callables.find(({ id }) => id === `src/passes/Passes.kt#${name}`);
+
+    expect(found?.reads).toEqual([{ type: 'src/passes/Passes.kt#Ctx', fields, decided, line }]);
+  });
+});
 
 describe('the visibility of members in the recorded facts', () => {
   it.each([
@@ -191,6 +214,15 @@ describe('the mutable state in the recorded facts', () => {
       'scopeChange>src/shop/Stores.kt#Stores.builtList:clear',
       'scopeChange>src/shop/Stores.kt#Stores.copiedList:removeAt',
       'scopeChange>src/shop/Stores.kt#Stores.reuse:add',
+    ]);
+  });
+
+  it('places a try and its finally as part of the steps around them', () => {
+    const calls = callsOf(callable('Hierarchy.kt', 'readFile'));
+
+    expect(calls.map((call) => String(fieldOf(call, 'statement')).split(':')[1])).toEqual([
+      '0',
+      '2',
     ]);
   });
 });

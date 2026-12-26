@@ -9,7 +9,8 @@ import {
   useRepositories,
 } from './test-support/python-e2e-support.mts';
 import type { GateResult } from './test-support/python-e2e-types.mts';
-import { anyString, linkSentence, stringMatching } from './test-support/python-gate-support.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { anyString, stringMatching } from './test-support/python-gate-support.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);
@@ -51,8 +52,8 @@ describe.skipIf(!pythonE2eEnabled)(
       });
     });
     afterAll(removeRepositories);
-    it('keeps every other finding when tests fail, runs all tests despite -x, and mutates against the passing modules', () => {
-      const result = gate(project, 'failing-tests');
+    it('keeps every other finding when tests fail, runs all tests despite -x, and mutates against the passing modules', async () => {
+      const result = await gate(project, 'failing-tests');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(result.json('tool-errors.json')).toEqual([
@@ -77,8 +78,8 @@ describe.skipIf(!pythonE2eEnabled)(
           .map(({ rule }) => rule),
       ).toEqual(['F401']);
     });
-    it('reports a slow new test (its fixture setup counted, one unit case of an integration-marked parametrization), an import cycle and a dev-only package in production code', () => {
-      const result = gate(project, 'project-shape', IN_CI);
+    it('reports a slow new test (its fixture setup counted, one unit case of an integration-marked parametrization), an import cycle and a dev-only package in production code', async () => {
+      const result = await gate(project, 'project-shape', IN_CI);
 
       expect(result.exitCode, result.text).toBe(1);
       const shape = result
@@ -94,8 +95,8 @@ describe.skipIf(!pythonE2eEnabled)(
         'test-runtime slow-test tests/test_slow.py',
       ]);
     });
-    it('reports a missing environment as a tool error', () => {
-      const result = gate(project, 'broken-environment');
+    it('reports a missing environment as a tool error', async () => {
+      const result = await gate(project, 'broken-environment');
 
       expect(result.exitCode, result.text).toBe(2);
       const message = `No Python environment at ${path.join(project, 'nowhere')} (${path.join(project, 'nowhere/bin')} does not exist): create it, or set "python.environment". ${linkSentence('pythonEnvironment')}`;
@@ -153,8 +154,8 @@ describe.skipIf(!pythonE2eEnabled)(
             ({ classification, tool }) =>
               classification === 'enforceable' && ['structure', 'crap'].includes(tool),
           );
-      it('fails a new function over the structure limits with the same rules as TypeScript and Java', () => {
-        const result = gate(project, 'nested-and-wide', IN_CI);
+      it('fails a new async function over the structure limits with the same rules as TypeScript and Java', async () => {
+        const result = await gate(project, 'nested-and-wide', IN_CI);
 
         expect(result.exitCode, result.text).toBe(1);
         expect(
@@ -164,10 +165,10 @@ describe.skipIf(!pythonE2eEnabled)(
           'structure function-parameters-limit classify',
         ]);
       });
-      it('keeps a touched legacy function that is still over the limit, and fails it when it grows', () => {
-        expect(gate(project, 'legacy-edited', IN_CI).exitCode).toBe(0);
+      it('keeps a touched legacy async function that is still over the limit, and fails it when it grows', async () => {
+        expect((await gate(project, 'legacy-edited', IN_CI)).exitCode).toBe(0);
 
-        const grown = gate(project, 'legacy-grown', IN_CI);
+        const grown = await gate(project, 'legacy-grown', IN_CI);
 
         expect(grown.exitCode, grown.text).toBe(1);
         expect(enforceable(grown)).toEqual([
@@ -190,6 +191,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 1 },
+            enclosingFunction: { name: 'wide', startLine: 1, endLine: 2 },
             ratchet: {
               key: 'function:wide:occurrence:1:parameters',
               declarationKey: stringMatching(/:declaration:/u),
@@ -204,8 +206,8 @@ describe.skipIf(!pythonE2eEnabled)(
           },
         ]);
       });
-      it('scores a lambda as a unit of its own and leaves its branches out of the function around it', () => {
-        const result = gate(project, 'branchy-lambda', IN_CI);
+      it('scores a lambda as a unit of its own and leaves its branches out of the async function around it', async () => {
+        const result = await gate(project, 'branchy-lambda', IN_CI);
 
         expect(result.exitCode, result.text).toBe(1);
         expect(enforceable(result)).toEqual([
@@ -228,6 +230,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 2, endLine: 12 },
+            enclosingFunction: { name: 'pipeline', startLine: 1, endLine: 13 },
             ratchet: {
               key: 'function:pipeline.score:crap',
               declarationKey: stringMatching(/:declaration:/u),
@@ -241,8 +244,8 @@ describe.skipIf(!pythonE2eEnabled)(
           },
         ]);
       });
-      it('fails a new untested branchy function on its CRAP score, and scores tested same-named definitions from their own lines', () => {
-        const result = gate(project, 'untested-complex', IN_CI);
+      it('fails a new untested branchy async function on its CRAP score, and scores tested same-named definitions from their own lines', async () => {
+        const result = await gate(project, 'untested-complex', IN_CI);
 
         expect(result.exitCode, result.text).toBe(1);
         expect(enforceable(result)).toEqual([
@@ -266,6 +269,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 1, endLine: 8 },
+            enclosingFunction: { name: 'pick', startLine: 1, endLine: 8 },
             ratchet: {
               key: 'function:pick:crap',
               declarationKey: stringMatching(/:declaration:/u),

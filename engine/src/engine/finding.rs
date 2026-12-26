@@ -21,3 +21,20 @@ pub struct Finding {
     #[serde(skip)]
     pub end: Option<(usize, usize)>,
 }
+
+impl Finding {
+    /// A finding on a file as a whole, not placed on a line.
+    pub fn of_file(path: &str, rule: String, message: String) -> Finding {
+        Finding {
+            file: path.to_string(),
+            line: 0,
+            column: 0,
+            rule,
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        }
+    }
+}

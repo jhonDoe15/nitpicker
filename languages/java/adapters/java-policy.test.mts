@@ -7,15 +7,19 @@ import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mt
 import { readConfigFile } from '../../../core/configuration/config.mts';
 import { createJavaAnalyzer } from './java-analyzer.mts';
 import { JAVA_TOOLS } from '../catalog/gradle-presets.mts';
-import { lintBaselineProperties } from './collect/build-findings.mts';
-import { configureJavaAnalyzer, parseJavaRunnerArguments } from './java-policy.mts';
+import { lintBaselineProperties } from './collect/gradle-run/gradle-arguments.mts';
+import { parseJavaRunnerArguments, JAVA_CONFIGURATION } from './java-policy.mts';
 import { validateJavaConfig } from '../catalog/java-config.mts';
+import { configureRunnerAnalyzer } from '../../../core/tooling/runner-language/configure/configure-runner.mts';
+import type { RunnerAnalyzer } from '../../../core/tooling/runner-language/configure/configure-types.mts';
+import type { JavaConfigureOptions } from './typed/java-policy-types.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
-type Configured = ReturnType<typeof configureJavaAnalyzer>;
+const configureJava = (analyzer: RunnerAnalyzer, options: JavaConfigureOptions) =>
+  configureRunnerAnalyzer(analyzer, options, JAVA_CONFIGURATION);
 
-function hashFor(configured: Configured, root: string): unknown {
+function hashFor(configured: RunnerAnalyzer, root: string): unknown {
   const resolve = configured.resolveConfigurationHash;
   if (resolve === undefined) {
     throw new Error('The analyzer has no resolveConfigurationHash');
@@ -31,15 +35,15 @@ const context = () => ({
   baselineRoot: tmpdir(),
 });
 
-describe('configureJavaAnalyzer', () => {
+describe('the Java configuration of an analyzer', () => {
   it('leaves the analyzer untouched without any shared config', () => {
     const analyzer = createJavaAnalyzer();
-    expect(configureJavaAnalyzer(analyzer, {})).toBe(analyzer);
+    expect(configureJava(analyzer, {})).toBe(analyzer);
   });
 
   it('hands thresholds, exclude, inventory and roots to the runner and changes the hash', () => {
     const analyzer = createJavaAnalyzer();
-    const configured = configureJavaAnalyzer(analyzer, {
+    const configured = configureJava(analyzer, {
       thresholds: { crapLimit: 12 },
       exclude: ['a/**', 'b/*.java'],
       legacyInventory: 'legacy.json',
@@ -63,17 +67,17 @@ describe('configureJavaAnalyzer', () => {
       kotlinDetektConfig: undefined,
     });
     expect(configured.configurationHash).not.toBe(analyzer.configurationHash);
-    expect(
-      configureJavaAnalyzer(analyzer, { thresholds: { crapLimit: 13 } }).configurationHash,
-    ).not.toBe(configured.configurationHash);
+    expect(configureJava(analyzer, { thresholds: { crapLimit: 13 } }).configurationHash).not.toBe(
+      configured.configurationHash,
+    );
     expect(configured['legacyInventory']).toBe('legacy.json');
   });
 
   it('hands the size thresholds to the runner', () => {
     const analyzer = createJavaAnalyzer();
-    const policyOf = (options: Parameters<typeof configureJavaAnalyzer>[1]) =>
+    const policyOf = (options: JavaConfigureOptions) =>
       parseJavaRunnerArguments(
-        configureJavaAnalyzer(analyzer, options).createInvocation(context()).args.slice(1),
+        configureJava(analyzer, options).createInvocation(context()).args.slice(1),
       ).policy;
 
     expect(
@@ -99,7 +103,7 @@ describe('configureJavaAnalyzer', () => {
         reason: 'Defensive branch.',
       },
     ];
-    const configured = configureJavaAnalyzer(analyzer, { exceptions });
+    const configured = configureJava(analyzer, { exceptions });
 
     const parsed = parseJavaRunnerArguments(configured.createInvocation(context()).args.slice(1));
 
@@ -110,13 +114,13 @@ describe('configureJavaAnalyzer', () => {
     ]);
     expect(configured.configurationHash).not.toBe(analyzer.configurationHash);
     expect(
-      configureJavaAnalyzer(analyzer, { exceptions: exceptions.slice(0, 1) }).configurationHash,
+      configureJava(analyzer, { exceptions: exceptions.slice(0, 1) }).configurationHash,
     ).not.toBe(configured.configurationHash);
   });
 
   it('hands the Kotlin formatter and detekt config to the runner and changes the hash', () => {
     const analyzer = createJavaAnalyzer({ kotlin: true });
-    const configured = configureJavaAnalyzer(analyzer, {
+    const configured = configureJava(analyzer, {
       kotlin: { formatter: 'ktfmt', detektConfig: 'tools/rules.yml' },
     });
 
@@ -136,8 +140,7 @@ describe('configureJavaAnalyzer', () => {
     });
     expect(configured.configurationHash).not.toBe(analyzer.configurationHash);
     expect(
-      configureJavaAnalyzer(analyzer, { kotlin: { detektConfig: 'tools/rules.yml' } })
-        .configurationHash,
+      configureJava(analyzer, { kotlin: { detektConfig: 'tools/rules.yml' } }).configurationHash,
     ).not.toBe(analyzer.configurationHash);
   });
 
@@ -171,15 +174,15 @@ describe('configureJavaAnalyzer', () => {
 describe('the duplicate folder list', () => {
   it('reaches the runner, also when it is empty, and changes the hash', () => {
     const analyzer = createJavaAnalyzer();
-    const listed = configureJavaAnalyzer(analyzer, { duplicates: { skippedFolders: ['target'] } });
-    const empty = configureJavaAnalyzer(analyzer, { duplicates: { skippedFolders: [] } });
-    const policyOf = (configured: Configured) =>
+    const listed = configureJava(analyzer, { duplicates: { skippedFolders: ['target'] } });
+    const empty = configureJava(analyzer, { duplicates: { skippedFolders: [] } });
+    const policyOf = (configured: RunnerAnalyzer) =>
       parseJavaRunnerArguments(configured.createInvocation(context()).args.slice(1)).policy;
 
     expect(policyOf(listed).duplicateSkippedFolders).toEqual(['target']);
     expect(policyOf(empty).duplicateSkippedFolders).toEqual([]);
     expect(new Set([analyzer, listed, empty].map((entry) => entry.configurationHash)).size).toBe(3);
-    expect(configureJavaAnalyzer(analyzer, { duplicates: {} })).toBe(analyzer);
+    expect(configureJava(analyzer, { duplicates: {} })).toBe(analyzer);
   });
 
   it('is left unset without the option', () => {
@@ -203,7 +206,7 @@ describe('the baseline moves file', () => {
   }
 
   it('hands the renames of a change to the runner when the head run has them', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), { exclude: ['a/**'] });
+    const configured = configureJava(createJavaAnalyzer(), { exclude: ['a/**'] });
     const baselineMovesFile = movesFile();
     const { args } = configured.createInvocation({ ...context(), baselineMovesFile });
     const { policy } = parseJavaRunnerArguments(args.slice(1));
@@ -237,7 +240,7 @@ describe('project tool configs', () => {
 
   it('hands the precedence to the runner and hashes the project files it opts into', () => {
     const analyzer = createJavaAnalyzer();
-    const configured = configureJavaAnalyzer(analyzer, { tools });
+    const configured = configureJava(analyzer, { tools });
     const root = projectWith({ 'config/pmd/ruleset.xml': '<ruleset/>' });
 
     const parsed = parseJavaRunnerArguments(configured.createInvocation(context()).args.slice(1));
@@ -250,11 +253,11 @@ describe('project tool configs', () => {
     });
     expect(configured.configurationHash).not.toBe(analyzer.configurationHash);
     expect(hashFor(configured, root)).not.toBe(before);
-    expect(configureJavaAnalyzer(analyzer, {}).resolveConfigurationHash).toBeUndefined();
+    expect(configureJava(analyzer, {}).resolveConfigurationHash).toBeUndefined();
   });
 
   it('hashes every file in the opted-in config folders', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), { tools });
+    const configured = configureJava(createJavaAnalyzer(), { tools });
     const root = projectWith({
       'config/pmd/ruleset.xml': '<ruleset/>',
       'config/checkstyle/checkstyle.xml': '<module/>',
@@ -272,7 +275,7 @@ describe('project tool configs', () => {
 
   it('hands a build-declared tool to the runner and hashes only the settings it reads', () => {
     const spotbugs = { spotbugs: { precedence: ['project'] } };
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), { tools: spotbugs });
+    const configured = configureJava(createJavaAnalyzer(), { tools: spotbugs });
     const root = projectWith({
       'build.gradle': "spotbugs { effort = 'max' }\n",
       'settings.gradle': '',
@@ -293,7 +296,7 @@ describe('project tool configs', () => {
   });
 
   it('chains the project files into the legacy inventory hash', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), {
+    const configured = configureJava(createJavaAnalyzer(), {
       tools,
       legacyInventory: 'nitpicker.legacy.json',
     });
@@ -319,7 +322,7 @@ describe('lintBaselineProperties', () => {
 
 describe('Java file limits', () => {
   it('hands file-limit thresholds and their exceptions to the runner', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), {
+    const configured = configureJava(createJavaAnalyzer(), {
       thresholds: { crapLimit: 12, fileLines: 400, folderFiles: 12 },
       exceptions: [{ rule: 'folder-files-limit', paths: ['src/main/java/icons/**'], reason: 'x' }],
     });
@@ -333,7 +336,7 @@ describe('Java file limits', () => {
   });
 
   it('passes no file limits when the config sets none', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), {
+    const configured = configureJava(createJavaAnalyzer(), {
       thresholds: { crapLimit: 12 },
     });
     const parsed = parseJavaRunnerArguments(configured.createInvocation(context()).args.slice(1));
@@ -341,7 +344,7 @@ describe('Java file limits', () => {
   });
 
   it('hands the test time budgets to the runner', () => {
-    const configured = configureJavaAnalyzer(createJavaAnalyzer(), {
+    const configured = configureJava(createJavaAnalyzer(), {
       thresholds: { unitTestSeconds: 2, integrationTestSeconds: 40 },
     });
 

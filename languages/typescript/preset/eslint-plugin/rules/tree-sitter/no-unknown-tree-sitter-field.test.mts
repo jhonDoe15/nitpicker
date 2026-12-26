@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unknown-tree-sitter-field.mts';
 
 const tester = typescriptRuleTester();
 
@@ -87,7 +86,7 @@ function invalid(code: string, filename = withGrammar) {
   return { filename, code: HEAD + code, errors: [{ messageId: 'unknownField' as const }] };
 }
 
-tester.run('no-unknown-tree-sitter-field', rule, {
+tester.run('no-unknown-tree-sitter-field', {
   valid: [
     valid("function f(node) { return node.childForFieldName('name'); }"),
     valid("function f(node) { return node.childrenForFieldName('parameters'); }"),
@@ -101,6 +100,9 @@ tester.run('no-unknown-tree-sitter-field', rule, {
     valid("function f(node) { return node.childForFieldName('anything'); }", withoutGrammar),
     valid("function f(node) { return node.childForFieldName('anything'); }", noHint),
     valid("function f(cursor) { return cursor.currentFieldName === 'name'; }"),
+    valid(
+      "function f(node, other) { return other.type === 'instanceof_expression' && node.childForFieldName('name'); }",
+    ),
     valid(
       "function f(node) { return node.type === 'unknown_type' && node.childForFieldName('name'); }",
     ),

@@ -321,3 +321,117 @@ public class JdbcPetRepository implements PetRepository {
     ).toEqual(['SpringDataWriteWithoutTransaction']);
   });
 });
+
+describe('repository write findings whose callers all run in a transaction', () => {
+  const ledgers = `package shop;
+interface LedgerRepository extends JpaRepository<Ledger, Long> {
+  void deleteByOwnerId(long ownerId);
+}
+`;
+  const path = 'src/main/java/shop/LedgerRepository.java';
+
+  function kept(service: string): number {
+    const root = project(
+      {
+        [path]: ledgers,
+        'src/main/java/shop/Cleanup.java': `package shop;\n@Service\n${service}\n`,
+      },
+      { jpa: false },
+    );
+    const finding = { tool: 'pmd', rule: 'SpringDataWriteWithoutTransaction', path };
+    return withoutTransactionalCallers([{ ...finding, location: { line: 3 } }], {
+      projectRoot: root,
+      roots: ['src/main/java'],
+    }).length;
+  }
+  function cleanup(methods: string, annotation = ''): string {
+    return `${annotation}public class Cleanup {\n  private LedgerRepository ledgers;\n${methods}\n}`;
+  }
+  const removes = '{\n    ledgers.deleteByOwnerId(id);\n  }';
+
+  it.each([
+    [
+      'a public @Transactional method',
+      `  @Transactional\n  public void remove(long id) ${removes}`,
+    ],
+    [
+      'a method called on itself only from a transactional one',
+      `  @Transactional\n  public void all(long id) {\n    remove(id);\n  }\n  @Transactional\n  public void remove(long id) ${removes}`,
+    ],
+  ])('drops the finding for a call in %s', (_name, methods) => {
+    expect(kept(cleanup(methods))).toBe(0);
+  });
+
+  it('reads a Kotlin caller of a repository write', () => {
+    function kotlin(annotation: string): number {
+      const caller = `package shop\n@Service\nclass Cleanup(private val ledgers: LedgerRepository) {\n${annotation}  fun remove(id: Long) {\n    ledgers.deleteByOwnerId(id)\n  }\n}\n`;
+      const root = project(
+        { [path]: ledgers, 'src/main/kotlin/shop/Cleanup.kt': caller },
+        { jpa: false },
+      );
+      const finding = { tool: 'pmd', rule: 'SpringDataWriteWithoutTransaction', path };
+      return withoutTransactionalCallers([{ ...finding, location: { line: 3 } }], {
+        projectRoot: root,
+        roots: ['src/main/java', 'src/main/kotlin'],
+      }).length;
+    }
+
+    expect(kotlin('  @Transactional\n')).toBe(0);
+    expect(kotlin('')).toBe(1);
+  });
+
+  it('drops the finding for a public method of a @Transactional class', () => {
+    expect(kept(cleanup(`  public void remove(long id) ${removes}`, '@Transactional\n'))).toBe(0);
+  });
+
+  it.each([
+    ['a method without a transaction', `  public void remove(long id) ${removes}`],
+    [
+      'a private @Transactional method',
+      `  @Transactional\n  private void remove(long id) ${removes}`,
+    ],
+    [
+      'a method its own class calls outside a transaction',
+      `  public void all(long id) {\n    this.remove(id);\n  }\n  @Transactional\n  public void remove(long id) ${removes}`,
+    ],
+    [
+      'a method reached outside a transaction through another of its own',
+      `  public void start(long id) {\n    all(id);\n  }\n  @Transactional\n  public void all(long id) {\n    remove(id);\n  }\n  @Transactional\n  public void remove(long id) ${removes}`,
+    ],
+    [
+      'a read-only transaction',
+      `  @Transactional(readOnly = true)\n  public void remove(long id) ${removes}`,
+    ],
+    ['a final method', `  @Transactional\n  public final void remove(long id) ${removes}`],
+    ['a static method', `  @Transactional\n  public static void remove(long id) ${removes}`],
+    ['a start-up hook', `  @PostConstruct\n  @Transactional\n  public void remove() ${removes}`],
+    [
+      'an after-commit listener',
+      `  @TransactionalEventListener\n  @Transactional\n  public void remove(Long id) ${removes}`,
+    ],
+    [
+      'a method of an object built by hand',
+      `  @Transactional\n  public void remove(long id) ${removes}\n  static void run() {\n    new Cleanup().remove(1);\n  }`,
+    ],
+  ])('keeps the finding for a call in %s', (_name, methods) => {
+    expect(kept(cleanup(methods))).toBe(1);
+  });
+
+  it('keeps the finding when a subclass calls the method on itself', () => {
+    const remove = `  @Transactional\n  public void remove(long id) ${removes}`;
+    const nightly = 'class Nightly extends Cleanup {\n  void run() {\n    remove(1);\n  }\n}';
+    expect(kept(`${cleanup(remove)}\n${nightly}`)).toBe(1);
+  });
+
+  it('settles methods that call one another without retrying every order', () => {
+    const names = Array.from({ length: 30 }, (_, index) => `step${String(index)}`);
+    const calls = names.map((name) => `    ${name}(id);`).join('\n');
+    const methods = names.map((name) => `  public void ${name}(long id) {\n${calls}\n  }`);
+    const all = `  public void remove(long id) ${removes}\n${methods.join('\n')}`;
+    const mutual = all.replace(
+      'ledgers.deleteByOwnerId(id);',
+      `ledgers.deleteByOwnerId(id);\n${calls}`,
+    );
+    expect(kept(cleanup(mutual, '@Transactional\n'))).toBe(0);
+  });
+});

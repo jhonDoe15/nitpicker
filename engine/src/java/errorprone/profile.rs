@@ -1,5 +1,6 @@
-//! Per-check cost of a run, for `NP_EP_PROFILE=1`: the time each check spends over all files, largest first.
+//! Per-check cost of a run, for `--debug errorprone-profile`: the time each check spends over all files, largest first.
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Mutex;
 
 static SPENT: Mutex<Option<HashMap<&'static str, u128>>> = Mutex::new(None);
@@ -17,9 +18,13 @@ pub fn take() -> Option<String> {
     let mut rows: Vec<_> = SPENT.lock().unwrap().take()?.into_iter().collect();
     rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     let total: u128 = rows.iter().map(|row| row.1).sum();
-    let mut text = format!("error prone checks: {} checks, {:.0} ms of check time (CPU, all threads)\n", rows.len(), total as f64 / 1e6);
+    let mut text = format!(
+        "error prone checks: {} checks, {:.0} ms of check time (CPU, all threads)\n",
+        rows.len(),
+        total as f64 / 1e6
+    );
     for (check, nanos) in rows {
-        text.push_str(&format!("{:>10.1} ms  {check}\n", nanos as f64 / 1e6));
+        let _ = writeln!(text, "{:>10.1} ms  {check}", nanos as f64 / 1e6);
     }
     Some(text)
 }

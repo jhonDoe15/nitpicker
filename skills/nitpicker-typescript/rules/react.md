@@ -10,6 +10,9 @@ exception route in the message: write that form, don't work around the rule.
 - `useState` and `useRef` take a function or a lazy fill, not a built value: `useState(() => getTimes(range, now))`,
   `useRef<Runner | null>(null)`; a router, store or `QueryClient` is created once, not in the component body
   (`nitpicker/react-no-eager-initial-value`).
+- A request started from `onChange` checks that its answer is still the latest before it sets state: abort the
+  previous request, or count requests in a ref (`const id = ++latest.current`) and after the `await` go on only
+  when `id === latest.current` (`nitpicker/react-no-out-of-order-response`).
 - A state update that reads its own state after an `await`, or after an earlier call of the same setter, takes an
   updater: `setItems((current) => [...current, tag])`, not `setItems([...items, tag])`
   (`nitpicker/react-no-stale-state-update`).
@@ -36,10 +39,27 @@ exception route in the message: write that form, don't work around the rule.
   options or show `error` from the mutation (`nitpicker/react-mutation-drops-failure`); a `MutationCache`
   `onError` in the project covers every mutation.
 - A `memo` component gets props that stay the same between renders: constants at module level, `useMemo` values and
-  `useCallback` functions, not `style={{ ... }}` or `onPick={() => ...}` (`nitpicker/react-no-unstable-memo-props`).
+  `useCallback` functions, not `style={{ ... }}`, `onPick={() => ...}`, `tags={list.filter(...)}` or `tags={list ?? []}`
+  (`nitpicker/react-no-unstable-memo-props`).
+- A custom hook whose result an effect depends on returns stable values: wrap objects and arrays in `useMemo` and
+  functions in `useCallback` inside the hook (`nitpicker/react-no-unstable-hook-dependency`).
+- A list row does not fetch its own data: fetch for all entries in one request above the list, or return the data
+  with the list, and pass it down (`structure/list-item-fetch`, report-only).
+- In Next.js, code that a `'use client'` module runs, also through a shared module, reads only `NODE_ENV` and
+  variables spelled out as `process.env.NEXT_PUBLIC_NAME`: no private name, `const { X } = process.env`,
+  `process.env[name]` or `schema.parse(process.env)`. In a Vite app, `import.meta.env` names start with `VITE_`
+  (or the configured `envPrefix`), and in a Create React App `process.env` names start with `REACT_APP_`
+  (`structure/undefined-client-env`, report-only).
+- A server action checks who is signed in, and that this user may change this record, before it writes, also when only
+  a protected page calls it: every action the browser imports is a public endpoint
+  (`structure/server-action-without-auth`, report-only).
+- A component that copies a prop into `useState` gets a `key` that changes with the record it shows, such as
+  `<EditForm key={user.id} user={user} />`, when its parent can pick another record while it stays on screen
+  (`structure/stale-prop-copy`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
-  `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })` or `s.items.filter(...)`
-  alone (`nitpicker/react-no-unstable-selector-result`).
+  `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })`, `s.items.filter(...)`
+  or `s.byId[id] ?? []` alone, and no new list or object in the props of `mapStateToProps`
+  (`nitpicker/react-no-unstable-selector-result`).
 - `useSyncExternalStore` gets a `subscribe` declared at module level (or in `useCallback`) and a `getSnapshot` that
   returns a value the store keeps, not a new object or array (`nitpicker/react-no-unstable-store-subscribe`).
 - An effect that opens a `WebSocket`, `EventSource`, `BroadcastChannel`, worker, observer, `watchPosition` or a

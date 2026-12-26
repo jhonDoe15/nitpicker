@@ -1,14 +1,22 @@
 import type { SarifLog, SarifResult, SarifRun } from '../../jpa/jpa-types.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 
+const HINT_RULES: ReadonlySet<unknown> = new Set([
+  'ConfiguredRegexDelimiter',
+  'ElseAfterJump',
+  'NestedTernary',
+  'QueueSearchedInLoop',
+  'UnboundedCollectionField',
+]);
+
 function withoutLevel(entry: SarifResult): SarifResult {
   const { level, ...rest } = entry;
-  return level === 'error' ? entry : rest;
+  return level === 'error' || HINT_RULES.has(entry.ruleId) ? entry : rest;
 }
 
 function withoutDefaultLevel(rule: unknown): unknown {
   const { level, ...rest } = fieldsOf(fieldOf(rule, 'defaultConfiguration'));
-  if (level === undefined || level === 'error') {
+  if (level === undefined || level === 'error' || HINT_RULES.has(fieldOf(rule, 'id'))) {
     return rule;
   }
   return { ...fieldsOf(rule), defaultConfiguration: rest };

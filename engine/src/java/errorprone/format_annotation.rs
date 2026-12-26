@@ -8,9 +8,12 @@ use super::format_validation::{constant_strings, validate};
 use super::hierarchy::declared_method;
 use super::javac_print::printed;
 use super::positions::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::ancestor_until;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Method, Type};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const FORMAT_METHOD: &str = "com.google.errorprone.annotations.FormatMethod";
@@ -29,18 +32,6 @@ fn is_format_method(method: &Method) -> bool {
     method.detail.annotations.iter().any(|name| name == FORMAT_METHOD)
 }
 
-fn enclosing_method(node: Node) -> Option<Node> {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        match at.kind() {
-            "method_declaration" | "constructor_declaration" => return Some(at),
-            "lambda_expression" | "class_body" => return None,
-            _ => current = parent(at),
-        }
-    }
-    None
-}
-
 /// `isFormatStringParameter`: a `String` parameter of a `@FormatMethod` that is marked, or is its first `String`
 /// parameter with no marked one after it.
 fn is_format_string_parameter(method: &Method, at: usize) -> bool {
@@ -51,7 +42,9 @@ fn is_format_string_parameter(method: &Method, at: usize) -> bool {
         return true;
     }
     for (other, parameter) in method.parameters.iter().enumerate() {
-        if *parameter == string() && (other < at || (other > at && marked(method.detail.parameter_annotations.get(other)))) {
+        if *parameter == string()
+            && (other < at || (other > at && marked(method.detail.parameter_annotations.get(other))))
+        {
             return false;
         }
     }
@@ -59,19 +52,44 @@ fn is_format_string_parameter(method: &Method, at: usize) -> bool {
 }
 
 fn shown_types(types: &[Type]) -> String {
-    format!("[{}]", types.iter().map(super::compat::qualified).collect::<Vec<_>>().join(", "))
+    format!(
+        "[{}]",
+        types
+            .iter()
+            .map(super::compat::qualified)
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
 }
 
 fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node]) -> Option<String> {
-    let invalid = || Some(format!("Format strings must be compile time constants or parameters annotated @FormatString: {}", printed(context.file, format)));
-    let Some(method) = enclosing_method(name) else { return invalid() };
-    let Some((_, declared)) = declared_method(context, method) else { return None };
-    let position = super::hierarchy::formals(method).iter().position(|formal| formal.child_by_field_name("name").is_some_and(|written| written.id() == name.id()))?;
+    let invalid = || {
+        Some(format!(
+            "Format strings must be compile time constants or parameters annotated @FormatString: {}",
+            printed(context.file, format)
+        ))
+    };
+    let Some(method) = ancestor_until(
+        name,
+        &["method_declaration", "constructor_declaration"],
+        &["lambda_expression", "class_body"],
+    ) else {
+        return invalid();
+    };
+    let (_, declared) = declared_method(context, method)?;
+    let position = super::hierarchy::formals(method).iter().position(|formal| {
+        formal
+            .child_by_field_name("name")
+            .is_some_and(|written| written.id() == name.id())
+    })?;
     if !is_format_string_parameter(declared, position) {
         return invalid();
     }
     let expected: Vec<Type> = declared.generic_parameters[position + 1..].to_vec();
-    let passed: Vec<Type> = arguments.iter().map(|argument| context.resolver.type_of(*argument).map(|found| found.erased())).collect::<Option<_>>()?;
+    let passed: Vec<Type> = arguments
+        .iter()
+        .map(|argument| context.resolver.type_of(*argument).map(|found| found.erased()))
+        .collect::<Option<_>>()?;
     if expected.len() != passed.len() {
         return Some(format!(
             "The number of format arguments passed with an @FormatString must match the number of format arguments in the @FormatMethod header where the format string was declared.\n\tFormat args passed: {}\n\tFormat args expected: {}",
@@ -80,10 +98,15 @@ fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node
         ));
     }
     let erase = |declared: &Type| match declared {
-        Type::Variable(variable) => super::array_calls::variable_bound(context, name, variable).map_or_else(|| Type::class("java.lang.Object"), |bound| bound.erased()),
+        Type::Variable(variable) => super::array_calls::variable_bound(context, name, variable)
+            .map_or_else(|| Type::class("java.lang.Object"), |bound| bound.erased()),
         other => other.erased(),
     };
-    if expected.iter().zip(&passed).any(|(declared, found)| erase(declared) != *found) {
+    if expected
+        .iter()
+        .zip(&passed)
+        .any(|(declared, found)| erase(declared) != *found)
+    {
         return Some(format!(
             "The format argument types passed with an @FormatString must match the types of the format arguments in the @FormatMethod header where the format string was declared.\n\tFormat arg types passed: {}\n\tFormat arg types expected: {}",
             shown_types(&passed),
@@ -95,19 +118,30 @@ fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node
 
 /// The type of a declaration as javac prints it: as written, or the inferred type in full for `var`.
 fn written_type(context: &Context, declaration: Node, name: Option<Node>) -> String {
-    let written = declaration.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
+    let written = declaration
+        .child_by_field_name("type")
+        .map_or_default(|kind| context.text(kind));
     if written != "var" {
         return written.to_string();
     }
-    let declarator = name.and_then(parent).filter(|above| above.kind() == "variable_declarator");
+    let declarator = name
+        .and_then(parent)
+        .filter(|above| above.kind() == "variable_declarator");
     let value = declarator.and_then(|above| above.child_by_field_name("value"));
-    value.or(name).and_then(|node| context.resolver.type_of(node)).map(|found| super::compat::qualified(&found)).unwrap_or_else(|| written.to_string())
+    value
+        .or(name)
+        .and_then(|node| context.resolver.type_of(node))
+        .map_or_else(|| written.to_string(), |found| super::compat::qualified(&found))
 }
 
 /// An annotation as javac prints it: a lone unnamed argument is the element `value`.
 fn annotation_text(context: &Context, annotation: Node) -> String {
-    let arguments = annotation.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    let (Some(name), [only]) = (annotation.child_by_field_name("name"), arguments.as_slice()) else { return super::javac_print::annotation_printed(context.file, annotation) };
+    let arguments = annotation
+        .child_by_field_name("arguments")
+        .map_or_default(named_children);
+    let (Some(name), [only]) = (annotation.child_by_field_name("name"), arguments.as_slice()) else {
+        return super::javac_print::annotation_printed(context.file, annotation);
+    };
     if only.kind() == "element_value_pair" {
         return super::javac_print::annotation_printed(context.file, annotation);
     }
@@ -116,22 +150,37 @@ fn annotation_text(context: &Context, annotation: Node) -> String {
 
 /// A declaration as javac prints it: each annotation on a line of its own, then the flags, the type and the name.
 fn declaration_text(context: &Context, declaration: Node, declarator: Node) -> String {
-    let parts = crate::java::helpers::modifiers(declaration).map(children).unwrap_or_default();
-    let annotations: String = parts.iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation")).map(|part| format!("{}\n", annotation_text(context, *part))).collect();
-    let modifiers: Vec<&str> = parts.iter().filter(|part| !part.is_named()).map(|part| context.text(*part)).collect();
+    let parts = crate::java::helpers::modifiers(declaration).map_or_default(children);
+    let annotations: String = parts
+        .iter()
+        .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
+        .map(|part| format!("{}\n", annotation_text(context, *part)))
+        .collect();
+    let modifiers: Vec<&str> = parts
+        .iter()
+        .filter(|part| !part.is_named())
+        .map(|part| context.text(*part))
+        .collect();
     let written = written_type(context, declaration, declarator.child_by_field_name("name"));
-    let name = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let name = declarator
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
     let mut text = annotations;
     text.extend(modifiers.iter().map(|keyword| format!("{keyword} ")));
-    text.push_str(&format!("{written} {name}"));
+    let _ = write!(text, "{written} {name}");
     if let Some(value) = declarator.child_by_field_name("value") {
-        text.push_str(&format!(" = {}", printed(context.file, value)));
+        let _ = write!(text, " = {}", printed(context.file, value));
     }
     text
 }
 
 fn local_rule(context: &Context, format: Node, declaration: Node, name: &str, arguments: &[Node]) -> Option<String> {
-    let declarator = named_children(declaration).into_iter().find(|part| part.kind() == "variable_declarator" && part.child_by_field_name("name").is_some_and(|written| context.text(written) == name))?;
+    let declarator = named_children(declaration).into_iter().find(|part| {
+        part.kind() == "variable_declarator"
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|written| context.text(written) == name)
+    })?;
     let Some(value) = declarator.child_by_field_name("value") else {
         return Some(format!(
             "Variables used as format strings must be initialized when they are declared.\nInvalid declaration: {}",
@@ -145,19 +194,36 @@ fn local_rule(context: &Context, format: Node, declaration: Node, name: &str, ar
         ));
     }
     let _ = format;
-    validate(context, None, &std::iter::once(value).chain(arguments.iter().copied()).collect::<Vec<_>>())
+    validate(
+        context,
+        None,
+        &std::iter::once(value)
+            .chain(arguments.iter().copied())
+            .collect::<Vec<_>>(),
+    )
 }
 
 /// `StrictFormatStringValidation.validate`.
 fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String> {
-    let mockito = ["org.mockito.Matchers", "org.mockito.ArgumentMatchers"].iter().any(|owner| {
-        format.kind() == "method_invocation" && format.child_by_field_name("name").is_some_and(|name| static_on_class(context, format, owner, &[context.text(name)]))
-    });
+    let mockito = ["org.mockito.Matchers", "org.mockito.ArgumentMatchers"]
+        .iter()
+        .any(|owner| {
+            format.kind() == "method_invocation"
+                && format
+                    .child_by_field_name("name")
+                    .is_some_and(|name| static_on_class(context, format, owner, &[context.text(name)]))
+        });
     if mockito {
         return None;
     }
     if !constant_strings(context, format).is_empty() {
-        return validate(context, None, &std::iter::once(format).chain(arguments.iter().copied()).collect::<Vec<_>>());
+        return validate(
+            context,
+            None,
+            &std::iter::once(format)
+                .chain(arguments.iter().copied())
+                .collect::<Vec<_>>(),
+        );
     }
     let shown = printed(context.file, format);
     if let Some(message) = declared_by_javac_as_other(context, format, &shown) {
@@ -165,15 +231,36 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
     }
     let name = match format.kind() {
         "identifier" => context.text(format),
-        "field_access" => format.child_by_field_name("field").map(|field| context.text(field)).unwrap_or_default(),
+        "field_access" => format
+            .child_by_field_name("field")
+            .map_or_default(|field| context.text(field)),
         _ => "",
     };
-    let binding = (!name.is_empty()).then(|| context.resolver.binding(format, name)).flatten();
-    let Some(binding) = binding.or_else(|| (format.kind() == "field_access").then(|| context.resolver.binding(format, name)).flatten()) else {
-        return Some(format!("Format strings must be either literals or variables. Other expressions are not valid.\nInvalid format string: {shown}"));
+    let binding = (!name.is_empty())
+        .then(|| context.resolver.binding(format, name))
+        .flatten();
+    let Some(binding) = binding.or_else(|| {
+        (format.kind() == "field_access")
+            .then(|| context.resolver.binding(format, name))
+            .flatten()
+    }) else {
+        return Some(format!(
+            "Format strings must be either literals or variables. Other expressions are not valid.\nInvalid format string: {shown}"
+        ));
     };
-    let is_captured = format.kind() == "identifier" && matches!(binding, Binding::Local(_)) && local_of(context, format, name).is_none();
-    if !is_captured && !considered_final(context, if format.kind() == "field_access" { format.child_by_field_name("field")? } else { format }) {
+    let is_captured = format.kind() == "identifier"
+        && matches!(binding, Binding::Local(_))
+        && local_of(context, format, name).is_none();
+    if !is_captured
+        && !considered_final(
+            context,
+            if format.kind() == "field_access" {
+                format.child_by_field_name("field")?
+            } else {
+                format
+            },
+        )
+    {
         return Some("All variables passed as @FormatString must be final or effectively final".to_string());
     }
     let not_local = || {
@@ -184,17 +271,27 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
     if matches!(binding, Binding::Field(..)) || format.kind() != "identifier" {
         return not_local();
     }
-    let Some(local) = local_of(context, format, name).or_else(|| captured(context, format, name)) else { return None };
+    let local = local_of(context, format, name).or_else(|| captured(context, format, name))?;
     let holder = parent(local.name)?;
     match holder.kind() {
         "formal_parameter" | "spread_parameter" => parameter_rule(context, format, local.name, arguments),
-        "variable_declarator" if local.declaration.kind() == "local_variable_declaration" => local_rule(context, format, local.declaration, name, arguments),
+        "variable_declarator" if local.declaration.kind() == "local_variable_declaration" => {
+            local_rule(context, format, local.declaration, name, arguments)
+        }
 
-        "inferred_parameters" | "lambda_expression" => Some(format!("Format strings must be compile time constants or parameters annotated @FormatString: {shown}")),
+        "inferred_parameters" | "lambda_expression" => Some(format!(
+            "Format strings must be compile time constants or parameters annotated @FormatString: {shown}"
+        )),
         _ if local.declaration.kind() == "enhanced_for_statement" => {
             let written = written_type(context, local.declaration, Some(local.name));
-            let modifier = if crate::java::helpers::has_modifier(local.declaration, "final") { "final " } else { "" };
-            Some(format!("Variables used as format strings must be initialized when they are declared.\nInvalid declaration: {modifier}{written} {name}"))
+            let modifier = if crate::java::helpers::has_modifier(local.declaration, "final") {
+                "final "
+            } else {
+                ""
+            };
+            Some(format!(
+                "Variables used as format strings must be initialized when they are declared.\nInvalid declaration: {modifier}{written} {name}"
+            ))
         }
         _ => not_local(),
     }
@@ -204,12 +301,26 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
 /// parameters); the binding lookup here knows neither, so they get their own answer. `Some(None)` is a format
 /// string that is fine, `None` leaves the usual rules to decide.
 fn declared_by_javac_as_other(context: &Context, format: Node, shown: &str) -> Option<Option<String>> {
-    let not_local = || Some(Some(format!("Variables used as format strings that are not local variables must be compile time constants.\n{shown} is neither a local variable nor a compile time constant.")));
-    let not_final = || Some(Some("All variables passed as @FormatString must be final or effectively final".to_string()));
+    let not_local = || {
+        Some(Some(format!(
+            "Variables used as format strings that are not local variables must be compile time constants.\n{shown} is neither a local variable nor a compile time constant."
+        )))
+    };
+    let not_final = || {
+        Some(Some(
+            "All variables passed as @FormatString must be final or effectively final".to_string(),
+        ))
+    };
     if format.kind() == "field_access" {
-        let this = format.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+        let this = format
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() == "this");
         let name = context.text(format.child_by_field_name("field")?);
-        return if this && record_component(context, format, name).is_some() { not_local() } else { None };
+        return if this && record_component(context, format, name).is_some() {
+            not_local()
+        } else {
+            None
+        };
     }
     if format.kind() != "identifier" {
         return None;
@@ -219,9 +330,15 @@ fn declared_by_javac_as_other(context: &Context, format: Node, shown: &str) -> O
         return None;
     }
     if let Some((pattern, scope)) = pattern_binding(context, format, name) {
-        let is_final = children(pattern).iter().any(|part| part.kind() == "modifiers" && context.text(*part).contains("final"));
+        let is_final = children(pattern)
+            .iter()
+            .any(|part| part.kind() == "modifiers" && context.text(*part).contains("final"));
         let (assigned, _) = super::finals::assignments(context, scope, name, pattern.start_byte());
-        return if assigned > 0 && !is_final { not_final() } else { not_local() };
+        return if assigned > 0 && !is_final {
+            not_final()
+        } else {
+            not_local()
+        };
     }
     let (_, compact) = record_component(context, format, name)?;
     let Some(constructor) = compact else { return not_local() };
@@ -229,14 +346,25 @@ fn declared_by_javac_as_other(context: &Context, format: Node, shown: &str) -> O
     if assigned > 0 {
         return not_final();
     }
-    Some(Some(format!("Format strings must be compile time constants or parameters annotated @FormatString: {shown}")))
+    Some(Some(format!(
+        "Format strings must be compile time constants or parameters annotated @FormatString: {shown}"
+    )))
 }
 
 /// The `instanceof` or type pattern that declares `name` before the usage, and the method, lambda or initializer
 /// around it that the variable could be assigned in.
 fn pattern_binding<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>, Node<'t>)> {
     let mut scope = parent(usage);
-    while let Some(at) = scope.filter(|at| !matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "class_body" | "lambda_expression")) {
+    while let Some(at) = scope.filter(|at| {
+        !matches!(
+            at.kind(),
+            "method_declaration"
+                | "constructor_declaration"
+                | "compact_constructor_declaration"
+                | "class_body"
+                | "lambda_expression"
+        )
+    }) {
         scope = parent(at);
     }
     let scope = scope?;
@@ -247,7 +375,10 @@ fn pattern_binding<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option
         }
         let declared = match node.kind() {
             "instanceof_expression" => node.child_by_field_name("name"),
-            "type_pattern" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).last().filter(|part| part.kind() == "identifier"),
+            "type_pattern" => named_children(node)
+                .into_iter()
+                .rfind(|part| !part.kind().ends_with("comment"))
+                .filter(|part| part.kind() == "identifier"),
             _ => None,
         };
         if declared.is_some_and(|declared| context.text(declared) == name) {
@@ -267,8 +398,11 @@ fn record_component<'t>(context: &Context, usage: Node<'t>, name: &str) -> Optio
             "compact_constructor_declaration" => compact = Some(node),
             "class_body" => {
                 let record = parent(node).filter(|holder| holder.kind() == "record_declaration")?;
-                let components = record.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-                let component = components.into_iter().find(|part| part.child_by_field_name("name").is_some_and(|written| context.text(written) == name))?;
+                let components = record.child_by_field_name("parameters").map_or_default(named_children);
+                let component = components.into_iter().find(|part| {
+                    part.child_by_field_name("name")
+                        .is_some_and(|written| context.text(written) == name)
+                })?;
                 return Some((component, compact));
             }
             _ => {}
@@ -295,10 +429,14 @@ fn captured<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<super:
 
 fn invocation(context: &Context, node: Node, method: &Method) {
     let formatted = annotated_arguments(context, method, &arguments(node));
-    let Some((format, rest)) = formatted.split_first() else { return };
+    let Some((format, rest)) = formatted.split_first() else {
+        return;
+    };
     if let Some(message) = strict(context, *format, rest) {
         let at = match node.kind() {
-            "explicit_constructor_invocation" | "enum_constant" => node.child_by_field_name("arguments").map_or(node.start_byte(), |list| list.start_byte()),
+            "explicit_constructor_invocation" | "enum_constant" => node
+                .child_by_field_name("arguments")
+                .map_or(node.start_byte(), |list| list.start_byte()),
             _ => preferred(context, node),
         };
         context.report(CHECK, node, at, &message);
@@ -306,7 +444,9 @@ fn invocation(context: &Context, node: Node, method: &Method) {
 }
 
 fn declaration(context: &Context, node: Node) {
-    let Some((_, method)) = declared_method(context, node) else { return };
+    let Some((_, method)) = declared_method(context, node) else {
+        return;
+    };
     let format_method = is_format_method(method);
     let formals = super::hierarchy::formals(node);
     let (mut found_format, mut found_string) = (false, false);
@@ -318,7 +458,10 @@ fn declaration(context: &Context, node: Node) {
         }
         let name = preferred_name(*formal);
         if !format_method {
-            let message = format!("A parameter can only be annotated @FormatString in a method annotated @FormatMethod: {}", context.text(*formal));
+            let message = format!(
+                "A parameter can only be annotated @FormatString in a method annotated @FormatMethod: {}",
+                context.text(*formal)
+            );
             context.report(CHECK, node, preferred_name(node), &message);
             return;
         }
@@ -327,23 +470,38 @@ fn declaration(context: &Context, node: Node) {
             return;
         }
         if found_format {
-            context.report(CHECK, node, preferred_name(node), "A method cannot have more than one @FormatString parameter.");
+            context.report(
+                CHECK,
+                node,
+                preferred_name(node),
+                "A method cannot have more than one @FormatString parameter.",
+            );
             return;
         }
         found_format = true;
     }
     if format_method && !found_string {
-        context.report(CHECK, node, preferred_name(node), "An @FormatMethod must contain at least one String parameter.");
+        context.report(
+            CHECK,
+            node,
+            preferred_name(node),
+            "An @FormatMethod must contain at least one String parameter.",
+        );
     }
 }
 
 fn preferred_name(node: Node) -> usize {
-    let name = node.child_by_field_name("name").or_else(|| children(node).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name")));
+    let name = node.child_by_field_name("name").or_else(|| {
+        children(node)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+            .and_then(|part| part.child_by_field_name("name"))
+    });
     name.map_or(node.start_byte(), |name| name.start_byte())
 }
 
 pub fn format_string_annotation(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
             if let Some(resolved) = context.resolver.resolve_call(node) {
                 invocation(context, node, &resolved.method);
@@ -364,7 +522,9 @@ pub fn format_string_annotation(context: &Context, node: Node) {
                 invocation(context, node, &resolved.method);
             }
         }
-        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => declaration(context, node),
+        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
+            declaration(context, node);
+        }
         _ => {}
     }
 }

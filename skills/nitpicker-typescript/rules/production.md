@@ -31,14 +31,18 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   and released in dispose, for example `this._register(emitter.onDidChange(...))`, not dropped
   (`nitpicker/no-dropped-subscription-handle`).
 - A promise kept in a field or variable and returned on later calls is cleared when it rejects, and only while it
-  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`
-  (`nitpicker/no-cached-rejection`).
+  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`.
+  A promise kept per key in a `Map` is deleted when it rejects: `catch (error) { users.delete(id); throw error; }`
+  (`nitpicker/no-cached-rejection`, report-only for the form per key).
 - A Map, Set or array in a class field or factory closure that a method adds per request, session or run to is
   removed from when that ends (`finally`, close), bounded by a `size` check, or a `WeakMap`
   (`nitpicker/no-add-only-collection`).
 - A timeout does not stop the work it races: `Promise.race([op(), rejectAfter(ms)])` leaves `op` running
   (`timeout-abandons-operation`). Give `op` the `AbortSignal` the timeout aborts (`{ signal: controller.signal }`,
   or `AbortSignal.timeout(ms)` straight to an API that takes `signal`) and drop the race.
+- Work behind a timeout does no harm when it is late: stop it with a signal that it checks before each write, or use
+  the time limit of the client itself. Never try it again without the same idempotency key, or give back its
+  connection, transaction or lock while it still runs (`structure/work-outlives-timeout`, report-only).
 - Do not update shared state from a value read before an `await` (`state.total += await load()`):
   await into a local first (`const delta = await load(); state.total += delta;`), then read and
   write the shared state with no `await` between them. A lock or queue is not recognized; state
@@ -50,13 +54,18 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (or a `layout.entryPoints` file) names `process.stdout` / `process.stderr` and passes them in;
   `console.*` is a finding everywhere.
 - Parse untrusted input once with zod in `adapters/`; `domain/` takes readonly types it declares.
+- A handler never charges an amount the request sends for something that is bought: read the price from storage or
+  from a constant table by the item's id, or compare the two before the payment is created
+  (`structure/payment-amount-from-request`, report-only).
 - Run programs with `execFile(command, [args])`, never a command string.
 - In an `async` function or a request handler, use the promise APIs (`readFile` from
   `node:fs/promises`, `access` or `stat` instead of `existsSync`, `promisify(execFile)`,
   `promisify(pbkdf2)`), never `readFileSync`, `execSync`, `pbkdf2Sync` and the other `*Sync` calls of
   `fs`, `child_process`, `crypto` and `zlib`: they block the event loop for every other request
   (`nitpicker/no-sync-node-api-in-async`, entry points included). Module top level, a worker thread
-  and a CLI `main` that is only called from startup code stay synchronous.
+  and a CLI `main` that is only called from startup code stay synchronous. This also holds for an exported handler typed
+  with `express`, `fastify` or `next` types, for `bcrypt.hashSync` and `compareSync`, and for a function of the file
+  that a handler reaches, also through other functions of the file.
 - Split `key:value` text at the first separator (`indexOf` and `slice`, or `[key, ...rest]` with `rest.join(':')`),
   not with `const [key, value] = text.split(':')` or `text.split('=')[1]`, which drop what follows the second
   separator (`nitpicker/no-truncating-pair-split`).
@@ -74,6 +83,11 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   wrap them in a `try` with a `catch` that keeps the raw text or answers 400 (`nitpicker/no-unhandled-url-parse`).
 - Build an `Intl` formatter or an `Ajv` instance with fixed options once, at module scope or in a
   class field, not per call (`nitpicker/reusable-object-per-call`).
+- The same holds for a `zod` object schema made of fixed parts in a handler, loop, component or
+  hook, and for `Handlebars.compile`, `ejs.compile`, `_.template` and `MarkdownIt` with fixed
+  arguments. In a loop, a callback or a
+  comparator, use one `Intl` formatter or collator instead of `toLocaleString` or `localeCompare`
+  with options.
 - Test an environment variable for a value, not only for `undefined`: `if (!process.env.API_URL)`,
   `process.env.PORT || '3000'`, or a schema with `z.string().min(1)`. `API_URL=` gives `''`, which passes
   `!== undefined`, `in` and `??` (`nitpicker/no-undefined-only-env-check`).
@@ -104,8 +118,29 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - `text.split(separator, limit)` drops everything past `limit` parts: split once at `indexOf(separator)` and `slice`
   both sides, or take `[head, ...rest]` and `rest.join(separator)` when the last field may hold the separator
   (`nitpicker/no-truncating-split-limit`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
+- A value made from `options.headers` or `props.className` goes after `...options` or `{...props}`, or the spread
+  replaces it with the value of the caller alone (`structure/overwritten-merge`, report-only).
+- A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
+  list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
+  (`structure/lossy-json-type`, report-only).
+- A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
+  it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
+  report-only).
+- A search of a graph or tree, such as all folders below one, whose inputs a loop does not change runs once before the
+  loop: `const below = foldersBelow(tree, root)`, then `below.has(id)` in it (`structure/unchanged-search-in-loop`,
+  report-only).
+- A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
+  imported list): export a function from the owning module that makes the change, or work on a copy
+  (`structure/no-imported-state-change`, report-only).
+- A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
+  unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
+- A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
+  `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
-  ... }` that returns a failure result or a default, then the value is validated
+... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).
 - A temp directory or record id is not made unique by the clock alone: `fs.mkdtemp(path.join(os.tmpdir(), 'prefix-'))`
   and `crypto.randomUUID()`, or a timestamp next to a unique part (`nitpicker/no-time-only-unique-name`).
@@ -118,14 +153,16 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A caught error, rejection reason or `error`/`cause` property of type `unknown` is not tested by truthiness (`if (error)`,
   `props.error || state.error`) or by `typeof e === 'object'` without `e !== null`, because code can throw `undefined`, `0` or
   `''`: keep a presence flag, or compare with `!== undefined` or `'cause' in error` (`nitpicker/no-falsy-error-check`).
-- A guard that sends a response or calls `next`/`callback` returns right after it (`return res.status(400).json(...)`,
-  `return next()`), so the code below does not run too (`nitpicker/no-send-without-return`).
+- A guard or `catch` that sends a response, calls `next`/`callback` or rejects returns right after it
+  (`return res.status(400).json(...)`, `return next()`), so the code below does not run too. A `return` in the callback of
+  an awaited `.catch(...)` leaves only the callback: check the result, or use `try`/`catch`
+  (`nitpicker/no-send-without-return`).
 - A `catch` in a request handler that answers with `{ error }` gives the status too (`NextResponse.json({ error }, {
-  status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
+status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
   write `{ status: 200 }` (`nitpicker/no-error-response-without-status`).
 - Today's date for a person (the first value of a date field or filter, the value for a date that was not given) is
   formatted in their time zone, `new Intl.DateTimeFormat('en-CA').format(new Date())` or the date library's `format(new
-  Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the date in UTC and a day off for part of
+Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the date in UTC and a day off for part of
   every day (`nitpicker/no-utc-date-as-local-date`).
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
@@ -226,10 +263,13 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`nitpicker/no-aggregate-package-for-one-member`).
 - A page of rows has an order: `limit`/`offset`/`take`/`skip`, a Prisma `cursor` or SQL `LIMIT` comes with
   `orderBy` on a unique key (or a tie-breaker after a non-unique one), and `json_agg`/`array_agg` or
-  Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`).
+  Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`, report-only).
+  One row by its `id` or by a unique key declared on its Drizzle table, rows that are only counted, and a batch that
+  the same function deletes (or updates so that the query no longer finds it) need no order.
 - A runtime array in an SQL `in` list or a multi-row insert gets an empty check and a size bound: return early when
   it is empty, then send it as one parameter (`= any($1::uuid[])`) or split it with the project's chunking
-  helper (`nitpicker/no-unbounded-query-array`).
+  helper (`nitpicker/no-unbounded-query-array`). This holds for
+  `ids.map(() => '?')` and TypeORM's `:...ids` too.
 - Time values carry their unit in the name (`timeoutMs`, `ttlSeconds`) and meet only the same unit: convert
   once where a value enters (`ttlSeconds * 1000`, `Math.floor(Date.now() / 1000)`), compare JWT `exp` with
   `Date.now() / 1000`, pass milliseconds to `setTimeout` and `new Date(...)`, and never cut an epoch time
@@ -238,6 +278,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `new Pool({ statement_timeout: 30_000 })`, `extra: { statement_timeout: 30_000 }` on a TypeORM data source,
   `requestHandler: { requestTimeout: 30_000, throwOnRequestTimeout: true }` on an AWS SDK client
   (`nitpicker/require-client-timeout`).
+- The OpenAI, Anthropic and AWS SDK clients retry by themselves: set the count where the client is built
+  (`maxRetries`, `maxAttempts`) and don't wrap the call in another retry, or build the client with
+  `maxRetries: 0` (`maxAttempts: 1` for AWS) when your own retry has to stay
+  (`nitpicker/no-nested-client-retry`).
 - In a server project, dates use UTC or a named zone, never the server's own: `getUTCHours()`,
   `toISOString()`, `Date.UTC(...)`, `{ timeZone }` for `Intl.DateTimeFormat` and `toLocale*String`,
   luxon `{ zone }`, date-fns `{ in: tz(zone) }`, dayjs `.utc()` (`nitpicker/no-local-time-zone`).
@@ -245,7 +289,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   multipart form is converted where it is declared, since the value arrives as text: `z.coerce.number()`,
   `z.stringbool()`, `@Type(() => Number)` with class-validator, `@Transform(({ value }) => value === 'true')`
   for a boolean, `ParseIntPipe`/`ParseBoolPipe` on a single NestJS parameter. Never `z.coerce.boolean()`
-  or `@Type(() => Boolean)`: they turn `"false"` into true (`nitpicker/no-uncoerced-request-input`).
+  or `@Type(() => Boolean)`: they turn `"false"` into true. The same holds for flags read from the environment
+  or URL search parameters, in browser apps (Next.js, Nuxt, Vite, React) too
+  (`nitpicker/no-uncoerced-request-input`).
 - In a server project, text from a search or filter field is trimmed once before it reaches a lookup:
   `req.query.q?.trim()`, a zod `.trim()` schema, `@Transform(({ value }) => value.trim())` on the DTO field,
   or one global pipe or middleware that trims every string; a padded `" Davis"` finds nothing
@@ -278,14 +324,15 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Pick the cheaper collection form: a `Set` (`add`, `has`) for items you search while you collect
   them, a `Map` built once before a loop or handler instead of `find((x) => x.key === key)` in it
   (`Map.groupBy` instead of `filter((x) => x.key === key)`, a `Set` instead of `ids.includes(x.id)`),
-  and one `reduce` pass instead of `sort(...)[0]` or `toSorted(...).at(-1)`
+  and one `reduce` pass instead of `sort(...)[0]` or `toSorted(...).at(-1)`. Build the `Map` or `Set` outside
+  the function that the loop calls and pass it in, not inside it from the same list for every item
   (`nitpicker/no-costly-collection-form`).
 - Rows read from a stream, async generator or cursor are handled as they arrive: in `for await`, flush
   a fixed-size batch inside the loop (`if (batch.length >= 500) await save(batch.splice(0))`) and the
   rest after it, never one array of every row (`nitpicker/no-collected-stream-rows`).
 - Compile a glob once before a loop or `filter`, not per element: `const isMatch = picomatch(pattern)`
   or `new Minimatch(pattern)` outside, `isMatch(file)` inside; `path.matchesGlob`, `minimatch(file,
-  pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
+pattern)` and `picomatch.isMatch` compile the pattern on every call (`nitpicker/no-pattern-compiled-in-loop`).
 - Look an element up by a constant selector, or parse a constant URL, once before a loop, not on every
   pass (`nitpicker/no-constant-lookup-in-loop`).
 - Look an installed package or module file up once per process or per folder and keep the result, not with
@@ -298,7 +345,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   the node's whole subtree again with a recursive helper or climb to the root: act only at the outermost node, keep
   the answer per node, or pass the depth down (`nitpicker/no-recursive-walk-per-visited-node`).
 - Keep a result you test in a local instead of calling again to use it (`const found = lookup(key);
-  if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
+if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
 - Put cheap early exits first: map, filter or index a collection only after the `if (...) return` that does not
   need the value (`nitpicker/no-work-before-early-exit`).
 - Read and handle files one at a time (or through a bounded pool), not all into one array that a later
@@ -325,7 +372,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   chunks. Paging loops, retries, a call that takes a whole chunk and broker publishes pass
   (`nitpicker/no-io-in-loop`).
 - Start reads that do not use each other's results together: `const [user, orders] = await
-  Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
+Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
 - Await a promise started earlier where its result is first used, after the independent work, so the two
   overlap (`nitpicker/no-early-wait-on-started-work`).
 - Don't copy an accumulator array with `concat` on every step of `reduce` or a loop, nor copy a `reduce`
@@ -366,11 +413,20 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Declare the auth requirement on every new route the way the project's other routes do (`@Authenticated({ permission })`,
   the guard decorator, the auth middleware), or mark it public with the project's marker
   (`nitpicker/no-route-without-auth`).
+- Register an Express body parser before the routes that read `req.body`, and error handlers, with all four
+  parameters, after the routes (`nitpicker/no-misplaced-middleware`).
 - Take one collection step where one does: `find(p)` not `filter(p)[0]`, `some(p)` not a tested
   `find(p)`, `flatMap(f)` not `map(f).flat()`, no spread copy of an array that is already new or
   into `new Set`/`Promise.all`, `{ ...options }` not `{ ...(options || {}) }`, no length check
   before `some`/`every`, `[await one]` not `Promise.all([one])`, and no `await` inside
   `Promise.all([...])` (`nitpicker/no-wasted-collection-step`).
+- Ask a list for an early answer in one step: `rows.some((r) => r.open && r.id === id)` not
+  `rows.filter((r) => r.open).some((r) => r.id === id)`, `rows.findLast(p)` not `rows.filter(p).at(-1)` or
+  `[...rows].reverse().find(p)`, `rows.some((r) => r.id === id)` not `rows.map((r) => r.id).includes(id)`
+  (`nitpicker/no-full-list-for-early-answer`, report-only).
+- Ask an object, map or set for one key directly, above all in a loop: `Object.hasOwn(handlers, name)` not
+  `Object.keys(handlers).includes(name)`, `byId.has(id)` not `[...byId.keys()].includes(id)`
+  (`nitpicker/no-key-list-lookup`, report-only).
 - Compare HTTP text case-insensitively and parse structured headers: lowercase a header value, media
   type, charset, scheme, cookie name or file extension (`value.toLowerCase()`) before comparing it, and
   parse `Accept*`, `Content-Type`, `Cache-Control`, `If-None-Match` and `Cookie` with the `content-type`,
@@ -438,7 +494,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value put into an HTML string is escaped first, `<td>${escapeHtml(name)}</td>`
   (`nitpicker/no-unescaped-html-interpolation`).
 - A path, route, package or host is matched on whole segments, never by text prefix: `a === base ||
-  a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `new URL(x).hostname` for a URL
+a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `new URL(x).hostname` for a URL
   (`nitpicker/no-prefix-without-boundary`).
 - A suffix or prefix is removed with an anchored check, never a string `replace` (`name.replace('.git', '')`
   also hits `blog.git.io`): `name.replace(/\.git$/, '')`, `endsWith` with `slice`, or `url.port = next` on a parsed
@@ -478,6 +534,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A record read or changed by an id from the request keeps the owner field the project's other queries on that model
   carry (`{ _environmentId, _subscriberId, _id: command.notificationId }`), or checks the caller's access first
   (`nitpicker/no-unscoped-record-access`).
+- A Prisma or TypeORM filter takes a value that cannot be `undefined`, because both clients then drop the condition and
+  the query matches every row. Check the value first: `if (!session?.user?.id) return null;` before
+  `findMany({ where: { userId: session.user.id } })` (`nitpicker/no-optional-orm-filter`).
 - A local callback or companion server listens on the loopback host
   (`server.listen(port, '127.0.0.1', callback)`), and passes `'0.0.0.0'` only when it must accept remote
   connections (`nitpicker/no-listen-on-all-interfaces`).
@@ -496,7 +555,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).

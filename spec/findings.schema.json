@@ -112,6 +112,17 @@
         },
         "symbol": { "$ref": "#/$defs/nonEmptyString" },
         "location": { "$ref": "#/$defs/location" },
+        "enclosingFunction": {
+          "description": "The outermost function around the finding's line. Nitpicker fills it in new-findings.json (findings.json with --all) for TypeScript, JavaScript, Java, Kotlin, Python, Go and Rust files, and ignores one an analyzer sets.",
+          "type": "object",
+          "required": ["name", "startLine", "endLine"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "startLine": { "type": "integer", "minimum": 1 },
+            "endLine": { "type": "integer", "minimum": 1 }
+          }
+        },
         "metric": { "$ref": "#/$defs/metric" },
         "ratchet": { "$ref": "#/$defs/ratchet" },
         "tokens": {
@@ -321,6 +332,15 @@
         "requireUnchangedLine": {
           "description": "When true, only a finding whose line the change left as it was can match by anchor, so code moved into a new function stays new.",
           "type": "boolean"
+        },
+        "otherKeys": {
+          "description": "Further anchor keys. Two findings also match when any key of one equals any key of the other, so a finding with one key per name keeps matching when only one of the names changes.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "moveKey": {
+          "description": "What the finding says, whatever file it is in. A new finding counts as present when the base has an unmatched finding with the same tool, rule, classification and move key in any file, so code moved to another file keeps its findings.",
+          "$ref": "#/$defs/nonEmptyString"
         }
       }
     },

@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../../test-support/projects/orm-project.mts';
 import { INSERT_HEAD, insertCases } from '../../../../../test-support/queries/write-cases.mts';
 
@@ -7,7 +6,7 @@ const { project, pair, clean } = insertCases(
   INSERT_HEAD,
 );
 
-project.tester.run('typeorm inserts per item', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm inserts per item', {
   valid: [
     clean(`export async function run() {
   for (let index = 0; index < rows.length; index += 100) {

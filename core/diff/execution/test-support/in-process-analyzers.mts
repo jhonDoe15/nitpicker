@@ -18,7 +18,6 @@ import { callUntyped } from '../../../../languages/java/adapters/typed/java-valu
 import type { GraphResult, Outcome } from '../graph/outcomes.mts';
 import { type AnalyzerTask, byDescendingExecutionPriority, indexTasks } from '../tasks.mts';
 import type {
-  HygieneCli,
   InProcessOptions,
   RunContext,
   Runner,
@@ -27,34 +26,30 @@ import type {
   TaskMap,
 } from './in-process-types.mts';
 
-const pythonRunner: Runner = runPython;
-
-function javaRunner(argv: readonly string[], options: { readonly spawn?: unknown }): unknown {
-  return callUntyped(runJava, argv, options);
+function withFakes(runner: typeof runJava | typeof runPython): Runner {
+  return (argv, options) => callUntyped(runner, argv, options);
 }
-const sourcePath: (file: string) => string = checkoutModulePath;
-const hygieneCli: (cli: HygieneCli) => number = runHygieneCli;
 
 const MAX_ANALYZER_OUTPUT_BYTES = 50 * 1024 * 1024;
 const fakeAnalyzerPath = fileURLToPath(
   checkoutModuleUrl(new URL('./fake-analyzer.mjs', import.meta.url)),
 );
-const javaRunnerPath = sourcePath(
+const javaRunnerPath = checkoutModulePath(
   path.resolve(import.meta.dirname, '../../../../languages/java/adapters/java-runner.mjs'),
 );
-const pythonRunnerPath = sourcePath(
+const pythonRunnerPath = checkoutModulePath(
   path.resolve(import.meta.dirname, '../../../../languages/python/adapters/python-runner.mjs'),
 );
 
-const cliPath = sourcePath(path.resolve(import.meta.dirname, '../../../cli.mjs'));
-const binPath = sourcePath(path.resolve(import.meta.dirname, '../../../bin.mjs'));
+const cliPath = checkoutModulePath(path.resolve(import.meta.dirname, '../../../cli.mjs'));
+const binPath = checkoutModulePath(path.resolve(import.meta.dirname, '../../../bin.mjs'));
 
 const inProcessScripts = new Map<string, Script>([
   [cliPath, inProcessHygiene],
   [binPath, inProcessHygiene],
   [fakeAnalyzerPath, runFakeAnalyzer],
-  [javaRunnerPath, inProcessRunner(javaRunner)],
-  [pythonRunnerPath, inProcessRunner(pythonRunner)],
+  [javaRunnerPath, inProcessRunner(withFakes(runJava))],
+  [pythonRunnerPath, inProcessRunner(withFakes(runPython))],
 ]);
 
 export function runTasksInProcess(
@@ -249,7 +244,7 @@ function spawnedOutput(task: AnalyzerTask): ScriptOutput {
 function inProcessHygiene(argv: readonly string[], { environment }: RunContext): ScriptOutput {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const status = hygieneCli({
+  const status = runHygieneCli({
     commandArguments: argv.slice(1),
     stdout: { write: (text) => stdout.push(text) },
     stderr: { write: (text) => stderr.push(text) },

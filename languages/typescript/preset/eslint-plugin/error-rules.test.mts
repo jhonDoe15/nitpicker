@@ -1,15 +1,11 @@
 import tseslint from 'typescript-eslint';
-import { configuredRuleTester, ruleModule } from './test-support/rule-tester.mts';
-import { rule as noSilentCatch } from './rules/errors/no-silent-catch.mts';
-import { rule as preserveErrorCause } from './rules/errors/preserve-error-cause.mts';
-import { rule as structuredCatchLogging } from './rules/errors/structured-catch-logging.mts';
-import { withoutFixes } from '../eslint-config/rule-hints.mts';
+import { configuredRuleTester } from './test-support/rule-tester.mts';
 
 const ruleTester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
-ruleTester.run('no-silent-catch', noSilentCatch, {
+ruleTester.run('no-silent-catch', {
   valid: [
     {
       filename: '/repo/src/main/feature.ts',
@@ -207,21 +203,28 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       filename: '/repo/src/main/feature.ts',
       code: 'try { execute(); } catch (error) { res.serverError(); }',
     },
+    { filename: '/repo/src/main/feature.ts', code: 'try { execute(); } catch { useFallback(); }' },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { useFallback(); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { logger.error(error); setTimeout(() => { throw new Error(); }); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return compute('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { cb(new Date()); }',
+    },
   ],
   invalid: [
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch { useFallback(); }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
       code: 'function read() { try { return load(); } catch { return undefined; } }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { useFallback(); }',
       errors: [{ messageId: 'silent' }],
     },
     {
@@ -262,11 +265,6 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     {
       filename: '/repo/src/main/feature.ts',
       code: 'function read() { try { return load(); } catch (error) { return {}; } }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { logger.error(error); setTimeout(() => { throw new Error(); }); }',
       errors: [{ messageId: 'silent' }],
     },
     {
@@ -346,11 +344,6 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: "function read() { try { return load(); } catch { return compute('bad'); } }",
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
       code: "function read() { try { return load(); } catch { return format('x'); } }",
       errors: [{ messageId: 'silent' }],
     },
@@ -359,15 +352,18 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       code: 'try { execute(); } catch (error) { reply.code(status); }',
       errors: [{ messageId: 'silent' }],
     },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { cb(new Date()); }',
-      errors: [{ messageId: 'silent' }],
-    },
   ],
 });
-ruleTester.run('structured-catch-logging', withoutFixes(ruleModule(structuredCatchLogging)), {
+ruleTester.runWithoutFixes('structured-catch-logging', {
   valid: [
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "const prefix = 'load'; try { load(); } catch (error) { logger.error({ err: error, operation: prefix }, 'failed'); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { load(); } catch (error) { let pending; const { code } = error; const { size } = other; const alias = error; logger.error({ err: alias, code, size, pending }, 'failed'); }",
+    },
     {
       filename: '/repo/src/main/feature.ts',
       code: "try { execute(); } catch (error) { logger.error({ err: error, operation: 'execute' }, 'failed'); }",
@@ -399,29 +395,26 @@ ruleTester.run('structured-catch-logging', withoutFixes(ruleModule(structuredCat
     },
   ],
 });
-ruleTester.run(
-  'keep caught causes in the Pino serializer',
-  withoutFixes(ruleModule(structuredCatchLogging)),
-  {
-    valid: [
-      "try { load(); } catch (error) { logger.warn({ err: error }, 'failed'); }",
-      "try { load(); } catch (error) { const fields = { err: error, category: 'network' }; logger.error(fields, 'failed'); }",
-    ],
-    invalid: [
-      {
-        code: "try { load(); } catch (error) { const message = error instanceof Error ? error.message : 'failed'; logger.warn({ error: message }, 'failed'); }",
-        errors: [{ messageId: 'caughtErrorShape' }],
-      },
-      {
-        code: "try { load(); } catch (error) { logger.warn({ err: error.message }, 'failed'); }",
-        errors: [{ messageId: 'caughtErrorShape' }],
-      },
-    ],
-  },
-);
-ruleTester.run('preserve wrapped error causes', withoutFixes(ruleModule(preserveErrorCause)), {
+ruleTester.runWithoutFixes('structured-catch-logging: keep caught causes in the Pino serializer', {
+  valid: [
+    "try { load(); } catch (error) { logger.warn({ err: error }, 'failed'); }",
+    "try { load(); } catch (error) { const fields = { err: error, category: 'network' }; logger.error(fields, 'failed'); }",
+  ],
+  invalid: [
+    {
+      code: "try { load(); } catch (error) { const message = error instanceof Error ? error.message : 'failed'; logger.warn({ error: message }, 'failed'); }",
+      errors: [{ messageId: 'caughtErrorShape' }],
+    },
+    {
+      code: "try { load(); } catch (error) { logger.warn({ err: error.message }, 'failed'); }",
+      errors: [{ messageId: 'caughtErrorShape' }],
+    },
+  ],
+});
+ruleTester.runWithoutFixes('preserve-error-cause: wrapped error causes', {
   valid: [
     'try { load(); } catch (error) { throw normalizeFailure(error); }',
+    "export const failure = new Error('failed');",
     "try { load(); } catch (error) { throw new Error('failed', { cause: error }); }",
     {
       code: "try { load(); } catch (error) { throw new DomainFailure('invalid-input'); }",

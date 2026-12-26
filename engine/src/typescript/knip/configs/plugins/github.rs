@@ -1,6 +1,7 @@
 //! `resolveConfig` of knip's `github-actions` (workflow `run` steps, read with `knownBinsOnly`) and `github-action`
 //! (the Node scripts of a JavaScript action manifest). Every shape where knip's code would throw is refused.
 use super::{Options, truthy};
+use crate::typescript::knip::configs::dirname;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_known_bins, text_join};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -14,7 +15,11 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         return Some(action_inputs(scripts, options.cwd));
     }
     let mut inputs = workflow_inputs(config, options)?;
-    inputs.extend(scripts.into_iter().map(|id| json!({ "type": "entry", "specifier": id })));
+    inputs.extend(
+        scripts
+            .into_iter()
+            .map(|id| json!({ "type": "entry", "specifier": id })),
+    );
     Some(inputs)
 }
 
@@ -35,7 +40,9 @@ fn action_dependencies(config: &Value, options: &Options) -> Option<Vec<String>>
     }
     let runs = runs?;
     let dir = dirname(options.config_file);
-    let scripts = ["pre", "main", "post"].iter().filter_map(|key| runs.get(*key)?.as_str());
+    let scripts = ["pre", "main", "post"]
+        .iter()
+        .filter_map(|key| runs.get(*key)?.as_str());
     Some(scripts.map(|script| text_join(&dir, script)).collect())
 }
 
@@ -66,7 +73,9 @@ fn workflow_inputs(config: &Value, options: &Options) -> Option<Vec<Value>> {
     let mut jobs = Vec::new();
     find_by_key_deep(config, "steps", &mut jobs);
     for job in jobs {
-        let Some(Value::Array(steps)) = job.get("steps") else { continue };
+        let Some(Value::Array(steps)) = job.get("steps") else {
+            continue;
+        };
         let path = checkout_path(steps)?;
         for step in steps {
             if step.is_null() {
@@ -94,7 +103,11 @@ fn workflow_inputs(config: &Value, options: &Options) -> Option<Vec<Value>> {
             if action_path.contains('$') {
                 return None;
             }
-            let replacement = if action_path.is_empty() { ".".to_string() } else { format!("./{action_path}") };
+            let replacement = if action_path.is_empty() {
+                ".".to_string()
+            } else {
+                format!("./{action_path}")
+            };
             let run = action_path_variable().replace_all(run, replacement.as_str());
             let origin = ScriptsOrigin {
                 dir: options.origin.dir,
@@ -161,16 +174,11 @@ fn action_path_variable() -> &'static Regex {
         r"[\t\n\x0B\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]";
     PATTERN.get_or_init(|| {
         let expression = format!(r"\$\{{\{{{SPACE}*github\.action_path{SPACE}*\}}\}}");
-        Regex::new(&format!(r"{expression}|\$\{{GITHUB_ACTION_PATH\}}|\$GITHUB_ACTION_PATH")).expect("pattern")
+        Regex::new(&format!(
+            r"{expression}|\$\{{GITHUB_ACTION_PATH\}}|\$GITHUB_ACTION_PATH"
+        ))
+        .expect("pattern")
     })
-}
-
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(at) => path[..at].to_string(),
-        None => ".".to_string(),
-    }
 }
 
 /// knip's `relative` of two paths that may be relative to the process directory: `None` when the answer would
@@ -217,7 +225,11 @@ fn posix_relative(from: &str, to: &str) -> String {
     let resolve = |path: &str| {
         let joined = text_join(path, "");
         let trimmed = joined.trim_end_matches('/');
-        if trimmed.is_empty() { "/".to_string() } else { trimmed.to_string() }
+        if trimmed.is_empty() {
+            "/".to_string()
+        } else {
+            trimmed.to_string()
+        }
     };
     let (from, to) = (resolve(from), resolve(to));
     if from == to {

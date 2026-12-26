@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { pathInside } from '../typed/mutation.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 
 export type ResolutionProject = {
@@ -23,9 +23,8 @@ function parsedConfig(configPath: string): TypeScript.ParsedCommandLine {
   const read: { readonly config?: unknown } = ts.readConfigFile(configPath, (file) =>
     ts.sys.readFile(file),
   );
-  const json = read.config ?? {};
   return ts.parseJsonConfigFileContent(
-    json,
+    read.config,
     ts.sys,
     path.dirname(configPath),
     undefined,

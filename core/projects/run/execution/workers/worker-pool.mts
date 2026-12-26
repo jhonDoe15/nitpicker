@@ -29,6 +29,8 @@ type PoolLaunch = {
 export type WorkerPool = {
   readonly run: (launch: PoolLaunch) => Promise<Finished>;
   readonly close: () => Promise<void>;
+  /** Ends the running jobs and refuses further ones. */
+  readonly stop: () => void;
 };
 
 const PROGRESS_STREAM = 'progress';
@@ -53,7 +55,6 @@ type Worker = {
   readonly stopTimers: NodeJS.Timeout[];
   active: ActiveJob | undefined;
   alive: boolean;
-  closed: boolean;
 };
 
 type Stopping = { readonly terminateAfterMs: number; readonly killAfterMs: number };
@@ -130,7 +131,6 @@ function onStream(worker: Worker, name: StreamName, chunk: Buffer): void {
 
 function onClose(worker: Worker, ending: string): void {
   worker.alive = false;
-  worker.closed = true;
   for (const timer of worker.stopTimers) {
     clearTimeout(timer);
   }
@@ -153,7 +153,6 @@ function startWorker(options: WorkerPoolOptions, closed: (worker: Worker) => voi
     stopTimers: [],
     active: undefined,
     alive: true,
-    closed: false,
   };
   child.on('close', (code, signal) => {
     onClose(worker, signal ?? `exit ${String(code)}`);
@@ -205,6 +204,7 @@ function runOn(
 export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
   const idle: Worker[] = [];
   const started = new Set<Worker>();
+  const state = { stopped: false };
   function take(): Worker {
     for (const worker of idle.splice(0)) {
       if (worker.alive) {
@@ -221,6 +221,9 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
   }
   return {
     async run(launch) {
+      if (state.stopped) {
+        return { exitCode: 2, stdout: '', stderr: '', error: 'the run was stopped' };
+      }
       const worker = take();
       const finished = await runOn(worker, launch, options.progress);
       if (worker.alive && asksToRetire(launch.job.resultFile)) {
@@ -231,12 +234,18 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
       return finished;
     },
     async close() {
-      const running = [...started].filter((worker) => !worker.closed);
+      const running = [...started];
       const closing = running.map((worker) => once(worker.child, 'close'));
       for (const worker of running) {
         stopWorker(worker, GRACEFUL_STOP);
       }
       await Promise.all(closing);
+    },
+    stop() {
+      state.stopped = true;
+      for (const worker of started) {
+        stopWorker(worker, TIMED_OUT_STOP);
+      }
     },
   };
 }

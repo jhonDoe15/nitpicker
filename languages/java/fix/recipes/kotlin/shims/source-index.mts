@@ -1,8 +1,9 @@
 import path from 'node:path';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import type { FixRecipe, RecipeFix, RuleRef } from '../../../../../../core/fix/typed/fix-types.mts';
 import { isKotlinTestPath } from '../shared/kotlin-recipe.mts';
-import { escapeRegExp, scanKotlinSource } from '../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import { scanKotlinSource } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { KotlinEdit, ScannedKotlin } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
 
@@ -16,8 +17,6 @@ export type Source = {
 export type PathEdit = KotlinEdit & { readonly path: string };
 
 export type Use = { readonly source: Source; readonly offset: number };
-
-const projectFilesUnder: (directory: string) => string[] = untypedProjectFilesUnder;
 const KOTLIN_FILE = /\.kt$/u;
 const PROJECT_SOURCE = /\.(?:kt|java)$/u;
 const GENERATED =
@@ -132,11 +131,11 @@ export function declarationSpan(
   end: number,
 ): { start: number; end: number } | undefined {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  const above =
-    text
-      .slice(0, Math.max(0, lineStart - 1))
-      .split('\n')
-      .at(-1) ?? '';
+  const above = text
+    .slice(0, Math.max(0, lineStart - 1))
+    .split('\n')
+    .slice(-1)
+    .join('');
   const removal = removalSpan(text, start, end);
   const comment = scanned.comments.find(
     (entry) => entry.kind !== 'line' && text.slice(entry.end, removal.start).trim() === '',

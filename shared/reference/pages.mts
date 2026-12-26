@@ -113,6 +113,33 @@ export const PAGES: readonly PageDescription[] = [
     guide: 'docs/python-preset.md',
   },
   {
+    id: 'go-vet',
+    title: 'Go: go vet',
+    summary:
+      'The analyzers of `go vet` and the extra `golang.org/x/tools` passes of the Go preset (`vet/*`).',
+    guide: 'docs/go-preset.md',
+  },
+  {
+    id: 'go-staticcheck',
+    title: 'Go: staticcheck',
+    summary: 'The staticcheck checks of the Go preset (`staticcheck/*`).',
+    guide: 'docs/go-preset.md',
+  },
+  {
+    id: 'go-linters',
+    title: 'Go: other linters',
+    summary:
+      'The rules of errcheck, modernize, gosec, revive, go-critic, the catalog linters and deadcode in the Go preset.',
+    guide: 'docs/go-preset.md',
+  },
+  {
+    id: 'go-nitpicker',
+    title: 'Go: nitpicker rules',
+    summary:
+      "nitpicker's own Go rules (`go-rules/*`), the format checks, compile errors and data races.",
+    guide: 'docs/go-preset.md',
+  },
+  {
     id: 'rust-nitpicker',
     title: 'Rust: nitpicker rules',
     summary:

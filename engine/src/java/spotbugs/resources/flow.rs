@@ -68,23 +68,39 @@ impl Keys {
     pub fn of(&self, context: &Context, node: Node) -> String {
         let node = unwrap(node);
         match node.kind() {
-            "cast_expression" => node.child_by_field_name("value").map_or_else(String::new, |value| self.of(context, value)),
+            "cast_expression" => node
+                .child_by_field_name("value")
+                .map_or_else(String::new, |value| self.of(context, value)),
             "identifier" => match context.resolver.binding(node, context.text(node)) {
-                Some(Binding::Local(_)) => self.names.get(context.text(node)).cloned().unwrap_or_else(|| format!("local:{}", context.text(node))),
-                Some(Binding::Field(_, declaring, field)) if field.flags & flag::STATIC == 0 && outer(context, node, &declaring.name) => {
+                Some(Binding::Local(_)) => self
+                    .names
+                    .get(context.text(node))
+                    .cloned()
+                    .unwrap_or_else(|| format!("local:{}", context.text(node))),
+                Some(Binding::Field(_, declaring, field))
+                    if field.flags & flag::STATIC == 0 && outer(context, node, &declaring.name) =>
+                {
                     format!("outer.{}", field.name)
                 }
-                _ => self.field(context, node),
+                _ => Self::field(context, node),
             },
-            "field_access" if node.child_by_field_name("field").is_some_and(|field| field.kind() == "this") => "outer".to_string(),
+            "field_access"
+                if node
+                    .child_by_field_name("field")
+                    .is_some_and(|field| field.kind() == "this") =>
+            {
+                "outer".to_string()
+            }
             "field_access" => {
                 let object = node.child_by_field_name("object").map(unwrap);
                 match object {
                     Some(object) if !matches!(object.kind(), "this" | "super") && valued(context, object) => {
-                        let name = node.child_by_field_name("field").map(|field| context.text(field)).unwrap_or_default();
+                        let name = node
+                            .child_by_field_name("field")
+                            .map_or_default(|field| context.text(field));
                         format!("{}.{name}", self.of(context, object))
                     }
-                    _ => self.field(context, node),
+                    _ => Self::field(context, node),
                 }
             }
             "method_invocation" if self.fresh.contains(&node.id()) => format!("value@{}", node.id()),
@@ -98,7 +114,7 @@ impl Keys {
     pub fn is_outer(key: &str) -> bool {
         key == "outer" || key.starts_with("outer.")
     }
-    fn field(&self, context: &Context, node: Node) -> String {
+    fn field(context: &Context, node: Node) -> String {
         match super::super::fields::field_key(context, node) {
             Some((class, name)) => format!("field:{class}.{name}"),
             None => format!("value@{}", node.id()),
@@ -107,9 +123,21 @@ impl Keys {
     fn note(&mut self, context: &Context, step: Node, nulls: bool) {
         let (name, value) = match step.kind() {
             "variable_declarator" => (step.child_by_field_name("name"), step.child_by_field_name("value")),
-            "assignment_expression" if step.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => {
-                let left = step.child_by_field_name("left").map(unwrap).filter(|left| left.kind() == "identifier");
-                let local = left.filter(|left| matches!(context.resolver.binding(*left, context.text(*left)), Some(Binding::Local(_))));
+            "assignment_expression"
+                if step
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=") =>
+            {
+                let left = step
+                    .child_by_field_name("left")
+                    .map(unwrap)
+                    .filter(|left| left.kind() == "identifier");
+                let local = left.filter(|left| {
+                    matches!(
+                        context.resolver.binding(*left, context.text(*left)),
+                        Some(Binding::Local(_))
+                    )
+                });
                 (local, step.child_by_field_name("right"))
             }
             _ => return,
@@ -125,7 +153,10 @@ impl Keys {
     }
     fn merge(&mut self, other: &Keys) {
         for (key, objects) in &other.members {
-            self.members.entry(key.clone()).or_default().extend(objects.iter().cloned());
+            self.members
+                .entry(key.clone())
+                .or_default()
+                .extend(objects.iter().cloned());
         }
         for (name, key) in &other.names {
             match self.names.get(name).cloned() {
@@ -144,7 +175,10 @@ impl Keys {
         }
     }
     fn objects(&self, key: &str) -> BTreeSet<String> {
-        self.members.get(key).cloned().unwrap_or_else(|| BTreeSet::from([key.to_string()]))
+        self.members
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| BTreeSet::from([key.to_string()]))
     }
     /// Whether closing `key` closes sites opened on `object`: the same object, or one a merged variable may hold.
     pub fn covers(&self, key: &str, object: &str) -> bool {
@@ -154,7 +188,10 @@ impl Keys {
 
 /// Whether an object names a value, not a class.
 fn valued(context: &Context, object: Node) -> bool {
-    matches!(context.resolver.receiver(object), Some(crate::java::types::expr::Receiver::Value(_)))
+    matches!(
+        context.resolver.receiver(object),
+        Some(crate::java::types::expr::Receiver::Value(_))
+    )
 }
 
 /// Whether a field of `declaring` named without an object is one of an instance around the innermost class.
@@ -166,8 +203,17 @@ fn outer(context: &Context, node: Node, declaring: &str) -> bool {
 
 /// Whether a `catch (Throwable)` around the block takes whatever it rethrows.
 fn takes_all(context: &Context, block: &crate::java::flow::cfg::Block) -> bool {
-    let named = |written: &Node| context.resolver.type_node(*written).is_some_and(|kind| kind.erased().name() == "java.lang.Throwable");
-    block.catches.iter().flatten().any(|catch| catch.types.iter().any(named))
+    let named = |written: &Node| {
+        context
+            .resolver
+            .type_node(*written)
+            .is_some_and(|kind| kind.erased().name() == "java.lang.Throwable")
+    };
+    block
+        .catches
+        .iter()
+        .flatten()
+        .any(|catch| catch.types.iter().any(named))
 }
 
 /// Per path kind (without an exception edge, with one): whether such a path gets here, and which sites it holds.
@@ -227,21 +273,46 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
     let count = sites.len();
     let none = vec![false; count];
     let at = sites.clone();
-    let mut leaks = Leaks { sites, normal: none.clone(), exceptional: none.clone(), closes: false, closed_after: none, at };
+    let mut leaks = Leaks {
+        sites,
+        normal: none.clone(),
+        exceptional: none.clone(),
+        closes: false,
+        closed_after: none,
+        at,
+    };
     if count == 0 {
         return leaks;
     }
-    let fresh: HashSet<usize> = graph.blocks.iter().flat_map(|block| &block.steps).filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step)).map(|step| step.id()).collect();
-    let keys = Keys { fresh: Rc::new(fresh), ..Keys::default() };
-    let empty = State { reach: [false; 2], held: vec![[false; 2]; count], keys };
+    let fresh: HashSet<usize> = graph
+        .blocks
+        .iter()
+        .flat_map(|block| &block.steps)
+        .filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step))
+        .map(Node::id)
+        .collect();
+    let keys = Keys {
+        fresh: Rc::new(fresh),
+        ..Keys::default()
+    };
+    let empty = State {
+        reach: [false; 2],
+        held: vec![[false; 2]; count],
+        keys,
+    };
     let mut entry: Vec<Option<State>> = vec![None; graph.blocks.len()];
-    entry[0] = Some(State { reach: [true, false], ..empty.clone() });
+    entry[0] = Some(State {
+        reach: [true, false],
+        ..empty.clone()
+    });
     let mut opened: Vec<String> = vec![String::new(); count];
     let normal_ends: Vec<usize> = graph.returns.iter().copied().chain([graph.end]).collect();
     let mut work: Vec<usize> = vec![0];
     let mut exits: Vec<(State, bool)> = Vec::new();
     while let Some(block) = work.pop() {
-        let Some(mut state) = entry[block].clone() else { continue };
+        let Some(mut state) = entry[block].clone() else {
+            continue;
+        };
         let mut next: Vec<(usize, State)> = Vec::new();
         let here = &graph.blocks[block];
         for step in &here.steps {
@@ -253,7 +324,11 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                         let site = site_of[&step.id()];
                         opened[site] = key;
                         let reached = state.reach[0] || state.reach[1];
-                        state.held[site] = if resource.merges() { [reached, false] } else { state.reach };
+                        state.held[site] = if resource.merges() {
+                            [reached, false]
+                        } else {
+                            state.reach
+                        };
                     }
                     Event::Close(key) => {
                         leaks.closes = true;
@@ -268,8 +343,10 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                     }
                     Event::Wrap { inner, outer } => {
                         for site in 0..count {
-                            if !opened[site].is_empty() && (opened[site] == inner || state.keys.covers(&inner, &opened[site])) {
-                                opened[site] = outer.clone();
+                            if !opened[site].is_empty()
+                                && (opened[site] == inner || state.keys.covers(&inner, &opened[site]))
+                            {
+                                opened[site].clone_from(&outer);
                                 leaks.at[site] = *step;
                             }
                         }

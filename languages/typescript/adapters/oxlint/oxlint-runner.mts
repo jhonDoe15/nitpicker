@@ -1,30 +1,31 @@
-import { rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 import type { LintEngineOptions, RunEslintCli } from '../lint-engine/typed/tools.mts';
 import {
   type LintResult,
   type NativeRules,
   type OxlintPlan,
   type Translation,
-  planOf,
 } from './plan/oxlint-shapes.mts';
+import { planFor } from './plan/planned-lint.mts';
 import { withEngineLint } from './run/engine-pass.mts';
+import { noteRefusedFiles } from './run/unanswered/unanswered-files.mts';
+import { withoutNarrowedKeys } from './run/narrowed-keys/narrowed-keys.mts';
 import { type NodeReplay, replayHook, withNodeReplay } from './run/replay/replay-pass.mts';
 import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
-import { mergeResults } from './run/merged-results.mts';
+import { mergeResults, namingOf } from './run/merged-results.mts';
 import { residualResults, residualRun } from './run/residual-run.mts';
-import { withTreeFile } from './stage/tree-file.mts';
+import { stageTreeSeed, withTreeFile } from './stage/tree-file.mts';
 import { type LintTiming, type StageRun, lintConfigs, settledBeside } from './run/stage-lint.mts';
-import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { seedRepositoryTree } from '../../../../shared/project-files/project-files.mts';
-import { hostedJson, oxlintBinary, spawnJson } from './oxlint-process.mts';
+import { oxlintBinary, spawnJson } from './oxlint-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
-  messageIdResolver,
   nativeRuleIndex,
   OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
@@ -39,6 +40,7 @@ import {
   oxlintDirectiveLocations,
   rewriteDirectiveComments,
 } from './stage/oxlint-directives.mts';
+import { overlayMarkedFiles } from './stage/oxlint-inline-config.mts';
 import {
   type StageConfig,
   createStage,
@@ -61,13 +63,13 @@ type AttemptContext = LintTiming & {
   readonly residualRuns: Map<string, Promise<LintResult[]>>;
   readonly treeFile: string;
   readonly replay: NodeReplay | undefined;
+  readonly unfilteredKeys: boolean;
 };
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
 
 type Outcome = Accepted | RejectedAttempt;
 
-const PLAN_PATH = fileURLToPath(checkoutModuleUrl(new URL('oxlint-plan.mjs', import.meta.url)));
 const MAX_CONFIGURATION_ATTEMPTS = 20;
 
 type StagedLint = {
@@ -77,6 +79,7 @@ type StagedLint = {
   readonly runEslintCli: RunEslintCli;
   readonly spawnReport?: ReportSpawner;
   readonly trace?: Trace | undefined;
+  readonly parityOracle?: 'original-plugins' | undefined;
 };
 
 export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
@@ -89,11 +92,12 @@ export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]>
     if (projectConfigPath !== undefined) {
       hideNestedTypeScriptConfigs(stage, options.projectRoot, files);
     }
+    overlayMarkedFiles({ stage, projectRoot: options.projectRoot, files });
     return await withTreeFile((treeFile) =>
       lintStage({ ...request, plan, files, stage, treeFile }),
     );
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
     untrackTemporaryPath(root);
   }
 }
@@ -105,6 +109,7 @@ async function lintStage({
   runEslintCli,
   spawnReport,
   trace,
+  parityOracle,
   plan,
   files,
   stage,
@@ -118,12 +123,15 @@ async function lintStage({
   const inlineConfig = neutralizeInlineConfig(stage, options.projectRoot, plan.noInlineConfig);
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;
-  const { results, residual } = await withEngineLint(
-    { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace },
-    (engine) =>
-      lintUntilAccepted({
+  const { results, residual, narrowedKeys, refused } = await withEngineLint(
+    { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace, parityOracle },
+    async (engine) => ({
+      narrowedKeys: engine.narrowedKeys,
+      refused: engine.refused,
+      ...(await lintUntilAccepted({
         plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),
         replay: engine.replay,
+        unfilteredKeys: engine.unfilteredKeys,
         stage,
         projectRoot,
         runEslintCli,
@@ -136,23 +144,24 @@ async function lintStage({
         ]),
         directiveFiles,
         treeFile,
-      }),
-  );
-  return mergeResults([...results, ...inlineConfig.results, ...residual]).map((result) => ({
-    ...result,
-    filePath: path.join(options.projectRoot, result.filePath),
-  }));
-}
-
-async function planFor(options: LintEngineOptions, environment: Environment): Promise<OxlintPlan> {
-  return planOf(
-    await hostedJson([PLAN_PATH, options.projectRoot, ...options.patterns], {
-      cwd: options.projectRoot,
-      env: environment,
-      context: 'oxlint planning',
-      timeoutMs: options.timeoutMs,
+      })),
     }),
   );
+  const linted = withoutNarrowedKeys(results, narrowedKeys);
+  return reportedResults([...linted, ...inlineConfig.results, ...residual], refused, projectRoot);
+}
+
+function reportedResults(
+  results: LintResult[],
+  refused: ReadonlyMap<string, string>,
+  projectRoot: string,
+): LintResult[] {
+  const merged = mergeResults(results);
+  noteRefusedFiles(refused, merged);
+  return merged.map((result) => ({
+    ...result,
+    filePath: path.join(projectRoot, result.filePath),
+  }));
 }
 
 async function lintUntilAccepted({
@@ -172,25 +181,14 @@ async function lintUntilAccepted({
   const attempts = Array.from({ length: MAX_CONFIGURATION_ATTEMPTS }, () => context);
   for (const attempt of attempts) {
     const outcome = await lintAttempt(attempt);
-    if (outcome.results !== undefined) return outcome;
+    if (outcome.results !== undefined) {
+      return outcome;
+    }
     for (const ruleId of outcome.bridge) {
       bridgedRules.add(ruleId);
     }
   }
   throw new Error('oxlint rejected the lint configuration too many times');
-}
-
-function namingOf(
-  plan: OxlintPlan,
-  ruleNames: Translation['ruleNames'],
-  neutralized: AttemptContext['neutralized'],
-) {
-  return {
-    ruleNames,
-    messageIdOf: messageIdResolver(plan.ruleMessages),
-    ruleMessages: plan.ruleMessages,
-    neutralized,
-  };
 }
 
 async function lintAttempt({
@@ -217,7 +215,7 @@ async function lintAttempt({
     directiveFiles,
     ruleNames: translation.ruleNames,
   });
-  const listedEnvironment = { ...environment, ...seedRepositoryTree(stage, treeFile) };
+  const listedEnvironment = { ...environment, ...stageTreeSeed({ stage, configs, treeFile }) };
   try {
     checkNativeConfigs({ stage, configs, sampleFile, environment: listedEnvironment, ...run });
   } catch (error) {
@@ -277,7 +275,9 @@ function checkNativeConfigs({
   readonly configs: readonly StageConfig[];
   readonly sampleFile: string | undefined;
 }): void {
-  if (sampleFile === undefined) return;
+  if (sampleFile === undefined) {
+    return;
+  }
   for (const { nativeConfigPath } of configs) {
     spawnJson(
       [

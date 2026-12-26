@@ -24,6 +24,9 @@
 | .[ancestor::ClassBody or ancestor::EnumBody or ancestor::RecordBody][not(ModifierList/Annotation[@SimpleName = 'Nested'])]
 | .[ClassBody/MethodDeclaration/ModifierList/Annotation[matches(@SimpleName, '(Test|Tests)$') or @SimpleName = ('TestTemplate', 'TestFactory')]
                                                         [not(matches(@SimpleName, '^(Before|After)'))]]
+| .[ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Configuration')
+                               or pmd-java:typeIs('org.springframework.boot.test.context.TestConfiguration')]
+    or nitpicker:supportClass()]
 ]]></value>
       </property>
     </properties>
@@ -254,6 +257,43 @@ let $typeOf := function($n) {
         or (pmd-java:typeIs('java.security.Security') and ../@MethodName = ('addProvider', 'insertProviderAt'))
         or (pmd-java:typeIs('javax.net.ssl.HttpsURLConnection')
             and ../@MethodName = ('setDefaultSSLSocketFactory', 'setDefaultHostnameVerifier'))]) },
+    $stateRead := function($n) {
+      let $name := string(($n/@MethodName, $n/@Name)[1])
+      return if ($n/self::FieldAccess) then $familyOf($n)
+             else if ($n/self::MethodCall[matches(@MethodName, '^get([A-Z]|$)')]) then
+               concat($typeOf($n), '.',
+                      if ($typeOf($n) = 'System' and $name = 'getProperty') then 'property'
+                      else concat(lower-case(substring($name, 4, 1)), substring($name, 5)))
+             else '' },
+    $putsBack := function($n) {
+      some $value in $n/self::MethodCall/ArgumentList/*[last()][self::VariableAccess] satisfies
+        (some $method in $n/ancestor::MethodDeclaration[1] satisfies
+          (some $saved in $method//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $value/@Name]
+           satisfies
+             (empty($method//AssignmentExpression/*[1][self::VariableAccess[@Name = $value/@Name]])
+              and $stateRead($saved/*[2]) = $familyOf($n)
+              and (some $redirect in $method//MethodCall[. >> $saved][. << $n]
+                   satisfies ($familyOf($redirect) = $familyOf($n)
+                              and (not($familyOf($n) = 'System.property')
+                                   or (string($redirect/ArgumentList/*[1]/@Image) = string($n/ArgumentList/*[1]/@Image)
+                                       and string($saved/*[2]/ArgumentList/*[1]/@Image)
+                                           = string($n/ArgumentList/*[1]/@Image)))))))) },
+    $clearsBack := function($n) {
+      let $keyOf := function($call) {
+            string($call/ArgumentList/*[1]/(self::StringLiteral/@Image, self::VariableAccess/@Name, self::FieldAccess/@Name)) },
+          $key := $keyOf($n),
+          $method := $n/ancestor::MethodDeclaration[1]
+      return $typeOf($n) = 'System' and $n/@MethodName = 'clearProperty' and $key != ''
+        and (some $branch in $n/ancestor::IfStatement, $condition in $branch/*[1][self::InfixExpression][NullLiteral],
+                  $saved in $method//LocalVariableDeclaration/VariableDeclarator
+             satisfies ($condition/VariableAccess/@Name = $saved/VariableId/@Name
+               and (some $node in (if ($condition/@Operator = '==') then $branch/*[2]
+                                   else if ($condition/@Operator = '!=') then $branch/*[3] else ())
+                               /descendant-or-self::* satisfies $node is $n)
+               and empty($method//AssignmentExpression/*[1][self::VariableAccess[@Name = $saved/VariableId/@Name]])
+               and exists($saved/*[2]/self::MethodCall[@MethodName = 'getProperty'][$keyOf(.) = $key])
+               and exists($method//MethodCall[@MethodName = 'setProperty'][. >> $saved][. << $branch]
+                            [$keyOf(.) = $key]))) },
     $project := function($n) {
       let $type := $typeOf($n),
           $unit := $n/ancestor::CompilationUnit,
@@ -319,6 +359,8 @@ return
        }
    return not(
      exists(ancestor::* intersect $sites)
+     or $putsBack($change)
+     or $clearsBack($change)
      or exists(ancestor::MethodDeclaration[@Name = 'main'][pmd-java:modifiers() = 'static'])
      or (exists(self::FieldAccess/parent::AssignmentExpression[@Operator = '=']
                   [*[2][self::NumericLiteral or self::NullLiteral or self::BooleanLiteral]])
@@ -469,6 +511,70 @@ return
         return (ArgumentList/*[1]/(self::ConstructorCall | self::ClassLiteral)/ClassType
                 | $fields[VariableDeclarator/VariableId/@Name = $name]/ClassType)
                [@SimpleName = $subjects][1])
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="MovingImageInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.">
+    <priority>2</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $published := '^(docker\.io/(library/)?)?(adminer|alpine|amazon/dynamodb-local|apache/kafka|apache/kafka-native|apache/pulsar|axllent/mailpit|busybox|cassandra|clickhouse|clickhouse/clickhouse-server|cockroachdb/cockroach|confluentinc/cp-kafka|confluentinc/cp-schema-registry|confluentinc/cp-zookeeper|consul|couchbase|couchdb|debian|docker\.elastic\.co/elasticsearch/elasticsearch|docker\.redpanda\.com/redpandadata/redpanda|eclipse-mosquitto|elasticsearch|grafana/grafana|haproxy|hashicorp/consul|hashicorp/vault|hivemq/hivemq-ce|httpd|influxdb|jaegertracing/all-in-one|localstack/localstack|mailhog/mailhog|mariadb|mcr\.microsoft\.com/azure-storage/azurite|mcr\.microsoft\.com/mssql/server|memcached|minio/minio|mockserver/mockserver|mongo|mysql|nats|neo4j|nginx|node|pgvector/pgvector|postgis/postgis|postgres|prom/prometheus|python|qdrant/qdrant|quay\.io/keycloak/keycloak|rabbitmq|redis|redis/redis-stack|redis/redis-stack-server|redpandadata/redpanda|registry|scylladb/scylla|solr|sonarqube|timescale/timescaledb|traefik|ubuntu|valkey/valkey|wiremock/wiremock|zookeeper)',
+    $unpinned := function($s) {
+      exists($s/self::StringLiteral[matches(@ConstValue, concat($published, '(:latest)?$'))])
+        or exists($s[@ConstValue = 'latest']/parent::ArgumentList/parent::MethodCall[@MethodName = 'withTag'])
+    },
+    $isName := function($e) {
+      exists($e/self::MethodCall[@MethodName = 'parse'][*[1][pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+      or exists($e/self::ConstructorCall[ClassType[pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
+    },
+    $declared := function($v) {
+      let $n := $v/@Name,
+          $ids := $v/ancestor::CompilationUnit//VariableId[@Name = $n],
+          $assigned := $v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n]
+      return $ids[count($ids) = 1 and empty($assigned)]/parent::VariableDeclarator
+        [parent::LocalVariableDeclaration or parent::FieldDeclaration[pmd-java:modifiers() = 'final']]
+    },
+    $written := function($e) {
+      let $sources := ($e, for $v in $e/descendant-or-self::VariableAccess return $declared($v))
+      return $sources/descendant-or-self::StringLiteral
+        [empty(ancestor::ArgumentList/parent::MethodCall[@MethodName = 'asCompatibleSubstituteFor'])]
+    },
+    $direct := function($e) {
+      let $base := $e/descendant-or-self::*
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]]
+      return $base/self::StringLiteral
+        | $base[$isName(.)]/ArgumentList[@Size = 1]/StringLiteral
+        | $base/self::MethodCall[@MethodName = 'withTag']
+            [$written(*[1])[matches(@ConstValue, concat($published, '(:[^:/@]+)?$'))]]
+            /ArgumentList/StringLiteral[@ConstValue = 'latest']
+    },
+    $held := function($e) {
+      for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[$isName(.) or self::ArgumentList
+                             or self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]],
+          $d in $declared($v)
+      return $direct($d/*[not(self::VariableId)][1])
+    },
+    $isLibrary := function($type) {
+      let $n := $type/@SimpleName,
+          $imports := $type/ancestor::CompilationUnit/ImportDeclaration[contains(@ImportedName, 'testcontainers')]
+      return exists($type/self::ClassType[pmd-java:typeIs('org.testcontainers.containers.GenericContainer')])
+        and (contains(string($type/@PackageQualifier), 'testcontainers')
+             or exists($imports[@ImportOnDemand = false()][ends-with(@ImportedName, concat('.', $n))])
+             or (exists($imports[@ImportOnDemand = true()])
+                 and empty($type/ancestor::CompilationUnit//ClassDeclaration[@SimpleName = $n])))
+    },
+    $started := //ConstructorCall[ClassType[$isLibrary(.)]][empty(AnonymousClassDeclaration)]/ArgumentList[@Size = 1]/*[1]
+      | //ClassDeclaration[ExtendsList/ClassType[$isLibrary(.)]]/ClassBody/ConstructorDeclaration
+          //ExplicitConstructorInvocation[@Super = true()]/ArgumentList[@Size = 1]/*[1]
+return
+  for $image in $started
+  return ($direct($image) | $held($image))[$unpinned(.)]
 ]]></value>
       </property>
     </properties>
@@ -678,7 +784,28 @@ let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/
           $name := string($declarator/VariableId/@Name),
           $scope := $declarator/ancestor::*[self::Block or self::LambdaExpression][1],
           $uses := $scope//VariableAccess[@Name = $name]
-      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) }
+      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) },
+    $asserting := function($s) {
+      exists($s//MethodCall[matches(@MethodName, '^(assert\w*|verify\w*|then|should\w*|expect\w*|andExpect\w*|check\w*|isEqualTo\w*|isSameAs|isGreater\w*|isLess\w*|isCloseTo\w*|equals)$')]) },
+    $readBack := function($use, $uses) {
+      let $call := $use/parent::ArgumentList/parent::MethodCall[matches(@MethodName, '^(assert\w*|isEqualTo|isSameAs|equals)$')],
+          $others := ($call/ArgumentList/*[not(. is $use)] | $call/MethodCall[1]/ArgumentList/*)[self::MethodCall[ArgumentList/@Size = 0]],
+          $setters := $uses/parent::ArgumentList[@Size = 1]/parent::MethodCall[starts-with(@MethodName, 'set')]
+      return exists($others[some $setter in $setters satisfies
+        lower-case(@MethodName) = (concat('get', lower-case(substring($setter/@MethodName, 4))),
+                                   concat('is', lower-case(substring($setter/@MethodName, 4))),
+                                   lower-case(substring($setter/@MethodName, 4)))]) },
+    $filler := function($n) {
+      let $statements := $n/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration],
+          $declaration := $n/ancestor::LocalVariableDeclaration[1],
+          $uses := $declaration/parent::Block//VariableAccess[@Name = $declaration/VariableDeclarator/VariableId/@Name]
+      return exists($statements) and exists($n/ancestor::Block)
+        and empty($statements/self::ExpressionStatement/AssignmentExpression)
+        and not(some $s in $statements satisfies $asserting($s))
+        and (every $use in $uses satisfies
+              (not(some $s in $use/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration]
+                     satisfies $asserting($s))
+               or $readBack($use, $uses))) }
 return
 (
   //MethodCall[pmd-java:matchesSig('java.time.Instant#now()')
@@ -701,7 +828,7 @@ return
     or pmd-java:matchesSig('java.time.InstantSource#system()')]
   | //ConstructorCall[pmd-java:typeIsExactly('java.util.Date')][ArgumentList/@Size = 0]
 )
-  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.))]
+  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.) or $filler(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
   [not($mockedStaticTypes = $timeTypes)]
 ]]></value>
@@ -1215,6 +1342,54 @@ let $scope := function($n) {
           or exists($arg[pmd-java:typeIs('java.lang.Enum')])
       else false()
     },
+    $exprKey := function($n, $self) {
+      if (empty($n)) then ''
+      else if ($n[self::VariableAccess]) then concat('v:', $n/@Name)
+      else if ($n[self::ThisExpression]) then 'this'
+      else if ($n[self::TypeExpression]) then concat('t:', $n/ClassType/@SimpleName)
+      else if ($n[self::CastExpression]) then $self($n/*[last()], $self)
+      else if ($n[self::FieldAccess]) then
+        let $recv := $self($n/*[1], $self),
+            $name := $n/@Name
+        return if ($recv = 'this' and empty($scope($n)//VariableId[@Name = $name])) then concat('v:', $name)
+               else if ($recv != '') then concat('f:', $recv, '.', $name)
+               else ''
+      else if ($n[self::ConstructorCall][empty(AnonymousClassDeclaration)]) then
+        let $argKeys := for $a in $n/ArgumentList/* return $self($a, $self)
+        return if (some $k in $argKeys satisfies $k = '') then ''
+               else concat('c:', $n/ClassType/@SimpleName, '(', string-join($argKeys, ','), ')')
+      else if ($n[self::InfixExpression]) then
+        let $left := $self($n/*[1], $self),
+            $right := $self($n/*[2], $self)
+        return if ($left != '' and $right != '') then concat('i:(', $left, $n/@Operator, $right, ')') else ''
+      else if ($n[self::UnaryExpression][not(@Operator = ('++', '--'))]) then
+        let $operand := $self($n/*[1], $self)
+        return if ($operand != '') then concat('u:', $n/@Operator, $operand) else ''
+      else if ($n[self::ArrayAccess]) then
+        let $arr := $self($n/*[1], $self),
+            $idx := $self($n/*[2], $self)
+        return if ($arr != '' and $idx != '') then concat('a:', $arr, '[', $idx, ']') else ''
+      else if ($n[self::StringLiteral]) then concat('s:', $n/@Image)
+      else if ($n[self::NumericLiteral]) then concat('n:', $n/@Image)
+      else if ($n[self::BooleanLiteral]) then concat('b:', $n/@Image)
+      else if ($n[self::CharLiteral]) then concat('h:', $n/@Image)
+      else if ($n[self::NullLiteral]) then 'null'
+      else if ($n[self::ClassLiteral]) then
+        let $type := concat($n/*[1]/@SimpleName, $n/*[1]/@Kind)
+        return if ($type != '') then concat('k:', $type) else ''
+      else if ($n[self::MethodCall]) then
+        let $hasRecv := exists($n/*[1][not(self::ArgumentList)]),
+            $recv := if ($hasRecv) then $self($n/*[1], $self) else '',
+            $args := $n/ArgumentList/*,
+            $argKeys := for $a in $args return $self($a, $self)
+        return if (($hasRecv and $recv = '') or (some $k in $argKeys satisfies $k = '')) then ''
+               else concat('m:', if ($recv = 'this') then '' else $recv, '.', $n/@MethodName, concat('(', string-join($argKeys, ','), ')'))
+      else ''
+    },
+    $anyMatchers := ('any', 'anyString', 'anyInt', 'anyLong', 'anyDouble',
+                     'anyFloat', 'anyBoolean', 'anyByte', 'anyShort', 'anyChar',
+                     'anyList', 'anyMap', 'anySet', 'anyCollection',
+                     'anyIterable'),
     $weakBoolNames := ('isPresent', 'isEmpty', 'isBlank', 'isNotEmpty', 'isNotBlank',
                        'isNonEmpty', 'hasNext', 'exists'),
     $exactTrueExpr := function($expr, $self) {
@@ -1227,6 +1402,18 @@ let $scope := function($n) {
         and not($expr[self::UnaryExpression[@Operator = '!']
                   [MethodCall[@MethodName = ('isEmpty', 'isBlank')]]])
         and not($expr[self::InfixExpression[@Operator = '=='][NullLiteral]])
+        and not($expr[self::InfixExpression[@Operator = '==']]
+                  [let $left := $exprKey(*[1], $exprKey) return $left != '' and $left = $exprKey(*[2], $exprKey)])
+    },
+    $usesKey := function($expr, $keys) {
+      some $d in $expr/descendant-or-self::*[self::VariableAccess or self::FieldAccess
+                                             or self::MethodCall or self::ArrayAccess]
+      satisfies ($exprKey($d, $exprKey) = $keys)
+    },
+    $exactTrueOn := function($expr, $keys, $self) {
+      if ($expr[self::InfixExpression[@Operator = '&&']]) then
+        some $part in $expr/* satisfies $self($part, $keys, $self)
+      else $usesKey($expr, $keys) and $exactTrueExpr($expr, $exactTrueExpr)
     },
     $exactFalseExpr := function($expr) {
       exists($expr)
@@ -1313,8 +1500,11 @@ let $scope := function($n) {
     $exactAssertLink := function($link, $root, $enclosing) {
       let $rootArg := $root[self::MethodCall[starts-with(@MethodName, 'assertThat')]]/ArgumentList/*[1],
           $arg := $link/ArgumentList/*[1],
-          $pinnedOrChecked := $pinned($arg, $enclosing, $pinned)
-                              or (exists($arg[self::VariableAccess]) and $checkedVar($arg/@Name, $enclosing))
+          $argKey := $exprKey($arg, $exprKey),
+          $itself := $argKey != '' and $argKey = $exprKey($rootArg, $exprKey),
+          $pinnedOrChecked := not($itself)
+                              and ($pinned($arg, $enclosing, $pinned)
+                                   or (exists($arg[self::VariableAccess]) and $checkedVar($arg/@Name, $enclosing)))
       return exists($link[@MethodName = $exactAssertZeroArg])
         or exists($link[@MethodName = $exactAssertOther])
         or (exists($link[@MethodName = 'isTrue']) and $exactTrueExpr($rootArg, $exactTrueExpr))
@@ -1325,31 +1515,6 @@ let $scope := function($n) {
         or (exists($link[@MethodName = ('hasSizeGreaterThanOrEqualTo', 'isGreaterThanOrEqualTo')])
             and not($link/ArgumentList/NumericLiteral[@ValueAsInt = 1]) and $pinnedOrChecked)
     },
-    $exprKey := function($n, $self) {
-      if (empty($n)) then ''
-      else if ($n[self::VariableAccess]) then concat('v:', $n/@Name)
-      else if ($n[self::ThisExpression]) then 'this'
-      else if ($n[self::TypeExpression]) then concat('t:', $n/ClassType/@SimpleName)
-      else if ($n[self::CastExpression]) then $self($n/*[last()], $self)
-      else if ($n[self::FieldAccess]) then
-        let $recv := $self($n/*[1], $self)
-        return if ($recv != '') then concat('f:', $recv, '.', $n/@Name) else ''
-      else if ($n[self::ArrayAccess]) then
-        let $arr := $self($n/*[1], $self),
-            $idx := $self($n/*[2], $self)
-        return if ($arr != '' and $idx != '') then concat('a:', $arr, '[', $idx, ']') else ''
-      else if ($n[self::StringLiteral]) then concat('s:', $n/@Image)
-      else if ($n[self::NumericLiteral]) then concat('n:', $n/@Image)
-      else if ($n[self::BooleanLiteral]) then concat('b:', $n/@Image)
-      else if ($n[self::MethodCall]) then
-        let $hasRecv := exists($n/*[1][not(self::ArgumentList)]),
-            $recv := if ($hasRecv) then $self($n/*[1], $self) else '',
-            $args := $n/ArgumentList/*,
-            $argKeys := for $a in $args return $self($a, $self)
-        return if (($hasRecv and $recv = '') or (some $k in $argKeys satisfies $k = '')) then ''
-               else concat('m:', $recv, '.', $n/@MethodName, concat('(', string-join($argKeys, ','), ')'))
-      else ''
-    },
     $baseVar := function($n, $self) {
       if (empty($n)) then ''
       else if ($n[self::VariableAccess]) then string($n/@Name)
@@ -1357,11 +1522,6 @@ let $scope := function($n) {
       else if ($n[self::FieldAccess or self::ArrayAccess]) then $self($n/*[1], $self)
       else if ($n[self::MethodCall][*[1][not(self::ArgumentList)]]) then $self($n/*[1], $self)
       else ''
-    },
-    $usesKey := function($expr, $keys) {
-      some $d in $expr/descendant-or-self::*[self::VariableAccess or self::FieldAccess
-                                             or self::MethodCall or self::ArrayAccess]
-      satisfies ($exprKey($d, $exprKey) = $keys)
     },
     $subjectKeys := function($subject) {
       for $d in $subject/descendant-or-self::*[self::VariableAccess or self::FieldAccess or self::ArrayAccess]
@@ -1373,6 +1533,11 @@ let $scope := function($n) {
               [*[1][($base != '' and self::VariableAccess[@Name = $base])
                     or (some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k)]]
               [. >> $weak][. << $later])
+      and empty($enclosing//UnaryExpression[@Operator = ('++', '--')]
+                  [*[1][some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k]]
+                  [. >> $weak][. << $later])
+      and (let $names := for $k in $subKeys return if (starts-with($k, 'v:')) then substring-after($k, 'v:') else ()
+           return empty($enclosing//VariableId[@Name = $names][. >> $weak][. << $later]))
     },
     $blockers := function($n) {
       $n/ancestor::*[self::IfStatement or self::CatchClause or self::ForStatement or self::WhileStatement
@@ -1381,6 +1546,12 @@ let $scope := function($n) {
                      or self::AnonymousClassDeclaration or self::LocalClassStatement
                      or self::LambdaExpression[not(parent::ArgumentList/parent::MethodCall[@MethodName = 'assertAll'])]
                      or self::Block[parent::TryStatement[CatchClause]]]
+    },
+    $sameWay := function($later, $weak) {
+      every $b in $blockers($later) satisfies
+        (if ($b[self::IfStatement or self::SwitchStatement or self::SwitchExpression])
+         then exists($weak/ancestor-or-self::* intersect ($b/* intersect $later/ancestor-or-self::*))
+         else exists($weak/ancestor::* intersect $b))
     },
     $derivedFrom := function($keys, $base, $subKeys, $weak, $enclosing) {
       (for $decl in $enclosing//LocalVariableDeclaration/VariableDeclarator
@@ -1391,7 +1562,7 @@ let $scope := function($n) {
                        return empty($enclosing//AssignmentExpression
                                       [*[1][self::VariableAccess[@Name = $v]]][. >> $d])]
        return concat('v:', $decl/VariableId/@Name),
-       for $fe in $enclosing//ForeachStatement
+       for $fe in $enclosing//ForeachStatement[not(starts-with($keys[1], 'm:'))]
                     [. >> $weak]
                     [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
                     [$usesKey(*[2], $keys)]
@@ -1455,7 +1626,7 @@ let $scope := function($n) {
         let $cond := if ($call[pmd-java:matchesSig('org.junit.Assert#assertTrue(_*)')])
                      then $call/ArgumentList/*[last()]
                      else $call/ArgumentList/*[1]
-        return $usesKey($cond, $keys) and $exactTrueExpr($cond, $exactTrueExpr)
+        return $exactTrueOn($cond, $keys, $exactTrueOn)
       else if ($call[@MethodName = 'assertFalse']
                     [pmd-java:matchesSig('org.junit.Assert#assertFalse(_*)')
                      or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertFalse(_*)')
@@ -1469,7 +1640,9 @@ let $scope := function($n) {
             $rootArg := $root[self::MethodCall[starts-with(@MethodName, 'assertThat')]]/ArgumentList/*[1],
             $chain := $assertChain($call, $assertChain)
         return $usesKey($rootArg, $keys)
-               and (some $link in $chain satisfies $exactAssertLink($link, $root, $enclosing))
+               and (some $link in $chain
+                    satisfies $exactAssertLink($link, $root, $enclosing)
+                              and (not($link[@MethodName = 'isTrue']) or $exactTrueOn($rootArg, $keys, $exactTrueOn)))
       else if ($call[@MethodName = 'assertThat']
                     [pmd-java:matchesSig('org.hamcrest.MatcherAssert#assertThat(_*)')
                      or pmd-java:matchesSig('org.junit.Assert#assertThat(_*)')]) then
@@ -1483,21 +1656,78 @@ let $scope := function($n) {
                                   [@MethodName = ('notNullValue', 'not', 'greaterThan', 'greaterThanOrEqualTo')])]]))
       else false()
     },
+    $reads := function($subject) {
+      every $call in $subject/descendant-or-self::MethodCall
+      satisfies not(matches($call/@MethodName, '^(poll|take|remove|pop|run|call|execute|send|submit|receive|create|build|new|add|acquire|advance|allocate|apply|await|borrow|claim|compute|consume|copy|decrement|delete|dequeue|dispatch|drain|emit|enqueue|generate|increment|insert|invoke|make|merge|obtain|perform|persist|produce|publish|push|put|refresh|register|reload|replace|reserve|save|set|spawn|subscribe|write)($|[A-Z0-9_])')
+                    or matches($call/@MethodName, '^(connect|exchange|handle|issue|lease|next|offer|open|post|process|pull|random|read|reset|start|tick|update|now|nanoTime|currentTimeMillis)$')
+                    or matches($call/@MethodName, '^next(Int|Long|Double|Float|Boolean|Gaussian|Bytes|Byte|Short|Line|Token|Element|Id|Value|Batch|Record|Event|Message)$')
+                    or matches($call/@MethodName, '^read(Line|Byte|Bytes|Int|Long|Short|Char|Boolean|Float|Double|Object|UTF|String|Fully|All|AllBytes|NBytes|Next)$')
+                    or matches($call/@MethodName, '^(randomUUID|randomUuid|postForEntity|postForObject|postForLocation)$')
+                    or matches($call/@MethodName, '^getNext($|[A-Z])')
+                    or matches($call/@MethodName, '^(try|do)(Acquire|Claim|Create|Dequeue|Lock|Next|Poll|Pop|Receive|Remove|Take)($|[A-Z])')
+                    or matches($call/@MethodName, 'And(Add|Clear|Decrement|Delete|Increment|Modify|Remove|Replace|Reset|Set|Update)($|[^a-z])'))
+    },
+    $onPath := function($e, $keys, $self) {
+      if (empty($e)) then false()
+      else if ($exprKey($e, $exprKey) = $keys) then true()
+      else if ($e[self::CastExpression]) then $self($e/*[last()], $keys, $self)
+      else if ($e[self::FieldAccess or self::ArrayAccess or self::MethodCall]) then
+        $self($e/*[1][not(self::ArgumentList)], $keys, $self)
+      else false()
+    },
+    $namedCheck := function($call) {
+      matches($call/@MethodName, '^(assert|verify|check|expect|require)')
+      and not(matches($call/@MethodName, '(NotNull|NonNull|NotEmpty|NotBlank|Present|Exists)'))
+      and not($call[@MethodName = 'assertThat'])
+      and not($call[@MethodName = 'verify']
+                  [parent::MethodCall/ArgumentList
+                     [exists(*) and not(*[not(self::MethodCall[@MethodName = $anyMatchers])])]])
+      and not($call[pmd-java:matchesSig('org.junit.Assert#_(_*)')
+                    or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#_(_*)')
+                    or pmd-java:matchesSig('org.testng.Assert#_(_*)')
+                    or pmd-java:matchesSig('java.util.Objects#_(_*)')
+                    or pmd-java:matchesSig('com.google.common.base.Preconditions#_(_*)')])
+    },
+    $handedToCheck := function($call, $keys, $depth, $self) {
+      let $name := $call/@MethodName,
+          $args := $call/ArgumentList/*,
+          $receiver := $call/*[1][not(self::ArgumentList)],
+          $local := if (empty($receiver) or exists($receiver[self::ThisExpression])
+                        or $receiver[self::TypeExpression]/ClassType/@SimpleName
+                           = $call/ancestor::ClassDeclaration/@SimpleName)
+                    then $call/ancestor::ClassBody/MethodDeclaration
+                           [@Name = $name][FormalParameters/@Size = count($args)]
+                    else ()
+      return some $i in (1 to count($args)) satisfies
+        ($onPath($args[$i], $keys, $onPath)
+         and (if (empty($local)) then $namedCheck($call)
+              else $depth > 0
+                   and (some $helper in $local satisfies
+                          (let $own := concat('v:', $helper/FormalParameters/FormalParameter[$i]/VariableId/@Name),
+                               $parameter := ($own,
+                                 for $copy in $helper/Block//LocalVariableDeclaration/VariableDeclarator
+                                                [*[2]][$usesKey(*[2], $own)]
+                                 return concat('v:', $copy/VariableId/@Name))
+                           return some $inner in $helper/Block//MethodCall[empty($blockers(.) except $blockers($helper))]
+                                  satisfies ($exactAssertionOn($inner, $parameter, $helper)
+                                             or $self($inner, $parameter, $depth - 1, $self))))))
+    },
     $guardedByExact := function($weak) {
       let $enclosing := $scope($weak),
           $subject := $guardSubject($weak),
           $k0 := $exprKey($subject, $exprKey),
           $base := $baseVar($subject, $baseVar),
           $subKeys := $subjectKeys($subject)
-      return $k0 != '' and not(starts-with($k0, 'm:'))
+      return $k0 != '' and $reads($subject)
         and (let $hop1 := $derivedFrom($k0, $base, $subKeys, $weak, $enclosing),
                  $keys1 := ($k0, $hop1),
                  $hop2 := if (exists($hop1)) then $derivedFrom($keys1, $base, $subKeys, $weak, $enclosing) else (),
                  $keys := ($keys1, $hop2)
-             return exists($weak/ancestor::Block[1]//MethodCall[. >> $weak]
+             return exists($enclosing//MethodCall[. >> $weak]
                       [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
-                      [empty($blockers(.) except $blockers($weak))]
-                      [$exactAssertionOn(., $keys, $enclosing)]))
+                      [$sameWay(., $weak)]
+                      [$exactAssertionOn(., $keys, $enclosing)
+                       or $handedToCheck(., $keys, 3, $handedToCheck)]))
     }
 return
 (
@@ -1552,10 +1782,7 @@ return
   )[not($guardedByExact(.))]
   | //MethodCall
       [ArgumentList[exists(*)]
-        [not(*[not(self::MethodCall[@MethodName = ('any', 'anyString', 'anyInt', 'anyLong', 'anyDouble',
-                                                    'anyFloat', 'anyBoolean', 'anyByte', 'anyShort', 'anyChar',
-                                                    'anyList', 'anyMap', 'anySet', 'anyCollection',
-                                                    'anyIterable')])])]]
+        [not(*[not(self::MethodCall[@MethodName = $anyMatchers])])]]
       [*[1][self::MethodCall]
         [(@MethodName = 'verify'
           and (pmd-java:matchesSig('org.mockito.Mockito#verify(_*)')

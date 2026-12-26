@@ -8,10 +8,9 @@ import {
   fileDynamicImports,
   fileExports,
   fileImports,
-  packageNameOf,
-  referenceMembers,
-  resolveModuleSpecifier,
-} from './typed/module-views.mts';
+} from '../../syntax/module-facts.mts';
+import { packageNameOf, resolveModuleSpecifier } from '../../modules/module-resolution.mts';
+import { referenceMembers } from '../../syntax/references.mts';
 import { codeExtensionNames } from '../../layout.mts';
 import { workspacePaths } from '../workspace/entries.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';
@@ -35,7 +34,7 @@ function workspaceSource(
   const name = packageNameOf(specifier);
   const patterns = paths[`${name}/*`] ?? [];
   const subpath = specifier.slice(name.length + 1);
-  const candidates = patterns.map((pattern) => pattern.replace('*', subpath));
+  const candidates = patterns.map((pattern) => pattern.replace('*', () => subpath));
   return (
     exact ??
     candidates

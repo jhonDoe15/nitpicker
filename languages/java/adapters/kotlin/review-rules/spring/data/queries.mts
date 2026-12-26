@@ -1,6 +1,6 @@
 import { annotationIn, argumentOf, isTrue } from '../spring-names.mts';
 import { entriesOf, report, symbolOf } from '../spring-scopes.mts';
-import { ENTITY_MANAGER } from '../spring-types.mts';
+import { ENTITY_MANAGER, JDBC } from '../spring-types.mts';
 import {
   FLUSHES,
   INHERITED_METHODS,
@@ -9,7 +9,7 @@ import {
   NATIVE_QUERY,
   QUERY_ANNOTATIONS,
   SUPPRESS,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { entityReceiver, inClearedLoop, repositoryReceiver } from './loops/loop-scopes.mts';
 import { rowsInMemory } from './rows/rows.mts';
 import type {
@@ -21,6 +21,21 @@ import type {
 } from '../typed/spring-shapes.mts';
 
 const QUERIES = new Set([...JPA_QUERY, ...NATIVE_QUERY]);
+const DERIVED_DELETE = /^(?:delete|remove)(?:\p{Lu}\w*?)?By/u;
+const IMMEDIATE = new Map([
+  ['saveAndFlush', 'saveNow'],
+  ['saveAllAndFlush', 'saveAllNow'],
+  ['flush', 'flushNow'],
+]);
+const JDBC_READS = new Set([
+  'query',
+  'queryForObject',
+  'queryForList',
+  'queryForMap',
+  'queryForStream',
+  'queryForRowSet',
+  'sql',
+]);
 const POSITIONAL = /\?\d/u;
 const STRINGS = /"""[\s\S]*?"""|"(?:[^"\\]|\\.)*"/gu;
 const JOINED = /\+|\.plus\(/u;
@@ -145,6 +160,11 @@ function queryAnnotations(view: SpringView): Reported[] {
         'SpringDataModifyingQuery',
         modifying !== undefined &&
           !(
+            query === undefined &&
+            DERIVED_DELETE.test(fn.name) &&
+            !INHERITED_METHODS.has(fn.name)
+          ) &&
+          !(
             isTrue(argumentOf(modifying, 'clearAutomatically')) &&
             isTrue(argumentOf(modifying, 'flushAutomatically'))
           ),
@@ -156,10 +176,39 @@ function queryAnnotations(view: SpringView): Reported[] {
   });
 }
 
+function namesTheFlush(view: SpringView, flush: InvocationFact): boolean {
+  const fn = view.functionAt(flush.scope);
+  if (fn === undefined || (fn.name !== flush.name && fn.name !== IMMEDIATE.get(flush.name))) {
+    return false;
+  }
+  return view.file.invocations.every(
+    (other) => other === flush || view.functionAt(other.scope) !== fn,
+  );
+}
+
+function readsPastTheContext(view: SpringView, call: InvocationFact): boolean {
+  const type = view.typeOf(call.scope, call.receiver);
+  return (
+    (call.name === 'createNativeQuery' && view.is(type, ENTITY_MANAGER)) ||
+    (JDBC_READS.has(call.name) && type !== undefined && view.is(type, JDBC))
+  );
+}
+
+function readFollows(view: SpringView, flush: InvocationFact): boolean {
+  const fn = view.functionAt(flush.scope);
+  return view.file.invocations.some(
+    (call) =>
+      call.line > flush.line &&
+      view.functionAt(call.scope) === fn &&
+      readsPastTheContext(view, call),
+  );
+}
+
 function flushes(view: SpringView): Reported[] {
   return view.file.invocations
     .filter((invocation) => FLUSHES.has(invocation.name) && entityReceiver(view, invocation))
     .filter((invocation) => !inClearedLoop(view, invocation.scope))
+    .filter((invocation) => !(namesTheFlush(view, invocation) || readFollows(view, invocation)))
     .map((invocation) =>
       report('SpringDataNoFlush', invocation, symbolOf(view, invocation.scope, invocation.name)),
     );

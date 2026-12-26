@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); let model = "a"; await pRetry(() => client.responses.create({ input: createReadStream(path) }), { retries: 2 });

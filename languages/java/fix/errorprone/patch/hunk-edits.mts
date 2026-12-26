@@ -1,4 +1,4 @@
-import { linesOf as untypedLinesOf } from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
+import { linesOf } from '../../../../../core/fix/tool-steps/rewrite/line-hunks.mts';
 import type { Hunk, HunkLine } from './unified-diff.mts';
 
 export type HunkEdit = {
@@ -15,8 +15,6 @@ type Replacement = {
   readonly to: number;
   readonly eol: string;
 };
-
-const linesOf: (text: string) => string[] = untypedLinesOf;
 
 const CARRIAGE_RETURN = /\r$/u;
 const LINE_END = /\r?\n$/u;
@@ -36,10 +34,11 @@ export function hunkLines(hunk: Hunk): {
 }
 
 function matchesAt(lines: readonly string[], start: number, before: readonly string[]): boolean {
+  const window = lines.slice(start, start + before.length);
   return (
     start >= 0 &&
     start + before.length <= lines.length &&
-    before.every((line, offset) => bare(lines[start + offset] ?? '') === line)
+    window.every((line, offset) => bare(line) === before[offset])
   );
 }
 
@@ -80,9 +79,9 @@ function replacement({ lines, changed, from, to, eol }: Replacement): {
 } {
   const added = changed.filter(({ kind }) => kind !== '-').map(({ text }) => bare(text));
   const atEnd = to === lines.length;
-  const unterminated = atEnd && lines.length > 0 && !LINE_END.test(lines.at(-1) ?? '');
+  const unterminated = atEnd && lines.slice(-1).some((line) => !LINE_END.test(line));
   if (added.length === 0) {
-    return { text: '', prefix: unterminated && from === to ? eol : '' };
+    return { text: '', prefix: '' };
   }
   const joined = added.join(eol);
   if (unterminated) {

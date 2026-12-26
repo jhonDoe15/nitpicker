@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { mutantFindings } from './mutation.mts';
+import { textOf } from '../../values/readers.mts';
+
+const advice =
+  'Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.';
+
+function mutantMessage(mutant: object): string | undefined {
+  return mutantFindings([mutant], { tool: 'mut' })[0]?.message;
+}
+
+describe('the message of a mutant', () => {
+  it.each([
+    [
+      'the replacement that no test caught',
+      { status: 'Survived', label: 'StringLiteral', replacement: '"Stryker was here!"' },
+      `Survived StringLiteral: replacing this code with \`"Stryker was here!"\` fails no test. ${advice}`,
+    ],
+    [
+      'a request for an assertion when the adapter gives no replacement',
+      { status: 'Survived', label: 'NegateConditionals' },
+      `Survived NegateConditionals: no test fails when this code changes. ${advice}`,
+    ],
+    [
+      'that no test reaches uncovered code',
+      { status: 'NoCoverage', label: 'BlockStatement' },
+      'NoCoverage BlockStatement: no test runs this code. Add a test that reaches it.',
+    ],
+  ])('shows %s', (_case, mutant, message) => {
+    expect(mutantMessage(mutant)).toBe(message);
+  });
+
+  it('shortens a long replacement to one line', () => {
+    const message = mutantMessage({
+      status: 'Survived',
+      label: 'BlockStatement',
+      replacement: `{\n${'  x;\n'.repeat(40)}}`,
+    });
+
+    expect(message).toBe(
+      `Survived BlockStatement: replacing this code with \`{${' x;'.repeat(26)} …\` fails no test. ${advice}`,
+    );
+  });
+
+  it('keeps the plain status for other mutants', () => {
+    expect(mutantMessage({ status: 'Timeout', label: 'ConditionalExpression' })).toBe(
+      'Timeout ConditionalExpression',
+    );
+  });
+
+  it.each([
+    ['BlockStatement', ' ', "`''` (an empty string)"],
+    ['StringLiteral', '``', "`''` (an empty string)"],
+    ['StringLiteral', '`${left}`', '`` `${left}` ``'],
+  ])('shows a %s replacement %j readably', (label, replacement, shown) => {
+    expect(mutantMessage({ status: 'Survived', label, replacement })).toBe(
+      `Survived ${label}: replacing this code with ${shown} fails no test. ${advice}`,
+    );
+  });
+
+  it('tells apart mutants of one kind by column and original code', () => {
+    const first = mutantMessage({
+      status: 'Survived',
+      label: 'ConditionalExpression',
+      column: 15,
+      original: 'a > b',
+      replacement: 'true',
+    });
+    const second = mutantMessage({
+      status: 'Survived',
+      label: 'ConditionalExpression',
+      column: 28,
+      original: 'a > b && c',
+      replacement: 'false',
+    });
+
+    expect(first).toBe(
+      `Survived ConditionalExpression at column 15: replacing \`a > b\` with \`true\` fails no test. ${advice}`,
+    );
+    expect(second).not.toBe(first);
+  });
+});
+
+describe('mutantFindings advice', () => {
+  it('gives enforceable mutants the allowed form their message states', () => {
+    const findings = mutantFindings(
+      [
+        { path: 'a', identity: '1', status: 'Survived', label: 'Op', replacement: 'x' },
+        { path: 'a', identity: '2', status: 'NoCoverage', label: 'Op' },
+        { path: 'a', identity: '3', status: 'Survived', label: 'Op', hiddenByComment: true },
+        { path: 'a', identity: '4', status: 'Timeout', label: 'Op' },
+      ],
+      { tool: 'mut', wayOut: 'Simplify it.' },
+    );
+
+    expect(
+      findings.map(({ message, allowedForm }) => [
+        allowedForm,
+        allowedForm === undefined || message.includes(textOf(allowedForm)),
+      ]),
+    ).toEqual([
+      ['Add an assertion that would. Simplify it.', true],
+      ['Add a test that reaches it.', true],
+      ['Remove the comment and test the code; an ignore comment is not an exception route.', true],
+      [undefined, true],
+    ]);
+  });
+});

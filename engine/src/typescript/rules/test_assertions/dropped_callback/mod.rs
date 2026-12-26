@@ -3,7 +3,7 @@
 mod returned;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::signatures::unwrap;
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::{kind, type_flags};
@@ -25,7 +25,9 @@ fn dropped_call<'v>(types: &RefCell<Types>, node: Node<'v>) -> Option<Node<'v>> 
         return None;
     }
     if node.is("ArrowFunctionExpression") {
-        let contextual = types.borrow_mut().contextual_type(kind::ARROW_FUNCTION, node.start(), node.end());
+        let contextual = types
+            .borrow_mut()
+            .contextual_type(kind::ARROW_FUNCTION, node.start(), node.end());
         if !returned::returns_void(&mut types.borrow_mut(), contextual) {
             return None;
         }
@@ -34,10 +36,14 @@ fn dropped_call<'v>(types: &RefCell<Types>, node: Node<'v>) -> Option<Node<'v>> 
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
-        let Some(call) = dropped_call(types, node) else { continue };
+        let Some(call) = dropped_call(types, node) else {
+            continue;
+        };
         let verdict = returned::dropped(&mut types.borrow_mut(), call);
         if types.borrow().refused.is_some() {
             return;
@@ -47,7 +53,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for (start, end, declaration) in found {
-        let conditions = declaration.map(|path| vec![(CONDITION.to_string(), path)]).unwrap_or_default();
+        let conditions = declaration.map_or_default(|path| vec![(CONDITION.to_string(), path)]);
         context.report_when(RULE, start, Some(end), MESSAGE.to_string(), conditions);
     }
 }

@@ -1,5 +1,4 @@
 import type { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
 import {
   type ParserOptions,
   type RestrictedSyntax,
@@ -7,7 +6,6 @@ import {
   type StrictOptions,
   linterConfigs,
 } from './typed/config-types.mts';
-import { nitpickerRules } from '../eslint-plugin/index.mts';
 import { functionalPlugin } from '../eslint-plugin/type-identity/functional-plugin.mts';
 import { defaultResolvedLayout } from '../layout.mts';
 import { errorWrappingPolicy } from './policies/error-wrapping-policy.mts';
@@ -37,6 +35,7 @@ import {
   domainPurityRules,
   domainRestrictedSyntax,
   domainTypeAwareFunctionalRules,
+  domainGlobsFor,
 } from './strict/strict-domain.mts';
 import {
   adapterGlobsFor,
@@ -44,11 +43,12 @@ import {
   strictAdaptersTypedConfig,
 } from './strict-adapters.mts';
 import { atomicUpdateConfigFor } from './concurrency/atomic-updates.mts';
-import { strictTestConfigFor } from './strict-tests.mts';
-import { configFileGlobsFor, domainGlobsFor, testAreaGlobsFor } from './typed/glob-views.mts';
+import { strictTestConfigFor, testAreaGlobsFor } from './strict-tests.mts';
 import { truthinessRules } from './truthiness/truthiness-rules.mts';
-import { productionPolicyConfigFor } from './policy/production-policy.mts';
+import { productionPolicyConfigFor, configFileGlobsFor } from './policy/production-policy.mts';
 import { productionSourceRules } from './production/production-rules.mts';
+import { tseslint } from './registry/policy-plugins.mts';
+import { nitpickerRules } from '../eslint-plugin/index.mts';
 
 function everywhereSelectorsFor(options: StrictOptions) {
   return [...escapeHatchSelectors(), ...declarationSelectorsFor(options)];
@@ -242,14 +242,6 @@ function strictTypedConfigFor(
       ...productionScope(layout),
     })),
   ]);
-}
-
-function strictTypedConfig(parserOptions: ParserOptions) {
-  return strictTypedConfigFor(defaultResolvedLayout, parserOptions);
-}
-
-export function strictConfig(parserOptions: ParserOptions): Linter.Config[] {
-  return [...strictSyntaxConfig(), ...strictTypedConfig(parserOptions)];
 }
 
 export const strictProductionRules = {

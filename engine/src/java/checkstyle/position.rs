@@ -1,5 +1,5 @@
-use crate::engine::source::Up;
 use super::comments::Comment;
+use crate::engine::source::Up;
 use tree_sitter::Node;
 
 const DECLARATIONS: &[&str] = &[
@@ -32,8 +32,7 @@ pub fn documented<'t>(text: &str, root: Node<'t>, comment: &Comment) -> Option<N
             while at < bytes.len() && bytes[at] != b'\n' {
                 at += 1;
             }
-        } else if bytes[at..].starts_with(b"/*") && !bytes[at..].starts_with(b"/**")
-            || bytes[at..].starts_with(b"/**/")
+        } else if bytes[at..].starts_with(b"/*") && !bytes[at..].starts_with(b"/**") || bytes[at..].starts_with(b"/**/")
         {
             at += 2;
             while at < bytes.len() && !bytes[at..].starts_with(b"*/") {

@@ -1,6 +1,8 @@
 //! Type text that does not depend on the compiler's release: the members of every union
 //! and the members of every object type in a fixed order (one release lists them as it met them, the next
 //! sorts them). Mirrors nitpicker's `withSortedUnions`.
+use std::fmt::Write as _;
+
 const CUTS: &[&str] = &[" is ", " extends ", " in ", " as ", "=>", ";", ",", "?", ":"];
 
 fn quoted_end(text: &[char], start: usize) -> usize {
@@ -17,14 +19,18 @@ fn escaped_unit(text: &[char], index: usize) -> Option<u16> {
     }
     let digits: String = text[index + 2..index + 6].iter().collect();
     let all_hex = digits.chars().all(|digit| digit.is_ascii_hexdigit());
-    u16::from_str_radix(&digits, 16).ok().filter(|unit| all_hex && *unit >= 0x80)
+    u16::from_str_radix(&digits, 16)
+        .ok()
+        .filter(|unit| all_hex && *unit >= 0x80)
 }
 
 fn push_units(units: &mut Vec<u16>, result: &mut String) {
     for decoded in char::decode_utf16(units.drain(..)) {
         match decoded {
             Ok(character) => result.push(character),
-            Err(lone) => result.push_str(&format!("\\u{:04X}", lone.unpaired_surrogate())),
+            Err(lone) => {
+                let _ = write!(result, "\\u{:04X}", lone.unpaired_surrogate());
+            }
         }
     }
 }
@@ -66,18 +72,30 @@ fn template_from(text: &[char], start: usize) -> (String, usize) {
 }
 
 fn sorted_members(members: &[String], member: &str) -> String {
-    let mut all: Vec<&str> = members.iter().map(String::as_str).chain([member]).map(|member| member.trim_matches(' ')).collect();
+    let mut all: Vec<&str> = members
+        .iter()
+        .map(String::as_str)
+        .chain([member])
+        .map(|member| member.trim_matches(' '))
+        .collect();
     all.sort_by_cached_key(|member| member.encode_utf16().collect::<Vec<u16>>());
     all.join(" | ")
 }
 
 fn cut_at(text: &[char], index: usize) -> Option<&'static str> {
-    CUTS.iter().copied().find(|cut| cut.chars().enumerate().all(|(offset, character)| text.get(index + offset) == Some(&character)))
+    CUTS.iter().copied().find(|cut| {
+        cut.chars()
+            .enumerate()
+            .all(|(offset, character)| text.get(index + offset) == Some(&character))
+    })
 }
 
 fn sorted_entries(mut entries: Vec<String>, sorted: bool) -> String {
     if sorted {
-        entries = entries.iter().map(|entry| entry.trim_matches(' ').to_string()).collect();
+        entries = entries
+            .iter()
+            .map(|entry| entry.trim_matches(' ').to_string())
+            .collect();
         entries.sort_by_cached_key(|entry| entry.encode_utf16().collect::<Vec<u16>>());
     }
     entries.iter().map(|entry| format!("{entry};")).collect()
@@ -163,11 +181,20 @@ mod tests {
             ("\"\\\"|z\" | B", "\"\\\"|z\" | B"),
             ("é | Z | a", "Z | a | é"),
             ("B) | A", "B) | A"),
-            ("{ z: { d: 1; c: 2; }; (a: Q): R; a: 1; }[]", "{(a:Q):R;a:1;z:{c:2;d:1;};}[]"),
+            (
+                "{ z: { d: 1; c: 2; }; (a: Q): R; a: 1; }[]",
+                "{(a:Q):R;a:1;z:{c:2;d:1;};}[]",
+            ),
             ("a; b", "a;b"),
-            ("`id-${string & { k: \"z\" | \"a\"; }}` | A", "A | `id-${string & {k:\"a\" | \"z\";}}`"),
+            (
+                "`id-${string & { k: \"z\" | \"a\"; }}` | A",
+                "A | `id-${string & {k:\"a\" | \"z\";}}`",
+            ),
             ("`p${B | A}q${D | C}` | `a`", "`a` | `p${A | B}q${C | D}`"),
-            ("`\\u00E9\\uD83D\\uDE00\\uD800\\u0041\\\\u00E9${string}`", "`\u{e9}\u{1f600}\\uD800\\u0041\\\\u00E9${string}`"),
+            (
+                "`\\u00E9\\uD83D\\uDE00\\uD800\\u0041\\\\u00E9${string}`",
+                "`\u{e9}\u{1f600}\\uD800\\u0041\\\\u00E9${string}`",
+            ),
             ("`a${`b${Z | Y}`}`", "`a${`b${Y | Z}`}`"),
         ];
         for (written, expected) in cases {

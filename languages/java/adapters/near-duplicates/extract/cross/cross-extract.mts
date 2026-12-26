@@ -11,7 +11,8 @@ import type {
   Shape,
   ShapedPlan,
 } from '../../extract-types.mts';
-import { nameHoles, withLineEndingOf } from '../../jvm-views.mts';
+import { nameHoles } from '../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { analysedPair, indentUnit, movedComments, shapedPlan } from '../java-extract.mts';
 import { nameCollisions, present } from '../syntax.mts';
 import { NO_SHAPE, bodyEdit, extrasFor, helperText } from '../render.mts';
@@ -112,10 +113,6 @@ function planned(request: CrossRequest): Attempt<{ plan: ShapedPlan }> {
   return analysis.declined === undefined ? shapedPlan(pair, analysis.plan, '') : analysis;
 }
 
-function claim(claimed: Set<string>, name: string): void {
-  claimed.add(name);
-}
-
 export function crossExtraction(request: CrossRequest): Attempt<Extracted> {
   const { methods, names } = request;
   const shaped = planned(request);
@@ -129,8 +126,8 @@ export function crossExtraction(request: CrossRequest): Attempt<Extracted> {
     return { declined: problem };
   }
   const { holes, typeHoles, name } = plan;
-  claim(request.claimed, name);
   return {
+    name,
     edits: bodyEdits({ request, plan, shape, names }),
     member: helperText({
       method: methods[0],

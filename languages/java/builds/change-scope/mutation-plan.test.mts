@@ -167,6 +167,38 @@ describe('mutation in a comparison', () => {
     ).toEqual([['tested-modules-capped', `${MAIN}/Part10.java`, 'descriptive']]);
   });
 
+  it('counts the capped classes it does not name', () => {
+    const names = Array.from({ length: 14 }, (_, index) => `Part${String(index + 10)}`);
+    const parts = Object.fromEntries(
+      names.map((name) => [`${MAIN}/${name}.java`, `package shop;\n\npublic class ${name} {}\n`]),
+    );
+    const created = names.map((name) => `new ${name}()`).join(', ');
+    const test = `package shop;\n\nclass PartsTest {\n  Object[] all = { ${created} };\n}\n`;
+    const [notice] = defined(
+      headPlan(snapshots({ [`${TEST}/PartsTest.java`]: test }, [], parts)),
+    ).notices;
+
+    expect(notice?.message).toBe(
+      'The changed tests reach more than 10 production source files, so weaker tests were not ' +
+        `checked in ${MAIN}/Part20.java, ${MAIN}/Part21.java, ${MAIN}/Part22.java and 1 more. ` +
+        'Run `nitpicker --all` to mutate every class.',
+    );
+  });
+
+  it('drops a mutant of a changed class that names no line', () => {
+    const roots = snapshots({
+      [`${MAIN}/Stock.java`]: 'package shop;\n\npublic class Stock { int n; }\n',
+    });
+    const plan = mutationPlanOf(roots.head, {
+      policy: { snapshot: 'head', baselineRoot: roots.base },
+    });
+    const { location: _location, ...unplaced } = survivor(`${MAIN}/Stock.java`, 3);
+
+    expect(plan.findings([unplaced, survivor(`${MAIN}/Stock.java`, 3)])).toEqual([
+      survivor(`${MAIN}/Stock.java`, 3),
+    ]);
+  });
+
   it('changes nothing outside a comparison or in a quick run', () => {
     const roots = snapshots({ [`${MAIN}/Price.java`]: PRICE.replace('count * 2', 'count * 3') });
     const options = { policy: { snapshot: 'head' } };

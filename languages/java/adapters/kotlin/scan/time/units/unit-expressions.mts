@@ -1,6 +1,7 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
-  convertedUnit as untypedConvertedUnit,
-  unitOfName as untypedUnitOfName,
+  convertedUnit,
+  unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
 import {
   at,
@@ -16,9 +17,6 @@ import { callValue, namedValue, selectorValue } from './unit-selectors.mts';
 import type { Parser, UnitArgument, UnitToken, UnitValue } from './unit-shapes.mts';
 import { drawnItems } from '../../../../../../../shared/traversal.mts';
 
-const convertedUnit: (unit: string, factor: number, operator: string) => string | undefined =
-  untypedConvertedUnit;
-const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
 type Step = 'selector' | 'assertion' | 'index' | 'cast';
 
 export const MAX_DEPTH = 3;
@@ -26,32 +24,40 @@ const COMPARING = new Set(['<', '<=', '>', '>=', '==', '!=', '===', '!==']);
 const ADDING = new Set(['+', '-']);
 const SCALING = new Set(['*', '/', '%']);
 const PREFIXES = new Set(['-', '+', '!']);
+const SYMBOL_STEPS: Readonly<Record<string, Step>> = { '!!': 'assertion', '[': 'index' };
 const CAST_TOKENS = 2;
 const NAMED_ARGUMENT_TOKENS = 2;
 const COMMA = new Set([',']);
 const NAVIGATING = new Set(['.', '?.']);
 const OPENING = new Set(['(', '[', '{']);
-const PRIMARY_CALLS: Readonly<Record<string, string>> = {
-  delay: 'ms',
-  withTimeout: 'ms',
-  withTimeoutOrNull: 'ms',
-};
+const PRIMARY_CALLS: ReadonlyMap<string, string> = new Map([
+  ['delay', 'ms'],
+  ['withTimeout', 'ms'],
+  ['withTimeoutOrNull', 'ms'],
+]);
 
 function mismatch(left: UnitValue, right: UnitValue): boolean {
   return left.unit !== undefined && right.unit !== undefined && left.unit !== right.unit;
+}
+
+function multiplied(factor: number, right: UnitValue): UnitValue {
+  if (right.unit !== undefined) {
+    return { unit: convertedUnit(right.unit, factor, '*'), epoch: right.epoch };
+  }
+  return right.constant === undefined ? {} : { constant: factor * right.constant };
 }
 
 function scale(left: UnitValue, right: UnitValue, operator: string): UnitValue {
   if (left.unit !== undefined && right.unit === undefined && right.constant !== undefined) {
     return { unit: convertedUnit(left.unit, right.constant, operator), epoch: left.epoch };
   }
-  if (operator === '*' && right.unit !== undefined && left.constant !== undefined) {
-    return { unit: convertedUnit(right.unit, left.constant, '*'), epoch: right.epoch };
-  }
-  if (operator === '*' && left.constant !== undefined && right.constant !== undefined) {
-    return { constant: left.constant * right.constant };
-  }
-  return {};
+  return operator === '*' && left.constant !== undefined ? multiplied(left.constant, right) : {};
+}
+
+function keepsEpoch(left: UnitValue, right: UnitValue, operator: string): boolean {
+  return operator === '-'
+    ? left.epoch === true && right.constant !== undefined
+    : left.epoch === true || right.epoch === true;
 }
 
 function added(left: UnitValue, right: UnitValue, operator: string): UnitValue {
@@ -59,11 +65,7 @@ function added(left: UnitValue, right: UnitValue, operator: string): UnitValue {
   if (unit === undefined || left.text === true || right.text === true) {
     return {};
   }
-  const epoch =
-    operator === '-'
-      ? left.epoch === true && right.constant !== undefined
-      : left.epoch === true || right.epoch === true;
-  return { unit, epoch: epoch || undefined };
+  return { unit, epoch: keepsEpoch(left, right, operator) || undefined };
 }
 
 function advance(parser: Parser, by: number): void {
@@ -130,17 +132,15 @@ function postfixStep(parser: Parser): Step | undefined {
   if (at(parser, '.') || at(parser, '?.')) {
     return peek(parser, 1)?.kind === 'id' ? 'selector' : undefined;
   }
-  if (at(parser, '!!')) {
-    return 'assertion';
+  const next = peek(parser);
+  if (next?.kind === 'op') {
+    return SYMBOL_STEPS[next.text];
   }
-  if (at(parser, '[')) {
-    return 'index';
-  }
-  return peek(parser)?.kind === 'id' && peek(parser)?.text === 'as' ? 'cast' : undefined;
+  return next?.kind === 'id' && next.text === 'as' ? 'cast' : undefined;
 }
 
 function selector(parser: Parser, receiver: UnitValue, from: number): UnitValue {
-  const name = peek(parser, 1)?.text ?? '';
+  const name = present(peek(parser, 1)).text;
   const nameIndex = parser.position + 1;
   parser.position += 2;
   const args = at(parser, '(') ? argumentsOf(parser) : undefined;
@@ -212,7 +212,7 @@ function called(parser: Parser, token: UnitToken): UnitValue {
   if (at(parser, '(')) {
     const args = argumentsOf(parser);
     trailingLambda(parser);
-    const call = { name, nameIndex, args, receiver: {}, unit: PRIMARY_CALLS[name] };
+    const call = { name, nameIndex, args, receiver: {}, unit: PRIMARY_CALLS.get(name) };
     checkCall(parser.file, call);
     return callValue(name);
   }

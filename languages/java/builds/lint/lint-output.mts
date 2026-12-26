@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
+const CATEGORY = /^.+\.java:\d+: warning: \[([\w-]+)\]/u;
 const SOURCE_HEADER = /^.+?\.java(?=:\d+: )/gmu;
 const WARNING_COUNT = /^\d+ warnings?$/mu;
 const LINT_DIAGNOSTIC = /^.+\.java:\d+: [^:]+: \[\w+\]/u;
@@ -46,7 +48,7 @@ function isLombokName(name: string, imports: Imports): boolean {
   if (name.startsWith(LOMBOK_PACKAGE)) {
     return true;
   }
-  const simple = name.split('.')[0] ?? '';
+  const simple = textOf(name.split('.')[0]);
   return imports.explicit.has(simple) || (imports.wildcard && !imports.other.has(simple));
 }
 
@@ -56,7 +58,7 @@ function lombokAnnotationAt(block: readonly string[], importsOf: ImportsOf): boo
   const annotation = column < 0 ? undefined : ANNOTATION.exec(source.slice(column));
   return (
     annotation?.[1] !== undefined &&
-    isLombokName(annotation[1], importsOf(WARNING.exec(header)?.[1] ?? ''))
+    isLombokName(annotation[1], importsOf(textOf(WARNING.exec(header)?.[1])))
   );
 }
 
@@ -67,7 +69,7 @@ function importReader(): ImportsOf {
     if (cached !== undefined) {
       return cached;
     }
-    const read = importedNames(existsSync(file) ? readFileSync(file, 'latin1') : '');
+    const read = importedNames(isFile(file) ? readFileSync(file, 'latin1') : '');
     known.set(file, read);
     return read;
   };
@@ -85,31 +87,77 @@ export function relocated(log: string, { staged, from, to }: Relocation): string
       const posix = posixPath(file);
       return posix.startsWith(fromPrefix) ? target + posix.slice(fromPrefix.length) : file;
     })
-    .replaceAll(path.join(staged, from) + path.sep, target);
+    .replaceAll(path.join(staged, from) + path.sep, () => target);
+}
+
+function keptWarnings(
+  log: string,
+  keeps: (file: string, block: readonly string[]) => boolean,
+): string {
+  const importsOf = importReader();
+  const printed = new Set<string>();
+  return blocks(log)
+    .filter((block) => {
+      const warning = WARNING.exec(textOf(block[0]));
+      if (warning === null) {
+        return true;
+      }
+      const text = block
+        .filter((line, index) => index < WARNING_HEAD_LINES || INDENTED.test(line))
+        .join('')
+        .trimEnd();
+      const repeated = printed.has(text);
+      printed.add(text);
+      const file = posixPath(textOf(warning[1]));
+      return !repeated && keeps(file, block) && !lombokAnnotationAt(block, importsOf);
+    })
+    .flat()
+    .join('');
 }
 
 export function lintedWarnings(log: string, context: Relocation): string {
-  const importsOf = importReader();
   const stagedPrefix = `${posixPath(context.staged)}/`;
-  const printed = new Set<string>();
-  const kept = blocks(log).filter((block) => {
-    const warning = WARNING.exec(block[0] ?? '');
-    if (warning === null) {
-      return true;
-    }
-    const text = block
-      .filter((line, index) => index < WARNING_HEAD_LINES || INDENTED.test(line))
-      .join('')
-      .trimEnd();
-    const repeated = printed.has(text);
-    printed.add(text);
-    return (
-      !repeated &&
-      posixPath(textOf(warning[1])).startsWith(stagedPrefix) &&
-      !lombokAnnotationAt(block, importsOf)
-    );
+  return relocated(
+    keptWarnings(log, (file) => file.startsWith(stagedPrefix)),
+    context,
+  );
+}
+
+export function capturedWarnings(
+  log: string,
+  { sources, categories }: { sources: readonly string[]; categories: ReadonlySet<string> },
+): string {
+  const order = new Map(sources.map((file, index) => [file, index]));
+  const kept = keptWarnings(log, (file, block) => {
+    const category = CATEGORY.exec(textOf(block[0]))?.[1];
+    return order.has(file) && category !== undefined && categories.has(category);
   });
-  return relocated(kept.flat().join(''), context);
+  function fileOf(block: readonly string[]): number {
+    return numberOr(order.get(posixPath(textOf(WARNING.exec(textOf(block[0]))?.[1]))), 0);
+  }
+  return blocks(kept)
+    .filter((block) => WARNING.test(textOf(block[0])))
+    .sort((left, right) => fileOf(left) - fileOf(right))
+    .flat()
+    .join('');
+}
+
+/** The log without one warning for each of the given header lines. */
+export function withoutWarnings(log: string, headers: readonly string[]): string {
+  if (headers.length === 0) {
+    return log;
+  }
+  const left = [...headers];
+  return blocks(log)
+    .filter(([header = '']) => {
+      const at = left.indexOf(header.trimEnd());
+      if (at >= 0) {
+        left.splice(at, 1);
+      }
+      return at < 0;
+    })
+    .flat()
+    .join('');
 }
 
 export function hasUnreadWarnings(log: string): boolean {

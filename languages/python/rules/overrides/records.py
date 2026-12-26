@@ -1,14 +1,9 @@
 import ast
 from collections import namedtuple
 
+from nodes.names import decorator_names
 from overrides.hierarchy import ancestry, own_methods
-from overrides.members import (
-    calls_base,
-    decorator_names,
-    is_overridable,
-    is_trivial,
-    receiver_names,
-)
+from overrides.members import calls_base, is_overridable, is_trivial, receiver_names
 from overrides.seeds import library_members, project_hooks
 
 Override = namedtuple("Override", "cls context method calls anchors hook seed")
@@ -19,7 +14,7 @@ def is_inert_base(method):
     return is_trivial(method) or "abstractmethod" in decorator_names(method)
 
 
-def anchors_of(name, definer, libraries):
+def anchors_of(definer, libraries):
     found = []
     if definer is not None:
         cls, method = definer
@@ -49,7 +44,7 @@ def override_of(cls, context, name, method, ancestry_facts):
         context,
         method,
         calls_base(method, name, extras, receivers),
-        anchors_of(name, definer, libraries),
+        anchors_of(definer, libraries),
         definer[0].name if hook else None,
         seed[0].rsplit(".", 1)[-1] if seed else None,
     )

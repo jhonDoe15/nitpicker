@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+mod method;
+
+pub use method::{Detail, Method, MethodParts};
 
 pub const OBJECT: &str = "java.lang.Object";
 
@@ -17,6 +19,35 @@ pub enum Type {
 }
 
 impl Type {
+    pub fn fills_varargs(&self) -> bool {
+        matches!(self, Type::Array(_) | Type::Null)
+    }
+
+    pub fn is_wildcard(&self) -> bool {
+        matches!(self, Type::Wildcard | Type::Bounded(..))
+    }
+
+    pub fn is_class_or_array(&self) -> bool {
+        matches!(self, Type::Class(..) | Type::Array(_))
+    }
+
+    pub fn is_class_or_variable(&self) -> bool {
+        matches!(self, Type::Class(..) | Type::Variable(_))
+    }
+
+    /// Whether `test` holds for the type or for a part of it: a type argument, an array element or a wildcard bound.
+    pub fn contains(&self, test: &dyn Fn(&Type) -> bool) -> bool {
+        test(self)
+            || match self {
+                Type::Class(_, arguments) => arguments.iter().any(|argument| argument.contains(test)),
+                Type::Array(inner) | Type::Bounded(_, inner) => inner.contains(test),
+                _ => false,
+            }
+    }
+    /// Whether a wildcard, bounded or not, stands anywhere in the type.
+    pub fn has_wildcard(&self) -> bool {
+        self.contains(&|part| part.is_wildcard())
+    }
     pub fn class(name: &str) -> Type {
         Type::Class(name.to_string(), Vec::new())
     }
@@ -40,12 +71,13 @@ impl Type {
             other => other.clone(),
         }
     }
-    pub fn substitute(&self, map: &HashMap<String, Type>) -> Type {
+    pub fn substitute(&self, map: &Bindings) -> Type {
         match self {
             Type::Variable(name) => map.get(name).cloned().unwrap_or_else(|| self.clone()),
-            Type::Class(name, arguments) => {
-                Type::Class(name.clone(), arguments.iter().map(|argument| argument.substitute(map)).collect())
-            }
+            Type::Class(name, arguments) => Type::Class(
+                name.clone(),
+                arguments.iter().map(|argument| argument.substitute(map)).collect(),
+            ),
             Type::Array(element) => Type::Array(Box::new(element.substitute(map))),
             Type::Bounded(lower, bound) => Type::Bounded(*lower, Box::new(bound.substitute(map))),
             other => other.clone(),
@@ -102,6 +134,9 @@ impl Type {
         }
     }
 }
+
+/// What type variables stand for, by name.
+pub type Bindings = rustc_hash::FxHashMap<String, Type>;
 
 /// Facts about a class, method or field beyond what type resolution needs, as bits of `flags`.
 pub mod flag {
@@ -180,8 +215,12 @@ pub mod flag {
         match name {
             "com.google.auto.value.AutoValue" => return AUTO_VALUE,
             "com.google.auto.value.AutoValue.Builder" | "com.google.auto.value.AutoBuilder" => return AUTO_BUILDER,
-            "javax.inject.Scope" | "jakarta.inject.Scope" | "com.google.inject.ScopeAnnotation" => return SCOPE_ANNOTATION,
-            "javax.inject.Qualifier" | "jakarta.inject.Qualifier" | "com.google.inject.BindingAnnotation" => return QUALIFIER_ANNOTATION,
+            "javax.inject.Scope" | "jakarta.inject.Scope" | "com.google.inject.ScopeAnnotation" => {
+                return SCOPE_ANNOTATION;
+            }
+            "javax.inject.Qualifier" | "jakarta.inject.Qualifier" | "com.google.inject.BindingAnnotation" => {
+                return QUALIFIER_ANNOTATION;
+            }
             "dagger.Component.Builder"
             | "dagger.Subcomponent.Builder"
             | "dagger.producers.ProductionComponent.Builder"
@@ -194,14 +233,15 @@ pub mod flag {
             "com.google.errorprone.annotations.CompileTimeConstant" => COMPILE_TIME_CONSTANT,
             _ => 0,
         };
-        exact | match name.rsplit('.').next().unwrap_or(name) {
-            "CheckReturnValue" | "MustUseReturnValues" => CHECK_RESULT,
-            "CanIgnoreReturnValue" | "IgnorableReturnValue" => IGNORE_RESULT,
-            "Keep" | "UsedReflectively" => KEPT,
-            "NullMarked" => NULL_MARKED,
-            "NullUnmarked" => NULL_UNMARKED,
-            _ => 0,
-        }
+        exact
+            | match name.rsplit('.').next().unwrap_or(name) {
+                "CheckReturnValue" | "MustUseReturnValues" => CHECK_RESULT,
+                "CanIgnoreReturnValue" | "IgnorableReturnValue" => IGNORE_RESULT,
+                "Keep" | "UsedReflectively" => KEPT,
+                "NullMarked" => NULL_MARKED,
+                "NullUnmarked" => NULL_UNMARKED,
+                _ => 0,
+            }
     }
 }
 
@@ -238,73 +278,6 @@ pub struct Field {
     pub flags: u32,
 }
 
-#[derive(Clone, Debug)]
-pub struct Method {
-    pub name: String,
-    /// Erased parameter and return types, as in the class file descriptor.
-    pub parameters: Vec<Type>,
-    pub returns: Type,
-    pub generic_parameters: Vec<Type>,
-    pub generic_returns: Type,
-    pub type_parameters: Vec<String>,
-    /// Erased bound of each type parameter, in the same order.
-    pub type_bounds: Vec<Type>,
-    /// Visible only inside its own package.
-    pub package_private: bool,
-    pub is_abstract: bool,
-    pub is_static: bool,
-    /// Not inherited.
-    pub is_private: bool,
-    pub varargs: bool,
-    pub flags: u32,
-    /// What the `throws` clause lists, type variables kept.
-    pub throws: Vec<Type>,
-    /// Parameter names, when the source or the class file gives them; empty otherwise.
-    pub names: Vec<String>,
-    pub detail: Detail,
-    /// The parameter types as javac prints them in a method's name: qualified, with type arguments, comma separated.
-    pub shown: String,
-    /// Bit per parameter position that is marked nullable.
-    pub nullable_parameters: u64,
-    /// The text of a `@Contract` annotation on the method; empty without one.
-    pub contract: String,
-    /// Marked as run right after construction: an annotation named `Initializer` or one of `STARTERS`.
-    pub starts: bool,
-}
-
-/// What javac's method symbol gives beyond its signature: modifiers and annotations as written, for checks that compare
-/// an override with the method it overrides.
-#[derive(Clone, Debug, Default)]
-pub struct Detail {
-    /// Access bits as in a class file: public, private, protected, static, final, synchronized, native, abstract, strictfp.
-    pub access: u16,
-    /// Full names of the annotations on the method, and on each parameter, with `.` before a member class.
-    pub annotations: Vec<String>,
-    pub parameter_annotations: Vec<Vec<String>>,
-    /// The lock expressions the method's `@GuardedBy` annotations name, in order.
-    pub guards: Vec<super::guards::Expr>,
-    /// The parameter types as javac prints them when they carry type annotations from a class file; empty otherwise.
-    pub marked: String,
-    /// Each parameter position and type path that carries a type-use annotation named `Nullable`, from a class file.
-    pub nullable_types: Vec<(u8, Vec<(u8, u8)>)>,
-    /// The annotations of `annotation_values::KEPT` on the method, with their element values.
-    pub kept: Vec<super::annotation_values::Kept>,
-    /// The same for each parameter, in order; empty when no parameter was read.
-    pub parameter_kept: Vec<Vec<super::annotation_values::Kept>>,
-    /// Full names of the type annotations a class file writes directly on the result type, all of them, not only the
-    /// nullable ones; empty for a source method. `errorprone::null_check_gate` reads them next to `annotations`.
-    pub result_marks: Vec<String>,
-    /// The positions of the type parameters of the method that carry `@ImmutableTypeParameter`; from a source file,
-    /// any annotation of that simple name.
-    pub immutable_type_parameters: Vec<u8>,
-    /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
-    /// or a parameter type. javac reads those only from JDK 22 on.
-    pub nullness_marks: bool,
-    /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
-    /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
-    pub generated: bool,
-}
-
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
 pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
 
@@ -322,7 +295,17 @@ pub const DEFAULT_RESULTS: &str = "javax.annotation.meta.TypeQualifierDefault#ME
 /// Where an annotation type may be used, as bits of `ClassInfo::targets`, from its `@Target`.
 pub mod target {
     pub const NAMES: &[&str] = &[
-        "TYPE", "FIELD", "METHOD", "PARAMETER", "CONSTRUCTOR", "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE", "TYPE_PARAMETER", "TYPE_USE", "MODULE",
+        "TYPE",
+        "FIELD",
+        "METHOD",
+        "PARAMETER",
+        "CONSTRUCTOR",
+        "LOCAL_VARIABLE",
+        "ANNOTATION_TYPE",
+        "PACKAGE",
+        "TYPE_PARAMETER",
+        "TYPE_USE",
+        "MODULE",
         "RECORD_COMPONENT",
     ];
     pub fn bit(name: &str) -> u16 {
@@ -405,14 +388,29 @@ pub struct BoundedMember {
 }
 
 impl ClassInfo {
+    /// The direct supertypes, with bounded wildcards in their type arguments when asked for.
+    pub fn supers(&self, bounded: bool) -> &[Type] {
+        if bounded && !self.bounded_supers.is_empty() {
+            &self.bounded_supers
+        } else {
+            &self.generic_supers
+        }
+    }
+
     /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
     pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
-        self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+        self.bounded_members
+            .iter()
+            .find(|member| member.name == name && member.parameters.as_deref() == parameters)
+            .map(|member| &member.kind)
     }
 
     /// The generic parameter types of a method with their bounded wildcards kept, when one of them holds one.
     pub fn bounded_formals(&self, name: &str, parameters: &[Type]) -> Option<&[Type]> {
-        let member = self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
+        let member = self
+            .bounded_members
+            .iter()
+            .find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
         (!member.formals.is_empty()).then_some(member.formals.as_slice())
     }
 }
@@ -429,9 +427,21 @@ pub struct Hidden {
     pub before: usize,
 }
 
-const SETTER_STARTS: &[&str] =
-    &["set", "put", "add", "insert", "delete", "remove", "erase", "clear", "push", "pop", "enqueue", "dequeue", "write", "append", "replace"];
+const SETTER_STARTS: &[&str] = &[
+    "set", "put", "add", "insert", "delete", "remove", "erase", "clear", "push", "pop", "enqueue", "dequeue", "write",
+    "append", "replace",
+];
 
 pub fn setter_name(name: &str) -> bool {
     SETTER_STARTS.iter().any(|start| name.starts_with(start))
+}
+
+/// Whether a type variable of that name occurs in the type.
+pub fn mentions(kind: &Type, variable: &str) -> bool {
+    match kind {
+        Type::Variable(name) => name == variable,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
+        _ => false,
+    }
 }

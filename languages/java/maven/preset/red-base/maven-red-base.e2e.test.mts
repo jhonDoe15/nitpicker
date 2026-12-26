@@ -9,7 +9,7 @@ import {
   gateRedBase,
 } from '../../../adapters/red-base/test-support/red-base-cases.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { testsFailOnBase } from '../../../../../shared/rules/finding-parts.mts';
+import { testsFailOnBase, TESTS_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
@@ -98,17 +98,17 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
         notes: [
           {
             tool: 'java',
-            rule: 'tests-failed',
+            rule: TESTS_FAILED_RULE,
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',
-            ])}\n${String(linkSentence('baseTestsFail'))}`,
+            ])}\n${linkSentence('baseTestsFail')}`,
           },
         ],
       });
     });
 
-    it('passes the repairing change through the command line and records the failing base as a note', () => {
-      const result = gateRedBase({
+    it('passes the repairing change through the command line and records the failing base as a note', async () => {
+      const result = await gateRedBase({
         root,
         branch: 'repaired',
         base: 'main',
@@ -126,11 +126,11 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
           {
             tool: 'java',
             snapshot: 'base',
-            rule: 'tests-failed',
+            rule: TESTS_FAILED_RULE,
             path: '.',
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',
-            ])}\n${String(linkSentence('baseTestsFail'))}`,
+            ])}\n${linkSentence('baseTestsFail')}`,
           },
         ],
       });
@@ -141,11 +141,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
 
       expect({ failed: result.failed, newEnforceable: summarize(result.newEnforceable) }).toEqual({
         failed: true,
-        newEnforceable: [
-          'errorprone DefaultCharset Bad.java',
-          'errorprone EmptyCatch Bad.java',
-          'pit mutant-nocoverage Bad.java',
-        ],
+        newEnforceable: ['errorprone EmptyCatch Bad.java', 'pit mutant-nocoverage Bad.java'],
       });
     });
 

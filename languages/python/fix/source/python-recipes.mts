@@ -8,7 +8,6 @@ import type {
   PlanFile,
 } from '../typed/fix-types.mts';
 import type { ScriptSettings } from '../typed/script-types.mts';
-import { defineRecipes } from '../typed/core-views.mts';
 import { REVIEW, SAFE } from '../../../../core/fix/engine/safety.mts';
 import { scriptEdits } from './script-edits.mts';
 
@@ -59,7 +58,7 @@ export function declineNote({ rule, path: name, line, reason }: Decline): string
 }
 
 function occupied(edit: PlanEdit, read: (name: string) => string | undefined): boolean {
-  return edit.type === 'move' && read(edit.to ?? '') !== undefined;
+  return edit.type === 'move' && read(String(edit.to)) !== undefined;
 }
 
 const PROJECT_READS = new Set(['frozen-dataclass']);
@@ -100,14 +99,12 @@ export function scriptRecipes({ runScript, optionsFor }: ScriptSettings): readon
     optionsFor,
     rules: TABLE.map(({ rule }) => rule),
   });
-  return defineRecipes(
-    TABLE.map((entry) => ({
-      id: entry.id,
-      rules: [{ tool: entry.tool, rule: entry.rule }],
-      presets: [PRESET],
-      scope: 'file',
-      safety: entry.safety,
-      plan: planFor(entry, editsOf),
-    })),
-  );
+  return TABLE.map((entry) => ({
+    id: entry.id,
+    rules: [{ tool: entry.tool, rule: entry.rule }],
+    presets: [PRESET],
+    scope: 'file',
+    safety: entry.safety,
+    plan: planFor(entry, editsOf),
+  }));
 }

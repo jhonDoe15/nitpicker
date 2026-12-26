@@ -1,5 +1,7 @@
+import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { keepFirstPerPair, pairIndex } from '../../../shared/clone-pairs/pair-index.mts';
 import { evaluateDuplicates } from '../../../shared/rules/duplicates.mts';
 import {
   projectFile,
@@ -7,7 +9,9 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../shared/ingest/report-records.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import type { DuplicateClone } from '../../../core/tooling/jscpd/duplicate-scan.mts';
+import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
+import { javaCloneNoise } from './clones/java-clones.mts';
 import { isAccessorOnly, isDataTable } from './cpd/boilerplate.mts';
 import { LITERAL_OR_COMMENT } from '../ingest/source-text.mts';
 import {
@@ -17,6 +21,7 @@ import {
   skippedPaths,
   type CpdFinding,
 } from './cpd/cpd-report.mts';
+import { liesUnderRoot } from '../builds/paths/module-path.mts';
 
 type Side = {
   readonly file: string;
@@ -33,11 +38,6 @@ type Clone = {
   readonly lines: number;
   readonly tokens: number;
 };
-type CoveredClone = {
-  readonly first: Pick<Side, 'file' | 'line'>;
-  readonly second: Pick<Side, 'file' | 'line'>;
-  readonly lines?: number;
-};
 type Range = Pick<Side, 'file' | 'line' | 'endLine'>;
 type CoveredRanges = { readonly first: Range; readonly second: Range };
 type Reportable = CpdFinding & { readonly location?: unknown };
@@ -45,12 +45,8 @@ type FindingsOptions = {
   readonly projectRoot: string;
   readonly sourceRoots?: readonly string[];
   readonly testRoots: readonly string[];
-  readonly module?: unknown;
+  readonly module?: GuardModule | undefined;
 };
-
-const evaluate: (clones: readonly Clone[], tool: string) => Reportable[] = evaluateDuplicates;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const literalOrComment: RegExp = LITERAL_OR_COMMENT;
 
 const DUPLICATES_TOOL = 'duplicates';
 const TEST_ADVICE =
@@ -81,7 +77,7 @@ function lineReader(projectRoot: string): LineReader {
     if (known !== undefined) {
       return known;
     }
-    const absolute = projectFileOf(projectRoot, file);
+    const absolute = projectFile(projectRoot, file);
     const lines =
       absolute !== undefined && existsSync(absolute)
         ? readFileSync(absolute, 'utf8').split(/\r?\n/)
@@ -108,7 +104,7 @@ function clonedText(lines: readonly string[], side: Side): string {
 
 export function tokenShape(text: string): string {
   return text
-    .replace(literalOrComment, ' ')
+    .replace(LITERAL_OR_COMMENT, ' ')
     .replace(NUMBER, ' ')
     .replace(WORD, ' ')
     .replace(/\s+/g, '');
@@ -177,22 +173,25 @@ function isBoilerplate(clone: Clone): boolean {
   return clone.fragment !== '' && (isAccessorOnly(clone.fragment) || isDataTable(clone.fragment));
 }
 
-function distinctClones(clones: readonly Clone[]): Clone[] {
-  const kept: Clone[] = [];
-  for (const clone of clones) {
-    if (!(overlaps(clone.first, clone.second) || kept.some((other) => sameClone(clone, other)))) {
-      kept.push(clone);
-    }
-  }
-  return kept;
+export function distinctClones<Item extends Pick<Clone, 'first' | 'second'>>(
+  clones: readonly Item[],
+): Item[] {
+  return keepFirstPerPair(
+    clones.filter((clone) => !overlaps(clone.first, clone.second)),
+    sameClone,
+  );
 }
 
-function jscpdRange(side: Pick<Side, 'file' | 'line'>, lines: number | undefined): Range {
-  return { file: side.file, line: side.line, endLine: side.line + (lines ?? 1) - 1 };
+function jscpdRange(side: unknown, lines: unknown): Range {
+  const line = numberOr(fieldOf(side, 'line'), 0);
+  return { file: textOf(fieldOf(side, 'file')), line, endLine: line + numberOr(lines, 1) - 1 };
 }
 
 function cloneList(xml: string, projectRoot: string): Clone[] {
-  return distinctClones(cpdClones(xml, projectRoot)).filter((clone) => !isBoilerplate(clone));
+  const isNoise = javaCloneNoise(projectRoot);
+  return distinctClones(cpdClones(xml, projectRoot)).filter(
+    (clone) => !(isBoilerplate(clone) || isNoise(clone)),
+  );
 }
 
 function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
@@ -205,18 +204,18 @@ function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[]
 }
 
 export function coveredByCpd(
-  modules: readonly unknown[],
+  modules: readonly { readonly reportRoot: string }[],
   projectRoot: string,
-): (clone: CoveredClone) => boolean {
-  const cpdCloneList = modules.flatMap((module) =>
-    readCpdRanges(textOf(fieldOf(module, 'reportRoot')), projectRoot),
+): (clone: DuplicateClone) => boolean {
+  const cpdRangesOf = pairIndex(
+    modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot)),
   );
   return (clone) => {
     const range = {
-      first: jscpdRange(clone.first, clone.lines),
-      second: jscpdRange(clone.second, clone.lines),
+      first: jscpdRange(clone['first'], clone['lines']),
+      second: jscpdRange(clone['second'], clone['lines']),
     };
-    return cpdCloneList.some((other) => sameClone(range, other));
+    return cpdRangesOf(range).some((other) => sameClone(range, other));
   };
 }
 
@@ -241,12 +240,12 @@ export function readCpdFindings(
   }
   const clones = cloneList(read.xml, projectRoot);
   function inTests(file: string): boolean {
-    return testRoots.some((root) => file.startsWith(`${root}/`));
+    return testRoots.some((root) => liesUnderRoot(root, file));
   }
   const shaped = clones
     .map((clone) => ({ ...clone, fragment: clone.shape }))
     .sort((left, right) => byPairAndShape(left, right));
-  const findings = evaluate(shaped, DUPLICATES_TOOL)
+  const findings = evaluateDuplicates(shaped, DUPLICATES_TOOL)
     .filter((finding) => finding.classification === 'enforceable')
     .map((finding) => withTestAdvice(finding, inTests))
     .map((finding) => ({

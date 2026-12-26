@@ -1,5 +1,12 @@
 import { type Socket, createServer } from 'node:net';
-import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
+import {
+  type ImmediateLease,
+  type KeptLease,
+  type LastingLease,
+  type Release,
+  type Semaphore,
+  createWeightedSemaphore,
+} from '../capacity.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { messageLines } from '../../../../shared/processes/memory/message-lines.mts';
 import { MEMORY_BROKER_VARIABLE } from '../../../../shared/processes/memory/memory-lease.mts';
@@ -15,7 +22,7 @@ export type MemoryBroker = {
   readonly environment: Readonly<Record<string, string>>;
   readonly close: () => Promise<void>;
   readonly failure?: string;
-  readonly resident?: Semaphore;
+  readonly resident?: Semaphore & LastingLease;
 };
 
 type Lease = {
@@ -27,7 +34,7 @@ type Lease = {
 
 /** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
 export type Ledger = {
-  readonly semaphore: Semaphore;
+  readonly semaphore: Semaphore & Partial<ImmediateLease & KeptLease>;
   readonly capacity: number;
   readonly resident?: { megabytes: number };
 };
@@ -77,6 +84,47 @@ async function admit(
   return { kind: 'granted' };
 }
 
+type Immediate = { readonly weight: number; readonly kept: boolean };
+
+async function acquireNow(
+  ledger: Ledger,
+  { weight, kept }: Immediate,
+  revoke: () => void,
+): Promise<Release | undefined> {
+  if (weight > admissible(ledger)) {
+    return undefined;
+  }
+  return kept
+    ? await ledger.semaphore.tryAcquireKept?.(weight)
+    : await ledger.semaphore.tryAcquire?.(weight, revoke);
+}
+
+async function admitNow(
+  { socket, id, lease }: Request,
+  ledger: Ledger,
+  asked: Immediate,
+): Promise<Admission> {
+  const answer = { written: false, revoked: false };
+  function revoke(): void {
+    answer.revoked = true;
+    if (answer.written && !socket.destroyed) {
+      socket.write(`${JSON.stringify({ id, revoke: true })}\n`);
+    }
+  }
+  const release = await acquireNow(ledger, asked, revoke);
+  if (release !== undefined && (lease.cancelled || socket.destroyed)) {
+    release();
+    return { kind: 'cancelled' };
+  }
+  lease.release = release;
+  socket.write(`${JSON.stringify(release === undefined ? { id, refused: true } : { id })}\n`);
+  answer.written = true;
+  if (answer.revoked) {
+    revoke();
+  }
+  return { kind: release === undefined ? 'withdrawn' : 'granted' };
+}
+
 export type LeaseRequests = { readonly handle: (line: string) => void; readonly close: () => void };
 
 export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequests {
@@ -94,7 +142,12 @@ export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequest
         withdraw: new AbortController(),
       };
       leases.set(id, lease);
-      lease.granting = admit({ socket, id, lease }, ledger, Math.max(0, Math.floor(megabytes)));
+      const weight = Math.max(0, Math.floor(megabytes));
+      const request = { socket, id, lease };
+      lease.granting =
+        fieldOf(message, 'now') === true
+          ? admitNow(request, ledger, { weight, kept: fieldOf(message, 'kept') === true })
+          : admit(request, ledger, weight);
       return;
     }
     endLease(leases.get(id));
@@ -121,9 +174,12 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Semaphore {
-  return {
-    async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
+function residentSemaphore(
+  ledger: Semaphore & LastingLease,
+  resident: { megabytes: number },
+): Semaphore & LastingLease {
+  function counted(acquire: Semaphore['acquire']): Semaphore['acquire'] {
+    return async (weight, signal) => {
       resident.megabytes += weight;
       let held = true;
       function giveBack(): void {
@@ -133,7 +189,7 @@ function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Sem
         }
       }
       try {
-        const release = await ledger.semaphore.acquire(weight, signal);
+        const release = await acquire(weight, signal);
         return () => {
           giveBack();
           release();
@@ -142,20 +198,22 @@ function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Sem
         giveBack();
         throw error;
       }
-    },
-  };
+    };
+  }
+  return { acquire: counted(ledger.acquire), acquireLasting: counted(ledger.acquireLasting) };
 }
 
 export async function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
   const resident = { megabytes: 0 };
+  const weighted = createWeightedSemaphore(capacityMegabytes);
   const ledger: Ledger = {
-    semaphore: createWeightedSemaphore(capacityMegabytes),
+    semaphore: weighted,
     capacity: capacityMegabytes,
     resident,
   };
   const broker = await serveLedger(ledger);
   return broker.failure === undefined
-    ? { ...broker, resident: residentSemaphore(ledger, resident) }
+    ? { ...broker, resident: residentSemaphore(weighted, resident) }
     : broker;
 }
 

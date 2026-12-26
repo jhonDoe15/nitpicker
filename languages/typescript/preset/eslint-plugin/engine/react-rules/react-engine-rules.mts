@@ -7,9 +7,9 @@ import { renderedPerItemElsewhere } from '../../rules/react/support/render-sites
 import {
   CLIENT_DIRECTIVE,
   SERVER_COMPONENT_PACKAGES,
-} from '../../rules/react/purity/react-no-uncached-use-promise.mts';
-import { UNESCAPED_SETTING } from '../../rules/react/i18n/react-i18next-escape-value.mts';
-import { serverRendered } from '../../rules/react/hydration/react-no-hydration-mismatch.mts';
+  serverRendered,
+  UNESCAPED_SETTING,
+} from './react-project-facts.mts';
 import { optionFacts } from '../fact-builders.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 
@@ -48,6 +48,7 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['react-no-random-key', {}],
   ['react-no-render-side-effect', {}],
+  ['react-no-out-of-order-response', {}],
   ['react-no-stale-state-update', {}],
   [
     'react-no-uncached-use-promise',
@@ -61,6 +62,7 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       },
     },
   ],
+  ['react-no-unstable-hook-dependency', WITHOUT_REACT_COMPILER],
   ['react-no-unstable-memo-props', WITHOUT_REACT_COMPILER],
   ['react-no-unstable-selector-result', {}],
   ['react-no-unstable-store-subscribe', WITHOUT_REACT_COMPILER],

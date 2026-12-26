@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-store-subscribe.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-store-subscribe-'));
 const compiled = path.join(root, 'compiled');
@@ -57,7 +56,7 @@ function fresh(body: string, what: string) {
   };
 }
 
-tester.run('react-no-unstable-store-subscribe', rule, {
+tester.run('react-no-unstable-store-subscribe', {
   valid: [
     { filename, code: inHook('return useSyncExternalStore(subscribe, getSnapshot);') },
     {
@@ -141,4 +140,14 @@ tester.run('react-no-unstable-store-subscribe', rule, {
       errors: [{ messageId: 'freshSnapshot' as const, data: { what: 'a new array' } }],
     },
   ],
+});
+
+tester.run('react-no-unstable-store-subscribe: a function declared twice', {
+  valid: [
+    {
+      filename,
+      code: 'export function Panel() { function subscribe(notify) { return on(notify); } function subscribe(notify) { return on(notify); } return useSyncExternalStore(subscribe, read); }',
+    },
+  ],
+  invalid: [],
 });

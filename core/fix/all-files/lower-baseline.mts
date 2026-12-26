@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { DEFAULT_LEGACY_INVENTORY } from '../../../shared/legacy-inventory.mts';
+import { DEFAULT_LEGACY_INVENTORY } from '../../../shared/inventory/legacy-inventory.mts';
 import { containedPath } from '../tool-steps/paths/contained-path.mts';
 import { messageOf, parseJson } from '../../../shared/values/readers.mts';
 import {
@@ -7,7 +7,6 @@ import {
   inventoryFields,
   keyParts,
   sitesOf,
-  writeTexts,
   type Change,
   type Counts,
   type Current,
@@ -19,6 +18,7 @@ import {
   type Site,
   type Untouched,
 } from './baseline-types.mts';
+import { writeTexts } from '../engine/write-texts.mts';
 
 const FIXED_LINE = /^(.+):\d+ (\S+) \([^)]*\)$/u;
 const INDENT = /^\{\r?\n([ \t]+)"/u;
@@ -94,9 +94,9 @@ function ambiguousNotes(ambiguous: readonly string[], name: string) {
 }
 
 function untouchedNotes({ sites, selectedRules, counts }: Untouched, name: string) {
-  const counted = [...counts.keys()].map((key) => keyParts(key)[1]);
+  const counted = new Set([...counts.keys()].map((key) => keyParts(key)[1]));
   return selectedRules
-    .filter((rule) => !counted.includes(rule) && sites.some((site) => ruleMatches(site.rule, rule)))
+    .filter((rule) => !counted.has(rule) && sites.some((site) => ruleMatches(site.rule, rule)))
     .map(
       (rule) =>
         `${name}: left the allowances for ${rule} as is, because no fix of it was applied and counted`,

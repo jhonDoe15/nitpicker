@@ -1,6 +1,8 @@
 //! `no-forwarding-method-alias`: a method of a class that only passes its parameters to another method of the
 //! same class with the same parameter and return types.
-use super::members::{alias_call, callee_name, is_candidate, is_later_of_mutual, key_name, methods_of, names_written_on_this};
+use super::members::{
+    alias_call, callee_name, is_candidate, is_later_of_mutual, key_name, methods_of, names_written_on_this,
+};
 use super::signatures::{has_same_signature, inherits_member, is_void_result, target_declaration};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -37,22 +39,39 @@ fn verdict(types: &mut Types, written: &HashSet<String>, found: &Match) -> Optio
     let name = key_name(found.member)?;
     let target_name = callee_name(found.call);
     let function = found.member.node("value")?;
-    let overloaded = methods_of(found.class).into_iter().filter(|other| key_name(*other).as_deref() == Some(name.as_str())).count();
-    let first_returns = function.node("body")?.nodes("body").first().is_some_and(|statement| statement.is("ReturnStatement"));
-    if overloaded != 1 || !is_later_of_mutual(found.class, found.member, found.call) || is_reassigned(written, [&name, &target_name]) {
+    let overloaded = methods_of(found.class)
+        .into_iter()
+        .filter(|other| key_name(*other).as_deref() == Some(name.as_str()))
+        .count();
+    let first_returns = function
+        .node("body")?
+        .nodes("body")
+        .first()
+        .is_some_and(|statement| statement.is("ReturnStatement"));
+    if overloaded != 1
+        || !is_later_of_mutual(found.class, found.member, found.call)
+        || is_reassigned(written, [&name, &target_name])
+    {
         return None;
     }
     let class = handle_of(types, found.class, kind::CLASS_DECLARATION)?;
     let own = handle_of(types, found.member, kind::METHOD_DECLARATION)?;
     let property = found.call.node("callee")?.node("property")?;
-    let property_kind = if property.is("PrivateIdentifier") { kind::PRIVATE_IDENTIFIER } else { kind::IDENTIFIER };
+    let property_kind = if property.is("PrivateIdentifier") {
+        kind::PRIVATE_IDENTIFIER
+    } else {
+        kind::IDENTIFIER
+    };
     let property = handle_of(types, property, property_kind)?;
     let (target, target_facts) = target_declaration(types, &property, &class)?;
     let own_facts = types.method_facts(&own)?;
     if !own_facts.is_method || target == own || (function.flag("async") && !target_facts.asynchronous) {
         return None;
     }
-    if !(first_returns || is_void_result(types, &own)) || !has_same_signature(types, (&own, &own_facts), (&target, &target_facts)) || own_facts.deprecated {
+    if !(first_returns || is_void_result(types, &own))
+        || !has_same_signature(types, (&own, &own_facts), (&target, &target_facts))
+        || own_facts.deprecated
+    {
         return None;
     }
     let class_facts = types.class_facts(&class)?;
@@ -60,14 +79,23 @@ fn verdict(types: &mut Types, written: &HashSet<String>, found: &Match) -> Optio
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let mut written: HashMap<u32, HashSet<String>> = HashMap::new();
     let mut found = Vec::new();
     for member in view.nodes().filter(|node| node.is("MethodDefinition")) {
-        let class = member.parent().and_then(|body| body.parent()).filter(|class| class.is("ClassDeclaration"));
-        let Some(class) = class.filter(|_| is_candidate(member)) else { continue };
+        let class = member
+            .parent()
+            .and_then(|body| body.parent())
+            .filter(|class| class.is("ClassDeclaration"));
+        let Some(class) = class.filter(|_| is_candidate(member)) else {
+            continue;
+        };
         let Some(call) = alias_call(member) else { continue };
-        let names = written.entry(class.index).or_insert_with(|| names_written_on_this(class));
+        let names = written
+            .entry(class.index)
+            .or_insert_with(|| names_written_on_this(class));
         let mut types = types.borrow_mut();
         let rename = verdict(&mut types, names, &Match { member, class, call });
         if types.refused.is_some() {

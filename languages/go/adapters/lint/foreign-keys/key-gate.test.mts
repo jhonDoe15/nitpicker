@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { useGitFixtures, writeFiles } from '../../../fix/test-support/git-fixtures.mts';
-import { withoutGatedForeignKeys } from '../../typed/go-report-readers.mts';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
+import { withoutGatedForeignKeys } from './key-gate.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const MODEL_FILE = 'models/pet.go';

@@ -1,0 +1,60 @@
+{
+  "id": "no-uncommitted-transaction",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "modrinth-bank-balances",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "39cf84bcdfff",
+          "rule": "no-uncommitted-transaction",
+          "file": "apps/labrinth/src/queue/payouts.rs",
+          "line": 1080,
+          "message": "`transaction` writes and `commit` is never called on it: a transaction rolls back when it is dropped, so the writes are lost although the function succeeds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "modrinth-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "39cf84bcdfff",
+          "rule": "no-uncommitted-transaction",
+          "file": "apps/labrinth/src/queue/payouts.rs",
+          "line": 1080,
+          "message": "`transaction` writes and `commit` is never called on it: a transaction rolls back when it is dropped, so the writes are lost although the function succeeds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import { concernOf } from './infrastructure-classes.mts';
 import { isAdapter, isDomain } from './domain-roles.mts';
 import type { ClassEdge, ClassEntry, LibraryEdge, LibraryHit, Reach } from './domain-types.mts';
-import { appendAll } from '../../../../shared/lists/lists.mts';
+import { addToGroup, appendAll } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 function byName(left: ClassEntry, right: ClassEntry): number {
   return `${left.file}\0${left.name}`.localeCompare(`${right.file}\0${right.name}`);
@@ -32,7 +33,7 @@ function importersOf(edges: readonly ClassEdge[]): Map<ClassEntry, ClassEntry[]>
   for (const { source, target } of helperEdges.toSorted((left, right) =>
     byName(left.source, right.source),
   )) {
-    importers.set(target, [...(importers.get(target) ?? []), source]);
+    addToGroup(importers, target, source);
   }
   return importers;
 }
@@ -74,9 +75,5 @@ export function reachPath(
   { hits, next }: Reach,
 ): { path: ClassEntry[]; hit: LibraryHit } {
   const path = pathFrom(entry, next);
-  const hit = hits.get(path.at(-1) ?? entry);
-  if (hit === undefined) {
-    throw new Error(`No library hit for ${entry.name}`);
-  }
-  return { path, hit };
+  return { path, hit: present(hits.get(present(path.at(-1)))) };
 }

@@ -1,13 +1,7 @@
 import { fieldOf, isPlainObject } from '../../../shared/values/readers.mts';
 import type { WorkspaceDeclaration } from '../project-types.mts';
-import {
-  readPyproject as untypedReadPyproject,
-  uvWorkspaceOf as untypedUvWorkspaceOf,
-} from '../../configuration/project-checks/uv-workspace.mts';
+import { readPyproject, uvWorkspaceOf } from '../../configuration/project-checks/uv-workspace.mts';
 import { workspaceMembers } from './javascript-workspaces.mts';
-
-const readPyproject: (directory: string) => unknown = untypedReadPyproject;
-const uvWorkspaceOf: (directory: string) => object | undefined = untypedUvWorkspaceOf;
 
 const UV_ORIGIN = 'uv workspace';
 export const PYTHON_MARKERS = [
@@ -53,6 +47,7 @@ export function pythonWorkspace(
   const members = workspaceMembers(uvPatterns(workspace), pythonDirectories);
   return {
     declared: true,
+    presets: ['python'],
     members: [...own, ...members.map((directory) => ({ path: directory, origin: UV_ORIGIN }))],
   };
 }

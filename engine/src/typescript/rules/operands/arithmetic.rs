@@ -1,8 +1,7 @@
-//! `operand-arithmetic.mts`: `* 0` and `& 0` that erase an operand, and compound assignments whose right side
-//! applies the target again.
+//! `* 0` and `& 0` that erase an operand, and compound assignments whose right side applies the target again.
 use super::terms::{is_effect_free, is_stable};
 use crate::typescript::rules::logic_terms::estree::{text_of, to_term};
-use crate::typescript::rules::logic_terms::{key, Term};
+use crate::typescript::rules::logic_terms::{Term, key};
 use crate::typescript::rules::support::view::Node;
 
 const REASSOCIATED: [&str; 12] = ["+", "-", "*", "/", "%", "&", "|", "^", "**", "<<", ">>", ">>>"];
@@ -15,36 +14,64 @@ fn is_zero(term: &Term) -> bool {
 }
 
 fn is_constant(term: &Term) -> bool {
-    let inner = if term.kind == "unary" { term.children.first() } else { Some(term) };
+    let inner = if term.kind == "unary" {
+        term.children.first()
+    } else {
+        Some(term)
+    };
     inner.is_some_and(|inner| inner.kind == "literal")
 }
 
 /// The erased operand as the message shows it, and the operator.
 pub fn erasing(node: Node, source: &str) -> Option<(String, String)> {
-    let operator = node.text("operator").filter(|operator| matches!(operator.as_ref(), "*" | "&"))?;
-    let sides: Vec<(Node, Term)> = [node.node("left"), node.node("right")].into_iter().flatten().map(|side| (side, to_term(side, source))).collect();
+    let operator = node
+        .text("operator")
+        .filter(|operator| matches!(operator.as_ref(), "*" | "&"))?;
+    let sides: Vec<(Node, Term)> = [node.node("left"), node.node("right")]
+        .into_iter()
+        .flatten()
+        .map(|side| (side, to_term(side, source)))
+        .collect();
     let erased = sides.iter().any(|(_, term)| is_zero(term));
     let (side, term) = sides.iter().find(|(_, term)| !is_zero(term))?;
     if !erased || is_constant(term) || !is_effect_free(term) {
         return None;
     }
     let text = text_of(source, *side);
-    let shown = if PLAIN.contains(&side.kind()) { text.to_string() } else { format!("({text})") };
+    let shown = if PLAIN.contains(&side.kind()) {
+        text.to_string()
+    } else {
+        format!("({text})")
+    };
     Some((shown, operator.into_owned()))
 }
 
 fn is_chain_of(node: Node, operator: &str) -> bool {
-    let kind = if LOGICAL.contains(&operator) { "LogicalExpression" } else { "BinaryExpression" };
+    let kind = if LOGICAL.contains(&operator) {
+        "LogicalExpression"
+    } else {
+        "BinaryExpression"
+    };
     node.is(kind) && node.text("operator").as_deref() == Some(operator)
 }
 
 fn chain_operands<'v>(right: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    let lefts: Vec<Node> = std::iter::successors(Some(right), |node| if is_chain_of(*node, operator) { node.node("left") } else { None }).collect();
+    let lefts: Vec<Node> = std::iter::successors(Some(right), |node| {
+        if is_chain_of(*node, operator) {
+            node.node("left")
+        } else {
+            None
+        }
+    })
+    .collect();
     let leftmost = lefts.last().copied().unwrap_or(right);
     if !COMMUTATIVE.contains(&operator) {
         return vec![leftmost];
     }
-    let rights = lefts.iter().filter(|node| is_chain_of(**node, operator)).filter_map(|node| node.node("right"));
+    let rights = lefts
+        .iter()
+        .filter(|node| is_chain_of(**node, operator))
+        .filter_map(|node| node.node("right"));
     std::iter::once(leftmost).chain(rights).collect()
 }
 

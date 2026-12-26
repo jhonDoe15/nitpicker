@@ -10,9 +10,11 @@ mod refs;
 use super::unwrap;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
+pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub const IMMUTABILITY: &str = immutability::RULE;
 pub const PURITY: &str = purity::RULE;
@@ -28,13 +30,13 @@ pub const CHECKS: [(&str, fn(&mut Context)); 5] = [
     (STATIC_COMPONENTS, per_render::static_components),
 ];
 
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
-const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
-
-/// `Check.isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
+const TYPE_EXPRESSIONS: [&str; 5] = [
+    "TSAsExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSInstantiationExpression",
+];
 
 /// `Check.isTypeExpression`.
 pub fn is_type_expression(node: Node) -> bool {
@@ -93,17 +95,26 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
     let target = unwrap(node);
     match target.kind() {
         "Identifier" | "MemberExpression" => vec![target],
-        "ArrayPattern" => target.list("elements").into_iter().flatten().flat_map(assignment_targets).collect(),
-        "AssignmentPattern" => target.node("left").map(assignment_targets).unwrap_or_default(),
+        "ArrayPattern" => target
+            .list("elements")
+            .into_iter()
+            .flatten()
+            .flat_map(assignment_targets)
+            .collect(),
+        "AssignmentPattern" => target.node("left").map_or_default(assignment_targets),
         "ObjectPattern" => target
             .nodes("properties")
             .into_iter()
             .flat_map(|property| {
-                let key = if property.is("RestElement") { "argument" } else { "value" };
-                property.node(key).map(assignment_targets).unwrap_or_default()
+                let key = if property.is("RestElement") {
+                    "argument"
+                } else {
+                    "value"
+                };
+                property.node(key).map_or_default(assignment_targets)
             })
             .collect(),
-        "RestElement" => target.node("argument").map(assignment_targets).unwrap_or_default(),
+        "RestElement" => target.node("argument").map_or_default(assignment_targets),
         _ => Vec::new(),
     }
 }
@@ -112,16 +123,18 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
 pub fn property_name(property: Node) -> Option<String> {
     let key = unwrap(property.node("key")?);
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if key.is("Literal") && matches!(key.get("value"), Value::Text(..)) {
-        return key.text("value").map(|value| value.into_owned());
+        return key.text("value").map(Cow::into_owned);
     }
     if key.is("TemplateLiteral") && key.nodes("expressions").is_empty() {
         let quasi = key.nodes("quasis").into_iter().next()?;
-        let Value::Node(index) = quasi.get("value") else { return None };
+        let Value::Node(index) = quasi.get("value") else {
+            return None;
+        };
         let value = quasi.view.at(index);
-        return value.text("cooked").or_else(|| value.text("raw")).map(|text| text.into_owned());
+        return value.text("cooked").or_else(|| value.text("raw")).map(Cow::into_owned);
     }
     None
 }

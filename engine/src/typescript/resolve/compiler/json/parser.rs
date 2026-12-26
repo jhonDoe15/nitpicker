@@ -26,8 +26,16 @@ impl Parser {
     pub fn new(text: &str) -> Parser {
         let (tokens, broken) = scan::tokens(text);
         let unread = |first: char| first.is_ascii_digit() || first == '\\';
-        let skipped = tokens.iter().any(|token| matches!(token, Token::Other(other) if other.starts_with(unread)));
-        Parser { tokens, at: 0, lists: Vec::new(), broken, skipped }
+        let skipped = tokens
+            .iter()
+            .any(|token| matches!(token, Token::Other(other) if other.starts_with(unread)));
+        Parser {
+            tokens,
+            at: 0,
+            lists: Vec::new(),
+            broken,
+            skipped,
+        }
     }
 
     pub(super) fn token(&self) -> &Token {
@@ -43,7 +51,11 @@ impl Parser {
     }
 
     pub(super) fn expect(&mut self, token: &Token) {
-        if self.token() == token { self.next() } else { self.broken = true }
+        if self.token() == token {
+            self.next();
+        } else {
+            self.broken = true;
+        }
     }
 
     /// What the compiler makes of the whole file: its object, the first object of a root list, or else nothing.
@@ -73,26 +85,31 @@ impl Parser {
         }
         match found.as_slice() {
             [(object, true)] => object.clone(),
-            [(Json::List(items), false)] => {
-                items.iter().find(|item| matches!(item, Json::Object(_))).cloned().unwrap_or(Json::Object(Vec::new()))
-            }
+            [(Json::List(items), false)] => items
+                .iter()
+                .find(|item| matches!(item, Json::Object(_)))
+                .cloned()
+                .unwrap_or(Json::Object(Vec::new())),
             [] | [_] => Json::Object(Vec::new()),
             many => many
                 .iter()
                 .find(|(_, object)| *object)
-                .map(|(value, _)| value.clone())
-                .unwrap_or(Json::Object(Vec::new())),
+                .map_or(Json::Object(Vec::new()), |(value, _)| value.clone()),
         }
     }
 
     fn is_member(token: &Token) -> bool {
-        matches!(token, Token::Open('[') | Token::Text(_) | Token::Number(_) | Token::Name(_))
-            || matches!(token, Token::Other(other) if matches!(other.as_str(), "*" | "..." | "." | "#"))
+        matches!(
+            token,
+            Token::Open('[') | Token::Text(_) | Token::Number(_) | Token::Name(_)
+        ) || matches!(token, Token::Other(other) if matches!(other.as_str(), "*" | "..." | "." | "#"))
     }
 
     fn starts_value(token: &Token) -> bool {
-        matches!(token, Token::Open(_) | Token::Text(_) | Token::Number(_) | Token::Name(_) | Token::Minus)
-            || matches!(token, Token::Other(other) if STARTS.contains(&other.as_str()) || other.starts_with('`'))
+        matches!(
+            token,
+            Token::Open(_) | Token::Text(_) | Token::Number(_) | Token::Name(_) | Token::Minus
+        ) || matches!(token, Token::Other(other) if STARTS.contains(&other.as_str()) || other.starts_with('`'))
     }
 
     fn is_element(token: &Token) -> bool {
@@ -119,7 +136,11 @@ impl Parser {
         self.lists.push(kind);
         loop {
             let token = self.token().clone();
-            let accepted = if kind == List::Members { Self::is_member(&token) } else { Self::is_element(&token) };
+            let accepted = if kind == List::Members {
+                Self::is_member(&token)
+            } else {
+                Self::is_element(&token)
+            };
             if accepted {
                 let start = self.at;
                 element(self);
@@ -240,7 +261,10 @@ impl Parser {
         }
         let literal = literal.filter(|_| {
             alone == self.at
-                && self.tokens.get(self.at - 1).is_some_and(|last| matches!(last, Token::Text(_) | Token::Number(_)))
+                && self
+                    .tokens
+                    .get(self.at - 1)
+                    .is_some_and(|last| matches!(last, Token::Text(_) | Token::Number(_)))
         });
         self.expect(&Token::Close(']'));
         literal
@@ -259,7 +283,9 @@ impl Parser {
                 Json::Number(number)
             }
             Token::Minus if matches!(self.ahead(1), Token::Number(_)) => {
-                let Token::Number(number) = self.ahead(1).clone() else { unreachable!() };
+                let Token::Number(number) = self.ahead(1).clone() else {
+                    unreachable!()
+                };
                 self.at += 2;
                 Json::Number(-number)
             }
@@ -289,5 +315,9 @@ impl Parser {
 }
 
 fn number_text(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 1e21 { format!("{}", number as i64) } else { format!("{number}") }
+    if number.fract() == 0.0 && number.abs() < 1e21 {
+        format!("{}", number as i64)
+    } else {
+        format!("{number}")
+    }
 }

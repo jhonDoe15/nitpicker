@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { reactSyntaxConfigFor } from './react-scope.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-test-scope-'));
 const files = {
@@ -38,8 +39,12 @@ const eslint = new ESLint({
 });
 
 async function ruleIdsFor(file: string, code: string) {
-  const [result] = await eslint.lintText(code, { filePath: path.join(root, file) });
-  return (result?.messages ?? []).map(({ ruleId }) => ruleId);
+  const messages = await lintTextOnEngine(eslint, {
+    cwd: root,
+    code,
+    filename: path.join(root, file),
+  });
+  return messages.map(({ ruleId }) => ruleId);
 }
 
 const helperQueries = [

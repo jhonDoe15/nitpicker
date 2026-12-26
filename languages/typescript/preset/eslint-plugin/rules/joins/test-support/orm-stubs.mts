@@ -111,6 +111,7 @@ export function ormProject(extra: Record<string, string> = {}): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-collection-joins-')));
   write(root, 'node_modules/typeorm/index.d.ts', TYPEORM);
   write(root, 'node_modules/@mikro-orm/core/index.d.ts', MIKRO_ORM);
+  write(root, 'node_modules/@mikro-orm/core/package.json', JSON.stringify({ version: '6.6.21' }));
   write(root, 'node_modules/sequelize/index.d.ts', SEQUELIZE);
   write(root, 'src/entities.ts', ENTITIES);
   for (const [file, text] of Object.entries(extra)) {

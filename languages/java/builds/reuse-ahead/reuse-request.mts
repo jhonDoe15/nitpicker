@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import {
-  pathInside as untypedPathInside,
-  projectSourceFiles as untypedProjectSourceFiles,
-} from '../../adapters/review-rules/java-sources.mts';
+import type { SourceProject } from '../../adapters/review-rules/review-types.mts';
+import { pathInside, projectSourceFiles } from '../../adapters/review-rules/java-sources.mts';
 import { publishedOf } from '../../adapters/reuse/jvm-reuse-facts.mts';
 import {
   fieldOf,
@@ -13,7 +11,9 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import type { WideSources } from '../typed/source-rules.mts';
+import { configFiles } from './stamps/config-files.mts';
 
 type ReuseProject = {
   readonly qualifier: string;
@@ -27,19 +27,19 @@ type ReuseRun = {
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
 };
-type ReuseRequest = ReuseRun & { readonly projectRoot: string };
-type WideInputs = {
-  readonly projects: readonly unknown[];
+type SourceRun = {
+  readonly projects: readonly SourceProject[];
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
 };
+type ReuseRequest = ReuseRun & { readonly projectRoot: string };
 /** The inputs of the source-only review rules, as a review request carries them. */
-export type ReviewInputs = WideInputs & { readonly projectRoot: string };
+export type ReviewInputs = WideSources & { readonly projectRoot: string };
 
-const REUSE_PART = 'reuse';
-const REVIEW_PART = 'review';
+const readReview: (text: string) => ReviewInputs & { readonly part: string } = JSON.parse;
 
-const pathInside: (root: string, file: string) => string = untypedPathInside;
+export const REUSE_PART = 'reuse';
+export const REVIEW_PART = 'review';
 
 function reuseProject(project: unknown, kotlin: boolean): ReuseProject {
   const published = fieldOf(project, 'published');
@@ -55,21 +55,19 @@ function reuseProject(project: unknown, kotlin: boolean): ReuseProject {
   };
 }
 
-function reusePolicy(policy: JavaPolicy): JavaPolicy {
+export function reusePolicy(policy: JavaPolicy): JavaPolicy {
   return {
     exclude: policy.exclude,
     exceptions: policy.exceptions,
     baseline: { snapshot: fieldOf(policy['baseline'], 'snapshot') },
     baselineRoot: policy.baselineRoot,
     baselineMovesFile: policy.baselineMovesFile,
-    analyzeGeneratedSources: policy.analyzeGeneratedSources === true,
+    ...(policy.analyzeGeneratedSources === true ? { analyzeGeneratedSources: true } : {}),
+    engineSetting: policy.engineSetting,
   };
 }
 
-export function reuseRequest(
-  projectRoot: string,
-  { projects, kotlin, policy }: WideInputs,
-): string {
+export function reuseRequest(projectRoot: string, { projects, kotlin, policy }: SourceRun): string {
   return JSON.stringify({
     part: REUSE_PART,
     projectRoot,
@@ -117,7 +115,7 @@ function partsOf(value: unknown): Pending[] {
     : [];
 }
 
-function survivesJson(value: unknown): boolean {
+export function survivesJson(value: unknown): boolean {
   const pending: Pending[] = [{ value, inArray: false }];
   for (const next of pending) {
     if (!readsBackAlone(next)) {
@@ -137,7 +135,7 @@ function survivesJson(value: unknown): boolean {
  */
 export function reviewRequest(
   projectRoot: string,
-  { projects, kotlin, policy }: WideInputs,
+  { projects, kotlin, policy }: SourceRun,
 ): string | undefined {
   const request = {
     part: REVIEW_PART,
@@ -151,21 +149,13 @@ export function reviewRequest(
 
 /** The inputs of a review request, or undefined for a request of another part. */
 export function reviewInputsOf(request: string): ReviewInputs | undefined {
-  const parsed: unknown = JSON.parse(request);
-  if (fieldOf(parsed, 'part') !== REVIEW_PART) {
-    return undefined;
-  }
-  return {
-    projectRoot: textOf(fieldOf(parsed, 'projectRoot')),
-    kotlin: fieldOf(parsed, 'kotlin') === true,
-    projects: listOf(fieldOf(parsed, 'projects')),
-    policy: fieldsOf(fieldOf(parsed, 'policy')),
-  };
+  const { part, ...inputs } = readReview(request);
+  return part === REVIEW_PART ? inputs : undefined;
 }
 
 /** The part a request computes, which keys which runs replace each other. */
 export function partOf(request: string): string {
-  return reviewInputsOf(request) === undefined ? REUSE_PART : REVIEW_PART;
+  return textOf(fieldOf(JSON.parse(request), 'part'));
 }
 
 export function requestOf(request: string): ReuseRequest {
@@ -179,39 +169,37 @@ export function requestOf(request: string): ReuseRequest {
   };
 }
 
-function sourceFileNames(
-  projectRoot: string,
-  options: Parameters<typeof untypedProjectSourceFiles>[1],
-): string[] {
-  return [...untypedProjectSourceFiles(projectRoot, options).keys()];
-}
-
 function sourceFiles(
   projectRoot: string,
-  { projects, kotlin, policy }: WideInputs,
+  { projects, kotlin, policy }: SourceRun,
   test: boolean,
 ): string[] {
-  return textsOf(
-    callUntyped(sourceFileNames, projectRoot, {
-      projects,
-      kotlin,
-      exclude: textsOf(policy.exclude),
-      test,
-    }),
-  );
+  const files = projectSourceFiles(projectRoot, {
+    projects,
+    kotlin,
+    exclude: policy.exclude,
+    test,
+  });
+  return [...files.keys()];
 }
 
 /**
  * A hash of each source an ahead run read, to drop a result whose sources changed after it ran:
- * the main sources, and for the review part the test sources too.
+ * the main sources, and for the review part the test sources and the Spring config files too. A part
+ * that starts after the build has none, since nothing writes sources any more.
  */
 export function sourceStamps(request: string): Record<string, string> {
+  if (![REUSE_PART, REVIEW_PART].includes(partOf(request))) {
+    return {};
+  }
   const review = reviewInputsOf(request);
   const inputs = review ?? requestOf(request);
   const { projectRoot } = inputs;
   const files = [
     ...sourceFiles(projectRoot, inputs, false),
-    ...(review === undefined ? [] : sourceFiles(projectRoot, inputs, true)),
+    ...(review === undefined
+      ? []
+      : [...sourceFiles(projectRoot, inputs, true), ...configFiles(projectRoot, inputs.projects)]),
   ];
   return Object.fromEntries(
     files.map((file) => [

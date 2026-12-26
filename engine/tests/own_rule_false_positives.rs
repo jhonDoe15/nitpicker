@@ -1,9 +1,15 @@
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 // The rule list the preset ships, which most tests run.
 fn shipped_rules() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("all.json")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("rules")
+        .join("all.json")
 }
 
 // Runs one rule on a fixture directory and returns the raw findings of the legacy report.
@@ -16,10 +22,13 @@ fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Val
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     // Tests run in parallel and may run the same rule and fixture under different rules files.
     let tag = rules.file_stem().and_then(|stem| stem.to_str()).unwrap_or("rules");
-    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}.json", std::process::id());
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let name = format!(
+        "nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}-{run}.json",
+        std::process::id()
+    );
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures").join("own-rule-fp").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
@@ -42,8 +51,10 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
 
 /// Runs one rule of `rules` over a fixture and returns the reported lines, sorted.
 fn lines_with(rule: &str, fixture: &str, rules: &Path) -> Vec<u64> {
-    let mut lines: Vec<u64> =
-        findings_with(rule, fixture, rules).iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    let mut lines: Vec<u64> = findings_with(rule, fixture, rules)
+        .iter()
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
     lines.sort_unstable();
     lines
 }
@@ -75,7 +86,10 @@ fn optional_get_accepts_guards_on_calls_fields_and_earlier_operands() {
 /// `log...` helper) and returns a default, directly or from a `...Default` method, is.
 #[test]
 fn a_catch_that_recovers_or_exits_is_not_reported() {
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"), [40, 50, 60]);
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"),
+        [40, 50, 60]
+    );
 }
 
 /// A catch that records the failure (a listed failure sink, a field counter increment), parses (a JSON parse only
@@ -89,8 +103,14 @@ fn a_catch_that_recovers_or_exits_is_not_reported() {
 /// different call after the `try`.
 #[test]
 fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-shapes"), [64, 88, 125, 141, 171, 180, 197, 206, 223, 237]);
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"), [27, 39, 47, 56, 69, 86, 96, 110, 122, 139, 148]);
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catch-shapes"),
+        [64, 88, 125, 141, 171, 180, 197, 206, 223, 237]
+    );
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"),
+        [27, 39, 47, 56, 69, 86, 96, 110, 122, 139, 148]
+    );
 }
 
 /// A catch whose only act besides logging is bumping a counter field of the class (and that returns nothing) is not
@@ -99,7 +119,21 @@ fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
 /// sentinel check whose branch answers with a stand-in instead of throwing.
 #[test]
 fn a_catch_that_only_counts_or_a_try_that_only_meters_is_not_reported() {
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-counters"), [45, 54, 63, 73, 99, 116]);
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catch-counters"),
+        [45, 54, 63, 73, 99, 116]
+    );
+}
+
+/// A catch that sets a status or state field or setter to a failure constant records the failure, and a missing file is
+/// an answer around a single open (#4046). Still reported: a success or `null` status, a local or differently named
+/// target, an output file that cannot be created and a missing file that skips more work.
+#[test]
+fn a_catch_that_marks_a_failed_status_or_opens_a_missing_file_is_not_reported() {
+    assert_eq!(
+        lines_of("CatchOnlyLogsOrReturnsDefault", "catch-status"),
+        [58, 67, 77, 86, 95, 105, 113]
+    );
 }
 
 /// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on
@@ -112,7 +146,10 @@ fn a_catch_that_only_counts_or_a_try_that_only_meters_is_not_reported() {
 /// `Runnable`'s `run()` loop and a one-shot `run()` of a `Thread`.
 #[test]
 fn an_interrupt_catch_on_a_shutdown_path_or_a_flag_loop_is_not_reported() {
-    assert_eq!(lines_of("SwallowedInterrupt", "interrupts"), [52, 72, 105, 115, 125, 135, 146, 159, 168, 179, 256, 268]);
+    assert_eq!(
+        lines_of("SwallowedInterrupt", "interrupts"),
+        [52, 72, 105, 115, 125, 135, 146, 159, 168, 179, 256, 268]
+    );
 }
 
 /// A cancel counts only as the catch's first act after logging, on the future or executor the `try` waits on, with no
@@ -122,7 +159,10 @@ fn an_interrupt_catch_on_a_shutdown_path_or_a_flag_loop_is_not_reported() {
 /// flag-loop catch that returns; and a `Thread`'s `run()` that goes on after its loop or has no loop.
 #[test]
 fn an_interrupt_catch_cancels_only_the_awaited_work_and_leaves_every_loop() {
-    assert_eq!(lines_of("SwallowedInterrupt", "interrupt-cancels"), [60, 72, 83, 91, 102, 119, 129, 139, 149, 169, 188, 201]);
+    assert_eq!(
+        lines_of("SwallowedInterrupt", "interrupt-cancels"),
+        [60, 72, 83, 91, 102, 119, 129, 139, 149, 169, 188, 201]
+    );
 }
 
 /// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose
@@ -133,12 +173,81 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
     assert_eq!(lines_of("IoCallInLoop", "loop-io"), [33, 34, 35]);
 }
 
+/// Adding a row to a JDBC batch sends nothing, a batch sent every hundred rows is the advised form, and a query that
+/// takes a whole slice or part (directly, through a variable, in a map or in an early step) runs once per part. A
+/// batch sent for each row, a slice of one item, a query that ignores the part and a query per item of a part still
+/// are calls per item.
+#[test]
+fn a_loop_that_works_in_batches_is_not_per_item() {
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
+}
+
+/// The lines of a fixture that end in `// loud`.
+fn marked_lines(file: &str) -> Vec<u64> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/own-rule-fp")
+        .join(file);
+    let text = std::fs::read_to_string(path).expect("fixture");
+    text.lines()
+        .zip(1..)
+        .filter(|(line, _)| line.ends_with("// loud"))
+        .map(|(_, number)| number)
+        .collect()
+}
+
+/// The part may also be copied, streamed, assigned, put into a map or a parameter object, or added row by row to a
+/// batch. Its size, one of its items, a slice of one, slices per item of an outer loop and a batch per order still are
+/// calls per item.
+#[test]
+fn a_value_made_of_a_part_is_a_part_but_an_item_of_it_is_not() {
+    assert_eq!(
+        lines_of("IoCallInLoop", "chunk-loop-edges"),
+        marked_lines("chunk-loop-edges/p/ChunkLoopEdges.java")
+    );
+}
+
+/// A `subList` whose start is worked out anew from the item of the pass doesn't move along the list, so the query
+/// runs per item. A start that comes from the counter, or from a list of starts, does move.
+#[test]
+fn a_start_worked_out_from_the_item_makes_no_part() {
+    assert_eq!(
+        lines_of("IoCallInLoop", "slice-starts"),
+        marked_lines("slice-starts/p/SliceStarts.java")
+    );
+}
+
+/// A built request can take no limit any more, so one kept in a variable is as open as one built in the call. A wait
+/// with a limit on the answer, and a client whose requests all have a limit, are fine.
+#[test]
+fn an_http_wait_is_limited_on_the_request_or_on_the_answer() {
+    let requests = ["Quotes.java:18", "Quotes.java:23", "Quotes.java:27", "Quotes.java:33"];
+    let clients = [
+        "Clients.java:34",
+        "Clients.java:41",
+        "Clients.java:46",
+        "Clients.java:54",
+    ];
+    assert_eq!(
+        locations_of("HttpWithoutTimeout", "http-limits"),
+        [clients, requests].concat()
+    );
+}
+
+/// `timeout` in the chain limits the wait of `block`, unless a later step starts more remote work.
+#[test]
+fn a_blocking_wait_is_limited_by_a_timeout_in_the_chain() {
+    assert_eq!(
+        lines_of("ReactorBlockWithoutTimeout", "block-limits"),
+        [36, 40, 44, 51, 55]
+    );
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
-/// parameter and a value after an escaped backslash pair still are, and so is a whole pattern held in a variable named
-/// `regex`, which the message sends to `Pattern.compile`.
+/// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
+/// on purpose and is not reported.
 #[test]
 fn a_manually_escaped_value_is_not_reported() {
-    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [13, 13, 21, 25]);
+    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [21, 25]);
 }
 
 /// A class that only stores, compares or hands on a context or bean factory is not a service locator; a class that
@@ -160,13 +269,15 @@ fn every_method_level_request_mapping_is_reported() {
 /// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
 /// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
 /// of a filter that is not unique (also on the id together with another column), a query that is also read in another
-/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
-/// runs on every path), a `limit` inside a subquery and offset paging still are.
+/// way, `anyMatch` or `findFirst().orElse` over the rows, a `size() > 1` check on two rows that does not throw right
+/// after the query (it may not run on every path), a `limit` inside a subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
     assert_eq!(
         lines_of("UnorderedQuery", "queries"),
-        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+        [
+            30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156
+        ]
     );
 }
 
@@ -239,7 +350,10 @@ fn inverse_one_to_one_stays_reported_with_lazy() {
 /// an application schema, or whose table only shares a system schema's name, is still reported.
 #[test]
 fn system_schema_entities_need_no_version() {
-    assert_eq!(locations_of("JpaVersion", "versions"), ["Ledger.java:7", "Shipment.java:7"]);
+    assert_eq!(
+        locations_of("JpaVersion", "versions"),
+        ["Ledger.java:7", "Shipment.java:7"]
+    );
 }
 
 /// In a class that is an ORM type descriptor or a JPA attribute converter and names a legacy `java.sql` or `java.util`
@@ -248,7 +362,10 @@ fn system_schema_entities_need_no_version() {
 /// converter between `java.time` and text are each reported (#4062).
 #[test]
 fn a_type_converter_is_reported_once_for_the_default_zone() {
-    assert_eq!(lines_of("DefaultTimeZone", "zone-converters"), [16, 30, 40, 44, 50, 51, 55, 62, 66]);
+    assert_eq!(
+        lines_of("DefaultTimeZone", "zone-converters"),
+        [16, 30, 40, 44, 50, 51, 55, 62, 66]
+    );
 }
 
 /// A future whose wait is bounded by something the code shows is not reported: a timeout in the receiver chain
@@ -269,19 +386,24 @@ fn a_type_converter_is_reported_once_for_the_default_zone() {
 fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported() {
     assert_eq!(
         lines_of("UnboundedWait", "waits"),
-        [8, 19, 21, 22, 25, 28, 29, 34, 42, 42, 51, 52, 57, 59, 64, 64, 68, 70, 76, 86, 96, 114, 118, 118, 124, 130, 138, 146, 154, 158, 163, 171, 175, 179, 199, 210, 218, 222]
+        [
+            8, 19, 21, 22, 25, 28, 29, 34, 42, 42, 51, 52, 57, 59, 64, 64, 68, 70, 76, 86, 96, 114, 118, 118, 124, 130,
+            138, 146, 154, 158, 163, 171, 175, 179, 199, 210, 218, 222
+        ]
     );
 }
 
-/// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array (with
-/// an int offset and length) are not reported (#4083). A client passed to a constructor whose object is returned or
-/// stored in a field still is: neither proves the object keeps the client or that anyone closes it. So are a factory
-/// call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a sink name
-/// the class redeclares, a stream passed to a plain helper, a closeable built from a byte array and a file, and
-/// sockets built from a port.
+/// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array
+/// (with an int offset and length) are not reported (#4083). Nor is a client of `handedOffTypes` passed to a
+/// constructor whose object is returned or stored in a field: that object keeps it. A JDK resource passed the same way
+/// still is, as are a factory call, a constructor kept in a local or used inline, a stream a constructor reads and
+/// drops (`Manifest`), a sink name the class redeclares, a stream passed to a plain helper or a method, a closeable
+/// built from a byte array and a file, and sockets built from a port.
 #[test]
 fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
-    let expected = [44, 44, 50, 57, 57, 58, 59, 59, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
+    let expected = [
+        50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98, 107, 108, 109,
+    ];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
 
@@ -294,13 +416,22 @@ fn borrowed_factories_come_from_the_project() {
         serde_json::from_str(&std::fs::read_to_string(shipped).expect("rules")).expect("json");
     rules.retain(|rule| rule["name"] == "UnclosedInlineResource");
     let factories = &mut rules[0]["properties"]["borrowedFactories"]["value"];
-    *factories = serde_json::Value::String(format!("{},play.db.DB#getConnection", factories.as_str().expect("list")));
+    *factories = serde_json::Value::String(format!(
+        "{},play.db.DB#getConnection",
+        factories.as_str().expect("list")
+    ));
     let path = std::env::temp_dir().join(format!("nitpicker-own-fp-borrowed-{}.json", std::process::id()));
     std::fs::write(&path, serde_json::Value::Array(rules).to_string()).expect("write rules");
     let configured = lines_with("UnclosedInlineResource", "inline-resources", &path);
     let _ = std::fs::remove_file(&path);
     let shipped = lines_of("UnclosedInlineResource", "inline-resources");
-    assert_eq!(shipped.iter().filter(|line| !configured.contains(line)).collect::<Vec<_>>(), [&76]);
+    assert_eq!(
+        shipped
+            .iter()
+            .filter(|line| !configured.contains(line))
+            .collect::<Vec<_>>(),
+        [&76]
+    );
 }
 
 /// An AssertJ assertion chain is judged as a whole: one genuine exact link (`hasSize(2)`, `containsExactly`,
@@ -309,11 +440,18 @@ fn borrowed_factories_come_from_the_project() {
 /// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
 /// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
 /// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
+/// A field spelled with and without `this.` is one subject unless a local takes its name, and an `&&` or a self
+/// comparison confirms a guard only through an operand that reads the subject exactly (#4342).
 #[test]
 fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
     assert_eq!(
         locations_of("WeakAssertionInTest", "weak-assertions"),
         [
+            "RescueGaps.java:42",
+            "RescueGaps.java:48",
+            "RescueGaps.java:52",
+            "RescueGaps.java:58",
+            "RescueGaps.java:61",
             "WeakChains.java:56",
             "WeakChains.java:57",
             "WeakChains.java:58",
@@ -353,9 +491,138 @@ fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
             "WeakGuards.java:260",
             "WeakGuards.java:268",
             "WeakGuards.java:276",
-            "WeakGuards.java:280",
             "WeakGuards.java:284",
             "WeakGuards.java:290",
         ]
+    );
+}
+
+/// A close that calls an inherited stop method reaches the overridden hook that shuts the executor down, in the same
+/// file or through an unseen superclass. A close that calls only a lifecycle-free helper that the file does not declare
+/// (a static import, `log`), a close that calls `super.close()` on a superclass that never reaches the hook, a close
+/// that calls nothing, and a hook no close reaches still report.
+#[test]
+fn a_close_that_reaches_an_overridden_stop_hook_is_not_reported() {
+    assert_eq!(
+        locations_of("TimerNotStoppedOnClose", "timer-stop-hooks"),
+        [
+            "ExternalWorker.java:13",
+            "Plain.java:14",
+            "Plain.java:8",
+            "Workers.java:26",
+            "Workers.java:32"
+        ]
+    );
+}
+
+/// Putting back a value saved from the same state, after the test redirected it, is not reported; the redirect is
+/// (#4099). A value saved from other state or another property key, or with no redirect in between, is still reported.
+#[test]
+fn restoring_a_saved_value_is_not_reported_as_the_leak() {
+    assert_eq!(
+        lines_of("GlobalStateLeakInTest", "restores"),
+        [15, 25, 26, 33, 35, 41, 42, 44, 45]
+    );
+}
+
+/// MD5 or SHA-1 that only derives a cache, shard or name-based id is not reported (#4105). Still reported: the same
+/// hash in a method that names a secret, and a method that does not say what the hash is for.
+#[test]
+fn a_hash_that_only_derives_a_stable_key_is_not_weak_crypto() {
+    assert_eq!(lines_of("WeakHash", "weak-hash"), [20, 24, 28, 32, 37]);
+}
+
+#[test]
+fn modifying_is_not_asked_of_derived_deletes() {
+    assert_eq!(lines_of("SpringDataModifyingQuery", "modifying-derived"), [14, 18]);
+}
+
+#[test]
+fn flush_is_kept_out_of_immediate_writes_and_native_reads() {
+    assert_eq!(lines_of("SpringDataNoFlush", "no-flush"), [35, 39, 45, 50]);
+}
+
+#[test]
+fn jooq_writes_through_the_transaction_configuration_are_transactional() {
+    assert_eq!(
+        lines_of("SpringMultiWriteWithoutTransaction", "jooq-transaction"),
+        [27, 34, 41]
+    );
+}
+
+#[test]
+fn tri_state_skips_validated_and_defaulted_properties() {
+    assert_eq!(
+        lines_of("TriStateBoolean", "tri-state-validated"),
+        [12, 15, 20, 24, 25, 33, 34]
+    );
+}
+
+#[test]
+fn a_handler_filling_the_model_it_is_given_is_not_reported() {
+    assert_eq!(lines_of("ParameterMutation", "handler-model"), [16, 22, 27]);
+}
+
+#[test]
+fn a_jvm_key_held_in_a_constant_is_not_a_configuration_read() {
+    assert_eq!(
+        lines_of("ConfigurationReadOutsideCompositionRoot", "jvm-key-constant"),
+        [10, 15, 22, 27]
+    );
+}
+
+#[test]
+fn a_private_helper_reached_only_under_the_lock_is_not_reported() {
+    assert_eq!(lines_of("InconsistentFieldLocking", "transitive-locks"), [31, 56]);
+}
+
+#[test]
+fn a_wait_on_a_future_checked_as_done_is_not_reported() {
+    assert_eq!(
+        lines_of("UnboundedWait", "done-futures"),
+        [27, 34, 43, 45, 50, 58, 65, 72, 83]
+    );
+}
+
+#[test]
+fn a_test_catch_that_only_rethrows_is_not_reported() {
+    assert_eq!(lines_of("TryCatchInTest", "rethrowing-tests"), [17, 25, 36]);
+}
+
+#[test]
+fn lists_whose_sizes_were_compared_first_may_be_paired() {
+    assert_eq!(
+        lines_of("FilteredPositionalPairing", "measured-pairs"),
+        [28, 38, 46, 55, 64, 74, 83, 92, 102]
+    );
+}
+
+#[test]
+fn a_list_with_an_entry_for_each_of_the_other_may_be_paired_and_one_with_fewer_may_not() {
+    assert_eq!(
+        lines_of("FilteredPositionalPairing", "filled-pairs"),
+        [301, 316, 332, 348, 364, 380, 396, 411, 427, 442, 458, 491, 503]
+    );
+}
+
+#[test]
+fn a_container_image_with_no_fixed_version_is_reported() {
+    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 17, 22]
+        .map(|line| format!("Moving.java:{line}"))
+        .to_vec();
+    expected.sort_unstable();
+    assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
+}
+
+/// The same forms of a part for the source rule, and the shapes that only look like one.
+#[test]
+fn every_form_of_a_part_is_batched_in_source() {
+    assert_eq!(
+        lines_of("IoCallInLoop", "part-forms"),
+        marked_lines("part-forms/p/PartForms.java")
+    );
+    assert_eq!(
+        lines_of("IoCallInLoop", "part-shapes"),
+        marked_lines("part-shapes/p/PartShapes.java")
     );
 }

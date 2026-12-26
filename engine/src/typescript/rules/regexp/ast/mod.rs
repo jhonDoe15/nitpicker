@@ -30,6 +30,23 @@ pub enum Kind {
     Backreference,
 }
 
+impl Kind {
+    pub fn is_boundary(self) -> bool {
+        matches!(self, Kind::Pattern | Kind::Assertion(_))
+    }
+
+    pub fn is_group(self) -> bool {
+        matches!(self, Kind::Group | Kind::CapturingGroup)
+    }
+
+    pub fn is_one_character(self) -> bool {
+        matches!(
+            self,
+            Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass
+        )
+    }
+}
+
 /// The `kind` of an `Assertion`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Look {
@@ -78,6 +95,10 @@ pub struct Node {
 }
 
 impl Node {
+    pub fn is_plain_class(&self) -> bool {
+        self.kind == Kind::CharacterClass && !self.negate
+    }
+
     fn new(kind: Kind, start: u32, end: u32) -> Node {
         Node {
             kind,

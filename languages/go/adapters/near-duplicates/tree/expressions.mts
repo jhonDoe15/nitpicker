@@ -2,7 +2,7 @@ import type { Node } from 'web-tree-sitter';
 import type {
   PlacedNode,
   ShapeNode,
-} from '../../../../java/adapters/near-duplicates/jvm-types.mts';
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 import type { GoContext, GoConverters } from '../types/go-types.mts';
 import {
   NONE,
@@ -18,12 +18,14 @@ import {
   required,
   typeNode,
 } from './nodes.mts';
+import { chainEnd, chainOf } from '../../../../../shared/traversal.mts';
 import { parametersOf } from './signature.mts';
 
 const NAME = 'name';
 const INDEX = 'index';
 const TYPE = 'type';
 const OPERAND = 'operand';
+const DEREF = 'deref';
 
 const NUMBER_KIND = 'number';
 const RECEIVE = '<-recv';
@@ -66,7 +68,7 @@ function unary(source: Node, context: GoContext): ShapeNode {
   if (operator === '*') {
     return at(INDEX, source, [
       operand,
-      at({ kind: 'literal', literal: 'deref', value: '*' }, source),
+      at({ kind: 'literal', literal: DEREF, value: '*' }, source),
     ]);
   }
   return at({ kind: 'unary', value: UNARY_RENAMES.get(operator ?? '') ?? operator }, source, [
@@ -78,21 +80,33 @@ function argumentsOf(source: Node, context: GoContext): ShapeNode[] {
   return listItems(field(source, 'arguments')).map((argument) => context.get(argument));
 }
 
-function isBasicTypeName(callee: ShapeNode): callee is ShapeNode & { readonly text: string } {
-  return (
-    callee.kind === NAME &&
-    callee.binding === 'free' &&
-    callee.value === callee.text &&
-    callee.text !== undefined &&
-    BASIC_TYPES.test(callee.text)
-  );
+function isBasicTypeName({ kind, binding, value, text = '' }: ShapeNode): boolean {
+  return kind === NAME && binding === 'free' && value === text && BASIC_TYPES.test(text);
+}
+
+function dereferenced({ kind, children: [operand, pointer] }: ShapeNode): ShapeNode | undefined {
+  return kind === INDEX && pointer?.literal === DEREF ? operand : undefined;
+}
+
+function convertedType(callee: ShapeNode, context: GoContext): string | undefined {
+  const pointed = chainOf(callee, dereferenced);
+  const named = chainEnd(callee, dereferenced);
+  const [owner = NONE] = named.children;
+  const stars = '*'.repeat(pointed.length - 1);
+  if (isBasicTypeName(named) || context.isPackageType(named)) {
+    return `${stars}${String(named.value)}`;
+  }
+  return stars !== '' && named.kind === 'member' && context.isImport(owner)
+    ? `${stars}${String(owner.value)}#${String(named.value)}`
+    : undefined;
 }
 
 function call(source: Node, context: GoContext): PlacedNode {
   const callee = context.get(field(source, 'function'));
   const args = argumentsOf(source, context);
-  if (isBasicTypeName(callee) && args.length === 1) {
-    return expression('cast', source, [namedType(callee.text, source), ...args]);
+  const type = args.length === 1 ? convertedType(callee, context) : undefined;
+  if (type !== undefined) {
+    return expression('cast', source, [namedType(type, source), ...args]);
   }
   return at('call', source, [callee, ...args]);
 }
@@ -136,7 +150,27 @@ function wrapped(source: Node, context: GoContext): ShapeNode {
   return context.get(codeChildren(source)[0]);
 }
 
+const TYPE_SYNTAX = [
+  'type_identifier',
+  'qualified_type',
+  'generic_type',
+  'pointer_type',
+  'array_type',
+  'slice_type',
+  'map_type',
+  'channel_type',
+  'function_type',
+  'struct_type',
+  'interface_type',
+  'parenthesized_type',
+];
+
+const TYPE_ARGUMENTS: GoConverters = Object.fromEntries(
+  TYPE_SYNTAX.map((kind) => [kind, (source: Node) => typeNode(source)]),
+);
+
 export const EXPRESSIONS: GoConverters = {
+  ...TYPE_ARGUMENTS,
   identifier: (source, context) => context.name(source),
   true: literal('boolean'),
   false: literal('boolean'),

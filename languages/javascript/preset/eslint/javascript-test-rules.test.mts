@@ -1,16 +1,12 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ESLint } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { nativeConfigFlags } from '../../../typescript/adapters/lint-engine/compatibility/native-config.mts';
+import { lintWithOxlint } from '../../../typescript/adapters/oxlint/oxlint-runner.mts';
+import { oxlintOptions } from '../../../typescript/adapters/oxlint/test-support/oxlint-runs.mts';
 
 const checkout = path.join(import.meta.dirname, '../../../..');
 const POLICY_CONFIG = path.join(checkout, 'languages/typescript/preset/defaults/eslint.config.mts');
-const WRAPPER_CONFIG = path.join(
-  checkout,
-  'languages/typescript/adapters/eslint-wrapper.config.mts',
-);
 const EXECUTABLES = 'nitpicker/no-external-executables-in-unit-tests';
 const SETUP_IMPORTS = 'nitpicker/no-production-imports-in-setup-files';
 const RUN_GIT = [
@@ -34,9 +30,11 @@ const FILES = {
     },
     include: ['src', 'test'],
   }),
-  'vitest.config.js': "export default { test: { setupFiles: ['./test/setup.js'] } };\n",
+  'vitest.config.js':
+    "export default { test: { setupFiles: ['./test/setup.js'], globalSetup: './test/global.js' } };\n",
   'src/run.js': 'export const run = () => 1;\n',
   'test/setup.js': "import { run } from '../src/run.js';\nrun();\n",
+  'test/global.js': "import { run } from '../src/run.js';\nrun();\n",
   'test/unit/git.test.js': RUN_GIT,
   'test/integration/git.test.js': RUN_GIT,
   'test/unit/pure.test.js':
@@ -44,7 +42,7 @@ const FILES = {
 };
 
 let root: string;
-let ruleIdsByFile: Map<string, string[]>;
+const ruleIdsByFile = new Map<string, string[]>();
 
 beforeAll(async () => {
   root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-javascript-tests-')));
@@ -56,18 +54,18 @@ beforeAll(async () => {
   vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_ROOT', root);
   vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_CONFIG', '');
   vi.stubEnv('NITPICKER_POLICY', path.join(root, 'nitpicker.config.json'));
-  const eslint = new ESLint({
-    cwd: root,
-    overrideConfigFile: WRAPPER_CONFIG,
-    flags: nativeConfigFlags(WRAPPER_CONFIG),
+  const results = await lintWithOxlint({
+    options: oxlintOptions(root, ['test/**/*.js']),
+    projectConfigPath: path.join(root, 'tsconfig.quality.json'),
+    environment: process.env,
+    runEslintCli: () => Promise.resolve([]),
   });
-  const results = await eslint.lintFiles(['test/**/*.js']);
-  ruleIdsByFile = new Map(
-    results.map(({ filePath, messages }) => [
+  for (const { filePath, messages } of results) {
+    ruleIdsByFile.set(
       path.relative(root, filePath),
-      messages.flatMap(({ ruleId }) => (ruleId === null ? [] : [ruleId])),
-    ]),
-  );
+      messages.flatMap(({ ruleId }) => ruleId ?? []),
+    );
+  }
 });
 
 afterAll(() => {
@@ -93,6 +91,10 @@ describe('test rules that need no types, in the JavaScript preset', () => {
 
   it('flags a setup file that imports production code', () => {
     expect(reported('test/setup.js', SETUP_IMPORTS)).toEqual([SETUP_IMPORTS]);
+  });
+
+  it('allows a global setup file, which coverage does not count, to import production code', () => {
+    expect(reported('test/global.js', SETUP_IMPORTS)).toEqual([]);
   });
 
   it('allows a test file to import production code', () => {

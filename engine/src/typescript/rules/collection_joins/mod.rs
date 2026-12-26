@@ -1,6 +1,7 @@
 //! `no-multiple-collection-joins`: two or more to-many relations joined into one query (TypeORM find `relations`
 //! and query builder joins, Sequelize `include`, MikroORM joined `populate`), so the rows multiply.
 mod find_options;
+mod fixes;
 mod query_builders;
 mod relation_types;
 mod sequelize_includes;
@@ -9,6 +10,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use fixes::join_strategy_fix;
 use relation_types::{Joined, crossed_collections};
 use std::cell::RefCell;
 
@@ -29,20 +31,52 @@ pub struct JoinSite<'s> {
     pub joined: Joined,
 }
 
+/// What the project's MikroORM driver and config say about a find.
+#[derive(Clone, Copy, PartialEq)]
+pub enum LoadStrategy {
+    Joined,
+    /// The MongoDB driver, which loads each collection by itself whatever a find or the config asks.
+    NeverJoined,
+    /// The config names no strategy, so the MikroORM version decides.
+    VersionDefault,
+    /// The config names a strategy that loads each collection by itself, or one that cannot be read, or the project
+    /// has several drivers.
+    NotJoined,
+}
+
+impl LoadStrategy {
+    fn from_setting(setting: Option<&str>) -> Self {
+        match setting {
+            Some("joined") => Self::Joined,
+            Some("never-joined") => Self::NeverJoined,
+            Some("version-default") | None => Self::VersionDefault,
+            Some(_) => Self::NotJoined,
+        }
+    }
+}
+
 pub struct Joins<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
     pub types: &'c RefCell<Types>,
-    /// Whether a MikroORM find without a `strategy` joins: the project's MikroORM major and config decide.
-    pub joins_by_default: bool,
+    pub load_strategy: LoadStrategy,
 }
 
 fn message(orm: Orm, first: &str, second: &str) -> String {
     let advice = match orm {
-        Orm::TypeOrm => "Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all.",
-        Orm::Sequelize => "Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all.",
-        Orm::MikroOrm => "Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection.",
+        Orm::TypeOrm => {
+            "Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all."
+        }
+        Orm::Sequelize => {
+            "Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all."
+        }
+        Orm::MikroOrm => {
+            "Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection."
+        }
     };
-    format!("{} {advice} {EXCEPTION}", PRODUCT.replace("{{first}}", first).replace("{{second}}", second))
+    format!(
+        "{} {advice} {EXCEPTION}",
+        PRODUCT.replace("{{first}}", first).replace("{{second}}", second)
+    )
 }
 
 impl<'s> Joins<'_, '_, 's> {
@@ -57,21 +91,28 @@ impl<'s> Joins<'_, '_, 's> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let joins_by_default = context.setting(&format!("{RULE}.joins-by-default")) != Some("false");
-    let joins = Joins { scopes, types, joins_by_default };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let load_strategy = LoadStrategy::from_setting(context.setting(&format!("{RULE}.load-strategy")));
+    let joins = Joins {
+        scopes,
+        types,
+        load_strategy,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         for site in joins.sites(node) {
             if let Some((first, second)) = crossed_collections(&site.joined) {
-                found.push((site.node, message(site.orm, &first, &second)));
+                let fixes = join_strategy_fix(context, &joins, &site, node);
+                found.push((site.node, message(site.orm, &first, &second), fixes));
             }
         }
         if types.borrow().refused.is_some() {
             return;
         }
     }
-    for (node, text) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), text);
+    for (node, text, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), text, &fixes);
     }
 }

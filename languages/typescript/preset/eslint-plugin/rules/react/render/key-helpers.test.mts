@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
-import { rule } from './react-no-random-key.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-key-helpers-'));
@@ -33,7 +32,7 @@ function row(prefix: string, key: string) {
 
 const tester = createReactRuleTester();
 
-tester.run('react-no-random-key through helpers', rule, {
+tester.run('react-no-random-key through helpers', {
   valid: [
     row("import { stableId } from '../shared/ids';", 'stableId(item)'),
     row("import { loggedId } from '../shared/ids';", 'loggedId(item)'),
@@ -68,4 +67,64 @@ tester.run('react-no-random-key through helpers', rule, {
     code,
     errors: [{ messageId: 'randomKey', data: { call } }],
   })),
+});
+
+writeFileSync(
+  path.join(root, 'src/shared/shapes.ts'),
+  [
+    "import uuid from 'uuid';",
+    "import * as ids from 'nanoid';",
+    "import './styles';",
+    'export function viaDefault(): string { return uuid(); }',
+    'export function viaNamespace(): string { return ids.nanoid(); }',
+    'export function viaDate(): string { return String(new Date()); }',
+    'export function fixedDate(): string { return String(new Date(0)); }',
+    'export function viaMethod(): string { return this.make(); }',
+    'export function declared(): string;',
+    'export default function () { return Math.random(); }',
+    'export const expressed = function (): number { return Math.random(); };',
+    'export const [first, second] = pair;',
+    'export const constant = 1;',
+    'export class Ids {}',
+    'export function nested(): number { return build(() => { return 1; }); }',
+  ].join('\n'),
+);
+writeFileSync(
+  path.join(root, 'src/shared/clock.ts'),
+  'const Date = fake(); export function stamped(): string { return String(new Date()); }',
+);
+
+tester.run('react-no-random-key through other helper shapes', {
+  valid: [
+    row("import { fixedDate } from '../shared/shapes';", 'fixedDate()'),
+    row("import { viaMethod } from '../shared/shapes';", 'viaMethod()'),
+    row("import { declared } from '../shared/shapes';", 'declared()'),
+    row("import { nested } from '../shared/shapes';", 'nested()'),
+    row("import { constant } from '../shared/shapes';", 'constant()'),
+    row("import { stamped } from '../shared/clock';", 'stamped()'),
+    row('declare function makeKey(): string;', 'makeKey()'),
+    row('import ids = require("../shared/ids");', 'ids()'),
+    row('', 'globalId'),
+  ].map((code) => ({ filename, code })),
+  invalid: ['viaDefault', 'viaNamespace', 'viaDate', 'expressed'].map((call) => ({
+    filename,
+    code: row(`import { ${call} } from '../shared/shapes';`, `${call}()`),
+    errors: [{ messageId: 'randomKey', data: { call } }],
+  })),
+});
+
+writeFileSync(
+  path.join(root, 'src/shared/bare.ts'),
+  'export function bare(): string { return String(new Date); }',
+);
+
+tester.run('react-no-random-key through a helper reading the clock without parentheses', {
+  valid: [],
+  invalid: [
+    {
+      filename,
+      code: row("import { bare } from '../shared/bare';", 'bare()'),
+      errors: [{ messageId: 'randomKey', data: { call: 'bare' } }],
+    },
+  ],
 });

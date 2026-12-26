@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-repeated-string-literal.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/orders/order-labels.ts';
@@ -9,7 +8,7 @@ const repeated = (text: string) => ({
   data: { text: JSON.stringify(text) },
 });
 
-tester.run('no-repeated-string-literal', rule, {
+tester.run('no-repeated-string-literal', {
   valid: [
     'const a = "pending order"; const b = "pending order";',
     'const a = "tiny"; const b = "tiny"; const c = "tiny"; const d = "tiny";',
@@ -104,4 +103,30 @@ tester.run('no-repeated-string-literal', rule, {
       errors: [repeated('some long message that never e...')],
     },
   ].map((test) => ({ filename, ...test })),
+});
+
+const thrice = (statement: (index: string) => string) => ['1', '2', '3'].map(statement).join(' ');
+
+tester.run('no-repeated-string-literal calls and names without a plain identifier', {
+  valid: [thrice((index) => `enum E${index} { "pending order" = 1 }`)],
+  invalid: [
+    {
+      code: thrice((index) => `const a${index} = ["MemberExpression"][0];`),
+      errors: [repeated('MemberExpression')],
+    },
+    {
+      code: thrice((index) => `const a${index} = make()("pending order");`),
+      errors: [repeated('pending order')],
+    },
+    {
+      code: thrice(() => 'jest[pick()]("./order-store");'),
+      errors: [repeated('./order-store')],
+    },
+    {
+      filename: `${filename}x`,
+      code: thrice((index) => `const a${index} = <div a:b={ok ? "order-card" : other} />;`),
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      errors: [repeated('order-card')],
+    },
+  ],
 });

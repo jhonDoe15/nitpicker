@@ -34,10 +34,10 @@ directory is the contract between the tool runs and the readers; later slices ad
   project's environment (`ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;pytest@8.3.1`), read from the live checkout, and
   the configuration hash covers the Python adapter files, the nitpicker-owned ruff config and the
   `python` settings. Upgrading ruff, or editing the preset, therefore invalidates the base cache.
-- **Ingesters.** The generic ingesters live in `shared/ingest/` and are shared with the Gradle
+- **Ingesters.** The generic ingesters live in `shared/ingest/` and `shared/function-reports/` and are shared with the Gradle
   presets: `sarif.mjs` (ruff, with `prepareSarif`), `format-check.mjs` (the format check), `common.mjs` and
-  `lizard-crap.mjs`.
+  `lizard-crap.mjs` (in `shared/function-reports/`).
   The one new ingester is `languages/python/ingest/coverage-reports/coverage-json.mts` for the coverage.py JSON
   report. The legacy-inventory and `exclude` handling is `applyFindingPolicy` in
-  `shared/findings/finding-policy.mts` and Java's `configureJavaAnalyzer`, which are language-neutral and
+  `shared/findings/finding-policy.mts` and core's `configureRunnerAnalyzer`, which are language-neutral and
   take the tool name for a `baseline-expansion` finding as an option.

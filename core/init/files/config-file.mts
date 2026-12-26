@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { CONFIG_FILE_NAME, isPlainObject } from '../../../shared/config.mts';
 import { projectFileText } from '../support/inside-project.mts';
 import { type Placed, type Revision, placeFile } from './place-file.mts';
-import { fieldsOf } from '../../../shared/values/readers.mts';
+import { withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
 
 type Config = Readonly<Record<string, unknown>>;
 
@@ -11,9 +11,6 @@ type ParsedConfig =
   | { readonly kind: 'invalid'; readonly error?: unknown };
 
 export type ExistingConfig = ParsedConfig | { readonly kind: 'missing' };
-
-const plainObject: (value: unknown) => boolean = isPlainObject;
-const configName: string = CONFIG_FILE_NAME;
 
 const DEFAULT_PRESET = 'typescript';
 const PRESET_ENTRY = /("preset"\s*:\s*)"(?:[^"\\]|\\.)*"/u;
@@ -29,15 +26,17 @@ export function renderConfig(config: Config): string {
 
 function parsedConfig(text: string): ParsedConfig {
   try {
-    const config: unknown = JSON.parse(text);
-    return plainObject(config) ? { kind: 'parsed', config: fieldsOf(config) } : { kind: 'invalid' };
+    const config: unknown = JSON.parse(withoutByteOrderMark(text));
+    return isPlainObject(config)
+      ? { kind: 'parsed', config: fieldsOf(config) }
+      : { kind: 'invalid' };
   } catch (error) {
     return { kind: 'invalid', error };
   }
 }
 
 export function existingConfig(root: string): ExistingConfig {
-  const text = projectFileText(root, configName);
+  const text = projectFileText(root, CONFIG_FILE_NAME);
   return text === undefined ? { kind: 'missing' } : parsedConfig(text);
 }
 
@@ -92,7 +91,7 @@ function revision(text: string, preset: string): Revision | undefined {
 export function placeConfig(root: string, preset: string, settings: Config = {}): Placed {
   return placeFile({
     root,
-    relative: configName,
+    relative: CONFIG_FILE_NAME,
     content: renderConfig({ preset, ...settings }),
     revise: (current) => revision(current, preset),
   });

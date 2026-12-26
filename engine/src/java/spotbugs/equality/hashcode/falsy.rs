@@ -64,14 +64,25 @@ impl<'t> Walk<'_, '_, 't> {
             "throw_statement" => self.clean(node).then_some(End::Throws),
             "break_statement" => Some(End::Breaks(listed(node).first().copied())),
             "yield_statement" => self.clean(node).then_some(End::Breaks(None)),
-            "return_statement" => listed(node).first().is_some_and(|value| self.falsy(*value)).then_some(End::Returns),
-            "if_statement" => match self.fixed(field("condition"))? {
-                true => self.statement(field("consequence")?),
-                false => field("alternative").map_or(Some(End::Falls), |other| self.statement(other)),
-            },
-            "while_statement" => self.fixed(field("condition")).filter(|value| *value).and_then(|_| self.endless(field("body")?)),
+            "return_statement" => listed(node)
+                .first()
+                .is_some_and(|value| self.falsy(*value))
+                .then_some(End::Returns),
+            "if_statement" => {
+                if self.fixed(field("condition"))? {
+                    self.statement(field("consequence")?)
+                } else {
+                    field("alternative").map_or(Some(End::Falls), |other| self.statement(other))
+                }
+            }
+            "while_statement" => self
+                .fixed(field("condition"))
+                .filter(|value| *value)
+                .and_then(|_| self.endless(field("body")?)),
             "for_statement" => {
-                let starts = node.children_by_field_name("init", &mut node.walk()).all(|part| self.clean(part));
+                let starts = node
+                    .children_by_field_name("init", &mut node.walk())
+                    .all(|part| self.clean(part));
                 let endless = field("condition").is_none_or(|condition| self.fixed(Some(condition)) == Some(true));
                 (starts && endless).then(|| self.endless(field("body")?)).flatten()
             }
@@ -96,22 +107,30 @@ impl<'t> Walk<'_, '_, 't> {
     }
 
     fn arms(node: Node<'t>) -> Vec<Node<'t>> {
-        node.child_by_field_name("body").map(listed).unwrap_or_default()
+        node.child_by_field_name("body").map_or_default(listed)
     }
 
     fn plain_labels(arm: Node) -> bool {
         let plain = |value: &Node| !matches!(value.kind(), "pattern" | "guard" | "string_literal" | "null_literal");
-        listed(arm).into_iter().filter(|part| part.kind() == "switch_label").all(|label| listed(label).iter().all(plain))
+        listed(arm)
+            .into_iter()
+            .filter(|part| part.kind() == "switch_label")
+            .all(|label| listed(label).iter().all(plain))
     }
 
     fn arm_body(arm: Node<'t>) -> Vec<Node<'t>> {
-        listed(arm).into_iter().filter(|part| part.kind() != "switch_label").collect()
+        listed(arm)
+            .into_iter()
+            .filter(|part| part.kind() != "switch_label")
+            .collect()
     }
 
     /// A `switch` statement: a case that breaks out of it, or a rule that goes on, jumps to its end.
     fn switch(&self, node: Node<'t>) -> Option<End<'t>> {
         let arms = Self::arms(node);
-        let condition = node.child_by_field_name("condition").is_some_and(|condition| self.clean(condition));
+        let condition = node
+            .child_by_field_name("condition")
+            .is_some_and(|condition| self.clean(condition));
         if !condition || !arms.iter().all(|arm| Self::plain_labels(*arm)) {
             return None;
         }
@@ -150,14 +169,24 @@ impl<'t> Walk<'_, '_, 't> {
         }
         match kind {
             "ternary_expression" => {
-                let Some(value) = self.fixed(node.child_by_field_name("condition")) else { return false };
-                node.child_by_field_name(if value { "consequence" } else { "alternative" }).is_some_and(|arm| self.clean(arm))
+                let Some(value) = self.fixed(node.child_by_field_name("condition")) else {
+                    return false;
+                };
+                node.child_by_field_name(if value { "consequence" } else { "alternative" })
+                    .is_some_and(|arm| self.clean(arm))
             }
-            "instanceof_expression" => node.child_by_field_name("name").is_none() && node.child_by_field_name("pattern").is_none(),
+            "instanceof_expression" => {
+                node.child_by_field_name("name").is_none() && node.child_by_field_name("pattern").is_none()
+            }
             "switch_expression" => {
                 let arms = Self::arms(node);
-                let condition = node.child_by_field_name("condition").is_some_and(|condition| self.clean(condition));
-                condition && arms.len() == 1 && Self::plain_labels(arms[0]) && self.sequence(&Self::arm_body(arms[0])).is_some()
+                let condition = node
+                    .child_by_field_name("condition")
+                    .is_some_and(|condition| self.clean(condition));
+                condition
+                    && arms.len() == 1
+                    && Self::plain_labels(arms[0])
+                    && self.sequence(&Self::arm_body(arms[0])).is_some()
             }
             _ if !own_code(&node) => true,
             _ => named_children(node).into_iter().all(|part| self.clean(part)),
@@ -169,16 +198,37 @@ impl<'t> Walk<'_, '_, 't> {
         let value = unwrap(value);
         let arm = |chosen: bool| value.child_by_field_name(if chosen { "consequence" } else { "alternative" });
         match value.kind() {
-            "cast_expression" if value.child_by_field_name("type").is_some_and(|kind| self.context.text(kind) == "boolean") => {
-                value.child_by_field_name("value").is_some_and(|inner| self.falsy(inner))
+            "cast_expression"
+                if value
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| self.context.text(kind) == "boolean") =>
+            {
+                value
+                    .child_by_field_name("value")
+                    .is_some_and(|inner| self.falsy(inner))
             }
-            "ternary_expression" => self.fixed(value.child_by_field_name("condition")).and_then(arm).is_some_and(|arm| self.falsy(arm)),
+            "ternary_expression" => self
+                .fixed(value.child_by_field_name("condition"))
+                .and_then(arm)
+                .is_some_and(|arm| self.falsy(arm)),
             "switch_expression" => {
                 let arms = Self::arms(value);
-                let only = arms.first().copied().filter(|arm| arms.len() == 1 && Self::plain_labels(*arm));
-                let yielded = only.and_then(|arm| Self::arm_body(arm).into_iter().find(|part| part.kind() == "expression_statement"));
-                let condition = value.child_by_field_name("condition").is_some_and(|condition| self.clean(condition));
-                condition && yielded.and_then(|statement| listed(statement).first().copied()).is_some_and(|inner| self.falsy(inner))
+                let only = arms
+                    .first()
+                    .copied()
+                    .filter(|arm| arms.len() == 1 && Self::plain_labels(*arm));
+                let yielded = only.and_then(|arm| {
+                    Self::arm_body(arm)
+                        .into_iter()
+                        .find(|part| part.kind() == "expression_statement")
+                });
+                let condition = value
+                    .child_by_field_name("condition")
+                    .is_some_and(|condition| self.clean(condition));
+                condition
+                    && yielded
+                        .and_then(|statement| listed(statement).first().copied())
+                        .is_some_and(|inner| self.falsy(inner))
             }
             "identifier" if self.constant(self.context.text(value)) => true,
             _ => self.fixed(Some(value)) == Some(false),
@@ -190,23 +240,34 @@ impl<'t> Walk<'_, '_, 't> {
         let value = unwrap(value);
         let ternary = value.kind() == "ternary_expression"
             && self.fixed(value.child_by_field_name("condition")).is_none()
-            && value.child_by_field_name("alternative").is_some_and(|other| self.ends_false(other));
+            && value
+                .child_by_field_name("alternative")
+                .is_some_and(|other| self.ends_false(other));
         self.falsy(value) || tests(self.context, value) || ternary
     }
 
     /// Whether every `return` javac emits ends with `iconst_0`.
     fn later(&self, node: Node<'t>) -> bool {
         let field = |name: &str| node.child_by_field_name(name);
-        match (node.kind(), self.fixed(field("condition")).filter(|_| node.kind() == "if_statement")) {
+        match (
+            node.kind(),
+            self.fixed(field("condition")).filter(|_| node.kind() == "if_statement"),
+        ) {
             ("return_statement", _) => listed(node).first().is_some_and(|value| self.ends_false(*value)),
             ("if_statement", Some(true)) => field("consequence").is_none_or(|part| self.later(part)),
             ("if_statement", Some(false)) => field("alternative").is_none_or(|part| self.later(part)),
             ("block", _) => {
                 let parts = listed(node);
-                let emitted = parts.iter().position(|part| !self.completes(*part)).map_or(parts.len(), |last| last + 1);
+                let emitted = parts
+                    .iter()
+                    .position(|part| !self.completes(*part))
+                    .map_or(parts.len(), |last| last + 1);
                 parts[..emitted].iter().all(|part| self.later(*part))
             }
-            _ => named_children(node).into_iter().filter(own_code).all(|part| self.later(part)),
+            _ => named_children(node)
+                .into_iter()
+                .filter(own_code)
+                .all(|part| self.later(part)),
         }
     }
 
@@ -216,7 +277,9 @@ impl<'t> Walk<'_, '_, 't> {
         let goes = |part: Option<Node<'t>>| part.is_none_or(|part| self.completes(part));
         let breaks = || named_children(node).iter().any(|part| holds_break(*part));
         match node.kind() {
-            "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
+            "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => {
+                false
+            }
             "block" => listed(node).iter().all(|part| self.completes(*part)),
             "labeled_statement" => true,
             "if_statement" => match self.fixed(field("condition")) {
@@ -225,10 +288,15 @@ impl<'t> Walk<'_, '_, 't> {
                 None => field("alternative").is_none() || goes(field("consequence")) || goes(field("alternative")),
             },
             "while_statement" => self.fixed(field("condition")) != Some(true) || breaks(),
-            "for_statement" => field("condition").is_some_and(|condition| self.fixed(Some(condition)) != Some(true)) || breaks(),
+            "for_statement" => {
+                field("condition").is_some_and(|condition| self.fixed(Some(condition)) != Some(true)) || breaks()
+            }
             "try_statement" => {
                 let handlers = listed(node).into_iter().filter(|part| part.kind() == "catch_clause");
-                goes(field("body")) || handlers.into_iter().any(|handler| goes(handler.child_by_field_name("body")))
+                goes(field("body"))
+                    || handlers
+                        .into_iter()
+                        .any(|handler| goes(handler.child_by_field_name("body")))
             }
             _ => true,
         }
@@ -246,7 +314,9 @@ impl<'t> Walk<'_, '_, 't> {
 
 /// A comparison, `&&`, `||` or `!`, which javac compiles to a conditional jump unless it folds.
 fn tests(context: &Context, node: Node) -> bool {
-    let operator = node.child_by_field_name("operator").map_or("", |operator| context.text(operator));
+    let operator = node
+        .child_by_field_name("operator")
+        .map_or("", |operator| context.text(operator));
     match node.kind() {
         "binary_expression" => matches!(operator, "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="),
         "unary_expression" => node.child(0).is_some_and(|first| context.text(first) == "!"),
@@ -261,8 +331,15 @@ fn holds_break(node: Node) -> bool {
 fn locals<'t>(context: &Context, node: Node<'t>, name: &str, found: &mut Vec<(Node<'t>, Node<'t>)>) {
     for part in named_children(node).into_iter().filter(own_code) {
         if part.kind() == "local_variable_declaration" {
-            let named = |declarator: &Node| declarator.child_by_field_name("name").is_some_and(|id| context.text(id) == name);
-            for declarator in part.children_by_field_name("declarator", &mut part.walk()).filter(named) {
+            let named = |declarator: &Node| {
+                declarator
+                    .child_by_field_name("name")
+                    .is_some_and(|id| context.text(id) == name)
+            };
+            for declarator in part
+                .children_by_field_name("declarator", &mut part.walk())
+                .filter(named)
+            {
                 found.push((part, declarator));
             }
         }

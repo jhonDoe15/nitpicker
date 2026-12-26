@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseUnifiedDiff, type Hunk } from '../patch/unified-diff.mts';
-import { labelHunks, labelOf } from './label-hunks.mts';
+import { labelHunks } from './label-hunks.mts';
 
 function hunkAt(start: number): Hunk {
   const hunk = parseUnifiedDiff(
@@ -40,7 +40,7 @@ const DIAGNOSTICS = [
   { check: 'ClassCanBeStatic', line: 31 },
 ];
 
-describe('labelOf', () => {
+describe('the label of a hunk', () => {
   it.each([
     ['sits on the changed line', 10, ['MissingOverride', 'UnusedMethod'], 'MissingOverride'],
     [
@@ -56,14 +56,14 @@ describe('labelOf', () => {
       'UnusedMethod',
     ],
   ])('names the check whose diagnostic %s', (_case, line, checks, expected) => {
-    expect(labelOf(hunkAt(line), DIAGNOSTICS, checks)).toBe(expected);
+    expect(labelHunks([hunkAt(line)], DIAGNOSTICS, { checks })[0]?.label).toBe(expected);
   });
 
   it.each([
     [['MissingOverride'], 'MissingOverride'],
     [['MissingOverride', 'UnusedMethod'], undefined],
   ])('without diagnostics, falls back for the checks %j', (checks, expected) => {
-    expect(labelOf(hunkAt(5), [], checks)).toBe(expected);
+    expect(labelHunks([hunkAt(5)], [], { checks })[0]?.label).toBe(expected);
   });
 });
 
@@ -323,5 +323,39 @@ describe('labelHunks with the lines each fix edits', () => {
       ['SaveInLoop', 'SaveInLoop:10'],
       ['MissingOverride', 'SaveInLoop:10'],
     ]);
+  });
+});
+
+describe('labelHunks choosing between fixes of one hunk', () => {
+  const spanChecks = new Set(['SaveInLoop', 'LogConcat']);
+  const checks = ['SaveInLoop', 'LogConcat', 'MissingOverride'];
+  const labelsFor = (hunk: Hunk, diagnostics: Parameters<typeof labelHunks>[1]) =>
+    labelHunks([hunk], diagnostics, { checks, spanChecks }).map(({ label }) => label);
+  const small = { check: 'SaveInLoop', line: 10, edits: [[10, 10] as const] };
+  const large = { check: 'LogConcat', line: 10, edits: [[9, 12] as const] };
+
+  it.each([
+    ['the smaller one comes first', [small, large]],
+    ['the smaller one comes last', [large, small]],
+  ])('takes the fix that edits the fewest lines when %s', (_case, diagnostics) => {
+    expect(labelsFor(hunkAt(10), diagnostics)).toEqual(['SaveInLoop']);
+  });
+
+  it('keeps the first of two equally wide spans that start away from the changed line', () => {
+    const diagnostics = [
+      { check: 'SaveInLoop', line: 8, endLine: 12 },
+      { check: 'LogConcat', line: 9, endLine: 13 },
+    ];
+
+    expect(labelsFor(hunkAt(10), diagnostics)).toEqual(['SaveInLoop']);
+  });
+
+  it('gives an insertion to another check on its line rather than to a surrounding span', () => {
+    const diagnostics = [
+      { check: 'SaveInLoop', line: 8, endLine: 12 },
+      { check: 'MissingOverride', line: 10 },
+    ];
+
+    expect(labelsFor(insertionAfter(10), diagnostics)).toEqual(['MissingOverride']);
   });
 });

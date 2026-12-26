@@ -16,7 +16,9 @@ pub fn matches(sel: &Sel, node: Node, ancestry: &[Node]) -> Answer {
         Sel::ExactNode => ancestry.is_empty(),
         Sel::Field(name) => {
             let path: Vec<&str> = name.split('.').collect();
-            ancestry.get(path.len() - 1).is_some_and(|ancestor| in_path(node, &Got::Node(*ancestor), &path))
+            ancestry
+                .get(path.len() - 1)
+                .is_some_and(|ancestor| in_path(node, &Got::Node(*ancestor), &path))
         }
         Sel::Matches(list) => any(list, node, ancestry)?,
         Sel::Compound(list) => {
@@ -48,12 +50,14 @@ fn any(list: &[Sel], node: Node, ancestry: &[Node]) -> Answer {
 fn in_path(node: Node, current: &Got, path: &[&str]) -> bool {
     let mut current = current.clone();
     for (at, key) in path.iter().enumerate() {
-        if matches!(current, Got::Null | Got::Undefined) {
+        if current.is_nothing() {
             return false;
         }
         let field = step(&current, key);
         if let Got::List(view, items) = field {
-            return items.iter().any(|item| in_path(node, &of_value(view, *item), &path[at + 1..]));
+            return items
+                .iter()
+                .any(|item| in_path(node, &of_value(view, *item), &path[at + 1..]));
         }
         current = field;
     }
@@ -103,7 +107,9 @@ fn binary(op: Op, left: &(Sel, bool), right: &(Sel, bool), node: Node, ancestry:
 
 /// The lists of the parent's visitor keys that hold `node`, with where it stands in each.
 fn places<'v>(node: Node<'v>, parent: Node<'v>) -> Vec<(Vec<Option<Node<'v>>>, usize)> {
-    let Some(names) = keys::keys(parent.kind()) else { return Vec::new() };
+    let Some(names) = keys::keys(parent.kind()) else {
+        return Vec::new();
+    };
     names
         .iter()
         .filter_map(|name| match step(&Got::Node(parent), name) {
@@ -118,7 +124,9 @@ fn places<'v>(node: Node<'v>, parent: Node<'v>) -> Vec<(Vec<Option<Node<'v>>>, u
 }
 
 fn sibling(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
-    let Some(parent) = ancestry.first() else { return Ok(false) };
+    let Some(parent) = ancestry.first() else {
+        return Ok(false);
+    };
     for (list, at) in places(node, *parent) {
         let range = if before { 0..at } else { at + 1..list.len() };
         for item in list[range].iter().flatten() {
@@ -131,7 +139,9 @@ fn sibling(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
 }
 
 fn adjacent(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
-    let Some(parent) = ancestry.first() else { return Ok(false) };
+    let Some(parent) = ancestry.first() else {
+        return Ok(false);
+    };
     for (list, at) in places(node, *parent) {
         let next = if before { at.checked_sub(1) } else { Some(at + 1) };
         if let Some(Some(item)) = next.and_then(|next| list.get(next))
@@ -148,11 +158,16 @@ fn nth_child(node: Node, ancestry: &[Node], nth: i64) -> bool {
         return false;
     }
     let Some(parent) = ancestry.first() else { return false };
-    let Some(names) = keys::keys(parent.kind()) else { return false };
+    let Some(names) = keys::keys(parent.kind()) else {
+        return false;
+    };
     names.iter().any(|name| match step(&Got::Node(*parent), name) {
         Got::List(view, items) => {
             let at = if nth < 0 { items.len() as i64 + nth } else { nth - 1 };
-            at >= 0 && items.get(at as usize).is_some_and(|item| typed(view, *item) == Some(node))
+            at >= 0
+                && items
+                    .get(at as usize)
+                    .is_some_and(|item| typed(view, *item) == Some(node))
         }
         _ => false,
     })
@@ -162,7 +177,7 @@ fn attribute(name: &str, op: Option<AttrOp>, value: Option<&AttrValue>, node: No
     let path: Vec<&str> = name.split('.').collect();
     let got = get_path(node, &path);
     let (Some(op), Some(value)) = (op, value) else {
-        return Ok(!matches!(got, Got::Null | Got::Undefined));
+        return Ok(!got.is_nothing());
     };
     let wanted = match value {
         AttrValue::Text(text) => Js::Str(text.clone()),
@@ -201,10 +216,19 @@ thread_local! {
 fn test(pattern: &str, flags: &str, text: &str) -> Answer {
     let regex = COMPILED.with(|compiled| {
         let key = (pattern.to_string(), flags.to_string());
-        compiled.borrow_mut().entry(key).or_insert_with(|| Rc::new(JsRegex::new(pattern, flags))).clone()
+        compiled
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| Rc::new(JsRegex::new(pattern, flags)))
+            .clone()
     });
     let units: Vec<u16> = text.encode_utf16().collect();
-    regex.as_ref().as_ref().ok_or(Unanswered)?.test(&units).ok_or(Unanswered)
+    regex
+        .as_ref()
+        .as_ref()
+        .ok_or(Unanswered)?
+        .test(&units)
+        .ok_or(Unanswered)
 }
 
 fn class(name: &str, node: Node) -> bool {
@@ -220,7 +244,10 @@ fn class(name: &str, node: Node) -> bool {
         "declaration" => kind.ends_with("Declaration"),
         "pattern" => kind.ends_with("Pattern") || expression(),
         "expression" => expression(),
-        "function" => matches!(kind, "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"),
+        "function" => matches!(
+            kind,
+            "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
+        ),
         _ => false,
     }
 }

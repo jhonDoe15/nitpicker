@@ -1,19 +1,11 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
 import path from 'node:path';
-import {
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
-} from '../typed/static-checks.mts';
-import {
-  type Layout,
-  layoutTransformFor,
-  readHeadPolicy,
-  readLayout,
-  typecheckEngine,
-} from '../typed/head-policy.mts';
-import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
-import { type Finding, projectFile, hash, policyFile } from './shared.mts';
+import { prepareSnapshotDependencies, removeSnapshotDependencies } from './dependencies.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
+import { type Layout, layoutTransformFor } from '../typed/head-policy.mts';
+import type { TypecheckOptions } from './arguments.mts';
+import { type Finding, projectFile, policyFile } from './shared.mts';
 import {
   type DiagnosticFilter,
   isReportedDiagnostic,
@@ -23,12 +15,13 @@ import {
   isUntypedRunnerGlobal,
   missingRunnerTypes,
 } from '../../preset/test-runner/vocabulary/runner-types.mts';
+import type { LinkedPolicyFile } from '../typed/tooling.mts';
+import { readHeadPolicy, readLayout, typecheckEngine } from '../../preset/head-policy.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
 import {
-  type LinkedPolicyFile,
-  linkPolicyFile,
   trackTemporaryPath,
   untrackTemporaryPath,
-} from '../typed/tooling.mts';
+} from '../../../../core/tooling/temporary-files.mts';
 import { diagnosticMessages } from '../typecheck/compiler-hints.mts';
 import {
   enclosingSymbol,
@@ -37,6 +30,7 @@ import {
 } from '../typecheck/typescript-program.mts';
 import { withAssetImportHint } from '../typecheck/asset-import-hint.mts';
 import { withoutDependentDiagnostics } from '../typecheck/dependent-diagnostics.mts';
+import { projectFiles } from '../typecheck/reported/reported-files.mts';
 import { configuredCompiler } from '../typed-engine/compiler-binary.mts';
 import {
   type ProgramFileLists,
@@ -44,6 +38,8 @@ import {
   contextOnlyOf,
   contextRoots,
 } from '../typecheck/context-only/context-only-files.mts';
+
+import { parseJsonc } from '../../../../shared/jsonc/jsonc.mts';
 
 export { contextOnlyFiles } from '../typecheck/context-only/context-only-files.mts';
 export { isReportedDiagnostic } from '../typecheck/reported/diagnostic-filter.mts';
@@ -68,6 +64,7 @@ const SCOPED_CONFIG = '.nitpicker-diff-typecheck-scoped.json';
 type TypeScriptDiagnostics = {
   readonly diagnostics: readonly TypeScript.Diagnostic[];
   readonly projectRoot: string;
+  readonly liveProjectRoot?: string | undefined;
   readonly analyzerName: string;
   readonly configRelativePath: string;
   readonly ts: typeof TypeScript;
@@ -140,6 +137,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
       projectRoot,
       projectNative: native,
       scopedConfigPath: scoped?.path,
+      reportsFile: projectFiles(projectRoot),
     });
     const contextOnly = contextOnlyFor({ roots, files, targetPath, projectRoot, layout, ts });
     const filter = diagnosticFilter(contextOnly, projectRoot, layout);
@@ -171,6 +169,7 @@ export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]
       ts,
       diagnostics,
       projectRoot: options.projectRoot,
+      liveProjectRoot: options.liveProjectRoot,
       analyzerName: options.analyzerName,
       configRelativePath,
     });
@@ -186,13 +185,15 @@ export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]
 export function normalizeTypeScriptDiagnostics({
   diagnostics,
   projectRoot,
+  liveProjectRoot = projectRoot,
   analyzerName,
   configRelativePath,
   ts,
 }: TypeScriptDiagnostics): Finding[] {
+  const roots = { projectRoot, liveProjectRoot };
   const occurrences = new Map<string, number>();
   return diagnostics.map((diagnostic) => {
-    const { message, display } = diagnosticMessages(ts, diagnostic, projectRoot);
+    const { identified, display } = diagnosticMessages(ts, diagnostic, roots);
     const relativePath =
       diagnostic.file === undefined
         ? configRelativePath
@@ -201,7 +202,7 @@ export function normalizeTypeScriptDiagnostics({
       diagnostic.file === undefined || diagnostic.start === undefined
         ? undefined
         : enclosingSymbol(ts, diagnostic.file, diagnostic.start);
-    const semanticKey = JSON.stringify([diagnostic.code, relativePath, symbol ?? '', message]);
+    const semanticKey = JSON.stringify([diagnostic.code, relativePath, symbol ?? '', identified]);
     const occurrence = (occurrences.get(semanticKey) ?? 0) + 1;
     occurrences.set(semanticKey, occurrence);
     const finding: Finding = {
@@ -210,7 +211,7 @@ export function normalizeTypeScriptDiagnostics({
       path: relativePath,
       identity: [
         `diagnostic:${String(diagnostic.code)}`,
-        `message:${hash(message)}`,
+        `message:${hash(identified)}`,
         `symbol:${symbol ?? ''}`,
         `occurrence:${String(occurrence)}`,
       ].join('|'),
@@ -231,16 +232,19 @@ export function normalizeTypeScriptDiagnostics({
   });
 }
 
-function installTypeScriptConfig(options: StaticCheckOptions): LinkedPolicyFile {
+function installTypeScriptConfig(options: TypecheckOptions): LinkedPolicyFile {
   return linkPolicyFile(
     policyFile(options, options.configRelativePath),
     path.join(options.projectRoot, '.nitpicker-diff-typecheck.json'),
-    layoutTransformFor(options.configRelativePath, readLayout(), { projectRootFiles: true }),
+    layoutTransformFor(options.configRelativePath, readLayout(), {
+      projectRootFiles: true,
+      environment: options.environment,
+    }),
   );
 }
 
 function extendedProjectConfig(configPath: string, projectRoot: string): string | undefined {
-  const config: unknown = JSON.parse(readFileSync(configPath, 'utf8'));
+  const config = parseJsonc(readFileSync(configPath, 'utf8'));
   const extended =
     typeof config === 'object' && config !== null && 'extends' in config
       ? config.extends

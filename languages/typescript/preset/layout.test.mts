@@ -5,15 +5,15 @@ import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { prettierExclusions } from '../../../core/fix/extensions.mts';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../shared/values/readers.mts';
-import { readLayout as untypedReadLayout } from './head-policy.mts';
+import { readLayout } from './head-policy.mts';
 import {
   builtInExcludedGlobs as untypedBuiltInExcludedGlobs,
   defaultResolvedLayout as untypedDefaultResolvedLayout,
   globMatcher,
   sourceGlobs as untypedSourceGlobs,
   testGlobs as untypedTestGlobs,
-  isSourceFile as untypedIsSourceFile,
-  isTestFile as untypedIsTestFile,
+  isSourceFile,
+  isTestFile,
   resolveLayout,
   resolveLayoutFor,
   sourceRoot as untypedSourceRoot,
@@ -27,18 +27,8 @@ const defaultResolvedLayout = {
 };
 const sourceGlobs = textsOf(untypedSourceGlobs);
 const testGlobs = textsOf(untypedTestGlobs);
-const isSourceFile: (file: string) => boolean = untypedIsSourceFile;
-const isTestFile: (file: string) => boolean = untypedIsTestFile;
 const sourceRoot = textOf(untypedSourceRoot);
 const testRoots = textsOf(untypedTestRoots);
-const readLayout: (environment: NodeJS.ProcessEnv) => { readonly entryPoints: readonly string[] } =
-  untypedReadLayout;
-
-const layoutFor: (policy?: {
-  layout?: { sourceRoots?: string[]; testRoots?: string[]; excludedGlobs?: string[] };
-  exclude?: string[];
-  generatedFiles?: string[];
-}) => ReturnType<typeof resolveLayoutFor> = resolveLayoutFor;
 
 function readConfig(name: string): unknown {
   return parseJson(readFileSync(path.join(import.meta.dirname, 'defaults', name), 'utf8'));
@@ -82,12 +72,12 @@ describe('common layout', () => {
       builtIn,
     );
     const knipGlobs = outputGlobs(textsOf(fieldOf(parseJson(read('knip.json')), 'ignore')));
-    expect(knipGlobs).not.toHaveLength(0);
+    expect(knipGlobs).toEqual(['coverage/**', 'reports/quality/**']);
     expect(knipGlobs.filter((glob) => !builtIn.includes(glob))).toEqual([]);
     const vitestGlobs = [...read('vitest.quality.config.ts').matchAll(/'(\w+\/\*\*)'/gu)].map(
       ([, glob]) => String(glob),
     );
-    expect(vitestGlobs).not.toHaveLength(0);
+    expect(vitestGlobs).toEqual(['dist/**', 'build/**', 'generated/**']);
     expect(vitestGlobs.filter((glob) => !builtIn.includes(glob))).toEqual([]);
   });
   it('selects both conventional source and test locations without treating colocated tests as source', () => {
@@ -196,25 +186,25 @@ describe('generated files', () => {
   });
 
   it.each(NAMED_LIKE_GENERATED)('are generated when they carry a marker: %s', (file) => {
-    const layout = layoutFor({ generatedFiles: [file] });
+    const layout = resolveLayoutFor({ generatedFiles: [file] });
 
     expect([layout.isGeneratedPath(file), layout.isSourceFile(file)]).toEqual([true, false]);
   });
 
   it('keeps dependencies generated and builds the marked-file pattern for the import rules', () => {
-    const layout = layoutFor({ generatedFiles: ['generated/api.ts'] });
+    const layout = resolveLayoutFor({ generatedFiles: ['generated/api.ts'] });
 
     expect(layout.isGeneratedPath('src/node_modules/pkg/a.ts')).toBe(true);
     expect(layout.isGeneratedPath('dist/b.ts')).toBe(false);
     expect(new RegExp(String(layout.generatedFilePattern)).test('generated/api.ts')).toBe(true);
     expect(new RegExp(String(layout.generatedFilePattern)).test('generated/api.tsx')).toBe(false);
-    expect(layoutFor().generatedFilePattern).toBeUndefined();
+    expect(resolveLayoutFor().generatedFilePattern).toBeUndefined();
   });
 });
 
 describe('layout.isTestPath', () => {
   it('recognizes any file under a test folder, whatever its extension', () => {
-    const layout = layoutFor();
+    const layout = resolveLayoutFor();
 
     expect(layout.isTestPath('src/ui/__tests__/logo.svg')).toBe(true);
     expect(layout.isTestPath('tests/logo.svg')).toBe(true);
@@ -252,7 +242,7 @@ describe('repo-root test folders', () => {
   });
 
   it('keeps a configured test root list as given', () => {
-    const layout = layoutFor({ layout: { testRoots: ['spec'] } });
+    const layout = resolveLayoutFor({ layout: { testRoots: ['spec'] } });
 
     expect(layout.isTestFile('e2e/checkout.spec.ts')).toBe(false);
     expect(layout.isTestFile('spec/panel.ts')).toBe(true);
@@ -283,7 +273,7 @@ describe('test sources a runner or a mock loader reads by name', () => {
 });
 
 describe('a package that is a test folder of its repository', () => {
-  const layout = layoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
+  const layout = resolveLayoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
 
   it.each(['regressions/index.jsx', 'utils/render.ts', 'setup.js'])(
     'holds only test files: %s',
@@ -293,7 +283,7 @@ describe('a package that is a test folder of its repository', () => {
   );
 
   it('keeps production code production in a package at the project root', () => {
-    const root = layoutFor({ layout: { sourceRoots: ['.'] } });
+    const root = resolveLayoutFor({ layout: { sourceRoots: ['.'] } });
 
     expect([root.isTestFile('utils/render.ts'), root.isSourceFile('utils/render.ts')]).toEqual([
       false,
@@ -304,7 +294,7 @@ describe('a package that is a test folder of its repository', () => {
 
 describe('layout.excludedGlobs', () => {
   it('replaces the built-in excluded globs and keeps the config exclude globs', () => {
-    const layout = layoutFor({
+    const layout = resolveLayoutFor({
       layout: { excludedGlobs: ['**/vendor/**'] },
       exclude: ['legacy/**'],
     });
@@ -313,7 +303,7 @@ describe('layout.excludedGlobs', () => {
   });
 
   it('hides the files it lists from every check, like exclude', () => {
-    const layout = layoutFor({
+    const layout = resolveLayoutFor({
       layout: { excludedGlobs: ['dist/**', 'src/hidden/**'] },
       exclude: ['src/vendor/**'],
     });

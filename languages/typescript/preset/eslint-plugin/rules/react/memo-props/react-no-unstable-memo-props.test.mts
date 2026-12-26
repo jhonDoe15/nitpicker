@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-memo-props.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-memo-props-'));
 const compiled = path.join(root, 'compiled');
@@ -49,6 +48,9 @@ import * as React from 'react';
 import DefaultRow, { Row, ComparedRow, PlainRow, FakeRow, TableCell } from './rows';
 import { ListRow } from './index';
 import { Button } from 'ui-kit';
+import { registry } from './registry';
+const Registered = registry.memo(function Registered(props) { return <li />; });
+const Connected = connect(pick)(function Connected(props) { return <li />; });
 const Local = memo(function Local(props) { return <li />; });
 const LocalForward = React.memo(React.forwardRef((props, ref) => <li ref={ref} />));
 const rowStyle = { height: 32 };
@@ -81,7 +83,7 @@ const ARRAY = 'array: move it to module level or build it with `useMemo`';
 const FUNCTION = 'function: wrap it in `useCallback`';
 const ELEMENT = 'element: build it with `useMemo`';
 
-tester.run('react-no-unstable-memo-props', rule, {
+tester.run('react-no-unstable-memo-props', {
   valid: [
     'return <Row item={items[0]} style={rowStyle} onPick={noop} />;',
     'const onPick = useCallback((id) => pick(id), [pick]); return <Row onPick={onPick} />;',
@@ -90,6 +92,8 @@ tester.run('react-no-unstable-memo-props', rule, {
     'return <ComparedRow style={{ height: 32 }} />;',
     'return <PlainRow style={{ height: 32 }} />;',
     'return <FakeRow style={{ height: 32 }} />;',
+    'return <Registered style={{ height: 32 }} />;',
+    'return <Connected style={{ height: 32 }} />;',
     'return <Button style={{ height: 32 }} onClick={() => pick(1)} />;',
     'return <Unknown style={{ height: 32 }} />;',
     'return <Row style={{ height: 32 }}><span /></Row>;',
@@ -184,5 +188,27 @@ tester.run('react-no-unstable-memo-props', rule, {
       'Row',
       `\`tags\` (${ARRAY})`,
     ),
+  ],
+});
+
+tester.run('react-no-unstable-memo-props with unusual attribute values', {
+  valid: ['return <Row style={/* none */} />;', 'return <Row style={globalStyle} />;'].map(
+    (body) => ({ filename, code: inList(body) }),
+  ),
+  invalid: [invalid('return <Row icon=<span /> />;', 'Row', `\`icon\` (${ELEMENT})`)],
+});
+
+const broken = path.join(root, 'broken');
+mkdirSync(path.join(broken, 'src/ui'), { recursive: true });
+writeFileSync(path.join(broken, 'package.json'), '{ not json');
+
+tester.run('react-no-unstable-memo-props beside an unreadable manifest', {
+  valid: [],
+  invalid: [
+    {
+      filename: path.join(broken, 'src/ui/list.tsx'),
+      code: `import { memo } from 'react';\nconst Local = memo(function Local() { return <li />; });\nexport function List({ pick }) { return <Local onPick={() => pick(1)} />; }`,
+      errors: [{ messageId: 'unstableProps' }],
+    },
   ],
 });

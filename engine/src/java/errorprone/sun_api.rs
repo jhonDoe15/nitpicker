@@ -3,7 +3,8 @@
 //! method, whose package is the package of its class.
 use super::Context;
 use super::lookup::field_of;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::types::model::Type;
 use crate::java::types::project::jdk_major;
 use tree_sitter::Node;
@@ -18,7 +19,11 @@ enum Named {
 }
 
 fn package_of(context: &Context, class: &str) -> String {
-    context.resolver.index.get(class).map(|info| info.package.clone()).unwrap_or_default()
+    context
+        .resolver
+        .index
+        .get(class)
+        .map_or_default(|info| info.package.clone())
 }
 
 fn unsupported(context: &Context, named: &Named) -> Option<String> {
@@ -36,7 +41,11 @@ fn simple(context: &Context, node: Node) -> Option<Named> {
     if node.kind() == "identifier" && context.resolver.is_variable(node, text) {
         return field_of(context, node).map(|(owner, field)| Named::Member(owner.name.clone(), field.name.clone()));
     }
-    match context.resolver.class_name(node, text).filter(|name| context.resolver.index.has(name)) {
+    match context
+        .resolver
+        .class_name(node, text)
+        .filter(|name| context.resolver.index.has(name))
+    {
         Some(class) => Some(Named::Class(class)),
         None => Some(Named::Package(text.to_string())),
     }
@@ -48,18 +57,36 @@ fn named(context: &Context, node: Node) -> Option<Named> {
         "identifier" | "type_identifier" => simple(context, node),
         "field_access" | "scoped_type_identifier" | "scoped_identifier" => {
             let inner = node.named_child(0)?;
-            let last = node.child_by_field_name("field").or_else(|| node.child_by_field_name("name")).or_else(|| children(node).into_iter().rev().find(|part| part.kind() == "type_identifier"))?;
+            let last = node
+                .child_by_field_name("field")
+                .or_else(|| node.child_by_field_name("name"))
+                .or_else(|| {
+                    children(node)
+                        .into_iter()
+                        .rev()
+                        .find(|part| part.kind() == "type_identifier")
+                })?;
             let name = context.text(last);
             match named(context, inner) {
                 Some(Named::Package(package)) => {
                     let joined = format!("{package}.{name}");
-                    Some(if context.resolver.index.has(&joined) { Named::Class(joined) } else { Named::Package(joined) })
+                    Some(if context.resolver.index.has(&joined) {
+                        Named::Class(joined)
+                    } else {
+                        Named::Package(joined)
+                    })
                 }
                 Some(Named::Class(class)) => {
                     let nested = format!("{class}.{name}");
-                    Some(if context.resolver.index.has(&nested) { Named::Class(nested) } else { Named::Member(class, name.to_string()) })
+                    Some(if context.resolver.index.has(&nested) {
+                        Named::Class(nested)
+                    } else {
+                        Named::Member(class, name.to_string())
+                    })
                 }
-                _ => field_of(context, node).map(|(owner, field)| Named::Member(owner.name.clone(), field.name.clone())),
+                _ => {
+                    field_of(context, node).map(|(owner, field)| Named::Member(owner.name.clone(), field.name.clone()))
+                }
             }
         }
         _ => None,
@@ -68,20 +95,16 @@ fn named(context: &Context, node: Node) -> Option<Named> {
 
 /// The `.` before the last name of a dotted node.
 fn dot(node: Node) -> usize {
-    children(node).into_iter().rev().find(|part| part.kind() == ".").map_or(node.start_byte(), |part| part.start_byte())
+    children(node)
+        .into_iter()
+        .rev()
+        .find(|part| part.kind() == ".")
+        .map_or(node.start_byte(), |part| part.start_byte())
 }
 
 fn in_import(node: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if matches!(at.kind(), "import_declaration" | "package_declaration") {
-            return true;
-        }
-        current = parent(at);
-    }
-    false
+    ancestor(node, &["import_declaration", "package_declaration"]).is_some()
 }
-
 /// Whether the node is a part of a larger name, which javac does not see as a tree of its own.
 fn part_of_name(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
@@ -89,7 +112,10 @@ fn part_of_name(node: Node) -> bool {
         "field_access" => holder.child_by_field_name("field") == Some(node),
         "scoped_type_identifier" | "scoped_identifier" => holder.named_child(0) != Some(node),
         "method_invocation" => holder.child_by_field_name("name") == Some(node),
-        _ => holder.child_by_field_name("name") == Some(node) && !matches!(holder.kind(), "marker_annotation" | "annotation"),
+        _ => {
+            holder.child_by_field_name("name") == Some(node)
+                && !matches!(holder.kind(), "marker_annotation" | "annotation")
+        }
     }
 }
 
@@ -101,32 +127,61 @@ fn report(context: &Context, matched: Node, offset: usize, named: Option<Named>)
 }
 
 pub fn sun_api(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "identifier" | "type_identifier" | "field_access" | "scoped_type_identifier" | "scoped_identifier" => {
             if part_of_name(node) || in_import(node) || context.text(node) == "var" {
                 return;
             }
-            let offset = if matches!(node.kind(), "identifier" | "type_identifier") { node.start_byte() } else { dot(node) };
+            let offset = if matches!(node.kind(), "identifier" | "type_identifier") {
+                node.start_byte()
+            } else {
+                dot(node)
+            };
             report(context, node, offset, named(context, node));
         }
         "method_invocation" => {
-            let Some(name) = node.child_by_field_name("name") else { return };
-            let Some(call) = context.resolver.resolve_call(node) else { return };
-            let offset = if node.child_by_field_name("object").is_some() { dot_before(node, name) } else { name.start_byte() };
-            report(context, node, offset, Some(Named::Member(call.declaring, context.text(name).to_string())));
+            let Some(name) = node.child_by_field_name("name") else {
+                return;
+            };
+            let Some(call) = context.resolver.resolve_call(node) else {
+                return;
+            };
+            let offset = if node.child_by_field_name("object").is_some() {
+                dot_before(node, name)
+            } else {
+                name.start_byte()
+            };
+            report(
+                context,
+                node,
+                offset,
+                Some(Named::Member(call.declaring, context.text(name).to_string())),
+            );
         }
-        "lambda_expression" | "local_variable_declaration" | "enhanced_for_statement" | "resource" => made_up_types(context, node),
+        "lambda_expression" | "local_variable_declaration" | "enhanced_for_statement" | "resource" => {
+            made_up_types(context, node);
+        }
         "class_literal" => {
             let Some(kind) = node.named_child(0) else { return };
-            let Some(Named::Class(class)) = named(context, kind) else { return };
-            report(context, node, dot(node), Some(Named::Member(class, "class".to_string())));
+            let Some(Named::Class(class)) = named(context, kind) else {
+                return;
+            };
+            report(
+                context,
+                node,
+                dot(node),
+                Some(Named::Member(class, "class".to_string())),
+            );
         }
         _ => {}
     }
 }
 
 fn dot_before(call: Node, name: Node) -> usize {
-    children(call).into_iter().filter(|part| part.kind() == "." && part.end_byte() <= name.start_byte()).last().map_or(name.start_byte(), |part| part.start_byte())
+    children(call)
+        .into_iter()
+        .rfind(|part| part.kind() == "." && part.end_byte() <= name.start_byte())
+        .map_or(name.start_byte(), |part| part.start_byte())
 }
 
 /// The first JDK whose javac gives the type trees it makes up for `var` and for lambda parameters without a type the
@@ -136,7 +191,9 @@ const PLACED_FROM: u32 = 25;
 /// The packages and classes of the type tree javac makes up for a variable declared without a type: `var`, or a lambda
 /// parameter without one. Error Prone sees that tree like a written one.
 fn written_var<'t>(context: &Context, holder: Node<'t>) -> Option<Node<'t>> {
-    holder.child_by_field_name("type").filter(|kind| context.text(*kind) == "var")
+    holder
+        .child_by_field_name("type")
+        .filter(|kind| context.text(*kind) == "var")
 }
 
 fn made_up_types(context: &Context, node: Node) {
@@ -144,27 +201,50 @@ fn made_up_types(context: &Context, node: Node) {
     let mut found: Vec<(Node, Option<Type>)> = Vec::new();
     match node.kind() {
         "lambda_expression" => {
-            let Some(parameters) = node.child_by_field_name("parameters") else { return };
+            let Some(parameters) = node.child_by_field_name("parameters") else {
+                return;
+            };
             if parameters.kind() == "identifier" {
                 found.push((parameters, context.resolver.inferred_parameter(node, 0)));
             }
-            let listed = named_children(parameters).into_iter().filter(|part| !part.kind().ends_with("comment"));
+            let listed = named_children(parameters)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"));
             for (position, parameter) in listed.enumerate() {
-                let at = if parameter.kind() == "identifier" { Some(parameter) } else { written(parameter) };
+                let at = if parameter.kind() == "identifier" {
+                    Some(parameter)
+                } else {
+                    written(parameter)
+                };
                 if let Some(at) = at {
                     found.push((at, context.resolver.inferred_parameter(node, position)));
                 }
             }
         }
         "enhanced_for_statement" => {
-            let (Some(at), Some(name), Some(body)) = (written(node), node.child_by_field_name("name"), node.child_by_field_name("body")) else { return };
+            let (Some(at), Some(name), Some(body)) = (
+                written(node),
+                node.child_by_field_name("name"),
+                node.child_by_field_name("body"),
+            ) else {
+                return;
+            };
             found.push((at, local_type(context.resolver.binding(body, context.text(name)))));
         }
         _ => {
             let Some(at) = written(node) else { return };
-            let declarators: Vec<Node> = if node.kind() == "resource" { vec![node] } else { crate::java::helpers::declarators(node) };
+            let declarators: Vec<Node> = if node.kind() == "resource" {
+                vec![node]
+            } else {
+                crate::java::helpers::declarators(node)
+            };
             for declarator in declarators {
-                found.push((at, declarator.child_by_field_name("value").and_then(|value| context.resolver.type_of(value))));
+                found.push((
+                    at,
+                    declarator
+                        .child_by_field_name("value")
+                        .and_then(|value| context.resolver.type_of(value)),
+                ));
             }
         }
     }
@@ -173,7 +253,11 @@ fn made_up_types(context: &Context, node: Node) {
         if let Some(kind) = kind {
             parts(context, &kind, &mut named);
         }
-        for shown in named.iter().filter(|(_, package)| PACKAGES.contains(&package.as_str())).map(|(shown, _)| shown) {
+        for shown in named
+            .iter()
+            .filter(|(_, package)| PACKAGES.contains(&package.as_str()))
+            .map(|(shown, _)| shown)
+        {
             let message = format!("{shown} is an internal JDK API which may be removed in a future release");
             if jdk_major() >= PLACED_FROM {
                 context.report("SunApi", at, at.start_byte(), &message);
@@ -202,7 +286,11 @@ fn parts(context: &Context, kind: &Type, named: &mut Vec<(String, String)>) {
             let pieces: Vec<&str> = name.split('.').collect();
             for count in (1..=pieces.len()).rev() {
                 let prefix = pieces[..count].join(".");
-                let owner = if context.resolver.index.has(&prefix) { package_of(context, &prefix) } else { package.clone() };
+                let owner = if context.resolver.index.has(&prefix) {
+                    package_of(context, &prefix)
+                } else {
+                    package.clone()
+                };
                 named.push((prefix, owner));
             }
             for argument in arguments {

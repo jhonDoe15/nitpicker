@@ -1,0 +1,103 @@
+# Engine, Java
+
+## Repeated conditions and conversions (`engine/src/java/repeats/`)
+
+`nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of
+`call-sites`) reads the Java files of `--files`, resolves types as `call-sites` does and writes `repeated-condition`
+and `repeated-conversion` findings from one parse of the project (`repeated-condition` is enforceable, `repeated-conversion`
+report-only). For a condition, `data.subject` is the simple name of the type and what is decided, `Loan
+isClosed()|!getStatus()=Status.HELD`: the operands in a fixed order as an `||` chain, without the receiver, layout and
+packages, so a rewritten condition or a moved type keeps its identity. Its anchor keys leave out the type or one operand's
+names, which covers a renamed type or member; two names of one condition renamed at once make it new. A condition is an `&&` or `||` chain (a
+parenthesised group under the other operator is read on its own) whose operands all ask one receiver expression: a
+boolean method without arguments, or a field or no-argument method compared with a constant of an enum in the listed
+sources. A receiver is a name, a field or a chain of `get…()` calls. Its static type is declared once in the listed
+sources. A `&&` chain is compared as the `||` chain of its negations, so both forms meet. Two files are needed. A
+method of the type whose only statement returns that condition or its negation is not reported; the others are told
+to call it (with `!` when it answers the opposite), or to make it reachable when they cannot call it. Generated files
+and types, types declared twice and tests are not reported. The run passes `--lombok`, so accessors that Lombok
+annotations in the sources add resolve.
+
+Rust has `repeated-condition` too: `rust --depth` writes the findings as `repeats` (`engine/src/rust/repeats/`), with
+the grouping, the messages and the homes of the Java rule (`engine/src/repeated/`). The differences:
+
+- An operand is a path of fields and calls without arguments that starts at a variable or `self`, or such a path
+  compared (`==`, `!=`) with a literal or with a constant or variant the crate model resolves. Every operand of `&&` is
+  a `bool` in Rust, so its type is not asked for.
+- The type asked about is the last part of the path that all operands share and whose type is a struct or enum
+  declared once in the listed sources. `engine/src/rust/typed/` reads types without a build: from parameters, fields,
+  `let` with a type or a value it can follow, `Some(..)` and `Ok(..)` patterns, struct literals and the return types of
+  functions and methods, through `&`, `Box`, `Arc` and `Rc`, and through `Option` and `Result` where the code opens
+  them. A closure or `for` variable without a type is unknown, and a condition on it is left alone.
+- A name declared inside a function (an item of a block, a type or `const` parameter) is unknown, and so are a constant
+  with two declarations and a value read with `*` through a type that implements `Deref`.
+- A condition is left alone when an operand calls a method that takes `&mut self` or consumes its value, one a trait of
+  the sources declares with `&mut self` when the type has none of that name, one the type declares twice (`impl W<u8>`
+  beside `impl W<u16>`), or, on a type outside the sources, an advancing one such as `next()` or `pop()`; when it stands
+  beside a `let` in an `if let` chain; and in `examples` folders. Conditions inside macro calls are not read.
+- A method of the type is offered for a call when it takes `&self`, or `self` on a `Copy` type, has no type parameters,
+  is not `async` or `unsafe`, stands behind no `cfg` and not in an `impl` for one type argument, and its visibility
+  reaches the caller: `pub`, `pub(crate)`, `pub(super)`, or private in the same module and the modules inside it. For a
+  method of a trait impl the visibility of the trait counts. Any other one is named as not callable from there.
+
+A converter is a method with one parameter of a listed, non-generic type whose body only returns another one, which
+is also its declared return type: a constructor, a builder chain from the type's own `builder()` or `newBuilder()`
+without arguments to `build()`, or `new` without arguments followed by `set…` calls on it. Every value it writes is a
+literal, an enum constant, or a chain of fields and `get…`/`is…` calls on the parameter, at least three of them from
+the parameter, and no name is written twice. Generic methods, methods with annotations other than nullness, `@Override`
+and `@SuppressWarnings`, and methods of anonymous or local classes are not converters. A construction of the same type
+and shape, not an anonymous class, is reported when it writes exactly those values the same way from one variable of
+the source type. The converter is in the same module and source set (the path up to the folder after `src/`) or is a
+public method of the source or target type. The message says to call it only when it is static and visible from the
+site; two converters are told to keep one, unless either overrides a method. Its `data.subject` is the source and
+target type.
+
+## Collection sizes (`engine/src/java/effects/size/`)
+
+The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.
+
+- `data`: a repository query with no `Pageable`, `Limit`, `Top<n>` or `First<n>` right after the query verb (or `Distinct`), collection parameter, `Distinct`, or narrowing `@Query` text (`limit`, `top`, `rownum`, `fetch first` or `next`, `distinct`, `group by`, an aggregate); a JPA `createQuery` or `createNativeQuery` with constant, not narrowing text and no `setMaxResults`; a JDBC list query with such SQL; a `@RequestBody` collection, or a plain getter of a `@RequestBody` object; `Files` and `BufferedReader` line reads and directory listings; `RestOperations.getForObject` of an array; `findAllById` or `saveAll` of data; a list filled from one of these.
+- `fixed`: collection factories with listed elements, enum `values()`, a new array of constant length, a constant `static final` list, a constant `limit`, `subList`, `Arrays.stream` range or a `setMaxResults` that always runs, a `Top<n>` or `First<n>` query.
+- `unknown`: everything else, including a page, a named or criteria query, an entity's relation, `Set.copyOf`, a method of a repository fragment the project implements, a collection the method removes from or hands to a method that may change it, a set or grouped map, and a call with more than one implementation (lambdas count).
+
+A MyBatis mapper method (an interface method with no body) is `data` only when all of this holds:
+
+- It returns an array, `List` or `Set`, and takes no collection, `RowBounds` or `Page`.
+- Every `<select>` with its namespace and id, in the XML files under the module's class and resource folders and its same-build dependencies (third-party jars are not read), or in `@Select`, is known. `@SelectProvider` is `unknown`.
+- With `<include>`s expanded (same namespace only; an unresolved one is `unknown`), the text has no narrowing words, window ranking functions, `id = #{...}` or `<foreach>` over a request's own list, and no `${...}` other than the `${criterion.condition}` and `${orderByClause}` of generated example queries. An `id` or list filter inside `<if>` is accepted when the call passes `null` for every argument.
+- The querying method calls no `andIdEqualTo`, `and...In` (`NotIn` is fine), `setDistinct` or narrowing or unknown `setOrderByClause`, and hands no criteria object to another method. For that reason the `<if test="distinct">` block of generated statements is skipped.
+- A statement with `${criterion.condition}` also needs its example object to be built in the querying method and used only there.
+- No paging applies. When PageHelper is on the class path, `startPage` and `offsetPage` page everything their method and its callers reach. A query is open only when every call chain to it starts at a request mapping, a scheduled or message listener method or `main`. When a chain that sets up paging starts anywhere else (a filter, interceptor, aspect or other framework hook), every query is paged.
+
+Paging set up in a module or library that is not analyzed, PageHelper's `supportMethodsArguments` and MyBatis-Plus are not read.
+
+A new `ArrayList` or `LinkedList` is followed only when every use of it is known to leave it alone: reads, `add` and `addAll`, a return, a repository or `java.util` call that copies it, and a project method that only reads it. It is `data` when an add that grows with data runs without a condition, in loops that have no `break`, no `return` and no other exit than the bound of their collection, and before the list is returned or handed on. A removal, a `subList`, a store in a field or a guarded add makes it `unknown`.
+
+A helper is followed with the arguments of the call that reached it, so the same helper answers differently for two callers. A parameter asked about on its own is followed to its call sites only when the method is private or the parameter is a `@RequestBody`.
+
+A private instance field is followed to everything written to it, and is only ever `data` or `unknown`. Its class and the field have no runtime-visible annotation, and the class has no subclass. The answer is `data` only when every write is data. A write of `null` or of an empty collection that nothing fills on the way is left out, as is a write by a method nothing calls in a class with no no-argument constructor. Parameters on the way to a write are followed to every analyzed call site, also for public constructors, static methods and methods of a class that extends and implements nothing; a public method with a runtime-visible annotation is not followed. Every read of the field, and every parameter and field it is handed on to, must only read it or add to it. A getter that returns it must be private, static or in a class that extends and implements nothing, and is never used as a method reference. Writes are merged over all objects of the class, so an object that was never written still holds its empty default although the answer is `data`. Code that is not analyzed, such as a caller in a dependent module or reflection, is not seen.
+
+`--debug effects-sizes` writes `<output>.sizes.tsv`, one line per looped, streamed, saved or returned collection (class, method, line, site, answer, source, `whole` or `filtered`), and adds a `DataSizedCollection` row to the report for each `data` answer. A `loop` line answers for the collection the loop iterates, not for how many rounds it runs. It is there to check the answers and is not a rule of any preset. `engine/tests/effects_sizes.rs` runs each case of `engine/tests/fixtures/sizes/` with little and with much data and fails when a returned `data` collection does not grow or a `fixed` one does.
+
+## Lost updates (`engine/src/java/effects/lost_update/`)
+
+`effects/LostUpdate` walks each request of a module once, forwards, from its root methods, and asks at every store whether the stored number was computed from an unprotected read of the same row.
+
+- **Roots** (`roots/`): methods no project code calls, and methods a framework calls. Start-up code is skipped. The changes of a root that runs alone (a scheduled job or a listener) count only when another root writes the same column (`kinds.rs`; annotations are followed to the annotations on them, `annotated.rs`). A plain `@EventListener` runs in the transaction and under the locks of its publisher, so nothing is reported in one whose event the project makes itself, but its writes count for other roots. Two kinds are taken for one of these too often: `@TransactionalEventListener` carries `@EventListener`, although one that opens its own transaction after the commit has left the publisher's locks, and a Redis `MessageListener` counts as running alone, although its container starts a task per message by default. `reach.rs` spreads two facts over the call graph, whether any path adds to a number and whether any path calls a data library. A root without data is never walked, and one without a sum only when a root that runs alone has a finding, for the columns it writes. The same holds for a root whose walk stopped at a lock: it is walked again, to its end, only while such a finding still has no other writer. `world()` reads the entities, the settings and whether code sets an isolation level or builds a pool.
+- **Walk** (`walk/`): project calls are followed into their body, with the callee's parameters bound to the caller's values, and both sides of a branch are kept as alternatives. The context holds the open transaction (`scopes/`, with propagation, calls on `this` that skip the proxy, and `TransactionTemplate`), and whether a lock is held. `owners.rs` remembers per class what its calls are: a repository, a mapper, a lock, a transaction template. A call or annotation that could lock or wrap and is not known makes the rest of the walk silent. A lock outside a `synchronized` method does so too, so the walk stops there when it has found nothing yet: nothing after it can be reported (`has_nothing_to_find`). A walk also stops after 60,000 instructions, and then reports nothing. `scopes/aspects.rs` finds the annotations that an aspect of the project turns into a lock: those its pointcuts name when its code takes one. A locking aspect without an annotation in its pointcut silences every method called through a proxy.
+- **Values** (`values/`): a value is a row of a numbered read, a field of one, a number read by a query, a sum, or unknown. A value of more than 256 parts becomes unknown, because the time to hash it would double with every step that uses it twice. `changed` accepts only sums and differences with the stored number in them, so a replaced value, a maximum or a status is not a change. `names.rs` leaves out columns that are no counted amount, such as a version, a position or a retry count.
+- **Data** (`data/`): what each library reads and stores: Spring Data repositories (derived names, `@Query`, `@Lock`), `EntityManager`, `JdbcTemplate`, MyBatis and MyBatis-Plus mappers, `MongoOperations`. `same_row` compares keys, so a read of another row is never the source. A row lock covers later reads by the same key, and reads whose key comes from an unknown call. A new object that is saved gets an id of its own, and a read by that id in the same transaction is a row no other request can see.
+- **Judge** (`judge/`): a managed entity is judged at the commit, everything else at the store. `protection.rs` gives the reason a number is lost, or nothing. Without a transaction it is always lost. Inside one, `settings.rs` finds the databases from `spring.datasource.url`, else the driver, and the isolation level from the pool (also a pool in Spring XML, `settings/pools.rs`), its first statement or the URL, and `databases.rs` says which of them lose it: PostgreSQL up to read committed, MySQL up to repeatable read. Every database named has to lose it. A specific reason (a lock taken too late, a query that skips the version) goes before the level in the message.
+
+A finding is placed on the line that changes the number, in the lowest method that has both the change and the store. `alsoReportedBy` names `CheckThenWriteWithoutLock` when that rule has a finding on the line of the store; the reader (`languages/java/adapters/effects/effects-findings.mts`) then drops the row. While the rule is report-only its findings are `descriptive`.
+
+## Last days left out (`engine/src/java/effects/left_out_day/`)
+
+`effects/LastDayLeftOut` starts at every pair of conditions that bounds one column from below and from above, and asks where the upper bound was made. It does nothing in a module that never converts a `LocalDate`.
+
+- **Values** (`exprs/`, `eval/`): a value is a numbered, shared expression (`Midnight` of a day, a step on a day, a field, a parameter, one of several ways). `eval/` answers what a place in the code holds, once per place, and follows project calls into their body. A question deeper than 120 steps, an expression deeper than 40 or one with more than 8 ways is `Unknown`, which silences the rule, also when only the start of the range is unknown. A value whose name says that the end is left out (`eval/names.rs`: `toExclusive`, `nextDay`, `until`) is marked `LeftOut` and is never the start of a last day. A `Date` or `Timestamp` that is changed in place, also in a helper that gets it (`eval/times/changed.rs`), is unknown. `$deserializeLambda$`, which the compiler adds for a serializable lambda such as a Spring `Specification`, is no caller.
+- **Conditions** (`queries/`): derived names, `@Query` text, SQL, `setParameter`, criteria, QueryDSL, MyBatis `@Select` and `@Delete` texts and wrappers, and comparisons in the code that drop a row. Two conditions make a range only when both must hold for the same row: `text/joined.rs` compares the alias and the brackets around them, and comparisons in the code have to read the same object. `apart/` does the same for conditions that are built in code: the same criteria root or wrapper, not on two sides of an `or` or `anyOf` (`held.rs` follows what a call gets through lists, arrays and builders), not under a `not`, also one that a caller adds (`turned.rs`), and no QueryDSL query that ran in between. A derived `Between` of MongoDB leaves both ends out, so it counts as `<`.
+- **What a column holds** (`columns/`): a moment, only a day, or unknown. A moment needs evidence: a creation or change timestamp annotation, or a write from the clock. All writes are followed through their callers, and one write that stores the start of a day, a `date` column or `@Temporal(DATE)` makes it a day. A write whose value cannot be read is no evidence either way. A question deeper than 60 values or longer than 20,000 leaves the column unknown. Only a moment is reported.
+- **Judge** (`judge/`): the pair of bounds is handed up to every caller, with the caller's arguments put in place of the parameters, at most 600 states for a range. The finding is placed where the day is converted: in the caller when a helper only converts its parameter. One caller that adds a day silences the place. So does a method that refuses a range of one day (`measured.rs` works out which way a test takes when both days are the same), a method that walks the days up to but without the last one or names the day before it (`walked.rs`), a start that is computed from the end, and a last day that is read by a range of its own. A range whose two ends are the same day is empty, or one moment, whatever that day is and however the end is compared, so it is reported (`SameDay`) before the questions about picked days, today and `<`.
+
+A module that another module of the build uses may have callers that are not seen, so a day that comes from the parameter of one of its public methods is unclear there and the rule is silent.

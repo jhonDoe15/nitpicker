@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { eagerLanguageFiles } from './language-closure.mts';
+import { eagerFiles, eagerLanguageFiles } from './test-support/language-closure.mts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -15,8 +15,20 @@ function packageWith(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+describe('eagerFiles', () => {
+  it.each(['core/bin.mts', 'core/command/checks/check-cli.mts'])(
+    'keeps the full command line and every language out of %s',
+    (start) => {
+      const files = eagerFiles(PACKAGE_ROOT, start);
+
+      expect(files).toContain(start);
+      expect(files.filter((file) => /^(?:core\/cli\.mts$|languages\/)/u.test(file))).toEqual([]);
+    },
+  );
+});
+
 describe('eagerLanguageFiles', () => {
-  it('imports no Java, Python or Go code outside their catalogs until a project needs it', () => {
+  it('imports no Java, Python, Go or Rust code outside their catalogs until a project needs it', () => {
     expect(eagerLanguageFiles(PACKAGE_ROOT, 'core/cli.mts')).toEqual([]);
   });
 

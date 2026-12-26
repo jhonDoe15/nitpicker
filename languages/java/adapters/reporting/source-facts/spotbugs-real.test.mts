@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf } from '../../typed/java-values.mts';
+import { findingsOf } from '../../typed/java-values.mts';
 import { sarifFindings } from '../sarif/sarif-reports.mts';
 import { withoutSourceBackedSpotbugs } from '../null-findings/spotbugs-log.mts';
 
@@ -86,7 +86,7 @@ function reported(java: string): string[] {
     manifest: {},
     spotbugsFilter: (log: unknown) => withoutSourceBackedSpotbugs(log, sources),
   };
-  return findingsOf(callUntyped(sarifFindings, context)).map(
+  return findingsOf(sarifFindings(context)).map(
     (found) => `${found.rule}:${String(found.location?.line)}`,
   );
 }

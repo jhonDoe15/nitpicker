@@ -1,13 +1,24 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.MethodTree;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.model.*;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Lookup {
-  public record Found(MethodInfo method, boolean ambiguous) {
+  public record Found(@Nullable MethodInfo method, boolean ambiguous) {
     public static final Found NONE = new Found(null, false);
     public static final Found AMBIGUOUS = new Found(null, true);
   }
@@ -27,7 +38,7 @@ public final class Lookup {
       if (seen.add(current)) {
         order.add(current);
         project.link(current);
-        queue.addAll(current.supers);
+        queue.addAll(current.relations.supers);
       }
     }
     return order;
@@ -35,14 +46,14 @@ public final class Lookup {
 
   public boolean incomplete(TypeInfo type) {
     for (TypeInfo member : chain(type)) {
-      if (member.hasExternalSuper()) {
+      if (member.relations.leavesSources()) {
         return true;
       }
     }
     return false;
   }
 
-  public FieldInfo field(TypeInfo type, String name) {
+  public @Nullable FieldInfo field(TypeInfo type, String name) {
     for (TypeInfo member : chain(type)) {
       FieldInfo found = member.field(name);
       if (found != null) {
@@ -52,7 +63,7 @@ public final class Lookup {
     return null;
   }
 
-  public FieldInfo bareField(String name, TypeInfo owner) {
+  public @Nullable FieldInfo bareField(String name, TypeInfo owner) {
     for (TypeInfo type = owner; type != null; type = type.outer) {
       FieldInfo found = field(type, name);
       if (found != null) {
@@ -74,13 +85,13 @@ public final class Lookup {
   }
 
   private static boolean named(MethodInfo method, String name) {
-    return !method.ctor && method.name.equals(name);
+    return !method.isConstructor() && method.name.equals(name);
   }
 
   public Found constructor(TypeInfo type, int argc) {
     List<MethodInfo> candidates = new ArrayList<>();
     for (MethodInfo method : type.methods) {
-      if (method.ctor && method.accepts(argc)) {
+      if (method.isConstructor() && method.accepts(argc)) {
         candidates.add(method);
       }
     }
@@ -89,14 +100,12 @@ public final class Lookup {
 
   public record Shape(int arity, boolean unbound) {
     boolean fits(MethodInfo method) {
-      if (arity < 0) {
-        return true;
-      }
-      return method.params.size() == (unbound && !method.isStatic ? arity - 1 : arity);
+      int expected = unbound && !method.isStatic() ? arity - 1 : arity;
+      return arity < 0 || method.params.size() == expected;
     }
   }
 
-  public MethodInfo onlyMethod(TypeInfo type, String name, Shape shape) {
+  public @Nullable MethodInfo onlyMethod(TypeInfo type, String name, Shape shape) {
     if (incomplete(type)) {
       return null;
     }
@@ -107,10 +116,11 @@ public final class Lookup {
     return bySignature.size() == 1 ? bySignature.values().iterator().next() : null;
   }
 
-  public MethodInfo onlyConstructor(TypeInfo type, int arity) {
+  public @Nullable MethodInfo onlyConstructor(TypeInfo type, int arity) {
     List<MethodInfo> found =
         type.methods.stream()
-            .filter(method -> method.ctor && (arity < 0 || method.params.size() == arity))
+            .filter(
+                method -> method.isConstructor() && (arity < 0 || method.params.size() == arity))
             .toList();
     return found.size() == 1 ? found.get(0) : null;
   }
@@ -133,7 +143,7 @@ public final class Lookup {
     return overriding == null ? Found.AMBIGUOUS : new Found(overriding, false);
   }
 
-  private MethodInfo overridingOf(List<MethodInfo> pair) {
+  private @Nullable MethodInfo overridingOf(List<MethodInfo> pair) {
     for (int index = 0; index < 2; index++) {
       MethodInfo method = pair.get(index);
       MethodInfo other = pair.get(1 - index);
@@ -150,13 +160,14 @@ public final class Lookup {
   }
 
   private static boolean overrides(MethodInfo method) {
-    return method.tree != null && Names.hasAnnotation(method.tree.getModifiers(), "Override");
+    MethodTree written = Objects.requireNonNull(method.tree);
+    return Names.hasAnnotation(written.getModifiers(), "Override");
   }
 
   public static String signature(MethodInfo method) {
     StringBuilder text = new StringBuilder();
-    for (ParamInfo param : method.params) {
-      text.append(Names.typeText(param.type)).append(',');
+    for (MethodInfo.Param param : method.params) {
+      text.append(Names.typeText(param.type())).append(',');
     }
     return text.toString();
   }
@@ -170,7 +181,7 @@ public final class Lookup {
 
   private static boolean sameShape(MethodInfo candidate, MethodInfo method) {
     return named(candidate, method.name)
-        && !candidate.isStatic
+        && !candidate.isStatic()
         && candidate.params.size() == method.params.size()
         && candidate.matchesParams(method);
   }

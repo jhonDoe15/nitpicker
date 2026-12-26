@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { unusedDeclarationDeclined } from './fix-guards.mts';
 import { createFixService, type FixService } from './language-service.mts';
 import {
@@ -46,30 +46,30 @@ function actionChanges({
   diagnostic,
   fix,
 }: DiagnosticFix): readonly TypeScript.FileTextChanges[] {
-  const start = diagnostic.start ?? 0;
+  const start = Number(diagnostic.start);
   const actions = service
     .getCodeFixesAtPosition(
       file,
       start,
-      start + (diagnostic.length ?? 0),
+      start + Number(diagnostic.length),
       [diagnostic.code],
       lazyTypeScriptApi().getDefaultFormatCodeSettings(),
       {},
     )
     .filter((action) => acceptsAction(fix, action));
-  return actions.length === 1 ? (actions[0]?.changes ?? []) : [];
+  return actions.length === 1 ? actions.flatMap(({ changes }) => changes) : [];
 }
 
 function ownEdits(changes: readonly TypeScript.FileTextChanges[], file: string): Edit[] {
-  return changes.flatMap((change) =>
-    change.fileName === file
-      ? change.textChanges.map(({ span, newText }) => ({
-          start: span.start,
-          end: span.start + span.length,
-          text: newText,
-        }))
-      : [],
-  );
+  return changes
+    .filter(({ fileName }) => fileName === file)
+    .flatMap(({ textChanges }) =>
+      textChanges.map(({ span, newText }) => ({
+        start: span.start,
+        end: span.start + span.length,
+        text: newText,
+      })),
+    );
 }
 
 function fixGroups({
@@ -94,7 +94,7 @@ function fixGroups({
   ];
   return diagnostics.flatMap((diagnostic) =>
     fixesForCode(fixes, diagnostic.code).flatMap((fix): Group[] => {
-      const start = diagnostic.start ?? 0;
+      const start = Number(diagnostic.start);
       const changes = actionChanges({ service, file, diagnostic, fix });
       const foreign = changes.some((change) => change.fileName !== file);
       const edits = ownEdits(changes, file);
@@ -116,10 +116,10 @@ function overlaps(left: Edit, right: Edit): boolean {
   return left.start <= right.end && right.start <= left.end;
 }
 
-function acceptedGroups(groups: readonly Group[]): Group[] {
+export function acceptedGroups(groups: readonly Group[]): Group[] {
   const accepted: Group[] = [];
   for (const group of groups.toSorted(
-    (left, right) => (left.edits[0]?.start ?? 0) - (right.edits[0]?.start ?? 0),
+    (left, right) => Number(left.edits[0]?.start) - Number(right.edits[0]?.start),
   )) {
     const clash = accepted.some(({ edits }) =>
       edits.some((taken) => group.edits.some((edit) => overlaps(taken, edit))),

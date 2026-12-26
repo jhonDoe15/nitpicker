@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../filesystem.mts';
-import { fieldOf, fieldsOf, parseJson } from '../../values/readers.mts';
-
-export type JsonRead = { readonly value?: object; readonly error?: unknown };
+import { readJson } from '../../values/json/json-read.mts';
+import { fieldOf, fieldsOf } from '../../values/readers.mts';
 
 const LOCK_FILES = new Set([
   'package-lock.json',
@@ -97,13 +96,4 @@ function localPackageFiles(projectRoot: string, manifest: string): string[] {
 export function trackedText(projectRoot: string, file: string): string {
   const full = pathInside(projectRoot, file);
   return full === undefined ? '' : readFileSync(full, 'utf8');
-}
-
-export function readJson(file: string): JsonRead {
-  try {
-    const parsed = parseJson(readFileSync(file, 'utf8'));
-    return typeof parsed === 'object' && parsed !== null ? { value: parsed } : {};
-  } catch (error) {
-    return { error };
-  }
 }

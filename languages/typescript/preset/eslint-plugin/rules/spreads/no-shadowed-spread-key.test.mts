@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-shadowed-spread-key.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-spread-key-', { jsx: 'preserve' }, 'tsx');
 afterAll(cleanup);
@@ -16,7 +16,7 @@ function found(key: string, messageId = 'explicitFirst') {
   return [{ messageId, data: { key } }];
 }
 
-tester.run('no-shadowed-spread-key', rule, {
+tester.run('no-shadowed-spread-key', {
   valid: [
     'export function f(id: string, data: Data) { return { ...data, id }; }',
     'export function f(id: string, data: Data) { return { id: "fixed", ...data }; }',
@@ -49,6 +49,8 @@ tester.run('no-shadowed-spread-key', rule, {
     'export function f(signal: string) { return { signal, ...({ duplex: "half" } as { id?: string }) }; }',
     'export function f(options: Job | SaveOptions) { return { ...options, mode: "fast" }; }',
     'export function f(options: SaveOptions | Job) { return { ...options, mode: "fast" }; }',
+    'interface Zeta { mode?: string }\ninterface Alpha { mode?: string }\nexport function f(data: Zeta | Alpha) { ' +
+      'return { ...data, mode: "fast" }; }',
   ].map((body) => typed(`${HEADER}${body}`)),
   invalid: [
     typed(
@@ -78,4 +80,42 @@ tester.run('no-shadowed-spread-key', rule, {
       found('disabled'),
     ),
   ],
+});
+
+tester.run('no-shadowed-spread-key key and spread shapes', {
+  valid: [
+    'export function f(a: Data, b: Data) { return <Button {...a} {...b} />; }',
+    'export function f(options: RunOptions, name: "mode") { return { ...options, [name]: "fast" }; }',
+    'export function f(options: RunOptions) { return { ...options, 3: "x" }; }',
+    'export class C { options: RunOptions = { name: "n" }; f() { return { ...this.options, mode: "fast" }; } }',
+  ].map((body) => typed(`${HEADER}${body}`)),
+  invalid: [
+    typed(
+      `${HEADER}export function f(options: RunOptions) { return { ...options, "mode": "fast" }; }`,
+      found('mode', 'defaultAfter'),
+    ),
+    typed(
+      `${HEADER}export function f(options: RunOptions) { return { ...options, mode: \`fast\` }; }`,
+      found('mode', 'defaultAfter'),
+    ),
+    typed(
+      `${HEADER}export function f(id: string, data: Data & { extra: number }) { return { id, ...data }; }`,
+      found('id'),
+    ),
+    typed(
+      `${HEADER}export function f(id: string | undefined) { return { id, ...{ id: id?.trim() } }; }`,
+      found('id'),
+    ),
+    typed(
+      `${HEADER}export function f(id: string, data: Data) { return { id, ...{ ...data, id: data.id } }; }`,
+      found('id'),
+    ),
+  ],
+});
+
+typescriptRuleTester().run('no-shadowed-spread-key without types', {
+  valid: [
+    { code: 'export function f(id: string, data: { id?: string }) { return { id, ...data }; }' },
+  ],
+  invalid: [],
 });

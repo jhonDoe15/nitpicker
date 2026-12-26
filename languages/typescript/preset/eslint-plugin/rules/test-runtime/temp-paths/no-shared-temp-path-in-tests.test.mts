@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-shared-temp-path-in-tests.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ function flagged(code: string, messageId: 'fixed' | 'processOnly') {
 
 const written = (path: string) => `const out = ${path}; writeFileSync(out, data);`;
 
-tester.run('no-shared-temp-path-in-tests', rule, {
+tester.run('no-shared-temp-path-in-tests', {
   valid: [
     'const dir = await mkdtemp(join(tmpdir(), "report-"));',
     'const dir = mkdtempSync(path.join(os.tmpdir(), "report-"));',
@@ -35,11 +34,22 @@ tester.run('no-shared-temp-path-in-tests', rule, {
     'writeFileSync(target, JSON.stringify({ out: join(tmpdir(), "report.json") }));',
     `const message = \`\${count} files\`;`,
     'type Root = "/tmp/a";',
+    written('join(tmpdir(), null)'),
+    written('join(tmpdir(), "r" + (total - done))'),
+    'function out(name) { name = randomUUID(); return join(tmpdir(), name); } writeFileSync(out("a"), data);',
+    'const first = second + "x"; const second = first; writeFileSync(second, data);',
+    'const report = () => join(tmpdir(), "report.json"); register(report);',
+    [
+      'const dir = () => join(tmpdir(), "suite");',
+      'const left = () => [dir(), right()];',
+      'const right = () => [left()];',
+    ].join('\n'),
     'copyFileSync(join(tmpdir(), "src.json"), dest);',
     'cpSync(join(tmpdir(), "src"), dest, { recursive: true });',
   ],
   invalid: [
     flagged(written('join(tmpdir(), "report.json")'), 'fixed'),
+    flagged(written('join(tmpdir(), "shard", 2)'), 'fixed'),
     flagged(written('path.join(os.tmpdir(), "nitpicker", "report.json")'), 'fixed'),
     flagged(written(`\`\${os.tmpdir()}/report.json\``), 'fixed'),
     flagged(written('os.tmpdir() + "/report.json"'), 'fixed'),

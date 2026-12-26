@@ -2,13 +2,10 @@ import { ts } from '../../../../typescript-api/typescript-api.mts';
 import { declarationParts, fileBindings, freeBindings } from './bindings.mts';
 import { leafTexts, normalizedTexts } from './tokens.mts';
 import { untypedParts } from './type-syntax.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../shared/traversal.mts';
 import type TypeScript from 'typescript';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import type { Definition, Lookup, NamedStatement, Spec } from '../typed/syntax-types.mts';
-
-const expandsFully: <T>(root: T, children: (node: T) => readonly T[] | undefined) => boolean =
-  untypedExpandsFully;
 
 const WRAPPERS = new Set(['memo', 'forwardRef']);
 const LITERAL_KINDS = new Set([
@@ -49,42 +46,55 @@ function isSimplePropertyName(name: TypeScript.Node): boolean {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name);
 }
 
-function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
-  if (LITERAL_KINDS.has(node.kind)) return [];
-  if (ts.isPrefixUnaryExpression(node)) return [node.operand];
-  if (ts.isArrayLiteralExpression(node)) return [...node.elements];
-  if (ts.isObjectLiteralExpression(node)) return [...node.properties];
-  if (ts.isPropertyAssignment(node) && isSimplePropertyName(node.name)) return [node.initializer];
-  if (
+function wrappedExpression(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
+  const wraps =
     ts.isAsExpression(node) ||
     ts.isSatisfiesExpression(node) ||
     ts.isParenthesizedExpression(node) ||
-    ts.isTypeAssertionExpression(node)
-  ) {
-    return [node.expression];
+    ts.isTypeAssertionExpression(node);
+  return wraps ? [node.expression] : undefined;
+}
+
+function containerChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
+  if (ts.isArrayLiteralExpression(node)) {
+    return [...node.elements];
   }
-  return undefined;
+  if (ts.isObjectLiteralExpression(node)) {
+    return [...node.properties];
+  }
+  if (ts.isPropertyAssignment(node) && isSimplePropertyName(node.name)) {
+    return [node.initializer];
+  }
+  return wrappedExpression(node);
+}
+
+function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
+  if (LITERAL_KINDS.has(node.kind)) {
+    return [];
+  }
+  return ts.isPrefixUnaryExpression(node) ? [node.operand] : containerChildren(node);
 }
 
 function isLiteralOnly(expression: TypeScript.Node): boolean {
   return expandsFully(expression, literalChildren);
 }
 
+function wrappedArgument(node: TypeScript.Node): TypeScript.Expression[] {
+  if (!ts.isCallExpression(node)) {
+    return [];
+  }
+  const callee = node.expression;
+  const name = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+  return ts.isIdentifier(name) && WRAPPERS.has(name.text) ? node.arguments.slice(0, 1) : [];
+}
+
 function isComponentInitializer(expression: TypeScript.Node): boolean {
   const pending = [expression];
   for (const node of pending) {
-    if (isFunctionNode(node)) return true;
-    const callee = ts.isCallExpression(node) ? node.expression : undefined;
-    const name =
-      callee !== undefined && ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-    if (
-      ts.isCallExpression(node) &&
-      name !== undefined &&
-      ts.isIdentifier(name) &&
-      WRAPPERS.has(name.text)
-    ) {
-      appendAll(pending, node.arguments.slice(0, 1));
+    if (isFunctionNode(node)) {
+      return true;
     }
+    appendAll(pending, wrappedArgument(node));
   }
   return false;
 }
@@ -183,7 +193,9 @@ function overloadsOf(
 
 function declarationSpecs(statement: NamedStatement, sourceFile: TypeScript.SourceFile): Spec[] {
   const name = statement.name?.text;
-  if (name === undefined) return [];
+  if (name === undefined) {
+    return [];
+  }
   const base = {
     name,
     statement,

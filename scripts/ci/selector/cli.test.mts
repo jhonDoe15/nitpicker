@@ -77,7 +77,7 @@ describe('runSelector', () => {
       [
         'mode: selected',
         'reason: 2 of 9 test files can be affected by 1 changed files',
-        'files: unit 2, java 1, kotlin 0, python 0, go 0, rust 0',
+        'files: unit 2, java 1, python 0, kotlin 0, go 0, rust 0',
         `  ${CHANGED} <- ${UNIT_TEST}`,
         `  ${JAVA_TEST}`,
         '',
@@ -96,7 +96,7 @@ describe('runSelector', () => {
       [
         'mode: selected',
         'reason: 2 of 9 test files can be affected by 1 changed files',
-        'files: unit 2, java 1, kotlin 0, python 0, go 0, rust 0',
+        'files: unit 2, java 1, python 0, kotlin 0, go 0, rust 0',
         `  ${JAVA_TEST}`,
         '',
       ].join('\n'),
@@ -119,7 +119,7 @@ describe('runSelector', () => {
       new Error('pass --base <ref> or --changed <file,...>'),
     );
     await expect(runSelector(['--suite', 'swift'], run.effects)).rejects.toThrow(
-      new Error('--suite is unit, java, kotlin, python, go, rust'),
+      new Error('--suite is unit, java, python, kotlin, go, rust'),
     );
     expect(run.selections).toEqual([]);
   });

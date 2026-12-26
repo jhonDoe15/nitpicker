@@ -127,6 +127,7 @@ describe('Java regex pattern defects', () => {
     ['a POSIX class', '  Pattern P = Pattern.compile("\\\\p{Alpha}|\\\\p{Alpha}");'],
     ['a COMMENTS flag', '  Pattern P = Pattern.compile("a|a", Pattern.COMMENTS);'],
     ['a flags variable', '  Pattern p(int f) { return Pattern.compile("a|a", f); }'],
+    ['a flags call', '  Pattern p() { return Pattern.compile("a|a", flags(1)); }'],
     ['a split limit', '  String[] s(String s) { return s.split("[ab]", 2); }'],
   ])('leaves %s alone', (_name, line) => {
     expect(candidates(line)).toEqual([]);
@@ -182,7 +183,57 @@ describe('Java regex pattern defects', () => {
     expect(javaStringLiteral(source, 0)?.value).toBe(value);
   });
 
-  it('does not read a text block', () => {
-    expect(javaStringLiteral('"""\n  a|a\n  """', 0)).toBeUndefined();
+  it('reads only the flagged line of a file with carriage-return line endings', () => {
+    writeFileSync(
+      path.join(root, 'Old.java'),
+      'class Old {\r  int size;\r  Pattern P = Pattern.compile("a|b|a");\r}\r',
+    );
+    const finding = { tool: 'pmd', rule: 'RegexPartDefect', path: 'Old.java', message: 'generic' };
+
+    expect([
+      withRegexDefects([{ ...finding, location: { line: 2, column: 3 } }], root),
+      withRegexDefects([{ ...finding, location: { line: 3, column: 3 } }], root).map(
+        ({ message }) => message?.split('.')[0],
+      ),
+    ]).toEqual([[], ['Unexpected duplicate alternative']]);
+  });
+
+  it.each([
+    ['an unknown escape', '"a\\qb"'],
+    ['no literal at the offset', 'x = 1;'],
+    ['a text block', '"""\n  a|a\n  """'],
+  ])('reads nothing from %s', (_name, source) => {
+    expect(javaStringLiteral(source, 0)).toBeUndefined();
+  });
+
+  it('drops a PMD regex finding whose pattern cannot be located, and reads a missing column as 1', () => {
+    writeFileSync(
+      path.join(root, 'Lost.java'),
+      'Pattern.compile("a|b|a");\nint x;\ns.split("a\\q");\n',
+    );
+    const at = (file: string, location?: { line: number; column?: number }) => ({
+      tool: 'pmd',
+      rule: 'RegexPartDefect',
+      path: file,
+      message: 'generic',
+      ...(location === undefined ? {} : { location }),
+    });
+
+    expect(
+      [
+        at('Lost.java'),
+        at('../Outside.java', { line: 1 }),
+        at('Gone.java', { line: 1 }),
+        at('Lost.java', { line: 2 }),
+        at('Lost.java', { line: 3 }),
+        at('Lost.java', { line: 1 }),
+      ].map((finding) => withRegexDefects([finding], root).length),
+    ).toEqual([0, 0, 0, 0, 0, 1]);
+  });
+
+  it('reads a pattern that no call surrounds', () => {
+    expect(reported('  String P = "a|b|a";')).toEqual([
+      ['RegexPartDefect', 'Unexpected duplicate alternative'],
+    ]);
   });
 });

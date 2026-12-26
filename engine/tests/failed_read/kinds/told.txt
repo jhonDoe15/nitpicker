@@ -1,0 +1,275 @@
+=== sends message about missing message
+--- src/a.ts
+export async function f(id) {
+  const message = await getMessage(id).catch(() => null);
+  if (!message) return sendMessage('That message is gone');
+  return message;
+}
+=== status message removed
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(statusMessage) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await statusMessage.delete();
+}
+=== flag, partial told
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let couldLoad = true;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    couldLoad = false;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { success: true, partial: !couldLoad };
+}
+=== flag, warning told
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let couldLoad = true;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    couldLoad = false;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  const warnings = [];
+  if (!couldLoad) warnings.push('Could not load the sessions');
+  return { success: true, warnings };
+}
+=== flag, warning in one expression
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let couldLoad = true;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    couldLoad = false;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  const warning = couldLoad ? undefined : 'Could not load the sessions';
+  return { success: true, warning };
+}
+=== null, warning told
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  if (!sessions) return { success: true, warning: 'Sessions could not be loaded' };
+  return { success: true };
+}
+=== koa status
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(ctx) {
+  const sessions = await listSessions(ctx.id).catch(() => null);
+  if (!sessions) {
+    ctx.status = 503;
+    ctx.body = { error: 'x' };
+    return;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== fastify code
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(req, reply) {
+  const sessions = await listSessions(req.id).catch(() => null);
+  if (!sessions) return reply.code(503).send({ message: 'x' });
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== Response.json 503
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  if (!sessions) return Response.json({ message: 'x' }, { status: 503 });
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== empty list then second check
+--- src/a.ts
+import { stripe } from './lib';
+export async function f(email) {
+  const customer = await stripe.customers.search({ query: email }).catch(() => null);
+  if (!customer) return { error: 'Try again' };
+  if (!customer.data.length) await stripe.customers.create({ email });
+}
+=== handler sets response
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(req, res) {
+  const sessions = await listSessions(req.id).catch(() => {
+    res.status(500).end();
+    return null;
+  });
+  if (!sessions) return;
+  for (const s of sessions) await revokeSession(s.id);
+  res.json({ ok: true });
+}
+=== status from helper
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  const isLoaded = sessions !== null;
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  return { success: isLoaded };
+}
+=== boolean cast
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  return { success: Boolean(sessions) };
+}
+=== audit of failure
+--- src/a.ts
+import { db, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  await db.run.update({ where: { id }, data: { status: sessions ? 'done' : 'failed' } });
+}
+=== response with unknown body
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  if (!sessions) return new Response('Could not load', { status: 500 });
+  for (const s of sessions) await revokeSession(s.id);
+  return new Response(null, { status: 204 });
+}
+=== notes
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  const notes = [];
+  if (failed) notes.push('Not loaded');
+  return { ok: true, notes };
+}
+=== message let
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  let message = 'Signed out';
+  if (failed) message = 'Could not load';
+  return { success: true, message };
+}
+=== spread
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { success: true, ...(failed && { warning: 'x' }) };
+}
+=== spread choice
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { success: true, ...(failed ? { note: 'x' } : {}) };
+}
+=== status by flag
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return res.status(failed ? 207 : 200).json({ ok: true });
+}
+=== result obj
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    failed = true;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  const result = { success: true };
+  if (failed) result.warning = 'x';
+  return result;
+}
+=== sent again, a handler that only gets a text ready tells nobody
+--- src/a.ts
+import { db, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    const message = String(error);
+    return «null»;
+  });
+  if (!row) await sendReceipt(id);
+}
+=== sent again, a handler with an empty condition tells nobody
+--- src/a.ts
+import { db, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    if (error.code) {}
+    return «null»;
+  });
+  if (!row) await sendReceipt(id);
+}
+=== sent again, a handler that logs the text it got ready
+--- src/a.ts
+import { db, logger, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    const message = String(error);
+    logger.error(message);
+    return null;
+  });
+  if (!row) await sendReceipt(id);
+}

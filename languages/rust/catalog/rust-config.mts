@@ -1,6 +1,7 @@
 import { configError, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
 import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
-import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
+import { COMMON_EXCEPTION_RULES, RULE_IDS } from '../../../shared/policy.mts';
 import { PACKAGE_RULE_IDS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -11,6 +12,8 @@ export const RUST_ANALYZER_COMMAND = 'rust-analysis';
 export const RUST_TESTS_ANALYZER_NAME = 'rust-tests';
 export const RUST_MUTATION_ANALYZER_NAME = 'mutation';
 export const RUST_DEPENDENCIES_ANALYZER_NAME = 'rust-dependencies';
+export const NESTED_PROJECTS_OPTION = '--nested-projects';
+export const LIVE_ROOT_OPTION = '--live-root';
 export const RUST_BUILD_PART = 'build';
 export const RUST_LINT_TOOLS: readonly string[] = ['clippy', 'rustc'];
 export const CARGO_DENY_TOOL = 'cargo-deny';
@@ -29,11 +32,13 @@ export const RUST_REPORTED_TOOLS: readonly string[] = [
   ...RUST_LINT_TOOLS,
   'build',
   'structure',
+  'coupling',
   RUST_RULES_TOOL,
 ];
 export const RUST_EXCEPTION_RULES: readonly string[] = [
-  ...COMMON_EXCEPTION_RULES,
+  ...rulesReportedBy(RUST_PRESET, COMMON_EXCEPTION_RULES),
   PACKAGE_RULE_IDS.unusedDependency,
+  RULE_IDS.packageCycle,
 ];
 const OWN_RULE_TOOLS: readonly string[] = [...RUST_LINT_TOOLS, CARGO_DENY_TOOL, RUST_RULES_TOOL];
 

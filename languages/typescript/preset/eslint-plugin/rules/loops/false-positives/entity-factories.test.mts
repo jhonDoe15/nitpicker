@@ -1,10 +1,9 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
-import { inLoop, onceFor } from './loop-cases.mts';
+import { inLoop, onceFor } from './test-support/loop-cases.mts';
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-io-in-loop repository create', ioInLoop, {
+ruleTester.run('no-io-in-loop repository create', {
   valid: cases([
     'const entities = projects.map((project) => this.sharedCredentialsRepository.create({ projectId: project.id }));',
     `const entities = []; ${inLoop('entities.push(repo.create({ id }));')} await repo.save(entities);`,
@@ -16,6 +15,10 @@ ruleTester.run('no-io-in-loop repository create', ioInLoop, {
     'const rows = ids.map((id) => { return userRepository.create({ id }); });',
     'const items = []; ids.forEach((id) => { items.push(this.repo.create({ id })); }); await this.repo.save(items);',
     'const rows = ids.map((id) => repo.create({ id })); await repo.save(rows);',
+    `const entities = []; ${inLoop('const entity = repo.create({ id }); entities.push(entity); entities.push(entity);')} return entities;`,
+    `let last; ${inLoop('last = repo.create({ id });')} use(last.id);`,
+    `const entities = []; ${inLoop('entities.push(repo.create({ id }) as Item);')} return entities;`,
+    inLoop('void repo.create({ id });'),
   ]),
   invalid: [
     onceFor(inLoop('await repository.save(repository.create({ id }));')),
@@ -39,6 +42,18 @@ ruleTester.run('no-io-in-loop repository create', ioInLoop, {
       `const ps = []; ${inLoop('const p = prisma.repo.create({ data: { id } }); ps.push(p);')} await Promise.all(ps);`,
     ),
     onceFor(inLoop('entities.push(repo.create({ id }));')),
+    onceFor(`groups.forEach((ids) => { ${inLoop('return repo.create({ id });')} });`),
+    onceFor(inLoop('const { name } = repo.create({ id }); use(name);')),
+    onceFor(inLoop('repo.create({ id })(id);')),
+    onceFor(inLoop('const entity = repo.create({ id }); const read = () => entity; use(read);')),
+    onceFor(inLoop('const kind = typeof repo.create({ id });')),
+    onceFor(inLoop('db._.create({ id });')),
+    onceFor(
+      `var rows = []; var rows = []; ${inLoop('rows.push(repo.create({ id }));')} await repo.save(rows);`,
+    ),
+    onceFor(
+      `const rows = []; ${inLoop(`rows.push(${'['.repeat(250)}repo.create({ id })${']'.repeat(250)});`)} await repo.save(rows);`,
+    ),
     onceFor(inLoop('use(repo.create({ id }));')),
     onceFor(inLoop('const entity = repo.create({ id }); use(entity);')),
     onceFor(inLoop('const entity = repo.create({ id }); await entity;')),

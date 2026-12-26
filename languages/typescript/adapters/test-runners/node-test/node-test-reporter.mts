@@ -15,7 +15,12 @@ import type {
 } from './node-test-report-types.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
-const RESULT_EVENTS = new Set(['test:pass', 'test:fail']);
+import { textOf } from '../../../../../shared/values/readers.mts';
+
+const FAILED = 'failed';
+const TEST_FAIL = 'test:fail';
+
+const RESULT_EVENTS = new Set(['test:pass', TEST_FAIL]);
 const CANCELLED_BY_PARENT = 'cancelledByParent';
 const HOOK_FAILED = 'hookFailed';
 const MAX_STDERR_LENGTH = 2000;
@@ -41,15 +46,14 @@ function messageOf(value: unknown): unknown {
 function failureMessage(error: TestFailure | undefined): string {
   const cause = error?.cause;
   const message = cause instanceof Error ? cause.stack : (messageOf(cause) ?? error?.message);
-  const described: unknown = cause ?? error ?? 'failed';
-  return typeof message === 'string' ? message : String(described);
+  return typeof message === 'string' ? message : textOf(cause ?? error ?? FAILED);
 }
 
 function statusOf(failed: boolean, data: ResultData): AssertionResult['status'] {
   if (data.skip !== undefined || data.todo !== undefined) {
     return 'pending';
   }
-  return failed ? 'failed' : 'passed';
+  return failed ? FAILED : 'passed';
 }
 
 function failureValues(error: TestFailure | undefined): {
@@ -70,7 +74,7 @@ function failureValues(error: TestFailure | undefined): {
 
 function entryFor(type: ResultEvent['type'], data: ResultData): AssertionResult {
   const details = data.details ?? {};
-  const failed = type === 'test:fail';
+  const failed = type === TEST_FAIL;
   return {
     fullName: data.name,
     title: data.name,
@@ -112,32 +116,46 @@ function isFileItself(data: ResultData): boolean {
   );
 }
 
+function liftedChildren(state: FileState, data: ResultData): PendingEntry[] {
+  const firstChild = state.pending.findIndex(({ nesting }) => nesting > data.nesting);
+  const children = firstChild === -1 ? [] : prefixed(data.name, state.pending.splice(firstChild));
+  return withHookFailure(children, data.details?.error).map((child) => ({
+    ...child,
+    nesting: data.nesting,
+  }));
+}
+
+function failureTypeOf(data: ResultData): unknown {
+  return data.details?.error?.failureType;
+}
+
+function ownEntries(
+  type: ResultEvent['type'],
+  data: ResultData,
+  hasChildren: boolean,
+): PendingEntry[] {
+  const isSuite = data.details?.type === 'suite';
+  const subtestsOnly = failureTypeOf(data) === 'subtestsFailed';
+  return isSuite || (hasChildren && (type === 'test:pass' || subtestsOnly))
+    ? []
+    : [
+        {
+          nesting: data.nesting,
+          entry: entryFor(type, data),
+          cancelled: failureTypeOf(data) === CANCELLED_BY_PARENT,
+        },
+      ];
+}
+
 function record(state: FileState, type: ResultEvent['type'], data: ResultData): void {
   if (isFileItself(data)) {
-    if (type === 'test:fail') {
+    if (type === TEST_FAIL) {
       state.loadFailures.push(failureMessage(data.details?.error));
     }
     return;
   }
-  const firstChild = state.pending.findIndex(({ nesting }) => nesting > data.nesting);
-  const children = firstChild === -1 ? [] : prefixed(data.name, state.pending.splice(firstChild));
-  const lifted = withHookFailure(children, data.details?.error).map((child) => ({
-    ...child,
-    nesting: data.nesting,
-  }));
-  const isSuite = data.details?.type === 'suite';
-  const subtestsOnly = data.details?.error?.failureType === 'subtestsFailed';
-  const own =
-    isSuite || (children.length > 0 && (type === 'test:pass' || subtestsOnly))
-      ? []
-      : [
-          {
-            nesting: data.nesting,
-            entry: entryFor(type, data),
-            cancelled: data.details?.error?.failureType === CANCELLED_BY_PARENT,
-          },
-        ];
-  appendAll(state.pending, [...lifted, ...own]);
+  const lifted = liftedChildren(state, data);
+  appendAll(state.pending, [...lifted, ...ownEntries(type, data, lifted.length > 0)]);
 }
 
 const ERROR_LINE = /^\w*Error\b/u;
@@ -155,10 +173,10 @@ function loadFailureMessage(state: FileState): string {
 function testResult(file: string, state: FileState): NodeTestReport['testResults'][number] {
   const assertionResults = state.pending.map(({ entry }) => entry);
   const loadFailed = state.loadFailures.length > 0;
-  const failed = loadFailed || assertionResults.some(({ status }) => status === 'failed');
+  const failed = loadFailed || assertionResults.some(({ status }) => status === FAILED);
   return {
     name: file,
-    status: failed ? 'failed' : 'passed',
+    status: failed ? FAILED : 'passed',
     message: loadFailed ? loadFailureMessage(state) : '',
     assertionResults,
   };
@@ -172,26 +190,26 @@ function isStderrEvent(event: ReporterEvent): event is StderrEvent {
   return event.type === 'test:stderr' && event.data !== undefined;
 }
 
-export function reportFromEvents(events: Iterable<ReporterEvent>): NodeTestReport {
-  const files = new Map<string, FileState>();
-  for (const event of events) {
-    const file = event.data?.file;
-    if (file === undefined) {
-      continue;
-    }
-    const state = fileState(files, path.resolve(file));
-    if (isStderrEvent(event) && state.stderr.length < MAX_STDERR_LENGTH) {
-      state.stderr = `${state.stderr}${String(event.data.message)}`.slice(0, MAX_STDERR_LENGTH);
-    }
-    if (isResultEvent(event)) {
-      record(state, event.type, event.data);
-    }
+function collect(files: Map<string, FileState>, event: ReporterEvent): void {
+  const file = event.data?.file;
+  if (file === undefined) {
+    return;
   }
+  const state = fileState(files, path.resolve(file));
+  if (isStderrEvent(event) && state.stderr.length < MAX_STDERR_LENGTH) {
+    state.stderr = `${state.stderr}${String(event.data.message)}`.slice(0, MAX_STDERR_LENGTH);
+  }
+  if (isResultEvent(event)) {
+    record(state, event.type, event.data);
+  }
+}
+
+function reportOf(files: ReadonlyMap<string, FileState>): NodeTestReport {
   const testResults = [...files].map(([file, state]) => testResult(file, state));
   const assertions = testResults.flatMap(({ assertionResults }) => assertionResults);
   return {
     numTotalTests: assertions.length,
-    numFailedTests: assertions.filter(({ status }) => status === 'failed').length,
+    numFailedTests: assertions.filter(({ status }) => status === FAILED).length,
     testResults,
   };
 }
@@ -199,9 +217,9 @@ export function reportFromEvents(events: Iterable<ReporterEvent>): NodeTestRepor
 export default async function* nodeTestReporter(
   source: AsyncIterable<ReporterEvent>,
 ): AsyncGenerator<string> {
-  const events: ReporterEvent[] = [];
+  const files = new Map<string, FileState>();
   for await (const event of source) {
-    events.push(event);
+    collect(files, event);
   }
-  yield `${JSON.stringify(reportFromEvents(events))}\n`;
+  yield `${JSON.stringify(reportOf(files))}\n`;
 }

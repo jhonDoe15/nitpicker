@@ -6,7 +6,7 @@ import {
   type OxlintPlan,
   type PlanGroup,
 } from './oxlint-shapes.mts';
-import { residualRules, typedGroups } from './typed-groups.mts';
+import { residualRulesOf, typedGroups } from './typed-groups.mts';
 
 const group = (rules: readonly string[], programRules?: readonly string[]): PlanGroup => ({
   files: ['src/a.ts'],
@@ -22,6 +22,7 @@ const plan = (groups: readonly PlanGroup[]): OxlintPlan => ({
     '@typescript-eslint/naming-convention',
     'nitpicker/no-parameter-mutation',
     'nitpicker/no-falsy-default',
+    'react-x/no-unused-props',
   ],
   ruleMessages: {},
   nativeRules: [{ scope: 'typescript', value: 'no-floating-promises', type_aware: true }],
@@ -37,7 +38,7 @@ describe('typed rules left for the residual ESLint pass', () => {
       'no-debugger',
     ]);
 
-    expect(residualRules(plan([native]), native)).toEqual(['nitpicker/no-parameter-mutation']);
+    expect(residualRulesOf(plan([native]))(native)).toEqual(['nitpicker/no-parameter-mutation']);
   });
 
   it('keeps typed rules that run as bridged plugin rules and the program rules', () => {
@@ -46,7 +47,7 @@ describe('typed rules left for the residual ESLint pass', () => {
       ['nitpicker/no-parameter-mutation'],
     );
 
-    expect(residualRules(plan([bridged]), bridged)).toEqual([
+    expect(residualRulesOf(plan([bridged]))(bridged)).toEqual([
       '@typescript-eslint/naming-convention',
       'nitpicker/no-falsy-default',
       'nitpicker/no-parameter-mutation',
@@ -55,22 +56,18 @@ describe('typed rules left for the residual ESLint pass', () => {
 });
 
 describe('plan groups whose typed rules go to the engine', () => {
-  const retired = group([
-    '@typescript-eslint/no-floating-promises',
-    'nitpicker/no-parameter-mutation',
-    'nitpicker/no-falsy-default',
-  ]);
-  const partial = group(['@typescript-eslint/naming-convention', 'nitpicker/no-falsy-default']);
+  const engine = new Set([...ported, '@typescript-eslint/naming-convention']);
+  const own = group(['nitpicker/no-parameter-mutation', 'react-x/no-unused-props']);
+  const whole = group(['@typescript-eslint/naming-convention', 'no-debugger']);
+  const partial = group(['@typescript-eslint/naming-convention', 'react-x/no-unused-props']);
   const untyped = group(['@typescript-eslint/no-floating-promises', 'no-debugger']);
-  const typedPlan = plan([retired, partial, untyped]);
 
-  it('takes a group whose residual typed rules all run on the engine, with native typed rules beside them', () => {
-    expect(typedGroups(typedPlan, undefined, ported)).toEqual([retired]);
+  it('takes every group with a rule of our own, which nothing else can run', () => {
+    expect(typedGroups(plan([own, untyped]), engine)).toEqual([own]);
   });
 
-  it('takes every group with a ported rule when always, and none when off', () => {
-    expect(typedGroups(typedPlan, 'always', ported)).toEqual([retired, partial]);
-    expect(typedGroups(typedPlan, 'off', ported)).toEqual([]);
+  it("takes a group with other plugins' rules only when the engine runs all of its typed ones", () => {
+    expect(typedGroups(plan([whole, partial]), engine)).toEqual([whole]);
   });
 });
 

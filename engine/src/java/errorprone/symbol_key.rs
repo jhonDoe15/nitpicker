@@ -1,7 +1,7 @@
 //! `ASTHelpers.sameVariable`: two names or field accesses stand for the same symbol.
-use super::lookup::field_of;
 use super::Context;
-use crate::java::javac::locals::{declaration, Found};
+use super::lookup::field_of;
+use crate::java::javac::locals::{Found, declaration};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
@@ -21,9 +21,11 @@ fn plain(node: Node) -> bool {
     matches!(node.kind(), "identifier" | "field_access" | "this" | "super")
 }
 
-fn last_name<'f>(context: &'f Context, node: Node) -> &'f str {
+pub fn last_name<'f>(context: &'f Context, node: Node) -> &'f str {
     match node.kind() {
-        "field_access" => node.child_by_field_name("field").map(|part| context.text(part)).unwrap_or_default(),
+        "field_access" => node
+            .child_by_field_name("field")
+            .map_or_default(|part| context.text(part)),
         _ => context.text(node),
     }
 }
@@ -44,7 +46,11 @@ fn key<'t>(context: &Context<'t>, node: Node<'t>) -> Option<Key> {
             match declaration(context.resolver, context.scopes(), node, name) {
                 Some(Found::Local(declared)) => return Some(Key::Local(declared.start_byte())),
                 Some(Found::Field) => {}
-                None => return field_of(context, node).map(|(declaring, field)| Key::Field(declaring.name.clone(), field.name.clone())).or_else(|| class_key(context, node)),
+                None => {
+                    return field_of(context, node)
+                        .map(|(declaring, field)| Key::Field(declaring.name.clone(), field.name.clone()))
+                        .or_else(|| class_key(context, node));
+                }
             }
             let (declaring, field) = field_of(context, node)?;
             Some(Key::Field(declaring.name.clone(), field.name.clone()))
@@ -78,12 +84,17 @@ fn same<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>) -> bool {
     match (access(first), access(second)) {
         (false, false) => key(context, first).is_some_and(|a| key(context, second) == Some(a)),
         (true, true) => {
-            let objects = (first.child_by_field_name("object"), second.child_by_field_name("object"));
-            key(context, first).is_some_and(|a| key(context, second) == Some(a)) && matches!(objects, (Some(a), Some(b)) if same(context, a, b))
+            let objects = (
+                first.child_by_field_name("object"),
+                second.child_by_field_name("object"),
+            );
+            key(context, first).is_some_and(|a| key(context, second) == Some(a))
+                && matches!(objects, (Some(a), Some(b)) if same(context, a, b))
         }
         _ => {
             let selected = if access(first) { first } else { second }.child_by_field_name("object");
-            selected.is_some_and(|object| object.kind() == "this") && key(context, first).is_some_and(|a| key(context, second) == Some(a))
+            selected.is_some_and(|object| object.kind() == "this")
+                && key(context, first).is_some_and(|a| key(context, second) == Some(a))
         }
     }
 }
@@ -102,13 +113,8 @@ pub fn same_declared_symbol<'t>(context: &Context<'t>, first: Node<'t>, second: 
 }
 
 /// What a name or field access stands for, to compare with `declared_key`.
+#[derive(PartialEq)]
 pub struct SymbolKey(Key);
-
-impl PartialEq for SymbolKey {
-    fn eq(&self, other: &SymbolKey) -> bool {
-        self.0 == other.0
-    }
-}
 
 pub fn reference_key<'t>(context: &Context<'t>, node: Node<'t>) -> Option<SymbolKey> {
     if !plain(node) {
@@ -126,7 +132,10 @@ pub fn declared_key<'t>(context: &Context<'t>, declaration: Node<'t>) -> Option<
                 "local_variable_declaration" => Some(SymbolKey(Key::Local(declaration.start_byte()))),
                 "field_declaration" | "constant_declaration" => {
                     let owner = enclosing_type(context.file, context.resolver.scope, declaration)?;
-                    Some(SymbolKey(Key::Field(owner, context.text(declaration.child_by_field_name("name")?).to_string())))
+                    Some(SymbolKey(Key::Field(
+                        owner,
+                        context.text(declaration.child_by_field_name("name")?).to_string(),
+                    )))
                 }
                 _ => None,
             }
@@ -156,7 +165,10 @@ pub(super) fn declaration_key<'t>(context: &Context<'t>, declarator: Node<'t>) -
         "local_variable_declaration" => Some(Key::Local(declarator.start_byte())),
         "field_declaration" => {
             let name = context.text(declarator.child_by_field_name("name")?).to_string();
-            Some(Key::Field(enclosing_type(context.file, context.resolver.scope, declarator)?, name))
+            Some(Key::Field(
+                enclosing_type(context.file, context.resolver.scope, declarator)?,
+                name,
+            ))
         }
         _ => None,
     }

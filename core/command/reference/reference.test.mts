@@ -1,21 +1,22 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { useCliFixtures } from '../test-support/cli-harness.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { runExplainCommand } from './reference.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE =
-  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
+  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|go|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
 const ENTRIES = readReferenceEntries();
 const SAMPLES = [
   'crap/crap-score-limit',
@@ -70,6 +71,19 @@ function idsReportedBy(preset: string, disabled: readonly string[] = []) {
 }
 
 describe('nitpicker explain', () => {
+  it('leaves out the links to pages of a package that names no repository', () => {
+    const linkLinesWith = (...docsRoot: (() => undefined)[]) => {
+      const output = captureOutput();
+      const cli = { commandArguments: ['structure/function-lines-limit'], environment: {} };
+      const { stdout, stderr } = output;
+      runExplainCommand({ ...cli, stdout, stderr }, ...docsRoot);
+      return output.stdoutText.split('\n').filter((line) => line.includes('https://')).length;
+    };
+
+    expect(linkLinesWith(() => undefined)).toBe(0);
+    expect(linkLinesWith()).toBeGreaterThan(0);
+  });
+
   it('prints the whole entry of a rule', () => {
     expect(run(['explain', 'structure/function-lines-limit'])).toEqual({
       exitCode: 0,
@@ -80,12 +94,12 @@ describe('nitpicker explain', () => {
         '',
         'Labels: maintainability',
         'Order: a broad pattern rule: reports list its findings after those of targeted rules, before style',
-        'Presets: TypeScript, JavaScript, Java, Kotlin and Python',
-        'Analyzers: structure (TypeScript and JavaScript); java (Java); kotlin (Kotlin); python (Python)',
+        'Presets: TypeScript, JavaScript, Java, Kotlin, Python, Go and Rust',
+        'Analyzers: structure (TypeScript, JavaScript and Rust); java (Java); kotlin (Kotlin); python (Python); go (Go)',
         'Why it is on: Long functions hide several jobs in one place; agents grow them instead of splitting them.',
         'Allowed form: Split it into functions named for what each part does and put new code in a new function. A function, file or class already over its limit may be edited as long as the change does not make it worse.',
         'Fix: None: fix it by hand.',
-        'Threshold: more than 50 lines',
+        'Threshold: more than 50 lines; a function inside one already over the limit is not reported again',
         'Exception: If this is intended, add {"rule":"function-lines-limit","paths":["<path>"],"function":"<function>","reason":"..."} to "exceptions" in nitpicker.config.json.',
         `Checks catalog: ${docsUrl('spec/checks.md') ?? ''}`,
         `Reference: ${docsUrl('docs/rules/checks.md', 'structure-function-lines-limit') ?? ''}`,
@@ -247,7 +261,7 @@ describe('nitpicker explain, fix line', () => {
 describe('nitpicker rules', () => {
   it('lists the rules of the TypeScript preset by default, one line each with the first sentence', () => {
     const { exitCode, stdout } = run(['rules']);
-    const expected = idsReportedBy('typescript');
+    const expected = idsReportedBy(DEFAULT_PRESET);
 
     expect(exitCode).toBe(0);
     expect(stdout.split('\n')[0]).toBe(
@@ -347,15 +361,15 @@ describe('nitpicker rules', () => {
 
   it('leaves out the rules of the analyzers the project disables', () => {
     const disable = ['crap', 'eslint-lint'];
-    const ids = listedIds(run(['rules'], config({ preset: 'typescript', disable })).stdout);
+    const ids = listedIds(run(['rules'], config({ preset: DEFAULT_PRESET, disable })).stdout);
 
-    expect(ids).toEqual(idsReportedBy('typescript', disable));
+    expect(ids).toEqual(idsReportedBy(DEFAULT_PRESET, disable));
     expect(samplesIn(ids)).toEqual(['structure/function-lines-limit']);
   });
 
   it('does not apply the config disable list to another preset', () => {
     const ids = listedIds(
-      run(['rules', '--preset', 'python'], config({ preset: 'typescript', disable: ['python'] }))
+      run(['rules', '--preset', 'python'], config({ preset: DEFAULT_PRESET, disable: ['python'] }))
         .stdout,
     );
 
@@ -382,7 +396,8 @@ describe('nitpicker rules', () => {
         ),
       ),
     ).toEqual(['checkstyle/UpperEll', 'google-java-format/format']);
-    expect(stdout).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/mu);
+    const upperEll = stdout.split('\n').find((line) => line.startsWith('checkstyle/UpperEll  '));
+    expect(upperEll).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/u);
   });
 
   it('lists the fixable rules of the project preset and narrows them by tool', () => {
@@ -399,11 +414,17 @@ describe('nitpicker rules', () => {
     expect(detekt.includes('detekt/detekt.style.MagicNumber')).toBe(false);
   });
 
+  it('suggests no rule for a name close to none', () => {
+    expect(run(['explain', 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz']).stderr).toBe(
+      'nitpicker: unknown rule "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz". Run nitpicker rules to list the rules.\n',
+    );
+  });
+
   it('fails on an unknown preset and on a bad option, and prints usage for --help', () => {
     expect(run(['rules', '--preset', 'cobol'])).toEqual({
       exitCode: 2,
       stdout: '',
-      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, rust.\n${RULES_USAGE}`,
+      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, go, rust.\n${RULES_USAGE}`,
     });
     expect(listedIds(run(['rules', '--preset=java']).stdout)).toEqual(idsReportedBy('java'));
     expect(run(['rules', '--preset='])).toEqual({
@@ -418,5 +439,37 @@ describe('nitpicker rules', () => {
     });
     expect(run(['rules', '--bogus'])).toEqual({ exitCode: 2, stdout: '', stderr: RULES_USAGE });
     expect(run(['rules', '--help'])).toEqual({ exitCode: 0, stdout: RULES_USAGE, stderr: '' });
+  });
+
+  it('lists the message forms of a rule as an indented list', () => {
+    const { stdout } = run(['explain', 'coding-standards/doc-comment-content']);
+    const lines = stdout.split('\n');
+    const forms = lines.slice(lines.indexOf('Allowed forms by message:') + 1);
+
+    expect(forms.slice(0, 2).map((line) => line.split(':')[0])).toEqual([
+      '  - restatingDocComment',
+      '  - longDocComment',
+    ]);
+  });
+
+  it('lists the rules of the project around the current folder when none is given', () => {
+    const root = makeTemporaryRoot('nitpicker-reference-cwd-');
+    writeFileSync(path.join(root, 'nitpicker.config.json'), '{"preset":"java"}');
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const output = captureOutput();
+
+    try {
+      const exitCode = runCli({
+        arguments_: ['rules'],
+        environment: {},
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(listedIds(output.stdoutText)).toEqual(idsReportedBy('java'));
+    } finally {
+      cwd.mockRestore();
+    }
   });
 });

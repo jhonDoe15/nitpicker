@@ -6,16 +6,19 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import {
-  called,
-  checkoutModulePath,
-  importClosure,
-  transpiled,
-} from '../test-support/analyzer-views.mts';
+import { called, transpiled } from '../test-support/analyzer-views.mts';
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { importClosure } from '../../../../../shared/import-closure.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));
 const LISTING_MODULE = 'languages/typescript/adapters/oxlint/plan/rule-listing.mjs';
-const HERMETIC_GIT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const COMPILER_FOLDERS = 'core/tooling/compilers/compiler-folders.json';
+const HERMETIC_GIT = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 const GIT_TIMEOUT_MS = 10_000;
 const typescript: unknown = createRequire(import.meta.url)('typescript-js-api');
 
@@ -32,7 +35,10 @@ function installedInIgnoredFolder(clone: string) {
   });
   writeFileSync(path.join(clone, '.gitignore'), 'node_modules\n');
   const installed = path.join(clone, 'node_modules/nitpicker');
-  for (const [file, contents] of importClosure([LISTING_MODULE, 'package.json'], PACKAGE_ROOT)) {
+  for (const [file, contents] of importClosure(
+    [LISTING_MODULE, 'package.json', COMPILER_FOLDERS],
+    PACKAGE_ROOT,
+  )) {
     const shipped = path.join(installed, file.replace(/\.mts$/u, '.mjs'));
     mkdirSync(path.dirname(shipped), { recursive: true });
     writeFileSync(shipped, shippedContents(file, contents));

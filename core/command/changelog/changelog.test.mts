@@ -6,9 +6,7 @@ import { runCli } from '../../cli.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { changelogSection, changelogVersions, runChangelogCommand } from './changelog.mts';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { checkoutModulePath as moduleSourcePath } from '../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = moduleSourcePath;
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const SAMPLE = [
@@ -93,6 +91,15 @@ describe('changelogSection', () => {
 
   it('lists the versions in order', () => {
     expect(changelogVersions(SAMPLE)).toEqual(['Unreleased', '1.2.3']);
+  });
+});
+
+describe('the last section of a changelog without link definitions', () => {
+  it('runs to the end of the file', () => {
+    expect(changelogSection('## [1.0.0]\n\n- first\n- second\n', '1.0.0')).toEqual({
+      heading: '## [1.0.0]',
+      body: '- first\n- second',
+    });
   });
 });
 

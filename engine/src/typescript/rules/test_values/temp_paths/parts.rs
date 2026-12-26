@@ -1,12 +1,19 @@
-//! `temp-path-parts.mts` and the path helpers of `time-values.mts`: what a path is built from, followed through
-//! joins, concatenations, templates and `const` names.
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
+//! What a path is built from, followed through joins, concatenations, templates and `const` names.
+pub use crate::typescript::rules::runtime::unique_names::time_values::is_join;
+use crate::typescript::rules::runtime::unique_names::time_values::is_tmpdir_call;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const MAX_DEPTH: usize = 8;
-const PATH_JOINS: [&str; 2] = ["join", "resolve"];
-const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
+const FUNCTIONS: [&str; 5] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "TSDeclareFunction",
+    "TSEmptyBodyFunctionExpression",
+];
 
 #[derive(Clone, Copy, Default)]
 pub struct PathParts {
@@ -20,29 +27,17 @@ enum Expansion<'v> {
     Children(Vec<Node<'v>>),
 }
 
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 /// `calleeName`.
 pub fn callee_name(callee: Option<Node>) -> String {
     let Some(callee) = callee else { return String::new() };
     if callee.is("Identifier") {
         return name_of(Some(callee)).unwrap_or_default();
     }
-    if callee.is("MemberExpression") && !callee.flag("computed") { name_of(callee.node("property")).unwrap_or_default() } else { String::new() }
-}
-
-/// `isJoin`: a `join(...)` or `resolve(...)` call, of `path` or of any object.
-pub fn is_join(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
-    let name = if callee.is("MemberExpression") { name_of(callee.node("property")) } else { name_of(Some(callee)) };
-    name.is_some_and(|name| PATH_JOINS.contains(&name.as_str()))
-}
-
-fn is_tmpdir_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
-    name_of(Some(callee)).as_deref() == Some("tmpdir") || (callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("tmpdir"))
+    if callee.is("MemberExpression") && !callee.flag("computed") {
+        name_of(callee.node("property")).unwrap_or_default()
+    } else {
+        String::new()
+    }
 }
 
 fn is_process_id(node: Option<Node>) -> bool {
@@ -55,8 +50,13 @@ fn is_process_id(node: Option<Node>) -> bool {
 }
 
 fn text_parts(text: &str) -> PathParts {
-    let under_temp = text.strip_prefix("/tmp").is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
-    PathParts { under_temp, ..PathParts::default() }
+    let under_temp = text
+        .strip_prefix("/tmp")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    PathParts {
+        under_temp,
+        ..PathParts::default()
+    }
 }
 
 fn literal_parts(node: Node) -> Option<PathParts> {
@@ -69,7 +69,10 @@ fn literal_parts(node: Node) -> Option<PathParts> {
 
 fn call_parts(node: Node) -> Expansion {
     if is_tmpdir_call(node) {
-        return Expansion::Leaf(Some(PathParts { under_temp: true, ..PathParts::default() }));
+        return Expansion::Leaf(Some(PathParts {
+            under_temp: true,
+            ..PathParts::default()
+        }));
     }
     let arguments = node.nodes("arguments");
     if is_join(node) {
@@ -80,24 +83,49 @@ fn call_parts(node: Node) -> Expansion {
         return Expansion::Children(arguments);
     }
     let process_id = callee.is_some_and(|callee| {
-        callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("toString") && is_process_id(callee.node("object"))
+        callee.is("MemberExpression")
+            && name_of(callee.node("property")).as_deref() == Some("toString")
+            && is_process_id(callee.node("object"))
     });
-    Expansion::Leaf((process_id && arguments.is_empty()).then_some(PathParts { process_id: true, ..PathParts::default() }))
+    Expansion::Leaf((process_id && arguments.is_empty()).then_some(PathParts {
+        process_id: true,
+        ..PathParts::default()
+    }))
 }
 
 fn identifier_parts<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Expansion<'s> {
     let symbol = super::super::find_variable(scopes, node);
-    let defs = symbol.map(|symbol| scopes.defs(symbol)).unwrap_or_default();
-    let [definition] = defs.as_slice() else { return Expansion::Leaf(None) };
+    let defs = symbol.map_or_default(|symbol| scopes.defs(symbol));
+    let [definition] = defs.as_slice() else {
+        return Expansion::Leaf(None);
+    };
     if definition.kind == DefKind::Parameter {
-        let mut holders = definition.name.ancestors().take_while(|holder| !FUNCTIONS.contains(&holder.kind()));
-        let defaulted = holders.any(|holder| holder.is("AssignmentPattern") && holder.node("left").is_some_and(|left| left.contains(definition.name)));
-        let read_only = symbol.is_some_and(|symbol| scopes.references(symbol).iter().all(|reference| super::super::is_read(reference) && !super::super::is_write(reference)));
+        let mut holders = definition
+            .name
+            .ancestors()
+            .take_while(|holder| !FUNCTIONS.contains(&holder.kind()));
+        let defaulted = holders.any(|holder| {
+            holder.is("AssignmentPattern") && holder.node("left").is_some_and(|left| left.contains(definition.name))
+        });
+        let read_only = symbol.is_some_and(|symbol| {
+            scopes
+                .references(symbol)
+                .iter()
+                .all(|reference| super::super::is_read(reference) && !super::super::is_write(reference))
+        });
         let read_only = read_only && !defaulted;
-        return Expansion::Leaf(read_only.then_some(PathParts { parameter: true, ..PathParts::default() }));
+        return Expansion::Leaf(read_only.then_some(PathParts {
+            parameter: true,
+            ..PathParts::default()
+        }));
     }
     let constant = definition.kind == DefKind::Variable
-        && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const")
         && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     match definition.node.node("init").filter(|_| constant) {
         Some(init) => Expansion::Children(vec![init]),
@@ -107,19 +135,30 @@ fn identifier_parts<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Expansion<'s
 
 fn expansion_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Expansion<'s> {
     if is_process_id(Some(node)) {
-        return Expansion::Leaf(Some(PathParts { process_id: true, ..PathParts::default() }));
+        return Expansion::Leaf(Some(PathParts {
+            process_id: true,
+            ..PathParts::default()
+        }));
     }
     match node.kind() {
         "Literal" => Expansion::Leaf(literal_parts(node)),
         "TemplateElement" => {
             let cooked = match node.get("value") {
-                Value::Node(at) => node.view.at(at).text("cooked").map(|cooked| cooked.into_owned()),
+                Value::Node(at) => node.view.at(at).text("cooked").map(Cow::into_owned),
                 _ => None,
             };
             Expansion::Leaf(Some(text_parts(&cooked.unwrap_or_default())))
         }
-        "TemplateLiteral" => Expansion::Children(node.nodes("quasis").into_iter().take(1).chain(node.nodes("expressions")).collect()),
-        "BinaryExpression" if node.text("operator").as_deref() == Some("+") => Expansion::Children([node.node("left"), node.node("right")].into_iter().flatten().collect()),
+        "TemplateLiteral" => Expansion::Children(
+            node.nodes("quasis")
+                .into_iter()
+                .take(1)
+                .chain(node.nodes("expressions"))
+                .collect(),
+        ),
+        "BinaryExpression" if node.text("operator").as_deref() == Some("+") => {
+            Expansion::Children([node.node("left"), node.node("right")].into_iter().flatten().collect())
+        }
         "CallExpression" => call_parts(node),
         "Identifier" => identifier_parts(scopes, node),
         _ => Expansion::Leaf(None),
@@ -134,7 +173,11 @@ pub fn path_parts(scopes: &Scopes, start: Node) -> Option<PathParts> {
     while index < pending.len() {
         let (node, depth) = pending[index];
         index += 1;
-        let expansion = if depth > MAX_DEPTH { Expansion::Leaf(None) } else { expansion_of(scopes, unwrap(node, ASSERTION_FORMS)) };
+        let expansion = if depth > MAX_DEPTH {
+            Expansion::Leaf(None)
+        } else {
+            expansion_of(scopes, unwrap(node, ASSERTION_FORMS))
+        };
         match expansion {
             Expansion::Children(children) => pending.extend(children.into_iter().map(|child| (child, depth + 1))),
             Expansion::Leaf(None) => return None,

@@ -1,4 +1,5 @@
 //! What a rule file may name for each language: node kinds, their fields, and the snippets a `pattern` holds.
+use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) mod java;
 pub(crate) mod rust;
 pub(crate) mod typescript;
@@ -14,6 +15,15 @@ pub enum Language {
 pub const NAMES: &str = "typescript, javascript, java or rust";
 
 impl Language {
+    pub fn is_script(self) -> bool {
+        matches!(self, Language::TypeScript | Language::JavaScript)
+    }
+
+    /// The language whose pass runs the rules of this one.
+    pub fn family(self) -> Language {
+        if self.is_script() { Language::TypeScript } else { self }
+    }
+
     pub fn named(name: &str) -> Option<Language> {
         match name {
             "typescript" => Some(Language::TypeScript),
@@ -53,7 +63,9 @@ impl Language {
     pub fn knows_field(self, kind: Option<&str>, field: &str) -> bool {
         match (self, kind) {
             (Language::Java, _) => false,
-            (Language::Rust, Some(kind)) => rust::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field)),
+            (Language::Rust, Some(kind)) => {
+                rust::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field))
+            }
             (Language::Rust, None) => rust::all_fields().any(|known| known == field),
             (_, Some(kind)) => typescript::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field)),
             (_, None) => typescript::all_fields().any(|known| known == field),
@@ -77,7 +89,13 @@ impl Language {
     /// Why a Java XPath query cannot be read, if it cannot.
     pub fn xpath(self, query: &str) -> Result<(), String> {
         match java::unknown_names(query)?.as_slice() {
-            [] => java::unproven(query).map_or(Ok(()), |what| Err(format!("the engine is not proven on {what}, and a custom rule has no PMD to fall back on"))),
+            [] => {
+                let unproven = java::unproven(query).map(|what| format!("the engine is not proven on {what}"));
+                let unrecorded = || java::unrecorded(query).map(|what| format!("the engine does not record {what}"));
+                unproven.or_else(unrecorded).map_or(Ok(()), |why| {
+                    Err(format!("{why}, and a custom rule has no PMD to fall back on"))
+                })
+            }
             names => Err(format!("{} is no PMD 7 Java node kind", names.join(", "))),
         }
     }
@@ -110,5 +128,37 @@ fn distance(left: &str, right: &str) -> usize {
     }
     row[right.len()]
 }
+
+/// Writes the time spent and the findings per custom rule, for `debug_value("custom-stats")`.
+pub fn write_stats<'a>(rows: impl Iterator<Item = (String, &'a (AtomicU64, AtomicU64))>) {
+    let Some(path) = crate::engine::settings::debug_value("custom-stats") else {
+        return;
+    };
+    let lines: String = rows
+        .map(|(rule, (nanos, found))| {
+            let milliseconds = nanos.load(Ordering::Relaxed) as f64 / 1e6;
+            format!("{rule}\t{milliseconds:.3}\t{}\n", found.load(Ordering::Relaxed))
+        })
+        .collect();
+    let _ = std::fs::write(path, format!("rule\tms\tfindings\n{lines}"));
+}
+
+/// Whether the children of `holder` that touch `start..end` all lie inside it, so the snippet is a run of whole
+/// nodes and does not close a node it did not open.
+fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
+    if holder.start_byte() == start && holder.end_byte() == end {
+        return true;
+    }
+    let mut cursor = holder.walk();
+    let touching: Vec<_> = holder
+        .children(&mut cursor)
+        .filter(|child| child.end_byte() > start && child.start_byte() < end)
+        .collect();
+    !touching.is_empty()
+        && touching
+            .iter()
+            .all(|child| child.start_byte() >= start && child.end_byte() <= end)
+}
+
 #[cfg(test)]
 mod tests;

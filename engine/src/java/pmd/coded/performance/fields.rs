@@ -8,7 +8,7 @@ pub use crate::java::types::constant::char_value;
 fn default_value(ctx: &Ctx, primitive: Option<&str>, value: u32) -> Result<bool, Thrown> {
     Ok(match primitive {
         Some("boolean") => ctx.is(value, "BooleanLiteral") && !ctx.flag(value, "True"),
-        Some(_) => fold(ctx, value)?.is_some_and(|constant| constant.is_zero()),
+        Some(_) => fold(ctx, value)?.is_some_and(crate::java::types::constant::Constant::is_zero),
         None => ctx.is(value, "NullLiteral"),
     })
 }
@@ -24,12 +24,8 @@ pub fn redundant_field_initializer(ctx: &Ctx, out: &mut Vec<Hit>) {
         {
             continue;
         }
-        let written = ctx
-            .kids(field)
-            .iter()
-            .copied()
-            .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableDeclarator"));
-        let primitive = written
+        let primitive = ctx
+            .declared_type(field)
             .filter(|kind| ctx.is(*kind, "PrimitiveType"))
             .map(|kind| ctx.text(kind, "Kind"));
         for declarator in ctx.kids_named(field, "VariableDeclarator") {
@@ -94,9 +90,14 @@ fn key_argument(ctx: &Ctx, argument: Option<u32>, out: &mut Vec<Hit>, depth: usi
                 key_argument(ctx, ctx.nth(assignment, 1), out, depth + 1);
             }
         }
-    } else if access.is_some_and(|access| ctx.resolves(access)) {
-        return;
-    } else if ctx.is(argument, "ArrayAllocation") {
+    } else if !access.is_some_and(|access| ctx.resolves(access)) {
+        written_key(ctx, argument, out);
+    }
+}
+
+/// The array or the text a key is written as at the place itself.
+fn written_key(ctx: &Ctx, argument: u32, out: &mut Vec<Hit>) {
+    if ctx.is(argument, "ArrayAllocation") {
         if let Some(initializer) = ctx.kid(argument, "ArrayInitializer") {
             out.push(hit(initializer));
         }

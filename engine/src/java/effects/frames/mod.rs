@@ -6,8 +6,8 @@ pub mod source;
 use crate::java::bytecode::analysis;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::{Node, Operand};
+use rustc_hash::FxHashMap;
 use source::{Ordered, OrderedInterpreter};
-use std::collections::HashMap;
 
 /// `Budget.MAX_INSTRUCTIONS` and `Budget.MAX_BACK_EDGES`.
 pub const MAX_INSTRUCTIONS: usize = 30_000;
@@ -38,7 +38,7 @@ pub enum Analysis {
 #[derive(Default)]
 struct Builder {
     frames: Frames,
-    known: HashMap<Vec<u32>, u32>,
+    known: FxHashMap<Vec<u32>, u32>,
 }
 
 impl Builder {
@@ -48,7 +48,9 @@ impl Builder {
             return *id;
         }
         let id = self.frames.spans.len() as u32;
-        self.frames.spans.push((self.frames.producers.len() as u32, list.len() as u32));
+        self.frames
+            .spans
+            .push((self.frames.producers.len() as u32, list.len() as u32));
         self.frames.producers.extend_from_slice(list);
         self.known.insert(list.to_vec(), id);
         id
@@ -74,7 +76,9 @@ pub fn analyze(owner: &str, method: &Method) -> Analysis {
     if too_large(nodes) {
         return Analysis::Oversized;
     }
-    let Ok(found) = analysis::analyze(owner, method, &mut OrderedInterpreter) else { return Analysis::Failed };
+    let Ok(found) = analysis::analyze(owner, method, &mut OrderedInterpreter) else {
+        return Analysis::Failed;
+    };
     let mut builder = Builder::default();
     for (index, frame) in found.iter().enumerate() {
         builder.frames.starts.push(builder.frames.stack.len() as u32);
@@ -85,7 +89,7 @@ pub fn analyze(owner: &str, method: &Method) -> Analysis {
             builder.frames.stack.push(id);
         }
         let slot = match nodes[index].insn().map(|insn| &insn.operand) {
-            Some(Operand::Var(slot)) | Some(Operand::Iinc { var: slot, .. }) => usize::from(*slot),
+            Some(Operand::Var(slot) | Operand::Iinc { var: slot, .. }) => usize::from(*slot),
             _ => continue,
         };
         if let Some(local) = frame.locals().get(slot) {
@@ -124,7 +128,10 @@ impl Frames {
     /// The producers of the local the load, store or `iinc` at `index` names; `None` when the node is no such
     /// instruction, is not reached, or names a local beyond the frame.
     pub fn local(&self, index: usize) -> Option<&[u32]> {
-        let at = self.locals.binary_search_by_key(&(index as u32), |(node, _)| *node).ok()?;
+        let at = self
+            .locals
+            .binary_search_by_key(&(index as u32), |(node, _)| *node)
+            .ok()?;
         Some(self.value(self.locals[at].1))
     }
 }

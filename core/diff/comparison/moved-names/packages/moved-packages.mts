@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import path from 'node:path';
 import { directoryOf } from '../../../git/patches/renames.mts';
 import { sharedTail } from '../module-folders.mts';
@@ -37,7 +38,7 @@ function groupedByDirectory(baseFiles: readonly string[]): Map<string, string[]>
   const directories = new Map<string, string[]>();
   for (const file of baseFiles) {
     const directory = directoryOf(file);
-    directories.set(directory, [...(directories.get(directory) ?? []), file]);
+    addToGroup(directories, directory, file);
   }
   return directories;
 }
@@ -164,11 +165,10 @@ function folderMoves(
   return [...whole].map(([folder, destination]) => {
     const name = path.posix.basename(folder);
     const samePlace = [...folders].filter((other) => path.posix.basename(other) === name);
-    const allMoved = samePlace.every(
-      (other) =>
-        whole.has(other) &&
-        path.posix.basename(whole.get(other) ?? '') === path.posix.basename(destination),
-    );
+    const allMoved = samePlace.every((other) => {
+      const moved = whole.get(other);
+      return moved !== undefined && path.posix.basename(moved) === path.posix.basename(destination);
+    });
     return [name, allMoved ? path.posix.basename(destination) : undefined];
   });
 }

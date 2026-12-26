@@ -3,11 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../metrics/python-helpers.mts';
+import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import { collectImports } from '../analysis/python-coupling.mts';
-import { createToolContext } from '../test-support/typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type {
   ImportsReport,
@@ -15,34 +14,8 @@ import type {
   JsonNull,
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
-import {
-  pythonFeatureAnalysis as untypedAnalysis,
-  pythonImportFacts as untypedFacts,
-} from './python-feature-facts.mts';
+import { pythonFeatureAnalysis, pythonImportFacts } from './python-feature-facts.mts';
 import { cycleFindings } from './python-import-rules.mts';
-import type { FeatureView } from './typed/import-rule-types.mts';
-
-type Row = Readonly<Record<string, unknown>>;
-type FactOptions = { readonly isGenerated?: (file: string) => boolean };
-type AnalysisOptions = {
-  readonly policy?: Row | undefined;
-  readonly persistence?: Map<string, string>;
-};
-
-function pythonImportFacts(
-  report: ImportsReport,
-  options?: FactOptions,
-): { modules: Row[]; imports: Row[] } {
-  const facts: unknown = Reflect.apply(untypedFacts, undefined, [report, options]);
-  return {
-    modules: listOf(fieldOf(facts, 'modules')).map(fieldsOf),
-    imports: listOf(fieldOf(facts, 'imports')).map(fieldsOf),
-  };
-}
-const pythonFeatureAnalysis: (
-  report: ImportsReport,
-  options?: AnalysisOptions,
-) => FeatureView & { findings: IngestedFinding[] } = untypedAnalysis;
 
 const FEATURES = 'src/app/features';
 
@@ -196,7 +169,7 @@ function cycleReport(throughUtil: boolean): ImportsReport {
   };
 }
 
-function packageCycles(report: ImportsReport, policy?: Row) {
+function packageCycles(report: ImportsReport, policy?: Readonly<Record<string, unknown>>) {
   return cycleFindings(report, pythonFeatureAnalysis(report, { policy })).map(
     ({ identity }) => identity,
   );

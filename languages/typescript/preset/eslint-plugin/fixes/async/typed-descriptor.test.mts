@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases, type CaseError } from '../../test-support/typed-cases.mts';
-import { rule } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { FS } from './test-support/sync-fs-cases.mts';
 
 const { tester, typed, cleanup } = typedCases('async-fs-typed-', { lib: ['ES2022', 'DOM'] });
@@ -12,7 +11,7 @@ function fixed(code: string, output: string) {
   ]);
 }
 
-tester.run('descriptor arguments with types', rule, {
+tester.run('no-sync-node-api-in-async: descriptor arguments with types', {
   valid: [],
   invalid: [
     fixed(

@@ -1,15 +1,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { copyGitTemplate, createGitTemplate } from '../../diff/git/test-support/git-repository.mts';
-import { linkSentence as untypedLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { resolveProjectRoot } from './project-root.mts';
-
-function linkSentence(key: string): string {
-  return textOf(untypedLinkSentence(key));
-}
 
 const temporaryRoots: string[] = [];
 afterEach(() => {
@@ -94,5 +89,27 @@ describe('project root resolution', () => {
           linkSentence('noProjectFound'),
       ),
     );
+  });
+});
+
+describe('project root outside Git', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('repeats what Git said', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-no-git-')));
+    temporaryRoots.push(root);
+
+    expect(() => resolveProjectRoot(root)).toThrow(/\ngit said:\nfatal: not a git repository/u);
+  });
+
+  it('quotes nothing when Git cannot be started', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-no-git-')));
+    temporaryRoots.push(root);
+    vi.stubEnv('PATH', root);
+
+    expect(() => resolveProjectRoot(root)).toThrow(/run it inside a Git checkout\. See /u);
+    expect(() => resolveProjectRoot(root)).not.toThrow(/git said/u);
   });
 });

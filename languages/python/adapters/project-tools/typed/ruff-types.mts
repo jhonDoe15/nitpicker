@@ -12,11 +12,15 @@ export type RuffLayer = {
   readonly table: Readonly<Record<string, unknown>>;
 };
 
-export type RuffLayers = {
+type ReadableRuffLayers = {
   readonly file: string;
-  readonly layers?: RuffLayer[];
-  readonly unreadable?: string | undefined;
+  readonly layers: RuffLayer[];
+  readonly unreadable?: undefined;
 };
+
+export type RuffLayers =
+  | ReadableRuffLayers
+  | { readonly file: string; readonly layers?: undefined; readonly unreadable: string };
 
 export type RuffProject = {
   readonly options: Readonly<Record<string, unknown>>;

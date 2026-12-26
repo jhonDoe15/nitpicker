@@ -9,10 +9,7 @@ import type {
   ViewContext,
 } from './typed/review-context-types.mts';
 
-const filesUnder: (root: string, extensions: string[]) => string[] = sourceFilesUnder;
-const insideProject: (base: string, relative: string) => string = pathInside;
-
-type ViewInput = ViewContext & { modules?: ReviewModule[] | undefined };
+type ViewInput = ViewContext & { modules?: readonly ReviewModule[] | undefined };
 
 const IDENTIFIER = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
 
@@ -24,7 +21,7 @@ function javaSourceText(projectRoot: string, manifests: ReviewManifest[]): strin
     ]),
   );
   return [...roots]
-    .flatMap((root) => filesUnder(insideProject(projectRoot, root), ['.java']))
+    .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), ['.java']))
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n');
 }

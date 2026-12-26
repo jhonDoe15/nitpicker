@@ -10,14 +10,15 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
     std::fs::create_dir_all(&pkg).expect("temp fixture dir");
     std::fs::write(pkg.join("V.java"), source).expect("write fixture");
     let out = dir.join("report.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -27,9 +28,9 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
         .map(|finding| {
             (
                 finding["line"].as_u64().expect("line"),
-                finding["priority"].as_u64().expect("priority"),
+                finding["data"]["priority"].as_u64().expect("priority"),
                 finding["message"].as_str().expect("message").to_string(),
-                finding["symbol"].as_str().unwrap_or_default().to_string(),
+                finding["data"]["symbol"].as_str().unwrap_or_default().to_string(),
             )
         })
         .collect()
@@ -85,8 +86,18 @@ public class V {
     assert_eq!(
         findings,
         vec![
-            (6, 2, "Uninitialized read of f in new p.V$I(V, V, long)".to_string(), "member:p.V$I.f".to_string()),
-            (7, 2, "Uninitialized read of f in new p.V$I(V, String, long)".to_string(), "member:p.V$I.f".to_string()),
+            (
+                6,
+                2,
+                "Uninitialized read of f in new p.V$I(V, V, long)".to_string(),
+                "member:p.V$I.f".to_string()
+            ),
+            (
+                7,
+                2,
+                "Uninitialized read of f in new p.V$I(V, String, long)".to_string(),
+                "member:p.V$I.f".to_string()
+            ),
         ]
     );
 }
@@ -105,7 +116,12 @@ public class V {
     let unread = uninit_findings(unread_source, "matching_param_unread");
     assert_eq!(
         unread,
-        vec![(5, 2, "Uninitialized read of f in new p.V$I(V, int)".to_string(), "variable:new p.V$I(V, int)#v".to_string())]
+        vec![(
+            5,
+            2,
+            "Uninitialized read of f in new p.V$I(V, int)".to_string(),
+            "variable:new p.V$I(V, int)#v".to_string()
+        )]
     );
 
     let read_source = "\
@@ -121,7 +137,12 @@ public class V {
     let read = uninit_findings(read_source, "matching_param_read");
     assert_eq!(
         read,
-        vec![(5, 1, "Uninitialized read of f in new p.V$I(V, int)".to_string(), "variable:new p.V$I(V, int)#v".to_string())]
+        vec![(
+            5,
+            1,
+            "Uninitialized read of f in new p.V$I(V, int)".to_string(),
+            "variable:new p.V$I(V, int)#v".to_string()
+        )]
     );
 }
 
@@ -140,7 +161,12 @@ public class V {
     let findings = uninit_findings(source, "non_self_assign");
     assert_eq!(
         findings,
-        vec![(6, 2, "Uninitialized read of f in new p.V$I(V, V, long)".to_string(), "member:p.V$I.f".to_string())]
+        vec![(
+            6,
+            2,
+            "Uninitialized read of f in new p.V$I(V, V, long)".to_string(),
+            "member:p.V$I.f".to_string()
+        )]
     );
 }
 
@@ -156,7 +182,12 @@ public class V {
     let findings = uninit_findings(source, "anonymous");
     assert_eq!(
         findings,
-        vec![(3, 2, "Uninitialized read of af in new p.V$1(V)".to_string(), "member:p.V$1.af".to_string())]
+        vec![(
+            3,
+            2,
+            "Uninitialized read of af in new p.V$1(V)".to_string(),
+            "member:p.V$1.af".to_string()
+        )]
     );
 }
 
@@ -185,6 +216,44 @@ public class V {
     let findings = uninit_findings(source, "anonymous_capture");
     assert_eq!(
         findings,
-        vec![(3, 2, "Uninitialized read of w in new p.V$1(V, Boolean)".to_string(), "member:p.V$1.w".to_string())]
+        vec![(
+            3,
+            2,
+            "Uninitialized read of w in new p.V$1(V, Boolean)".to_string(),
+            "member:p.V$1.w".to_string()
+        )]
     );
+}
+
+/// An annotation element named like a field (`@Label(kind = ...)`) is no read of the field; a read of the same
+/// field in the constructor before it is written still is.
+#[test]
+fn annotation_element_names_are_not_reads_of_fields() {
+    let source = "\
+package p;
+public class V {
+    @interface Label { String kind() default \"\"; String title() default \"\"; }
+    @Label(kind = \"list\")
+    public String tree;
+    public String kind = getClass().getSimpleName();
+    static class Item {
+        @Label(title = \"Title\")
+        String title;
+    }
+    static class Pair {
+        @Label(title = \"x\")
+        private String title;
+        String alias;
+        Pair(String value) {
+            alias = title;
+            title = value;
+        }
+    }
+}
+";
+    let lines: Vec<u64> = uninit_findings(source, "annotation_elements")
+        .into_iter()
+        .map(|(line, ..)| line)
+        .collect();
+    assert_eq!(lines, vec![16]);
 }

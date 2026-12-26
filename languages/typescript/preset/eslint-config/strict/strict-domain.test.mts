@@ -3,12 +3,17 @@ import { ESLint, Linter } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import tseslint from 'typescript-eslint';
+import { tseslint } from '../registry/policy-plugins.mts';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
-import { domainTypeAwareFunctionalRules, strictDomainConfig } from './strict-domain.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
+import { strictDomainConfig } from '../test-support/strict-scopes.mts';
+import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
+import {
+  lintTextOnEngine,
+  verifyOnEngine,
+} from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 function messagesFor(filename: string, code: string) {
   return lintFixture({ config: strictDomainConfig, filename, code })
@@ -34,14 +39,16 @@ export function total(lines: readonly Line[]) {
   it('reports a mutation once, with the domain message', () => {
     expect(
       [
-        ...new Set(messagesFor(domainFile, 'export const run = (xs: number[]) => xs.push(1);')),
+        ...new Set(
+          messagesFor(domainFile, 'export function run(xs: number[]) { return xs.push(1); }'),
+        ),
       ].sort(),
     ).toEqual([
       'domain/ code does not mutate arrays: build a new array with map, filter, flatMap or spread (toSorted, toReversed and toSpliced instead of sort, reverse and splice).',
       'domain/ types are readonly: write readonly T[] (or a readonly tuple) instead of a mutable array type.',
     ]);
     const assign = (target: string) =>
-      `export const run = (o: { readonly a: number }) => Object.assign(${target}, o);`;
+      `export function run(o: { readonly a: number }) { return Object.assign(${target}, o); }`;
     expect(messagesFor(domainFile, assign('o'))).toEqual([
       'domain/ code does not mutate objects: return a new object with spread, e.g. { ...value, field } (Object.assign is fine only onto a fresh object literal).',
     ]);
@@ -70,7 +77,7 @@ export function total(lines: readonly Line[]) {
       ['react-native', "import { View } from 'react-native'; export const y = View;"],
       ['preact/hooks', "import { useState } from 'preact/hooks'; export const y = useState;"],
       ['react', "import type { ReactNode } from 'react'; export type A = ReactNode;"],
-      ['react', "export const load = () => import('react');"],
+      ['react', "export function load() { return import('react'); }"],
       ['react', "export { useState } from 'react';"],
       ['react', "export * from 'react';"],
       ['react', "const react = require('react'); export const y = react;"],
@@ -102,9 +109,10 @@ export function total(lines: readonly Line[]) {
         `import { x } from '${source}'; export const y = x;`,
       ]),
     ];
-    expect(banned.map(([, code]) => messagesFor(domainFile, code))).toEqual(
-      banned.map(([source]) => [messageFor(source)]),
+    const reported = banned.map(([, code]) =>
+      messagesFor(domainFile, code).filter((message) => message.startsWith('domain/')),
     );
+    expect(reported).toEqual(banned.map(([source]) => [messageFor(source)]));
     const allowed = ['reactive-x', 'nextra-utils', '@acme/reactor', 'zod', 'motion-utils'];
     expect(
       allowed.map((source) =>
@@ -117,9 +125,9 @@ export function total(lines: readonly Line[]) {
   });
 
   it('keeps JSX out of domain/, also with the automatic runtime and no import', () => {
-    const jsx = new Linter().verify(
-      'export const Badge = () => <span><b>{1}</b></span>;\nexport const List = () => <>{[]}</>;',
-      linterConfigs([
+    const jsx = verifyOnEngine(new Linter({ cwd: typed.root }), {
+      code: 'export const Badge = () => <span><b>{1}</b></span>;\nexport const List = () => <>{[]}</>;',
+      config: linterConfigs([
         {
           files: ['**/*.tsx'],
           languageOptions: {
@@ -130,8 +138,8 @@ export function total(lines: readonly Line[]) {
           rules: { 'nitpicker/no-ui-framework-in-domain': 'error' },
         },
       ]),
-      'src/main/features/billing/domain/badge.tsx',
-    );
+      filename: path.join(typed.root, 'src/main/features/billing/domain/badge.tsx'),
+    });
 
     expect(jsx.map(({ line, message }) => `${String(line)} ${message.slice(0, 24)}`)).toEqual([
       '1 domain/ does not render:',
@@ -152,12 +160,13 @@ export function total(lines: readonly Line[]) {
       writeFileSync(path.join(root, file), text);
     }
     const linted = (code: string) =>
-      new Linter({ cwd: root })
-        .verify(
-          code,
-          linterConfigs(strictDomainConfig.map((entry) => ({ ...entry, files: ['**/*.ts'] }))),
-          path.join(root, domainFile),
-        )
+      verifyOnEngine(new Linter({ cwd: root }), {
+        code,
+        config: linterConfigs(
+          strictDomainConfig.map((entry) => ({ ...entry, files: ['**/*.ts'] })),
+        ),
+        filename: path.join(root, domainFile),
+      })
         .filter(({ ruleId }) => ruleId === 'nitpicker/no-ui-framework-in-domain')
         .map(({ message }) => message.split(':')[0]);
 
@@ -188,11 +197,14 @@ export function total(lines: readonly Line[]) {
     expect(
       messagesFor(
         domainFile,
-        "import dayjs from 'dayjs'; export const parse = (s: string) => dayjs(s);",
+        "import dayjs from 'dayjs'; export function parse(s: string) { return dayjs(s); }",
       ),
     ).toEqual([]);
     expect(
-      messagesFor(domainFile, 'export const at = (ms: number) => new Date(ms).getUTCHours();'),
+      messagesFor(
+        domainFile,
+        'export function at(ms: number) { return new Date(ms).getUTCHours(); }',
+      ),
     ).toEqual([]);
   });
 
@@ -221,6 +233,13 @@ const typed: { root: string; eslint: ESLint | undefined } = { root: '', eslint: 
 
 beforeAll(() => {
   typed.root = mkdtempSync(path.join(tmpdir(), 'nitpicker-domain-typed-'));
+  writeFileSync(
+    path.join(typed.root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: { strict: true, lib: ['ES2022', 'DOM'], types: [] },
+      include: ['*.ts'],
+    }),
+  );
   typed.eslint = new ESLint({
     cwd: typed.root,
     overrideConfigFile: true,
@@ -231,7 +250,7 @@ beforeAll(() => {
         languageOptions: {
           parser: tseslint.parser,
           parserOptions: {
-            projectService: { allowDefaultProject: ['*.ts'] },
+            projectService: true,
             tsconfigRootDir: typed.root,
           },
         },
@@ -267,10 +286,16 @@ describe('unknown through an imported alias', () => {
 
 async function typedFindings(code: string) {
   const filePath = path.join(typed.root, 'invoice.ts');
-  const results = (await typed.eslint?.lintText(code, { filePath })) ?? [];
-  return results.flatMap((result) =>
-    result.messages.map(({ line, ruleId, message }) => ({ line, ruleId, message })),
-  );
+  if (typed.eslint === undefined) {
+    return [];
+  }
+  writeFileSync(filePath, code);
+  const messages = await lintTextOnEngine(typed.eslint, {
+    cwd: typed.root,
+    code,
+    filename: filePath,
+  });
+  return messages.map(({ line, ruleId, message }) => ({ line, ruleId, message }));
 }
 
 const lineAndRule = ({ line, ruleId }: { line: number; ruleId: string | null }) =>

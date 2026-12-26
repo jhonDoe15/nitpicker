@@ -16,30 +16,31 @@ type Request = {
 const MAX_SUGGESTIONS = 5;
 const GLOB = /[*?{[]/u;
 
-const editsBetween: (left: string, right: string) => number | undefined = editDistance;
-const matcherOf: (glob: string) => { readonly test: (value: string) => boolean } = globMatcher;
-const normalized: (value: string) => string = normalizeProjectPath;
-
 function relativeToCurrent(value: string, request: Request): string | undefined {
   const current = request.workingDirectory ?? process.cwd();
   const relative = path.relative(request.root, path.resolve(current, value));
   if (relative.startsWith('..') || path.isAbsolute(relative)) {
     return undefined;
   }
-  return normalized(relative.split(path.sep).join('/'));
+  return normalizeProjectPath(relative.split(path.sep).join('/'));
 }
 
 function globMatches(value: string, named: readonly Named[]): string[] {
-  const matcher = matcherOf(value);
+  const matcher = globMatcher(value);
   return named
     .filter((entry) => matcher.test(entry.path) || entry.names.some((name) => matcher.test(name)))
     .map((entry) => entry.path);
 }
 
-function pathMatch(value: string, request: Request, named: readonly Named[]): string | undefined {
-  const fromTop = normalized(value);
+type KnownProjects = { readonly named: readonly Named[]; readonly paths: ReadonlySet<string> };
+
+function pathMatch(
+  value: string,
+  request: Request,
+  paths: ReadonlySet<string>,
+): string | undefined {
+  const fromTop = normalizeProjectPath(value);
   const fromCurrent = relativeToCurrent(value, request);
-  const paths = new Set(named.map((entry) => entry.path));
   return [fromTop, fromCurrent].find(
     (candidate) => candidate !== undefined && paths.has(candidate),
   );
@@ -52,8 +53,8 @@ function ambiguity(value: string, choices: readonly string[]): Error {
   );
 }
 
-function exactMatch(value: string, request: Request, named: readonly Named[]): string[] {
-  const byPath = pathMatch(value, request, named);
+function exactMatch(value: string, request: Request, { named, paths }: KnownProjects): string[] {
+  const byPath = pathMatch(value, request, paths);
   const byName = named.filter((entry) => entry.names.includes(value)).map((entry) => entry.path);
   const others = byName.filter((folder) => folder !== byPath);
   if (others.length > 0 && (byPath !== undefined || others.length > 1)) {
@@ -70,9 +71,7 @@ function suggestions(value: string, named: readonly Named[]): string[] {
   const scored = named.flatMap((entry) =>
     [entry.path, ...entry.names].map((candidate) => ({
       candidate,
-      score: candidate.includes(value)
-        ? 0
-        : (editsBetween(value, candidate) ?? Number.POSITIVE_INFINITY),
+      score: candidate.includes(value) ? 0 : editDistance(value, candidate),
     })),
   );
   return [
@@ -105,9 +104,10 @@ export function requestedProjects(request: Request): string[] {
     path: project.path,
     names: projectNames(project.absolute),
   }));
+  const known = { named, paths: new Set(named.map((entry) => entry.path)) };
   const unknown: string[] = [];
   const matched = request.requested.flatMap((value) => {
-    const found = GLOB.test(value) ? globMatches(value, named) : exactMatch(value, request, named);
+    const found = GLOB.test(value) ? globMatches(value, named) : exactMatch(value, request, known);
     if (found.length === 0) {
       unknown.push(value);
     }

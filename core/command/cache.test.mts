@@ -35,7 +35,7 @@ describe('findings cache', () => {
     });
     const cacheDirectory = makeTemporaryRoot('nitpicker-cli-cache-');
     const snapshots: string[] = [];
-    const run = ({
+    const run = async ({
       extraArguments = [],
       configurationHash = 'fixture-policy',
       environment = { NITPICKER_CACHE_DIR: cacheDirectory },
@@ -50,7 +50,7 @@ describe('findings cache', () => {
         return createInvocation(context);
       };
       const output = captureOutput();
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot(), ...extraArguments],
         environment,
         currentProjectRoot: projectRoot,
@@ -63,11 +63,11 @@ describe('findings cache', () => {
     };
     return { run, snapshots, repository };
   }
-  it('skips base analysis on a second run against the same base', () => {
+  it('skips base analysis on a second run against the same base', async () => {
     const { run, snapshots } = setup();
 
-    const first = run();
-    const second = run();
+    const first = await run();
+    const second = await run();
 
     expect(first.exitCode).toBe(1);
     expect(second.exitCode).toBe(1);
@@ -76,14 +76,14 @@ describe('findings cache', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
     );
     expect(snapshots).toEqual(['base', 'head', 'head']);
   });
-  it('shares a cache in the Git directory between worktrees when there is no node_modules', () => {
+  it('shares a cache in the Git directory between worktrees when there is no node_modules', async () => {
     const { run, snapshots, repository } = setup();
     const worktree = path.join(makeTemporaryRoot('nitpicker-cli-worktree-'), 'worktree');
     fixtureGit(repository.root, ['worktree', 'add', '--quiet', '--detach', worktree]);
@@ -91,8 +91,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     const lines: string[] = [];
     const progress = { write: (text: string) => lines.push(text) };
 
-    run({ environment: {} });
-    run({ environment: {}, progress, projectRoot: worktree });
+    await run({ environment: {} });
+    await run({ environment: {}, progress, projectRoot: worktree });
 
     expect(snapshots).toEqual(['base', 'head', 'head']);
     expect(lines).toEqual([
@@ -100,19 +100,19 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
       'nitpicker: head: running 1 analyzer\n',
     ]);
   });
-  it('analyzes the base again with --no-cache', () => {
+  it('analyzes the base again with --no-cache', async () => {
     const { run, snapshots } = setup();
 
-    run();
-    run({ extraArguments: ['--no-cache'] });
+    await run();
+    await run({ extraArguments: ['--no-cache'] });
 
     expect(snapshots).toEqual(['base', 'head', 'base', 'head']);
   });
-  it('analyzes the base again when the head policy hash changes', () => {
+  it('analyzes the base again when the head policy hash changes', async () => {
     const { run, snapshots } = setup();
 
-    run();
-    run({ configurationHash: 'changed-policy' });
+    await run();
+    await run({ configurationHash: 'changed-policy' });
 
     expect(snapshots).toEqual(['base', 'head', 'base', 'head']);
   });
@@ -143,13 +143,18 @@ describe('remote findings cache', () => {
       'src/main/new.ts': findingLine(finding({ identity: 'new-finding' })),
     });
     const snapshots: string[] = [];
-    const execute = (
+    const execute = async (
       arguments_: readonly string[],
       url = remote.url,
       {
         subprocess,
         analyzer = fakeAnalyzer(),
-      }: { readonly subprocess?: true; readonly analyzer?: FixtureAnalyzer } = {},
+        fromCurrentFolder,
+      }: {
+        readonly subprocess?: true;
+        readonly analyzer?: FixtureAnalyzer;
+        readonly fromCurrentFolder?: true;
+      } = {},
     ) => {
       const createInvocation = analyzer.createInvocation.bind(analyzer);
       analyzer.createInvocation = (context) => {
@@ -157,13 +162,13 @@ describe('remote findings cache', () => {
         return createInvocation(context);
       };
       const output = captureOutput();
-      const exitCode = runCli({
+      const exitCode = await runCli({
         arguments_,
         environment: {
           NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
           NITPICKER_CACHE_URL: url,
         },
-        currentProjectRoot: repository.root,
+        ...(fromCurrentFolder === true ? {} : { currentProjectRoot: repository.root }),
         analyzers: [analyzer],
         stdout: output.stdout,
         stderr: output.stderr,
@@ -171,14 +176,14 @@ describe('remote findings cache', () => {
       });
       return { exitCode, output };
     };
-    const compare = (url?: string) =>
-      execute(['--base', repository.baseRef, '--output', makeOutputRoot()], url);
-    return { remote, snapshots, execute, compare };
+    const compare = async (url?: string) =>
+      await execute(['--base', repository.baseRef, '--output', makeOutputRoot()], url);
+    return { remote, snapshots, execute, compare, repository };
   }
   it('publishes a base snapshot that a fresh checkout then reuses', async () => {
     const { remote, snapshots, execute, compare } = await setup();
     try {
-      const published = execute(['cache', 'publish'], remote.url, { subprocess: true });
+      const published = await execute(['cache', 'publish'], remote.url, { subprocess: true });
       expect(published.exitCode).toBe(0);
       expect(published.output.stdoutText).toEqual(
         expect.stringMatching(
@@ -188,7 +193,7 @@ describe('remote findings cache', () => {
       );
       expect(await remote.keys()).toHaveLength(1);
 
-      const result = compare();
+      const result = await compare();
 
       expect(result.exitCode).toBe(1);
       expect(result.output.stdoutText).toEqual(
@@ -196,13 +201,45 @@ describe('remote findings cache', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
       );
       expect(snapshots).toEqual(['base', 'head']);
     } finally {
+      await remote.close();
+    }
+  });
+  it('publishes the base snapshot of an analyzer that reads the dependencies of the project', async () => {
+    const { remote, execute, repository } = await setup();
+    writeFiles(repository.root, { 'node_modules/demo/index.js': '' });
+    try {
+      const published = await execute(['cache', 'publish'], remote.url, {
+        analyzer: Object.assign(fakeAnalyzer(), { requiresDependencies: true }),
+      });
+
+      expect(published.output.stderrText).toBe('');
+      expect(published.exitCode).toBe(0);
+      expect(await remote.keys()).toHaveLength(1);
+    } finally {
+      await remote.close();
+    }
+  });
+  it('publishes the base snapshot of the project the current folder belongs to', async () => {
+    const { remote, execute, repository } = await setup();
+    const previous = process.cwd();
+    process.chdir(repository.root);
+    try {
+      const published = await execute(['cache', 'publish'], remote.url, {
+        subprocess: true,
+        fromCurrentFolder: true,
+      });
+
+      expect(published.exitCode).toBe(0);
+      expect(await remote.keys()).toHaveLength(1);
+    } finally {
+      process.chdir(previous);
       await remote.close();
     }
   });
@@ -218,7 +255,9 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         scopes.push(context.mutationScope);
         return createInvocation(context);
       };
-      const { exitCode, output } = execute(['cache', 'publish'], remote.url, { analyzer: keyed });
+      const { exitCode, output } = await execute(['cache', 'publish'], remote.url, {
+        analyzer: keyed,
+      });
 
       expect(exitCode).toBe(0);
       expect(scopes).toEqual([undefined, []]);
@@ -246,7 +285,9 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         return createInvocation(context);
       };
 
-      const { exitCode, output } = execute(['cache', 'publish'], remote.url, { analyzer: keyed });
+      const { exitCode, output } = await execute(['cache', 'publish'], remote.url, {
+        analyzer: keyed,
+      });
 
       expect(exitCode).toBe(0);
       expect(output.stderrText).toBe(
@@ -261,7 +302,7 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
     const { remote, snapshots, compare } = await setup();
     await remote.failWith(500);
     try {
-      const result = compare();
+      const result = await compare();
 
       expect(result.exitCode).toBe(1);
       expect(result.output.stdoutText).toEqual(
@@ -269,8 +310,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
       );
@@ -282,9 +323,9 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
   it('fails publishing without a remote URL, and reports an unreachable one', async () => {
     const { remote, execute } = await setup();
     try {
-      expect(execute(['cache', 'publish'], '').exitCode).toBe(2);
+      expect((await execute(['cache', 'publish'], '')).exitCode).toBe(2);
       await remote.failWith(500);
-      const result = execute(['cache', 'publish']);
+      const result = await execute(['cache', 'publish']);
       expect(result.exitCode).toBe(2);
       expect(result.output.stdoutText).toEqual(
         expect.stringMatching(exactText`Published 0 of 1 base snapshots for ${/[a-f0-9]{40}/}
@@ -292,6 +333,86 @@ Not published: fake-quality-analyzer (upload failed)
 ${linkSentence('cachePublishFails')}
 `),
       );
+    } finally {
+      await remote.close();
+    }
+  });
+  it('analyzes the head without resuming when only a remote cache can be written', async () => {
+    const { remote, repository, snapshots } = await setup();
+    const blocked = path.join(repository.root, 'package.json', 'cache');
+    try {
+      const output = captureOutput();
+      const analyzer = fakeAnalyzer();
+      const createInvocation = analyzer.createInvocation.bind(analyzer);
+      analyzer.createInvocation = (context) => {
+        snapshots.push(context.snapshot ?? '');
+        return createInvocation(context);
+      };
+      const exitCode = await runCli({
+        arguments_: ['--base', repository.baseRef, '--output', makeOutputRoot()],
+        environment: { NITPICKER_CACHE_URL: remote.url, NITPICKER_CACHE_DIR: blocked },
+        currentProjectRoot: repository.root,
+        analyzers: [analyzer],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect([exitCode, snapshots]).toEqual([1, ['base', 'head']]);
+    } finally {
+      await remote.close();
+    }
+  });
+  it('publishes only the analyzers of the shard it was given', async () => {
+    const { remote, repository } = await setup();
+    try {
+      const output = captureOutput();
+      const exitCode = await runCli({
+        arguments_: ['cache', 'publish', '--shard-count', '2', '--shard-index', '0'],
+        environment: { NITPICKER_CACHE_URL: remote.url },
+        currentProjectRoot: repository.root,
+        analyzers: [fakeAnalyzer(), fakeAnalyzer('second')],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(output.stderrText).toBe('');
+      expect(exitCode).toBe(0);
+      expect(output.stdoutText).toEqual(
+        expect.stringMatching(
+          exactText`Published 1 of 1 base snapshots for ${/[a-f0-9]{40}/}: fake-quality-analyzer
+`,
+        ),
+      );
+    } finally {
+      await remote.close();
+    }
+  });
+  it('refuses to publish when no analyzer is configured', async () => {
+    const { remote, repository } = await setup();
+    try {
+      const output = captureOutput();
+      const exitCode = await runCli({
+        arguments_: ['cache', 'publish'],
+        environment: { NITPICKER_CACHE_URL: remote.url },
+        currentProjectRoot: repository.root,
+        analyzers: [],
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+
+      expect(exitCode).toBe(2);
+      expect(output.stderrText).toBe('nitpicker failed: No quality analyzers are configured.\n');
+    } finally {
+      await remote.close();
+    }
+  });
+  it('rejects a word after publish', async () => {
+    const { remote, execute } = await setup();
+    try {
+      const { exitCode, output } = await execute(['cache', 'publish', 'now']);
+
+      expect(exitCode).toBe(2);
+      expect(output.stderrText).toEqual(expect.stringMatching(/Unknown argument: now\./u));
     } finally {
       await remote.close();
     }

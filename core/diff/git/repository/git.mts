@@ -3,6 +3,9 @@ import { mkdtempSync, existsSync, copyFileSync, rmSync, statSync, utimesSync } f
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
+const REV_PARSE = 'rev-parse';
+const NANOSECONDS_PER_SECOND = 1_000_000_000n;
+
 export type Comparison = {
   readonly requestedBaseRef: string;
   readonly resolvedBaseSha: string;
@@ -14,7 +17,7 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
   let resolvedBase: string;
   try {
     resolvedBase = runGit(repositoryRoot, [
-      'rev-parse',
+      REV_PARSE,
       '--verify',
       '--end-of-options',
       `${requestedBaseRef}^{commit}`,
@@ -24,12 +27,9 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
     throw new Error(`Cannot resolve base ref "${requestedBaseRef}". ${advice}`, { cause: error });
   }
 
-  const headSha = runGit(repositoryRoot, ['rev-parse', 'HEAD^{commit}']).trim();
+  const headSha = runGit(repositoryRoot, [REV_PARSE, 'HEAD^{commit}']).trim();
   try {
     const mergeBaseSha = runGit(repositoryRoot, ['merge-base', headSha, resolvedBase]).trim();
-    if (mergeBaseSha.length === 0) {
-      throw new Error('git merge-base returned no commit');
-    }
     return { requestedBaseRef, resolvedBaseSha: resolvedBase, mergeBaseSha, headSha };
   } catch (error) {
     const advice = fetchAdvice(repositoryRoot, requestedBaseRef);
@@ -44,7 +44,7 @@ export function captureWorkingTree(repositoryRoot: string, headSha: string): str
   try {
     const indexPath = path.resolve(
       repositoryRoot,
-      runGit(repositoryRoot, ['rev-parse', '--git-path', 'index']).trim(),
+      runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim(),
     );
     const temporaryIndexPath = path.join(temporaryRoot, 'index');
     if (existsSync(indexPath)) {
@@ -66,7 +66,7 @@ export function commitTreeOverHead(
   treeSha: string,
   headSha: string,
 ): string {
-  if (treeSha === runGit(repositoryRoot, ['rev-parse', `${headSha}^{tree}`]).trim()) {
+  if (treeSha === runGit(repositoryRoot, [REV_PARSE, `${headSha}^{tree}`]).trim()) {
     return headSha;
   }
   return runGit(
@@ -78,7 +78,7 @@ export function commitTreeOverHead(
 
 export function hasSameTree(repositoryRoot: string, leftSha: string, rightSha: string): boolean {
   const [leftTree, rightTree] = runGit(repositoryRoot, [
-    'rev-parse',
+    REV_PARSE,
     `${leftSha}^{tree}`,
     `${rightSha}^{tree}`,
   ])
@@ -88,7 +88,7 @@ export function hasSameTree(repositoryRoot: string, leftSha: string, rightSha: s
 }
 
 function wholeSeconds(nanoseconds: bigint): number {
-  return Number(nanoseconds / 1_000_000_000n);
+  return Number(nanoseconds / NANOSECONDS_PER_SECOND);
 }
 
 const CAPTURE_IDENTITY = {
@@ -110,7 +110,7 @@ function fetchAdvice(repositoryRoot: string, requestedBaseRef: string): string {
   const remoteBranch =
     requestedRemote === remote ? requestedBaseRef.slice(separator + 1) : requestedBaseRef;
   const isShallow =
-    runGit(repositoryRoot, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
+    runGit(repositoryRoot, [REV_PARSE, '--is-shallow-repository']).trim() === 'true';
   const fetchCommand = isShallow
     ? `git fetch --unshallow ${shellQuote(remote)} ${shellQuote(remoteBranch)}`
     : `git fetch ${shellQuote(remote)} ${shellQuote(remoteBranch)}`;

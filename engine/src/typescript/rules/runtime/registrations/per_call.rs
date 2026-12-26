@@ -1,27 +1,37 @@
-//! `no-per-call-registration`: a per-call method that registers a disposable or a process listener that lives as
-//! long as its owner. Ported from `no-per-call-registration.mts`.
+//! `no-per-call-registration`: a per-call method that registers a disposable or a process listener that lives as long
+//! as its owner.
 use super::calls::{clears_store, is_lazy_init, registration_of, removes_itself, replaces_previous};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::runtime::lifecycles::per_item::per_item_method;
 use crate::typescript::rules::runtime::lifecycles::scopes::{callee_property, calls_in, is_function, nearest_class};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 
 const RULE: &str = "no-per-call-registration";
 const EXCEPTION: &str = " An exception fits only when the method is meant to run once.";
 const PROCESS_RELEASES: &[&str] = &["off", "removeListener", "removeAllListeners"];
 
 fn process_listener(call: Node) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
+    let Some(callee) = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+    else {
+        return false;
+    };
     name_of(callee.node("object")).as_deref() == Some("process")
         && matches!(name_of(callee.node("property")).as_deref(), Some("on" | "addListener"))
-        && call.nodes("arguments").get(1).is_some_and(|handler| is_function(*handler))
+        && call
+            .nodes("arguments")
+            .get(1)
+            .is_some_and(|handler| is_function(*handler))
 }
 
 fn removes_process_listener(method: Node) -> bool {
     calls_in(method).into_iter().any(|call| {
         callee_property(call).is_some_and(|name| PROCESS_RELEASES.contains(&name.as_str()))
-            && call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && name_of(callee.node("object")).as_deref() == Some("process"))
+            && call.node("callee").is_some_and(|callee| {
+                callee.is("MemberExpression") && name_of(callee.node("object")).as_deref() == Some("process")
+            })
     })
 }
 

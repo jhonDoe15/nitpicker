@@ -1,11 +1,11 @@
 import { isUtf8 } from 'node:buffer';
 import { readFileSync } from 'node:fs';
+import { textOf } from '../../../shared/values/readers.mts';
 import { readBaseFiles } from '../changes.mts';
 import { containedPath } from './paths/contained-path.mts';
 import { keepingLineEndings } from './rewrite/line-endings.mts';
 import { touchedLinesFormatted } from './rewrite/line-hunks.mts';
 import { writeTexts } from '../engine/write-texts.mts';
-import { directWriter } from '../engine/writer.mts';
 import type { FixFile, FixWriter } from '../typed/fix-types.mts';
 import type { Formatter, FormatOutcome } from '../typed/command-types.mts';
 
@@ -20,7 +20,7 @@ export type RewriteOptions = {
   readonly format: Formatter;
   readonly formatBase?: Formatter;
   readonly keepLineEndings: boolean;
-  readonly writer?: FixWriter;
+  readonly writer: FixWriter;
   readonly allFiles: boolean;
   readonly tool?: string;
   readonly touchedLinesOnly?: true;
@@ -36,7 +36,7 @@ function cleanAtBase(
   format: Formatter,
 ): Set<string> {
   const bases = new Map(
-    namesOf(existing).map((name): [string, string] => [name, baseSources.get(name) ?? '']),
+    namesOf(existing).map((name): [string, string] => [name, textOf(baseSources.get(name))]),
   );
   const { formatted } = format(bases);
   return new Set(namesOf(existing).filter((name) => formatted.get(name) === bases.get(name)));
@@ -51,22 +51,18 @@ function liveSources(
   undecodable: string[];
   live: Map<string, string>;
 } {
-  const bytes = new Map(
-    namesOf(files).map((name): [string, Buffer] => [
-      name,
-      readFileSync(containedPath(projectRoot, name)),
-    ]),
-  );
-  const decodable = files.filter(({ path: name }) => isUtf8(bytes.get(name) ?? Buffer.alloc(0)));
+  const read = files.map((file) => ({
+    file,
+    bytes: readFileSync(containedPath(projectRoot, file.path)),
+  }));
+  const utf8 = read.filter(({ bytes }) => isUtf8(bytes));
+  const readable = new Set(utf8);
   return {
-    bytes,
-    decodable,
-    undecodable: namesOf(files.filter((file) => !decodable.includes(file))),
+    bytes: new Map(read.map(({ file, bytes }): [string, Buffer] => [file.path, bytes])),
+    decodable: utf8.map(({ file }) => file),
+    undecodable: namesOf(read.filter((entry) => !readable.has(entry)).map(({ file }) => file)),
     live: new Map(
-      namesOf(decodable).map((name): [string, string] => [
-        name,
-        (bytes.get(name) ?? Buffer.alloc(0)).toString('utf8'),
-      ]),
+      utf8.map(({ file, bytes }): [string, string] => [file.path, bytes.toString('utf8')]),
     ),
   };
 }
@@ -89,15 +85,15 @@ function plannedTexts({
   return names.flatMap((name): Planned[] => {
     const base = baseSources.get(name);
     if (base === undefined || clean.has(name)) {
-      return [{ name, text: formatted.get(name) ?? '', partly: false }];
+      return [{ name, text: textOf(formatted.get(name)), partly: false }];
     }
     if (!touchedLinesOnly) {
       return [];
     }
     const text = touchedLinesFormatted({
       base,
-      live: live.get(name) ?? '',
-      formatted: formatted.get(name) ?? '',
+      live: textOf(live.get(name)),
+      formatted: textOf(formatted.get(name)),
     });
     return text === live.get(name) ? [] : [{ name, text, partly: true }];
   });
@@ -156,7 +152,7 @@ export function rewriteFormatted(options: RewriteOptions): FormatOutcome {
   });
   const plannedNames = new Set(planned.map(({ name }) => name));
   const { written: names, unwritable } = writeTexts(
-    options.writer ?? directWriter(projectRoot),
+    options.writer,
     planned.map(({ name, text }) => ({ name, bytes: bytes.get(name), text })),
     options.tool,
   );

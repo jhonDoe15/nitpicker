@@ -173,7 +173,7 @@ fn untagged_variants_an_earlier_variant_always_wins_are_reported() {
     assert!(found[4].contains("(`Named`)"), "{}", found[4]);
 }
 
-const IMPORTS: &str = r#"
+const IMPORTS: &str = r"
 use serde_json::{self, Value as Json};
 use toml::{value::{Value}};
 use toml::*;
@@ -191,11 +191,11 @@ enum Nested { Raw(Value), Number(u64) }
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Twice { Raw(Shared), Number(u64) }
-"#;
+";
 
 #[test]
 fn catch_all_types_are_found_through_the_files_use_lines() {
-    assert_eq!(lines(&ShadowedUntaggedVariant, "src/a.rs", IMPORTS), [9, 12]);
+    assert_eq!(lines(&ShadowedUntaggedVariant, "src/a.rs", IMPORTS), [9, 12, 15]);
 }
 
 const SKIPPED: &str = r#"

@@ -2,7 +2,9 @@ import { ENUM_PREDICATE_RULE } from '../../../../catalog/rules/review-rule-names
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { PredicateComparison, PredicateFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
-import { readEnums as untypedReadEnums } from '../../../review-rules/enum-predicates.mts';
+import { readEnums } from '../../../review-rules/enum-predicates.mts';
+import { appendAll } from '../../../../../../shared/lists/items.mjs';
+import { lastSegment } from '../../scan/typed/last-segment.mts';
 
 type EnumDeclaration = { packageName: string; constants: string[] };
 type EnumIndex = Map<string, EnumDeclaration[]>;
@@ -10,11 +12,8 @@ type Reference = { type: string; constant: string };
 type Constant = Reference & { declared: EnumDeclaration };
 type Operand = Constant & { subject?: string };
 
-const readEnums: (projectRoot: string) => EnumIndex = untypedReadEnums;
-
 const MESSAGE = `These comparisons list only some entries of {type}, so an entry added later silently falls into the other case. Classify every entry: a \`when\` without \`else\` (adding an entry then fails to compile), or a Boolean each entry declares (PAID(true)).`;
 const MINIMUM_ENTRIES = 3;
-const ENUM_OFFSET = 2;
 const MINIMUM_ELEMENTS = 2;
 const QUALIFIED = /^(?:\w+\.)*([A-Z]\w*)\.(\w+|`[^`]+`)$/u;
 const BARE = /^(?:\w+|`[^`]+`)$/u;
@@ -36,13 +35,15 @@ function kotlinEnums(files: KotlinFile[]): EnumIndex {
 function allEnums(files: KotlinFile[], projectRoot: string): EnumIndex {
   const enums = kotlinEnums(files);
   for (const [name, declared] of readEnums(projectRoot)) {
-    enums.set(name, [...(enums.get(name) ?? []), ...declared]);
+    const list = enums.get(name) ?? [];
+    appendAll(list, declared);
+    enums.set(name, list);
   }
   return enums;
 }
 
-function constantsKey(declared: EnumDeclaration | undefined): string {
-  return [...(declared?.constants ?? [])].toSorted().join(',');
+function constantsKey({ constants }: EnumDeclaration): string {
+  return constants.toSorted().join(',');
 }
 
 function declarationFor(
@@ -61,29 +62,19 @@ function declarationFor(
       imported.some(({ path }) => path.startsWith(`${packageName}.`)) ||
       file.imports.some(({ all, path }) => all && path === packageName),
   );
-  const [first] = visible.length > 0 ? visible : declarations;
-  return (visible.length > 0 ? visible : declarations).every(
-    (declared) => constantsKey(declared) === constantsKey(first),
-  )
-    ? first
-    : undefined;
+  const candidates = visible.length > 0 ? visible : declarations;
+  return new Set(candidates.map(constantsKey)).size === 1 ? candidates[0] : undefined;
 }
 
 function importedConstant(text: string, file: KotlinFile, enums: EnumIndex): Reference | undefined {
   const single = file.imports.find(({ path, all }) => !all && path.endsWith(`.${text}`));
   if (single !== undefined) {
-    const parts = single.path.split('.');
-    const type = parts.at(-ENUM_OFFSET);
-    return type === undefined ? undefined : { type, constant: text };
+    return { type: lastSegment(single.path.slice(0, -(text.length + 1))), constant: text };
   }
   const owners = file.imports
     .filter(({ all }) => all)
-    .map(({ path }) => path.split('.').at(-1))
-    .filter(
-      (type) =>
-        type !== undefined &&
-        (enums.get(type) ?? []).some(({ constants }) => constants.includes(text)),
-    );
+    .map(({ path }) => lastSegment(path))
+    .filter((type) => (enums.get(type) ?? []).some(({ constants }) => constants.includes(text)));
   const [owner] = owners;
   return owners.length === 1 && owner !== undefined ? { type: owner, constant: text } : undefined;
 }
@@ -125,11 +116,12 @@ function chainOperand(
 
 function partialType(candidates: (Operand | undefined)[]): string | undefined {
   const operands = candidates.filter((operand) => operand !== undefined);
-  if (operands.length < MINIMUM_ELEMENTS || operands.length !== candidates.length) {
-    return undefined;
-  }
   const [first] = operands;
-  if (first === undefined) {
+  if (
+    first === undefined ||
+    operands.length < MINIMUM_ELEMENTS ||
+    operands.length !== candidates.length
+  ) {
     return undefined;
   }
   const constants = new Set(operands.map(({ constant }) => constant));
@@ -164,7 +156,7 @@ function predicateType(
 }
 
 export function enumMessage(type: string): string {
-  return MESSAGE.replace('{type}', type);
+  return MESSAGE.replace('{type}', () => type);
 }
 
 export function enumPredicateFindings(

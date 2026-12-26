@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
-  slowTestBudget as untypedBudget,
-  slowTestFindings as untypedFindings,
+  slowTestBudget,
+  slowTestFindings,
 } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
 import { insideProject, readProjectFile } from '../../libraries/project-files.mts';
 import { listOtherModules } from '../analysis/python-sources.mts';
@@ -16,22 +16,13 @@ import type {
   FunctionBlock,
   JunitTestCase,
   Measured,
+  NamedTestCase,
   SlowOptions,
 } from './typed/run-types.mts';
 
 type Attempt<Value> =
   | { readonly value: Value; readonly notice?: undefined }
   | { readonly notice: IngestedFinding; readonly value?: undefined };
-
-const slowTestBudget: (limits: unknown) => Budget = untypedBudget;
-const slowTestFindings: (request: {
-  tool: string;
-  language: string;
-  advice: string;
-  test: { path: string; name: string; identity: string; seconds: number; line?: number };
-  integration: boolean;
-  limits: unknown;
-}) => IngestedFinding[] = untypedFindings;
 
 const SLOW_TEST_TOOL = 'test-runtime';
 const INTEGRATION_FOLDERS = new Set(['integration', 'integration_tests', 'e2e', 'end_to_end']);
@@ -41,8 +32,8 @@ const NOT_TIMED =
   'The test run wrote no timing report, so slow tests were not checked ' +
   '(a project that disables the JUnit report is not timed)';
 
-function readText(root: string | undefined, file: string): string | undefined {
-  return root === undefined || file === '' ? undefined : readProjectFile(root, file);
+function readText(root: string, file: string): string | undefined {
+  return file === '' ? undefined : readProjectFile(root, file);
 }
 
 function exists(root: string, file: string): boolean {
@@ -134,12 +125,12 @@ function changeReader({
     return (
       (block !== undefined && !baseHas(testCase.file, (text) => hasBlock(text, block))) ||
       ((inherited || !named) && collected.className !== '' && !classKept(collected)) ||
-      !(named || namesKept(collected, testCase.functionName ?? ''))
+      !(named || namesKept(collected, testCase.functionName))
     );
   };
 }
 
-function measured(projectRoot: string, budget: Budget): (testCase: JunitTestCase) => Measured {
+function measured(projectRoot: string, budget: Budget): (testCase: NamedTestCase) => Measured {
   return (testCase) => {
     const collected = collectedFrom(projectRoot, testCase);
     const block = headBlock(readText(projectRoot, testCase.file), testCase, collected.className);
@@ -150,7 +141,7 @@ function measured(projectRoot: string, budget: Budget): (testCase: JunitTestCase
 }
 
 function keyOf({ testCase, collected }: Measured): string {
-  return `${collected.file}::${collected.className}::${testCase.functionName ?? ''}`;
+  return `${collected.file}::${collected.className}::${testCase.functionName}`;
 }
 
 function slowestRuns(runs: readonly Measured[]): Measured[] {
@@ -198,7 +189,10 @@ export function slowCandidates(options: SlowOptions): {
     baselineRoot === undefined ? () => true : changeReader({ baselineRoot, projectRoot });
   const tried = readJunit(reportRoot)
     .filter(
-      ({ name, seconds, outcome }) => name !== undefined && seconds > floor && outcome === 'passed',
+      (testCase): testCase is NamedTestCase =>
+        testCase.functionName !== undefined &&
+        testCase.seconds > floor &&
+        testCase.outcome === 'passed',
     )
     .map((testCase) => ({
       testCase,

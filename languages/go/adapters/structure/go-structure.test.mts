@@ -21,6 +21,18 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const placeOrder = {
+  file: 'shop/order.go',
+  name: 'Order.Place',
+  start: 3,
+  end: 4,
+  lines: 2,
+  statements: 1,
+  maxControlNesting: 3,
+  parameters: 1,
+  complexity: 4,
+};
+
 const report = {
   files: Object.keys(FILES).map((file) => ({
     path: file,
@@ -28,19 +40,7 @@ const report = {
     test: false,
     generated: false,
   })),
-  functions: [
-    {
-      file: 'shop/order.go',
-      name: 'Order.Place',
-      start: 3,
-      end: 4,
-      lines: 2,
-      statements: 1,
-      maxControlNesting: 3,
-      parameters: 1,
-      complexity: 4,
-    },
-  ],
+  functions: [placeOrder],
   types: [
     {
       file: 'shop/order.go',
@@ -82,7 +82,7 @@ describe('goStructureFindings', () => {
     const messages = goStructureFindings(report, root).map(({ message }) => message);
     expect(messages.toSorted()).toEqual([
       'File has 312 lines (limit 300). Split it into files by responsibility. If this is intended, add {"rule":"file-lines-limit","paths":["shop/order.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
-      'Order.Place nests control flow 3 deep (limit 2). Return early instead of nesting. An else-if chain counts as one level; return early, use a switch, or move what nests inside a branch into a helper function. If this is intended, add {"rule":"function-control-nesting-limit","paths":["shop/order.go"],"function":"Order.Place","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      'Order.Place nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. An else-if chain counts as one level; return early, use a switch, or move what nests inside a branch into a helper function. If this is intended, add {"rule":"function-control-nesting-limit","paths":["shop/order.go"],"function":"Order.Place","reason":"..."} to "exceptions" in nitpicker.config.json.',
       'Package is 5 levels below the module root (limit 4). Keep packages at most 4 levels below the module root (internal does not count): group by responsibility instead of nesting. If this is intended, add {"rule":"folder-depth-limit","paths":["a/b/c/d/e/**"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
       'Struct Order has 11 fields (limit 10). Group related fields into a struct of their own and hold it as one field. If this is intended, add {"rule":"class-fields-limit","paths":["shop/order.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
       'Struct Order has 21 methods (limit 20). Split it into types by responsibility. If this is intended, add {"rule":"class-methods-limit","paths":["shop/order.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
@@ -91,8 +91,8 @@ describe('goStructureFindings', () => {
 
   it('fails a function whose cyclomatic complexity is above the limit', () => {
     const functions = [
-      { ...report.functions[0], name: 'Order.Ship', maxControlNesting: 0, complexity: 16 },
-      { ...report.functions[0], name: 'Order.Cancel', maxControlNesting: 0, complexity: 15 },
+      { ...placeOrder, name: 'Order.Ship', maxControlNesting: 0, complexity: 16 },
+      { ...placeOrder, name: 'Order.Cancel', maxControlNesting: 0, complexity: 15 },
     ];
 
     const findings = goStructureFindings({ ...report, types: [], functions }, root).filter(
@@ -106,13 +106,13 @@ describe('goStructureFindings', () => {
 
   it('keeps the identity of a repeated init function when an earlier one is removed', () => {
     const init = (start: number, maxControlNesting: number) => ({
-      ...report.functions[0],
+      ...placeOrder,
       name: 'init',
       start,
       end: start + 1,
       maxControlNesting,
     });
-    const identities = (functions: readonly object[]) =>
+    const identities = (functions: readonly (typeof placeOrder)[]) =>
       goStructureFindings({ ...report, types: [], functions }, root)
         .filter(({ rule }) => rule === 'function-control-nesting-limit')
         .map(({ identity }) => identity);

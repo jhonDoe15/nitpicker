@@ -1,7 +1,8 @@
-import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
+import { MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { toolTaskKeepsProject } from '../../gradle-reports/failed-task-reports.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type FailedToolTask = {
   readonly project: string;
@@ -20,8 +21,6 @@ export type FailedToolRecord = {
 };
 type FailedBuild = { readonly output: string; readonly error: unknown };
 export type SkippedModule = { readonly path: string; readonly dir: string };
-
-const MODULE_BUILD_FAILED_RULE: string = SHARED_MODULE_BUILD_FAILED_RULE;
 const WENT_WRONG = /\* What went wrong:\n(?<first>[^\n]*)(?<rest>(?:\n(?:> | {2})[^\n]*)*)/gu;
 const CONFIGURATION_PROBLEM =
   '(?:A problem was|Some problems were) found with the configuration of';
@@ -58,19 +57,23 @@ function reasonOf(first: string, rest: string): string {
 export function failedToolTasks(output: string): FailedToolTask[] | undefined {
   const problems = [...output.replaceAll('\r\n', '\n').matchAll(WENT_WRONG)];
   const tasks = problems.flatMap(({ groups }) => {
-    const first = groups?.['first'] ?? '';
+    const first = present(groups?.['first']);
     const found = FAILED_TOOL_TASK.exec(first)?.groups;
     return found === undefined
       ? []
       : [
           {
-            project: found['project'] === '' ? ROOT_PROJECT : (found['project'] ?? ROOT_PROJECT),
-            task: found['task'] ?? '',
-            reason: reasonOf(first, groups?.['rest'] ?? ''),
+            project: present(found['project']) || ROOT_PROJECT,
+            task: present(found['task']),
+            reason: reasonOf(first, present(groups?.['rest'])),
           },
         ];
   });
   return problems.length > 0 && tasks.length === problems.length ? tasks : undefined;
+}
+
+function taskKey({ project, task }: FailedToolTask): string {
+  return JSON.stringify([project, task]);
 }
 
 function withFailedTasks(
@@ -81,8 +84,8 @@ function withFailedTasks(
   if (tasks === undefined) {
     return undefined;
   }
-  const known = new Set(noted.tasks.map(({ project, task }) => `${project}:${task}`));
-  const added = tasks.filter(({ project, task }) => !known.has(`${project}:${task}`));
+  const known = new Set(noted.tasks.map(taskKey));
+  const added = tasks.filter((task) => !known.has(taskKey(task)));
   return { ...noted, tasks: noted.tasks.concat(added), error: noted.error ?? error };
 }
 
@@ -130,10 +133,11 @@ export function keptModuleFindings(
   modules: readonly SkippedModule[],
   { tasks }: FailedToolTasks,
 ): JavaFinding[] {
+  const moduleAt = new Map(modules.map((module) => [module.path, module]));
   return tasks
     .filter((task) => !skipsProject(task))
     .flatMap(({ project, task, reason }) => {
-      const module = modules.find(({ path: candidate }) => candidate === project);
+      const module = moduleAt.get(project);
       return module === undefined
         ? []
         : [
@@ -176,8 +180,9 @@ export function skippedModuleFindings(
     return [stoppedBuildFinding(skipped, stoppedAfterMinutes)];
   }
   const failedNames = [...new Set(tasks.map(({ project }) => project))].join(', ');
+  const tasksOf = Map.groupBy(tasks, (task) => task.project);
   return skipped.map(({ path: project, dir }) => {
-    const own = tasks.filter((task) => task.project === project);
+    const own = tasksOf.get(project) ?? [];
     const cause =
       own.length === 0
         ? `it was not checked because a project it depends on failed (${failedNames})`

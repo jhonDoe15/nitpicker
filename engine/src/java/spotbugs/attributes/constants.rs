@@ -29,7 +29,9 @@ fn constant(context: &Context, value: Node, own_fields: &Own, depth: usize) -> b
         }
         match own_fields.get(name) {
             Some(initial) => constant(context, *initial, own_fields, depth + 1),
-            None => own.iter().any(|class| index.constant_field(class, name, &near, true, 0)),
+            None => own
+                .iter()
+                .any(|class| index.constant_field(class, name, &near, true, 0)),
         }
     })
 }
@@ -38,20 +40,34 @@ pub fn should_be_static(context: &Context, class: Node) {
     if !context.wants(&[PATTERN]) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
-    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
+    let Some(body) = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    else {
+        return;
+    };
     let binary = names::binary(context, &own);
     let written = super::super::lombok::compiled(context, &own);
     let fields: Vec<Node> = place::members(body)
         .into_iter()
-        .filter(|member| member.kind() == "field_declaration" && (written.is_some() || (!has_modifier(*member, "static") && has_modifier(*member, "final"))))
+        .filter(|member| {
+            member.kind() == "field_declaration"
+                && (written.is_some() || (!has_modifier(*member, "static") && has_modifier(*member, "final")))
+        })
         .collect();
     let simple = |member: Node, declarator: Node| {
         if let Some(written) = written {
-            let name = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let name = declarator
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name));
             return written.field(name).is_some_and(|field| {
                 let instance_final = field.access & (ACC_STATIC | ACC_FINAL) == ACC_FINAL;
-                instance_final && field.constant && (field.descriptor.len() == 1 || field.descriptor == "Ljava/lang/String;")
+                instance_final
+                    && field.constant
+                    && (field.descriptor.len() == 1 || field.descriptor == "Ljava/lang/String;")
             });
         }
         let kind = context.resolver.declared_type(member, Some(declarator));
@@ -59,8 +75,14 @@ pub fn should_be_static(context: &Context, class: Node) {
     };
     let mut own_fields = Own::new();
     for &member in &fields {
-        for declarator in declarators(member).into_iter().filter(|declarator| simple(member, *declarator)) {
-            if let (Some(name), Some(value)) = (declarator.child_by_field_name("name"), declarator.child_by_field_name("value")) {
+        for declarator in declarators(member)
+            .into_iter()
+            .filter(|declarator| simple(member, *declarator))
+        {
+            if let (Some(name), Some(value)) = (
+                declarator.child_by_field_name("name"),
+                declarator.child_by_field_name("value"),
+            ) {
                 own_fields.insert(context.text(name).to_string(), value);
             }
         }
@@ -70,13 +92,29 @@ pub fn should_be_static(context: &Context, class: Node) {
     }
     for &member in &fields {
         for declarator in declarators(member) {
-            let (Some(name), Some(value)) = (declarator.child_by_field_name("name"), declarator.child_by_field_name("value")) else { continue };
-            if !simple(member, declarator) || context.suppressed_by_methods(PATTERN, member) || !constant(context, value, &own_fields, 0) {
+            let (Some(name), Some(value)) = (
+                declarator.child_by_field_name("name"),
+                declarator.child_by_field_name("value"),
+            ) else {
+                continue;
+            };
+            if !simple(member, declarator)
+                || context.suppressed_by_methods(PATTERN, member)
+                || !constant(context, value, &own_fields, 0)
+            {
                 continue;
             }
             let field = format!("{binary}.{}", context.text(name));
             let message = format!("Unread field: {field}; should this field be static?");
-            context.report_listed(PATTERN, declarator, context.line(member), message, format!("member:{field}"), 2, vec![field]);
+            context.report_listed(
+                PATTERN,
+                declarator,
+                context.line(member),
+                message,
+                format!("member:{field}"),
+                2,
+                vec![field],
+            );
         }
     }
 }

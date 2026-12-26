@@ -1,13 +1,12 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { GENERIC_FORM } from './advice/batch-forms.mts';
-import { rule as ioInLoop } from './no-io-in-loop.mts';
+import { GENERIC_FORM } from './test-support/batch-form-texts.mts';
 
 const ruleTester = typescriptRuleTester();
 
 const inLoop = (statement: string) => `for (const id of ids) { ${statement} }`;
 const inMap = (statement: string) => `ids.map((id) => ${statement});`;
 
-ruleTester.run('no-io-in-loop', ioInLoop, {
+ruleTester.run('no-io-in-loop', {
   valid: cases([
     'const found = await repository.findByIds(ids);',
     'for (const id of ids) { total += id; }',
@@ -82,7 +81,7 @@ ruleTester.run('no-io-in-loop', ioInLoop, {
       'ids.forEach(async (id) => { await userRepository.save(id); });',
       'ids.flatMap((id) => userDao.listByOwner(id));',
       inLoop('try { await repository.save(id); } catch { log(); }'),
-      inLoop('try { return await repository.findById(id); } catch (error) { throw error; }'),
+      inLoop('try { use(await repository.findById(id)); } catch (error) { throw error; }'),
       inLoop('await repository.getById(id);'),
       inLoop('await client.query(id);'),
       'for (const attempt of attempts) { await repository.save(attempt); }',
@@ -143,6 +142,25 @@ ruleTester.run('no-io-in-loop', ioInLoop, {
     {
       code: inLoop('await db.select().from(users).where(id);'),
       errors: [{ messageId: 'query', data: { callee: '`db.select()`', form: GENERIC_FORM } }],
+    },
+  ],
+});
+
+ruleTester.run('no-io-in-loop: tagged queries, nested patterns and picked methods', {
+  valid: cases([
+    "import { sql } from 'kysely'; for (const [first, ...rest] of pairs) { sql`select ${first}`; }",
+    'while (queue[0]) { const [{ id }, ...others] = read(); use(id, others); }',
+    'while (await queue[step]()) { use(queue); }',
+  ]),
+  invalid: [],
+});
+
+ruleTester.run('no-io-in-loop: batches that are combined right away', {
+  valid: [],
+  invalid: [
+    {
+      code: 'async function run(groups) { for (const group of groups) { const all = group.map((id) => db.query(id)); await Promise.all(all); use(all); } }',
+      errors: 1,
     },
   ],
 });

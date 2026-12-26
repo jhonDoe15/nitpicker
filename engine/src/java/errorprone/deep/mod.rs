@@ -3,11 +3,14 @@
 //! scan keeps the last such tree. The engine builds the slots of javac's tree from the parse (see `tree`), with the
 //! trees javac adds: default constructors, `super()` calls, the inferred types of `var` and lambda parameters.
 pub(super) mod builder;
+use std::fmt::Write as _;
+
 mod exprs;
 mod tree;
 mod types;
 
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use tree_sitter::Node;
 
 const CHECK: &str = "DeeplyNested";
@@ -39,18 +42,21 @@ enum Hit {
     None,
     /// At a position, with the index of the slot.
     At(usize, usize),
-    /// At a made-up tree without a position: Error Prone reports the file without a line, which the engine leaves to it.
+    /// At a made-up tree without a position: Error Prone reports the file without a line, which the engine leaves to
+    /// it.
     Nowhere,
     /// The engine cannot tell whether a made-up tree reaches that deep.
     Unsure,
 }
 
 fn max_depth() -> usize {
-    crate::engine::settings::text("--deeply-nested-max-depth").and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
+    crate::engine::settings::text("--deeply-nested-max-depth")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(MAX_DEPTH)
 }
 
 /// The tree the scan reports, by the rule above: the slot at depth `max + 2` makes its parent the hit.
-fn last_hit<'t>(slots: &[Slot<'t>], max: usize) -> (Hit, Option<usize>) {
+fn last_hit(slots: &[Slot<'_>], max: usize) -> (Hit, Option<usize>) {
     let mut parents: Vec<usize> = Vec::new();
     let mut hit = Hit::None;
     let mut at = None;
@@ -83,11 +89,15 @@ fn last_hit<'t>(slots: &[Slot<'t>], max: usize) -> (Hit, Option<usize>) {
 fn brackets(node: Node) -> usize {
     let mut cursor = node.walk();
     node.children(&mut cursor)
-        .map(|child| match child.kind() {
+        .map(|child| match child.tag() {
             "dimensions" => child.child_count() as usize,
             "variable_declarator" => {
                 let mut inner = child.walk();
-                child.children(&mut inner).filter(|part| part.kind() == "dimensions").map(|part| part.child_count() as usize).sum()
+                child
+                    .children(&mut inner)
+                    .filter(|part| part.kind() == "dimensions")
+                    .map(|part| part.child_count() as usize)
+                    .sum()
             }
             _ => 0,
         })
@@ -130,12 +140,15 @@ fn path_of(slots: &[Slot], index: usize) -> Vec<usize> {
 fn lombok_reaches(context: &Context, slots: &[Slot], max: usize) -> bool {
     context.project.index.lombok
         && context.file.text.contains("lombok")
-        && slots.iter().filter(|slot| slot.kind == "CLASS" || slot.kind == "ENUM").any(|slot| slot.level + 40 >= max)
+        && slots
+            .iter()
+            .filter(|slot| slot.kind == "CLASS" || slot.kind == "ENUM")
+            .any(|slot| slot.level + 40 >= max)
 }
 
 pub fn deeply_nested(context: &Context, root: Node) {
     if let Some(folder) = crate::engine::settings::debug_value("javac-tree-out") {
-        dump(context, root, &folder);
+        dump(context, root, folder);
     }
     let max = max_depth();
     let depth = parse_depth(root);
@@ -154,7 +167,12 @@ pub fn deeply_nested(context: &Context, root: Node) {
         return;
     }
     let (hit, at) = last_hit(&slots, max);
-    let chained = at.is_some_and(|index| path_of(&slots, index).into_iter().find_map(|above| slots[above].node).is_some_and(|node| in_builder_chain(context, node)));
+    let chained = at.is_some_and(|index| {
+        path_of(&slots, index)
+            .into_iter()
+            .find_map(|above| slots[above].node)
+            .is_some_and(|node| in_builder_chain(context, node))
+    });
     match hit {
         Hit::None => {}
         Hit::Unsure => context.hand_back(CHECK, root),
@@ -175,9 +193,14 @@ fn in_builder_chain(context: &Context, node: Node) -> bool {
     let mut current = Some(node);
     while let Some(at) = current {
         if at.kind() == "method_invocation" {
-            let named = at.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("build"));
+            let named = at
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name).starts_with("build"));
             let holder = crate::engine::source::parent(at).map(|up| up.kind());
-            if named && at.child_by_field_name("object").is_some() && matches!(holder, Some("return_statement" | "variable_declarator")) {
+            if named
+                && at.child_by_field_name("object").is_some()
+                && matches!(holder, Some("return_statement" | "variable_declarator"))
+            {
                 return true;
             }
         }
@@ -203,13 +226,35 @@ fn dump(context: &Context, root: Node, folder: &str) {
         Ok(found) => {
             for slot in found {
                 match slot.kind {
-                    "?" => out.push_str(&format!("{} ? {} {} {}\n", slot.level, place(slot.pos), slot.span.0, slot.span.1)),
-                    "NULL" => out.push_str(&format!("{} NULL\n", slot.level)),
-                    kind => out.push_str(&format!("{} {}{} {}\n", slot.level, kind, if slot.cut { "!" } else { "" }, place(slot.pos))),
+                    "?" => {
+                        let _ = writeln!(
+                            out,
+                            "{} ? {} {} {}",
+                            slot.level,
+                            place(slot.pos),
+                            slot.span.0,
+                            slot.span.1
+                        );
+                    }
+                    "NULL" => {
+                        let _ = writeln!(out, "{} NULL", slot.level);
+                    }
+                    kind => {
+                        let _ = writeln!(
+                            out,
+                            "{} {}{} {}",
+                            slot.level,
+                            kind,
+                            if slot.cut { "!" } else { "" },
+                            place(slot.pos)
+                        );
+                    }
                 }
             }
         }
-        Err(line) => out.push_str(&format!("UNSURE {line}\n")),
+        Err(line) => {
+            let _ = writeln!(out, "UNSURE {line}");
+        }
     }
     let name = format!("{}.txt", context.file.path.replace('/', "_"));
     let _ = std::fs::write(std::path::Path::new(folder).join(name), out);

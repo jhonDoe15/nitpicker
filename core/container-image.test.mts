@@ -3,10 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { parseJson } from '../shared/values/readers.mts';
-import { PACKAGE_ROOT as untypedPackageRoot } from './tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 
-const repoRoot: string = untypedPackageRoot;
-const read = (file: string): string => readFileSync(path.join(repoRoot, file), 'utf8');
+const read = (file: string): string => readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');
 const dockerfile = read('Dockerfile');
 const dockerignore = read('.dockerignore');
 const containerWorkflow = read('.github/workflows/container.yml');
@@ -19,11 +18,14 @@ const instructions = dockerfile
 const expectedCopyInstructions = [
   'COPY core/ /opt/nitpicker/core/',
   'COPY docs/ /opt/nitpicker/docs/',
+  'COPY engine/ /src/engine/',
   'COPY languages/ /opt/nitpicker/languages/',
   'COPY package.json package-lock.json .npmrc LICENSE README.md /opt/nitpicker/',
   'COPY scripts/reference/ /opt/nitpicker/scripts/reference/',
   'COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs',
+  'COPY scripts/typescript/ship-compilers.mjs /opt/nitpicker/scripts/typescript/ship-compilers.mjs',
   'COPY shared/ /opt/nitpicker/shared/',
+  'COPY shared/library-behaviours/ /src/shared/library-behaviours/',
   'COPY spec/ /opt/nitpicker/spec/',
 ];
 const expectedDockerignoreLines = [
@@ -39,18 +41,20 @@ const expectedDockerignoreLines = [
   '.claude',
   '.git',
   '.github',
+  'engine/target',
   'languages/typescript/reference/eslint-inventory.json',
   'shared/reference/rules',
 ];
 // Stages that only supply files to the images; every other stage is an image variant.
-const HELPER_STAGES = ['base', 'jdk', 'maven', 'gradle', 'jvm-files'];
+const HELPER_STAGES = ['engine', 'base', 'jdk', 'maven', 'gradle', 'jvm-files'];
 const JVM_ENVIRONMENT = {
   JAVA_HOME: '/opt/java/openjdk',
   PATH: `/opt/java/openjdk/bin:/opt/maven/bin:/opt/gradle/bin:\${PATH}`,
   GRADLE_USER_HOME: '/home/nitpicker/.gradle',
   MAVEN_OPTS: '-Duser.home=/home/nitpicker',
 };
-const EXACT_VERSION_TAG = /^[\w./-]+:\d+(?:\.\d+){1,2}(?:_\d+)?(?:-[a-z0-9-]+)?$/;
+const EXACT_VERSION_TAG =
+  /^[\w./-]+:\d+(?:\.\d+){1,2}(?:_\d+)?(?:-[a-z0-9-]+)?(?:@sha256:[\da-f]{64})?$/;
 
 function instruction(name: string): string[] {
   return instructions.filter((line) => line.startsWith(`${name} `));
@@ -90,6 +94,7 @@ function runSteps(name: string): string[] {
 describe('container image Dockerfile', () => {
   it('builds one stage per preset, with the TypeScript image as the default last stage', () => {
     expect(stageNames()).toEqual([
+      'engine',
       'base',
       'jdk',
       'maven',
@@ -111,8 +116,17 @@ describe('container image Dockerfile', () => {
       .map((line) => line.match(/--from=(\S+)/)?.[1] ?? '')
       .filter((source) => source.includes(':'));
     const pinned = [...images, ...copied];
-    expect(pinned).toHaveLength(5);
+    expect(pinned).toHaveLength(6);
     expect(pinned.filter((image) => !EXACT_VERSION_TAG.test(image))).toEqual([]);
+  });
+
+  it("builds the engine with the Rust version the engine pins, on the Node image's Debian release", () => {
+    const rust = setting(read('engine/rust-toolchain.toml'), /channel = "([\d.]+)"/);
+    const debian = setting(stage('base')[0], /^FROM node:[\d.]+-(\w+)-slim AS base$/);
+    expect(stage('engine')[0]).toBe(`FROM rust:${rust}-${debian} AS engine`);
+    const copy =
+      'COPY --from=engine /nitpicker-engine /opt/nitpicker/engine/target/release/nitpicker-engine';
+    expect(stage('base').find((line) => line.startsWith('COPY --from=engine'))).toBe(copy);
   });
 
   it('uses the Node major version that CI targets', () => {
@@ -132,7 +146,11 @@ describe('container image Dockerfile', () => {
     expect(
       [...new Set(instruction('COPY'))].filter((line) => !line.includes('--from')).sort(),
     ).toEqual(expectedCopyInstructions);
-    expect(instruction('RUN').some((line) => line.includes('npm ci --omit=dev'))).toBe(true);
+    const install = instruction('RUN').find((line) => line.includes('npm ci')) ?? '';
+    const emitted = install.indexOf('node scripts/typescript/emit.mjs');
+    const pruned = install.indexOf('npm prune --omit=dev');
+    expect(install.indexOf('node scripts/typescript/ship-compilers.mjs')).toBeLessThan(pruned);
+    expect(emitted).toBeLessThan(pruned);
     expect(
       instruction('RUN').some((line) => line.includes('core/cli.mjs /usr/local/bin/nitpicker')),
     ).toBe(true);
@@ -197,9 +215,9 @@ describe('container image toolchains', () => {
     ['kotlin-e2e', kotlinWorkflow],
   ])('gives the JVM images the JDK and the Gradle that the %s suite uses', (_name, workflow) => {
     const java = setting(workflow, /java-version: (\d+)/);
-    expect(
-      setting(stage('jdk')[0], /^FROM eclipse-temurin:(\d+)\.\d+\.\d+_\d+-jdk-noble AS jdk$/),
-    ).toBe(java);
+    expect(setting(stage('jdk')[0], /^FROM eclipse-temurin:(\d+)\.\d+\.\d+_\d+-jdk-noble@/)).toBe(
+      java,
+    );
     expect(setting(stage('maven')[0], /^FROM maven:3\.9\.\d+-eclipse-temurin-(\d+)-noble/)).toBe(
       java,
     );

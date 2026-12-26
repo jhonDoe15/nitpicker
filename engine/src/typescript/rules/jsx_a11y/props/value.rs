@@ -2,7 +2,7 @@
 //! them. A value the engine cannot follow exactly (a bigint, a regular expression, an operator on objects whose
 //! answer depends on their prototypes, a thrown error) is `Unsure`, and the rule hands the file back to ESLint.
 use crate::typescript::rules::support::static_value::coerce;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 
 /// The text of the function jsx-ast-utils-x returns for a function expression, which `String` gives.
 const CLOSURE_TEXT: &str = "function () {\n    return value;\n  }";
@@ -48,7 +48,10 @@ impl V {
     }
 
     fn is_object(&self) -> bool {
-        matches!(self, V::Array(_) | V::Object | V::Builtin(_) | V::Math | V::Closure | V::RegExp(_))
+        matches!(
+            self,
+            V::Array(_) | V::Object | V::Builtin(_) | V::Math | V::Closure | V::RegExp(_)
+        )
     }
 
     fn is_function(&self) -> bool {
@@ -105,7 +108,17 @@ impl V {
 
 /// `Array.prototype.join`: `undefined` and `null` items as empty text.
 pub fn joined(items: &[V], separator: &str) -> String {
-    items.iter().map(|item| if item.is_nullish() { String::new() } else { item.string() }).collect::<Vec<_>>().join(separator)
+    items
+        .iter()
+        .map(|item| {
+            if item.is_nullish() {
+                String::new()
+            } else {
+                item.string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(separator)
 }
 
 /// `===`. Each object the evaluator makes is a new one, so two are the same only as the same global.

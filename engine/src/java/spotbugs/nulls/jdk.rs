@@ -30,7 +30,9 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| {
                 table.never_null.insert((class, method, parameters), ());
             }
             ["dereferences", class, method, parameters, bits] => {
-                table.dereferences.insert((class, method, parameters), bits.parse().unwrap_or(0));
+                table
+                    .dereferences
+                    .insert((class, method, parameters), bits.parse().unwrap_or(0));
             }
             _ => {}
         }
@@ -47,17 +49,25 @@ fn written(kind: &Type) -> String {
 
 fn owners(index: &TypeIndex, call: &Call) -> Vec<String> {
     let on = match &call.receiver {
-        Type::Class(name, _) if !call.method.is_static && call.method.name != "<init>" => name.clone(),
+        Type::Class(name, _) if call.method.is_instance_method() => name.clone(),
         _ => call.declaring.clone(),
     };
     index.lineage(&on).iter().cloned().collect()
 }
 
-fn found<T: Copy>(index: &TypeIndex, call: &Call, table: &HashMap<(&'static str, &'static str, &'static str), T>) -> Option<T> {
+fn found<T: Copy>(
+    index: &TypeIndex,
+    call: &Call,
+    table: &HashMap<(&'static str, &'static str, &'static str), T>,
+) -> Option<T> {
     found_on(index, call, table).map(|(_, found)| found)
 }
 
-fn found_on<T: Copy>(index: &TypeIndex, call: &Call, table: &HashMap<(&'static str, &'static str, &'static str), T>) -> Option<(String, T)> {
+fn found_on<T: Copy>(
+    index: &TypeIndex,
+    call: &Call,
+    table: &HashMap<(&'static str, &'static str, &'static str), T>,
+) -> Option<(String, T)> {
     let parameters = call.method.parameters.iter().map(written).collect::<Vec<_>>().join(",");
     let name = call.method.name.as_str();
     owners(index, call).into_iter().find_map(|owner| {
@@ -74,7 +84,9 @@ pub fn returns_null(index: &TypeIndex, call: &Call) -> bool {
 /// `toString()` and `getClass()`: SpotBugs takes their result as never null on any object, also where a class of
 /// the run overrides `toString`.
 pub fn object_never_null(call: &Call) -> bool {
-    !call.method.is_static && call.method.parameters.is_empty() && matches!(call.method.name.as_str(), "toString" | "getClass")
+    !call.method.is_static
+        && call.method.parameters.is_empty()
+        && matches!(call.method.name.as_str(), "toString" | "getClass")
 }
 
 /// Whether SpotBugs takes the result of a JDK method as never null.

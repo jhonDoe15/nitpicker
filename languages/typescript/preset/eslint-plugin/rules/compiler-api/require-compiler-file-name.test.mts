@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-compiler-file-name.mts';
 
 const tester = typescriptRuleTester();
 const NS = "import * as ts from 'typescript';";
@@ -8,7 +7,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'fixedName' }] };
 }
 
-tester.run('require-compiler-file-name', rule, {
+tester.run('require-compiler-file-name', {
   valid: [
     `${NS} export function run(source, fileName) { return ts.transpileModule(source, { fileName, compilerOptions }); }`,
     `${NS} export function run(source, fileName) { return ts.transpileModule(source, { compilerOptions, fileName: fileName.toLowerCase() }); }`,

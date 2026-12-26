@@ -1,6 +1,7 @@
 //! The engine's import scan against the structure analyzer's sibling scan in Node (`preProcessFile` and two regular
 //! expressions). The expected answers come from `parity/typescript-import-scan-expected.mts`.
 use serde_json::{Value, json};
+use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
@@ -20,11 +21,11 @@ fn the_engine_scans_imports_as_the_node_sibling_scan_does() {
     for (index, (name, text)) in cases.iter().enumerate() {
         let file = work.join(format!("{index}.ts"));
         std::fs::write(&file, text.as_str().expect("text")).expect("write");
-        list.push_str(&format!("{}\t{name}\n", file.display()));
+        let _ = writeln!(list, "{}\t{name}", file.display());
     }
-    list.push_str(&format!("{}\tmissing\n", work.join("missing.ts").display()));
+    let _ = writeln!(list, "{}\tmissing", work.join("missing.ts").display());
     std::fs::write(work.join("surrogate.ts"), "import '\\ud800';\n").expect("write");
-    list.push_str(&format!("{}\tsurrogate\n", work.join("surrogate.ts").display()));
+    let _ = writeln!(list, "{}\tsurrogate", work.join("surrogate.ts").display());
     std::fs::write(work.join("files.tsv"), list).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-import-scan", "--files"])
@@ -49,7 +50,10 @@ fn the_engine_scans_imports_as_the_node_sibling_scan_does() {
         }
         let found = json!({"imports": line["imports"], "reexports": line["reexports"]});
         assert_eq!(found, expected[name], "case {name}");
-        assert!(line["size"].is_u64() && line["mtime"].is_string(), "case {name} has a stamp");
+        assert!(
+            line["size"].is_u64() && line["mtime"].is_string(),
+            "case {name} has a stamp"
+        );
     }
     assert_eq!(lines.len(), cases.len() + 2);
 }

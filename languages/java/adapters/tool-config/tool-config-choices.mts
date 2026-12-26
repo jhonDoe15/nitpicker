@@ -1,33 +1,31 @@
 import path from 'node:path';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import {
-  missingProjectConfig as untypedMissingProjectConfig,
-  precedenceLayers as untypedPrecedenceLayers,
+  missingProjectConfig,
+  precedenceLayers,
 } from '../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
-import type { PrecedenceLayers, ToolChoice } from './declared/declared-types.mts';
+import type { ToolChoice } from './declared/declared-types.mts';
 import type { ProjectChoice, PropertyDirectories } from './pmd-types.mts';
 import { JAVA_ASSERTION_HELPERS } from '../../catalog/conventions/java-conventions.mts';
-import { PROJECT_TOOL_CONFIGS } from '../../catalog/gradle-presets.mts';
+import { PROJECT_TOOL_CONFIGS } from '../../../../core/tooling/runner-language/precedence-tools.mts';
 import { mergeCheckstyleFiles } from './checkstyle/checkstyle-merge.mts';
 import { pmdLayerFiles } from './layer-files.mts';
 import { declaredToolChoices } from './declared/declared-choices.mts';
 
-function projectChoiceOf(
-  choice: ProjectChoice | ToolChoice | undefined,
-): ProjectChoice | undefined {
-  return choice !== undefined && 'projectWins' in choice ? choice : undefined;
+function isProjectChoice(choice: unknown): choice is ProjectChoice {
+  return typeof choice === 'object' && choice !== null && 'projectWins' in choice;
+}
+
+export function pmdChoiceOf(configs: unknown): ProjectChoice | undefined {
+  return [fieldOf(configs, 'pmd')].find(isProjectChoice);
 }
 
 function toolChoiceOf(choice: ProjectChoice | ToolChoice | undefined): ToolChoice | undefined {
   return choice !== undefined && 'arguments' in choice ? choice : undefined;
 }
-
-const resolveInside: (root: string, file: string) => string | undefined = untypedResolveInside;
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
-const precedenceLayers: (precedence?: string[]) => PrecedenceLayers = untypedPrecedenceLayers;
 
 export type ToolChoices = Readonly<Record<string, ProjectChoice | ToolChoice>>;
 
@@ -76,10 +74,7 @@ function checkstyleProperties({
   directory,
   checkstyleBase,
 }: PropertyDirectories & { checkstyle: ProjectChoice | undefined }): string[] {
-  if (checkstyle === undefined) {
-    return [];
-  }
-  if (checkstyle.project === undefined) {
+  if (checkstyle?.project === undefined) {
     return [];
   }
   const merged = path.join(directory, 'checkstyle-merged.xml');
@@ -110,7 +105,7 @@ export function toolConfigProperties(
   { directory, checkstyleBase }: PropertyDirectories,
 ): string[] {
   const choices = toolConfigChoices(projectRoot, policy);
-  const pmdChoice = projectChoiceOf(choices['pmd']);
+  const pmdChoice = pmdChoiceOf(choices);
   const pmd = pmdLayerFiles({
     projectWins: true,
     ...pmdChoice,
@@ -125,7 +120,7 @@ export function toolConfigProperties(
       ? []
       : [`-Pnitpicker.pmd.overlaidRules=${pmd.overlaid.join(',')}`]),
     ...checkstyleProperties({
-      checkstyle: projectChoiceOf(choices['checkstyle']),
+      checkstyle: [choices['checkstyle']].find(isProjectChoice),
       directory,
       checkstyleBase,
     }),

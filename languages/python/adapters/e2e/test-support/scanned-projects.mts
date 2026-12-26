@@ -1,8 +1,8 @@
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { scanImports } from '../../analysis/python-coupling.mts';
-import { run } from '../../execution/python-process.mts';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
+import { run } from '../../execution/processes/python-process.mts';
+import { createToolContext } from '../../python-tools.mts';
 
 type ScannedProject = {
   readonly context: ReturnType<typeof createToolContext>;

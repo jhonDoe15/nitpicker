@@ -65,7 +65,7 @@ function isFamilyType(node: TreeNode, words: ReadonlySet<string>): boolean {
   return words.size > 0 || isGenericType(node);
 }
 
-function isTypeHole({ a, b }: NearHole): boolean {
+function isTypeHole({ a, b }: Pick<NearHole, 'a' | 'b'>): boolean {
   if (!(isLeaf(a) && isLeaf(b))) {
     return false;
   }
@@ -108,7 +108,7 @@ function hasFamilySignature(here: NearSide, other: NearSide): boolean {
 }
 
 function isFamilyPair(finding: NearFinding, [here, other]: NearPair): boolean {
-  const holes = finding.parameters ?? [];
+  const holes = finding.parameters;
   if (finding.verdict === 'partial-run' && holes.length === 0) {
     return hasFamilySignature(here, other);
   }

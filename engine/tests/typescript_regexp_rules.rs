@@ -2,6 +2,7 @@
 //! plugin reported for the same files. Each expected file comes from
 //! `parity/regexp-lint-expected.mts <list> <out> <the rules> [globals]` run on the fixtures; a file the plugin throws
 //! on is one where the engine hands its regexp rules back with a `_HandBack` row.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -39,9 +40,22 @@ const RULES: [&str; 29] = [
     "regexp/simplify-set-operations",
 ];
 
-const FILES: [&str; 6] = ["crlf.js", "handback.js", "patterns.js", "sets.js", "sources.js", "typed.ts"];
+const FILES: [&str; 6] = [
+    "crlf.js",
+    "handback.js",
+    "patterns.js",
+    "sets.js",
+    "sources.js",
+    "typed.ts",
+];
 
-const ANALYSIS: [&str; 5] = ["assertions.js", "classes.js", "endless.js", "formal.js", "quantifiers.js"];
+const ANALYSIS: [&str; 5] = [
+    "assertions.js",
+    "classes.js",
+    "endless.js",
+    "formal.js",
+    "quantifiers.js",
+];
 
 const DISJUNCTIONS: [&str; 1] = ["regexp/no-dupe-disjunctions"];
 
@@ -58,9 +72,17 @@ fn file(row: &Row) -> &str {
 }
 
 /// The rows of the files no rule threw on, sorted, and the files whose regexp rules were handed back.
-fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
-    let left: Vec<String> = rows.iter().filter(|row| rule(row).starts_with('!') || rule(row) == "_HandBack").map(|row| file(row).to_string()).collect();
-    let mut kept: Vec<String> = rows.iter().filter(|row| !left.iter().any(|name| name == file(row))).map(|row| serde_json::to_string(row).expect("text")).collect();
+fn split(rows: &[Row]) -> (Vec<String>, Vec<String>) {
+    let left: Vec<String> = rows
+        .iter()
+        .filter(|row| rule(row).starts_with('!') || rule(row) == "_HandBack")
+        .map(|row| file(row).to_string())
+        .collect();
+    let mut kept: Vec<String> = rows
+        .iter()
+        .filter(|row| !left.iter().any(|name| name == file(row)))
+        .map(|row| serde_json::to_string(row).expect("text"))
+        .collect();
     kept.sort();
     (kept, left)
 }
@@ -71,13 +93,24 @@ fn engine_rows(folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
 
 fn engine_rows_of(rules: &[&str], folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
     let fixtures = tests().join("fixtures").join(folder);
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.join("-"), std::process::id()));
-    let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
+    let list = std::env::temp_dir().join(format!(
+        "nitpicker-engine-regexp-{}-{}.tsv",
+        files.join("-"),
+        std::process::id()
+    ));
+    let lines: Vec<String> = files
+        .iter()
+        .map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 fn expected(name: &str) -> Vec<Row> {
@@ -87,8 +120,8 @@ fn expected(name: &str) -> Vec<Row> {
 
 #[test]
 fn regexp_rules_match_the_plugin() {
-    let (engine, left) = split(engine_rows("typescript-regexp", &FILES, ""));
-    let (plugin, thrown) = split(expected("typescript-regexp"));
+    let (engine, left) = split(&engine_rows("typescript-regexp", &FILES, ""));
+    let (plugin, thrown) = split(&expected("typescript-regexp"));
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.js"]);
     assert_eq!(thrown, ["handback.js"]);
@@ -104,15 +137,19 @@ fn a_hand_back_names_only_the_regexp_rules_and_keeps_the_file() {
 
 #[test]
 fn regexp_rules_follow_the_declared_global_objects() {
-    let (engine, _) = split(engine_rows("typescript-regexp", &["sources.js"], "\tregexp/globals=RegExp,globalThis,window,self,global"));
-    let (plugin, _) = split(expected("typescript-regexp-globals"));
+    let (engine, _) = split(&engine_rows(
+        "typescript-regexp",
+        &["sources.js"],
+        "\tregexp/globals=RegExp,globalThis,window,self,global",
+    ));
+    let (plugin, _) = split(&expected("typescript-regexp-globals"));
     assert_eq!(engine, plugin);
 }
 
 #[test]
 fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
-    let (engine, left) = split(engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
-    let (plugin, thrown) = split(expected("typescript-regexp-analysis"));
+    let (engine, left) = split(&engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
+    let (plugin, thrown) = split(&expected("typescript-regexp-analysis"));
     assert_eq!(engine, plugin);
     assert_eq!(left, ["endless.js"]);
     assert_eq!(thrown, ["endless.js"]);
@@ -120,9 +157,17 @@ fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
 
 #[test]
 fn duplicate_disjunctions_match_the_plugin_and_overlaps_go_back() {
-    let (engine, left) = split(engine_rows_of(&DISJUNCTIONS, "typescript-regexp-disjunctions", &["cases.js", "overlap.js"], ""));
-    let rows: Vec<Row> = expected("typescript-regexp-disjunctions").into_iter().filter(|row| file(row) != "overlap.js").collect();
-    let (plugin, thrown) = split(rows);
+    let (engine, left) = split(&engine_rows_of(
+        &DISJUNCTIONS,
+        "typescript-regexp-disjunctions",
+        &["cases.js", "overlap.js"],
+        "",
+    ));
+    let rows: Vec<Row> = expected("typescript-regexp-disjunctions")
+        .into_iter()
+        .filter(|row| file(row) != "overlap.js")
+        .collect();
+    let (plugin, thrown) = split(&rows);
     assert_eq!(engine, plugin);
     assert_eq!(left, ["overlap.js"]);
     assert!(thrown.is_empty());

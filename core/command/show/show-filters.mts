@@ -43,20 +43,21 @@ export function filtersLine({ ruleFilters, path: given }: ShowOptions): string {
   return parts.length === 0 ? '' : `Filtered by ${parts.join(' and ')}.\n`;
 }
 
-function keeps(finding: Entry, filters: Filters, wanted: string | undefined): boolean {
-  return ruleMatches(finding, filters.ruleFilters) && inPath(finding, wanted);
+function keptIn(report: LoadedReport, filters: Filters, wanted: string | undefined): LoadedReport {
+  function kept(findings: LoadedReport['findings']): LoadedReport['findings'] {
+    return findings.filter(
+      (finding) => ruleMatches(finding, filters.ruleFilters) && inPath(finding, wanted),
+    );
+  }
+  return { ...report, findings: kept(report.findings), held: kept(report.held) };
 }
 
 export function filterReport(report: LoadedReport, filters: Filters): LoadedReport {
-  const wanted = projectPath(filters);
-  if (wanted === undefined && filters.ruleFilters.length === 0) {
-    return report;
-  }
-  return {
-    ...report,
-    findings: report.findings.filter((finding) => keeps(finding, filters, wanted)),
-    held: report.held.filter((finding) => keeps(finding, filters, wanted)),
-  };
+  const { path: given } = filters;
+  const found = keptIn(report, filters, projectPath(filters));
+  return given === undefined || found.findings.length + found.held.length > 0
+    ? found
+    : keptIn(report, filters, path.posix.normalize(given.replaceAll('\\', '/')));
 }
 
 export function matchesAny(report: LoadedReport): boolean {

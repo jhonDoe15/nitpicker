@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkoutModulePath } from '../../paths/checkout-module.mts';
-import { LANGUAGES, RULES } from '../../policy.mts';
-import { FACT_RULE_LANGUAGES } from '../../project-rules/fact-rules.mts';
+import { RULES } from '../../policy.mts';
+import { PRESET_IDS } from '../../languages/presets.mts';
+import { FACT_RULE_LANGUAGES, enforcementOf } from '../../project-rules/fact-rules.mts';
 import { catalogFileOf, isKotlinPath, mentionsRule, ruleEmitters } from './rule-emitters.mts';
 
 type Evidence = { readonly file: string; readonly evidence: RegExp };
@@ -39,17 +40,105 @@ const RUST_STRUCTURE_NOT_RUN = Object.fromEntries(
     'inheritance-depth-limit',
   ].map((rule) => [rule, RUST_FILE_LIMITS_ONLY]),
 );
+const NO_UNION_OR_ENUM_READ = {
+  file: 'engine/src/stated/trees.rs',
+  evidence: /fn rust_node\(/u,
+};
+const UNIONS_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /fn visit_ts_type_alias_declaration/u,
+};
+const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /super::shapes::read/u,
+};
+const HANDLERS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/typescript/request_rules/mod.rs',
+  evidence: /const TYPED: \[&str; 3\] = \["ts", "mts", "cts"\]/u,
+};
+const REPEATS_READ_ONLY_IN_JAVA = {
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
+  evidence: /file\.endsWith\('\.java'\)/u,
+};
+const HOOKS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /super::hooks::read/u,
+};
+const KOTLIN_FILES_NOT_READ = {
+  file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
+  evidence: /kotlin \? \[\] : facts\.modules/u,
+};
+const HELPERS_READ_ONLY_TYPESCRIPT = {
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
+  evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
+};
+const SETTINGS_READ_ONLY_IN_SCRIPTS = {
+  file: 'engine/src/stated/settings/mod.rs',
+  evidence: /if !mentions::is_script\(file\)/u,
+};
+const DEFAULTS_READ_ONLY_JAVA = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /if !rust \{\s*defaults::java::read/u,
+};
+
+const LIBRARY_COPIES_NOT_READ_IN_RUST = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /if !rust \{\s*defaults::java::read[^}]*provided::java::read/u,
+};
+
+const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
+  file: 'engine/src/stated/provided/script.rs',
+  evidence: /parameter\.type_annotation\.as_ref\(\)\?/u,
+};
+
+const BLOCKS_NOT_READ_IN_RUST = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /Family::Rust => read_tree\(&path, &crate::rust::Rust, true, false,/u,
+};
+
+const JSON_TYPES_ONLY_IN_TYPESCRIPT = {
+  file: 'shared/engine-checks/project-checks/script-checks.mts',
+  evidence: /reads: TYPESCRIPT_FILE,/u,
+};
+
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
-  rust: RUST_STRUCTURE_NOT_RUN,
-  typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
+  rust: {
+    ...RUST_STRUCTURE_NOT_RUN,
+    'restated-list': NO_UNION_OR_ENUM_READ,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-block': BLOCKS_NOT_READ_IN_RUST,
+    'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+    'unread-setting': SETTINGS_READ_ONLY_IN_SCRIPTS,
+    'library-copy': LIBRARY_COPIES_NOT_READ_IN_RUST,
+  },
+  typescript: {
+    'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
+    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
+  },
   java: {
-    'public-alternative-bypass': {
-      file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
-      evidence: /kotlin \? kotlinEntryPointFindings/u,
-    },
+    'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   kotlin: {
+    'repeated-format': KOTLIN_FILES_NOT_READ,
+    'restated-list': KOTLIN_FILES_NOT_READ,
+    'restated-schema': KOTLIN_FILES_NOT_READ,
+    'repeated-hook-logic': KOTLIN_FILES_NOT_READ,
+    'repeated-block': KOTLIN_FILES_NOT_READ,
+    'repeated-condition': KOTLIN_FILES_NOT_READ,
+    'repeated-conversion': KOTLIN_FILES_NOT_READ,
+    'second-library': KOTLIN_FILES_NOT_READ,
+    'helper-copy': KOTLIN_FILES_NOT_READ,
+    'conflicting-default': KOTLIN_FILES_NOT_READ,
+    'unread-setting': KOTLIN_FILES_NOT_READ,
+    'library-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {
@@ -68,6 +157,14 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     },
   },
   javascript: {
+    'lossy-json-type': JSON_TYPES_ONLY_IN_TYPESCRIPT,
+    'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
+    'library-copy': LIBRARY_COPIES_NEED_WRITTEN_TYPES,
+    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'skipped-request-validation': HANDLERS_READ_ONLY_IN_TYPESCRIPT,
+    'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',
@@ -81,7 +178,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
 };
 
 const emitters = new Map(
-  LANGUAGES.map((language): [string, Map<string, string[]>] => [language, ruleEmitters(language)]),
+  PRESET_IDS.map((language): [string, Map<string, string[]>] => [language, ruleEmitters(language)]),
 );
 
 function emittedBy(language: string, ruleId: string): string[] {
@@ -108,10 +205,10 @@ function fixFor(id: string): string {
 }
 
 function disagreement(language: string, { id, enforcedBy }: Rule): string | undefined {
-  const claimed = enforcedBy[language] !== false;
+  const claimed = enforcementOf(enforcedBy, language) !== false;
   const found = emittedBy(language, id);
   if (claimed && found.length === 0) {
-    const marked = String(enforcedBy[language]);
+    const marked = String(enforcementOf(enforcedBy, language));
     return `${language}: ${id} is marked ${marked} but no adapter emits it; ${fixFor(id)}`;
   }
   if (!claimed && found.length > 0 && documented(language, id) === undefined) {
@@ -125,7 +222,7 @@ function disagreement(language: string, { id, enforcedBy }: Rule): string | unde
 }
 
 function disagreements(): (string | undefined)[] {
-  return LANGUAGES.flatMap((language) =>
+  return PRESET_IDS.flatMap((language) =>
     RULES.map((rule) => disagreement(language, rule)).filter((message) => message !== undefined),
   );
 }
@@ -136,7 +233,7 @@ describe('the enforcedBy column of every catalogued rule', () => {
   });
   it('is emitted by at least one preset, whatever its column says', () => {
     const unused = RULES.filter(({ id }) =>
-      LANGUAGES.every((language) => emittedBy(language, id).length === 0),
+      PRESET_IDS.every((language) => emittedBy(language, id).length === 0),
     ).map(({ id }) => id);
 
     expect(unused).toEqual([]);
@@ -150,7 +247,7 @@ describe('the enforcedBy column of every catalogued rule', () => {
     const documented = Object.entries(NOT_ENFORCED_ALTHOUGH_EMITTED).flatMap(([language, rules]) =>
       Object.entries(rules).map(([ruleId, { file, evidence }]) => ({
         name: `${language} ${ruleId}`,
-        enforced: RULES.find(({ id }) => id === ruleId)?.enforcedBy[language],
+        enforced: enforcementOf(RULES.find(({ id }) => id === ruleId)?.enforcedBy, language),
         emitted: emittedBy(language, ruleId).length > 0,
         evidenceHeld: evidence.test(
           readFileSync(checkoutModulePath(path.join(repositoryRoot, file)), 'utf8'),

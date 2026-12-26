@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { PYTHON_CONVENTIONS } from './typed/convention-views.mts';
+import { MEASURED_PYTHON_CONVENTIONS as PYTHON_CONVENTIONS } from './measured-conventions.mts';
 
-const measures = new Map(PYTHON_CONVENTIONS.map(({ id, measure }) => [id, measure]));
+const conventions = new Map(PYTHON_CONVENTIONS.map((convention) => [convention.id, convention]));
 
-function measured(id: string, text: string): string | undefined {
-  const measure = measures.get(id);
-  if (measure === undefined) {
+function measured(id: string, text: string): unknown {
+  const convention = conventions.get(id);
+  if (convention?.measure === undefined) {
     throw new Error(`no convention ${id}`);
   }
-  return measure(text);
+  return convention.measure(text, '');
 }
 const assignments = (quote: string) =>
   ['a', 'b', 'c', 'd'].map((name) => `${name} = ${quote}${name}${quote}`).join('\n');
@@ -104,5 +104,11 @@ describe('python.lineLength', () => {
 
     expect(measured('python.lineLength', wrapped)).toBe('88');
     expect(measured('python.lineLength', `${call(60, 'f')}${fits(70)}`)).toBeUndefined();
+  });
+});
+
+describe('python.indentation of mixed indentation', () => {
+  it('takes no step from a body that does not extend the indent of its opener', () => {
+    expect(measured('python.indentation', '\tif a:\n    b = 1\n')).toBeUndefined();
   });
 });

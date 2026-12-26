@@ -9,21 +9,30 @@ pub(super) fn log_message(ctx: &Ctx, call: u32) -> Option<u32> {
     let name = ctx.method_name(call);
     if !matches!(
         name.as_str(),
-        "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "log"
-            | "fine" | "finer" | "finest" | "warning" | "severe"
+        "trace"
+            | "debug"
+            | "info"
+            | "warn"
+            | "error"
+            | "fatal"
+            | "log"
+            | "fine"
+            | "finer"
+            | "finest"
+            | "warning"
+            | "severe"
     ) {
         return None;
     }
     let receiver = ctx.qualifier(call)?;
-    let implicit_log = ctx.type_of(receiver).is_none()
-        && matches!(ctx.source_text(receiver), "log" | "LOG" | "logger" | "LOGGER");
+    let implicit_log =
+        ctx.type_of(receiver).is_none() && matches!(ctx.source_text(receiver), "log" | "LOG" | "logger" | "LOGGER");
     if !implicit_log && !format::logger_call(ctx, call) && !ctx.type_is(receiver, "java.util.logging.Logger") {
         return None;
     }
     let list = ctx.kid(call, "ArgumentList")?;
     let first = ctx.nth(list, 0)?;
-    let marker =
-        ctx.type_is(first, "org.slf4j.Marker") || ctx.type_is(first, "org.apache.logging.log4j.Marker");
+    let marker = ctx.type_is(first, "org.slf4j.Marker") || ctx.type_is(first, "org.apache.logging.log4j.Marker");
     if name == "log" || marker {
         ctx.nth(list, 1)
     } else {

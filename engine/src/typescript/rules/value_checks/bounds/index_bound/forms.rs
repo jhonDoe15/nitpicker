@@ -17,17 +17,28 @@ pub struct Bound<'v> {
 }
 
 fn owner_of_length(source: &str, node: Node) -> Option<String> {
-    let value = if node.is("CallExpression") && node.list("arguments").is_empty() { node.node("callee")? } else { node };
-    let property = value.node("property").filter(|_| value.is("MemberExpression") && !value.flag("computed"))?;
+    let value = if node.is("CallExpression") && node.list("arguments").is_empty() {
+        node.node("callee")?
+    } else {
+        node
+    };
+    let property = value
+        .node("property")
+        .filter(|_| value.is("MemberExpression") && !value.flag("computed"))?;
     if !property.is("Identifier") || !LENGTH_NAMES.contains(&property.name()?.as_ref()) {
         return None;
     }
     let object = value.node("object")?;
-    matches!(object.kind(), "Identifier" | "MemberExpression" | "ThisExpression").then(|| text_of(source, object).to_string())
+    matches!(object.kind(), "Identifier" | "MemberExpression" | "ThisExpression")
+        .then(|| text_of(source, object).to_string())
 }
 
-fn sides_of<'v>(node: Node<'v>, kind: Kind) -> Option<(Node<'v>, Node<'v>)> {
-    let (direct, flipped) = if kind == Kind::Rejecting { (">", "<") } else { ("<=", ">=") };
+fn sides_of(node: Node<'_>, kind: Kind) -> Option<(Node<'_>, Node<'_>)> {
+    let (direct, flipped) = if kind == Kind::Rejecting {
+        (">", "<")
+    } else {
+        ("<=", ">=")
+    };
     let operator = node.text("operator")?;
     if operator == direct {
         Some((node.node("left")?, node.node("right")?))
@@ -43,28 +54,15 @@ pub fn bound_of<'v>(source: &str, node: Node<'v>, kind: Kind) -> Option<Bound<'v
         return None;
     }
     let (index_side, length_side) = sides_of(node, kind)?;
-    let index = index_side.is("Identifier").then(|| text_of(source, index_side).to_string())?;
+    let index = index_side
+        .is("Identifier")
+        .then(|| text_of(source, index_side).to_string())?;
     let owner = owner_of_length(source, length_side)?;
-    Some(Bound { bound: node, index, owner })
-}
-
-pub fn is_operation(node: Node, operator: &str) -> bool {
-    node.is("LogicalExpression") && node.text("operator").as_deref() == Some(operator)
-}
-
-/// `chain`: the operands of a run of one logical operator, left to right.
-pub fn chain<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![node];
-    while let Some(current) = pending.pop() {
-        if is_operation(current, operator) {
-            pending.extend(current.node("right"));
-            pending.extend(current.node("left"));
-        } else {
-            found.push(current);
-        }
-    }
-    found
+    Some(Bound {
+        bound: node,
+        index,
+        owner,
+    })
 }
 
 fn is_write(node: Node) -> bool {
@@ -77,13 +75,21 @@ fn is_write(node: Node) -> bool {
 fn is_read(source: &str, node: Node, found: &Bound) -> bool {
     node.is("MemberExpression")
         && node.flag("computed")
-        && node.node("object").is_some_and(|object| text_of(source, object) == found.owner)
-        && node.node("property").is_some_and(|property| text_of(source, property) == found.index)
+        && node
+            .node("object")
+            .is_some_and(|object| text_of(source, object) == found.owner)
+        && node
+            .node("property")
+            .is_some_and(|property| text_of(source, property) == found.index)
         && !is_write(node)
 }
 
 pub fn reads(source: &str, roots: &[Node], found: &Bound) -> bool {
-    roots.iter().any(|root| std::iter::once(*root).chain(root.subtree()).any(|node| is_read(source, node, found)))
+    roots.iter().any(|root| {
+        std::iter::once(*root)
+            .chain(root.subtree())
+            .any(|node| is_read(source, node, found))
+    })
 }
 
 fn has_pair_check(text: &str, found: &Bound) -> bool {

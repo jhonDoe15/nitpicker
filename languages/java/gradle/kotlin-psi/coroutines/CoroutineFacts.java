@@ -1,20 +1,43 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.childrenReversed;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
-import java.util.*;
-import nitpicker.kotlinpsi.common.Lines;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import nitpicker.kotlinpsi.coroutines.CoroutineScopes.Scope;
+import nitpicker.kotlinpsi.syntax.Lines;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.name.FqName;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClassInitializer;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 
 public final class CoroutineFacts {
   private static final Set<String> TIMEOUTS = Set.of("withTimeout", "withTimeoutOrNull");
   private static final Set<String> FLOW_BUILDERS = Set.of("flow", "channelFlow", "callbackFlow");
   private static final String FLOW_PACKAGE = "kotlinx.coroutines.flow";
+
+  private record Visit(PsiElement element, Scope scope) {}
 
   private final KtFile file;
   private final Set<String> timeoutNames = new HashSet<>(TIMEOUTS);
@@ -27,53 +50,67 @@ public final class CoroutineFacts {
     this.file = file;
     this.lines = new Lines(text);
     for (KtImportDirective directive : file.getImportDirectives()) {
-      if (directive.getImportedFqName() == null) {
-        continue;
-      }
-      String imported = directive.getImportedFqName().asString();
-      String shortName = directive.getImportedFqName().shortName().asString();
-      String local = directive.getAliasName() == null ? shortName : directive.getAliasName();
-      if (directive.getAliasName() != null && imported.startsWith("kotlinx.coroutines.")
-          && TIMEOUTS.contains(shortName)) {
-        timeoutNames.add(local);
-      }
-      if (directive.isAllUnder() && imported.equals(FLOW_PACKAGE)) {
-        flowBuilders.addAll(FLOW_BUILDERS);
-      } else if (imported.equals(FLOW_PACKAGE + "." + shortName) && FLOW_BUILDERS.contains(shortName)) {
-        flowBuilders.add(local);
-      }
+      addTimeoutName(directive);
+      addFlowBuilders(directive);
     }
   }
 
-  public Map<String, Object> collect() {
-    walk(file, Scope.none(null, null));
+  private void addTimeoutName(KtImportDirective directive) {
+    FqName path = directive.getImportedFqName();
+    String alias = directive.getAliasName();
+    if (alias != null
+        && path.asString().startsWith("kotlinx.coroutines.")
+        && TIMEOUTS.contains(path.shortName().asString())) {
+      timeoutNames.add(alias);
+    }
+  }
+
+  private void addFlowBuilders(KtImportDirective directive) {
+    String imported = directive.getImportedFqName().asString();
+    String shortName = directive.getImportedFqName().shortName().asString();
+    if (directive.isAllUnder() && FLOW_PACKAGE.equals(imported)) {
+      flowBuilders.addAll(FLOW_BUILDERS);
+    } else if (imported.equals(FLOW_PACKAGE + "." + shortName)
+        && FLOW_BUILDERS.contains(shortName)) {
+      String alias = directive.getAliasName();
+      flowBuilders.add(alias == null ? shortName : alias);
+    }
+  }
+
+  public @Nullable Map<String, Object> collect() {
+    Deque<Visit> pending = new ArrayDeque<>(List.of(new Visit(file, Scope.none(null, null))));
+    while (!pending.isEmpty()) {
+      Visit visit = pending.pop();
+      if (visit.element() instanceof KtCallExpression call) {
+        observe(call, visit.scope());
+      }
+      Scope inner = scopeInside(visit.element(), visit.scope());
+      childrenReversed(visit.element()).forEach(child -> pending.push(new Visit(child, inner)));
+    }
     return calls.isEmpty() && timeouts.isEmpty() ? null : m("calls", calls, "timeouts", timeouts);
   }
 
-  private void walk(PsiElement element, Scope scope) {
-    Scope inner = scope;
+  private Scope scopeInside(PsiElement element, Scope scope) {
     if (element instanceof KtNamedFunction function) {
-      inner = function.hasModifier(KtTokens.SUSPEND_KEYWORD)
-          ? new Scope(true, false, scope.owner(), function.getName())
-          : Scope.none(scope.owner(), function.getName());
-    } else if (element instanceof KtClassOrObject klass) {
-      inner = Scope.none(ownerOf(klass, scope.owner()), scope.function());
-    } else if (element instanceof KtPropertyAccessor || element instanceof KtClassInitializer
+      boolean suspend = function.hasModifier(KtTokens.SUSPEND_KEYWORD);
+      return new Scope(suspend, false, scope.owner(), function.getName());
+    }
+    if (element instanceof KtClassOrObject klass) {
+      return Scope.none(ownerOf(klass, scope.owner()), scope.function());
+    }
+    if (element instanceof KtPropertyAccessor
+        || element instanceof KtClassInitializer
         || element instanceof KtSecondaryConstructor) {
-      inner = scope.none();
-    } else if (element instanceof KtLambdaExpression lambda) {
-      inner = CoroutineScopes.of(lambda, scope, flowBuilders);
-    } else if (element instanceof KtCallExpression call) {
-      observe(call, scope);
+      return scope.none();
     }
-    for (PsiElement child : element.getChildren()) {
-      walk(child, inner);
-    }
+    return element instanceof KtLambdaExpression lambda
+        ? CoroutineScopes.of(lambda, scope, flowBuilders)
+        : scope;
   }
 
-  private static String ownerOf(KtClassOrObject klass, String enclosing) {
-    boolean companion = klass instanceof KtObjectDeclaration object && object.isCompanion();
-    String simple = klass.getName() != null ? klass.getName() : companion ? "Companion" : "<anonymous>";
+  private static String ownerOf(KtClassOrObject klass, @Nullable String enclosing) {
+    String name = klass.getName();
+    String simple = name == null ? "<anonymous>" : name;
     return enclosing == null ? simple : enclosing + "." + simple;
   }
 
@@ -90,73 +127,65 @@ public final class CoroutineFacts {
     }
   }
 
-  private Map<String, Object> record(KtCallExpression call, String name, Scope scope) {
-    KtExpression receiver = CoroutineScopes.receiverOf(call);
+  private Map<String, Object> record(KtCallExpression call, @Nullable String name, Scope scope) {
+    KtExpression receiver = receiverOf(call);
     return m(
-        "line", lines.index(call.getTextOffset()) + 1, "name", name, "owner", scope.owner(),
-        "function", scope.function(),
-        "qualifier", clip(receiver), "staticOwner", staticOwner(receiver),
-        "receiverType", ReceiverTypes.of(receiver), "arguments", call.getValueArguments().size());
+        "line",
+        lines.index(call.getTextOffset()) + 1,
+        "name",
+        name,
+        "owner",
+        scope.owner(),
+        "function",
+        scope.function(),
+        "qualifier",
+        clip(receiver),
+        "staticOwner",
+        staticOwner(receiver),
+        "receiverType",
+        ReceiverTypes.of(receiver),
+        "arguments",
+        call.getValueArguments().size());
   }
 
-  private static String staticOwner(KtExpression receiver) {
-    if (receiver instanceof KtNameReferenceExpression name) {
-      return name.getReferencedName();
+  private static @Nullable String staticOwner(@Nullable KtExpression receiver) {
+    Deque<String> names = new ArrayDeque<>();
+    KtExpression current = receiver;
+    while (current instanceof KtDotQualifiedExpression dotted
+        && dotted.getSelectorExpression() instanceof KtNameReferenceExpression name) {
+      names.push(name.getReferencedName());
+      current = dotted.getReceiverExpression();
     }
-    if (receiver instanceof KtDotQualifiedExpression dotted
-        && dotted.getSelectorExpression() instanceof KtNameReferenceExpression
-        && staticOwner(dotted.getReceiverExpression()) != null) {
-      return staticOwner(dotted.getReceiverExpression()) + "." + nameOf(dotted.getSelectorExpression());
+    if (!(current instanceof KtNameReferenceExpression first)) {
+      return null;
     }
-    return null;
+    names.push(first.getReferencedName());
+    return String.join(".", names);
   }
 
   private Map<String, Object> timeout(KtCallExpression call, String name, Scope scope) {
     KtLambdaExpression lambda = call.getLambdaArguments().get(0).getLambdaExpression();
-    Body body = new Body();
-    body.collect(lambda.getBodyExpression());
+    TimeoutBody body = new TimeoutBody(lambda.getBodyExpression());
     List<Object> inside = new ArrayList<>();
-    for (KtCallExpression nested : body.calls) {
+    for (KtCallExpression nested : body.calls()) {
       inside.add(record(nested, nameOf(nested.getCalleeExpression()), scope));
     }
     return m(
-        "line", lines.index(call.getTextOffset()) + 1, "builder", name, "owner", scope.owner(),
-        "function", scope.function(), "calls", inside,
-        "references", new ArrayList<>(body.references), "whileLoops", body.whileLoops,
-        "opaqueLoops", body.opaqueLoops);
-  }
-
-  private static final class Body {
-    final List<KtCallExpression> calls = new ArrayList<>();
-    final Set<String> references = new TreeSet<>();
-    int whileLoops;
-    int opaqueLoops;
-
-    void collect(PsiElement element) {
-      if (element == null || element instanceof KtNamedFunction || element instanceof KtClassOrObject) {
-        return;
-      }
-      if (element instanceof KtCallExpression call && nameOf(call.getCalleeExpression()) != null) {
-        calls.add(call);
-      } else if (element instanceof KtNameReferenceExpression name && !(name.getParent() instanceof KtCallExpression)) {
-        references.add(name.getReferencedName());
-      } else if (element instanceof KtWhileExpressionBase) {
-        whileLoops++;
-      } else if (element instanceof KtForExpression loop && !isRange(loop.getLoopRange())) {
-        opaqueLoops++;
-      }
-      for (PsiElement child : element.getChildren()) {
-        collect(child);
-      }
-    }
-
-    private static boolean isRange(KtExpression range) {
-      if (range instanceof KtBinaryExpression binary) {
-        String operator = binary.getOperationReference().getReferencedName();
-        return List.of("..", "..<", "until", "downTo", "step").contains(operator);
-      }
-      return range instanceof KtDotQualifiedExpression dotted
-          && "indices".equals(nameOf(dotted.getSelectorExpression()));
-    }
+        "line",
+        lines.index(call.getTextOffset()) + 1,
+        "builder",
+        name,
+        "owner",
+        scope.owner(),
+        "function",
+        scope.function(),
+        "calls",
+        inside,
+        "references",
+        body.references(),
+        "whileLoops",
+        body.whileLoops(),
+        "opaqueLoops",
+        body.opaqueLoops());
   }
 }

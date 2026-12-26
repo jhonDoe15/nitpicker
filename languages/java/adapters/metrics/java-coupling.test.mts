@@ -2,14 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as untypedParseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { analyzeJavaCoupling, parseJdeps, readCouplingFindings } from './java-coupling.mts';
-import { kotlinModules as untypedKotlinModules } from '../kotlin/kotlin-metrics.mts';
-import type { Metrics } from '../kotlin/kotlin-metrics.mts';
-import type { CouplingReport, KotlinModules } from './java-coupling-types.mts';
+import { kotlinModules } from '../kotlin/kotlin-metrics.mts';
+import type { CouplingReport } from './java-coupling-types.mts';
 
-const parseAnalyzerReport: (report: unknown, tool: string) => unknown = untypedParseAnalyzerReport;
-const kotlinModules: (metrics: Metrics) => KotlinModules = untypedKotlinModules;
 const temporaryRoots: string[] = [];
 
 afterEach(() => {
@@ -195,6 +192,39 @@ describe('readCouplingFindings', () => {
     ).toEqual([]);
   });
 
+  it('names the file of a class whose source folder is the project folder itself', () => {
+    const { root, reportRoot } = reportsWith({
+      'jdeps.txt': '',
+      'jdeps-classes.txt': 'demo.Orders\n',
+    });
+    const findings = readCouplingFindings(reportRoot, { projectRoot: root, sourceRoots: [''] });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'module-coupling').map(({ path: file }) => file),
+    ).toContain('demo/Orders.java');
+  });
+
+  it.each([
+    ['a folder of another package', 'src/main/java/tools/Orders.java'],
+    ['a Groovy folder', 'src/main/groovy/demo/Orders.java'],
+    ['a Scala folder', 'src/main/scala/tools/Orders.java'],
+  ])('names the file of a Java class that lies in %s', (_, file) => {
+    const { root, reportRoot } = reportsWith({
+      'jdeps.txt': '',
+      'jdeps-classes.txt': 'demo.Orders\n',
+    });
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), 'package demo;\n\nclass Orders {}\n');
+    const findings = readCouplingFindings(reportRoot, {
+      projectRoot: root,
+      sourceRoots: ['src/main/java'],
+    });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'module-coupling').map((finding) => finding.path),
+    ).toContain(file);
+  });
+
   it('runs the shared rule: report-only metrics and an enforceable stability-direction', () => {
     const { root, reportRoot } = reportsWith({
       'jdeps.txt': JDEPS,
@@ -219,18 +249,18 @@ describe('readCouplingFindings', () => {
         cause: STABLE_CAUSE,
       },
     ]);
-    expect(findings.filter((finding) => finding.classification !== 'enforceable')).not.toHaveLength(
-      0,
-    );
+    expect(findings.filter((finding) => finding.classification !== 'enforceable')).toHaveLength(68);
     expect(
       findings.find((finding) => finding.identity === 'package:stable:instability')?.['metric'],
     ).toEqual({ name: 'instability', value: 0.4 });
     expect(
-      findings.find(
-        (finding) =>
-          finding.rule === 'module-coupling' && finding.path === 'src/main/java/stable/S.java',
-      ),
-    ).toBeDefined();
+      findings
+        .filter(
+          (finding) =>
+            finding.rule === 'module-coupling' && finding.path === 'src/main/java/stable/S.java',
+        )
+        .map(({ identity }) => identity),
+    ).toEqual(['module:fanIn', 'module:fanOut', 'module:totalCoupling', 'module:instability']);
   });
 });
 
@@ -360,11 +390,13 @@ describe('Kotlin classes', () => {
     });
 
     expect(
-      findings.find(
-        (finding) =>
-          finding.rule === 'module-coupling' && finding.path === 'src/main/kotlin/stable/Core.kt',
-      ),
-    ).toBeDefined();
+      findings
+        .filter(
+          (finding) =>
+            finding.rule === 'module-coupling' && finding.path === 'src/main/kotlin/stable/Core.kt',
+        )
+        .map(({ identity }) => identity),
+    ).toEqual(['module:fanIn', 'module:fanOut', 'module:totalCoupling', 'module:instability']);
     expect(
       findings
         .filter((finding) => finding.classification === 'enforceable')
@@ -407,5 +439,23 @@ describe('cycles', () => {
     );
 
     expect(findings).toEqual([]);
+  });
+});
+
+describe('coupling findings without a source root', () => {
+  it('names a class by its package path', () => {
+    const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-coupling-rootless-'));
+    temporaryRoots.push(reportRoot);
+    writeFileSync(path.join(reportRoot, 'jdeps-classes.txt'), 'a.A\nb.B\n');
+    writeFileSync(path.join(reportRoot, 'jdeps.txt'), '   a.A -> b.B x\n   b.B -> a.A x\n');
+
+    expect(
+      readCouplingFindings(reportRoot, { projectRoot: reportRoot, sourceRoots: [] })
+        .filter(({ identity }) => identity === 'module:fanIn')
+        .map(({ rule, path: file }) => [rule, file]),
+    ).toEqual([
+      ['module-coupling', 'a/A.java'],
+      ['module-coupling', 'b/B.java'],
+    ]);
   });
 });

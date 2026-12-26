@@ -1,9 +1,10 @@
+import { required } from '../../logic/typed/term-parts.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { DYNAMIC } from '../security/sql-text.mts';
 
 const PAGE = 'page';
 
-export const AGGREGATE_GAP = 'aggregate';
+const AGGREGATE_GAP = 'aggregate';
 
 export type SqlOrderGap = {
   kind: typeof PAGE | typeof AGGREGATE_GAP;
@@ -37,6 +38,16 @@ const CONSTANT_ITEM = new RegExp(
   String.raw`^(?:\d+|true|false|null|''|(?:count|exists|max|min|sum|avg)\s*\(\)|${DYNAMIC})(?:\s+(?:as\s+)?[\w$]+)?$`,
   'u',
 );
+const QUOTED_ID = new Set(['"id"', '`id`']);
+const ONE_TABLE = new RegExp(
+  String.raw`\bfrom\s+[\w.${DYNAMIC}]+(?:\s+(?:as\s+)?\w+)?\s+where\s`,
+  'u',
+);
+const ONE_ID = new RegExp(
+  String.raw`\b(?:where|and)\s+(?:[\w${DYNAMIC}]+\.)?id\s*=\s*(?:${DYNAMIC}|\?|:\w+|\$\d+|%s|%\(\)s|\d+|'')(?:\s|::)`,
+  'u',
+);
+const ALTERNATIVE = /\b(?:or|union|intersect|except|offset)\b/u;
 const VALUE_WORDS = [
   'like',
   'ilike',
@@ -72,17 +83,18 @@ const FUNCTION_NAME = /([\w$]+)\s*$/u;
 const EXISTS = 'exists';
 
 function top(stack: readonly Scope[]): Scope {
-  const scope = stack.at(-1);
-  if (scope === undefined) {
-    throw new TypeError('The scope stack is empty');
+  return required(stack.at(-1), 'scope on the SQL stack');
+}
+
+function maskedPart(quoted: string): string {
+  if (QUOTED_ID.has(quoted)) {
+    return 'id';
   }
-  return scope;
+  return quoted.startsWith("'") ? "''" : 'q';
 }
 
 function masked(text: string): string {
-  return text
-    .replaceAll(MASKED, (quoted: string) => (quoted.startsWith("'") ? "''" : 'q'))
-    .toLowerCase();
+  return text.replaceAll(MASKED, (quoted: string) => maskedPart(quoted)).toLowerCase();
 }
 
 function newScope(start: number, name: string): Scope {
@@ -99,8 +111,7 @@ function selectionOf(text: string): string | undefined {
     return undefined;
   }
   const rest = text.slice(start.index + start[0].length).replace(MODIFIER, '');
-  const end = rest.search(SELECTION_END);
-  return end === -1 ? rest : rest.slice(0, end);
+  return rest.split(SELECTION_END, 1).join('');
 }
 
 function isConstantSelection(text: string): boolean {
@@ -120,12 +131,17 @@ function isUnorderedSelect(scope: Scope): boolean {
   );
 }
 
+function isOneId(text: string): boolean {
+  return ONE_TABLE.test(text) && ONE_ID.test(text) && !ALTERNATIVE.test(text);
+}
+
 function pageGap(scope: Scope): SqlOrderGap[] {
   const clause = PAGE_CLAUSE.exec(scope.text);
   if (clause === null || !isUnorderedSelect(scope)) {
     return [];
   }
-  const existence = SINGLE_ROW.test(scope.text) && isConstantSelection(scope.text);
+  const existence =
+    SINGLE_ROW.test(scope.text) && (isConstantSelection(scope.text) || isOneId(scope.text));
   const form = clause[0].replaceAll(DYNAMIC, '?').replaceAll(/\s+/gu, ' ').toUpperCase();
   return existence ? [] : [{ kind: PAGE, form, index: scope.start }];
 }

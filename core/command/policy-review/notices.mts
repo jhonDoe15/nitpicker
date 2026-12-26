@@ -4,7 +4,6 @@ import {
 } from '../../../shared/history/co-change/notices.mts';
 import { CHANGE_HISTORY_TOOL } from '../../../shared/project-rules/hygiene-rules.mts';
 import { languageEntry } from '../../languages/language-table.mts';
-import { outsideRootsNotices } from '../../../languages/typescript/preset/notices/outside-roots-notice.mts';
 import { projectFilePaths } from '../../../shared/project-files/project-files.mts';
 import {
   LAYOUT_ROOT_KEYS,
@@ -19,23 +18,12 @@ const EXCLUDE_KEY = 'exclude';
 
 type NoticeContext = { readonly mergeBaseSha?: string; readonly touchedPaths?: readonly string[] };
 type Describer = (changedFiles: readonly string[], context?: NoticeContext) => readonly string[];
-type Notices<Options> = (changedFiles: readonly string[], options: Options) => readonly string[];
-
-const typescriptNotices: Notices<unknown> = outsideRootsNotices;
-const layoutNotices: (layout: unknown, files: unknown) => readonly string[] =
-  unmatchedLayoutRootNotices;
-const layoutRootKeys: readonly string[] = LAYOUT_ROOT_KEYS;
-
-const TYPESCRIPT_PRESETS = new Set([undefined, 'typescript']);
 
 function languageDescriber(
   config: NitpickerConfig,
   headPolicy: unknown,
   projectRoot: string,
 ): Describer | undefined {
-  if (TYPESCRIPT_PRESETS.has(config.preset)) {
-    return (changedFiles) => typescriptNotices(changedFiles, headPolicy);
-  }
   return languageEntry(config.preset)?.notices?.(config, headPolicy, projectRoot);
 }
 
@@ -53,8 +41,8 @@ function uncheckedDescriber(
 }
 
 function layoutDescriber(layout: unknown, projectRoot: string): Describer | undefined {
-  return layoutRootKeys.some((key) => fieldOf(layout, key) !== undefined)
-    ? () => layoutNotices(layout, projectFilePaths(projectRoot))
+  return LAYOUT_ROOT_KEYS.some((key) => fieldOf(layout, key) !== undefined)
+    ? () => unmatchedLayoutRootNotices(layout, projectFilePaths(projectRoot))
     : undefined;
 }
 
@@ -88,7 +76,7 @@ export function noticeDescriber(
   config: NitpickerConfig,
   headPolicy: unknown,
   projectRoot: string,
-): Describer | undefined {
+): Describer {
   const notices = policyNotices(headPolicy);
   const describers = [
     notices.length === 0 ? undefined : () => notices,
@@ -97,9 +85,8 @@ export function noticeDescriber(
     coChangeDescriber(config, headPolicy, projectRoot),
     layoutDescriber(fieldOf(headPolicy, 'layout'), projectRoot),
   ].filter((describer) => describer !== undefined);
-  return describers.length === 0
-    ? undefined
-    : (changedFiles, context) => describers.flatMap((describe) => describe(changedFiles, context));
+  return (changedFiles, context) =>
+    describers.flatMap((describe) => describe(changedFiles, context));
 }
 
 export function historyAvailabilityNotes(

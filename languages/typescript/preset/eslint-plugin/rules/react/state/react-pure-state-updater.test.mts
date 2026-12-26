@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-pure-state-updater.mts';
 
 const tester = createReactRuleTester();
 const updater = 'a state updater';
@@ -38,7 +37,7 @@ function invalid(
   };
 }
 
-tester.run('react-pure-state-updater', rule, {
+tester.run('react-pure-state-updater', {
   valid: [
     'const run = () => { setItems((current) => [...current, item]); setCount((current) => current + 1); };',
     'const run = () => { const next = [...items, item]; setItems(next); setCount(next.length); onChange(next); };',
@@ -139,7 +138,7 @@ tester.run('react-pure-state-updater', rule, {
   ],
 });
 
-tester.run('react-pure-state-updater props object', rule, {
+tester.run('react-pure-state-updater props object', {
   valid: [
     {
       filename,
@@ -178,4 +177,30 @@ export const Panel = (props) => { const [n, setN] = useState(0);
       errors: [{ messageId: 'propCallback', data: { name: 'props.onStep', where: updater } }],
     },
   ],
+});
+
+tester.run('react-pure-state-updater with reducers it cannot follow', {
+  valid: [
+    valid('let pick; const [s, d] = useReducer(pick, 0); const run = () => d(1);'),
+    valid('const [s, d] = useReducer(); const run = () => d(1);'),
+    valid(
+      'const [s, d] = useReducer(({ list }, action) => ({ list }), initial); const run = () => d(1);',
+    ),
+    valid('const run = () => { build().items.push(1); };'),
+    valid(
+      'const [pair, setPair] = useState<string[] | number[] | undefined>(); const run = () => setPair((previous) => previous);',
+    ),
+    valid('const [none, setNone] = useState(); const run = () => setNone((previous) => previous);'),
+    valid(
+      'const [list, setList] = useState(["a"]); const run = () => setList((previous) => [...previous]);',
+    ),
+  ],
+  invalid: [],
+});
+
+tester.run('react-pure-state-updater on values built during the update', {
+  valid: [
+    valid('const run = () => setItems((previous) => { build().items.push(1); return previous; });'),
+  ],
+  invalid: [],
 });

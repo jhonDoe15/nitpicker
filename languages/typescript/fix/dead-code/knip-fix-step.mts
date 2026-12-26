@@ -1,14 +1,14 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { KnipConfig, ToolLayout } from '../../preset/typed/tool-config/tool-config-types.mts';
-import { fieldsOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import type { ToolSettings } from '../../preset/typed/head-policy-types.mts';
 import { snapshotOf } from '../../../../core/fix/engine/edits/snapshot.mts';
 import {
   PACKAGE_ROOT,
   resolveTool as untypedResolveTool,
 } from '../../../../core/tooling/tool-resolution.mts';
-import { realTemporaryDirectory as untypedRealTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
+import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
 import type {
   FixEdit,
   FixFile,
@@ -17,27 +17,31 @@ import type {
 } from '../../../../core/fix/typed/fix-types.mts';
 import { knipConfigFile } from '../../adapters/quality-areas/knip/knip-run.mts';
 import { layeredKnipConfig } from '../../adapters/quality-areas/knip/knip-layers.mts';
+import { loadedPackages } from '../../adapters/quality-areas/knip/entries/loaded/loaded-packages.mts';
+import type { LoadingLayout } from '../../adapters/quality-areas/knip/entries/loaded/project-code.mts';
 import { spawnedEntryFiles } from '../../adapters/dependency-graph/spawned-entries.mts';
 import { KNIP_TOOL } from '../../preset/project-tools/project-config-files.mts';
-import { projectToolLayer as untypedProjectToolLayer } from '../../preset/project-tools/project-tool-policy.mts';
+import { projectToolLayer } from '../../preset/project-tools/project-tool-policy.mts';
 import { layoutKnipConfig } from '../../preset/project-configs/typescript/layout-rewrites.mts';
-import { guardDeletions as untypedGuardDeletions } from '../project/dead-files/dead-file-guard.mts';
+import { guardDeletions } from '../project/dead-files/dead-file-guard.mts';
+import { PACKAGE_MANIFEST_PATH } from '../../../../shared/patterns/file-patterns.mts';
+import type { Bytes } from '../../../../core/fix/typed/command-types.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import {
-  containedPath,
   fixerError,
-  formatNotes,
-  readBytes,
   runFixCommand,
-  type Bytes,
-} from '../../../../core/fix/typed/views/fix-views.mts';
-import { copyProject as untypedCopyProject } from './project-copy.mts';
-import { knipFixTypes as untypedKnipFixTypes } from './knip-fix-types.mts';
+} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../../core/fix/tool-steps/fix-files.mts';
+import { copyProject } from './project-copy.mts';
+import { exceptedDependencies } from './kept-dependencies.mts';
+import { knipFixTypes } from './knip-fix-types.mts';
 
 type Planned = { readonly name: string; readonly edit: FixEdit; readonly deleted: boolean };
-type KnipLayer = Parameters<typeof layeredKnipConfig>[1];
+type FixPlan = { readonly fixTypes: readonly string[]; readonly kept: readonly string[] };
 
 export type KnipFixSettings = FixSettings & {
-  readonly layout: ToolLayout;
+  readonly layout: ToolLayout & LoadingLayout;
   readonly knipSettings: ToolSettings | undefined;
   readonly policyEnvironment: NodeJS.ProcessEnv;
 };
@@ -46,20 +50,10 @@ const resolveKnip: (
   name: string,
   options: { readonly bin: string; readonly packageRoot?: string },
 ) => { readonly binPath: string | undefined } = untypedResolveTool;
-const realTemporaryDirectory: () => string = untypedRealTemporaryDirectory;
-const projectToolLayer: (
-  tool: string,
-  settings: ToolSettings | undefined,
-) => KnipLayer | undefined = untypedProjectToolLayer;
-const guardDeletions: (
-  projectRoot: string,
-  planned: readonly Planned[],
-) => { readonly planned: readonly Planned[]; readonly notes: readonly string[] } =
-  untypedGuardDeletions;
-const copyProject: (projectRoot: string, target: string) => void = untypedCopyProject;
-const knipFixTypes: (selectedRules: readonly string[]) => readonly string[] = untypedKnipFixTypes;
 
 const TOOL = 'knip --fix';
+const DEPENDENCIES = 'dependencies';
+const NOTHING_FIXED: FixStep = { toolErrors: [], notes: [] };
 const DEFAULTS = 'languages/typescript/preset/defaults/knip.json';
 
 function defaultKnipConfig(): KnipConfig {
@@ -72,17 +66,22 @@ function defaultKnipConfig(): KnipConfig {
   };
 }
 
-function knipConfig(settings: KnipFixSettings) {
+function knipConfig(settings: KnipFixSettings, kept: readonly string[]) {
   const base = layoutKnipConfig(defaultKnipConfig(), settings.layout);
   const withEntries = {
     ...base,
     entry: [...textsOf(base['entry']), ...spawnedEntryFiles(settings.projectRoot)],
+    ignoreDependencies: [...listOf(base['ignoreDependencies']), ...kept],
   };
   return layeredKnipConfig(withEntries, projectToolLayer(KNIP_TOOL, settings.knipSettings));
 }
 
-function knipArguments(configPath: string, fixTypes: readonly string[]): string[] {
-  const { binPath } = resolveKnip('knip', { bin: 'bin/knip.js' });
+export function knipArguments(
+  configPath: string,
+  fixTypes: readonly string[],
+  resolve: typeof resolveKnip = resolveKnip,
+): string[] {
+  const { binPath } = resolve('knip', { bin: 'bin/knip.js' });
   if (binPath === undefined) {
     throw new Error('knip is not installed');
   }
@@ -100,13 +99,34 @@ function knipArguments(configPath: string, fixTypes: readonly string[]): string[
   ];
 }
 
+function fixPlan(settings: KnipFixSettings, files: readonly FixFile[]): FixPlan {
+  const fixTypes = knipFixTypes(settings.selectedRules);
+  if (!fixTypes.includes(DEPENDENCIES)) {
+    return { fixTypes, kept: [] };
+  }
+  const manifests = files
+    .map((file) => file.path)
+    .filter((file) => PACKAGE_MANIFEST_PATH.test(file));
+  const project = { projectRoot: settings.projectRoot, environment: process.env };
+  const loaded = manifests.length === 0 ? undefined : loadedPackages(project, settings.layout);
+  return loaded === undefined
+    ? { fixTypes: fixTypes.filter((type) => type !== DEPENDENCIES), kept: [] }
+    : {
+        fixTypes,
+        kept: [
+          ...loaded.flatMap(({ packages }) => packages),
+          ...exceptedDependencies(settings.projectRoot, manifests, settings.headPolicy),
+        ],
+      };
+}
+
 function runKnipOnCopy(
   settings: KnipFixSettings,
-  fixTypes: readonly string[],
+  { fixTypes, kept }: FixPlan,
   copyRoot: string,
 ): void {
   copyProject(settings.projectRoot, copyRoot);
-  const config = knipConfigFile(copyRoot, knipConfig(settings));
+  const config = knipConfigFile(copyRoot, knipConfig(settings, kept));
   writeFileSync(config.path, config.text);
   runFixCommand({
     operation: 'knip-fix',
@@ -163,14 +183,17 @@ function writePlanned(settings: KnipFixSettings, before: Bytes, planned: readonl
 }
 
 export function knipFixStep(settings: KnipFixSettings, files: readonly FixFile[]): FixStep {
-  const fixTypes = knipFixTypes(settings.selectedRules);
-  if (files.length === 0 || fixTypes.length === 0) {
-    return { toolErrors: [], notes: [] };
+  if (files.length === 0 || knipFixTypes(settings.selectedRules).length === 0) {
+    return NOTHING_FIXED;
   }
   const before = readBytes(settings.projectRoot, files);
   const copyRoot = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-knip-fix-'));
   try {
-    runKnipOnCopy(settings, fixTypes, copyRoot);
+    const plan = fixPlan(settings, files);
+    if (plan.fixTypes.length === 0) {
+      return NOTHING_FIXED;
+    }
+    runKnipOnCopy(settings, plan, copyRoot);
     const guarded = guardDeletions(settings.projectRoot, plannedEdits(copyRoot, before));
     const written = writePlanned(settings, before, guarded.planned);
     return {

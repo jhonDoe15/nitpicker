@@ -1,5 +1,4 @@
 import { afterAll } from 'vitest';
-import { rule } from './no-service-locator.mts';
 import {
   MAIL,
   createLocatorProject,
@@ -11,7 +10,7 @@ import {
 const { tester, typed, remove } = createLocatorProject();
 afterAll(remove);
 
-tester.run('no-service-locator', rule, {
+tester.run('no-service-locator', {
   valid: [
     typed(
       "import { container } from 'tsyringe';\nexport const x = container.resolve('a');",

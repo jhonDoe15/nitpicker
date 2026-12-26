@@ -56,7 +56,10 @@ pub fn from_nfa(graph: &Graph, nfa: &Nfa, limit: usize) -> Result<Dfa, Fail> {
     let mut ids: HashMap<Vec<State>, usize> = HashMap::new();
     let mut subsets: Vec<Vec<State>> = vec![vec![nfa.initial]];
     ids.insert(vec![nfa.initial], 0);
-    let mut dfa = Dfa { finals: vec![nfa.is_final(nfa.initial)], out: vec![Vec::new()] };
+    let mut dfa = Dfa {
+        finals: vec![nfa.is_final(nfa.initial)],
+        out: vec![Vec::new()],
+    };
     let mut queue = VecDeque::from([0usize]);
     while let Some(state) = queue.pop_front() {
         let edges: Vec<(&[(u32, u32)], State)> = subsets[state]
@@ -66,20 +69,19 @@ pub fn from_nfa(graph: &Graph, nfa: &Nfa, limit: usize) -> Result<Dfa, Fail> {
         let mut transitions = Vec::new();
         for (range, mut targets) in split(&edges) {
             targets.sort_unstable();
-            let target = match ids.get(&targets) {
-                Some(known) => *known,
-                None => {
-                    if subsets.len() >= limit {
-                        return Err(Fail::Thrown);
-                    }
-                    let id = subsets.len();
-                    dfa.finals.push(targets.iter().any(|node| nfa.is_final(*node)));
-                    dfa.out.push(Vec::new());
-                    ids.insert(targets.clone(), id);
-                    subsets.push(targets);
-                    queue.push_back(id);
-                    id
+            let target = if let Some(known) = ids.get(&targets) {
+                *known
+            } else {
+                if subsets.len() >= limit {
+                    return Err(Fail::Thrown);
                 }
+                let id = subsets.len();
+                dfa.finals.push(targets.iter().any(|node| nfa.is_final(*node)));
+                dfa.out.push(Vec::new());
+                ids.insert(targets.clone(), id);
+                subsets.push(targets);
+                queue.push_back(id);
+                id
             };
             match transitions.last_mut() {
                 Some(((_, high), last)) if *last == target && *high + 1 == range.0 => *high = range.1,
@@ -107,7 +109,10 @@ pub fn minimize(dfa: &Dfa) -> Dfa {
         }
     }
     if !alive[0] {
-        return Dfa { finals: vec![false], out: vec![Vec::new()] };
+        return Dfa {
+            finals: vec![false],
+            out: vec![Vec::new()],
+        };
     }
     let live = |out: &Vec<((u32, u32), usize)>| -> Vec<((u32, u32), usize)> {
         out.iter().copied().filter(|(_, to)| alive[*to]).collect()
@@ -117,7 +122,10 @@ pub fn minimize(dfa: &Dfa) -> Dfa {
     let mut order = vec![0usize];
     number.insert(class[0], 0);
     let mut at = 0;
-    let mut minimal = Dfa { finals: Vec::new(), out: Vec::new() };
+    let mut minimal = Dfa {
+        finals: Vec::new(),
+        out: Vec::new(),
+    };
     while at < order.len() {
         let state = order[at];
         at += 1;
@@ -163,8 +171,12 @@ fn classes(dfa: &Dfa, alive: &[bool]) -> Vec<usize> {
             }
         }
     }
-    let finals: Vec<usize> =
-        states.iter().enumerate().filter(|(_, state)| dfa.finals[**state]).map(|(at, _)| at).collect();
+    let finals: Vec<usize> = states
+        .iter()
+        .enumerate()
+        .filter(|(_, state)| dfa.finals[**state])
+        .map(|(at, _)| at)
+        .collect();
     let blocks = valmari::blocks(states.len(), &finals, &tails, &labels, &heads);
     let mut class = vec![usize::MAX; alive.len()];
     for (at, state) in states.iter().enumerate() {

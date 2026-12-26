@@ -7,7 +7,9 @@ pub mod values;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::Js;
 use crate::typescript::rules::support::view::Node;
-use values::{dereference_owned, flatten_plus, is_regex_literal, plugin_static, property_name, regex_parts, string_literal};
+use values::{
+    dereference_owned, flatten_plus, is_regex_literal, plugin_static, property_name, regex_parts, string_literal,
+};
 
 /// A place in the file: the byte offset of a character, and how many UTF-16 units into it, one inside an astral
 /// character whose surrogate halves a pattern without `u` reads apart.
@@ -55,8 +57,17 @@ impl<'v> Source<'v> {
         let regex = regex_of(literal)?;
         let (pattern, flags) = (regex.text("pattern")?.into_owned(), regex.text("flags")?.into_owned());
         let end = units(&pattern);
-        let segments = vec![Segment { node: literal, start: 0, end }];
-        Some(Source { node: literal, value: pattern, segments, regexp: Some((flags, Some(literal))) })
+        let segments = vec![Segment {
+            node: literal,
+            start: 0,
+            end,
+        }];
+        Some(Source {
+            node: literal,
+            value: pattern,
+            segments,
+            regexp: Some((flags, Some(literal))),
+        })
     }
 
     /// `PatternSource.fromExpression`; `Err` when the pattern holds a lone surrogate, which the engine leaves to ESLint.
@@ -72,40 +83,73 @@ impl<'v> Source<'v> {
             if item.is("PrivateIdentifier") {
                 return Ok(None);
             }
-            let Some(found) = plugin_static(scopes, *item) else { return Ok(None) };
+            let Some(found) = plugin_static(scopes, *item) else {
+                return Ok(None);
+            };
             if let (Js::Regex(raw), 1) = (&found, flat.len()) {
-                let Some((source, flags)) = regex_parts(raw) else { return Ok(None) };
-                let segments = vec![Segment { node: *item, start: 0, end: units(source) }];
-                return Ok(Some(Source { node: *item, value: source.to_string(), segments, regexp: Some((flags.to_string(), None)) }));
+                let Some((source, flags)) = regex_parts(raw) else {
+                    return Ok(None);
+                };
+                let segments = vec![Segment {
+                    node: *item,
+                    start: 0,
+                    end: units(source),
+                }];
+                return Ok(Some(Source {
+                    node: *item,
+                    value: source.to_string(),
+                    segments,
+                    regexp: Some((flags.to_string(), None)),
+                }));
             }
             let Js::Str(text) = found else { return Ok(None) };
             if item.view.halves.any(&text) {
                 return Err(());
             }
             let start = units(&value);
-            segments.push(Segment { node: *item, start, end: start + units(&text) });
+            segments.push(Segment {
+                node: *item,
+                start,
+                end: start + units(&text),
+            });
             value.push_str(&text);
         }
-        Ok(Some(Source { node: expression, value, segments, regexp: None }))
+        Ok(Some(Source {
+            node: expression,
+            value,
+            segments,
+            regexp: None,
+        }))
     }
 
     /// The literals only this pattern uses: `getOwnedRegExpLiterals`.
     pub fn owned_literals(&self) -> Vec<Node<'v>> {
-        self.segments.iter().filter_map(|segment| owned_literal(segment.node)).collect()
+        self.segments
+            .iter()
+            .filter_map(|segment| owned_literal(segment.node))
+            .collect()
     }
 
     /// Whether `getReplaceRange` finds the range in the file: it lies in one segment written as a literal.
     pub fn replaceable(&self, text: &str, start: u32, end: u32) -> bool {
-        let overlapping: Vec<&Segment> =
-            self.segments.iter().filter(|segment| segment.start < end && start < segment.end).collect();
+        let overlapping: Vec<&Segment> = self
+            .segments
+            .iter()
+            .filter(|segment| segment.start < end && start < segment.end)
+            .collect();
         matches!(overlapping.as_slice(), [segment] if replace_range(text, segment, start, end).is_some())
     }
 
     /// `getAstRange`, as places in `text`, the file.
     pub fn range(&self, text: &str, start: u32, end: u32) -> (Place, Place) {
-        let overlapping: Vec<&Segment> = self.segments.iter().filter(|segment| segment.start < end && start < segment.end).collect();
+        let overlapping: Vec<&Segment> = self
+            .segments
+            .iter()
+            .filter(|segment| segment.start < end && start < segment.end)
+            .collect();
         if let [segment] = overlapping.as_slice() {
-            return replace_range(text, segment, start, end).unwrap_or(((segment.node.start(), 0), (segment.node.end(), 0)));
+            return replace_range(text, segment, start, end)
+                .unwrap_or(((segment.node.start(), 0), (segment.node.end(), 0)));
         }
         let low = overlapping.iter().map(|segment| segment.node.start()).min();
         let high = overlapping.iter().map(|segment| segment.node.end()).max();

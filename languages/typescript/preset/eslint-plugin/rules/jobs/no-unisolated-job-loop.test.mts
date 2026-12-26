@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unisolated-job-loop.mts';
 
 const nest = "import { Cron, Interval, Timeout } from '@nestjs/schedule';\n";
 const bull = "import { Processor, Process } from '@nestjs/bull';\n";
@@ -13,7 +12,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'unisolated' }] };
 }
 
-typescriptRuleTester().run('no-unisolated-job-loop', rule, {
+typescriptRuleTester().run('no-unisolated-job-loop', {
   valid: [
     `${nest}class J { @Cron("* * * * *") async run() { const workspaces = await this.repo.find(); for (const workspace of workspaces) { try { await this.workspaceRepository.update(workspace.id, {}); } catch (error) { this.logger.error(error); } } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.queue.add("sync", workspace); } } }`,
@@ -21,14 +20,30 @@ typescriptRuleTester().run('no-unisolated-job-loop', rule, {
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await Promise.allSettled([this.workspaceRepository.update(workspace.id, {})]); } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { this.count += workspace.size; } } }`,
     `class J { async run(workspaces) { ${unisolatedLoop} } }`,
+    `new Worker('sync', async () => { ${unisolatedLoop} });`,
     `${nest}class J { async run(workspaces) { ${unisolatedLoop} } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { await Promise.all(workspaces.map(async (workspace) => { await this.workspaceRepository.update(workspace.id, {}); })); } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { const handlers = () => this.workspaceRepository.update(workspace.id, {}); handlers; } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch((error) => this.logger.error(error)); } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).then(() => undefined, (error) => this.logger.error(error)); } } }`,
     `${nest}class J { @Cron("* * * * *") async run() { for (const step of ["a", "b"]) { await this.workspaceRepository.update(step, {}); } } }`,
+    `class J { @Cron("* * * * *") async run(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { @decorators.scheduled() async run(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { async process(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch(this.handle); } } }`,
+    `import { Worker } from 'worker_threads';\nnew Worker('sync', async () => { ${unisolatedLoop} });`,
   ].map((code) => ({ code })),
   invalid: [
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch; } } }`,
+    ),
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).builder.execute(); } } }`,
+    ),
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).finally(() => this.done()); } } }`,
+    ),
+    invalid(`${nest}class J { @Cron async run(workspaces) { ${unisolatedLoop} } }`),
     invalid(
       `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch((error) => { throw error; }); } } }`,
     ),
@@ -80,7 +95,7 @@ function run(loop: string) {
   );
 }
 
-tester.run('no-unisolated-job-loop with types', rule, {
+tester.run('no-unisolated-job-loop with types', {
   valid: [
     run(
       'for (const id of ids) { try { await syncWorkspace(id); } catch (error) { console.error(error); } }',

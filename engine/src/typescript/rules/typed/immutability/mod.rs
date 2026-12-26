@@ -75,14 +75,22 @@ impl Types {
     /// properties, as ts-api-utils does.
     pub fn member_named(&mut self, kind: &Type, escaped: &str) -> Option<Member> {
         if escaped.starts_with("__") {
-            return self.members(kind).iter().find(|member| member.escaped == escaped).cloned();
+            return self
+                .members(kind)
+                .iter()
+                .find(|member| member.escaped == escaped)
+                .cloned();
         }
         self.named("getPropertyOfType", kind.id, escaped)
     }
 
     /// `getIndexInfoOfType` for the string or the number index.
     pub fn index_info(&mut self, kind: &Type, number: bool) -> Option<IndexInfo> {
-        let method = if number { "getIndexInfoOfType:number" } else { "getIndexInfoOfType:string" };
+        let method = if number {
+            "getIndexInfoOfType:number"
+        } else {
+            "getIndexInfoOfType:string"
+        };
         self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(number) }))
     }
 
@@ -100,14 +108,20 @@ impl Types {
     /// A question about one property of a type by name, asked once per run: type ids stay valid for the session.
     fn named<T: serde::de::DeserializeOwned + Default>(&mut self, method: &'static str, kind: u64, name: &str) -> T {
         let key = (method, kind, name.to_string());
-        let known = self.stores.get(&std::any::TypeId::of::<NamedAnswers>()).and_then(|stored| stored.downcast_ref::<NamedAnswers>());
+        let known = self
+            .stores
+            .get(&std::any::TypeId::of::<NamedAnswers>())
+            .and_then(|stored| stored.downcast_ref::<NamedAnswers>());
         if let Some(found) = known.and_then(|answers| answers.0.get(&key)) {
             return serde_json::from_value(found.clone()).unwrap_or_default();
         }
         let found: Result<serde_json::Value, String> = self.session.ask(method, json!({ "type": kind, "name": name }));
         let found = self.answered(found);
         if self.refused.is_none() {
-            let stored = self.stores.entry(std::any::TypeId::of::<NamedAnswers>()).or_insert_with(|| Box::new(NamedAnswers::default()));
+            let stored = self
+                .stores
+                .entry(std::any::TypeId::of::<NamedAnswers>())
+                .or_insert_with(|| Box::new(NamedAnswers::default()));
             if let Some(answers) = stored.downcast_mut::<NamedAnswers>() {
                 answers.0.insert(key, found.clone());
             }
@@ -117,23 +131,31 @@ impl Types {
 
     /// The check and extends types of the root of a conditional type.
     pub fn conditional_root(&mut self, kind: &Type) -> Option<(Type, Type)> {
-        let found: Option<ConditionalRoot> = self.about("getRootOfConditionalType", kind.id, json!({ "objectId": kind.id }));
+        let found: Option<ConditionalRoot> =
+            self.about("getRootOfConditionalType", kind.id, json!({ "objectId": kind.id }));
         found.map(|root| (root.check, root.extends))
     }
 
     /// The type as is-immutable-type writes it before it matches overrides.
     pub fn override_text(&mut self, kind: &Type) -> String {
-        self.about("typeToString:overrides", kind.id, json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }))
+        self.about(
+            "typeToString:overrides",
+            kind.id,
+            json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }),
+        )
     }
 
     pub fn is_overload_implementation(&mut self, handle: &str) -> bool {
-        let found: Result<Option<bool>, String> = self.session.ask("isImplementationOfOverload", json!({ "location": handle }));
+        let found: Result<Option<bool>, String> = self
+            .session
+            .ask("isImplementationOfOverload", json!({ "location": handle }));
         self.answered(found).unwrap_or(false)
     }
 
     /// The return types of the call signatures of a type.
     pub fn call_return_types(&mut self, kind: &Type) -> Vec<Type> {
-        let signatures: Option<Vec<Signature>> = self.about("getSignaturesOfType", kind.id, json!({ "type": kind.id, "kind": 0 }));
+        let signatures: Option<Vec<Signature>> =
+            self.about("getSignaturesOfType", kind.id, json!({ "type": kind.id, "kind": 0 }));
         let mut found = Vec::new();
         for signature in signatures.unwrap_or_default() {
             match self.return_type(&signature) {
@@ -151,9 +173,10 @@ impl Types {
 
     /// The parameters of the signature `getResolvedSignature` picks for a call, by its handle.
     pub fn resolved_parameters(&mut self, call: &str) -> Option<Vec<Member>> {
-        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": call }));
-        let signature = self.answered(found)?;
-        let parameters: Result<Option<Vec<Member>>, String> = self.session.ask("getParametersOfSignature", json!({ "objectId": signature.id }));
+        let signature = self.resolved_signature(call)?;
+        let parameters: Result<Option<Vec<Member>>, String> = self
+            .session
+            .ask("getParametersOfSignature", json!({ "objectId": signature.id }));
         self.answered(parameters)
     }
 }

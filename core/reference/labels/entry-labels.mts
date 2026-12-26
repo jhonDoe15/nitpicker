@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { FRAMEWORK_LABELS, isKind, isLabel } from '../../labels/taxonomy.mts';
 import { upstreamLabelResolver } from './upstream-labels.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { textOf, textsOf } from '../../../shared/values/readers.mts';
 
 type Entry = Readonly<Record<string, unknown>>;
 
@@ -22,8 +22,16 @@ function tableFiles(root: string): string[] {
   return files;
 }
 
+function parsedFile(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file} is not readable JSON`, { cause: error });
+  }
+}
+
 function parsedTable(file: string): [string, string[]][] {
-  const table: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const table = parsedFile(file);
   return Object.entries(typeof table === 'object' && table !== null ? table : {}).map(
     ([id, labels]) => [id, Array.isArray(labels) ? labels.map(textOf) : []],
   );
@@ -40,9 +48,9 @@ export function labelProblems(id: string, labels: readonly string[] | undefined)
   const unknown = labels.filter((label) => !isLabel(label));
   return [
     ...(unknown.length > 0 ? [`${id}: unknown labels ${unknown.join(', ')}`] : []),
-    ...(isKind(labels[0] ?? '')
+    ...(isKind(textOf(labels[0]))
       ? []
-      : [`${id}: the first label must be a kind, not ${labels[0] ?? ''}`]),
+      : [`${id}: the first label must be a kind, not ${textOf(labels[0])}`]),
   ];
 }
 
@@ -52,7 +60,7 @@ function ordered(labels: readonly string[]): string[] {
 }
 
 export function broadRuleIds(file: string = BROAD_RULES): Set<string> {
-  const ids: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const ids = parsedFile(file);
   return new Set(Array.isArray(ids) ? ids.map(textOf) : []);
 }
 
@@ -69,7 +77,7 @@ export function entryLabeler(): (entry: Entry) => Entry {
     }
     return {
       ...entry,
-      labels: ordered(labels ?? []),
+      labels: ordered(textsOf(labels)),
       ...(broad.has(id) ? { tier: 'broad' } : {}),
     };
   };

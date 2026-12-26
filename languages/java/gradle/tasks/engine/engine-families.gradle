@@ -1,0 +1,68 @@
+// Sends the engine calls of the project's structure, CPD, Checkstyle, Error Prone and PMD tasks
+// (project.ext.nitpickerEngineFamilies)
+// to one engine process, so the engine parses the sources once for all of them. It runs before those tasks and
+// after what they run after; each task whose work the engine answered here reads the reports from disk, and the
+// others, and every task when this one fails or does not run, make their own engine call as before.
+def families = project.ext.nitpickerEngineFamilies
+def writeRules = project.ext.nitpickerWriteRules
+def toolHost = project.ext.nitpickerToolHost
+def engineOff = providers.environmentVariable('NITPICKER_ENGINE').map { it == 'off' }.orElse(false)
+
+tasks.register('nitpickerEngineFamilies') { task ->
+    group = 'nitpicker'
+    description = "Runs the engine part of the project's structure, CPD, Checkstyle, Error Prone and PMD tasks in one engine process."
+    mustRunAfter { families.values().collectMany { it.after() } }
+    onlyIf { !engineOff.get() }
+    doLast {
+        families.values().each { it.answered.set(null) }
+        def runs = { Map family ->
+            if (!tasks.names.contains(family.task)) {
+                return false
+            }
+            def familyTask = tasks.named(family.task).get()
+            familyTask.enabled && gradle.taskGraph.hasTask(familyTask) && family.ready()
+        }
+        // A family whose checks or plan fail here is left to its own task, which fails the way it did alone.
+        def tried = { Closure body ->
+            try {
+                body()
+            } catch (Exception failed) {
+                logger.info("nitpicker: the engine families task leaves this to the tasks themselves: ${failed}")
+                null
+            }
+        }
+        def chosen = families.findAll { name, family -> tried { runs(family) } }
+        if (chosen.size() < 2) {
+            return
+        }
+        def planned = chosen.collectEntries([:]) { name, family -> [name, tried { family.plan() }] }
+            .findAll { it.value != null }
+        if (planned.size() < 2) {
+            return
+        }
+        def outcome = new File(temporaryDir, 'engine-families-outcome.json')
+        def plan = new File(temporaryDir, 'engine-families-plan.json')
+        // This task never fails: the tasks that depend on it would not run under --continue.
+        tried {
+            outcome.delete()
+            plan.text = groovy.json.JsonOutput.toJson([
+                outcome : outcome.absolutePath,
+                families: planned.collect { name, each ->
+                    [name: name, kind: families[name].kind, plan: each.enginePlan.absolutePath,
+                     guards: each.plan?.absolutePath]
+                },
+            ])
+            toolHost.inWorker(task) {
+                def answered = tried {
+                    writeRules('engine-families', plan)
+                    new groovy.json.JsonSlurper().parse(outcome).answered as Set
+                } ?: [] as Set
+                planned.each { name, done ->
+                    if (name in answered) {
+                        families[name].answered.set(done)
+                    }
+                }
+            }
+        }
+    }
+}

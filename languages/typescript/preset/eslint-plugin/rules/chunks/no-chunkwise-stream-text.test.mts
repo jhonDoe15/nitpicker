@@ -1,5 +1,5 @@
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-chunkwise-stream-text.mts';
 
 const STORE = [
   'export interface Buffer extends Uint8Array { toString(encoding?: string): string; includes(value: string): boolean }',
@@ -28,6 +28,14 @@ const kinds = (messageId: 'collected' | 'decoded' | 'matched') => ({ messageId }
 type Invalid = { readonly code: string; readonly id: 'collected' | 'decoded' | 'matched' };
 
 const INVALID: readonly Invalid[] = [
+  {
+    code: 'const state = { out: "" }; child.stdout.on("data", (chunk) => { state.out += chunk; });',
+    id: 'collected',
+  },
+  {
+    code: 'let out = ""; socket.on("data", (chunk: Buffer | string) => { out += chunk; });',
+    id: 'collected',
+  },
   {
     code: 'let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });',
     id: 'collected',
@@ -78,7 +86,7 @@ const INVALID: readonly Invalid[] = [
   },
 ];
 
-tester.run('no-chunkwise-stream-text', rule, {
+tester.run('no-chunkwise-stream-text', {
   valid: [
     'const parts: Buffer[] = []; child.stdout.on("data", (chunk: Buffer) => { parts.push(chunk); }); child.stdout.on("end", () => { Buffer.concat(parts).toString("utf8"); });',
     'let out = ""; child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { out += chunk; });',
@@ -97,6 +105,108 @@ tester.run('no-chunkwise-stream-text', rule, {
     'let out = ""; (async () => { for await (const chunk of Readable.from(["a"])) { out += chunk; } })();',
     'const source = Readable.from(["a"]); let out = ""; source.on("data", (chunk) => { out += chunk; });',
     'let out = ""; (async () => { for await (const chunk of fs.createReadStream("x", "utf8")) { out += chunk; } })();',
+    'const holder: { frame?: Uint8Array } = {}; (async () => { for await (holder.frame of frames) log(holder.frame); })();',
+    'let out = ""; for (const part of ["a", "b"]) { out += part; }',
+    'let last = ""; child.stdout.on("data", (chunk) => { last = chunk; });',
+    'declare const collect: (chunk: Buffer) => void; child.stdout.on("data", collect);',
+    'child.stdout.on("data", () => { done(); });',
   ].map(body),
   invalid: INVALID.map(({ code, id }) => ({ ...body(code), errors: [kinds(id)] })),
+});
+
+typescriptRuleTester().run('no-chunkwise-stream-text without types', {
+  valid: ['let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });'],
+  invalid: [],
+});
+
+const inAsync = (code: string) => `let out = ""; let chunk; (async () => { ${code} })();`;
+const onData = (append: string, declared = 'let out = "";') =>
+  `${declared} child.stdout.on("data", (chunk) => { ${append} });`;
+
+tester.run('no-chunkwise-stream-text: loop variables declared outside the loop', {
+  valid: [
+    inAsync('for await (chunk of messages) { out += chunk; }'),
+    inAsync('const stream = messages; for await (chunk of stream) { out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { chunk = text(chunk); out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { done(); } out += chunk;'),
+    inAsync('for await (missing of child.stdout) { out += missing; }'),
+    inAsync('for await (const [] of child.stdout) { out += chunk; }'),
+    inAsync('for (chunk of [READY]) { out += chunk; }'),
+  ].map(body),
+  invalid: [
+    inAsync('for await (chunk of child.stdout) { out += chunk; }'),
+    inAsync('const { stdout } = child as any; for await (chunk of stdout) { out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { out += chunk; } out += chunk;'),
+    'let out = ""; let chunk: Buffer; (async () => { for await (chunk of socket as any) { out += chunk; } })();',
+  ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
+});
+
+tester.run('no-chunkwise-stream-text: named handlers and other ways to append', {
+  valid: [
+    'let out = ""; child.stdout.on("data", function collect() { out += collect; });',
+    onData('missing += chunk;'),
+    onData('out = chunk + out;'),
+    onData('out = other + chunk;'),
+    onData('out = out - chunk;'),
+    onData('out -= chunk;'),
+    onData('[out] = [out] + chunk;'),
+    onData('out += out + chunk;'),
+    onData('const next = out + chunk; done(next);'),
+    onData('let local = ""; local = local + chunk;'),
+  ].map(body),
+  invalid: [
+    'let out = ""; child.stdout.on("data", function collect(chunk) { out += chunk; });',
+    onData('out! += chunk;', 'let out: string | undefined = "";'),
+    onData('(out as string) += chunk;', 'let out: unknown = "";'),
+    onData('out = out + chunk;'),
+    onData('out = out + chunk.toString();'),
+    onData('out = out! + chunk;', 'let out: string | undefined = "";'),
+    onData('state.out = state.out + chunk;', 'const state = { out: "" };'),
+  ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
+});
+
+const onText = (use: string) =>
+  `child.stdout.on("data", (chunk) => { const text = chunk.toString(); ${use}; });`;
+const onBytes = (use: string) => `socket.on("data", (chunk) => { ${use}; });`;
+
+const ONE_BYTE = [
+  ...[
+    'chunk.includes(10)',
+    'chunk.indexOf(0x0a)',
+    'chunk.indexOf(0xff, 4)',
+    "chunk.includes('\\n')",
+    "chunk.indexOf('\\n', 0, 'utf8')",
+    'chunk.includes(`;`)',
+    "const NEWLINE = '\\n'; chunk.includes(NEWLINE)",
+    'const NEWLINE = 10; chunk.indexOf(NEWLINE)',
+  ].map(onBytes),
+  ...[
+    "text.indexOf('\\n')",
+    "text.includes('\\0')",
+    "text.startsWith('{')",
+    "text.endsWith('\\n')",
+  ].map(onText),
+];
+
+const SPLITTABLE = [
+  ...[
+    "chunk.includes('\\r\\n')",
+    "chunk.includes('é')",
+    "chunk.indexOf('\\n', 0, 'utf16le')",
+    'chunk.includes(READY)',
+  ].map(onBytes),
+  ...[
+    "text.startsWith('OK')",
+    "text.endsWith('\\r\\n')",
+    'text.indexOf(10)',
+    "text.match('.')",
+    "text.search('\\n')",
+    '/\\n/.test(text)',
+    "text.includes('')",
+  ].map(onText),
+];
+
+tester.run('no-chunkwise-stream-text: a separator of one byte cannot be split', {
+  valid: ONE_BYTE.map(body),
+  invalid: SPLITTABLE.map((code) => ({ ...body(code), errors: [kinds('matched')] })),
 });

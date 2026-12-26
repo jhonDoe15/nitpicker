@@ -1,0 +1,43 @@
+function last(list: number[]) { return list.map((id) => all.filter((row) => row.id === id)); }
+function f0(list: number[]) { f1(list); f1(list); }
+function f1(list: number[]) { f2(list); f2(list); }
+function f2(list: number[]) { f3(list); f3(list); }
+function f3(list: number[]) { f4(list); f4(list); }
+function f4(list: number[]) { f5(list); f5(list); }
+function f5(list: number[]) { f6(list); f6(list); }
+function f6(list: number[]) { f7(list); f7(list); }
+function f7(list: number[]) { f8(list); f8(list); }
+function f8(list: number[]) { f9(list); f9(list); }
+function f9(list: number[]) { f10(list); f10(list); }
+function f10(list: number[]) { f11(list); f11(list); }
+function f11(list: number[]) { f12(list); f12(list); }
+function f12(list: number[]) { f13(list); f13(list); }
+function f13(list: number[]) { f14(list); f14(list); }
+function f14(list: number[]) { f15(list); f15(list); }
+function f15(list: number[]) { f16(list); f16(list); }
+function f16(list: number[]) { f17(list); f17(list); }
+function f17(list: number[]) { f18(list); f18(list); }
+function f18(list: number[]) { f19(list); f19(list); }
+function f19(list: number[]) { f20(list); f20(list); }
+function f20(list: number[]) { f21(list); f21(list); }
+function f21(list: number[]) { f22(list); f22(list); }
+function f22(list: number[]) { f23(list); f23(list); }
+function f23(list: number[]) { f24(list); f24(list); }
+function f24(list: number[]) { f25(list); f25(list); }
+function f25(list: number[]) { f26(list); f26(list); }
+function f26(list: number[]) { f27(list); f27(list); }
+function f27(list: number[]) { f28(list); f28(list); }
+function f28(list: number[]) { f29(list); f29(list); }
+function f29(list: number[]) { f30(list); f30(list); }
+function f30(list: number[]) { f31(list); f31(list); }
+function f31(list: number[]) { f32(list); f32(list); }
+function f32(list: number[]) { f33(list); f33(list); }
+function f33(list: number[]) { f34(list); f34(list); }
+function f34(list: number[]) { f35(list); f35(list); }
+function f35(list: number[]) { f36(list); f36(list); }
+function f36(list: number[]) { f37(list); f37(list); }
+function f37(list: number[]) { f38(list); f38(list); }
+function f38(list: number[]) { f39(list); f39(list); }
+function f39(list: number[]) { last(list); last(list); }
+f0([1]);
+const all = read();

@@ -15,7 +15,11 @@ const WRAPPERS: &[&str] = &[
 fn boolean_arguments(ctx: &Ctx, call: u32, created: bool, out: &mut Vec<Hit>) {
     let arguments = ctx.arguments(call);
     let [only] = arguments.as_slice() else { return };
-    let start = if created { "Do not use `new Boolean" } else { "Do not use `Boolean.valueOf" };
+    let start = if created {
+        "Do not use `new Boolean"
+    } else {
+        "Do not use `Boolean.valueOf"
+    };
     let rest = match ctx.name(*only) {
         "StringLiteral" => match ctx.text(*only, "Image").as_str() {
             "\"true\"" => "(\"true\")`, prefer `Boolean.TRUE`",
@@ -32,7 +36,9 @@ fn boolean_arguments(ctx: &Ctx, call: u32, created: bool, out: &mut Vec<Hit>) {
 
 pub fn primitive_wrapper_instantiation(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &call in ctx.all("ConstructorCall") {
-        let Some(written) = ctx.kid(call, "ClassType") else { continue };
+        let Some(written) = ctx.kid(call, "ClassType") else {
+            continue;
+        };
         if WRAPPERS.iter().any(|name| ctx.type_is(written, name)) {
             out.push(hit_with(call, &[&ctx.text(written, "SimpleName")]));
         } else if ctx.type_is(written, "java.lang.Boolean") {

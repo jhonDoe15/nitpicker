@@ -1,8 +1,18 @@
 import { type ChildProcess, type SpawnOptions, spawn, spawnSync } from 'node:child_process';
 import type { Readable } from 'node:stream';
-import { messageOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, messageOf, optionalText } from '../../../../shared/values/readers.mts';
 
-type GradleChild = ChildProcess & { readonly stdout: Readable; readonly stderr: Readable };
+type GradleChild = Pick<ChildProcess, 'pid' | 'exitCode' | 'signalCode' | 'kill' | 'unref'> & {
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  on(event: 'error', listener: (error: Error) => void): unknown;
+  on(event: 'close', listener: (status: ExitStatus, signal: ExitSignal) => void): unknown;
+};
+type Launch = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions & { readonly stdio: ['ignore', 'pipe', 'pipe'] },
+) => GradleChild;
 type ExitStatus = ChildProcess['exitCode'];
 type ExitSignal = ChildProcess['signalCode'];
 type ExecutionError = { readonly message: string; readonly code: string | undefined };
@@ -29,11 +39,12 @@ export type GradleOutcome = ExecutionResult & { readonly stdout: string; readonl
 
 const GRACE_MS = 500;
 const REAP_MS = 1_000;
+const TERMINATION = 'termination';
+const KILL_SIGNAL = 'SIGKILL';
+const WINDOWS = 'win32';
 
 function codeOf(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  return optionalText(fieldOf(error, 'code'));
 }
 
 function signalGroup(
@@ -55,16 +66,16 @@ function signalGroup(
 }
 
 function forceStop(child: GradleChild, state: ExecutionState, finish: Finish): void {
-  if (process.platform === 'win32') {
+  if (process.platform === WINDOWS) {
     const result = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
       windowsHide: true,
       timeout: REAP_MS,
     });
     if (result.error !== undefined) {
-      child.kill('SIGKILL');
+      child.kill(KILL_SIGNAL);
     }
   } else {
-    signalGroup(child, 'SIGKILL', state.errors);
+    signalGroup(child, KILL_SIGNAL, state.errors);
   }
   state.termination = setTimeout(() => {
     child.stdout.destroy();
@@ -96,10 +107,10 @@ function createController(
     resolve({ status, signal, error: errorOf(state.errors) });
   }
   function terminate(error: ExecutionError): void {
-    if (state.errors.has('termination')) {
+    if (state.errors.has(TERMINATION)) {
       return;
     }
-    state.errors.set('termination', error);
+    state.errors.set(TERMINATION, error);
     clearTimeout(deadline);
     stopTree(child, state, finish);
   }
@@ -108,8 +119,8 @@ function createController(
     state.errors.set('child', { message: `spawnSync ${command} ${String(code)}`, code });
   });
   child.on('close', (status, signal) => {
-    if (state.errors.has('termination') && process.platform !== 'win32') {
-      signalGroup(child, 'SIGKILL', state.errors);
+    if (state.errors.has(TERMINATION) && process.platform !== WINDOWS) {
+      signalGroup(child, KILL_SIGNAL, state.errors);
     }
     finish(status, signal);
   });
@@ -118,11 +129,11 @@ function createController(
 }
 
 function errorOf(errors: ExecutionState['errors']): ExecutionError | undefined {
-  return errors.get('termination') ?? errors.get('child') ?? errors.get('signal');
+  return errors.get(TERMINATION) ?? errors.get('child') ?? errors.get('signal');
 }
 
 function stopTree(child: GradleChild, state: ExecutionState, finish: Finish): void {
-  if (process.platform === 'win32') {
+  if (process.platform === WINDOWS) {
     forceStop(child, state, finish);
   } else {
     signalGroup(child, 'SIGTERM', state.errors);
@@ -133,7 +144,7 @@ function stopTree(child: GradleChild, state: ExecutionState, finish: Finish): vo
 }
 
 function shutdownHandlers(terminate: Terminate): [NodeJS.Signals, () => void][] {
-  return (['SIGINT', 'SIGTERM'] as const).map((signal): [NodeJS.Signals, () => void] => {
+  return (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal): [NodeJS.Signals, () => void] => {
     function handler(): void {
       terminate({ message: `Gradle interrupted by ${signal}`, code: 'EINTR' });
     }
@@ -165,16 +176,15 @@ function collectOutput(
   return output;
 }
 
-export function executeGradle({
-  command,
-  args,
-  options,
-}: GradleInvocation): Promise<GradleOutcome> {
+export function executeGradle(
+  { command, args, options }: GradleInvocation,
+  launch: Launch = spawn,
+): Promise<GradleOutcome> {
   const { timeout, maxBuffer, ...launchOptions } = options;
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
+    const child = launch(command, args, {
       ...launchOptions,
-      detached: process.platform !== 'win32',
+      detached: process.platform !== WINDOWS,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const controller = createController(child, { command, timeout }, (result) => {

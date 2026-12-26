@@ -1,4 +1,4 @@
-//! `module-values/module-facts.mts`: what a value expression looks like, as far as the store and memo rules ask.
+//! What a value expression looks like, as far as the store and memo rules ask.
 use oxc_ast::ast::{Argument, CallExpression, ChainElement, Expression, StaticMemberExpression};
 
 /// A callee: a name, `owner.name`, or a call of one of those.
@@ -53,9 +53,10 @@ fn simple_callee(plain: &Plain) -> Option<Callee> {
     match plain {
         Plain::Identifier(name) => Some(Callee::Name((*name).to_string())),
         Plain::Member(member) => match &member.object {
-            Expression::Identifier(owner) => {
-                Some(Callee::Member { owner: owner.name.to_string(), name: member.property.name.to_string() })
-            }
+            Expression::Identifier(owner) => Some(Callee::Member {
+                owner: owner.name.to_string(),
+                name: member.property.name.to_string(),
+            }),
             _ => None,
         },
         _ => None,
@@ -66,7 +67,10 @@ fn callee_shape(expression: &Expression) -> Option<Callee> {
     let callee = unwrapped(expression);
     if let Plain::Call(call) = &callee {
         let inner = simple_callee(&unwrapped(&call.callee))?;
-        return Some(Callee::Call { callee: Box::new(inner), argument_count: call.arguments.len() });
+        return Some(Callee::Call {
+            callee: Box::new(inner),
+            argument_count: call.arguments.len(),
+        });
     }
     simple_callee(&callee)
 }
@@ -75,9 +79,17 @@ fn callee_shape(expression: &Expression) -> Option<Callee> {
 pub fn shape_of(expression: &Expression) -> Shape {
     match unwrapped(expression) {
         Plain::Identifier(name) => Shape::Name(name.to_string()),
-        Plain::Call(call) if !call.arguments.iter().any(|argument| matches!(argument, Argument::SpreadElement(_))) => {
+        Plain::Call(call)
+            if !call
+                .arguments
+                .iter()
+                .any(|argument| matches!(argument, Argument::SpreadElement(_))) =>
+        {
             match callee_shape(&call.callee) {
-                Some(callee) => Shape::Call { callee, argument_count: call.arguments.len() },
+                Some(callee) => Shape::Call {
+                    callee,
+                    argument_count: call.arguments.len(),
+                },
                 None => Shape::Other,
             }
         }

@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unguarded-cyclic-recursion.mts';
 
 const STORE = [
   'export interface Route { id: string; parent?: Route; children?: Route[]; deps: Route[] }',
@@ -13,7 +12,7 @@ function body(code: string) {
   return typed(`${HEADER}${code}`);
 }
 
-tester.run('no-unguarded-cyclic-recursion', rule, {
+tester.run('no-unguarded-cyclic-recursion', {
   valid: [
     'export function collect(error: unknown, seen = new Set<unknown>()): string[] { if (!(error instanceof Error) || seen.has(error)) return []; seen.add(error); return [error.message, ...collect(error.cause, seen)]; }',
     'export function path(route: Route, depth = 0): string[] { if (depth > 50) return []; return route.parent ? [route.id, ...path(route.parent, depth + 1)] : [route.id]; }',
@@ -42,4 +41,22 @@ tester.run('no-unguarded-cyclic-recursion', rule, {
     'export class Walker { walk(route: Route): number { return route.deps.some((dep) => this.walk(dep)) ? 1 : 0; } }',
     'export function f(error: unknown): number { return error instanceof Error ? 1 + f(error.cause as any) : 0; }',
   ].map((code) => ({ ...body(code), errors: [{ messageId: 'cyclic' as const }] })),
+});
+
+tester.run('no-unguarded-cyclic-recursion step sources', {
+  valid: [
+    'export declare function f(route: Route): number;',
+    'export function f(route: Route): number { return f(route, route.parent); }',
+    'export function f({ parent }: Route): number { return parent ? f(parent) : 0; }',
+    'export function f(route: Route): number { const { ["parent"]: next } = route; return next ? f(next) : 0; }',
+    'export function f(route: Route, other: Route): number { const { cause } = other as any; return cause ? f(cause, other) : 0; }',
+    'export function f(route: Route): number { function next() { return route; } return f(next); }',
+    'export function f(route: Route): number { return f(load()); }\ndeclare function load(): Route;',
+    'export function f(route: Route): number { return f(route.self()); }',
+    'export function f(route: Route): number { return f(missing); }',
+    'export function f(route: Route): number { const a = route; const b = a; const c = b; const d = c; const e = d; const g = e; return f(g); }',
+    'export function f(route: Route): number { return use((dep: Route) => f(dep)); }\ndeclare function use(run: (dep: Route) => number): number;',
+    'export function f(route: Route): number { return route.deps.reduce((total: number, dep: Route) => total + f(dep), 0); }',
+  ].map(body),
+  invalid: [],
 });

@@ -41,7 +41,7 @@ function fixOrderObserver() {
 }
 
 describe('nitpicker CLI fixing with the real ESLint and Prettier', () => {
-  it('fixes changed ESLint and Prettier violations before comparing without touching unchanged files or the index', () => {
+  it('fixes changed ESLint and Prettier violations before comparing without touching unchanged files or the index', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/changed.ts': 'export const changed = 1;\n',
@@ -66,7 +66,7 @@ describe('nitpicker CLI fixing with the real ESLint and Prettier', () => {
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
     const observer = fixOrderObserver();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', outputRoot],
       currentProjectRoot: repository.root,
       environment: isolatedCache(),
@@ -99,16 +99,10 @@ Quality gate summary
 Full diagnostics: ${outputRoot}/report.txt
 `);
     expect(output.stderrText).toBe('');
-    const fixOrder = [
-      'knip-fix',
-      'eslint-fix',
-      'eslint-fix',
-      'prettier-fix',
-      'prettier-base-check',
-    ];
+    const fixOrder = ['eslint-fix', 'eslint-fix', 'prettier-fix', 'prettier-base-check'];
     expect(observer.operationsAtInvocations).toEqual([fixOrder, fixOrder]);
   });
-  it('formats new and base-clean changes but not edited legacy formatting', () => {
+  it('formats new and base-clean changes but not edited legacy formatting', async () => {
     const repository = createRepository({
       'src/main/clean.mjs': 'export const clean = true;\n',
       'src/main/legacy.mjs': 'export const legacy=true\n',
@@ -120,7 +114,7 @@ Full diagnostics: ${outputRoot}/report.txt
       'src/main/new.mjs': 'export const fresh=true\n',
     });
     const output = captureOutput();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [
         '--fix',
         '--base',
@@ -153,7 +147,7 @@ Fix notes:
   prettier left src/main/legacy.mjs as is: already unformatted before your change
 `);
   });
-  it('fixes only the files the ESLint and Prettier checks cover', () => {
+  it('fixes only the files the ESLint and Prettier checks cover', async () => {
     const outsideRootsNotice = [
       '1 changed TypeScript file is outside layout.sourceRoots and layout.testRoots, so nothing checks it:',
       'scripts/tool.ts. Move it under a root or add its folder to layout.sourceRoots;',
@@ -176,7 +170,7 @@ Fix notes:
     writeFiles(repository.root, { ...unchecked, 'src/main/module.mjs': 'export let value=1;\n' });
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', outputRoot],
       currentProjectRoot: repository.root,
       environment: isolatedCache(),
@@ -205,7 +199,7 @@ Notices (not failing):
 Full diagnostics: ${outputRoot}/report.txt
 `);
   });
-  it('does not fix files that the config excludes, and fixes custom layout roots', () => {
+  it('does not fix files that the config excludes, and fixes custom layout roots', async () => {
     const repository = createRepository({
       'nitpicker.config.json': `${JSON.stringify(
         {
@@ -230,7 +224,7 @@ Full diagnostics: ${outputRoot}/report.txt
     });
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [
         '--fix',
         '--base',

@@ -1,5 +1,6 @@
 //! The URI javac gives a source file, which `@RestrictedApi(allowedOnPath)` is matched against: `Path.toUri()` of the
 //! absolute path, then `URI.normalize()`. Observed on JDK 21 for the file objects javac makes from file names.
+use std::fmt::Write as _;
 use std::path::Path;
 
 /// The bytes `Path.toUri()` leaves as they are on Unix: letters, digits, `-_.!~*'()`, `:@&=+$,`, `;` and `/`.
@@ -38,13 +39,21 @@ fn normalized(path: &str) -> Option<String> {
     if !removed {
         return None;
     }
-    Some(format!("/{}{}", kept.join("/"), if trailing && !kept.is_empty() { "/" } else { "" }))
+    Some(format!(
+        "/{}{}",
+        kept.join("/"),
+        if trailing && !kept.is_empty() { "/" } else { "" }
+    ))
 }
 
 /// The URI of a source file: `file://` and the encoded absolute path, or `file:` and the normalized path when the
 /// path has `.` or `..` segments. A path with no parent folders is taken from the current folder.
 pub fn file_uri(path: &Path) -> Option<String> {
-    let absolute = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir().ok()?.join(path) };
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().ok()?.join(path)
+    };
     let text = absolute.to_str()?;
     let mut joined = String::with_capacity(text.len());
     let mut slash = false;
@@ -63,7 +72,7 @@ pub fn file_uri(path: &Path) -> Option<String> {
         if kept(byte) {
             encoded.push(char::from(byte));
         } else {
-            encoded.push_str(&format!("%{byte:02X}"));
+            let _ = write!(encoded, "%{byte:02X}");
         }
     }
     Some(match normalized(&encoded) {
@@ -83,8 +92,14 @@ mod tests {
         assert_eq!(uri("/home/u/d ir/sub/A.java"), "file:///home/u/d%20ir/sub/A.java");
         assert_eq!(uri("/home/u/x+y;z/B.java"), "file:///home/u/x+y;z/B.java");
         assert_eq!(uri("/home/u/é/C.java"), "file:///home/u/%C3%A9/C.java");
-        assert_eq!(uri("/home/u//p/./A%20b[c]{d}#e?f.java"), "file:/home/u/p/A%2520b%5Bc%5D%7Bd%7D%23e%3Ff.java");
-        assert_eq!(uri("/home/u/q`~!@$^&*()=,'\"|<>.java"), "file:///home/u/q%60~!@$%5E&*()=,'%22%7C%3C%3E.java");
+        assert_eq!(
+            uri("/home/u//p/./A%20b[c]{d}#e?f.java"),
+            "file:/home/u/p/A%2520b%5Bc%5D%7Bd%7D%23e%3Ff.java"
+        );
+        assert_eq!(
+            uri("/home/u/q`~!@$^&*()=,'\"|<>.java"),
+            "file:///home/u/q%60~!@$%5E&*()=,'%22%7C%3C%3E.java"
+        );
         assert_eq!(uri("/home/u/p/../p/A.java"), "file:/home/u/p/A.java");
         assert_eq!(uri("/home/u/p/a:b.java"), "file:///home/u/p/a:b.java");
         assert_eq!(uri("/tmp/../../x.java"), "file:/../x.java");

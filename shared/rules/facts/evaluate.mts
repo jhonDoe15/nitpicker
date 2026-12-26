@@ -1,3 +1,4 @@
+import { required } from '../../values/required.mts';
 import { isPlainObject } from '../../config.mts';
 import {
   fieldOf,
@@ -29,7 +30,7 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
-import { proveSameLogicWith } from '../../near-duplicates/proof/prove.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
 import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
@@ -37,18 +38,22 @@ import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
 import { shorterConditionFindings } from '../shorter/shorter-conditions.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
-import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-rules.mts';
-import { reuseModules, withImportRoles } from './reuse-modules.mts';
+import {
+  FACT_RULE_LISTS,
+  NEAR_DUPLICATE_UNITS,
+  registeredFactRules,
+} from '../../project-rules/fact-rules.mts';
+import { wholeRule } from '../crashes/rule-crashes.mts';
+import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
-import { solverAnswers } from './solver/engine-answers.mts';
+import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
+import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
-import type { DecidedUnit } from '../decided/typed/decided-types.mts';
+import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
 import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
-  EvaluatorOptions,
   FactEvaluator,
   FeatureFactAnalysis,
   PreparedFacts,
@@ -80,11 +85,12 @@ function namedUnits(facts: Facts): DecidedUnit[] {
   }));
 }
 
-function decisionOptions({ decisionWorkers }: EvaluatorOptions): DecidedAheadOptions {
-  return {
-    ...(typeof decisionWorkers === 'number' ? { decisionWorkers } : {}),
-    answerFirst: solverAnswers(),
-  };
+function solverFindings(
+  findings: (units: readonly DecidedUnit[], context: RuleContext) => Finding[],
+  { facts, context }: EvaluatorInput,
+): Finding[] {
+  const units = namedUnits(facts);
+  return decidedAhead(() => findings(units, context));
 }
 
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
@@ -94,7 +100,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       { ...context, privateFix: optionalText(options.privateCopyFix) },
     ),
   'exported-name-collision': ({ facts, modules, context, options }) =>
-    exportedNameCollisionFindings(modules, facts.imports ?? [], {
+    exportedNameCollisionFindings(modules, present(facts.imports), {
       ...context,
       fixFor: fixForOf(options.collisionFixFor),
     }),
@@ -104,29 +110,24 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       baselineFile: options.baselineFile,
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
-  'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(unitsOf(facts), context, proveSameLogicWith(solverAnswers())),
-  'decided-condition': ({ facts, context, options }) =>
-    decidedAhead(
-      () => decidedConditionFindings(namedUnits(facts), context),
-      decisionOptions(options),
-    ),
+  'near-duplicate': ({ facts, context, options }) =>
+    nearDuplicateFindings(unitsOf(facts), context, {
+      withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
+      exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
+    }),
+  'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
-  'integer-slip': ({ facts, context }) => integerSlipFindings(namedUnits(facts), context),
-  'shorter-condition': ({ facts, context, options }) =>
-    decidedAhead(
-      () => shorterConditionFindings(namedUnits(facts), context),
-      decisionOptions(options),
-    ),
+  'integer-slip': (input) => solverFindings(integerSlipFindings, input),
+  'shorter-condition': (input) => solverFindings(shorterConditionFindings, input),
   'public-alternative-bypass': ({ facts, context }) =>
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),
   'doc-comment-content': ({ facts, context }) =>
-    docCommentFindings(facts.docComments ?? [], context),
+    docCommentFindings(present(facts.docComments), context),
   'test-console-output': ({ facts, context, options }) =>
     testConsoleFindings(
-      { entries: facts.console ?? [] },
+      { entries: present(facts.console) },
       {
         analyzerName: context.analyzerName,
         allow: options.policy.testConsole?.allow ?? [],
@@ -135,11 +136,12 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     ),
   ...FEATURE_EVALUATORS,
   ...DESIGN_EVALUATORS,
+  ...FAMILY_EVALUATORS,
 };
 
 function missingList(facts: Facts, rules: readonly string[], language: string): string | undefined {
   const missing = rules.flatMap((rule) =>
-    (FACT_RULE_LISTS[rule] ?? [])
+    present(FACT_RULE_LISTS[rule])
       .filter((list) => !Array.isArray(facts[list]))
       .map((list) => `${rule} needs "${list}"`),
   );
@@ -186,15 +188,22 @@ function validateAnalyzerName(analyzerName: unknown): asserts analyzerName is st
   }
 }
 
+function namedRules(rules: unknown): readonly string[] | undefined {
+  if (rules === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(rules) || rules.length === 0) {
+    throw new TypeError('"rules" must name at least one registered fact rule, or be left out');
+  }
+  return textsOf(rules);
+}
+
 function selectedRules(language: string, rules: unknown): readonly string[] {
   const registered = registeredFactRules(language);
   if (rules === undefined && registered.length === 0) {
     throw new Error(`No fact rule is registered for language "${language}" in ${REGISTRY}`);
   }
-  if (rules !== undefined && (!Array.isArray(rules) || rules.length === 0)) {
-    throw new TypeError('"rules" must name at least one registered fact rule, or be left out');
-  }
-  const requested = rules === undefined ? undefined : textsOf(rules);
+  const requested = namedRules(rules);
   const unregistered = (requested ?? []).filter((rule) => !registered.includes(rule));
   if (unregistered.length > 0) {
     throw new Error(`${unregistered.join(', ')} is not registered for ${language} in ${REGISTRY}`);
@@ -230,12 +239,12 @@ function preparedFacts(facts: unknown, givenOptions: unknown): PreparedFacts {
 function evaluated({ rules, facts, context, options }: PreparedFacts): Finding[] {
   const modules = reuseModules(facts);
   return rules.flatMap((rule) => {
-    const evaluator = EVALUATORS[rule];
-    if (evaluator === undefined) {
-      throw new Error(`No evaluator is defined for fact rule "${rule}"`);
-    }
+    const evaluator = required(EVALUATORS[rule], `evaluator of the fact rule ${rule}`);
     const input: EvaluatorInput = { facts, modules, context, options };
-    return evaluator(input);
+    if (!present(FACT_RULE_LISTS[rule]).includes(NEAR_DUPLICATE_UNITS)) {
+      return evaluator(input);
+    }
+    return wholeRule({ rule, analyzerName: context.analyzerName }, () => evaluator(input));
   });
 }
 

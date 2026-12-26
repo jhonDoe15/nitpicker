@@ -2,8 +2,8 @@
 //! javac branches on it, who each operand is and which place a report names for them.
 use super::super::{Context, names};
 use crate::engine::source::{named_children, parent};
-use crate::java::types::expr::{Binding, Receiver, unwrap};
 use crate::java::types::constant::Constant;
+use crate::java::types::expr::{Binding, Receiver, unwrap};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -17,11 +17,21 @@ pub fn alone(context: &Context, node: Node) -> bool {
             "binary_expression" if logical(context, up) => {}
             "binary_expression" if first("left") => {}
             "assignment_expression" if first("right") => {
-                let simple = up.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
+                let simple = up
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=");
                 let left = up.child_by_field_name("left").map(unwrap);
                 let free = left.is_some_and(|left| match left.kind() {
-                    "identifier" => !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Field(_, _, field)) if !(field.flags & crate::java::types::model::flag::STATIC != 0)),
-                    "field_access" => matches!(left.child_by_field_name("object").and_then(|object| context.resolver.receiver(object)), Some(Receiver::Static(_))),
+                    "identifier" => !matches!(
+                        context.resolver.binding(left, context.text(left)),
+                        Some(Binding::Field(_, _, field))
+                            if (field.flags & crate::java::types::model::flag::STATIC == 0)
+                    ),
+                    "field_access" => matches!(
+                        left.child_by_field_name("object")
+                            .and_then(|object| context.resolver.receiver(object)),
+                        Some(Receiver::Static(_))
+                    ),
                     _ => false,
                 });
                 if !(simple && free) {
@@ -29,8 +39,17 @@ pub fn alone(context: &Context, node: Node) -> bool {
                 }
             }
             "argument_list" => return static_first(context, up, at),
-            "variable_declarator" | "expression_statement" | "return_statement" | "if_statement" | "while_statement" | "do_statement"
-            | "for_statement" | "switch_expression" | "switch_statement" | "lambda_expression" | "yield_statement" => return true,
+            "variable_declarator"
+            | "expression_statement"
+            | "return_statement"
+            | "if_statement"
+            | "while_statement"
+            | "do_statement"
+            | "for_statement"
+            | "switch_expression"
+            | "switch_statement"
+            | "lambda_expression"
+            | "yield_statement" => return true,
             "condition" | "parenthesized_condition" => {}
             _ => return false,
         }
@@ -40,12 +59,17 @@ pub fn alone(context: &Context, node: Node) -> bool {
 }
 
 fn logical(context: &Context, binary: Node) -> bool {
-    binary.child_by_field_name("operator").is_some_and(|operator| matches!(context.text(operator), "&&" | "||"))
+    binary
+        .child_by_field_name("operator")
+        .is_some_and(|operator| matches!(context.text(operator), "&&" | "||"))
 }
 
 /// The first argument of a static call is the only one evaluated on an empty stack.
 fn static_first(context: &Context, list: Node, argument: Node) -> bool {
-    let first = named_children(list).into_iter().find(|part| !part.kind().ends_with("comment")).is_some_and(|part| part.id() == argument.id());
+    let first = named_children(list)
+        .into_iter()
+        .find(|part| !part.kind().ends_with("comment"))
+        .is_some_and(|part| part.id() == argument.id());
     let call = parent(list).filter(|call| call.kind() == "method_invocation");
     let called = call.and_then(|call| context.resolver.resolve_call(call));
     let statik = called.is_some_and(|called| called.method.detail.access & 8 != 0);
@@ -72,22 +96,50 @@ fn unboxed<'t>(context: &Context, operand: Node<'t>, kind: &str) -> (Node<'t>, b
     if own.as_deref() == Some(boxes(kind)) {
         return (node, true);
     }
-    let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == format!("{kind}Value"));
-    let receiver = node.child_by_field_name("object").map(unwrap).filter(|_| node.kind() == "method_invocation" && named);
-    let boxed = receiver.filter(|receiver| context.resolver.type_of(*receiver).is_some_and(|written| written.erased().name() == boxes(kind)));
+    let named = node
+        .child_by_field_name("name")
+        .is_some_and(|name| context.text(name) == format!("{kind}Value"));
+    let receiver = node
+        .child_by_field_name("object")
+        .map(unwrap)
+        .filter(|_| node.kind() == "method_invocation" && named);
+    let boxed = receiver.filter(|receiver| {
+        context
+            .resolver
+            .type_of(*receiver)
+            .is_some_and(|written| written.erased().name() == boxes(kind))
+    });
     boxed.map_or((node, own.as_deref() == Some(kind)), |receiver| (receiver, true))
 }
 
 /// A bare name that is a record component read in a method that declares no local of that name.
 fn component(context: &Context, node: Node) -> Option<(String, String)> {
     let body = crate::engine::source::ancestor(node, &["record_declaration", "class_body", "lambda_expression"])?;
-    let record = if body.kind() == "class_body" { parent(body)? } else { body };
+    let record = if body.kind() == "class_body" {
+        parent(body)?
+    } else {
+        body
+    };
     (record.kind() == "record_declaration").then_some(())?;
     let name = context.text(node);
-    let method = crate::engine::source::ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"])?;
+    let method = crate::engine::source::ancestor(
+        node,
+        &[
+            "method_declaration",
+            "constructor_declaration",
+            "compact_constructor_declaration",
+        ],
+    )?;
     let mut declared = Vec::new();
     super::floating::own_nodes(method, &mut declared);
-    let shadowed = declared.iter().any(|part| matches!(part.kind(), "variable_declarator" | "formal_parameter" | "catch_formal_parameter") && part.child_by_field_name("name").is_some_and(|written| context.text(written) == name));
+    let shadowed = declared.iter().any(|part| {
+        matches!(
+            part.kind(),
+            "variable_declarator" | "formal_parameter" | "catch_formal_parameter"
+        ) && part
+            .child_by_field_name("name")
+            .is_some_and(|written| context.text(written) == name)
+    });
     let own = context.resolver.scope.names.get(&record.id())?;
     let listed = context.resolver.index.field(own, name).is_some();
     (!shadowed && listed).then(|| (own.clone(), name.to_string()))
@@ -107,8 +159,15 @@ fn source(context: &Context, node: Node, kind: &str) -> Source {
     if !typed || constant(context, node).is_some() {
         return Source::Other;
     }
-    let local = node.kind() == "identifier" && matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_)));
-    let boxed = context.resolver.type_of(node).is_some_and(|written| written.erased().name() == boxes(kind));
+    let local = node.kind() == "identifier"
+        && matches!(
+            context.resolver.binding(node, context.text(node)),
+            Some(Binding::Local(_))
+        );
+    let boxed = context
+        .resolver
+        .type_of(node)
+        .is_some_and(|written| written.erased().name() == boxes(kind));
     if boxed && !local {
         return Source::Unboxed;
     }
@@ -116,14 +175,23 @@ fn source(context: &Context, node: Node, kind: &str) -> Source {
         if let Some((record, name)) = component(context, node) {
             return Source::Field(record, name);
         }
-        if matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_))) {
+        if matches!(
+            context.resolver.binding(node, context.text(node)),
+            Some(Binding::Local(_))
+        ) {
             return Source::Local(context.text(node).to_string());
         }
     }
-    if let Some(field) = super::super::fields::field_key(context, node).filter(|_| matches!(node.kind(), "identifier" | "field_access")) {
+    if let Some(field) =
+        super::super::fields::field_key(context, node).filter(|_| matches!(node.kind(), "identifier" | "field_access"))
+    {
         return Source::Field(field.0, field.1);
     }
-    match context.resolver.resolve_call(node).filter(|_| node.kind() == "method_invocation") {
+    match context
+        .resolver
+        .resolve_call(node)
+        .filter(|_| node.kind() == "method_invocation")
+    {
         Some(call) => Source::Call(call),
         None => Source::Other,
     }
@@ -135,7 +203,11 @@ pub fn identity(context: &Context, operand: Node, kind: &str) -> String {
     let (node, typed) = unboxed(context, operand, kind);
     if let Some(found) = constant(context, node) {
         let value = constant_value(found);
-        return if kind == "float" { format!("const:{}", (value as f32).to_bits()) } else { format!("const:{}", value.to_bits()) };
+        return if kind == "float" {
+            format!("const:{}", (value as f32).to_bits())
+        } else {
+            format!("const:{}", value.to_bits())
+        };
     }
     if !typed {
         return "computed".to_string();
@@ -146,12 +218,18 @@ pub fn identity(context: &Context, operand: Node, kind: &str) -> String {
     match node.kind() {
         "identifier" => match context.resolver.binding(node, context.text(node)) {
             Some(Binding::Local(_)) => format!("local:{}", context.text(node)),
-            Some(Binding::Field(_, declaring, field)) if (field.flags & crate::java::types::model::flag::STATIC != 0) => format!("field:{}.{}", declaring.name, field.name),
+            Some(Binding::Field(_, declaring, field))
+                if (field.flags & crate::java::types::model::flag::STATIC != 0) =>
+            {
+                format!("field:{}.{}", declaring.name, field.name)
+            }
             Some(Binding::Field(_, declaring, field)) => format!("field:{}.{}@this", declaring.name, field.name),
             None => "computed".to_string(),
         },
         "field_access" => {
-            let Some((declaring, field)) = super::super::fields::field_key(context, node) else { return "computed".to_string() };
+            let Some((declaring, field)) = super::super::fields::field_key(context, node) else {
+                return "computed".to_string();
+            };
             let object = node.child_by_field_name("object").map(unwrap);
             let from = object.and_then(|object| match (object.kind(), context.resolver.receiver(object)) {
                 (_, Some(Receiver::Static(_))) => Some(String::new()),
@@ -163,7 +241,12 @@ pub fn identity(context: &Context, operand: Node, kind: &str) -> String {
         }
         "method_invocation" => context.resolver.resolve_call(node).map_or_else(
             || "computed".to_string(),
-            |call| format!("call:{}.{}({:?})", call.declaring, call.method.name, call.method.parameters),
+            |call| {
+                format!(
+                    "call:{}.{}({:?})",
+                    call.declaring, call.method.name, call.method.parameters
+                )
+            },
         ),
         _ => "computed".to_string(),
     }
@@ -175,15 +258,34 @@ pub fn constant(context: &Context, node: Node) -> Option<Constant> {
     if let Some(found) = context.resolver.constant_number(node) {
         return Some(found);
     }
-    let (declaring, name) = super::super::fields::field_key(context, node).filter(|_| matches!(node.kind(), "identifier" | "field_access"))?;
+    let (declaring, name) = super::super::fields::field_key(context, node)
+        .filter(|_| matches!(node.kind(), "identifier" | "field_access"))?;
     let body = context.classes.get(&declaring)?.child_by_field_name("body")?;
     let members = super::super::place::members(body);
-    let member = members.into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")).find(|member| {
-        crate::java::helpers::declarators(*member).into_iter().any(|declarator| declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name))
-    })?;
+    let member = members
+        .into_iter()
+        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+        .find(|member| {
+            crate::java::helpers::declarators(*member)
+                .into_iter()
+                .any(|declarator| {
+                    declarator
+                        .child_by_field_name("name")
+                        .is_some_and(|written| context.text(written) == name)
+                })
+        })?;
     let fixed = crate::java::helpers::has_modifier(member, "final") || member.kind() == "constant_declaration";
-    let declarator = crate::java::helpers::declarators(member).into_iter().find(|declarator| declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name))?;
-    declarator.child_by_field_name("value").filter(|_| fixed).and_then(|value| context.resolver.constant_number(unwrap(value)))
+    let declarator = crate::java::helpers::declarators(member)
+        .into_iter()
+        .find(|declarator| {
+            declarator
+                .child_by_field_name("name")
+                .is_some_and(|written| context.text(written) == name)
+        })?;
+    declarator
+        .child_by_field_name("value")
+        .filter(|_| fixed)
+        .and_then(|value| context.resolver.constant_number(unwrap(value)))
 }
 
 fn constant_value(constant: Constant) -> f64 {
@@ -198,12 +300,19 @@ fn constant_value(constant: Constant) -> f64 {
 }
 
 pub fn boxes(kind: &str) -> &'static str {
-    if kind == "float" { "java.lang.Float" } else { "java.lang.Double" }
+    if kind == "float" {
+        "java.lang.Float"
+    } else {
+        "java.lang.Double"
+    }
 }
 
 /// SpotBugs' name for a class in a method label: no `java.lang.` package.
 fn shown_class(binary: &str) -> &str {
-    binary.strip_prefix("java.lang.").filter(|rest| !rest.contains('.')).unwrap_or(binary)
+    binary
+        .strip_prefix("java.lang.")
+        .filter(|rest| !rest.contains('.'))
+        .unwrap_or(binary)
 }
 
 /// The place a floating-point comparison is reported at: the field or local of either operand, the left one first;
@@ -213,8 +322,16 @@ fn shown_class(binary: &str) -> &str {
 pub fn place(context: &Context, own: &str, comparison: Node, kind: &str) -> String {
     let own_binary = names::binary(context, own);
     let package = names::package_of(&own_binary).to_string();
-    let suggested = if kind == "float" { "Float.compare(float, float)" } else { "Double.compare(double, double)" };
-    let sides: Vec<Source> = ["left", "right"].iter().filter_map(|side| comparison.child_by_field_name(side)).map(|side| source(context, side, kind)).collect();
+    let suggested = if kind == "float" {
+        "Float.compare(float, float)"
+    } else {
+        "Double.compare(double, double)"
+    };
+    let sides: Vec<Source> = ["left", "right"]
+        .iter()
+        .filter_map(|side| comparison.child_by_field_name(side))
+        .map(|side| source(context, side, kind))
+        .collect();
     let unboxing = |kind: &str| {
         let holder = if kind == "float" { "Float" } else { "Double" };
         let signature = format!("{holder}.{kind}Value()");
@@ -225,9 +342,18 @@ pub fn place(context: &Context, own: &str, comparison: Node, kind: &str) -> Stri
         Source::Call(call) => {
             let binary = names::binary(context, &call.declaring);
             let holder = shown_class(&binary).to_string();
-            let shown: Vec<String> = call.method.parameters.iter().map(|parameter| names::simple(context, parameter)).collect();
+            let shown: Vec<String> = call
+                .method
+                .parameters
+                .iter()
+                .map(|parameter| names::simple(context, parameter))
+                .collect();
             let signature = format!("{}({})", call.method.name, shown.join(", "));
-            let name = if binary == own_binary { signature.clone() } else { format!("{}.{signature}", relative(&holder, &package)) };
+            let name = if binary == own_binary {
+                signature.clone()
+            } else {
+                format!("{}.{signature}", relative(&holder, &package))
+            };
             Some((format!("{holder}.{signature}"), name))
         }
         _ => None,
@@ -252,14 +378,23 @@ pub fn place(context: &Context, own: &str, comparison: Node, kind: &str) -> Stri
 }
 
 fn relative<'b>(binary: &'b str, package: &str) -> &'b str {
-    binary.strip_prefix(package).and_then(|rest| rest.strip_prefix('.')).filter(|_| !package.is_empty()).unwrap_or(binary)
+    binary
+        .strip_prefix(package)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .filter(|_| !package.is_empty())
+        .unwrap_or(binary)
 }
 
 /// The floating-point type a comparison is made in, if any: `double` when either side is a `double`, else `float`.
 pub fn floating(context: &Context, comparison: Node) -> Option<&'static str> {
     let sides: Vec<Option<String>> = ["left", "right"]
         .iter()
-        .map(|side| comparison.child_by_field_name(side).and_then(|side| context.resolver.type_of(side)).map(|kind| primitive(&kind)))
+        .map(|side| {
+            comparison
+                .child_by_field_name(side)
+                .and_then(|side| context.resolver.type_of(side))
+                .map(|kind| primitive(&kind))
+        })
         .collect();
     let named = |kind: &str| sides.iter().any(|side| side.as_deref() == Some(kind));
     if sides.iter().any(Option::is_none) {
@@ -292,5 +427,7 @@ pub fn primitive(kind: &Type) -> String {
 /// The comparison operators.
 pub fn comparison(context: &Context, node: Node) -> bool {
     node.kind() == "binary_expression"
-        && node.child_by_field_name("operator").is_some_and(|operator| matches!(context.text(operator), "<" | "<=" | ">" | ">=" | "==" | "!="))
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| matches!(context.text(operator), "<" | "<=" | ">" | ">=" | "==" | "!="))
 }

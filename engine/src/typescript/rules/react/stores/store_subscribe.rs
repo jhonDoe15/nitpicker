@@ -29,10 +29,20 @@ fn is_shim_hook(scopes: &Scopes, callee: Node) -> bool {
     if !callee.is("Identifier") {
         return false;
     }
-    let Some(definition) = defs(scopes, callee).into_iter().find(|definition| definition.kind == DefKind::ImportBinding) else { return false };
-    let Some(declaration) = definition.node.parent().filter(|parent| parent.is("ImportDeclaration")) else { return false };
+    let Some(definition) = defs(scopes, callee)
+        .into_iter()
+        .find(|definition| definition.kind == DefKind::ImportBinding)
+    else {
+        return false;
+    };
+    let Some(declaration) = definition.node.parent().filter(|parent| parent.is("ImportDeclaration")) else {
+        return false;
+    };
     let source = declaration.node("source").and_then(string_of);
-    let imported = definition.node.node("imported").filter(|imported| imported.is("Identifier"));
+    let imported = definition
+        .node
+        .node("imported")
+        .filter(|imported| imported.is("Identifier"));
     source.is_some_and(|source| SHIM_SOURCES.contains(&source.as_str()))
         && definition.node.is("ImportSpecifier")
         && imported.is_some_and(|imported| imported.name().as_deref() == Some(HOOK))
@@ -41,21 +51,34 @@ fn is_shim_hook(scopes: &Scopes, callee: Node) -> bool {
 fn bound_function<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Bound<'s>> {
     let plain = plain_expression(node);
     if is_callback(plain) {
-        return Some(Bound { function: plain, per_render: true });
+        return Some(Bound {
+            function: plain,
+            per_render: true,
+        });
     }
     if !plain.is("Identifier") {
         return None;
     }
     let definitions = defs(scopes, plain);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let function = const_function_of(definition)?;
-    Some(Bound { function, per_render: variable_scope_block(definition) == enclosing_function(node) })
+    Some(Bound {
+        function,
+        per_render: variable_scope_block(definition) == enclosing_function(node),
+    })
 }
 
 fn is_built_in_new(scopes: &Scopes, node: Node) -> bool {
-    let callee = node.node("callee").filter(|callee| node.is("NewExpression") && callee.is("Identifier"));
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("NewExpression") && callee.is("Identifier"));
     callee.is_some_and(|callee| {
-        callee.name().is_some_and(|name| BUILT_IN_CLASSES.contains(&name.as_ref())) && defs(scopes, callee).is_empty()
+        callee
+            .name()
+            .is_some_and(|name| BUILT_IN_CLASSES.contains(&name.as_ref()))
+            && defs(scopes, callee).is_empty()
     })
 }
 
@@ -63,7 +86,11 @@ fn fresh_snapshot(scopes: &Scopes, node: Node) -> Option<String> {
     let snapshot = bound_function(scopes, node)?;
     fresh_return(snapshot.function, |returned| {
         let plain = plain_expression(returned);
-        if is_built_in_new(scopes, plain) { Some(NEW_OBJECT.to_string()) } else { fresh_value(plain) }
+        if is_built_in_new(scopes, plain) {
+            Some(NEW_OBJECT.to_string())
+        } else {
+            fresh_value(plain)
+        }
     })
 }
 
@@ -96,7 +123,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for (node, condition, text) in found {
-        let conditions = condition.map(|kind| vec![(kind.to_string(), String::new())]).unwrap_or_default();
+        let conditions = condition.map_or_default(|kind| vec![(kind.to_string(), String::new())]);
         context.report_when(RULE, node.start(), Some(node.end()), text, conditions);
     }
 }

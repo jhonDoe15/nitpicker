@@ -15,7 +15,7 @@ import type { IgnoreEntry, LintSettings, RuffLayers, RuffProject } from '../type
 import type { ToolLayers } from '../typed/tool-types.mts';
 import { PYTHON_SETTING_IDS } from '../../../catalog/python-conventions.mts';
 import { followed } from '../../formatting/format-options.mts';
-import { readRuffLayers as untypedReadLayers } from '../../formatting/project-format-config.mts';
+import { readRuffLayers } from '../../formatting/project-format-config.mts';
 import {
   attempt,
   parseToml,
@@ -23,12 +23,11 @@ import {
   stringifyToml,
   toolLayers,
   unique,
-} from '../project-tool-layers.mts';
+} from '../layers/project-tool-layers.mts';
 import { optionsBesideNitpicker, optionsOverNitpicker } from './ruff-option-linters.mts';
 import { layoutGlobals, mergeTables, projectLint } from './ruff-project-lint.mts';
 import { resolvedLint } from './ruff-settings.mts';
 
-const readRuffLayers: (root: string) => RuffLayers | undefined = untypedReadLayers;
 type LayeredInput = {
   nitpicker: Fields;
   project: RuffProject;
@@ -141,7 +140,7 @@ export function ruffLintConfig(context: ToolContext): {
     looked: LOOKED,
     configRoot: layers.configRoot,
   });
-  const project = projectLint(found.layers ?? [], {
+  const project = projectLint(found.layers, {
     policyRoot: layers.configRoot,
     projectRoot: context.projectRoot,
   });
@@ -174,7 +173,7 @@ export function optionsOverNitpickerRules(root: string): string[] {
   if (project === undefined) {
     return [];
   }
-  const { options } = projectLint(project.layers ?? [], { policyRoot: root, projectRoot: root });
+  const { options } = projectLint(project.layers, { policyRoot: root, projectRoot: root });
   const selected = textsOf(fieldOf(parseToml(readFileSync(RUFF_CONFIG, 'utf8'))['lint'], 'select'));
   return optionsOverNitpicker(options, new Set(selected));
 }

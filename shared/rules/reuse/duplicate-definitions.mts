@@ -1,4 +1,5 @@
 import { RULE_IDS } from '../../policy.mts';
+import { textOf } from '../../values/readers.mts';
 import { copyGroups } from './copy-groups.mts';
 import { listPaths, reuseFinding } from './reuse-finding.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -15,14 +16,38 @@ const FIX: Readonly<Record<'exported' | 'private', string>> = {
   exported: 'Keep one definition and import it.',
   private: 'Move it to one module and import it.',
 };
+const LARGEST_SMALL_NUMBER = 10_000;
 const DUPLICATES_ANALYZER_MINIMUM = { lines: 5, tokens: 50 };
 
 function isLargeEnoughForDuplicatesAnalyzer({ lines, size }: ReuseDefinition): boolean {
   return lines >= DUPLICATES_ANALYZER_MINIMUM.lines && size >= DUPLICATES_ANALYZER_MINIMUM.tokens;
 }
 
+const CONSTANT = 'const';
+
+function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
+  const assigned = tokens.indexOf('=');
+  const modifiers = tokens.slice(0, Math.max(0, assigned));
+  const packageStatic =
+    modifiers.includes('static') &&
+    !modifiers.includes('public') &&
+    !modifiers.includes('protected');
+  const moduleConstant = modifiers.includes('internal') && modifiers.includes(CONSTANT);
+  if (kind !== CONSTANT || !(packageStatic || moduleConstant)) {
+    return false;
+  }
+  const value = tokens
+    .slice(assigned + 1)
+    .join('')
+    .replace(/;$/u, '')
+    .replaceAll('_', '')
+    .replace(/(?<=^-?(?:0x[\da-f]+|[\d.e+-]+))[lfd]$/iu, '');
+  const isSmallNumber = Math.abs(Number(value.replace(/^-/u, ''))) <= LARGEST_SMALL_NUMBER;
+  return isSmallNumber;
+}
+
 function isShared({ kind, literal, exported }: ReuseDefinition): boolean {
-  return exported && (kind === 'type' || kind === 'interface' || (kind === 'const' && literal));
+  return exported && (kind === 'type' || kind === 'interface' || (kind === CONSTANT && literal));
 }
 
 function isComparable(definition: ReuseDefinition): boolean {
@@ -31,6 +56,7 @@ function isComparable(definition: ReuseDefinition): boolean {
     definition.used &&
     definition.tokens.length > 0 &&
     comparesByText &&
+    !isPackageTuningKnob(definition) &&
     !isLargeEnoughForDuplicatesAnalyzer(definition)
   );
 }
@@ -71,7 +97,7 @@ function copyFinding({
     line,
     values: {
       name: qualifier,
-      same: SAME[kind] ?? '',
+      same: textOf(SAME[kind]),
       others: listPaths(others),
       fix: fixFor(exported, otherCopies, privateFix),
     },

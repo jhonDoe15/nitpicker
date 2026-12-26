@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-repeated-call.mts';
 
 const tester = typescriptRuleTester();
 
@@ -10,7 +9,7 @@ const RECURSION = (call: string, name: string) => ({
 });
 const LOOKUP = '\ndeclare function lookup(key: string): { enabled: boolean } | undefined;';
 
-tester.run('no-repeated-call', rule, {
+tester.run('no-repeated-call', {
   valid: [
     'export async function f(path: string) { return (await stat(path)).size > 0 && (await stat(path)).isFile(); }\ndeclare function stat(path: string): Promise<{ size: number; isFile(): boolean }>;',
     'import { statSync } from "node:fs";\nexport function f(p: string) { if (statSync(p)) return statSync(p).size; return 0; }',
@@ -39,8 +38,46 @@ tester.run('no-repeated-call', rule, {
     'export class Scanner { private _match(code: number): boolean { return code > 0; } scan() { if (this._match(61)) { return this._match(61); } return false; } }',
     'export function f(path: string) { return basename(path) !== "" && basename(path).startsWith("a"); }\ndeclare function basename(path: string): string;',
     'export function f(text: string, i: number) { return text.slice(0, i).trim() || text.slice(0, i); }',
+    `export function f(key: string) { return table()(key) !== undefined && table()(key)?.enabled; }\ndeclare function table(): (key: string) => { enabled: boolean } | undefined;`,
+    `export function f(key: string) { return delete lookup(key)!.enabled && lookup(key); }${LOOKUP}`,
+    `export function f(key: string) { return lookup(key)!.has(audit()) && lookup(key); }${LOOKUP}\ndeclare function audit(): string;`,
+    `export function f(key: string) { if (lookup(key)) { return; } return lookup(key); }${LOOKUP}`,
+    `export function f(key: string) { if (lookup(key)) {} return lookup(key); }${LOOKUP}`,
+    `export function f(key: string) { if (lookup(key)) { let later; later = key; return later; } return undefined; }${LOOKUP}`,
+    `export function f(key: string) { if (lookup(key)) { for (;;) break; } return undefined; }${LOOKUP}`,
+    `export function f(key: string) { return position(key) !== -1 && position(key); }\ndeclare function position(key: string): number;`,
+    `export function f(key: string) { return +weigh(key) > 1 && weigh(key); }\ndeclare function weigh(key: string): string;`,
+    'const seen = new Map<N, number>(); export function depth(node: N): number { if (seen.has(node)) return seen.get(node)!; return depth(node) + depth(node); }\ntype N = { kids: N[] };',
   ],
   invalid: [
+    {
+      code: `export function f(key: string) { return lookup(key) !== null && lookup(key)!.enabled; }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
+      code: `export function f(key: string) { return lookup(key) !== void 0 && lookup(key)!.enabled; }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
+      code: `export function f(key: string) { if (!lookup(key)) { return false; } else { return lookup(key)?.enabled; } }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
+      code: `export function f(key: string) { if (lookup(key)) { const found = lookup(key); return found; } return undefined; }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
+      code: 'export function height(node: N): number { const a = height(node.left!) || 0; const b = height(node.left!) || 0; return a + b; }\ntype N = { left?: N };',
+      errors: [RECURSION('height(node.left!)', 'height')],
+    },
+    {
+      code: 'export function height(node: N): number { return height(node.left!, LIMIT) + height(node.left!, LIMIT); }\ntype N = { left?: N };',
+      errors: [RECURSION('height(node.left!, LIMIT)', 'height')],
+    },
+    {
+      code: 'const skip = new Set<string>(); export function depth(node: N): number { if (skip.has("root")) return 0; return depth(node) + depth(node); }\ntype N = { kids: N[] };',
+      errors: [RECURSION('depth(node)', 'depth')],
+    },
     {
       code: `export function f(key: string) { return lookup(key) !== undefined && lookup(key)!.enabled; }${LOOKUP}`,
       errors: [CALL('lookup(key)')],
@@ -51,6 +88,10 @@ tester.run('no-repeated-call', rule, {
     },
     {
       code: `export function f(key: string) { if (lookup(key)) { return lookup(key)?.enabled; } return false; }${LOOKUP}`,
+      errors: [CALL('lookup(key)')],
+    },
+    {
+      code: `export function f(key: string) { return !lookup(key) ? false : lookup(key)?.enabled; }${LOOKUP}`,
       errors: [CALL('lookup(key)')],
     },
     {

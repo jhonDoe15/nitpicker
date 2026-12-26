@@ -9,14 +9,14 @@ import { ruffFindings } from '../adapters/python-reports.mts';
 import { applyPythonExceptions } from '../adapters/configuration/python-exceptions.mts';
 import {
   RULES_REPORT,
-  checkRules,
+  beginRules,
   readAllowances,
   readTestFiles,
 } from '../adapters/analysis/python-ast-rules.mts';
 import { ingestRulesReport } from '../ingest/rules-report.mts';
-import { applyRuleHints, exceptionRoute } from '../rules/typed/rule-hint-views.mts';
+import { applyRuleHints } from '../rules/rule-hints.mts';
+import { exceptionRoute } from '../../../shared/exceptions/rule-names.mts';
 
-const testFilesOf: (root: string) => string[] = readTestFiles;
 const readJson: (text: string) => unknown = JSON.parse;
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
@@ -195,17 +195,17 @@ function writeProject(root: string) {
 function readFindings(
   projectRoot: string,
   reportRoot: string,
-): { findings: IngestedFinding[]; testFiles: string[] } {
+): { findings: readonly IngestedFinding[]; testFiles: string[] } {
   const context = toolContext({
     projectRoot,
     liveRoot: projectRoot,
     settings: { environment: 'path', sourceRoots: ['.'] },
     reportRoot,
   });
-  checkRules(context);
+  beginRules(context)();
   lint(context);
   const report = readJson(readFileSync(path.join(reportRoot, RUFF_REPORT), 'utf8'));
-  const testFiles = testFilesOf(reportRoot);
+  const testFiles = readTestFiles(reportRoot);
   const ruff = ruffFindings(report, {
     roots: [projectRoot],
     projectRoot,
@@ -242,7 +242,7 @@ function sitesBy(findings: readonly IngestedFinding[], folder: string): Record<s
 describe.skipIf(!enabled)('the shipped Ruff pitfall selection', () => {
   let root: string;
   let reports: string;
-  let findings: IngestedFinding[];
+  let findings: readonly IngestedFinding[];
   let testFiles: string[];
 
   beforeAll(() => {
@@ -281,7 +281,7 @@ describe.skipIf(!enabled)('the shipped Ruff pitfall selection', () => {
           identity,
           file: relative(folder, file),
           exception: message.endsWith(
-            exceptionRoute({ rule, path: file, key: 'python.exceptions' }),
+            String(exceptionRoute({ rule, path: file, key: 'python.exceptions' })),
           ),
         }));
 

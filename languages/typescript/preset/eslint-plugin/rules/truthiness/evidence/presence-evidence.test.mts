@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../no-presence-truthiness.mts';
 
 const ASSIGNED =
   '`""`, `0` or `false` is assigned or passed for it elsewhere in the project or its tests';
@@ -39,7 +38,7 @@ function reported(test: { filename: string; code: string }, errors: Reported[]) 
   return { ...test, errors };
 }
 
-tester.run('no-presence-truthiness across files', rule, {
+tester.run('no-presence-truthiness across files', {
   valid: [
     script(
       '/** @param {string | undefined} title */\nexport function f(title) { return title ? title.trim() : "none"; }\n',

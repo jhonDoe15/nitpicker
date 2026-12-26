@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFile,
-} from '../../test-runners/typed/head-policy-views.mts';
+import { resolveHeadPolicy, withHeadPolicyFile } from '../../../preset/head-policy.mts';
 import { eslintMessageWithHint } from '../test-support/hint-input.mts';
 
 const REJECT = 'Expected the Promise rejection reason to be an Error.';
@@ -105,6 +102,16 @@ describe('hints follow the runner the project uses', () => {
     underRunner('vitest', () => {
       expect(hint('vitest/no-import-node-test', 'Import from vitest instead of node:test')).toBe(
         'Import from vitest instead of node:test nitpicker runs this project\'s tests with Vitest, which does not collect node:test files. Import from `vitest`, or, if the project runs its tests with node:test, set "tools.tests.runner" to "node" in nitpicker.config.json. An exception fits only a file that must stay on node:test while the rest of the project runs on Vitest.',
+      );
+    });
+  });
+});
+
+describe('a restricted matcher message that names no matcher', () => {
+  it('stays as the rule wrote it', () => {
+    underRunner('vitest', () => {
+      expect(hint('vitest/no-restricted-matchers', 'This matcher is disallowed')).toBe(
+        'This matcher is disallowed',
       );
     });
   });

@@ -3,6 +3,10 @@ import { appendAll } from '../lists/lists.mts';
 
 export type Fields = Readonly<Record<string, unknown>>;
 
+export function withoutByteOrderMark(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
 export function parseJson(text: string): unknown {
   return JSON.parse(text);
 }
@@ -21,6 +25,21 @@ export function textsOf(value: unknown): string[] {
 
 export function fieldOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function exportsFunction<Module>(value: unknown, name: keyof Module & string): value is Module {
+  return typeof fieldOf(value, name) === 'function';
+}
+
+export function moduleExporting<Module>(
+  loaded: unknown,
+  name: keyof Module & string,
+  problem: string,
+): Module {
+  if (!exportsFunction<Module>(loaded, name)) {
+    throw new TypeError(problem);
+  }
+  return loaded;
 }
 
 export function fieldsOf(value: unknown): Fields {
@@ -43,6 +62,10 @@ export function listOf(value: unknown): readonly unknown[] {
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function asError(problem: unknown): Error {
+  return problem instanceof Error ? problem : new Error(String(problem));
 }
 
 export function isText(value: unknown): value is string {
@@ -75,12 +98,31 @@ export function stringsIn(value: unknown): string[] {
   return found;
 }
 
-export function textListsOf(value: unknown): Record<string, string[]> {
+export function mappedFields<Mapped>(
+  value: unknown,
+  map: (found: unknown) => Mapped,
+): Record<string, Mapped> {
   return Object.fromEntries(
-    Object.entries(fieldsOf(value)).map(([name, found]) => [name, textsOf(found)]),
+    Object.entries(fieldsOf(value)).map(([name, found]) => [name, map(found)]),
   );
+}
+
+export function textListsOf(value: unknown): Record<string, string[]> {
+  return mappedFields(value, textsOf);
+}
+
+export function firstLine(text: string): string {
+  return text.split('\n', 1).join('');
 }
 
 export function hasField(value: Fields, key: string): boolean {
   return Object.hasOwn(value, key) && value[key] !== undefined;
+}
+
+export function parseNamedJson(text: string, name: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new TypeError(`${name} is not valid JSON: ${messageOf(error)}`, { cause: error });
+  }
 }

@@ -2,9 +2,10 @@ import { Worker } from 'node:worker_threads';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { javaCommand } from '../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../maven/maven-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
-import { READY, BUSY, hostPid, isAlive, hostFile } from '../config/host-files.mts';
+import { TRACE_VARIABLE } from '../config/host-environment.config.mts';
+import { READY, BUSY, hostPid, isHostProcess, hostFile } from '../config/host-files.mts';
 import { startProbeHost, type ProbeHost } from './test-support/probe-host.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
@@ -12,6 +13,7 @@ const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 // `vitest list` (the e2e shard-plan check) imports this file and must not touch the network.
 const START_TIMEOUT_MS = 300_000;
 const WAIT_MS = 30_000;
+const IDLE_MS = 8000;
 const HOSTS_AFTER_TOOLS = 4;
 const EXPECTED_ERROR =
   '<sources>/B.java:1: Fehler: Symbol nicht gefunden\nclass B { A a; int y = "text"; }\n          ^\n  Symbol: Klasse A\n  Ort: Klasse B\n<sources>/B.java:1: Fehler: Inkompatible Typen: String kann nicht in int konvertiert werden\nclass B { A a; int y = "text"; }\n                       ^\n2 Fehler\n';
@@ -121,6 +123,27 @@ describe.skipIf(!enabled)('a shared tool JVM', () => {
   });
 });
 
+function collections(): number {
+  return Number(host().run(['collections'])?.stdout);
+}
+
+describe.skipIf(!enabled)('the heap of a shared tool JVM', () => {
+  it('is not collected between two jobs, and is once the host stays idle', async () => {
+    const before = collections();
+    const between = collections();
+
+    expect(between).toBe(before);
+    await expect.poll(collections, { interval: IDLE_MS, timeout: 3 * IDLE_MS }).toBe(before + 1);
+  });
+
+  it('is collected right after a job that left it large', () => {
+    const before = collections();
+    host().run(['fill', '600']);
+
+    expect(collections()).toBe(before + 1);
+  });
+});
+
 describe.skipIf(!enabled)('a shared tool JVM that runs a long job', () => {
   beforeAll(() => {
     const worker = new Worker(new URL('./test-support/busy-worker.mts', import.meta.url), {
@@ -149,6 +172,40 @@ describe.skipIf(!enabled)('a shared tool JVM that runs a long job', () => {
         expect(host().run(['echo'])?.status).toBe(0);
       },
       { timeout: WAIT_MS },
+    );
+  });
+});
+
+function waitingCallers(calls: number, trace: string): Promise<unknown[]> {
+  return Promise.all(
+    ['a', 'b'].map((name) => {
+      const sources = host().temporary(`nitpicker-wait-src-${name}-`);
+      const output = host().temporary(`nitpicker-wait-out-${name}-`);
+      const worker = new Worker(new URL('./test-support/javac-worker.mts', import.meta.url), {
+        env: { ...process.env, [TRACE_VARIABLE]: trace },
+        workerData: { javac: javaCommand('javac'), cwd: host().work, sources, output, calls },
+      });
+      return new Promise<unknown>((resolve, reject) => {
+        worker.once('message', resolve);
+        worker.once('error', reject);
+      });
+    }),
+  );
+}
+
+describe.skipIf(!enabled)('two callers that make javac calls at once', () => {
+  const calls = 6;
+  const outcome: { trace: string; statuses: readonly unknown[] } = { trace: '', statuses: [] };
+
+  beforeAll(async () => {
+    outcome.trace = path.join(host().temporary('nitpicker-tool-trace-'), 'trace.txt');
+    outcome.statuses = await waitingCallers(calls, outcome.trace);
+  }, WAIT_MS);
+
+  it('make each call wait for the busy host instead of starting a JVM of its own', () => {
+    expect(outcome.statuses).toEqual([Array(calls).fill(0), Array(calls).fill(0)]);
+    expect(readFileSync(outcome.trace, 'utf8').split('\n').filter(Boolean)).toEqual(
+      Array(calls * 2).fill('hosted javac'),
     );
   });
 });
@@ -195,7 +252,7 @@ describe.skipIf(!enabled)('the shared tool JVMs of a run', () => {
     );
     await vi.waitFor(
       () => {
-        expect(pids.map((pid) => isAlive(pid))).toEqual(pids.map(() => false));
+        expect(pids.map((pid) => isHostProcess(pid))).toEqual(pids.map(() => false));
       },
       { timeout: WAIT_MS },
     );

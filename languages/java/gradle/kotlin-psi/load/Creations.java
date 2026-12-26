@@ -1,11 +1,26 @@
 package nitpicker.kotlinpsi.load;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClass;
+import org.jetbrains.kotlin.psi.KtClassInitializer;
+import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtInitializerList;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
+import org.jetbrains.kotlin.psi.ValueArgument;
 
 final class Creations {
   private Creations() {}
@@ -14,29 +29,28 @@ final class Creations {
     List<List<? extends ValueArgument>> found = new ArrayList<>();
     if (type.isEnum()) {
       for (KtDeclaration declaration : type.getDeclarations()) {
-        if (declaration instanceof KtEnumEntry) {
-          found.add(entryArguments((KtEnumEntry) declaration));
+        if (declaration instanceof KtEnumEntry entry) {
+          found.add(entryArguments(entry));
         }
       }
       return found;
     }
-    for (KtObjectDeclaration companion : type.getCompanionObjects()) {
-      for (KtDeclaration inner : companion.getDeclarations()) {
-        if (inner instanceof KtProperty || inner instanceof KtClassInitializer) {
-          collect(type, inner, companion, found);
-        }
-      }
-    }
-    return found;
+    return type.getCompanionObjects().stream()
+        .flatMap(companion -> creationsIn(companion, type))
+        .<List<? extends ValueArgument>>map(creation -> creation.getValueArguments())
+        .toList();
   }
 
-  static boolean reaches(List<List<? extends ValueArgument>> created, KtSecondaryConstructor constructor) {
+  static boolean reaches(
+      List<List<? extends ValueArgument>> created, KtSecondaryConstructor constructor) {
     if (created.stream().anyMatch(arguments -> selects(arguments, constructor))) {
       return true;
     }
-    for (KtSecondaryConstructor other : constructor.getContainingClassOrObject().getSecondaryConstructors()) {
+    for (KtSecondaryConstructor other :
+        constructor.getContainingClassOrObject().getSecondaryConstructors()) {
       KtConstructorDelegationCall delegation = other.getDelegationCall();
-      if (other != constructor && delegation.isCallToThis()
+      if (other != constructor
+          && delegation.isCallToThis()
           && created.stream().anyMatch(arguments -> selects(arguments, other))
           && Fits.fits(delegation.getValueArguments(), constructor.getValueParameters())) {
         return true;
@@ -45,7 +59,8 @@ final class Creations {
     return false;
   }
 
-  private static boolean selects(List<? extends ValueArgument> arguments, KtSecondaryConstructor constructor) {
+  private static boolean selects(
+      List<? extends ValueArgument> arguments, KtSecondaryConstructor constructor) {
     KtPrimaryConstructor primary = constructor.getContainingClassOrObject().getPrimaryConstructor();
     return Fits.fits(arguments, constructor.getValueParameters())
         && (primary == null || !Fits.fits(arguments, primary.getValueParameters()));
@@ -53,42 +68,43 @@ final class Creations {
 
   private static List<? extends ValueArgument> entryArguments(KtEnumEntry entry) {
     KtInitializerList initializers = entry.getInitializerList();
-    if (initializers == null) {
-      return List.of();
-    }
-    for (KtSuperTypeListEntry initializer : initializers.getInitializers()) {
-      if (initializer instanceof KtSuperTypeCallEntry) {
-        return ((KtSuperTypeCallEntry) initializer).getValueArguments();
-      }
-    }
-    return List.of();
+    return initializers == null
+        ? List.of()
+        : ((KtSuperTypeCallEntry) initializers.getInitializers().get(0)).getValueArguments();
   }
 
-  private static void collect(KtClass type, PsiElement scope, KtObjectDeclaration companion,
-      List<List<? extends ValueArgument>> found) {
-    for (KtCallExpression call : PsiTreeUtil.findChildrenOfType(scope, KtCallExpression.class)) {
-      String name = nameOf(call.getCalleeExpression());
-      if (name == null || LoadTime.hasReceiver(call) || LoadTime.deferredBetween(call, scope)) {
-        continue;
-      }
-      if (name.equals(type.getName())) {
-        found.add(call.getValueArguments());
-      } else if (companion != null) {
-        for (KtNamedFunction factory : factories(companion, call, name)) {
-          collect(type, factory, null, found);
-        }
-      }
-    }
+  private static Stream<KtCallExpression> eagerCalls(PsiElement scope) {
+    return PsiTreeUtil.findChildrenOfType(scope, KtCallExpression.class).stream()
+        .filter(call -> !(LoadTime.hasReceiver(call) || LoadTime.deferredBetween(call, scope)));
   }
 
-  private static List<KtNamedFunction> factories(KtObjectDeclaration companion, KtCallExpression call, String name) {
-    List<KtNamedFunction> factories = new ArrayList<>();
-    for (KtDeclaration declaration : companion.getDeclarations()) {
-      if (declaration instanceof KtNamedFunction && name.equals(declaration.getName())
-          && Fits.fits(call.getValueArguments(), ((KtNamedFunction) declaration).getValueParameters())) {
-        factories.add((KtNamedFunction) declaration);
-      }
+  private static Stream<KtCallExpression> creationsIn(KtObjectDeclaration companion, KtClass type) {
+    return companion.getDeclarations().stream()
+        .filter(inner -> inner instanceof KtProperty || inner instanceof KtClassInitializer)
+        .flatMap(inner -> eagerCalls(inner))
+        .flatMap(call -> creationsBy(call, type, companion));
+  }
+
+  private static Stream<KtCallExpression> creationsBy(
+      KtCallExpression call, KtClass type, KtObjectDeclaration companion) {
+    if (creates(call, type)) {
+      return Stream.of(call);
     }
-    return factories;
+    return companion.getDeclarations().stream()
+        .filter(declaration -> isFactory(declaration, call))
+        .flatMap(factory -> eagerCalls(factory))
+        .filter(inner -> creates(inner, type));
+  }
+
+  private static boolean creates(KtCallExpression call, KtClass type) {
+    return type.getName().equals(nameOf(call.getCalleeExpression()));
+  }
+
+  private static boolean isFactory(KtDeclaration declaration, KtCallExpression call) {
+    String name = nameOf(call.getCalleeExpression());
+    return name != null
+        && declaration instanceof KtNamedFunction function
+        && name.equals(function.getName())
+        && Fits.fits(call.getValueArguments(), function.getValueParameters());
   }
 }

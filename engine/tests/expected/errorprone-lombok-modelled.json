@@ -33,6 +33,7 @@
 ["shop/Single.java", "AlreadyChecked", 38, 17],
 ["shop/Single.java", "InvalidBlockTag", 17, 3],
 ["shop/Single.java", "InvalidBlockTag", 25, 5],
+["shop/Single.java", "InvalidBlockTag", 51, 3],
 ["shop/Single.java", "RedundantNullCheck", 32, 17],
 ["shop/Single.java", "RedundantNullCheck", 38, 17],
 ["shop/Single.java", "UnnecessarySemicolon", 30, 5],

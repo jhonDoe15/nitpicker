@@ -1,31 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { jvmRuleEntries } from '../../languages/java/reference/index.mts';
-import { pythonRuleEntries } from '../../languages/python/reference/index.mts';
-import { rustRuleEntries } from '../../languages/rust/reference/rule-entries.mts';
-import { typescriptRuleEntries } from '../../languages/typescript/reference/index.mts';
+import { languageRuleEntries } from '../languages/reference-sources.mts';
 import { sharedCheckEntries } from '../../shared/reference/checks/check-entries.mts';
-import { typescriptCheckEntries } from '../../shared/reference/checks/other-entries.mts';
+import {
+  manifestCheckEntries,
+  typescriptCheckEntries,
+} from '../../shared/reference/checks/other-entries.mts';
 import { PAGE_IDS } from '../../shared/reference/pages.mts';
 import { entryLabeler } from './labels/entry-labels.mts';
+import { unknownRuleProblems, withLibraryVersions } from './versions/library-versions.mts';
 import { withFixStatus, DEFAULT_FIX_SOURCES } from '../fix/status/fix-status.mts';
 import { guideLink, headingAnchors } from '../../shared/reference/build/guide-pages.mts';
-import { fieldOf, listOf, textOf } from '../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../shared/values/readers.mts';
 
 export type ReferenceEntry = Readonly<Record<string, unknown>>;
 
 export type FixSources = typeof DEFAULT_FIX_SOURCES;
-
-type Entries = () => readonly ReferenceEntry[];
-
-const sharedChecks: Entries = sharedCheckEntries;
-const typescriptChecks: Entries = typescriptCheckEntries;
-const typescriptRules: Entries = typescriptRuleEntries;
-const jvmRules: Entries = jvmRuleEntries;
-const pythonRules: Entries = pythonRuleEntries;
-const rustRules: Entries = rustRuleEntries;
-const pageIds: readonly unknown[] = PAGE_IDS;
-const anchorsOf: (text: string) => readonly unknown[] = headingAnchors;
 
 function withStatus(entry: ReferenceEntry, sources: FixSources): ReferenceEntry {
   return withFixStatus({ fixableIn: undefined, suggestedIn: undefined, ...entry }, sources);
@@ -66,7 +56,8 @@ function docsProblems(
     if (!existsSync(file)) {
       return [`${id}: ${docsPath} does not exist`];
     }
-    return anchor === undefined || anchorsOf(readFileSync(file, 'utf8')).includes(anchor)
+    return anchor === undefined ||
+      headingAnchors(readFileSync(file, 'utf8')).some((heading) => heading === anchor)
       ? []
       : [`${id}: ${docsPath} has no heading #${textOf(anchor)}`];
   });
@@ -75,7 +66,7 @@ function docsProblems(
 function ruleTargets(entries: readonly ReferenceEntry[]): Set<string> {
   return new Set([
     `${RULE_PAGES}README.md`,
-    ...pageIds.map((page) => `${RULE_PAGES}${textOf(page)}.md`),
+    ...PAGE_IDS.map((page) => `${RULE_PAGES}${page}.md`),
     ...entries.map(({ page, anchor }) => `${RULE_PAGES}${textOf(page)}.md#${textOf(anchor)}`),
   ]);
 }
@@ -91,24 +82,20 @@ export function entryProblems(
       (anchor) => `duplicate anchor ${textOf(anchor)}`,
     ),
     ...entries
-      .filter(({ page }) => !pageIds.includes(page))
+      .filter(({ page }) => !PAGE_IDS.some((id) => id === page))
       .map(({ id, page }) => `${textOf(id)}: unknown page ${String(page)}`),
     ...entries.flatMap((entry) => docsProblems(entry, repositoryRoot, targets)),
   ];
 }
 
-function withGuidePage(doc: unknown): unknown {
-  const { path: guide, anchor, ...link } = fieldsOfDoc(doc);
+export function withGuidePage(doc: unknown): unknown {
+  const { path: guide, anchor, ...link } = fieldsOf(doc);
   if (guide === undefined) {
     return link;
   }
   return textOf(guide).startsWith(RULE_PAGES)
     ? doc
     : { ...link, ...guideLink(textOf(guide), anchor === undefined ? undefined : textOf(anchor)) };
-}
-
-function fieldsOfDoc(doc: unknown): Readonly<Record<string, unknown>> {
-  return typeof doc === 'object' && doc !== null ? { ...doc } : {};
 }
 
 function withGuidePages(entry: ReferenceEntry): ReferenceEntry {
@@ -123,18 +110,17 @@ export function buildReference(
   fixSources: FixSources = DEFAULT_FIX_SOURCES,
 ): ReferenceEntry[] {
   const entries = [
-    ...sharedChecks(),
-    ...typescriptChecks(),
-    ...typescriptRules(),
-    ...jvmRules(),
-    ...pythonRules(),
-    ...rustRules(),
+    ...sharedCheckEntries(),
+    ...typescriptCheckEntries(),
+    ...manifestCheckEntries(),
+    ...languageRuleEntries(),
   ]
     .map(withGuidePages)
     .map(entryLabeler())
+    .map(withLibraryVersions)
     .map((entry) => withStatus(entry, fixSources))
     .toSorted((a, b) => textOf(a['id']).localeCompare(textOf(b['id'])));
-  const problems = entryProblems(entries, repositoryRoot);
+  const problems = [...entryProblems(entries, repositoryRoot), ...unknownRuleProblems(entries)];
   if (problems.length > 0) {
     throw new Error(`The rule reference has problems:\n${problems.join('\n')}`);
   }

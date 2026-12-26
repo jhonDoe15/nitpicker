@@ -1,10 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import {
-  specifiersOf as untypedSpecifiersOf,
-  stringLeaves as untypedStringLeaves,
-} from '../modules/production-imports.mts';
-import { readJsonc as untypedReadJsonc } from '../modules/tsconfig-files.mts';
+import { specifiersOf, stringLeaves } from '../modules/production-imports.mts';
+import { readJsonc } from '../modules/tsconfig-files.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { projectImports, projectSources } from './cruise.mts';
 import type { DependencyGraph, GraphImport } from './graph-types.mts';
@@ -14,10 +11,6 @@ type WorkspacePackage = { readonly folder: string; readonly fields: PackageField
 type WorkspaceImport = { readonly from: string } & (
   { readonly to: string } | { readonly package: string }
 );
-
-const specifiersOf: (file: string) => string[] = untypedSpecifiersOf;
-const stringLeaves: (value: unknown) => string[] = untypedStringLeaves;
-const readJsonc: (file: string) => unknown = untypedReadJsonc;
 
 const ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const OUTPUT_FOLDER = /^(?:dist|build|lib|out)\/(?:(?:esm|cjs|es|types)\/)?/u;
@@ -60,41 +53,51 @@ function packageNameOf(specifier: string): string | undefined {
     return undefined;
   }
   const parts = specifier.split('/');
-  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  return parts.slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+}
+
+function subpathTargets(exported: unknown, subpath: string): string[] {
+  const named =
+    exported !== null && typeof exported === 'object'
+      ? fieldOf(exported, `./${subpath}`)
+      : undefined;
+  return [...stringLeaves(named), subpath];
+}
+
+function hasSubpathKeys(root: unknown): boolean {
+  return (
+    root !== null &&
+    typeof root === 'object' &&
+    !Array.isArray(root) &&
+    Object.keys(root).some((key) => key.startsWith('./'))
+  );
 }
 
 function entryTargets(fields: PackageFields, subpath: string): string[] {
   const exported = fields['exports'];
   if (subpath.length > 0) {
-    const key = `./${subpath}`;
-    const named =
-      exported !== null && typeof exported === 'object' ? fieldOf(exported, key) : undefined;
-    return [...stringLeaves(named), subpath];
+    return subpathTargets(exported, subpath);
   }
+  const dot = fieldOf(exported, '.');
   const root =
-    typeof exported === 'string' || Array.isArray(exported) || fieldOf(exported, '.') === undefined
-      ? exported
-      : fieldOf(exported, '.');
-  const hasSubpaths =
-    root !== null && typeof root === 'object' && !Array.isArray(root)
-      ? Object.keys(root).some((key) => key.startsWith('./'))
-      : false;
+    typeof exported === 'string' || Array.isArray(exported) || dot === undefined ? exported : dot;
   return [
-    ...(hasSubpaths ? [] : stringLeaves(root)),
+    ...(hasSubpathKeys(root) ? [] : stringLeaves(root)),
     ...ENTRY_FIELDS.map((field) => fields[field]),
     'index.js',
   ].filter((target) => typeof target === 'string');
 }
 
 function withSourceExtensions(file: string): string[] {
-  const extension = [...SOURCE_EXTENSIONS.keys()].find((ending) => file.endsWith(ending));
-  if (extension === undefined) {
+  const mapped = [...SOURCE_EXTENSIONS].find(([ending]) => file.endsWith(ending));
+  if (mapped === undefined) {
     return [file, ...['.ts', '.tsx'].map((ending) => `${file}${ending}`)];
   }
+  const [extension, sourceEndings] = mapped;
   const stem = file.slice(0, -extension.length);
   return [
     ...(DECLARATION.test(file) ? [] : [file]),
-    ...(SOURCE_EXTENSIONS.get(extension) ?? []).map((ending) => `${stem}${ending}`),
+    ...sourceEndings.map((ending) => `${stem}${ending}`),
   ];
 }
 

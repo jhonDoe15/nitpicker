@@ -10,12 +10,12 @@ import {
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { removeSnapshotDependencies } from '../static-checks/dependencies.mts';
 import { linkSentence } from '../test-support/link-sentence.mts';
-import { withTemporaryWorktree } from './typed/outside-views.mts';
+import { withTemporaryWorktree } from '../../../../core/diff/git/repository/worktree.mts';
 import { resolveDependencyHook } from './dependency-hooks.mts';
 import {
   copyProjectFixture,
   managerVersion,
-} from './package-managers/test-support/project-fixtures.mts';
+} from './dependency-install/test-support/project-fixtures.mts';
 
 const git = useGitFixtures();
 

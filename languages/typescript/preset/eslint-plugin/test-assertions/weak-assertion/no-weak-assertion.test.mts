@@ -1,4 +1,3 @@
-import { rule } from './no-weak-assertion.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -16,7 +15,7 @@ const assertPresence = (code: string, found: string, absent: string) =>
   flagged(code, 'presenceAssert', found, absent);
 const assertNonEmpty = (code: string, found: string) => flagged(code, 'nonEmptyAssert', found);
 
-tester.run('no-weak-assertion presence', rule, {
+tester.run('no-weak-assertion presence', {
   valid: [
     'expect(user).toEqual({ id: 1 });',
     'expect(user).toBe(null);',
@@ -117,7 +116,7 @@ tester.run('no-weak-assertion presence', rule, {
   ],
 });
 
-tester.run('no-weak-assertion non-empty', rule, {
+tester.run('no-weak-assertion non-empty', {
   valid: [
     'expect(rows).toEqual([1, 2]);',
     'expect(rows).toHaveLength(3);',
@@ -189,7 +188,7 @@ tester.run('no-weak-assertion non-empty', rule, {
   ],
 });
 
-tester.run('no-weak-assertion wildcard arguments', rule, {
+tester.run('no-weak-assertion wildcard arguments', {
   valid: [
     'expect(spy).toHaveBeenCalledWith(orderId);',
     'expect(spy).toHaveBeenCalledWith();',

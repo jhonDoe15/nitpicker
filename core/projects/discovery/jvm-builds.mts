@@ -1,19 +1,24 @@
 import path from 'node:path';
 import type { WorkspaceDeclaration, WorkspaceMember } from '../project-types.mts';
 import {
-  hasGradleSettings,
-  hasJvmSources,
-  includedSourceBuilds,
-  includesSubprojects,
-} from '../../../languages/java/catalog/discovery/included-builds.mts';
-import { BUILD_LOGIC_FOLDERS } from '../../../languages/java/catalog/discovery/kotlin-plugin.mts';
-import {
+  directoriesWith,
   isInside,
   isSkippedLocation,
   outermost,
   readTextInside,
   statInside,
 } from './repository-files.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
+
+const {
+  buildLogicFolders: BUILD_LOGIC_FOLDERS,
+  hasGradleSettings,
+  hasJvmSources,
+  includedBuilds,
+  includedSourceBuilds,
+  includesSubprojects,
+} = DESCRIPTORS.java.discovery;
 
 export const JVM_MARKERS = [
   'settings.gradle',
@@ -23,6 +28,9 @@ export const JVM_MARKERS = [
   'pom.xml',
 ];
 const GRADLE_MARKERS = JVM_MARKERS.filter((marker) => marker.includes('gradle'));
+const SETTINGS_FILES = JVM_MARKERS.filter((marker) => marker.startsWith('settings.'));
+const BUILD_FILES = GRADLE_MARKERS.filter((marker) => marker.startsWith('build.'));
+const JVM_SOURCE = /\.(?:java|kt)$/u;
 const MAVEN_MODULE = /<module>\s*([^<\s]+)\s*<\/module>/gu;
 const COMPOSITE_ORIGIN = 'Gradle includeBuild';
 
@@ -41,7 +49,7 @@ function relativeTo(directory: string, parent: string): string {
 function mavenModules(root: string, directory: string): string[] {
   const pom = readTextInside(root, path.join(directory, 'pom.xml'));
   return [...pom.matchAll(MAVEN_MODULE)].map((match) =>
-    path.posix.normalize((match[1] ?? '').replace(/\/?pom\.xml$/u, '')).replace(/\/+$/u, ''),
+    path.posix.normalize(present(match[1]).replace(/\/?pom\.xml$/u, '')).replace(/\/+$/u, ''),
   );
 }
 
@@ -100,14 +108,93 @@ export function jvmBuilds(root: string, directories: readonly string[]): Workspa
   }));
 }
 
-export function gradleComposite(root: string): WorkspaceDeclaration {
+function isBuildLogic(file: string): boolean {
+  return file.split('/').some((segment) => BUILD_LOGIC_FOLDERS.includes(segment));
+}
+
+function insideRoot(folder: string): boolean {
+  return folder !== '.' && !folder.startsWith('..') && !path.posix.isAbsolute(folder);
+}
+
+function buildsWrittenIn(root: string, folder: string): string[] {
+  return includedBuilds(path.resolve(root, folder))
+    .map((written) => path.posix.join(folder, written.replaceAll('\\', '/')).replace(/\/+$/u, ''))
+    .filter(insideRoot);
+}
+
+function writtenBuilds(root: string): string[] {
+  const found = new Set(['.']);
+  for (const folder of found) {
+    for (const build of buildsWrittenIn(root, folder)) {
+      found.add(build);
+    }
+  }
+  return [...found].slice(1);
+}
+
+function topBuildSources(root: string, files: readonly string[]): string[] {
+  const apart = [...directoriesWith(root, files, SETTINGS_FILES), ...writtenBuilds(root)].filter(
+    (folder) => folder !== '.',
+  );
+  return files.filter(
+    (file) =>
+      JVM_SOURCE.test(file) &&
+      !isBuildLogic(file) &&
+      !apart.some((folder) => isInside(file, folder)) &&
+      statInside(root, file) !== undefined,
+  );
+}
+
+function looksBuilt(file: string, modules: readonly string[]): boolean {
+  const segments = file.split('/');
+  const source = segments.indexOf('src');
+  if (source >= 0) {
+    const above = segments.slice(0, source).join('/') || '.';
+    return !isSkippedLocation(above) && segments[source + 2] !== 'resources';
+  }
+  return modules.some((module) => isInside(file, module) && !isSkippedLocation(module));
+}
+
+function topBuildJoins(root: string, files: readonly string[]): boolean {
+  if (includesSubprojects(root)) {
+    return true;
+  }
+  const modules = directoriesWith(root, files, BUILD_FILES).filter((folder) => folder !== '.');
+  return topBuildSources(root, files).some((file) => looksBuilt(file, modules));
+}
+
+function topFolder(file: string): string {
+  const [first = file] = file.split('/');
+  return first;
+}
+
+export function uncheckedGradleCode(root: string, files: readonly string[]): string[] {
+  if (!hasGradleSettings(root)) {
+    return [];
+  }
+  const members = includedSourceBuilds(root);
+  const missed = writtenBuilds(root).filter(
+    (folder) =>
+      !members.includes(folder) && !isBuildLogic(folder) && hasJvmSources(path.join(root, folder)),
+  );
+  const loose =
+    members.length === 0 || topBuildJoins(root, files)
+      ? []
+      : topBuildSources(root, files)
+          .filter((file) => !isSkippedLocation(path.posix.dirname(file)))
+          .map(topFolder);
+  return [...new Set([...missed, ...loose])].toSorted();
+}
+
+export function gradleComposite(root: string, files: readonly string[]): WorkspaceDeclaration {
   const builds = includedSourceBuilds(root);
   if (builds.length === 0) {
     return { declared: false, members: [] };
   }
-  const own = includesSubprojects(root) || hasJvmSources(path.join(root, 'src'));
+  const own = topBuildJoins(root, files);
   return {
     declared: true,
+    presets: ['java', 'kotlin'],
     members: [
       ...(own ? [{ path: '.', origin: COMPOSITE_ORIGIN }] : []),
       ...builds.map((build) => ({ path: build, origin: COMPOSITE_ORIGIN })),

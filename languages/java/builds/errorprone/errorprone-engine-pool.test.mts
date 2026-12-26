@@ -5,8 +5,13 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { ENGINE_REPORT } from './engine-diagnostics.mts';
-import { errorProneOnEngine, type ErrorProneEnginePlan } from './errorprone-engine.mts';
+import {
+  errorProneOnEngine,
+  PLAN_RECORD,
+  type ErrorProneEnginePlan,
+} from './errorprone-engine.mts';
 import { poolWidth } from './engine-sets.mts';
+import { javaReportWith } from '../../../../shared/engine/report/test-support/written-report.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-pool-');
 const SETS = ['main', 'test', 'integration'];
@@ -55,7 +60,7 @@ function reportOf(source: string, set: string): string {
     column: 24,
     message: `[SystemOut] ${set}`,
   };
-  return JSON.stringify({ findings: [row] });
+  return JSON.stringify(javaReportWith({ findings: [row] }));
 }
 
 // An engine whose main set is the slowest, so the other sets finish first. Each call appends its
@@ -73,7 +78,7 @@ function slowMainEngine({ root, source }: Sets): Record<string, string> {
       `appendFileSync(${JSON.stringify(trace)}, 'start ' + set + '\\n');`,
       'setTimeout(() => {',
       `  const row = { file: ${JSON.stringify(source)}, rule: 'SystemOut', line: 3, column: 24, message: '[SystemOut] ' + set };`,
-      '  writeFileSync(out, JSON.stringify({ findings: [row] }));',
+      '  writeFileSync(out, JSON.stringify({ schemaVersion: 1, findings: [row], handBacks: [] }));',
       `  appendFileSync(${JSON.stringify(trace)}, 'end ' + set + '\\n');`,
       `}, set === 'main' ? ${String(SLOW_MS)} : 0);`,
     ].join('\n'),
@@ -83,7 +88,7 @@ function slowMainEngine({ root, source }: Sets): Record<string, string> {
 }
 
 function outputsOf({ reportDir }: ErrorProneEnginePlan): readonly string[] {
-  return [ENGINE_REPORT, 'errorprone-plan.json'].map((name) =>
+  return [ENGINE_REPORT, PLAN_RECORD].map((name) =>
     readFileSync(path.join(reportDir, name), 'utf8'),
   );
 }
@@ -95,7 +100,7 @@ function messagesOf({ reportDir }: ErrorProneEnginePlan): unknown[] {
 }
 
 function recordsOf({ reportDir }: ErrorProneEnginePlan): (readonly [unknown, unknown])[] {
-  const records = parseJson(readFileSync(path.join(reportDir, 'errorprone-plan.json'), 'utf8'));
+  const records = parseJson(readFileSync(path.join(reportDir, PLAN_RECORD), 'utf8'));
   return listOf(records).map(
     (record) => [fieldOf(record, 'set'), fieldOf(record, 'plan')] as const,
   );
@@ -110,6 +115,7 @@ describe('errorProneOnEngine with several source sets', () => {
 
     errorProneOnEngine(sets.plan, environment, {
       cpus: 16,
+      oneProcess: 'off',
       log: { write: (text: string) => notes.push(text) },
     });
     const pooled = outputsOf(sets.plan);
@@ -121,6 +127,7 @@ describe('errorProneOnEngine with several source sets', () => {
     const serialNotes: string[] = [];
     errorProneOnEngine(sets.plan, environment, {
       cpus: 1,
+      oneProcess: 'off',
       log: { write: (text: string) => serialNotes.push(text) },
     });
 
@@ -209,6 +216,38 @@ describe('errorProneOnEngine with several source sets', () => {
     expect(notes.filter((note) => note.startsWith(fallback))).toStrictEqual([
       `${fallback}: boom\n`,
       `${fallback}: ENOENT: no such file or directory, open '${gone}'\n`,
+    ]);
+  });
+
+  it('sends every set to one java-module process, and a set the engine hands back goes to Error Prone whole', () => {
+    const sets = setsOf(SETS);
+    const requests: unknown[] = [];
+    const launch: EngineLaunch = (argumentList) => () => {
+      const file = argumentList[argumentList.indexOf('java-module') + 1] ?? '';
+      const request = parseJson(readFileSync(file, 'utf8'));
+      requests.push(request);
+      const families = listOf(fieldOf(request, 'families'));
+      for (const family of families) {
+        const out = listOf(fieldOf(family, 'arguments')).at(-1);
+        writeFileSync(String(out), reportOf(sets.source, setOf([String(out)])));
+      }
+      const stopped = { name: 'family-1', command: 'java', status: 3, reason: 'cannot answer' };
+      writeFileSync(String(fieldOf(request, 'handBack')), JSON.stringify({ families: [stopped] }));
+      return { status: 0, stdout: '', stderr: '' };
+    };
+
+    errorProneOnEngine(
+      sets.plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { launch, oneProcess: 'on', cpus: 4 },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(messagesOf(sets.plan)).toStrictEqual(['[SystemOut] main', '[SystemOut] integration']);
+    expect(recordsOf(sets.plan)).toStrictEqual([
+      ['main', 'none'],
+      ['test', 'whole'],
+      ['integration', 'none'],
     ]);
   });
 });

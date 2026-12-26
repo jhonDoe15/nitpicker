@@ -11,16 +11,32 @@ fn thread_local_usage_spares_only_fields_cleared_after_every_set_or_on_single_in
     let out = std::env::temp_dir().join(format!("nitpicker-ep-threadlocal-usage-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&root)
-        .args(["--rules", "_ErrorProne", "--errorprone-only", "ThreadLocalUsage", "--out"])
+        .args([
+            "--rules",
+            "_ErrorProne",
+            "--errorprone-only",
+            "ThreadLocalUsage",
+            "--out",
+        ])
         .arg(&out)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let findings = report["findings"].as_array().expect("findings");
-    let found: Vec<u64> = findings.iter().filter(|finding| finding["rule"] == "ThreadLocalUsage").map(|finding| finding["line"].as_u64().expect("line")).collect();
+    let found: Vec<u64> = findings
+        .iter()
+        .filter(|finding| finding["rule"] == "ThreadLocalUsage")
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
     let source = std::fs::read_to_string(root.join("e/Owners.java")).expect("fixture");
-    let marked: Vec<u64> = source.lines().zip(1..).filter(|(line, _)| line.ends_with("// reported")).map(|(_, number)| number).collect();
+    let marked: Vec<u64> = source
+        .lines()
+        .zip(1..)
+        .filter(|(line, _)| line.ends_with("// reported"))
+        .map(|(_, number)| number)
+        .collect();
     assert_eq!(found, marked);
 }

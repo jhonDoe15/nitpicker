@@ -1,11 +1,9 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/checks.mts';
+import { isRecord } from '../../../shared/rules/facts/shape/checks.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../shared/values/readers.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;
-
-const isRecord: (value: unknown) => boolean = untypedIsRecord;
 
 const REMOVED_ENUM_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
   target: new Set([1]),
@@ -14,8 +12,24 @@ const REMOVED_ENUM_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
 };
 const REMOVED_FALSE_OPTIONS = ['esModuleInterop', 'allowSyntheticDefaultImports', 'alwaysStrict'];
 const REMOVED_OPTIONS = ['downlevelIteration', 'outFile', 'out'];
+export const REMOVED_IN_5_5 = [
+  'charset',
+  'importsNotUsedAsValues',
+  'keyofStringsOnly',
+  'noImplicitUseStrict',
+  'noStrictGenericChecks',
+  'out',
+  'preserveValueImports',
+  'suppressExcessPropertyErrors',
+  'suppressImplicitAnyIndexErrors',
+];
 const UNMAPPED_OPTIONS = new Set(['module', 'outFile', 'out']);
 const LOWEST_TARGET = 'ES2015';
+const NODE10_RESOLUTION = 2;
+export const WITHOUT_PACKAGE_EXPORTS = {
+  resolvePackageJsonExports: false,
+  resolvePackageJsonImports: false,
+};
 
 export type Typescript7Overrides = {
   readonly set: Readonly<Record<string, unknown>>;
@@ -32,19 +46,29 @@ export function removedOptions(options: CompilerOptions): string[] {
   ];
 }
 
+/** Whether TypeScript 7 refuses these options and no override can express them, so an older compiler has to run. */
+export function refusedByTypescript7(options: CompilerOptions): boolean {
+  return removedOptions(options).some((name) => UNMAPPED_OPTIONS.has(name));
+}
+
 export function optionOverrides(options: CompilerOptions): Typescript7Overrides | undefined {
   const removed = removedOptions(options);
   const hasBaseUrl = baseUrlOf(options) !== undefined;
-  if ((removed.length === 0 && !hasBaseUrl) || removed.some((name) => UNMAPPED_OPTIONS.has(name))) {
+  if ((removed.length === 0 && !hasBaseUrl) || refusedByTypescript7(options)) {
     return undefined;
   }
   return {
     set: {
       ...baseUrlPaths(options),
       ...(removed.includes('target') ? { target: LOWEST_TARGET } : {}),
+      ...node10Lookup(options),
     },
     unset: [...(hasBaseUrl ? ['baseUrl'] : []), ...removed.filter((name) => name !== 'target')],
   };
+}
+
+export function node10Lookup(options: CompilerOptions): Readonly<Record<string, unknown>> {
+  return Number(options.moduleResolution) === NODE10_RESOLUTION ? WITHOUT_PACKAGE_EXPORTS : {};
 }
 
 export function baseUrlOf(options: CompilerOptions): string | undefined {

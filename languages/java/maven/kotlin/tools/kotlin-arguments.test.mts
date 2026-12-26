@@ -2,21 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { toolDependencies as untypedToolDependencies } from '../../maven-tools.mts';
+import { toolDependencies } from '../../maven-tools.mts';
 import { detektArguments, detektClasspath, jdkHome } from './kotlin-detekt.mts';
-import { type KotlinPinned, kotlinTools } from './kotlin-dependencies.mts';
+import { kotlinTools } from './kotlin-dependencies.mts';
 import { ktfmtArguments, ktlintArguments } from './kotlin-format.mts';
 import { psiArguments } from './kotlin-programs.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import type { KotlinRoots } from '../../typed/kotlin-types.mts';
 
-const toolDependencies: (
-  pinned: KotlinPinned,
-  jvmTools: unknown[],
-  extra: unknown[],
-) => Readonly<Record<string, readonly string[]>> = untypedToolDependencies;
-
-import { pinnedKotlinTools as readPinnedTools } from '../../typed/kotlin-setup-views.mts';
+import { readPinnedTools } from '../../../catalog/java-build.mts';
 
 const roots: string[] = [];
 const kotlin: KotlinRoots = {
@@ -146,6 +140,13 @@ describe('formatter and metrics arguments', () => {
     ]);
   });
 
+  it('hands ktlint a relative glob for a Kotlin root that is the module folder', () => {
+    const { basedir, kotlin } = module;
+    const flat = { basedir, kotlin: { ...kotlin, sourceRoots: [basedir], testSourceRoots: [] } };
+
+    expect(ktlintArguments({ module: flat, report: 'r.sarif' }).at(-1)).toBe('**/*.kt');
+  });
+
   it('hands ktlint the defaults file of the followed conventions before the globs', () => {
     expect(
       ktlintArguments({ module, report: 'r.sarif', defaultsFile: '/tmp/defaults.editorconfig' }),
@@ -171,7 +172,7 @@ describe('formatter and metrics arguments', () => {
     expect(
       ktfmtArguments({
         module,
-        options: { ktfmtStyle: 'meta', ktfmtMaxWidth: 120, ktfmtEditorconfig: false },
+        options: { ktfmtStyle: 'meta', ktfmtMaxWidth: '120', ktfmtEditorconfig: false },
         files,
       }),
     ).toEqual(['--meta-style', '--dry-run', '--max-width=120', 'src/main/kotlin/A.kt']);
@@ -222,16 +223,24 @@ describe('Kotlin tools', () => {
       'ktlint',
     ]);
     expect(tools['kotlin-compiler']).toEqual([
-      dependency(`org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned.kotlinCompiler}`),
+      dependency(
+        `org.jetbrains.kotlin:kotlin-compiler-embeddable:${textOf(pinned['kotlinCompiler'])}`,
+      ),
     ]);
     expect(tools['detekt']).toEqual([
-      dependency(`io.gitlab.arturbosch.detekt:detekt-cli:${pinned.detekt}:all`, everything),
+      dependency(
+        `io.gitlab.arturbosch.detekt:detekt-cli:${textOf(pinned['detekt'])}:all`,
+        everything,
+      ),
     ]);
     expect(tools['detekt-stdlib']).toEqual([
-      dependency(`org.jetbrains.kotlin:kotlin-stdlib:${pinned.detektKotlin}`, everything),
+      dependency(
+        `org.jetbrains.kotlin:kotlin-stdlib:${textOf(pinned['detektKotlin'])}`,
+        everything,
+      ),
     ]);
     expect(tools['ktlint']).toEqual([
-      dependency(`com.pinterest.ktlint:ktlint-cli:${pinned.ktlint}:all`, everything),
+      dependency(`com.pinterest.ktlint:ktlint-cli:${textOf(pinned['ktlint'])}:all`, everything),
     ]);
   });
 
@@ -243,7 +252,7 @@ describe('Kotlin tools', () => {
       'ktfmt',
     ]);
     expect(kotlinTools(pinned, 'ktfmt').at(-1)?.coordinates).toEqual([
-      `com.facebook:ktfmt:${pinned.ktfmt}:with-dependencies`,
+      `com.facebook:ktfmt:${textOf(pinned['ktfmt'])}:with-dependencies`,
     ]);
     expect(kotlinTools(pinned, 'none').map(({ name }) => name)).toEqual([
       'kotlin-compiler',

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-incomplete-escaping.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId = 'escapeBackslash') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-incomplete-escaping', rule, {
+tester.run('no-incomplete-escaping', {
   valid: [
     { code: 'export const q = value.replace(/(?<!\\\\)"/g, \'\\\\"\');' },
     { code: 'export const q = value.replace(/>/g, "\\\\>");' },
@@ -44,4 +43,12 @@ tester.run('no-incomplete-escaping', rule, {
       'unescapeOrder',
     ),
   ],
+});
+
+tester.run('no-incomplete-escaping unreadable calls', {
+  valid: [
+    { code: "export const q = (value, pattern) => value.replace(pattern, '\\\\\"');" },
+    { code: 'export const q = (value, how) => value[how](/"/g, \'\\\\"\');' },
+  ],
+  invalid: [],
 });

@@ -1,10 +1,27 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ParenthesizedTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TypeCastTree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.scope.*;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.scope.Ctx;
 
 public final class Arity {
   public static final int UNKNOWN = -1;
@@ -26,7 +43,7 @@ public final class Arity {
   }
 
   private static void register(int arity, String names) {
-    for (String name : names.split(" ")) {
+    for (String name : names.split(" ", -1)) {
       LIBRARY.put(name, arity);
     }
   }
@@ -47,28 +64,23 @@ public final class Arity {
     Tree leaf = at.getLeaf();
     TreePath parentPath = at.getParentPath();
     return switch (parentPath.getLeaf()) {
-      case VariableTree variable when variable.getInitializer() == leaf ->
-          ofTy(typer.tyOf(variable.getType(), ctx));
+      case VariableTree variable -> ofTy(typer.tyOf(variable.getType(), ctx));
       case TypeCastTree cast -> ofTy(typer.tyOf(cast.getType(), ctx));
-      case AssignmentTree assignment when assignment.getExpression() == leaf ->
-          ofTy(typer.typeOf(assignment.getVariable(), ctx));
+      case AssignmentTree assignment -> ofTy(typer.typeOf(assignment.getVariable(), ctx));
       case ReturnTree returned -> returned(parentPath);
       default -> argument(parentPath.getLeaf(), leaf);
     };
   }
 
   private int returned(TreePath path) {
-    for (TreePath current = path; current != null; current = current.getParentPath()) {
-      Tree leaf = current.getLeaf();
-      if (leaf instanceof LambdaExpressionTree || leaf instanceof ClassTree) {
-        return UNKNOWN;
-      }
-      if (leaf instanceof MethodTree method) {
-        boolean own = ctx.method != null && method == ctx.method.tree;
-        return own ? ofTy(typer.tyOf(method.getReturnType(), ctx)) : UNKNOWN;
-      }
+    TreePath current = path;
+    while (!(current.getLeaf() instanceof LambdaExpressionTree
+        || current.getLeaf() instanceof MethodTree
+        || current.getLeaf() instanceof ClassTree)) {
+      current = current.getParentPath();
     }
-    return UNKNOWN;
+    MethodInfo own = Objects.requireNonNull(ctx.method);
+    return current.getLeaf() == own.tree ? ofTy(typer.tyOf(own.returnType, ctx)) : UNKNOWN;
   }
 
   private int argument(Tree call, Tree leaf) {
@@ -80,11 +92,11 @@ public final class Arity {
         };
     int index = arguments.indexOf(leaf);
     MethodInfo target = index < 0 ? null : typer.calls.resolve(call, ctx).target();
-    if (target == null || index >= target.params.size() || target.params.get(index).varargs) {
+    if (target == null || index >= target.params.size() || target.params.get(index).varargs()) {
       return UNKNOWN;
     }
-    Tree type = target.params.get(index).type;
-    return ofTy(typer.tyOf(type, new Ctx(target.owner, target.typeVars)));
+    Tree type = target.params.get(index).type();
+    return ofTy(typer.tyOf(type, Ctx.forSignature(target)));
   }
 
   private int ofTy(Ty ty) {
@@ -104,7 +116,7 @@ public final class Arity {
 
   private static void addAbstracts(TypeInfo member, Map<String, MethodInfo> abstracts) {
     for (MethodInfo method : member.methods) {
-      if (method.tree != null && !method.isStatic && method.tree.getBody() == null) {
+      if (method.tree != null && !method.isStatic() && method.body() == null) {
         abstracts.putIfAbsent(method.name + "(" + Lookup.signature(method), method);
       }
     }

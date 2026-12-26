@@ -8,14 +8,10 @@ import {
 } from '../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { textOf } from '../../../shared/values/readers.mts';
-import {
-  asSentence,
-  counterpartsOf,
-  guideCell,
-  optionalGuideCell,
-  ruleEntry,
-} from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { asSentence, ruleEntry } from '../../../shared/reference/entry.mts';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { guideCell, optionalGuideCell } from '../../../shared/reference/build/guide-tables.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { springMessage } from '../adapters/kotlin/review-rules/spring/spring-messages.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
 import { ESCAPING_MESSAGE } from '../adapters/kotlin/review-rules/tests/coroutines/escapes/escaping-launches.mts';
@@ -37,10 +33,12 @@ type Optional<Value> = Value | undefined;
 type OwnRuleset = { file: string; scope: string; spring?: Optional<boolean> };
 export type OwnPmdRule = { rule: string; scope: string; spring: boolean; message: string };
 
+const MAIN_SOURCES_ONLY = 'Main sources only.';
+const TEST_SOURCES_ONLY = 'Test sources only.';
 const OWN_RULESETS: OwnRuleset[] = [
   { file: NITPICKER_RULESET, scope: 'Main and test sources.' },
-  { file: 'pmd-main-ruleset.xml', scope: 'Main sources only.' },
-  { file: 'pmd-test-ruleset.xml', scope: 'Test sources only.' },
+  { file: 'pmd-main-ruleset.xml', scope: MAIN_SOURCES_ONLY },
+  { file: 'pmd-test-ruleset.xml', scope: TEST_SOURCES_ONLY },
   {
     file: 'spring-ruleset.xml',
     scope: 'Main sources of a project with Spring on the compile classpath.',
@@ -55,10 +53,103 @@ const OWN_RULESETS: OwnRuleset[] = [
     file: 'reactor-ruleset.xml',
     scope: 'Main sources of a project with Reactor on the compile classpath.',
   },
-  { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
-  { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
+  { file: 'rules/guards-ruleset.xml', scope: MAIN_SOURCES_ONLY },
+  { file: 'rules/test-honesty-ruleset.xml', scope: TEST_SOURCES_ONLY },
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
+  {
+    rule: 'GitWithInheritedEnvironmentInTest',
+    scope: TEST_SOURCES_ONLY,
+    spring: false,
+    message:
+      'Remove every GIT_ variable from the process builder before starting git in another folder. Under a git hook, GIT_DIR makes the command write to the repository the hook runs in.',
+  },
+  {
+    rule: 'ReflectionOnPrivateMemberInTest',
+    scope: 'Test sources only, read against the classes of the same run.',
+    spring: false,
+    message:
+      'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
+  },
+  {
+    rule: 'LiveScheduledJobInTest',
+    scope:
+      'Test sources only: `@SpringBootTest` classes, read against the main sources and the `application*` files.',
+    spring: true,
+    message:
+      'Keep the timers off in tests: put @EnableScheduling behind a property that the test settings set to false, or give the job a long interval and initial delay there. The test runs a @Scheduled job by hand while the timer of the same context runs it too: the timer can take the rows first, or hold them while this run passes them over, so the test fails by timing.',
+  },
+  {
+    rule: 'UnawaitedAsyncVerificationInTest',
+    scope:
+      'Test sources only: `@SpringBootTest` classes, read against the main sources of the module.',
+    spring: true,
+    message:
+      'Wait for the work: verify(mock, timeout(..)), or after(..) for never(). The code under test calls the verified method only from work it hands to another thread, so a verify that does not wait can run before that work does: the test fails by timing, and never() passes without checking anything.',
+  },
+  {
+    rule: 'HandBuiltBean',
+    scope: 'Main sources: `new` on a Spring component of the build.',
+    spring: true,
+    message:
+      'Inject the bean: a copy built with new has no injected fields, no lifecycle callbacks and no proxy, so annotations such as @Transactional do nothing.',
+  },
+  {
+    rule: 'SelfBuiltClient',
+    scope: 'Main sources: Spring stereotype classes.',
+    spring: true,
+    message:
+      'Take the client as a constructor parameter: one built inside the class cannot be replaced by a test or configured by the application.',
+  },
+  {
+    rule: 'HttpClientWithoutBootBuilder',
+    scope: 'Main sources of a Spring Boot application with Actuator or a tracing bridge.',
+    spring: true,
+    message:
+      'Build the client from the injected RestClient.Builder, WebClient.Builder or RestTemplateBuilder: a client from a static factory gets no observation, customizer or configured timeout, so its calls are missing from metrics and traces. Only Spring-managed classes and @Bean methods are checked, and a file that sets observation or client customizers itself is left alone.',
+  },
+  {
+    rule: 'SpringSecurityShadowedMatcher',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Spring Security applies the first matcher that matches a request, so for a path that an earlier rule of the same chain already matches, the later rule never applies and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
+  },
+  {
+    rule: 'ConfigurationPropertiesNotValidated',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Validated to the class. Spring Boot checks the constraints of a @ConfigurationProperties class only when it is @Validated, so without it the application starts with a blank secret or an out-of-range number.',
+  },
+  {
+    rule: 'NestedConstraintsNotCascaded',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Valid to the field, or to the element type of the list. Validation goes into a nested object only where @Valid is written, so its constraints are never checked.',
+  },
+  {
+    rule: 'ValidationProviderMissing',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add spring-boot-starter-validation. If a provider is there but for the other namespace (javax or jakarta), drop its pinned version. The annotations alone check nothing: Spring looks for a Bean Validation provider such as Hibernate Validator when it starts, and without one it goes on and ignores every @Valid and @Validated.',
+  },
+  {
+    rule: 'ServiceConstraintsNotValidated',
+    scope: MAIN_SOURCES_ONLY,
+    spring: true,
+    message:
+      'Add @Validated to the class. Spring validates the arguments of a bean method only for a @Validated bean, so without it these constraints are never checked.',
+  },
+  {
+    rule: 'BypassedCollaborator',
+    scope: MAIN_SOURCES_ONLY,
+    spring: false,
+    message:
+      "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. It does not report clock reads in a class that compares or subtracts them, a new client or mapper that is kept or configured before use, or a collaborator that the class checks for null.",
+  },
   {
     rule: 'ThreadLocalNeverRemoved',
     scope: 'Main sources only, every main file of a module read together.',
@@ -88,7 +179,7 @@ function readRuleset(file: string): string {
 
 function messageText(raw: string): string {
   return raw
-    .replaceAll(ENTITY, (entity) => ENTITIES[entity] ?? entity)
+    .replaceAll(ENTITY, (entity) => String(ENTITIES[entity]))
     .replaceAll(QUOTED_BRACE, '$1')
     .replaceAll(DOUBLED_QUOTE, "'");
 }

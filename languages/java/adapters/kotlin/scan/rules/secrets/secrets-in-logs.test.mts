@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../../typed/typed-scan.mts';
-import { secretsInLogs as untypedSecretsInLogs } from './secrets-in-logs.mts';
-
-const secretsInLogs: Check<Subjected> = untypedSecretsInLogs;
+import { lineOf, scanKotlinSource } from '../../kotlin-source.mts';
+import { secretsInLogs } from './secrets-in-logs.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -129,5 +127,32 @@ describe('secretsInLogs on a long file', () => {
 
     expect(performance.now() - started).toBeLessThan(1000);
     expect(reported).toEqual([]);
+  });
+});
+
+describe('a logged pair outside a function', () => {
+  it.each([
+    'val line = log.info("password", password)\n',
+    'val line = log.info("password" to read())\n',
+  ])('reports %j', (source) => {
+    expect(found(source)).toHaveLength(1);
+  });
+});
+
+describe('secretsInLogs outside a plain function call', () => {
+  it('flags a log call in an initializer block with no function around it', () => {
+    const source = 'class A(val password: String) {\n    init { log.info("pw $password") }\n}\n';
+    expect(found(source)).toEqual([['password', 2]]);
+  });
+
+  it('does not read an index with two keys as a key and its value', () => {
+    expect(found('fun f() { log.info(table["password", row]) }\n')).toEqual([]);
+  });
+});
+
+describe('secretsInLogs beside a parse at the top of a file', () => {
+  it('passes a name that a top-level property already parsed as an enum constant', () => {
+    const source = 'val kind = Kind.valueOf(password)\nval a = log.info("pw $password")\n';
+    expect(found(source)).toEqual([]);
   });
 });

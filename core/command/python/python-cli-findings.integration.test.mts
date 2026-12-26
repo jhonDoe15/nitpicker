@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
-import { jscpdVersion as readJscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
+import { jscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { pickFields } from '../test-support/report-readers.mts';
@@ -15,8 +15,6 @@ import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['python']);
 
-const jscpdVersion: () => string = readJscpdVersion;
-
 const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
 
 const FAILING_SUMMARY = [
@@ -26,17 +24,20 @@ const FAILING_SUMMARY = [
   '✖ 2 new enforceable violations',
   '  by area: format 1 · lint 1',
   '  by label: bug 1 · style 1 (focus with --label <label>)',
-  '  ruff/B006: Do not use mutable data structures for argument defaults. Default to `None` and create the value inside the function, or use an immutable default such as a tuple.',
-  '    src/demo/a.py:2:1',
-  '    If this is intended, add {"rule":"B006","paths":["src/demo/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
-  `  ruff-format/format: File is not formatted with ruff (detected; set "python.formatter" if wrong). ${RUFF_FORMAT_ADVICE}`,
-  '    src/demo/a.py',
+  '  src/demo/a.py',
+  '    line 2: Do not use mutable data structures for argument defaults. Default to `None` and create the value inside the function, or use an immutable default such as a tuple. [ruff/B006]',
+  '    Style:',
+  `      File is not formatted with ruff (detected; set "python.formatter" if wrong). ${RUFF_FORMAT_ADVICE} [ruff-format/format]`,
+  '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
   'Full diagnostics: <path>',
   '',
 ].join('\n');
 
+const FORMAT_LINE =
+  "Format with ruff: ruff format --isolated --target-version py38 --line-length 88 --config 'format.quote-style = \"double\"' --config 'indent-width = 4' .";
+
 function summaryOf({ output }: Pick<PresetRun, 'output'>): string {
-  expect(output.out).toMatch(/^Format with ruff: ruff format --isolated /);
+  expect(output.out.split('\n')[0]).toBe(FORMAT_LINE);
   return output.out
     .replace(/^Format with ruff: .*\n/, '')
     .replace(/Full diagnostics: .*/, 'Full diagnostics: <path>');
@@ -47,12 +48,12 @@ afterEach(() => {
 });
 
 describe('nitpicker with "preset": "python"', () => {
-  it('passes when the change adds no finding and keeps the legacy one baselined', () => {
+  it('passes when the change adds no finding and keeps the legacy one baselined', async () => {
     const root = pythonRepository();
     writeFiles(root, { 'src/demo/a.py': 'import os\n\n\n\ndef value():\n    return 1\n' });
     commit(root, 'move only');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(pickFields(fieldOf(result.json('summary.json'), 'tools'), 'name', 'version')).toEqual([
@@ -61,7 +62,7 @@ describe('nitpicker with "preset": "python"', () => {
       ['repository-hygiene', '1'],
     ]);
   });
-  it('fails on a new lint finding and a new unformatted file in every report format', () => {
+  it('fails on a new lint finding and a new unformatted file in every report format', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'violations.txt': `${LEGACY_VIOLATION}B006|src/demo/a.py|Do not use mutable data structures for argument defaults\n`,
@@ -69,7 +70,7 @@ describe('nitpicker with "preset": "python"', () => {
     });
     commit(root, 'add violations');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(summaryOf(result)).toBe(FAILING_SUMMARY);
@@ -101,9 +102,16 @@ describe('nitpicker with "preset": "python"', () => {
     expect(
       listOf(fieldAt(sarif, 'runs', 0, 'results')).map((entry) => fieldOf(entry, 'ruleId')),
     ).toEqual(['ruff/B006', 'ruff-format/format']);
-    expect(readFileSync(path.join(result.reports, 'report.junit.xml'), 'utf8')).toMatch(/B006/);
+    const junit = readFileSync(path.join(result.reports, 'report.junit.xml'), 'utf8');
+    expect([...junit.matchAll(/<testcase [^>]*name="([^"]*)"/gu)].map(([, name]) => name)).toEqual([
+      'python',
+      'mutation',
+      'repository-hygiene',
+      'ruff/B006 src/demo/a.py:2',
+      'ruff-format/format src/demo/a.py',
+    ]);
   });
-  it('fails on a type error, a one-way rule and an inline ignore, each naming the allowed form', () => {
+  it('fails on a type error, a one-way rule and an inline ignore, each naming the allowed form', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'type-errors.txt':
@@ -115,7 +123,7 @@ describe('nitpicker with "preset": "python"', () => {
     });
     commit(root, 'add findings');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(
@@ -142,7 +150,7 @@ describe('nitpicker with "preset": "python"', () => {
       ],
     ]);
   });
-  it('lifts a rule for some paths with python.exceptions and lists the exception', () => {
+  it('lifts a rule for some paths with python.exceptions and lists the exception', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'nitpicker.config.json': JSON.stringify({
@@ -155,7 +163,7 @@ describe('nitpicker with "preset": "python"', () => {
     });
     commit(root, 'print in a script');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.json('new-findings.json')).toEqual([]);
@@ -164,7 +172,7 @@ describe('nitpicker with "preset": "python"', () => {
       'exception: {"rule":"T201","paths":["scripts/**"],"reason":"command line scripts"}',
     ]);
   });
-  it('keeps a rule that an exception for other paths does not lift', () => {
+  it('keeps a rule that an exception for other paths does not lift', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'nitpicker.config.json': JSON.stringify({
@@ -175,7 +183,7 @@ describe('nitpicker with "preset": "python"', () => {
     });
     commit(root, 'print in the library');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(pickFields(result.json('new-findings.json'), 'rule', 'message')).toEqual([
@@ -185,7 +193,7 @@ describe('nitpicker with "preset": "python"', () => {
       ],
     ]);
   });
-  it('uses the type checker the project configures, pyright here', () => {
+  it('uses the type checker the project configures, pyright here', async () => {
     const calls = callsLog();
     const root = pythonRepository({ 'pyrightconfig.json': '{}\n' });
     writeFiles(root, {
@@ -203,7 +211,7 @@ describe('nitpicker with "preset": "python"', () => {
     });
     commit(root, 'a type error');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -219,13 +227,14 @@ describe('nitpicker with "preset": "python"', () => {
         exceptionList: 'python.exceptions',
         classification: 'enforceable',
         location: { line: 4, column: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
     const typeCheckerRuns = calls().filter(({ args }) => !args.includes('--version'));
     expect(typeCheckerRuns.some(({ tool }) => tool === 'pyright')).toBe(true);
     expect(typeCheckerRuns.some(({ tool }) => tool === 'mypy')).toBe(false);
   });
-  it('reports a project without a type checker as a tool error', () => {
+  it('reports a project without a type checker as a tool error', async () => {
     const root = pythonRepository();
     const broken = temporaryRoot('nitpicker-python-broken-checkers-');
     for (const name of ['mypy', 'pyright', 'basedpyright']) {
@@ -236,7 +245,7 @@ describe('nitpicker with "preset": "python"', () => {
     writeFiles(root, { 'src/demo/b.py': 'x = 1\n' });
     commit(root, 'change');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(pickFields(result.json('tool-errors.json'), 'tool', 'rule', 'snapshot')).toEqual([
@@ -244,14 +253,14 @@ describe('nitpicker with "preset": "python"', () => {
       ['python', 'types-failed', 'head'],
     ]);
   });
-  it('reports an error of the design facts producer as one tool error instead of passing', () => {
+  it('reports an error of the design facts producer as one tool error instead of passing', async () => {
     const root = pythonRepository();
     writeFiles(root, {
       'design-facts.json': JSON.stringify({ error: 'RecursionError (calls.py:12)' }),
     });
     commit(root, 'add a file the producer cannot read');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(pickFields(result.json('tool-errors.json'), 'tool', 'rule', 'snapshot')).toEqual([

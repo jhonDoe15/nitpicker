@@ -1,19 +1,13 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unfiltered-soft-delete-read.mts';
+import { softDeleteCases } from './test-support/soft-delete-cases.mts';
 
 const ORMS = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize', 'mikro'];
 const COLUMN = ['asset__deletedAt'];
 const HELPER = ['asset__helper__withDefaultVisibility'];
 
-function valid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }] };
-}
+const { valid, invalid } = softDeleteCases(ORMS, COLUMN);
 
-function invalid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }], errors: [{ messageId: 'unfiltered' }] };
-}
-
-typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
+typescriptRuleTester().run('no-unfiltered-soft-delete-read', {
   valid: [
     valid(
       "async function f(db) { return db.selectFrom('asset').selectAll().where('asset.deletedAt', 'is', null).execute(); }",
@@ -36,6 +30,10 @@ typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
     valid(
       "class S { find() { return this.assetRepository.createQueryBuilder('a').where('a.deletedAt IS NULL').getMany(); } }",
     ),
+    valid(
+      "class S { find() { return this.assetRepository.createQueryBuilder(Asset, 'a').where('a.deletedAt IS NULL').getMany(); } }",
+    ),
+    valid('async function f() { return fetch(1); }'),
     valid('class S { find() { return this.assetRepository.find({ withDeleted: true }); } }'),
     valid(
       'class S { find() { return this.assetRepository.find({ where: { deletedAt: Not(IsNull()) } }); } }',
@@ -56,6 +54,11 @@ typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
     valid("async function f(db) { return db.selectFrom('asset').selectAll().execute(); }", [
       'album__deletedAt',
     ]),
+    ...['asset', 'asset__', 'asset__helper__'].map((entry) =>
+      valid("async function f(db) { return db.selectFrom('asset').selectAll().execute(); }", [
+        entry,
+      ]),
+    ),
   ],
   invalid: [
     invalid(

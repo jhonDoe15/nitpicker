@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.mts';
-import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { fixtureGit, useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { trackedFiles } from '../tracked-files.mts';
 import { LARGE_FILE_BYTES } from '../../project-rules/hygiene-rules.mts';
 import { withoutExcepted } from '../rules.mts';
@@ -25,6 +26,15 @@ const summary = (findings: readonly PathFinding[]) =>
   findings.map(({ rule, path: file }) => `${rule} ${file}`);
 
 describe('committed env files', () => {
+  it('flags a listed env file outside the project without reading it', () => {
+    const { root } = createGitRepository({ 'src/a.ts': 'export {};\n' });
+    const files = ['../outside/.env'];
+
+    expect(summary(collectRepositoryFindings({ projectRoot: root, files }))).toEqual([
+      'committed-env-file ../outside/.env',
+    ]);
+  });
+
   it('flags env files and their variants, but not templates or source files', () => {
     const findings = check({
       '.env': 'API_KEY=sk_live_1\n',
@@ -152,6 +162,16 @@ describe('committed private keys', () => {
       'ssl/server.p12 may hold a private key',
       'ssl/server.pem holds a private key',
     ]);
+  });
+
+  it('passes over a key that git still finds in its index and the folder no longer has', () => {
+    const key = `${PRIVATE_KEY_HEADER}\n${KEY_BODY}\n${PRIVATE_KEY_FOOTER}\n`;
+    const findings = check({ 'config/server.txt': key }, (root) => {
+      fixtureGit(root, ['update-index', '--assume-unchanged', 'config/server.txt']);
+      rmSync(path.join(root, 'config/server.txt'));
+    });
+
+    expect(findings).toEqual([]);
   });
 
   it('leaves throwaway keys and key stores in test and fixture folders', () => {
@@ -417,5 +437,29 @@ describe('committed build output', () => {
       'committed-build-output built/dist|build-output at built/package.json',
       'committed-build-output web/dist|build-output at web/package.json',
     ]);
+  });
+});
+
+describe('a repository that git cannot search', () => {
+  it('fails with what git said', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-no-repository-'));
+    try {
+      expect(() => collectRepositoryFindings({ projectRoot: folder, files: [] })).toThrow(
+        /^git grep failed: fatal: /u,
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('fails with why git could not be started', () => {
+    vi.stubEnv('PATH', '');
+    try {
+      expect(() => collectRepositoryFindings({ projectRoot: tmpdir(), files: [] })).toThrow(
+        new Error('git grep failed: spawnSync git ENOENT'),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

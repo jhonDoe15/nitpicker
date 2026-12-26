@@ -1,12 +1,11 @@
-import { describeRuleFinding as untypedDescribe, RULES_TOOL } from '../rules/rule-hints.mts';
+import { describeRuleFinding, RULES_TOOL } from '../rules/rule-hints.mts';
 import { identitySubject } from '../rules/hints/effects/identity.mts';
-import { createIdentities } from './typed/type-check-views.mts';
+import { createIdentities } from './identities.mts';
 import { withRegexDefects } from '../rules/regexes/regex-defects.mts';
 import { MINIMUM_PYTHON } from '../catalog/python-config.mts';
+import type { Libraries } from '../rules/libraries/typed/library-types.mts';
 import type { IngestedFinding, RulesReportEntry } from './typed/ingest-types.mts';
 
-const describeRuleFinding: (rule: string, subject: string, context: object) => string =
-  untypedDescribe;
 const readReport: (text: string) => readonly RulesReportEntry[] = JSON.parse;
 
 type ToolErrorInput = {
@@ -46,8 +45,8 @@ function tooDeepMessage(subject: string): string {
 }
 
 function described(
-  { rule, subject, data }: { rule: string; subject: string; data: unknown },
-  libraries: unknown,
+  { rule, subject, data }: Pick<RulesReportEntry, 'rule' | 'subject' | 'data'>,
+  libraries: Libraries | undefined,
 ): { message: string; classification: string; hintData?: unknown } {
   if (rule === TOO_DEEP_RULE) {
     return { message: tooDeepMessage(subject), classification: 'descriptive' };
@@ -59,9 +58,9 @@ function described(
   };
 }
 
-export function ingestRulesReport(text: string, libraries?: unknown): IngestedFinding[] {
+export function ingestRulesReport(text: string, libraries?: Libraries): IngestedFinding[] {
   const identify = createIdentities();
-  const entries: readonly RulesReportEntry[] = withRegexDefects(readReport(text));
+  const entries = withRegexDefects(readReport(text));
   return entries.map(({ rule, path, subject, line, data, error, via }) => {
     if (rule === CHECK_FAILED_RULE || rule === SKIPPED_RULE) {
       return toolError({ rule, path, subject, error });

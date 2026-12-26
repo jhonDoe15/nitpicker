@@ -3,6 +3,8 @@
 pub(crate) mod bounds;
 mod flags;
 mod patterns;
+
+pub use patterns::{is_leaving_call, throwing_names};
 mod preconditions;
 mod prototype_keys;
 mod url_parse;
@@ -14,7 +16,10 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-negative-count", bounds::no_negative_count),
     ("no-nan-only-check", bounds::no_nan_only_check),
     ("no-boolean-flag-parameter", flags::no_boolean_flag_parameter),
-    ("no-mismatched-precondition-message", preconditions::no_mismatched_precondition_message),
+    (
+        "no-mismatched-precondition-message",
+        preconditions::no_mismatched_precondition_message,
+    ),
     ("no-unhandled-url-parse", url_parse::no_unhandled_url_parse),
     ("no-prototype-key-access", prototype_keys::no_prototype_key_access),
     ("no-null-branch-fall-through", patterns::no_null_branch_fall_through),

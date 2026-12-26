@@ -1,4 +1,7 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+
 const MODIFIER_WORDS =
   'public|private|protected|internal|override|open|abstract|final|data|sealed|enum|inner|value|suspend|inline|operator|infix|tailrec|external|const|lateinit|actual|expect|annotation|companion';
 const MODIFIER_LINE = new RegExp(
@@ -49,7 +52,7 @@ export function hasModifier(code: string, index: number, word: string): boolean 
 }
 
 function annotationNames(text: string): string[] {
-  return [...text.matchAll(ANNOTATION)].map((match) => match[1] ?? '');
+  return [...text.matchAll(ANNOTATION)].map((match) => textOf(match[1]));
 }
 
 export function isMappedText(text: string): boolean {
@@ -62,6 +65,25 @@ export function isMappedMember(code: string, index: number): boolean {
 
 export function isMappedClass(code: string, index: number): boolean {
   return annotationNames(leadingText(code, index)).some((name) => DATA_MAPPED_CLASS.has(name));
+}
+
+const DEFAULTED = /\bBoolean\?\s*=\s*(?:true|false|Boolean\.(?:TRUE|FALSE))\s*(?=$|[,)\n;])/u;
+const DEFAULT_VALUE = /@(?:\w+:)?(?:[\w.]+\.)?DefaultValue\s*\(\s*[^\s)]/u;
+const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]+\bgroups\b)/u;
+const VALIDATION = /^\s*import\s+(?:jakarta|javax)\.validation\./mu;
+
+export function isAlwaysBound(code: string, header: number, member: string): boolean {
+  const owner = annotationNames(leadingText(code, header));
+  if (!owner.includes('ConfigurationProperties')) {
+    return false;
+  }
+  const checked = owner.includes('Validated') && CONSTRAINED.test(member) && VALIDATION.test(code);
+  return checked || DEFAULTED.test(member) || DEFAULT_VALUE.test(member);
+}
+
+export function memberText(code: string, index: number): string {
+  const end = code.indexOf('\n', index);
+  return `${leadingText(code, index)} ${code.slice(index, end < 0 ? code.length : end)}`;
 }
 
 export function enclosingOpens(code: string): Int32Array<ArrayBuffer> {
@@ -91,10 +113,10 @@ export function typeHeaderAt(code: string, open: number): number | undefined {
     return undefined;
   }
   const keywords = [...window.matchAll(CLASS_KEYWORD)];
-  return keywords.length === 0 ? undefined : from + (keywords.at(-1)?.index ?? 0);
+  return from + present(keywords.at(-1)).index;
 }
 
 export function isMemberLevel(code: string, enclosing: Int32Array, offset: number): boolean {
-  const open = enclosing[offset] ?? -1;
+  const open = present(enclosing[offset]);
   return open === -1 || typeHeaderAt(code, open) !== undefined;
 }

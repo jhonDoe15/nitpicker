@@ -1,18 +1,15 @@
 import ast
 
-from checks.common import dotted_name, own_nodes
+from checks.common import dotted_name, own_nodes, string_value
+from nodes.values import keyword_value
 from security.resolve.scopes import lookup, values_of
 
 PARTIALS = {"functools.partial", "functools.partialmethod", "partial", "partialmethod"}
 MAX_DEPTH = 4
 
 
-def keyword(call, name):
-    return next((k.value for k in call.keywords if k.arg == name), None)
-
-
 def argument(call, index, name):
-    found = keyword(call, name)
+    found = keyword_value(call, name)
     if found is None and index is not None and len(call.args) > index:
         found = call.args[index]
     return found
@@ -20,12 +17,6 @@ def argument(call, index, name):
 
 def has_double_star(call):
     return any(k.arg is None for k in call.keywords)
-
-
-def text_of(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
 
 
 def partial_target(call, aliases):
@@ -43,7 +34,7 @@ def getattr_target(call):
     function = call.func if isinstance(call, ast.Call) else None
     if not (isinstance(function, ast.Name) and function.id == "getattr"):
         return None
-    if len(call.args) < 2 or text_of(call.args[1]) is None:
+    if len(call.args) < 2 or string_value(call.args[1]) is None:
         return None
     attribute = ast.Attribute(value=call.args[0], attr=call.args[1].value)
     return ast.copy_location(attribute, call)
@@ -126,7 +117,7 @@ def dict_entries(node, where, depth=0):
             if key is None:
                 found.extend(dict_entries(value, where, depth + 1))
             else:
-                found.add(text_of(key), value, where)
+                found.add(string_value(key), value, where)
     elif (
         isinstance(node, ast.Call)
         and dotted_name(node.func, where.context.aliases) == "dict"
@@ -174,7 +165,7 @@ def step_writes(name, where):
                     and isinstance(target.value, ast.Name)
                     and target.value.id == name
                 ):
-                    found.add(text_of(target.slice), node.value, where)
+                    found.add(string_value(target.slice), node.value, where)
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             owner = node.func.value
             if isinstance(owner, ast.Name) and owner.id == name:
@@ -189,14 +180,10 @@ def method_writes(call, where):
             found.extend(dict_entries(value, where, 1))
         found.extend(keyword_entries(call.keywords, where, 1))
     elif call.func.attr == "setdefault" and len(call.args) == 2:
-        found.add(text_of(call.args[0]), call.args[1], where)
+        found.add(string_value(call.args[0]), call.args[1], where)
     elif call.func.attr in {"pop", "clear", "popitem"}:
         found.complete = found.complete and call.func.attr == "pop"
     return found
-
-
-def call_keywords(call, where):
-    return keyword_entries(call.keywords, where)
 
 
 def effective_calls(context, where_of):

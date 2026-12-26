@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-union-order-dependence.mts';
 
 const TYPESCRIPT = [
   'export interface Symbol { name: string }',
@@ -36,7 +35,7 @@ function source(body: string): string {
   return `${HEADER}\nexport function run(): void {\n${body}\n}\n`;
 }
 
-tester.run('no-union-order-dependence', rule, {
+tester.run('no-union-order-dependence', {
   valid: [
     'use(config.types[0]); use(config.types.find((entry) => entry.length > 0));',
     'use(union.types.some((member) => checker.isArrayType(member)));',
@@ -97,10 +96,40 @@ tester.run('no-union-order-dependence', rule, {
     .concat(
       [
         "use(checker.typeToString(type) !== 'string | undefined');",
+        "use(checker?.typeToString(type) === 'a | b');",
         `use(\`A | \${String(1)}\` === checker.typeToString(type));`,
       ].map((body) => ({
         ...typed(source(body)),
         errors: [{ messageId: 'typeText', data: { form: '' } }],
       })),
     ),
+});
+
+tester.run('no-union-order-dependence on reads that cannot depend on the order', {
+  valid: [
+    'use(new Set(union.types.flatMap((member) => member.getProperties())));',
+    'use(Object.keys(union.types.flatMap((member) => member.getProperties())));',
+    'if (union.types.at(0)) use(1);',
+    'use(union.types.find((member) => TypeFlags.Null & member.flags));',
+    'const owner = { member: union }; use(union.types.find((member) => member === owner.member));',
+    'type Listed = { types: string[] } | { types: number[] }; const listed = JSON.parse("{}") as Listed; use(listed.types[0]);',
+  ].map((body) => typed(source(body))),
+  invalid: [
+    {
+      ...typed(source('use(union.types.find((member) => member === member.getProperties()));')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(source('use(union.types.find((member) => member.flags < 1));')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(source('use(union.types.find(isObject)); function isObject() { return true; }')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(`${HEADER}\nuse(union.types[0]);\n`),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types[0]`' } }],
+    },
+  ],
 });

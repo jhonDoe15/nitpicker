@@ -46,7 +46,7 @@ done
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED"
 opens="$opens --add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED"
 javac $opens -cp "$ep" -d "$work/tools" "$repo/engine/parity/errorprone/ErrorProneRun.java" \
-  "$repo/languages/java/gradle/errorprone/ErrorProneReport.java"
+  $(find "$repo/languages/java/gradle/errorprone/report" -name '*.java')
 export work ep opens engine repo NULLAWAY
 run_one() {
   local folder=$1 off=NullAway lombok=$2 version=$3

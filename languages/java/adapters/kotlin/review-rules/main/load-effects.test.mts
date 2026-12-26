@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { RuleFinding, SegmentFact } from '../test-support/facts.mts';
-import { routeOf, routed, run } from '../test-support/facts.mts';
+import { segment, routeOf, routed, run } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import {
   argument,
+  callSegment,
   file,
   fn,
   klass,
   loaded,
-  segment,
   testFile,
 } from '../test-support/loose-facts.mts';
 import { loadEffectFindings } from './load-effects.mts';
@@ -90,8 +90,8 @@ describe('class-load effects in Kotlin: what is reported', () => {
       ['java.net.Socket'],
       call('Socket', [], { arguments: args('"h"', '80') }),
     ],
-    ['a file a constructor opens', ['java.io.File'], call('readText', [segment('File', true)])],
-    ['a default import', [], call('start', [segment('ProcessBuilder', true, args('"git"'))])],
+    ['a file a constructor opens', ['java.io.File'], call('readText', [callSegment('File')])],
+    ['a default import', [], call('start', [callSegment('ProcessBuilder', args('"git"'))])],
     [
       'a system property write',
       [],
@@ -100,12 +100,12 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a factory chain',
       [],
-      call('addShutdownHook', [segment('Runtime'), segment('getRuntime', true)]),
+      call('addShutdownHook', [segment('Runtime'), callSegment('getRuntime')]),
     ],
     [
       'a coroutine scope that launches',
       ['kotlinx.coroutines.CoroutineScope'],
-      call('launch', [segment('CoroutineScope', true, args('Dispatchers.IO'))]),
+      call('launch', [callSegment('CoroutineScope', args('Dispatchers.IO'))]),
     ],
     [
       'an imported exit',
@@ -115,7 +115,7 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a builder that is built',
       ['java.net.http.HttpClient'],
-      call('send', [segment('HttpClient'), segment('newBuilder', true), segment('build', true)]),
+      call('send', [segment('HttpClient'), callSegment('newBuilder'), callSegment('build')]),
     ],
     [
       'a top-level timer written in full',
@@ -145,19 +145,19 @@ describe('class-load effects in Kotlin: what is reported', () => {
     [
       'a task the common pool runs',
       ['java.util.concurrent.ForkJoinPool'],
-      call('submit', [segment('ForkJoinPool'), segment('commonPool', true)]),
+      call('submit', [segment('ForkJoinPool'), callSegment('commonPool')]),
     ],
     [
       'a task a scheduled pool schedules',
       ['java.util.concurrent.Executors'],
-      call('schedule', [segment('Executors'), segment('newScheduledThreadPool', true)]),
+      call('schedule', [segment('Executors'), callSegment('newScheduledThreadPool')]),
     ],
     [
       'a task a single scheduled executor schedules',
       ['java.util.concurrent.Executors'],
       call('scheduleAtFixedRate', [
         segment('Executors'),
-        segment('newSingleThreadScheduledExecutor', true),
+        callSegment('newSingleThreadScheduledExecutor'),
       ]),
     ],
   ])('reports %s', (_, paths, item) => {
@@ -170,22 +170,22 @@ describe('class-load effects in Kotlin: what is reported', () => {
         name: 'pool',
         owner: 'Clients',
         local: false,
-        init: [segment('HikariDataSource', true)],
+        init: [callSegment('HikariDataSource')],
       },
       { name: 'source', owner: 'Clients', local: false, type: 'DataSource' },
       {
         name: 'ok',
         owner: 'Clients',
         local: false,
-        init: [segment('OkHttpClient'), segment('Builder', true), segment('build', true)],
+        init: [segment('OkHttpClient'), callSegment('Builder'), callSegment('build')],
       },
     ];
     const context = { kind: 'object', owner: 'Clients', member: 'page' };
     const loads = [
       call('connection', [segment('source')], { call: false, context }),
-      call('execute', [segment('ok'), segment('newCall', true)], { context }),
+      call('execute', [segment('ok'), callSegment('newCall')], { context }),
       call('connection', [segment('pool')], { call: false, context }),
-      call('connection', [segment('load', true)], { call: false, context }),
+      call('connection', [callSegment('load')], { call: false, context }),
     ];
     const findings = findingsOf({
       imports: imports(
@@ -251,12 +251,12 @@ describe('class-load effects in Kotlin: what is left alone', () => {
     ['a regex', [], call('Regex', [], { arguments: args('"[a-z]"') })],
     ['a property read', [], call('getProperty', [segment('System')])],
     ['an environment read, which detekt owns', [], call('getenv', [segment('System')])],
-    ['a thread start, which detekt owns', [], call('start', [segment('Thread', true)])],
+    ['a thread start, which detekt owns', [], call('start', [callSegment('Thread')])],
     ['thread { }, which detekt owns', ['kotlin.concurrent.thread'], call('thread')],
     [
       'Runtime.exec, which detekt owns',
       [],
-      call('exec', [segment('Runtime'), segment('getRuntime', true)]),
+      call('exec', [segment('Runtime'), callSegment('getRuntime')]),
     ],
     ['a socket that does not connect yet', ['java.net.Socket'], call('Socket')],
     [
@@ -320,5 +320,119 @@ describe('class-load effects in Kotlin: what is left alone', () => {
     const tests = testFile({ imports: imports('java.sql.DriverManager'), loads });
 
     expect(run(loadEffectFindings, [tests])).toEqual([]);
+  });
+});
+
+describe('class-load effects through less usual chains', () => {
+  const binding = (name: string, overrides: Loose) => ({
+    name,
+    owner: '',
+    local: false,
+    ...overrides,
+  });
+  const made = (name: string, args: Loose[] = []) => callSegment(name, args);
+  const nameless = (isCall: boolean): SegmentFact =>
+    Object.assign(segment(''), { name: undefined, call: isCall });
+  const found = (loads: unknown[], overrides: Loose = {}) =>
+    lines(findingsOf({ imports: imports('java.io.File'), loads, ...overrides }));
+  const value = ['value 3'];
+  const onBinding = (method: string, chain: SegmentFact[], bindings: Loose[]) =>
+    found([call(method, chain)], { bindings });
+
+  it('follows a binding by a type written in full', () => {
+    const bindings = [binding('target', { type: 'java.io.File' })];
+
+    expect(onBinding('delete', [segment('target')], bindings)).toEqual(value);
+  });
+
+  it('gives up on a binding of a type the project declares', () => {
+    const bindings = [binding('target', { type: 'Mystery' })];
+    const classes = [klass('Mystery', { qualified: 'Mystery' })];
+
+    expect(found([call('delete', [segment('target')])], { bindings, classes })).toEqual([]);
+  });
+
+  it('gives up after three aliases and on a binding without a value', () => {
+    const chain = ['a', 'b', 'c'].map((name, index) =>
+      binding(name, { init: [segment(['b', 'c', 'd'][index] ?? '')] }),
+    );
+    const last = binding('d', { init: [made('File')] });
+
+    expect(onBinding('delete', [segment('a')], [...chain, last])).toEqual([]);
+    expect(onBinding('delete', [segment('b')], [...chain.slice(1), last])).toEqual(value);
+    expect(onBinding('delete', [segment('e')], [binding('e', {})])).toEqual([]);
+  });
+
+  it('gives up when bindings of one name differ', () => {
+    const bindings = [
+      binding('target', { init: [made('File')] }),
+      binding('target', { type: 'String' }),
+    ];
+
+    expect(onBinding('delete', [segment('target')], bindings)).toEqual([]);
+  });
+
+  it('follows a qualified constructor inside a chain', () => {
+    const chain = [segment('java'), segment('io'), made('File')];
+
+    expect(found([call('delete', chain)], { imports: [] })).toEqual(value);
+  });
+
+  it('gives up on an unknown name, on segments without a name and after an opaque one', () => {
+    const opaque: SegmentFact = Object.assign(segment(''), { opaque: true });
+
+    expect(found([call('delete', [segment('other'), nameless(false)])])).toEqual([]);
+    expect(found([call('delete', [nameless(true)])])).toEqual([]);
+    expect(found([call('delete', [nameless(false)])])).toEqual([]);
+    expect(found([call('delete', [made('File'), opaque])])).toEqual([]);
+  });
+
+  it('follows nested classes and factories of a static owner', () => {
+    const bindings = imports('java.net.http.HttpClient', 'java.lang.Thread');
+    const at = (chain: SegmentFact[], method: string) =>
+      found([call(method, chain)], { imports: bindings });
+
+    expect(at([segment('Thread'), made('ofVirtual')], 'start')).toEqual(value);
+    expect(at([segment('Thread'), segment('Builder')], 'start')).toEqual([]);
+    expect(at([segment('Thread'), made('Builder')], 'start')).toEqual(value);
+    expect(at([segment('Thread'), segment('current')], 'start')).toEqual([]);
+    expect(at([segment('Thread'), nameless(false)], 'start')).toEqual([]);
+  });
+
+  it('keeps the builder type until build', () => {
+    const bindings = [binding('client', { type: 'HttpClient' })];
+    const chain = [segment('client'), made('newBuilder'), made('version'), made('build')];
+
+    expect(
+      found([call('send', chain)], { bindings, imports: imports('java.net.http.HttpClient') }),
+    ).toEqual(value);
+  });
+
+  it('loses the type after a member that makes nothing known', () => {
+    const chain = [made('File'), made('foo'), segment('bar'), nameless(true), nameless(false)];
+
+    expect(found([call('delete', chain)])).toEqual([]);
+    expect(found([call('delete', [made('File'), nameless(true)])])).toEqual([]);
+    expect(found([call('delete', [made('File'), nameless(false)])])).toEqual([]);
+    expect(found([call('delete', [made('File'), segment('parentFile')])])).toEqual([]);
+  });
+
+  it('reads calls recorded without arguments', () => {
+    const bare = (name: string, receiver: SegmentFact[] = []) =>
+      call(name, receiver, { arguments: undefined });
+    const writer = imports('java.io.PrintWriter');
+
+    expect(found([bare('PrintWriter')], { imports: writer })).toEqual([]);
+    expect(found([bare('delete', [made('File')])])).toEqual(value);
+    expect(found([bare('exitProcess')], { imports: imports('kotlin.system.exitProcess') })).toEqual(
+      value,
+    );
+  });
+
+  it('reads nothing from a file without recorded loads or bindings', () => {
+    expect(found([], { loads: undefined })).toEqual([]);
+    expect(
+      found([call('delete', [segment('target')])], { bindings: undefined, imports: [] }),
+    ).toEqual([]);
   });
 });

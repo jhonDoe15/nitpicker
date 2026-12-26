@@ -20,7 +20,7 @@ fn operands(out: &mut String, flow: &MethodFlow) {
 
 pub fn text(program: &Program, summaries: &Summaries) -> String {
     let mut out = String::new();
-    for flow in program.all() {
+    for flow in program.all().iter() {
         let (owner, def) = (flow.owner_name(), flow.def());
         let analyzed = u8::from(flow.analyzed());
         writeln!(
@@ -29,26 +29,36 @@ pub fn text(program: &Program, summaries: &Summaries) -> String {
             def.name,
             def.desc,
             u8::from(flow.external),
-            flow.name,
-            flow.file
+            flow.name(),
+            flow.file()
         )
         .expect("writing to a string");
-        for found in program.loops(&flow).iter() {
+        for found in program.loops(flow).iter() {
             let attempts: Vec<String> = found.attempts.iter().map(|(from, to)| format!("{from}-{to}")).collect();
-            writeln!(out, " L {} {} {} {}", found.start, found.end, u8::from(found.paging), attempts.join(","))
-                .expect("writing to a string");
+            writeln!(
+                out,
+                " L {} {} {} {}",
+                found.start,
+                found.end,
+                u8::from(found.paging),
+                attempts.join(",")
+            )
+            .expect("writing to a string");
         }
-        for lambda in program.lambdas(&flow).iter() {
-            let reference = lambda
-                .reference
-                .as_ref()
-                .map_or("-".to_string(), |target| program::key(&target.owner, &target.name, &target.desc));
+        for lambda in program.lambdas(flow).iter() {
+            let reference = lambda.reference.as_ref().map_or("-".to_string(), |target| {
+                program::key(&target.owner, &target.name, &target.desc)
+            });
             let bodies: Vec<String> = lambda
                 .bodies
                 .iter()
                 .map(|body| program::key(body.owner_name(), &body.def().name, &body.def().desc))
                 .collect();
-            let argument = if lambda.consumer.is_some() { lambda.argument.to_string() } else { "-1".to_string() };
+            let argument = if lambda.consumer.is_some() {
+                lambda.argument.to_string()
+            } else {
+                "-1".to_string()
+            };
             writeln!(
                 out,
                 " U {} {reference} [{}] {} {argument} {}",
@@ -62,7 +72,7 @@ pub fn text(program: &Program, summaries: &Summaries) -> String {
         for (kind, path) in summaries.of(program, owner, &def.name, &def.desc).0 {
             writeln!(out, " S {kind} {}", path.join(">")).expect("writing to a string");
         }
-        operands(&mut out, &flow);
+        operands(&mut out, flow);
     }
     out
 }

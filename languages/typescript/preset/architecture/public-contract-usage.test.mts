@@ -1,11 +1,13 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
-import { findUnusedPublicContractMethods } from './public-contract-usage.mts';
+import { findUnusedPublicContractMethods, hasImplementingClass } from './public-contract-usage.mts';
 
 const IMPLEMENTED_PORT =
   'export interface Port { required(): void; optional(): void; } ' +
   'export class Implementation implements Port { required() {} optional() {} }';
+
+const INDEXED = 'declare global { interface Array<T> { length: number; [at: number]: T; } }';
 
 type LookupSpy = (name: string | symbol) => void;
 
@@ -93,6 +95,27 @@ it('recognizes method references passed through destructuring', () => {
   expect(
     analyzeFixture('const { required, optional: run } = new Implementation(); required(); run();'),
   ).toEqual([]);
+});
+
+it.each([
+  'function run({ required, optional }: Port) { required(); optional(); } run(new Implementation());',
+  'const run = ({ inner: { required, optional } }: { inner: Port }) => { required(); optional(); }; run;',
+  'const make: (use: (port: Port) => void) => void = () => {}; make(({ required, optional }) => {});',
+  'const { "required": x, ["optional"]: y }: Port = new Implementation(); x(); y();',
+  'let required, y; const port: Port = new Implementation(); ({ required, optional: y } = port);',
+  'let x, y; const port: { inner: Port } = { inner: new Implementation() }; ({ inner: { required: x, optional: y } } = port);',
+  `${INDEXED} let x, y; const ports: Port[] = []; for ({ required: x, optional: y } of ports) {}`,
+  `${INDEXED} let x, y; const all: { inner: Port }[] = []; [{ inner: { required: x, optional: y } }] = all;`,
+])('counts a member read by a destructuring pattern: %s', (consumer) => {
+  expect(analyzeFixture(consumer)).toEqual([]);
+});
+
+it.each([
+  'const required = 1; const optional = 2; const held = { required, optional }; held;',
+  "const key = 'required'; const read = (port: Port) => { const { [key]: x, ...others } = port; return x; }; read;",
+  'let held; const run = () => {}; held = { required: run, optional: [{ optional: run }] };',
+])('does not count an object literal that is no pattern: %s', (consumer) => {
+  expect(analyzeFixture(consumer).map(({ method }) => method)).toEqual(['optional', 'required']);
 });
 
 it('recognizes literal element access through the public interface', () => {
@@ -191,4 +214,26 @@ it('leaves out methods a contract inherits from a library interface', () => {
       extra: { '/lib.listing.d.ts': 'export interface Listing { values(): unknown[]; }' },
     }),
   ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
+});
+
+it('does not count an array binding as a use of a contract method', () => {
+  expect(
+    analyzeFixture(
+      'const port: Port = new Implementation(); port.optional(); const [required] = [1];',
+    ),
+  ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
+});
+
+it('reports a contract method that the implementing class does not declare', () => {
+  const contract =
+    'export interface Port { required(): void; optional(): void; } ' +
+    'export class Implementation implements Port { required() {} }';
+
+  expect(analyzeFixture('new Implementation().required();', '', { contract })).toEqual([
+    { file: 'contract.ts', contract: 'Port', method: 'optional' },
+  ]);
+});
+
+it('fails instead of passing over a listed source file that cannot be read', () => {
+  expect(() => hasImplementingClass(['/nowhere/missing.ts'], '/nowhere')).toThrow(/ENOENT/u);
 });

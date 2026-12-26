@@ -11,25 +11,19 @@ import {
   javascriptAnalyzers,
 } from '../../typescript/preset/diff/configured-analyzers.mts';
 import {
-  readHeadPolicy as untypedReadHeadPolicy,
-  readLayout as untypedReadLayout,
-} from '../../typescript/preset/head-policy.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
+  readHeadPolicy,
+  readLayout,
   withHeadPolicyFile,
-} from '../../typescript/adapters/dependency-graph/typed/head-policy-views.mts';
-import {
-  resolveLayout as untypedResolveLayout,
-  resolveLayoutFor as untypedResolveLayoutFor,
-} from '../../typescript/preset/layout.mts';
-import { createQualityChecks as untypedCreateQualityChecks } from '../../typescript/preset/quality-checks.mts';
-import { isJavascriptPolicy } from './javascript-preset.mts';
+  resolveHeadPolicy,
+} from '../../typescript/preset/head-policy.mts';
+import { resolveLayout, resolveLayoutFor } from '../../typescript/preset/layout.mts';
+import { createQualityChecks } from '../../typescript/preset/quality-checks.mts';
+import { isJavascriptPolicy, JAVASCRIPT_PRESET } from './javascript-preset.mts';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
-import { loadLanguages } from '../../../core/languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../core/languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 type Layout = ProjectLayout & {
   readonly unitTestGlobs: readonly string[];
@@ -42,25 +36,6 @@ type PresetAnalyzer = Analyzer & {
     readonly toolRoot: string;
   }) => { readonly args: readonly string[] };
 };
-type QualityCheck = {
-  readonly name: string;
-  readonly patterns?: readonly string[];
-  readonly configurationFiles: readonly string[];
-};
-
-type QualityChecks = {
-  create(layout?: Layout): {
-    readonly staticChecks: QualityCheck[];
-    readonly qualityAreaChecks: QualityCheck[];
-  };
-};
-
-const readHeadPolicy = untypedReadHeadPolicy;
-const readLayout: (environment: Readonly<Record<string, string>>) => Layout = untypedReadLayout;
-const resolveLayout: (config?: object, roots?: string[], options?: { javascript: true }) => Layout =
-  untypedResolveLayout;
-const resolveLayoutFor: (policy?: ResolvedHeadPolicy) => Layout = untypedResolveLayoutFor;
-const createQualityChecks: QualityChecks['create'] = untypedCreateQualityChecks;
 
 function hasInvocation(analyzer: Analyzer): analyzer is PresetAnalyzer {
   return typeof analyzer['createInvocation'] === 'function';
@@ -71,7 +46,7 @@ const entryPath = fileURLToPath(
 );
 
 const packageRoot = fileURLToPath(new URL('../../..', import.meta.url));
-const javascriptPolicy = resolveHeadPolicy({ preset: 'javascript' });
+const javascriptPolicy = resolveHeadPolicy({ preset: JAVASCRIPT_PRESET });
 
 const packageAnalyzers = configuredAnalyzers({});
 const javascriptPackageAnalyzers = javascriptAnalyzers({});
@@ -100,12 +75,14 @@ describe('preset selection', () => {
       ...analyzersOf(createHygieneAnalyzers(entryPath)),
     ]);
 
-    expect(fingerprint(presetAnalyzers({ preset: 'typescript' }, undefined, {}))).toEqual(expected);
+    expect(fingerprint(presetAnalyzers({ preset: DEFAULT_PRESET }, undefined, {}))).toEqual(
+      expected,
+    );
     expect(fingerprint(presetAnalyzers({}, undefined, {}))).toEqual(expected);
   });
 
   it('runs the JavaScript analyzer set for the javascript preset', () => {
-    const selected = fingerprint(presetAnalyzers({ preset: 'javascript' }, undefined, {}));
+    const selected = fingerprint(presetAnalyzers({ preset: JAVASCRIPT_PRESET }, undefined, {}));
 
     expect(selected).toEqual(
       fingerprint([
@@ -117,7 +94,7 @@ describe('preset selection', () => {
   });
 
   it('adds the repository hygiene checks to every preset', () => {
-    const presets = ['typescript', 'javascript', 'java', 'kotlin', 'python'];
+    const presets = [DEFAULT_PRESET, JAVASCRIPT_PRESET, 'java', 'kotlin', 'python'];
     expect(
       presets.map((preset) => analyzerNames(presetAnalyzers({ preset }, undefined, {})).at(-1)),
     ).toEqual(presets.map(() => 'repository-hygiene'));
@@ -133,8 +110,8 @@ describe('preset selection', () => {
   });
 
   it('recognises the javascript preset in a head policy only', () => {
-    expect(isJavascriptPolicy({ preset: 'javascript' })).toBe(true);
-    expect(isJavascriptPolicy({ preset: 'typescript' })).toBe(false);
+    expect(isJavascriptPolicy({ preset: JAVASCRIPT_PRESET })).toBe(true);
+    expect(isJavascriptPolicy({ preset: DEFAULT_PRESET })).toBe(false);
     expect(isJavascriptPolicy({})).toBe(false);
     expect(isJavascriptPolicy(undefined)).toBe(false);
   });
@@ -142,10 +119,10 @@ describe('preset selection', () => {
 
 describe('head policy preset', () => {
   it('carries the javascript preset to the runners', () => {
-    expect(javascriptPolicy.preset).toBe('javascript');
+    expect(javascriptPolicy.preset).toBe(JAVASCRIPT_PRESET);
     withHeadPolicyFile(javascriptPolicy, (policyFile) => {
       const environment = { NITPICKER_POLICY: policyFile };
-      expect(readHeadPolicy(environment).preset).toBe('javascript');
+      expect(readHeadPolicy(environment).preset).toBe(JAVASCRIPT_PRESET);
       const { javascript, entryExtensions } = readLayout(environment);
       expect({ javascript, entryExtensions }).toEqual({
         javascript: true,
@@ -155,7 +132,7 @@ describe('head policy preset', () => {
   });
 
   it('leaves the head policy of other presets without a preset key', () => {
-    const policies = ['typescript', 'java', undefined].map((preset) =>
+    const policies = [DEFAULT_PRESET, 'java', undefined].map((preset) =>
       resolveHeadPolicy({ preset }),
     );
     expect(policies.map((policy) => 'preset' in policy)).toEqual(policies.map(() => false));
@@ -213,7 +190,7 @@ describe('javascript layout', () => {
     expect(resolveLayoutFor().javascript).toBe(false);
     const { sourceRoots, exclude, javascript } = resolveLayoutFor(
       resolveHeadPolicy({
-        preset: 'javascript',
+        preset: JAVASCRIPT_PRESET,
         layout: { sourceRoots: ['lib'] },
         exclude: ['x/**'],
       }),
@@ -281,7 +258,10 @@ describe('javascript prettier patterns', () => {
 });
 
 describe('javascript analyzers with a customized policy', () => {
-  const customized = resolveHeadPolicy({ preset: 'javascript', layout: { sourceRoots: ['lib'] } });
+  const customized = resolveHeadPolicy({
+    preset: JAVASCRIPT_PRESET,
+    layout: { sourceRoots: ['lib'] },
+  });
 
   function invocation(analyzers: readonly Analyzer[], name: string) {
     return analyzers

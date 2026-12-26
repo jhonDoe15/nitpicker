@@ -1,3 +1,4 @@
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import {
   existsSync,
   mkdirSync,
@@ -8,7 +9,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { SpawnSyncReturns } from 'node:child_process';
 import path from 'node:path';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ function tokensOf(argumentFile: string): string[] {
 
 function fakeJdk({ version = '21.0.4', compiles = true } = {}) {
   const compilations: string[][] = [];
-  const spawn = (_command: string, args: readonly string[]): SpawnSyncReturns<string> => {
+  const spawn = (_command: string, args: readonly string[]): SpawnResult => {
     if (args[0] === '-XshowSettings:properties') {
       return spawnResult({
         status: 0,
@@ -132,5 +132,30 @@ describe('compiledProgram', () => {
     expect(
       readdirSync(path.join(String(process.env['XDG_CACHE_HOME']), 'nitpicker', 'effects')),
     ).toEqual([]);
+  });
+});
+
+describe('the JDK identity of a helper program', () => {
+  const identityFrom = (status: number, stderr: string) => () =>
+    compiledProgram({
+      tool: 'The effects engine',
+      name: 'effects',
+      sources: [],
+      version: '1',
+      libraries: [],
+      cwd: temporary('nitpicker-programs-identity-'),
+      spawn: () => spawnResult({ status, stderr }),
+    });
+
+  it('is refused with what java printed when java -version fails', () => {
+    expect(identityFrom(1, 'Unrecognized option')).toThrow(
+      'The effects engine need the JDK identity, but java -version failed: Unrecognized option',
+    );
+  });
+
+  it('is refused when java reports no version property', () => {
+    expect(identityFrom(0, '    java.vendor = Acme\n')).toThrow(
+      'The effects engine need the JDK identity, but java reported no java.version',
+    );
   });
 });

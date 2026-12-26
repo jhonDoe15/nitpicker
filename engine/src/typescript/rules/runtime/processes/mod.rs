@@ -2,11 +2,12 @@
 //! arguments are resolved to.
 pub mod arguments;
 pub mod bindings;
-pub mod calls;
 pub mod callees;
+pub mod calls;
 pub mod events;
 pub mod messages;
 pub mod output;
+pub mod repository;
 pub mod resolve;
 pub mod results;
 pub mod timeouts;

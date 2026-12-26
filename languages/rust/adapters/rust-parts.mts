@@ -8,6 +8,7 @@ import { runMutants } from './mutation/cargo-mutants.mts';
 import { mutationFindings } from './mutation/mutant-findings.mts';
 import { isTestLine, readRustSources } from './structure/rust-sources.mts';
 import { runTests } from './tests/cargo-tests.mts';
+import { inSharedBuild } from './tests/shared/shared-build.mts';
 import { testFindings } from './tests/test-findings.mts';
 import {
   RUST_DEPENDENCIES_ANALYZER_NAME,
@@ -44,8 +45,8 @@ function productionCode(sources: readonly RustSource[]) {
 }
 
 function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {
-  const testRun = runTests(context, workspace);
-  const sources = readRustSources(context.projectRoot);
+  const testRun = inSharedBuild({ context, workspace }, (build) => runTests(build, workspace));
+  const sources = readRustSources(context.projectRoot, context.environment);
   const { lineOf, functionText } = lineReader(sources);
   const functions =
     testRun.coverage === undefined
@@ -82,7 +83,7 @@ function mutation(
     return [];
   }
   const run = runMutants(context, workspace);
-  const { lineOf } = lineReader(readRustSources(context.projectRoot));
+  const { lineOf } = lineReader(readRustSources(context.projectRoot, context.environment));
   return mutationFindings(run, {
     projectRoot: context.projectRoot,
     workspaceRoot: workspace.workspaceRoot,

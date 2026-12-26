@@ -60,6 +60,7 @@ func docLine(comment DocComment) string {
 	return strings.Join([]string{
 		comment.Name, comment.Qualifier, strings.Join(comment.Lines, " / "),
 		map[bool]string{true: "detailed", false: ""}[comment.Detailed],
+		comment.Kind,
 	}, " | ")
 }
 
@@ -75,15 +76,15 @@ func TestListsDocCommentsOfDeclarationsWithTheirProse(t *testing.T) {
 		lines = append(lines, docLine(comment))
 	}
 	want := []string{
-		"Cart |  | Cart holds the items a shopper picked. | ",
-		"Items | Cart.Items | Items is the items. | ",
-		"Total | Cart.Total | Total adds up / the prices. | detailed",
-		"MaxItems |  | MaxItems is the most items a cart holds. | ",
-		"Reader, Writer |  | Reader reads. | ",
-		"Min, Max |  | Min, Max. | ",
-		"Block |  | Block returns the thing the / caller wants. | ",
-		"Store |  | Store keeps carts: / in memory / on disk | ",
-		"Load | Store.Load | Load loads. | ",
+		"Cart |  | Cart holds the items a shopper picked. |  | type",
+		"Items | Cart.Items | Items is the items. |  | ",
+		"Total | Cart.Total | Total adds up / the prices. | detailed | ",
+		"MaxItems |  | MaxItems is the most items a cart holds. |  | ",
+		"Reader, Writer |  | Reader reads. |  | ",
+		"Min, Max |  | Min, Max. |  | ",
+		"Block |  | Block returns the thing the / caller wants. |  | ",
+		"Store |  | Store keeps carts: / in memory / on disk |  | type",
+		"Load | Store.Load | Load loads. |  | ",
 	}
 	if !reflect.DeepEqual(lines, want) {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))

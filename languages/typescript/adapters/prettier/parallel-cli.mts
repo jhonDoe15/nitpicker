@@ -1,7 +1,11 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process';
-import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
+import { writeNewLines } from '../../../../shared/filesystem.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 
 const EXCLUSION_FILE_NAME = '.nitpicker-diff-prettier-exclude';
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
@@ -149,7 +153,7 @@ function writeExclusionFile(projectRoot: string, exclusionLines: readonly string
   }
   const exclusionPath = trackTemporaryPath(path.join(projectRoot, EXCLUSION_FILE_NAME));
   try {
-    writeFileSync(exclusionPath, `${exclusionLines.join('\n')}\n`, { flag: 'wx' });
+    writeNewLines(exclusionPath, exclusionLines, (line) => line);
     return { path: exclusionPath };
   } catch (error) {
     untrackTemporaryPath(exclusionPath);

@@ -1,12 +1,15 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { TRI_STATE_BOOLEAN } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { parenDepths, splitArguments } from '../kotlin-source.mts';
 import {
   enclosingOpens,
   hasModifier,
+  isAlwaysBound,
   isMappedClass,
   isMappedMember,
   isMappedText,
   isMemberLevel,
+  memberText,
   typeHeaderAt,
 } from './declarations.mts';
 import type { Scanned, Subjected } from '../typed/scan-shapes.mts';
@@ -39,11 +42,11 @@ function triStateParameter(text: string): string | undefined {
 function partFindings(
   code: string,
   part: { readonly start: number; readonly end: number },
-  name: string,
+  { name, owner }: { readonly name: string; readonly owner: number | undefined },
 ): Subjected[] {
   const text = code.slice(part.start, part.end);
   const parameter = triStateParameter(text);
-  if (parameter === undefined) {
+  if (parameter === undefined || (owner !== undefined && isAlwaysBound(code, owner, text))) {
     return [];
   }
   return [
@@ -57,9 +60,12 @@ function partFindings(
 
 function parameterFindings(code: string, header: RegExpExecArray, open: number): Subjected[] {
   const { parts, close } = splitArguments(code, open);
-  const name = header[2] ?? header[4] ?? header[5] ?? '';
+  const name = present(header[2] ?? header[4] ?? header[5]);
   const mapped = header[3] === 'class' && isMappedClass(code, header.index);
-  const parameters = mapped ? [] : parts.flatMap((part) => partFindings(code, part, name));
+  const owner = header[3] === 'class' ? header.index : undefined;
+  const parameters = mapped
+    ? []
+    : parts.flatMap((part) => partFindings(code, part, { name, owner }));
   return header[1] === 'fun' ? [...parameters, ...returnFindings(code, close, name)] : parameters;
 }
 
@@ -77,8 +83,11 @@ function returnFindings(code: string, close: number, name: string): Subjected[] 
 }
 
 function isMappedProperty(code: string, enclosing: Int32Array, index: number): boolean {
-  const owner = typeHeaderAt(code, enclosing[index] ?? -1);
-  return isMappedMember(code, index) || (owner !== undefined && isMappedClass(code, owner));
+  const owner = typeHeaderAt(code, present(enclosing[index]));
+  const bound = owner !== undefined && isAlwaysBound(code, owner, memberText(code, index));
+  return (
+    bound || isMappedMember(code, index) || (owner !== undefined && isMappedClass(code, owner))
+  );
 }
 
 function propertyFindings(code: string): Subjected[] {
@@ -94,8 +103,8 @@ function propertyFindings(code: string): Subjected[] {
     )
     .map((match) => ({
       rule: TRI_STATE_BOOLEAN,
-      offset: match.index + match[0].lastIndexOf(match[2] ?? ''),
-      subject: match[1] ?? '',
+      offset: match.index + match[0].lastIndexOf(present(match[2])),
+      subject: present(match[1]),
     }));
 }
 

@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import {
   IOREDIS_HEAD,
@@ -9,7 +8,7 @@ import {
 const ioredis = redisCases(ormProject('ioredis-mget'), IOREDIS_HEAD);
 const nodeRedis = redisCases(ormProject('node-redis-mget'), NODE_REDIS_HEAD);
 
-ioredis.project.tester.run('ioredis get in a loop', ioInLoop, {
+ioredis.project.tester.run('no-io-in-loop: ioredis get in a loop', {
   valid: [
     ioredis.clean(`export async function run() {
   const valueByKey = new Map<string, string | null>();
@@ -24,6 +23,54 @@ ioredis.project.tester.run('ioredis get in a loop', ioInLoop, {
 `),
   ],
   invalid: [
+    ioredis.pair(
+      `export async function run() {
+  for (const id of ids) {
+    const v\\u0061lue = await redis.get(id);
+    out.push(v\\u0061lue);
+  }
+}
+`,
+      `export async function run() {
+  const valueByKey = new Map<string, string | null>();
+  for (let index = 0; index < ids.length; index += 500) {
+    const part = ids.slice(index, index + 500);
+    const values = await redis.mget(part);
+    for (const [offset, key] of part.entries()) {
+      valueByKey.set(key, values[offset] ?? null);
+    }
+  }
+  for (const id of ids) {
+    const v\\u0061lue = valueByKey.get(id) ?? null;
+    out.push(v\\u0061lue);
+  }
+}
+`,
+    ),
+    ioredis.pair(
+      `export async function run() {
+  for (const id of ids) {
+    const value /* kept */: string | null = await redis.get(id);
+    out.push(value);
+  }
+}
+`,
+      `export async function run() {
+  const valueByKey = new Map<string, string | null>();
+  for (let index = 0; index < ids.length; index += 500) {
+    const part = ids.slice(index, index + 500);
+    const values = await redis.mget(part);
+    for (const [offset, key] of part.entries()) {
+      valueByKey.set(key, values[offset] ?? null);
+    }
+  }
+  for (const id of ids) {
+    const value /* kept */: string | null = valueByKey.get(id) ?? null;
+    out.push(value);
+  }
+}
+`,
+    ),
     ioredis.pair(
       `export async function run() {
   for (const id of ids) {
@@ -295,7 +342,7 @@ ioredis.project.tester.run('ioredis get in a loop', ioInLoop, {
   ],
 });
 
-nodeRedis.project.tester.run('node-redis get in a loop', ioInLoop, {
+nodeRedis.project.tester.run('no-io-in-loop: node-redis get in a loop', {
   valid: [],
   invalid: [
     nodeRedis.pair(

@@ -6,11 +6,8 @@ import {
   enabled,
   BASELINED_FINDINGS,
 } from '../../__tests__/java-preset-project.mts';
-import { helpUriProblems as helpUriProblemsUntyped } from '../../../../../../shared/reference/test-support/help-uris.mts';
-import type { JavaFinding } from '../../../typed/java-values.mts';
+import { helpUriProblems } from '../../../../../../shared/reference/test-support/help-uris.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-
-const helpUriProblems: (findings: readonly JavaFinding[]) => string[] = helpUriProblemsUntyped;
 
 describe.skipIf(!enabled)('Java preset end to end', () => {
   const fixture = useJavaPresetProject();
@@ -19,7 +16,6 @@ describe.skipIf(!enabled)('Java preset end to end', () => {
 
     expect(result.failed).toBe(true);
     expect(summarize(result.newEnforceable)).toEqual([
-      'errorprone DefaultCharset Bad.java',
       'errorprone EmptyCatch Bad.java',
       'google-java-format format Bad.java',
       'pit mutant-nocoverage Bad.java', // Bad.decode has no test

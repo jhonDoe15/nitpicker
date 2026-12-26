@@ -1,13 +1,9 @@
-import { realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { publishHeadPolicy } from '../conventions/resolve.mts';
-import { withProjectTestFiles } from '../../languages/typescript/preset/test-runner/test-files/project-test-files.mts';
-import {
-  configureAll,
-  presetAnalyzers,
-  withRepositoryChecks,
-} from '../configuration/preset-analyzers.mts';
+import { presetAnalyzers, withRepositoryChecks } from '../configuration/preset-analyzers.mts';
+import { configureAnalyzers } from '../configuration/configure-analyzers.mts';
 import { describeConfigOverrides, loadConfig } from '../configuration/config.mts';
 import { parseDrillDownOptions, unknownArgumentError } from '../diff/comparison/cli.mts';
 import { didYouMean } from '../../shared/messages/closest-match.mts';
@@ -38,6 +34,8 @@ import {
   troubleshootingError,
   troubleshootingSentence,
 } from '../../shared/messages/troubleshooting.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
+import { assertEnvironmentSettings } from '../configuration/environment/environment-settings.mts';
 
 type CacheCli = {
   readonly arguments_: readonly string[];
@@ -71,13 +69,18 @@ function selectedAnalyzers(
       ? selectAnalyzers(configured, options.analyzerNames)
       : selectAnalyzerShard(configured, options.shardCount, options.shardIndex),
   );
-  if (selected.length === 0) throw new Error('No quality analyzers are configured.');
+  if (selected.length === 0) {
+    throw new Error('No quality analyzers are configured.');
+  }
   return selected;
 }
 
 function writableStore(projectRoot: string, cli: CacheCli): CacheStore {
+  assertEnvironmentSettings(cli.environment);
   const { remote, warnings } = resolveCacheStore({ projectRoot, environment: cli.environment });
-  for (const warning of warnings) cli.stderr.write(`nitpicker: ${warning}\n`);
+  for (const warning of warnings) {
+    cli.stderr.write(`nitpicker: ${warning}\n`);
+  }
   if (remote === undefined) {
     throw troubleshootingError(
       'nitpicker cache publish requires NITPICKER_CACHE_URL',
@@ -99,15 +102,15 @@ function rejectUnsupportedOptions(commandArguments: readonly string[]): void {
   }
 }
 
-function validateCommand(arguments_: readonly string[]): void {
-  const [command, extra] = arguments_;
+function validateCommand(commandArguments: readonly string[]): void {
+  const [command, extra] = commandArguments;
   if (command === undefined) {
     throw new Error(CACHE_USAGE);
   }
   if (command !== 'publish') {
     const suggestion = didYouMean(command, ['publish'], '');
     throw new Error(
-      `Unknown cache command: ${arguments_.join(' ')}${suggestion === '' ? '.' : suggestion} ${CACHE_USAGE}`,
+      `Unknown cache command: ${commandArguments.join(' ')}${suggestion === '' ? '.' : suggestion} ${CACHE_USAGE}`,
     );
   }
   if (extra !== undefined) {
@@ -143,7 +146,9 @@ function writeOutcome({
     `Published ${String(analyzersPublished.length)} of ${String(selected.length)} base snapshots` +
       ` for ${result.commitSha}${result.published.length === 0 ? '' : `: ${result.published.join(', ')}`}\n`,
   );
-  for (const skipped of result.skipped) stdout.write(`Not published: ${skipped}\n`);
+  for (const skipped of result.skipped) {
+    stdout.write(`Not published: ${skipped}\n`);
+  }
   const help = troubleshootingSentence(TROUBLESHOOTING_ANCHORS.cachePublishFails);
   if (result.skipped.length > 0 && help !== undefined) {
     stdout.write(`${help}\n`);
@@ -158,7 +163,7 @@ function configuredAnalyzers(
 ): readonly ProfiledAnalyzer[] {
   const { environment } = cli;
   return withRepositoryChecks(
-    configureAll(presetAnalyzers(config, cli.analyzers, environment), config, {
+    configureAnalyzers(presetAnalyzers(config, cli.analyzers, environment), config, {
       headPolicy: policy,
       environment,
     }),
@@ -179,7 +184,7 @@ function publishedAnalyzers(
   const detectedPolicy = publishHeadPolicy(config, projectRoot, {
     maven: cli.environment['NITPICKER_MAVEN'],
   });
-  const headPolicy: unknown = withProjectTestFiles(detectedPolicy, {
+  const headPolicy = typescriptRuntime.withProjectTestFiles(detectedPolicy, {
     projectRoot,
     liveProjectRoot: projectRoot,
     analyzers: selectedAnalyzers(configuredAnalyzers(cli, config, detectedPolicy), options),
@@ -190,7 +195,7 @@ function publishedAnalyzers(
   };
 }
 
-export function runCacheCommand(cli: CacheCli): number {
+export async function runCacheCommand(cli: CacheCli): Promise<number> {
   rejectUnsupportedOptions(cli.arguments_);
   const options = parseDrillDownOptions(cli.arguments_);
   const remainingArguments = textsOf(options.remainingArguments);
@@ -202,13 +207,15 @@ export function runCacheCommand(cli: CacheCli): number {
   const projectRoot = textOf(
     cli.currentProjectRoot === undefined
       ? resolveProjectRoot()
-      : realpathSync(cli.currentProjectRoot),
+      : await realpath(cli.currentProjectRoot),
   );
   const config: NitpickerConfig = loadConfig(projectRoot, { overlay: cli.configOverlay });
   const { headPolicy, selected } = publishedAnalyzers(cli, { config, projectRoot, options });
   const store = writableStore(projectRoot, cli);
-  const repositoryRoot = realpathSync(runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim());
-  const published = publishBaseSnapshot({
+  const repositoryRoot = await realpath(
+    runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim(),
+  );
+  const published = await publishBaseSnapshot({
     repositoryRoot,
     projectRelativePath: path.relative(repositoryRoot, projectRoot) || '.',
     liveProjectRoot: projectRoot,

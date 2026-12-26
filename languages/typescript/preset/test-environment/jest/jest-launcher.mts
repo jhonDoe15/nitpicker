@@ -1,4 +1,4 @@
-import { findPackageJSON as untypedFindPackageJSON } from '../../../../../core/tooling/package-lookup/package-json.mts';
+import { findPackageJSON } from '../../../../../core/tooling/package-lookup/package-json.mts';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +9,7 @@ import {
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { withoutOptions } from '../../test-runner/script-command.mts';
 import { JEST_OPTIONS_NITPICKER_SETS } from '../../test-runner/runners.mts';
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 
 type LauncherEntry = { readonly packageName: string; readonly bin: string };
 
@@ -18,70 +19,53 @@ type JestTool = {
   readonly trailing: string[];
 };
 
-const lookupPackageJSON: unknown = untypedFindPackageJSON;
+const LAUNCHERS: ReadonlyMap<string, LauncherEntry> = new Map([
+  ['react-scripts', { packageName: 'react-scripts', bin: 'bin/react-scripts.js' }],
+  ['craco', { packageName: '@craco/craco', bin: 'dist/bin/craco.js' }],
+  ['react-app-rewired', { packageName: 'react-app-rewired', bin: 'bin/index.js' }],
+  ['rescripts', { packageName: '@rescripts/cli', bin: 'bin/rescripts.js' }],
+]);
 
-function findPackageJSON(specifier: string, base: string): string | undefined {
-  if (typeof lookupPackageJSON !== 'function') {
-    throw new TypeError('findPackageJSON is not a function');
-  }
-  const found: unknown = Reflect.apply(lookupPackageJSON, undefined, [specifier, base]);
-  return typeof found === 'string' ? found : undefined;
-}
+type Launcher = LauncherEntry & { readonly name: string; readonly projectRoot: string };
 
-const LAUNCHERS: Readonly<Record<string, LauncherEntry>> = {
-  'react-scripts': { packageName: 'react-scripts', bin: 'bin/react-scripts.js' },
-  craco: { packageName: '@craco/craco', bin: 'dist/bin/craco.js' },
-  'react-app-rewired': { packageName: 'react-app-rewired', bin: 'bin/index.js' },
-  rescripts: { packageName: '@rescripts/cli', bin: 'bin/rescripts.js' },
-};
-
-function launcherEntry(launcher: string): LauncherEntry {
-  const entry = LAUNCHERS[launcher];
-  if (entry === undefined) {
-    throw new Error(`Unknown Jest launcher: ${launcher}`);
-  }
-  return entry;
-}
-
-function missingLauncher(launcher: string, projectRoot: string, cause?: unknown): Error {
-  const { packageName } = launcherEntry(launcher);
+function missingLauncher({ name, packageName, projectRoot }: Launcher, cause?: unknown): Error {
   return troubleshootingError(
-    `The test script runs "${launcher} test", but ${packageName} is not installed in ${projectRoot}. ` +
+    `The test script runs "${name} test", but ${packageName} is not installed in ${projectRoot}. ` +
       'Install the project dependencies, or set "tools.tests.runner" in nitpicker.config.json.',
     TROUBLESHOOTING_ANCHORS.testRunnerNotInstalled,
     { cause },
   );
 }
 
-function launcherPackageFile(launcher: string, projectRoot: string): string | undefined {
+type PackageFinder = typeof findPackageJSON;
+
+function launcherPackageFile(launcher: Launcher, find: PackageFinder): string | undefined {
   try {
-    return findPackageJSON(
-      launcherEntry(launcher).packageName,
-      pathToFileURL(path.join(projectRoot, 'package.json')).href,
+    return find(
+      launcher.packageName,
+      pathToFileURL(path.join(launcher.projectRoot, 'package.json')).href,
     );
   } catch (error) {
     if (fieldOf(error, 'code') === 'ERR_MODULE_NOT_FOUND') {
-      throw missingLauncher(launcher, projectRoot, error);
+      throw missingLauncher(launcher, error);
     }
     throw error;
   }
 }
 
-function launcherBinary(launcher: string, projectRoot: string): string {
-  if (!Object.hasOwn(LAUNCHERS, launcher)) {
-    throw new Error(`Unknown Jest launcher: ${launcher}`);
+function launcherBinary(name: string, projectRoot: string, find: PackageFinder): string {
+  const entry = LAUNCHERS.get(name);
+  if (entry === undefined) {
+    throw new Error(`Unknown Jest launcher: ${name}`);
   }
-  const packageFile = launcherPackageFile(launcher, projectRoot);
+  const launcher = { ...entry, name, projectRoot };
+  const packageFile = launcherPackageFile(launcher, find);
   if (packageFile === undefined) {
-    throw missingLauncher(launcher, projectRoot);
+    throw missingLauncher(launcher);
   }
-  const root = realpathSync(path.dirname(packageFile));
-  const binPath = path.resolve(root, launcherEntry(launcher).bin);
-  if (!binPath.startsWith(`${root}${path.sep}`)) {
-    throw new Error(`The ${launcher} binary must stay inside its package: ${binPath}`);
-  }
+  const binPath = containedPath(realpathSync(path.dirname(packageFile)), entry.bin);
   if (!existsSync(binPath)) {
-    throw missingLauncher(launcher, projectRoot);
+    throw missingLauncher(launcher);
   }
   return binPath;
 }
@@ -89,12 +73,13 @@ function launcherBinary(launcher: string, projectRoot: string): string {
 export function jestTool(
   options: { readonly liveProjectRoot: string },
   launcher?: string,
+  find: PackageFinder = findPackageJSON,
 ): JestTool {
   if (launcher === undefined) {
     return { tool: { relativeToolPath: 'jest/bin/jest.js' }, leading: [], trailing: [] };
   }
   return {
-    tool: { absoluteToolPath: launcherBinary(launcher, options.liveProjectRoot) },
+    tool: { absoluteToolPath: launcherBinary(launcher, options.liveProjectRoot, find) },
     leading: ['test'],
     trailing: ['--watchAll=false'],
   };

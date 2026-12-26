@@ -33,11 +33,12 @@ base and fails only on **new enforceable findings**. Existing debt is baselined 
 - `npx nitpicker --fix --dry-run` changes no file: it writes `fix.patch` (apply it with `git apply`
   from the repository root) and `fixes.json` to the output folder and prints one line per fix.
   `npx nitpicker --fix --rule <tool/rule>` (repeatable) applies only the fixes of the named rules,
-  including their `review` recipes, and formats only the files those fixes touched. `--fix` checks
-  every recipe it applied and rolls back one that leaves its finding, adds a finding or breaks the
-  compile; the rollback is named under "Fix notes". `--fix --verify full` checks with the whole
-  gate. `npx nitpicker --fix --all --rule <tool/rule>` fixes that one rule in every file and lowers
-  its allowance in `nitpicker.legacy.json`; a bare `--fix --all` is refused.
+  including their `review` recipes, and formats only the files those fixes touched, unless you name
+  the formatter's own rule. `--fix` checks every recipe it applied and rolls back one that leaves
+  its finding, adds a finding or breaks the compile; the rollback is named under "Fix notes".
+  `--fix --verify full` checks with the whole gate. `npx nitpicker --fix --all --rule <tool/rule>`
+  fixes that one rule in every file and lowers its allowance in `nitpicker.legacy.json`; a bare
+  `--fix --all` is refused.
 - `npx nitpicker --base <ref>` compares against a specific ref when the default base is wrong (for
   example `--base origin/develop`).
 - `npx nitpicker --all` reports every finding in the checkout, with no baseline. It exits 1 on any
@@ -73,12 +74,13 @@ package manager; it never overwrites an existing file.
 
 ### Read the report
 
-The console summary lists each new code violation as `<tool>/<rule> <path>:<line>` followed by its
-message.
+Each new violation in the console summary reads `line <line>: <message> [<tool>/<rule>]`.
 
-If the console output is cut off, read `reports/quality/diff/report.txt`, then `new-findings.json`
-and `tool-errors.json` in the same folder. Full reports are written to `reports/quality/diff/`
-(`reports/quality/snapshot/` for `--all`):
+The summary lists findings by file and function. If it leaves some out, print the rest of a file
+with `npx nitpicker show --path <file>`. If the console output is cut off, read
+`reports/quality/diff/report.txt`, then `new-findings.json` and `tool-errors.json` in the same
+folder. Full reports are written to `reports/quality/diff/` (`reports/quality/snapshot/` for
+`--all`):
 
 - `report.txt`: the readable report. Start here.
 - `new-findings.json`: the new findings that count against you. Each has a tool, rule, path,

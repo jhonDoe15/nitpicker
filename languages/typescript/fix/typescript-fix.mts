@@ -1,23 +1,23 @@
 import {
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
+  headPolicyEnvironment,
   resolveHeadPolicy,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
+  withHeadPolicyFile,
 } from '../preset/head-policy.mts';
 import { resolveLayoutFor } from '../preset/layout.mts';
 import type { HeadPolicyFile, ToolSettings } from '../preset/typed/head-policy-types.mts';
 import {
   changedFiles,
   collectFixFiles,
-  linkNote,
   readBytes,
   rewrittenPaths,
-  runRecipes,
-  SHARED_RECIPES,
-  sharedInputs,
   splitByEncoding,
-  undecodableNote,
-} from '../../../core/fix/typed/views/fix-views.mts';
-import type { Bytes, RecipeResult } from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { linkNote, undecodableNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { runRecipes } from '../../../core/fix/engine/run-recipes.mts';
+import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
+import { sharedInputs } from '../../../core/fix/recipes/shared-inputs.mts';
+import type { RecipeResult } from '../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../core/fix/typed/command-types.mts';
 import type {
   FixFile,
   FixOutcome,
@@ -31,6 +31,7 @@ import { codeFixStep } from './code-fixes/code-fix-step.mts';
 import { eslintFixStep } from './eslint-fix.mts';
 import { prettierFixStep } from './prettier-fix.mts';
 import type { Layout } from './typed/fix-views.mts';
+import { PACKAGE_MANIFEST_PATH } from '../../../shared/patterns/file-patterns.mts';
 
 type HeadPolicy = HeadPolicyFile;
 type PolicySettings = Omit<KnipFixSettings, 'headPolicy' | 'layout'> & {
@@ -49,16 +50,9 @@ type Targets = {
   readonly isPrettierFile: (name: string) => boolean;
 };
 
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
-const withHeadPolicyFile: (
-  policy: HeadPolicy,
-  run: (policyFile: string) => FixOutcome,
-) => FixOutcome = untypedWithHeadPolicyFile;
-const typescriptRecipes: readonly unknown[] = TYPESCRIPT_RECIPES;
-const sharedRecipes: readonly unknown[] = SHARED_RECIPES;
+const PRETTIER_RULE = 'prettier-format/prettier/prettier';
 function isManifest(name: string): boolean {
-  return /(?:^|\/)package\.json$/u.test(name);
+  return PACKAGE_MANIFEST_PATH.test(name);
 }
 
 function findingsField(steps: readonly FixStep[]): { readonly fixedFindings?: readonly string[] } {
@@ -87,7 +81,7 @@ function recipeRun({
   return runRecipes({
     projectRoot: settings.projectRoot,
     files,
-    recipes: [...typescriptRecipes, ...sharedRecipes],
+    recipes: [...TYPESCRIPT_RECIPES, ...SHARED_RECIPES],
     writer: settings.writer,
     preset: presetOf(settings.config),
     selectedRules: settings.selectedRules,
@@ -107,6 +101,7 @@ function fixSteps(
 ): FixStep[] {
   const eslintFiles = decodable.filter(({ path: name }) => targets.isEslintFile(name));
   const formatted = decodable.filter(({ path: name }) => targets.isPrettierFile(name));
+  const { selectedRules } = settings;
   return [
     codeFixStep(settings, eslintFiles),
     knipFixStep(
@@ -116,7 +111,7 @@ function fixSteps(
     eslintFixStep(settings, eslintFiles),
     prettierFixStep(
       settings,
-      settings.selectedRules.length === 0
+      selectedRules.length === 0 || selectedRules.includes(PRETTIER_RULE)
         ? formatted
         : changedFiles(settings.projectRoot, formatted, before),
       mergeBaseSha,

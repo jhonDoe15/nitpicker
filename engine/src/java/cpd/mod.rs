@@ -4,6 +4,8 @@
 //! `CpdReport` skips (a malformed Unicode escape, a symbolic link loop) a line of `cpd-skipped.txt`, as with PMD.
 //! Exit status 3 (with the reason on stderr) means "leave this one to CPD": a directory or file that cannot be
 //! read, or a file on which PMD's constructor detector would fail the whole run.
+use std::fmt::Write as _;
+
 mod errors;
 mod letters;
 mod lexer;
@@ -19,15 +21,18 @@ use std::path::{Path, PathBuf};
 const LEAVE_TO_CPD: i32 = 3;
 
 fn leave(reason: &str) -> ! {
-    eprintln!("nitpicker-engine cpd: {reason}");
-    std::process::exit(LEAVE_TO_CPD)
+    crate::engine::stop::stop(LEAVE_TO_CPD, &format!("nitpicker-engine cpd: {reason}"))
 }
 
 /// The Java files under the roots as `CpdReport.sourceFiles` walks them (`Files.walkFileTree`, links followed): a
 /// file reached twice (through a link or two roots) kept once at the first path seen, then sorted; a directory that
 /// is one of its own ancestors skipped with a `cpd-skipped.txt` line; a broken link ignored.
 fn java_files(roots: &[PathBuf], skipped: &mut Vec<String>) -> Vec<String> {
-    let mut walk = Walk { files: Vec::new(), real: std::collections::HashSet::new(), skipped };
+    let mut walk = Walk {
+        files: Vec::new(),
+        real: std::collections::HashSet::new(),
+        skipped,
+    };
     for root in roots {
         walk.visit(root, &mut Vec::new());
     }
@@ -51,13 +56,15 @@ impl Walk<'_> {
             }
             return;
         };
-        let real = std::fs::canonicalize(path).unwrap_or_else(|problem| leave(&format!("cannot resolve {shown}: {problem}")));
+        let real =
+            std::fs::canonicalize(path).unwrap_or_else(|problem| leave(&format!("cannot resolve {shown}: {problem}")));
         if metadata.is_dir() {
             if ancestors.contains(&real) {
                 self.skipped.push(format!("{shown}: symbolic link loop"));
                 return;
             }
-            let entries = std::fs::read_dir(path).unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
+            let entries =
+                std::fs::read_dir(path).unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
             ancestors.push(real);
             for entry in entries {
                 let entry = entry.unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
@@ -82,7 +89,8 @@ fn tokenize(files: &[String]) -> Vec<tokens::Read> {
     let fresh: Vec<(String, tokens::Read, tokens::Detector)> = files
         .par_iter()
         .map(|file| {
-            let bytes = std::fs::read(Path::new(file)).unwrap_or_else(|problem| leave(&format!("cannot read {file}: {problem}")));
+            let bytes = std::fs::read(Path::new(file))
+                .unwrap_or_else(|problem| leave(&format!("cannot read {file}: {problem}")));
             let source = errors::decoded(&bytes);
             let (read, end) = file_tokens(file, &source, tokens::Detector::default());
             (source, read, end)
@@ -104,10 +112,22 @@ fn tokenize(files: &[String]) -> Vec<tokens::Read> {
 }
 
 fn escaped(value: &str) -> String {
-    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
-pub fn run(args: &[String]) {
+const HEAD: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n",
+    "<pmd-cpd xmlns=\"https://pmd-code.org/schema/cpd-report\" pmdVersion=\"7.16.0\" version=\"1.0.0\">\n",
+);
+
+/// A token's file, and where it begins and ends as line and column.
+type Place = (u32, (u32, u32), (u32, u32));
+
+fn asked(args: &[String]) -> (String, usize, Vec<PathBuf>) {
     let mut arguments = crate::cli::Args::new("cpd", args);
     let mut report: Option<String> = None;
     let mut window = 100usize;
@@ -119,14 +139,74 @@ pub fn run(args: &[String]) {
             _ => roots.push(PathBuf::from(arguments.positional(argument))),
         }
     }
-    let report = arguments.required(report, "--report");
+    (arguments.required(report, "--report"), window, roots)
+}
+
+/// One number per different image over all files, and a 0 after each file, with the place of each.
+fn numbered(tokenized: &[tokens::FileTokens]) -> (matches::Code, Vec<Place>) {
+    let mut ids: HashMap<&str, i32> = HashMap::new();
+    let mut code = matches::Code { ids: Vec::new() };
+    let mut places = Vec::new();
+    for (file, tokens) in tokenized.iter().enumerate() {
+        let mut global: Vec<i32> = vec![0; tokens.names.len()];
+        let mut number = |&name: &u32| {
+            let known = &mut global[name as usize];
+            if *known == 0 {
+                let next = ids.len() as i32 + 1;
+                *known = *ids.entry(tokens.names[name as usize].as_str()).or_insert(next);
+            }
+            *known
+        };
+        let assigned: Vec<i32> = tokens.requests.iter().map(&mut number).collect();
+        for entry in &tokens.entries {
+            code.ids.push(assigned[entry.image as usize]);
+            places.push((file as u32, entry.begin, entry.end));
+        }
+        let end = tokens.entries.last().map_or((1, 1), |entry| entry.end);
+        code.ids.push(0);
+        places.push((file as u32, end, end));
+    }
+    (code, places)
+}
+
+fn duplication(xml: &mut String, found: &matches::Match, places: &[Place], files: &[String]) {
+    let first = *found.marks.first().expect("a match has marks") as usize;
+    let last = first + found.tokens as usize - 1;
+    let lines = places[last].2.0 - places[first].1.0 + 1;
+    let _ = writeln!(xml, "   <duplication lines=\"{lines}\" tokens=\"{}\">", found.tokens);
+    for &mark in &found.marks {
+        let (start, end) = (mark as usize, mark as usize + found.tokens as usize - 1);
+        let (file, (line, column), _) = places[start];
+        let (_, _, (end_line, end_column)) = places[end];
+        let _ = writeln!(
+            xml,
+            "      <file begintoken=\"{start}\" column=\"{column}\" endcolumn=\"{end_column}\" endline=\"{end_line}\" \
+             endtoken=\"{end}\" line=\"{line}\" path=\"{}\"/>",
+            escaped(&files[file as usize])
+        );
+    }
+    xml.push_str("   </duplication>\n");
+}
+
+/// The files left out, one a line, beside the report.
+fn write_skipped(report: &str, skipped: &[String]) {
+    if skipped.is_empty() {
+        return;
+    }
+    let list = Path::new(report).with_file_name("cpd-skipped.txt");
+    let text: String = skipped.iter().map(|line| format!("{line}\n")).collect();
+    std::fs::write(&list, text).unwrap_or_else(|problem| leave(&format!("cannot write {}: {problem}", list.display())));
+}
+
+pub fn run(args: &[String]) {
+    let (report, window, roots) = asked(args);
     let started = std::time::Instant::now();
     let mut skipped = Vec::new();
     let walked = java_files(&roots, &mut skipped);
     let read = tokenize(&walked);
     let mut files = Vec::new();
     let mut tokenized = Vec::new();
-    let mut lexical = Vec::new();
+    let mut lexical: Vec<(String, String)> = Vec::new();
     for (file, read) in walked.into_iter().zip(read) {
         match read {
             tokens::Read::Tokens(tokens) => {
@@ -138,79 +218,59 @@ pub fn run(args: &[String]) {
         }
     }
     if let Some(dump) = crate::engine::settings::debug_value("cpd-tokens") {
-        dump_tokens(&dump, &files, &tokenized);
+        dump_tokens(dump, &files, &tokenized);
     }
-    let mut ids: HashMap<String, i32> = HashMap::new();
-    let mut code = matches::Code { ids: Vec::new() };
-    let mut places: Vec<(u32, (u32, u32), (u32, u32))> = Vec::new();
-    for (file, tokens) in tokenized.iter().enumerate() {
-        let mut global: Vec<i32> = vec![0; tokens.names.len()];
-        let assigned: Vec<i32> = tokens
-            .requests
-            .iter()
-            .map(|&name| {
-                if global[name as usize] == 0 {
-                    let next = ids.len() as i32 + 1;
-                    global[name as usize] = *ids.entry(tokens.names[name as usize].clone()).or_insert(next);
-                }
-                global[name as usize]
-            })
-            .collect();
-        for entry in &tokens.entries {
-            code.ids.push(assigned[entry.image as usize]);
-            places.push((file as u32, entry.begin, entry.end));
-        }
-        let end = tokens.entries.last().map_or((1, 1), |entry| entry.end);
-        code.ids.push(0);
-        places.push((file as u32, end, end));
-    }
+    let (code, places) = numbered(&tokenized);
     let found = matches::find(&code, window);
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
-    xml.push_str("<pmd-cpd xmlns=\"https://pmd-code.org/schema/cpd-report\" pmdVersion=\"7.16.0\" version=\"1.0.0\">\n");
+    let mut xml = String::from(HEAD);
     for (file, tokens) in files.iter().zip(&tokenized) {
-        xml.push_str(&format!("   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>\n", escaped(file), tokens.entries.len()));
+        let _ = writeln!(
+            xml,
+            "   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>",
+            escaped(file),
+            tokens.entries.len()
+        );
     }
     for found in &found {
-        let first = *found.marks.first().expect("a match has marks") as usize;
-        let last = first + found.tokens as usize - 1;
-        let lines = places[last].2 .0 - places[first].1 .0 + 1;
-        xml.push_str(&format!("   <duplication lines=\"{lines}\" tokens=\"{}\">\n", found.tokens));
-        for &mark in &found.marks {
-            let (start, end) = (mark as usize, mark as usize + found.tokens as usize - 1);
-            let (file, (line, column), _) = places[start];
-            let (_, _, (end_line, end_column)) = places[end];
-            xml.push_str(&format!(
-                "      <file begintoken=\"{start}\" column=\"{column}\" endcolumn=\"{end_column}\" endline=\"{end_line}\" endtoken=\"{end}\" line=\"{line}\" path=\"{}\"/>\n",
-                escaped(&files[file as usize])
-            ));
-        }
-        xml.push_str("   </duplication>\n");
+        duplication(&mut xml, found, &places, &files);
     }
     for (file, message) in &lexical {
-        xml.push_str(&format!("   <error filename=\"{}\" msg=\"{}\"/>\n", escaped(file), escaped(message)));
+        let _ = writeln!(
+            xml,
+            "   <error filename=\"{}\" msg=\"{}\"/>",
+            escaped(file),
+            escaped(message)
+        );
     }
     xml.push_str("</pmd-cpd>\n");
-    if !skipped.is_empty() {
-        let list = Path::new(&report).with_file_name("cpd-skipped.txt");
-        let text: String = skipped.iter().map(|line| format!("{line}\n")).collect();
-        std::fs::write(&list, text).unwrap_or_else(|problem| leave(&format!("cannot write {}: {problem}", list.display())));
-    }
+    crate::engine::cancel::before_write();
+    write_skipped(&report, &skipped);
     std::fs::write(&report, xml).unwrap_or_else(|problem| leave(&format!("cannot write {report}: {problem}")));
-    eprintln!("{} files, {} tokens, {} duplications; {:.0} ms", files.len(), code.ids.len(), found.len(), started.elapsed().as_secs_f64() * 1e3);
+    eprintln!(
+        "{} files, {} tokens, {} duplications; {:.0} ms",
+        files.len(),
+        code.ids.len(),
+        found.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
 }
 
-/// `NP_CPD_TOKENS=<file>`: every token as `image, line, column, end line, end column`, a block per file.
+/// `--debug cpd-tokens=<file>`: every token as `image, line, column, end line, end column`, a block per file.
 fn dump_tokens(path: &str, files: &[String], tokenized: &[tokens::FileTokens]) {
     let mut out = String::new();
     for (file, tokens) in files.iter().zip(tokenized) {
-        out.push_str(&format!("FILE\t{file}\n"));
+        let _ = writeln!(out, "FILE\t{file}");
         for entry in &tokens.entries {
             let (line, column) = entry.begin;
             let (end_line, end_column) = entry.end;
-            out.push_str(&format!("{}\t{line}\t{column}\t{end_line}\t{end_column}\n", tokens.image(entry)));
+            let _ = writeln!(
+                out,
+                "{}\t{line}\t{column}\t{end_line}\t{end_column}",
+                tokens.image(entry)
+            );
         }
         let (line, column) = tokens.entries.last().map_or((1, 1), |entry| entry.end);
-        out.push_str(&format!("EOF\t{line}\t{column}\t{line}\t{column}\n"));
+        let _ = writeln!(out, "EOF\t{line}\t{column}\t{line}\t{column}");
     }
     std::fs::write(path, out).unwrap_or_else(|problem| leave(&format!("cannot write {path}: {problem}")));
 }

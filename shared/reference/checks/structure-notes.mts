@@ -2,9 +2,9 @@ import type { RuleNote } from '../typed/entry-types.mts';
 
 export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'unused-prop': [
-    'A prop the project declares that no caller passes (a spread of a non-literal passes all).',
-    'An option or prop nobody sets is dead surface that every reader has to understand.',
-    'Remove the prop, or pass it from a real caller.',
+    'A prop the project declares that no caller passes (a spread of a non-literal passes all), or that callers pass and the component never reads (report-only).',
+    'An option or prop nobody sets is dead surface that every reader has to understand, and a prop nobody reads makes callers believe it does something.',
+    'Remove the prop, or pass it from a real caller and use it.',
   ],
   'unused-option': [
     'A property of the options parameter of an exported function that no call sets; in Kotlin, a defaulted parameter of a private or internal function that no call names or fills.',
@@ -24,7 +24,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'feature-internal-import': [
     'A production module outside a feature that imports a module behind the public face of that feature.',
     'A feature that others reach into cannot change its internals without breaking them.',
-    "Import the feature's public face (its index file or package `__init__`), or export what you need from it.",
+    "Import the feature's public face (its index file, package `__init__` or Rust root module), or export what you need from it.",
   ],
   'shared-imports-feature': [
     'A production module under a shared root that imports a feature module.',
@@ -47,9 +47,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Edit the copy as well, or merge the copies into one.',
   ],
   'near-duplicate': [
-    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values, sharing a run of statements, or the same logic written another way.',
+    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values or types, sharing a run of statements, or the same logic written another way.',
     'A copy keeps a second place to fix every bug and grows apart from the first; agents copy a function and change one literal more often than they extract one.',
-    'Extract one function, with the differing values as parameters, and call it from both places. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
+    'Extract one function, with the differing values as parameters, and call it from both places; a differing value that reads a variable of the copy is passed as a function. Where the copies differ in a type that cannot be passed as a value (a TypeScript or Python annotation, or any type in Rust, Java, Kotlin or Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
   ],
   'decided-condition': [
     'A condition that the guards before it in the same function already decide: always true (a redundant check) or always false (dead code).',
@@ -142,6 +142,21 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Another install keeps its tables in another schema, or has another database name or roles.',
     'Leave the schema out, target the current database, and leave out the owner or use `CURRENT_USER`.',
   ],
+  'migration-changed': [
+    'A migration the base branch already has, edited, renamed or deleted by the change.',
+    'A database that ran it keeps the old result or refuses to start, while a new database gets the new one.',
+    'Restore the file and add a new migration.',
+  ],
+  'migration-not-null': [
+    'A new migration that adds a `NOT NULL` column with no value for existing rows.',
+    'It passes on an empty test database and fails on deploy as soon as the table has a row.',
+    'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
+  ],
+  'test-asserts-a-mock': [
+    'A Java test whose every assertion reads what a mock returns.',
+    'The mock answers from its stubbing or its defaults, so the test passes whatever the code under test does.',
+    'Assert what production code returned or changed; mock only its collaborators.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',
@@ -182,54 +197,69 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It fails when the code runs.',
     'Fix the path, or install the package and list it in `package.json`.',
   ],
-  'mutable-state-escape': [
-    'A caller in another module that changes (push, add, put, an element assignment) a private mutable field of a class through the value an exported member of that class returned.',
-    'An owner that hands out its own mutable state no longer controls it, so its rules can be broken from anywhere.',
-    'Return a copy or a read-only view, or add an operation to the owner that makes the change.',
-  ],
-  'context-threading': [
-    'A parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read at most a third of its fields.',
-    'Passing a whole context for a few of its fields makes every caller build all of it and hides what the code really needs.',
-    'Pass the values that are read, or a small type with just them.',
-  ],
-  'caller-protocol': [
-    'The same 3 or more steps on one value of a project class, repeated by 3 or more callables in 2 or more modules.',
-    'A sequence every caller has to repeat is knowledge the class should own; each copy can get the order or the cleanup wrong.',
-    'Give the class one operation that runs the steps, and call that.',
-  ],
-  'protocol-contract': [
-    'A call that breaks a lifecycle the project lists in `protocols`: an `open` member without a `close` member on every exit, or a listed step before `open`.',
-    'A resource used out of order or left open leaks or fails at run time.',
-    'Call the steps in the listed order and close on every exit, for example in a `finally` block.',
-  ],
-  'forwarding-chain': [
-    'Two or more forwarding hops in a row, each into another module, that pass the same parameters in order and return the result unchanged, with the same parameter and return types.',
-    'Layers that only forward add indirection without hiding anything, so every reader has to follow them to find the code that works.',
-    'Call the last function directly, or give the middle layers work of their own.',
-  ],
-  'disjoint-consumer-groups': [
-    'The exported members of one module or class, used from other modules, that split into 2 or more groups no caller module uses together and that share no field or helper.',
-    'A module that serves unrelated groups of callers is several modules in one, so a change for one group touches the others.',
-    'Split the module along the groups.',
-  ],
-  'data-clump': [
-    'The same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules.',
-    'Values that always travel together are a concept with no type, so their rules are checked in many places or nowhere.',
-    'Give them one value type that owns their rules, and pass that instead.',
-  ],
-  'repeated-policy-decision': [
-    'Two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants.',
-    'A grouping repeated in several places is a rule of its own; a new constant has to be added to every copy.',
-    'Give the type one function that answers the question, and call it from each place.',
-  ],
   'field-limit-mismatch': [
     'A bounded string column (`VARCHAR(n)` in a schema or migration, `@Column(length = n)`, Prisma `@db.VarChar(n)`, TypeORM, Drizzle, SQLAlchemy, GORM `size:n`) whose field is bound from a request with no validation bound at or below `n`; a validation bound or pattern (`@Size`, `@Pattern`, `@Digits`, zod, class-validator, pydantic, Go `validate` tags) that admits more than the column holds; or an OpenAPI or JSON Schema `maxLength`, `minLength` or `maximum` that differs from the validation of the same field. A generated DTO counts the spec as its validation.',
     'Input that passes validation then fails at the database as a 500 instead of a 400, or the published contract accepts values the server rejects. Fields are matched by entity or table name and field name; enum fields and columns with no source declaration are skipped; a column wider than its validation is never reported.',
     'Give the field a validation bound equal to the column width (`@Size(max = 30)`, `.max(30)`, `Field(max_length=30)`, `validate:"max=30"`) and make the spec state the same bounds; only fields whose limits changed are reported on a change.',
   ],
-  'foreign-state-decision': [
-    'Two or more functions outside a class with behaviour that branch on the same 2 or more of its fields.',
-    'Decisions over the state of a class made outside it spread its rules across the code base.',
-    'Give the class a method that answers the question, and call that.',
+  'parallel-modules': [
+    'Three or more production modules in different folders that share four or more top-level parts, two of them functions or classes: types and constants with the same tokens and functions of one name with at least 65% of the same tokens in any order, once the words of each module path are left out of the names (`goProbe` in `go/`, `pythonProbe` in `python/`).',
+    'One module written again for each case, with reordered statements or renamed helpers, drifts copy by copy, and the near-duplicate check, which compares one pair of functions at a time, does not see the family.',
+    'Keep one module with the shared parts, and pass it the parts that differ.',
+  ],
+  'repeated-format': [
+    'One regex with the same pattern and flags written in two or more production files of one package, when the pattern states a format.',
+    'A format written twice drifts: one copy learns a new case and the other does not.',
+    'Define the regex once and import it. Share the source text of a global or sticky JavaScript regex, not one instance.',
+  ],
+  'restated-list': [
+    'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
+    'A value added to one of the two is silently missing from the other.',
+    'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'repeated-condition': [
+    'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java or Rust files.',
+    'It is a decision about the type; when the decision changes, a copy is missed.',
+    'Give the type one method that answers it and call that.',
+  ],
+  'repeated-conversion': [
+    'A Java type built from another field by field where a method already converts one to the other the same way.',
+    'A field added later reaches one of the two and is missing from the other.',
+    'Call the converter.',
+  ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
+  'repeated-block': [
+    'One to four statements with the same tokens in three or more production files of one package, below the size that `duplicate-clone` reports.',
+    'A short step written in many places has to be fixed in each of them, and one copy is always missed.',
+    'Move the statements into one function and call it from each place.',
+  ],
+  'repeated-hook-logic': [
+    'State, handlers and effects of a React component that another component of the package writes again under the same or other names.',
+    'A fix to the logic reaches one component and not the others.',
+    'Move the state, handlers and effects into one custom hook and call it from both.',
+  ],
+  'helper-copy': [
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
+    'A fix or a new case reaches one copy and not the others.',
+    'Delete the copy and call the named function.',
+  ],
+  'second-library': [
+    'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
+    'Every reader has to know both, and the same helper gets written once for each.',
+    'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
+  'list-item-fetch': [
+    'A list over runtime data whose rendered component, or a component or hook below it, asks TanStack Query or SWR for data keyed by the entry.',
+    'A list of 100 rows sends 100 requests, and the list and the fetch are usually in different files, so neither looks wrong.',
+    'Fetch the data for all entries in one request above the list, or return it with the list, and pass it down.',
+  ],
+  'repeated-key-table': [
+    'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
+    'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
+    'Keep the names in one registry and derive the tables from it, or type the table as `Record<Name, ...>` over a union of the names so that the compiler finds a missing key.',
   ],
 };

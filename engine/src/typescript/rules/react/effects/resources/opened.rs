@@ -6,12 +6,14 @@ use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const CLOSING_METHODS: [&str; 3] = ["close", "terminate", "disconnect"];
 
-static WATCH_POSITION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:(?:window|globalThis|self)\.)?navigator\.geolocation\.watchPosition$").expect("pattern"));
+static WATCH_POSITION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:(?:window|globalThis|self)\.)?navigator\.geolocation\.watchPosition$").expect("pattern")
+});
 
 pub struct Leak<'s> {
     pub node: Node<'s>,
@@ -32,29 +34,50 @@ fn closer_of(resource: &str) -> Option<&'static str> {
 
 /// `reference.init`: the write of a declaration's initializer.
 fn is_init(reference: &Reference) -> bool {
-    reference.identifier.parent().is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(reference.identifier))
+    reference
+        .identifier
+        .parent()
+        .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(reference.identifier))
 }
 
 /// `memberNamesAbove`: the names of the plain members read off the node, `''` for any other member.
 fn member_names_above(node: Node) -> Option<Vec<String>> {
     let mut names = Vec::new();
     let mut current = node;
-    while let Some(member) = current.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(current)) {
-        let property = member.node("property").filter(|property| !member.flag("computed") && property.is("Identifier"));
-        names.push(property.and_then(|property| property.name()).map(|name| name.into_owned()).unwrap_or_default());
+    while let Some(member) = current
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(current))
+    {
+        let property = member
+            .node("property")
+            .filter(|property| !member.flag("computed") && property.is("Identifier"));
+        names.push(
+            property
+                .and_then(|property| property.name())
+                .map_or_default(Cow::into_owned),
+        );
         current = member;
     }
     (!names.is_empty()).then_some(names)
 }
 
 fn stays_open(scopes: &Scopes, handle: SymbolId) -> bool {
-    references_of(scopes, handle).iter().filter(|reference| !is_init(reference)).all(|reference| {
-        member_names_above(reference.identifier).is_some_and(|names| !names.iter().any(|name| name.is_empty() || CLOSING_METHODS.contains(&name.as_str())))
-    })
+    references_of(scopes, handle)
+        .iter()
+        .filter(|reference| !is_init(reference))
+        .all(|reference| {
+            member_names_above(reference.identifier).is_some_and(|names| {
+                !names
+                    .iter()
+                    .any(|name| name.is_empty() || CLOSING_METHODS.contains(&name.as_str()))
+            })
+        })
 }
 
 fn declared_handle(scopes: &Scopes, node: Node) -> Option<SymbolId> {
-    let declarator = node.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node))?;
+    let declarator = node
+        .parent()
+        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node))?;
     if !declarator.node("id").is_some_and(|id| id.is("Identifier")) {
         return None;
     }
@@ -65,13 +88,20 @@ fn is_dropped_chain(node: Node) -> bool {
     if node.parent().is_some_and(|parent| parent.is("ExpressionStatement")) {
         return true;
     }
-    let Some(names) = member_names_above(node) else { return false };
+    let Some(names) = member_names_above(node) else {
+        return false;
+    };
     if names.iter().any(|name| CLOSING_METHODS.contains(&name.as_str())) {
         return false;
     }
     let member = (0..names.len()).try_fold(node, |current, _| current.parent());
-    let call = member.and_then(|member| member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member)));
-    call.and_then(|call| call.parent()).is_some_and(|statement| statement.is("ExpressionStatement"))
+    let call = member.and_then(|member| {
+        member
+            .parent()
+            .filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))
+    });
+    call.and_then(|call| call.parent())
+        .is_some_and(|statement| statement.is("ExpressionStatement"))
 }
 
 fn never_closed(scopes: &Scopes, node: Node) -> bool {
@@ -87,7 +117,11 @@ fn opened_resource<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Leak<'
     }
     let resource = global_name(scopes, node.node("callee")?)?;
     let closer = closer_of(&resource)?;
-    never_closed(scopes, node).then(|| Leak { node, resource: format!("new {resource}(...)"), close: format!("handle.{closer}()") })
+    never_closed(scopes, node).then(|| Leak {
+        node,
+        resource: format!("new {resource}(...)"),
+        close: format!("handle.{closer}()"),
+    })
 }
 
 fn is_shadowed(scopes: &Scopes, callee: Node) -> bool {
@@ -101,11 +135,16 @@ fn is_shadowed(scopes: &Scopes, callee: Node) -> bool {
 
 fn watched_position<'s>(scopes: &Scopes<'_, 's>, text: &str, node: Node<'s>) -> Option<Leak<'s>> {
     let callee = node.node("callee").filter(|_| node.is("CallExpression"))?;
-    let plain = text[callee.start() as usize..callee.end() as usize].replace("?.", ".").replace('!', "");
+    let plain = text[callee.start() as usize..callee.end() as usize]
+        .replace("?.", ".")
+        .replace('!', "");
     if !WATCH_POSITION.is_match(&plain) || is_shadowed(scopes, callee) {
         return None;
     }
-    let outer = node.parent().filter(|parent| parent.is("ChainExpression")).unwrap_or(node);
+    let outer = node
+        .parent()
+        .filter(|parent| parent.is("ChainExpression"))
+        .unwrap_or(node);
     let dropped = match declared_handle(scopes, outer) {
         None => outer.parent().is_some_and(|parent| parent.is("ExpressionStatement")),
         Some(handle) => references_of(scopes, handle).iter().all(is_init),
@@ -119,5 +158,8 @@ fn watched_position<'s>(scopes: &Scopes<'_, 's>, text: &str, node: Node<'s>) -> 
 
 /// `leakedResources`: what the body, outside nested functions, opens and never closes.
 pub fn leaked_resources<'s>(scopes: &Scopes<'_, 's>, text: &str, body: Node<'s>) -> Vec<Leak<'s>> {
-    own_nodes(body).into_iter().filter_map(|node| opened_resource(scopes, node).or_else(|| watched_position(scopes, text, node))).collect()
+    own_nodes(body)
+        .into_iter()
+        .filter_map(|node| opened_resource(scopes, node).or_else(|| watched_position(scopes, text, node)))
+        .collect()
 }

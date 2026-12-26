@@ -5,8 +5,8 @@ import { format } from 'prettier';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../../languages/typescript/adapters/eslint/normalize.mts';
 import { strictSyntaxConfig } from '../../../../languages/typescript/preset/eslint-config/strict.mts';
-import { lintFixture as lintFixtureJs } from '../../../../languages/typescript/preset/failure-messages/test-support/harness.mts';
-import { isStrictRule } from '../../../../languages/typescript/preset/strict-rules.mts';
+import { lintFixture } from '../../../../languages/typescript/preset/failure-messages/test-support/harness.mts';
+import { isStrictRule } from '../../comparison/snapshots/strict-rules.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
 import { writeFiles } from '../../git/test-support/fixture-files.mts';
 import {
@@ -15,16 +15,10 @@ import {
   createGitTemplate,
   fixtureGit,
 } from '../../git/test-support/git-repository.mts';
-import { readChangedLines } from '../../git/test-support/projects/changed-lines-views.mts';
+import { readChangedLines } from '../../git/patches/changed-lines.mts';
 
 const HANDLERS = 100;
 const roots: string[] = [];
-
-const lintFixture: (request: {
-  readonly config: unknown;
-  readonly filename: string;
-  readonly code: string;
-}) => unknown[] = lintFixtureJs;
 
 type Added = readonly [string, string, number];
 type Files = Readonly<Record<string, string>>;

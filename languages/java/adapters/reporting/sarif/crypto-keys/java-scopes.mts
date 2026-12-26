@@ -1,5 +1,7 @@
-import { escapeRegExp } from '../../../typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { blanked } from '../../source-facts/java-model.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+
 export type Scopes = { initializers(name: string): string[] | undefined };
 type Blocks = {
   readonly depths: Int32Array;
@@ -56,9 +58,7 @@ function isMethodHeader(header: string): boolean {
 function parametersOf(header: string): Set<string> {
   const list = header.slice(header.indexOf('(') + 1, header.lastIndexOf(')'));
   return new Set(
-    [...list.matchAll(/([A-Za-z_$][\w$]*)\s*(?=,|$)/gu)].flatMap((match) =>
-      match[1] === undefined ? [] : [match[1]],
-    ),
+    [...list.matchAll(/([A-Za-z_$][\w$]*)\s*(?=,|$)/gu)].flatMap((match) => [present(match[1])]),
   );
 }
 
@@ -94,10 +94,7 @@ export function analyseSource(source: string, offset: number): Scopes {
           const inMethod = method !== undefined && index > method.start && index < method.end;
           return inMethod || structure.depths[index] === memberDepth;
         })
-        .flatMap((match) => {
-          const range = match.indices?.[1];
-          return range === undefined ? [] : [source.slice(range[0], range[1])];
-        });
+        .map((match) => source.slice(...present(match.indices?.[1])));
     },
   };
 }

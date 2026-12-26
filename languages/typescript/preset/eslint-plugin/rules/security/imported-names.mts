@@ -1,14 +1,11 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
-import { importedCalleeName, moduleBindings } from '../analysis/subprocess-calls.mts';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-import { chainOf, nameOf } from '../typed/node-views.mts';
-import { DEPTHS, memberName, staticKey, unwrapped, type Context } from './security-values.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { memberName, staticKey, stringValue, unwrapped } from './security-values.mts';
 
-export type ModuleBindings = {
+type ModuleBindings = {
   readonly named: Map<string, string>;
   readonly namespaces: Set<string>;
-  readonly modules: ReadonlySet<string>;
 };
 export type ImportedBinding = { readonly module: string; readonly name: string };
 type MaybeNode = TSESTree.Node | undefined;
@@ -42,7 +39,7 @@ function moduleStep(node: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
-export function loadedModule(node: MaybeNode): string | undefined {
+function loadedModule(node: MaybeNode): string | undefined {
   return loadedModuleCall(chainOf(node, moduleStep).at(-1));
 }
 
@@ -51,6 +48,36 @@ function importEqualsModule(statement: TSESTree.Node): string | undefined {
     statement.moduleReference.type === AST_NODE_TYPES.TSExternalModuleReference
     ? stringValue(statement.moduleReference.expression)
     : undefined;
+}
+
+function addSpecifier(specifier: TSESTree.ImportClause, bindings: ModuleBindings): void {
+  const name = importedNameOf(specifier);
+  if (name === DEFAULT) {
+    bindings.namespaces.add(specifier.local.name);
+  } else {
+    bindings.named.set(specifier.local.name, name);
+  }
+}
+
+function importedNameOf(specifier: TSESTree.ImportClause): string {
+  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
+    return DEFAULT;
+  }
+  const { imported } = specifier;
+  return imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
+}
+
+function addImportBindings(
+  statement: TSESTree.ImportDeclaration,
+  modules: ReadonlySet<string>,
+  bindings: ModuleBindings,
+): void {
+  if (statement.importKind === 'type' || !modules.has(statement.source.value)) {
+    return;
+  }
+  for (const specifier of statement.specifiers) {
+    addSpecifier(specifier, bindings);
+  }
 }
 
 function addPatternBindings(pattern: TSESTree.ObjectPattern, bindings: ModuleBindings): void {
@@ -100,24 +127,12 @@ function addLoadedBindings(
   }
 }
 
-export function bindingsOf(
-  program: TSESTree.Program,
-  modules: ReadonlySet<string>,
-): ModuleBindings {
-  const base = moduleBindings(program, modules);
-  const bindings: ModuleBindings = {
-    named: new Map(),
-    namespaces: new Set(base.namespaces),
-    modules,
-  };
-  for (const [local, imported] of base.named) {
-    if (imported === DEFAULT) {
-      bindings.namespaces.add(local);
-    } else {
-      bindings.named.set(local, imported);
-    }
-  }
+function bindingsOf(program: TSESTree.Program, modules: ReadonlySet<string>): ModuleBindings {
+  const bindings: ModuleBindings = { named: new Map(), namespaces: new Set() };
   for (const statement of program.body) {
+    if (statement.type === AST_NODE_TYPES.ImportDeclaration) {
+      addImportBindings(statement, modules, bindings);
+    }
     addLoadedBindings(statement, modules, bindings);
   }
   return bindings;
@@ -152,91 +167,4 @@ function collectedBindings(program: TSESTree.Program): Map<string, ImportedBindi
 
 export function importedBindings(program: TSESTree.Program): Map<string, ImportedBinding> {
   return cachedValue(programBindings, program, collectedBindings);
-}
-
-export function isBindCall(
-  node: MaybeNode,
-): node is TSESTree.CallExpression & { callee: TSESTree.MemberExpression } {
-  return (
-    node?.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    memberName(node.callee) === 'bind'
-  );
-}
-
-function unaliased(context: Context, node: TSESTree.Node): TSESTree.Node {
-  return unwrapped(resolveConstant(context, unwrapped(node)));
-}
-
-function aliasTarget(context: Context, callee: TSESTree.Node): TSESTree.Node {
-  const start = unaliased(context, callee);
-  return DEPTHS.reduce(
-    (current) => (isBindCall(current) ? unaliased(context, current.callee.object) : current),
-    start,
-  );
-}
-
-export function isModuleValue(
-  context: Context,
-  node: MaybeNode,
-  bindings: ModuleBindings,
-): boolean {
-  const target = node === undefined ? undefined : unaliased(context, node);
-  if (target?.type === AST_NODE_TYPES.Identifier) {
-    return bindings.namespaces.has(target.name);
-  }
-  return includes(bindings.modules, loadedModule(target));
-}
-
-function destructuredName(
-  context: Context,
-  node: TSESTree.Node,
-  bindings: ModuleBindings,
-): string | undefined {
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const definition = findVariable(context, node, node.name)?.defs[0];
-  if (definition?.type !== TSESLint.Scope.DefinitionType.Variable) {
-    return undefined;
-  }
-  const { id: pattern, init } = definition.node;
-  if (
-    pattern.type !== AST_NODE_TYPES.ObjectPattern ||
-    !isModuleValue(context, init ?? undefined, bindings)
-  ) {
-    return undefined;
-  }
-  const property = pattern.properties.find(
-    (entry) =>
-      entry.type === AST_NODE_TYPES.Property &&
-      (nameOf(entry.value) === node.name ||
-        (entry.value.type === AST_NODE_TYPES.AssignmentPattern &&
-          nameOf(entry.value.left) === node.name)),
-  );
-  return property === undefined ? undefined : staticKey(property);
-}
-
-function moduleMemberName(
-  context: Context,
-  target: TSESTree.Node,
-  bindings: ModuleBindings,
-): string | undefined {
-  const isMember = target.type === AST_NODE_TYPES.MemberExpression && !target.computed;
-  return isMember && isModuleValue(context, target.object, bindings)
-    ? memberName(target)
-    : undefined;
-}
-
-export function importedFunction(
-  context: Context,
-  callee: TSESTree.Node,
-  bindings: ModuleBindings,
-): string | undefined {
-  const target = unwrapped(aliasTarget(context, callee));
-  return (
-    importedCalleeName(target, bindings) ??
-    destructuredName(context, target, bindings) ??
-    moduleMemberName(context, target, bindings)
-  );
 }

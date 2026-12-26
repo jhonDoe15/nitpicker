@@ -8,6 +8,8 @@ import type { TaskCheckpoint } from '../execution/tasks.mts';
 import { nitpickerCodeFingerprint } from './code-fingerprint.mts';
 import type { AnalyzerReport } from '../../../shared/values/findings.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
+import { findEngine } from '../../../shared/engine/engine-binary.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 
 export type FindingsCache = {
   readonly read: (analyzer: unknown, resolved?: AnalyzerMetadata) => AnalyzerReport | undefined;
@@ -31,6 +33,7 @@ type CacheKeyRequest = {
   readonly configOverrides?: unknown;
   readonly headPolicy?: unknown;
   readonly codeFingerprint?: string;
+  readonly environment?: Environment;
 };
 
 type CacheRequest = Omit<CacheKeyRequest, 'analyzer' | 'resolved'> & {
@@ -48,6 +51,13 @@ const CACHE_SCHEMA = 1;
 
 const UNAVAILABLE_STORE: CacheStore = { get: () => undefined, put: () => false };
 
+const STEP_SWITCHES = [
+  'NITPICKER_TYPED_ENGINE',
+  'NITPICKER_STRUCTURE_ENGINE',
+  'NITPICKER_NEAR_DUPLICATE_ENGINE',
+  'NITPICKER_DEAD_CODE_ENGINE',
+];
+
 export function cacheKey({
   mergeBaseSha,
   projectRelativePath,
@@ -56,6 +66,7 @@ export function cacheKey({
   configOverrides = [],
   headPolicy = {},
   codeFingerprint = nitpickerCodeFingerprint(),
+  environment = process.env,
 }: CacheKeyRequest): string {
   return createHash('sha256')
     .update(
@@ -71,6 +82,8 @@ export function cacheKey({
         headPolicy,
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
+        ...(findEngine(environment) === undefined ? ['no-engine'] : []),
+        ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
       ]),
     )
     .digest('hex');
@@ -117,7 +130,7 @@ export function createFindingsCache({
         const key = keyFor(analyzer, resolved);
         return backend.put(key, cacheEntryText(key, report));
       });
-      return outcome.kind === 'done' ? outcome.value : false;
+      return outcome.kind === 'done' && outcome.value;
     },
     ...checkpointsIn(store?.directory ?? directory, keyFor),
   };

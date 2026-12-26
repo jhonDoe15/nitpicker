@@ -1,17 +1,11 @@
 import { PATTERN_TRANSLATION_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import {
-  type LocatedFinding,
-  type ReadFindings,
-  ruleLineRunners,
-} from '../../test-support/scratch-scanner.mts';
-import { readStringCallFindings as untypedRead } from '../string-calls.mts';
-
-const read: ReadFindings<LocatedFinding> = untypedRead;
+import { ruleLineRunners } from '../../test-support/scratch-scanner.mts';
+import { readStringCallFindings } from '../string-calls.mts';
 
 const { java, kotlin } = ruleLineRunners({
   prefix: 'nitpicker-jvm-translation-',
-  read,
+  read: readStringCallFindings,
   rule: PATTERN_TRANSLATION_RULE,
   className: 'Globs',
   javaImports: 'import java.util.regex.Pattern;\n',
@@ -95,5 +89,21 @@ describe('Kotlin pattern translation', () => {
     expect(
       kotlin('fun label(glob: String): String =\n  glob.replace("**", ".*").replace("*", "[^/]*")'),
     ).toEqual([]);
+  });
+});
+
+describe('where a translated pattern is used', () => {
+  it('reports a Kotlin chain turned into a regex by toRegex', () => {
+    expect(
+      kotlin('fun f(glob: String) =\n  glob.replace("**", ".*").replace("?", ".").toRegex()'),
+    ).toEqual([4]);
+  });
+
+  it('reports a chain on the result of an anonymous object', () => {
+    expect(
+      java(
+        'String f() {\n  return new Object() {}.toString().replace("*", "%").replace("?", "_");\n}',
+      ),
+    ).toEqual([5]);
   });
 });

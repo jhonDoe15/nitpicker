@@ -1,5 +1,6 @@
 import { messageOf, textsOf as stringsOf } from '../../../../../../shared/values/readers.mts';
 import { SOURCE_PATHS } from './errorprone-words.mts';
+import { splitAtFirst } from '../../../../../../shared/values/text/cut.mts';
 
 const EXCLUDED_PATHS = '-XepExcludedPaths:';
 
@@ -19,7 +20,7 @@ export function unionedOptions(
 ): string[] {
   const merged = new Map<string, string[]>();
   const others = flags.filter((flag) => {
-    const [key = '', value = ''] = flag.slice('-XepOpt:NullAway:'.length).split('=');
+    const [key, value = ''] = splitAtFirst(flag.slice('-XepOpt:NullAway:'.length), '=');
     if (!(flag.startsWith('-XepOpt:NullAway:') && lists.has(key))) {
       return true;
     }

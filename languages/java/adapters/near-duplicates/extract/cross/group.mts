@@ -16,7 +16,8 @@ import type {
   TypeSources,
 } from '../../extract-types.mts';
 import type { WriteEdit } from '../../../../../../shared/fix/recipes/hygiene/typed/hygiene-types.mts';
-import { outcomeOf, withLineEndingOf } from '../../jvm-views.mts';
+import { outcomeOf } from '../../../../../../shared/fix/recipes/extract/outcomes.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { indentUnit } from '../java-extract.mts';
 import {
   holesOf,
@@ -117,7 +118,7 @@ function assembled(
     packageLine: packageOf(sources[0].rootNode),
     imports: importsFor(
       sources[0].rootNode,
-      new Set(members.flatMap((member) => codeOf(member).match(WORD) ?? [])),
+      new Set(members.flatMap((member) => [...codeOf(member).matchAll(WORD)].map(String))),
     ),
     name: found.name,
     members,
@@ -170,10 +171,10 @@ function extractedAll(
   group: CrossGroup,
   found: NameFound,
   typeSources: TypeSources,
-): { results: Attempt<Extracted>[]; kept: Extracted[]; conflict: boolean } {
+): { results: Attempt<Extracted>[]; kept: Extracted[] } {
   const claimed = new Set([found.name]);
-  const results = group.candidates.map((candidate, index) =>
-    crossExtraction({
+  const results = group.candidates.map((candidate, index) => {
+    const result = crossExtraction({
       methods: present(group.pairs[index]),
       sources: group.sources,
       label: candidate.first.name,
@@ -181,27 +182,27 @@ function extractedAll(
       claimed,
       typeSources,
       names: { className: found.name },
-    }),
-  );
+    });
+    if (isExtracted(result)) {
+      claimed.add(result.name);
+    }
+    return result;
+  });
   const done = results.filter(isExtracted);
   const conflict = done.length > 0 && mergedInterfaces(done) === undefined;
-  return { results, kept: conflict ? [] : done, conflict };
+  return { results, kept: conflict ? [] : done };
 }
 
 function declinedNotes(
   group: CrossGroup,
-  {
-    results,
-    kept,
-    conflict,
-  }: { results: Attempt<Extracted>[]; kept: readonly Attempt<Extracted>[]; conflict: boolean },
+  { results, kept }: { results: Attempt<Extracted>[]; kept: readonly Attempt<Extracted>[] },
 ): Outcome[] {
   return results.flatMap((result, index) =>
     kept.includes(result)
       ? []
       : [
           outcomeOf(present(group.candidates[index]), {
-            declined: result.declined ?? (conflict ? INTERFACES : NO_NAME),
+            declined: result.declined ?? INTERFACES,
           }),
         ],
   );

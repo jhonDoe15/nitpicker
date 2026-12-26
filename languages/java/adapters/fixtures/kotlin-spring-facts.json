@@ -871,7 +871,7 @@
           "lambda": false
         }
       ],
-      "references": ["delete"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -1758,6 +1758,39 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "keepTop",
+          "scopes": [
+            {
+              "k": "foreach",
+              "condition": "for",
+              "clock": false,
+              "params": [{ "name": "item" }],
+              "range": "items",
+              "frameId": 17
+            },
+            {
+              "k": "fun",
+              "name": "importAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "List<Posting>", "vararg": false }],
+              "frameId": 11
+            },
+            {
+              "k": "class",
+              "name": "LedgerService",
+              "qualified": "LedgerService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 10
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         { "name": "LEDGER_BASE", "owner": "", "local": false, "init": [{ "opaque": true }] },
@@ -2075,6 +2108,29 @@
           }
         },
         {
+          "name": "registry",
+          "line": 46,
+          "owner": "AppConfig",
+          "local": false,
+          "visibility": "public",
+          "modifiers": [],
+          "annotations": ["Bean"],
+          "annotationEntries": [
+            {
+              "name": "Bean",
+              "arguments": [],
+              "type": "org.springframework.context.annotation.Bean"
+            }
+          ],
+          "typeParameters": false,
+          "returnType": "Any",
+          "parameters": [],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": { "name": "Any", "typeArguments": false, "arguments": [] }
+        },
+        {
           "name": "fetch",
           "line": 55,
           "owner": "Remote",
@@ -2234,6 +2290,7 @@
           "spread": false,
           "lambda": false
         },
+        { "name": "Any", "positional": 0, "named": [], "spread": false, "lambda": false },
         {
           "name": "create",
           "qualifier": "RestClient",
@@ -2338,75 +2395,96 @@
         {
           "id": 4,
           "k": "class",
-          "name": "Remote",
-          "qualified": "Remote",
+          "name": "AppConfig",
+          "qualified": "AppConfig",
           "visibility": "public",
           "object": false,
-          "annotations": ["Service"],
-          "frameId": 8
+          "annotations": ["Configuration", "ComponentScan", "Profile"],
+          "frameId": 6
         },
         {
           "id": 5,
           "parent": 4,
           "k": "fun",
+          "name": "registry",
+          "topLevel": false,
+          "annotations": ["Bean"],
+          "parameters": [],
+          "frameId": 7,
+          "line": 46
+        },
+        {
+          "id": 6,
+          "k": "class",
+          "name": "Remote",
+          "qualified": "Remote",
+          "visibility": "public",
+          "object": false,
+          "annotations": ["Service"],
+          "frameId": 9
+        },
+        {
+          "id": 7,
+          "parent": 6,
+          "k": "fun",
           "name": "fetch",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 9,
+          "frameId": 10,
           "line": 55
         },
         {
-          "id": 6,
-          "parent": 4,
+          "id": 8,
+          "parent": 6,
           "k": "fun",
           "name": "builder",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 10,
+          "frameId": 11,
           "line": 60
         },
         {
-          "id": 7,
+          "id": 9,
           "k": "class",
           "name": "Warmup",
           "qualified": "Warmup",
           "visibility": "public",
           "object": false,
           "annotations": ["Service"],
-          "frameId": 11
+          "frameId": 12
         },
         {
-          "id": 8,
-          "parent": 7,
+          "id": 10,
+          "parent": 9,
           "k": "fun",
           "name": "load",
           "topLevel": false,
           "annotations": ["PostConstruct"],
           "parameters": [],
-          "frameId": 12,
+          "frameId": 13,
           "line": 66
         },
         {
-          "id": 9,
+          "id": 11,
           "k": "class",
           "name": "ProdOnly",
           "qualified": "ProdOnly",
           "visibility": "public",
           "object": false,
           "annotations": ["Profile", "Service"],
-          "frameId": 13
+          "frameId": 14
         },
         {
-          "id": 10,
-          "parent": 9,
+          "id": 12,
+          "parent": 11,
           "k": "fun",
           "name": "read",
           "topLevel": false,
           "annotations": [],
           "parameters": [],
-          "frameId": 14,
+          "frameId": 15,
           "line": 74
         }
       ],
@@ -2429,9 +2507,10 @@
           "receiverReads": [{ "name": "context", "member": "getBean" }],
           "returned": true
         },
+        { "line": 46, "scope": 5, "name": "Any", "arguments": [], "returned": true },
         {
           "line": 53,
-          "scope": 4,
+          "scope": 6,
           "name": "create",
           "arguments": [],
           "receiver": "RestClient",
@@ -2440,14 +2519,14 @@
         },
         {
           "line": 56,
-          "scope": 5,
+          "scope": 7,
           "name": "RestTemplate",
           "arguments": [],
           "assignedTo": "template"
         },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "name": "getForObject",
           "arguments": [
             {
@@ -2464,7 +2543,7 @@
         },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "name": "getProperty",
           "arguments": [{ "text": "\"remote.path\"", "spread": false, "lambda": false }],
           "receiver": "environment",
@@ -2472,7 +2551,7 @@
         },
         {
           "line": 60,
-          "scope": 6,
+          "scope": 8,
           "name": "RestTemplateBuilder",
           "arguments": [],
           "after": ["build"],
@@ -2480,7 +2559,7 @@
         },
         {
           "line": 60,
-          "scope": 6,
+          "scope": 8,
           "name": "build",
           "arguments": [],
           "receiver": "RestTemplateBuilder()",
@@ -2489,7 +2568,7 @@
         },
         {
           "line": 67,
-          "scope": 8,
+          "scope": 10,
           "name": "findAll",
           "arguments": [],
           "receiver": "orders",
@@ -2498,7 +2577,7 @@
         },
         {
           "line": 74,
-          "scope": 10,
+          "scope": 12,
           "name": "getProperty",
           "arguments": [{ "text": "\"shop.mode\"", "spread": false, "lambda": false }],
           "receiver": "System",
@@ -2513,20 +2592,20 @@
         { "line": 40, "scope": 3, "reads": [{ "name": "context", "member": "getBean" }] },
         {
           "line": 57,
-          "scope": 5,
+          "scope": 7,
           "reads": [
             { "name": "template", "member": "getForObject" },
             { "name": "url", "calls": ["getForObject"] },
             { "name": "environment", "member": "getProperty", "calls": ["getForObject"] }
           ]
         },
-        { "line": 74, "scope": 10, "reads": [{ "name": "System", "member": "getProperty" }] }
+        { "line": 74, "scope": 12, "reads": [{ "name": "System", "member": "getProperty" }] }
       ],
       "exceptionUses": [],
       "locals": [
         {
           "name": "template",
-          "scope": 5,
+          "scope": 7,
           "line": 56,
           "initializer": "RestTemplate",
           "origin": { "root": "RestTemplate", "call": "RestTemplate" }
@@ -3461,6 +3540,77 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "template",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "viaHelper",
+              "topLevel": false,
+              "annotations": ["Bean"],
+              "parameters": [],
+              "frameId": 4
+            },
+            {
+              "k": "class",
+              "name": "HttpConfig",
+              "qualified": "HttpConfig",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Configuration"],
+              "frameId": 1
+            }
+          ]
+        },
+        {
+          "name": "prime",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "start",
+              "topLevel": false,
+              "annotations": ["PostConstruct"],
+              "parameters": [],
+              "frameId": 11
+            },
+            {
+              "k": "class",
+              "name": "Ledger",
+              "qualified": "Ledger",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 10
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "settle",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "Long", "vararg": false }],
+              "frameId": 14
+            },
+            {
+              "k": "class",
+              "name": "Ledger",
+              "qualified": "Ledger",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 10
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": []
     },
@@ -4535,7 +4685,7 @@
           "lambda": true
         }
       ],
-      "references": ["delete", "archive", "save"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -5952,6 +6102,88 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "store",
+          "scopes": [
+            { "k": "lambda", "host": "forEach", "qualifier": "items", "line": 41, "frameId": 13 },
+            {
+              "k": "fun",
+              "name": "importAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "List<Invoice>", "vararg": false },
+                { "type": "List<Long>", "vararg": false }
+              ],
+              "frameId": 9
+            },
+            {
+              "k": "class",
+              "name": "InvoiceService",
+              "qualified": "InvoiceService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 8
+            }
+          ]
+        },
+        {
+          "name": "archive",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "importAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "List<Invoice>", "vararg": false },
+                { "type": "List<Long>", "vararg": false }
+              ],
+              "frameId": 9
+            },
+            {
+              "k": "class",
+              "name": "InvoiceService",
+              "qualified": "InvoiceService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 8
+            }
+          ]
+        },
+        {
+          "name": "keep",
+          "scopes": [
+            { "k": "lambda", "host": "forEach", "qualifier": "items", "line": 139, "frameId": 42 },
+            {
+              "k": "fun",
+              "name": "importBatch",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "Batch", "vararg": false },
+                { "type": "List<Invoice>", "vararg": false }
+              ],
+              "frameId": 35
+            },
+            {
+              "k": "class",
+              "name": "BatchService",
+              "qualified": "BatchService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 34
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         { "name": "BASE_QUERY", "owner": "", "local": false, "init": [{ "opaque": true }] },
@@ -7435,6 +7667,31 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "cancel",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "settle",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "Long", "vararg": false }],
+              "frameId": 10
+            },
+            {
+              "k": "class",
+              "name": "Receipts",
+              "qualified": "Receipts",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 3
+            }
+          ]
+        }
+      ],
       "loads": [
         {
           "name": "HashMap",
@@ -11084,6 +11341,112 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "forget",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "replace",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "Order", "vararg": false },
+                { "type": "Order", "vararg": false }
+              ],
+              "frameId": 9
+            },
+            {
+              "k": "class",
+              "name": "EntryService",
+              "qualified": "EntryService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 7
+            }
+          ]
+        },
+        {
+          "name": "forget",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "forgetBoth",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "Order", "vararg": false },
+                { "type": "Order", "vararg": false }
+              ],
+              "frameId": 13
+            },
+            {
+              "k": "class",
+              "name": "EntryService",
+              "qualified": "EntryService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 7
+            }
+          ]
+        },
+        {
+          "name": "forget",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "forgetBoth",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "Order", "vararg": false },
+                { "type": "Order", "vararg": false }
+              ],
+              "frameId": 13
+            },
+            {
+              "k": "class",
+              "name": "EntryService",
+              "qualified": "EntryService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 7
+            }
+          ]
+        },
+        {
+          "name": "note",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "remember",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "String", "vararg": false },
+                { "type": "Order", "vararg": false }
+              ],
+              "frameId": 18
+            },
+            {
+              "k": "class",
+              "name": "EntryCache",
+              "qualified": "EntryCache",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service", "Transactional"],
+              "frameId": 16
+            }
+          ]
+        }
+      ],
       "cleanupCalls": [
         {
           "section": "finally",
@@ -12004,7 +12367,7 @@
           "lambda": false
         }
       ],
-      "references": ["poll", "sweep"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -12793,6 +13156,31 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "poll",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "start",
+              "topLevel": false,
+              "annotations": ["PostConstruct"],
+              "parameters": [],
+              "frameId": 2
+            },
+            {
+              "k": "class",
+              "name": "LeakyWorkers",
+              "qualified": "LeakyWorkers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 1
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -14884,6 +15272,31 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "fetch",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "viaHelper",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 12
+            },
+            {
+              "k": "class",
+              "name": "Outbound",
+              "qualified": "Outbound",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Component"],
+              "frameId": 2
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -15201,8 +15614,9 @@
           "local": false,
           "visibility": "public",
           "modifiers": [],
-          "annotations": ["Scheduled"],
+          "annotations": ["Async", "Scheduled"],
           "annotationEntries": [
+            { "name": "Async", "arguments": [{ "text": "\"jobs\"" }], "type": "Async" },
             {
               "name": "Scheduled",
               "arguments": [{ "name": "fixedRate", "text": "1000" }],
@@ -15210,11 +15624,17 @@
             }
           ],
           "typeParameters": false,
+          "returnType": "java.util.concurrent.CompletableFuture<Unit>",
           "parameters": [],
           "hasBody": true,
           "emptyBody": false,
           "expressionBody": true,
-          "returns": "Unit"
+          "forward": {
+            "name": "completedFuture",
+            "qualifier": "java.util.concurrent.CompletableFuture",
+            "typeArguments": false,
+            "arguments": [{ "text": "Unit", "spread": false, "lambda": false }]
+          }
         },
         {
           "name": "statics",
@@ -15327,9 +15747,17 @@
           "named": [],
           "spread": false,
           "lambda": false
+        },
+        {
+          "name": "completedFuture",
+          "qualifier": "java.util.concurrent.CompletableFuture",
+          "positional": 1,
+          "named": [],
+          "spread": false,
+          "lambda": false
         }
       ],
-      "references": ["record"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -15425,7 +15853,7 @@
           "k": "fun",
           "name": "tick",
           "topLevel": false,
-          "annotations": ["Scheduled"],
+          "annotations": ["Async", "Scheduled"],
           "parameters": [],
           "frameId": 10,
           "line": 51
@@ -15544,7 +15972,18 @@
           "receiverReads": [{ "name": "entityManager", "member": "persist" }],
           "statement": true
         },
-        { "line": 40, "scope": 6, "name": "Order", "arguments": [] }
+        { "line": 40, "scope": 6, "name": "Order", "arguments": [] },
+        {
+          "line": 51,
+          "scope": 9,
+          "name": "completedFuture",
+          "arguments": [
+            { "text": "Unit", "spread": false, "lambda": false, "reads": [{ "name": "Unit" }] }
+          ],
+          "receiver": "java.util.concurrent.CompletableFuture",
+          "receiverReads": [{ "name": "java", "member": "util" }],
+          "returned": true
+        }
       ],
       "catches": [
         { "line": 25, "scope": 2, "name": "e", "type": "DataAccessException", "throws": false }
@@ -15562,7 +16001,14 @@
         { "line": 35, "scope": 5, "reads": [{ "name": "Unit" }] },
         { "line": 45, "scope": 7, "reads": [{ "name": "Unit" }] },
         { "line": 48, "scope": 8, "reads": [{ "name": "Unit" }] },
-        { "line": 51, "scope": 9, "reads": [{ "name": "Unit" }] },
+        {
+          "line": 51,
+          "scope": 9,
+          "reads": [
+            { "name": "java", "member": "util" },
+            { "name": "Unit", "calls": ["completedFuture"] }
+          ]
+        },
         { "line": 55, "scope": 11, "reads": [{ "name": "Unit" }] },
         { "line": 71, "scope": 13, "reads": [{ "name": "Unit" }] }
       ],
@@ -16632,6 +17078,31 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "trimmed",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "trim",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 25
+            },
+            {
+              "k": "class",
+              "name": "Checkout",
+              "qualified": "Checkout",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service", "Validated"],
+              "frameId": 17
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": []
     },
@@ -22753,6 +23224,100 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "fetchTop",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "viaTop",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 25
+            },
+            {
+              "k": "class",
+              "name": "Helpers",
+              "qualified": "Helpers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": [],
+              "frameId": 24
+            }
+          ]
+        },
+        {
+          "name": "fetchCompanion",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "viaCompanion",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 26
+            },
+            {
+              "k": "class",
+              "name": "Helpers",
+              "qualified": "Helpers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": [],
+              "frameId": 24
+            }
+          ]
+        },
+        {
+          "name": "load",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "overloads",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 31
+            },
+            {
+              "k": "class",
+              "name": "Helpers",
+              "qualified": "Helpers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": [],
+              "frameId": 24
+            }
+          ]
+        },
+        {
+          "name": "load",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "fixed",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [],
+              "frameId": 32
+            },
+            {
+              "k": "class",
+              "name": "Helpers",
+              "qualified": "Helpers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": [],
+              "frameId": 24
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -23720,7 +24285,7 @@
           "lambda": false
         }
       ],
-      "references": ["ship"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -25115,6 +25680,85 @@
       ],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "log",
+          "scopes": [
+            {
+              "k": "lambda",
+              "host": "also",
+              "qualifier": "cartons.ship(carton.id)",
+              "line": 60,
+              "frameId": 24
+            },
+            {
+              "k": "lambda",
+              "host": "forEach",
+              "qualifier": "items",
+              "line": 60,
+              "params": [{ "name": "carton" }],
+              "frameId": 23
+            },
+            {
+              "k": "fun",
+              "name": "shipAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "List<Carton>", "vararg": false },
+                { "type": "List<Long>", "vararg": false },
+                { "type": "Set<Long>", "vararg": false }
+              ],
+              "frameId": 16
+            },
+            {
+              "k": "class",
+              "name": "CartonService",
+              "qualified": "CartonService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 15
+            }
+          ]
+        },
+        {
+          "name": "note",
+          "scopes": [
+            {
+              "k": "foreach",
+              "condition": "for",
+              "clock": false,
+              "params": [{ "name": "item" }],
+              "range": "items",
+              "frameId": 29
+            },
+            {
+              "k": "fun",
+              "name": "shipAll",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [
+                { "type": "List<Carton>", "vararg": false },
+                { "type": "List<Long>", "vararg": false },
+                { "type": "Set<Long>", "vararg": false }
+              ],
+              "frameId": 16
+            },
+            {
+              "k": "class",
+              "name": "CartonService",
+              "qualified": "CartonService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 15
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -28904,7 +29548,7 @@
           "lambda": false
         }
       ],
-      "references": ["retire", "idsWith"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -30660,6 +31304,69 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "store",
+          "scopes": [
+            {
+              "k": "lambda",
+              "host": "forEach",
+              "qualifier": "items.chunked(CHUNK)",
+              "line": 104,
+              "frameId": 42
+            },
+            {
+              "k": "fun",
+              "name": "batches",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "List<Swatch>", "vararg": false }],
+              "frameId": 38
+            },
+            {
+              "k": "class",
+              "name": "SwatchService",
+              "qualified": "SwatchService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 16
+            }
+          ]
+        },
+        {
+          "name": "store",
+          "scopes": [
+            {
+              "k": "foreach",
+              "condition": "for",
+              "clock": false,
+              "params": [{ "name": "chunk" }],
+              "range": "items.chunked(CHUNK)",
+              "frameId": 43
+            },
+            {
+              "k": "fun",
+              "name": "batches",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "List<Swatch>", "vararg": false }],
+              "frameId": 38
+            },
+            {
+              "k": "class",
+              "name": "SwatchService",
+              "qualified": "SwatchService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 16
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         { "name": "shade", "owner": "Shaded", "local": false, "type": "Shade" },
@@ -33762,6 +34469,77 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "factory",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "rest",
+              "topLevel": false,
+              "annotations": ["Bean"],
+              "parameters": [],
+              "frameId": 3
+            },
+            {
+              "k": "class",
+              "name": "HttpConfig",
+              "qualified": "HttpConfig",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Configuration"],
+              "frameId": 1
+            }
+          ]
+        },
+        {
+          "name": "prime",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "start",
+              "topLevel": false,
+              "annotations": ["PostConstruct"],
+              "parameters": [],
+              "frameId": 16
+            },
+            {
+              "k": "class",
+              "name": "Ledger",
+              "qualified": "Ledger",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 15
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "settle",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "Long", "vararg": false }],
+              "frameId": 23
+            },
+            {
+              "k": "class",
+              "name": "Ledger",
+              "qualified": "Ledger",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 15
+            }
+          ]
+        }
+      ],
       "cleanupCalls": [
         {
           "section": "finally",
@@ -37701,6 +38479,31 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "fail",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "helper",
+              "topLevel": false,
+              "annotations": ["Transactional"],
+              "parameters": [{ "type": "Order", "vararg": false }],
+              "frameId": 4
+            },
+            {
+              "k": "class",
+              "name": "Accounts",
+              "qualified": "Accounts",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 2
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -41530,6 +42333,60 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "forget",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "branch",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "Shipment", "vararg": false },
+                { "type": "Boolean", "vararg": false }
+              ],
+              "frameId": 16
+            },
+            {
+              "k": "class",
+              "name": "EntryService",
+              "qualified": "EntryService",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 9
+            }
+          ]
+        },
+        {
+          "name": "afterCommit",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "later",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "String", "vararg": false },
+                { "type": "Shipment", "vararg": false }
+              ],
+              "frameId": 25
+            },
+            {
+              "k": "class",
+              "name": "EntryCache",
+              "qualified": "EntryCache",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service", "Transactional"],
+              "frameId": 24
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -42772,7 +43629,7 @@
           "lambda": false
         }
       ],
-      "references": ["sweep"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -43832,6 +44689,31 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "stopTimer",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "release",
+              "topLevel": false,
+              "annotations": ["PreDestroy"],
+              "parameters": [],
+              "frameId": 3
+            },
+            {
+              "k": "class",
+              "name": "ReleasedWorkers",
+              "qualified": "ReleasedWorkers",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 1
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -45403,6 +46285,57 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "fixedHelper",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "fixed",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [
+                { "type": "String", "vararg": false },
+                { "type": "String", "vararg": false }
+              ],
+              "frameId": 2
+            },
+            {
+              "k": "class",
+              "name": "Rates",
+              "qualified": "Rates",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Component"],
+              "frameId": 1
+            }
+          ]
+        },
+        {
+          "name": "viaConstant",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "constantCaller",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [],
+              "frameId": 5
+            },
+            {
+              "k": "class",
+              "name": "Rates",
+              "qualified": "Rates",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Component"],
+              "frameId": 1
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -49255,6 +50188,31 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "fetch",
+          "scopes": [
+            {
+              "k": "fun",
+              "name": "fixed",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [],
+              "frameId": 12
+            },
+            {
+              "k": "class",
+              "name": "SafeScopes",
+              "qualified": "SafeScopes",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": [],
+              "frameId": 2
+            }
+          ]
+        }
+      ],
       "loads": [
         {
           "name": "mapOf",
@@ -55554,7 +56512,7 @@
         },
         { "name": "emptyList", "positional": 0, "named": [], "spread": false, "lambda": false }
       ],
-      "references": ["issuedAt"],
+      "references": [],
       "scopes": [
         {
           "id": 0,
@@ -57179,6 +58137,38 @@
       "fieldWrites": [],
       "lockedCalls": [],
       "lockHosts": { "synchronized": "synchronized", "withLock": "withLock" },
+      "openCalls": [
+        {
+          "name": "floor",
+          "scopes": [
+            {
+              "k": "lambda",
+              "host": "filter",
+              "qualifier": "receipts.forCustomer(customer)",
+              "line": 114,
+              "frameId": 53
+            },
+            {
+              "k": "fun",
+              "name": "limited",
+              "topLevel": false,
+              "annotations": [],
+              "parameters": [{ "type": "String", "vararg": false }],
+              "frameId": 52
+            },
+            {
+              "k": "class",
+              "name": "ReceiptViews",
+              "qualified": "ReceiptViews",
+              "supers": [],
+              "visibility": "public",
+              "object": false,
+              "annotations": ["Service"],
+              "frameId": 42
+            }
+          ]
+        }
+      ],
       "loads": [],
       "bindings": [
         {
@@ -57361,7 +58351,7 @@
         "file": "src/main/kotlin/shop/bad/Beans.kt",
         "name": "AppConfig",
         "line": 46,
-        "kind": "data",
+        "kind": "class",
         "exported": true
       },
       {
@@ -59836,6 +60826,17 @@
         "ownFields": ["context"]
       },
       {
+        "id": "src/main/kotlin/shop/bad/Beans.kt#AppConfig.registry",
+        "file": "src/main/kotlin/shop/bad/Beans.kt",
+        "name": "registry",
+        "line": 46,
+        "kind": "method",
+        "owner": "src/main/kotlin/shop/bad/Beans.kt#AppConfig",
+        "exported": true,
+        "entry": true,
+        "returns": "Any"
+      },
+      {
         "id": "src/main/kotlin/shop/bad/Beans.kt#Remote.<init>",
         "file": "src/main/kotlin/shop/bad/Beans.kt",
         "name": "Remote",
@@ -61823,7 +62824,8 @@
         "kind": "method",
         "owner": "src/main/kotlin/shop/bad/Proxies.kt#Billing",
         "exported": true,
-        "entry": true
+        "entry": true,
+        "returns": "java.util.concurrent.CompletableFuture"
       },
       {
         "id": "src/main/kotlin/shop/bad/Proxies.kt#Billing.Companion.statics",

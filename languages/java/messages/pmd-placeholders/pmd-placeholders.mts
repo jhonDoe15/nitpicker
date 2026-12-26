@@ -23,8 +23,10 @@ function literalAt(line: string, column: number): string | undefined {
 
 function literalOf(finding: PlaceholderFinding, sourceText: SourceText): string | undefined {
   const { line, column = 1 } = finding.location ?? {};
-  const text = line === undefined ? undefined : sourceText(finding.path);
-  const sourceLine = text?.split(/\r?\n/u)[(line ?? 1) - 1];
+  if (line === undefined) {
+    return undefined;
+  }
+  const sourceLine = sourceText(finding.path)?.split(/\r?\n/u)[line - 1];
   return sourceLine === undefined ? undefined : literalAt(sourceLine, column);
 }
 
@@ -38,7 +40,7 @@ function rendered<Finding extends PlaceholderFinding>(
     message:
       literal === undefined
         ? finding.message.replace(PLACEHOLDER, '')
-        : finding.message.replace(PLACEHOLDER, ` ${literal}`),
+        : finding.message.replace(PLACEHOLDER, () => ` ${literal}`),
   };
 }
 

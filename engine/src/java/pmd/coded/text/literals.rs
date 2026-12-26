@@ -1,8 +1,9 @@
 //! Rules about repeated and hard coded string literals.
-use super::grouped;
+use crate::java::helpers::grouped;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::logging::log_message;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 /// PMD's `StringUtil.escapeJava` inside double quotes.
 pub fn printable(value: &str) -> String {
@@ -18,7 +19,9 @@ pub fn printable(value: &str) -> String {
             34 => out.push_str("\\\""),
             39 => out.push_str("\\'"),
             92 => out.push_str("\\\\"),
-            unit if !(0x20..=0x7e).contains(&unit) => out.push_str(&format!("\\u{unit:04x}")),
+            unit if !(0x20..=0x7e).contains(&unit) => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
             unit => out.push(char::from(unit as u8)),
         }
     }
@@ -34,7 +37,11 @@ fn declarative_literals(ctx: &Ctx) -> HashSet<u32> {
         }
     }
     for &constant in ctx.all("EnumConstant") {
-        literals.extend(ctx.arguments(constant).into_iter().filter(|&node| ctx.is(node, "StringLiteral")));
+        literals.extend(
+            ctx.arguments(constant)
+                .into_iter()
+                .filter(|&node| ctx.is(node, "StringLiteral")),
+        );
     }
     literals
 }
@@ -42,11 +49,15 @@ fn declarative_literals(ctx: &Ctx) -> HashSet<u32> {
 fn exclude_log_messages(ctx: &Ctx, literals: &mut HashSet<u32>) {
     let mut pending = Vec::<u32>::new();
     for &call in ctx.all("MethodCall") {
-        let Some(message) = log_message(ctx, call) else { continue };
+        let Some(message) = log_message(ctx, call) else {
+            continue;
+        };
         pending.push(message);
         while let Some(part) = pending.pop() {
             match ctx.name(part) {
-                "StringLiteral" => { literals.insert(part); }
+                "StringLiteral" => {
+                    literals.insert(part);
+                }
                 "InfixExpression" if ctx.text(part, "Operator") == "+" => pending.extend_from_slice(ctx.kids(part)),
                 _ => {}
             }
@@ -55,8 +66,14 @@ fn exclude_log_messages(ctx: &Ctx, literals: &mut HashSet<u32>) {
 }
 
 pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let threshold = ctx.property("maxDuplicateLiterals").and_then(|value| value.trim().parse().ok()).unwrap_or(4);
-    let minimum = 2 + ctx.property("minimumLength").and_then(|value| value.trim().parse().ok()).unwrap_or(3);
+    let threshold = ctx
+        .property("maxDuplicateLiterals")
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(4);
+    let minimum = 2 + ctx
+        .property("minimumLength")
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(3);
     let mut excluded = declarative_literals(ctx);
     exclude_log_messages(ctx, &mut excluded);
     let exceptions = ctx.property_list("exceptionList", &[]);
@@ -67,7 +84,11 @@ pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
         if length < minimum || excluded.contains(&literal) {
             continue;
         }
-        let inner: String = image.chars().skip(1).take(image.chars().count().saturating_sub(2)).collect();
+        let inner: String = image
+            .chars()
+            .skip(1)
+            .take(image.chars().count().saturating_sub(2))
+            .collect();
         if exceptions.contains(&inner) {
             continue;
         }
@@ -78,7 +99,15 @@ pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
     for all in found {
         let first = all[0];
         let line = ctx.whole(first, "BeginLine").unwrap_or(0) as usize;
-        let args = vec![printable(&ctx.text(first, "ConstValue")), grouped(all.len()), grouped(line)];
-        out.push(Hit { node: first, args, message: None });
+        let args = vec![
+            printable(&ctx.text(first, "ConstValue")),
+            grouped(all.len()),
+            grouped(line),
+        ];
+        out.push(Hit {
+            node: first,
+            args,
+            message: None,
+        });
     }
 }

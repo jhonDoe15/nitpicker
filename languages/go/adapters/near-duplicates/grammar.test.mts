@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Parser } from 'web-tree-sitter';
-import { loadGrammar } from '../../../java/adapters/near-duplicates/grammar/load-grammar.mts';
+import { loadGrammar } from '../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { goUnitFacts } from './go-unit-facts.mts';
 import { readGoUnits } from './go-trees.mts';
 
@@ -70,5 +70,19 @@ describe('the tree-sitter Go grammar', () => {
     };
 
     expect(goUnitFacts(root, report).map(({ file }) => file)).toEqual(['demo.go']);
+  });
+});
+
+describe('Go syntax trees of files', () => {
+  it('reads nothing without files', () => {
+    expect(readGoUnits('/nowhere', [])).toEqual([]);
+  });
+
+  it('refuses a file outside the project', () => {
+    const module = path.join(root, 'module');
+    mkdirSync(module);
+    expect(() => readGoUnits(module, ['../demo.go'])).toThrow(
+      'Reading Go syntax trees for near-duplicate detection failed',
+    );
   });
 });

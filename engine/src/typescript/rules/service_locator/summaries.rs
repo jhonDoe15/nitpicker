@@ -3,7 +3,10 @@
 use super::container_apis::ContainerApi;
 use super::lookup_sites::direct_lookup;
 use super::registrations::Registrations;
-use super::shapes::{FUNCTION_METHODS, Mode, body_parts, depth_first, functions_of, is_call_like, is_class, reference_name, reference_of, symbol_of};
+use super::shapes::{
+    FUNCTION_METHODS, Mode, body_parts, depth_first, functions_of, is_call_like, is_class, reference_name,
+    reference_of, symbol_of,
+};
 use super::{Key, Locator, key};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
@@ -33,20 +36,39 @@ struct Scan {
 
 fn outermost(node: &At) -> At {
     let mut current = node.clone();
-    while let Some(parent) = current.parent().filter(|parent| parent.is(k::PARENTHESIZED_EXPRESSION) || parent.is(k::NON_NULL_EXPRESSION)) {
+    while let Some(parent) = current
+        .parent()
+        .filter(|parent| parent.is(k::PARENTHESIZED_EXPRESSION) || parent.is(k::NON_NULL_EXPRESSION))
+    {
         current = parent;
     }
     current
 }
 
 fn parameter_declarations(function: &At) -> HashSet<Key> {
-    let owners = if is_class(function) { function.listed("members").into_iter().filter(|member| member.is(k::CONSTRUCTOR)).collect() } else { vec![function.clone()] };
-    owners.iter().flat_map(|owner| owner.listed("parameters")).map(|parameter| key(&parameter)).collect()
+    let owners = if is_class(function) {
+        function
+            .listed("members")
+            .into_iter()
+            .filter(|member| member.is(k::CONSTRUCTOR))
+            .collect()
+    } else {
+        vec![function.clone()]
+    };
+    owners
+        .iter()
+        .flat_map(|owner| owner.listed("parameters"))
+        .map(|parameter| key(&parameter))
+        .collect()
 }
 
 impl Summaries<'_> {
     fn is_in_registration(&mut self, node: &At) -> bool {
-        Registrations { types: &mut *self.types, state: &mut *self.state }.is_in_registration(node)
+        Registrations {
+            types: &mut *self.types,
+            state: &mut *self.state,
+        }
+        .is_in_registration(node)
     }
 
     fn is_project_source(&mut self, path: &str) -> bool {
@@ -67,23 +89,36 @@ impl Summaries<'_> {
         if self.is_in_registration(node) {
             return None;
         }
-        Some(Rc::new(Evidence { api, file: self.relative_file(&node.path) }))
+        Some(Rc::new(Evidence {
+            api,
+            file: self.relative_file(&node.path),
+        }))
     }
 
     fn resolved_callees(&mut self, node: &At) -> Vec<At> {
-        let Some((target, mode)) = reference_of(node) else { return Vec::new() };
+        let Some((target, mode)) = reference_of(node) else {
+            return Vec::new();
+        };
         let mut callees = functions_of(self.types, &target, mode);
         callees.retain(|function| self.is_project_source(&function.path));
-        if callees.is_empty() || self.is_in_registration(node) { Vec::new() } else { callees }
+        if callees.is_empty() || self.is_in_registration(node) {
+            Vec::new()
+        } else {
+            callees
+        }
     }
 
     fn refers_to_parameter(&mut self, node: &At, parameters: &HashSet<Key>) -> bool {
-        depth_first(node).iter().filter(|part| part.is(k::IDENTIFIER)).any(|part| {
-            let declaration = symbol_of(self.types, part).and_then(|symbol| symbol.value_declaration.clone());
-            let declaration = declaration.and_then(|handle| At::of(self.types, &handle));
-            let parameter = declaration.and_then(|declaration| declaration.chain().find(|ancestor| ancestor.is(k::PARAMETER)));
-            parameter.is_some_and(|parameter| parameters.contains(&key(&parameter)))
-        })
+        depth_first(node)
+            .iter()
+            .filter(|part| part.is(k::IDENTIFIER))
+            .any(|part| {
+                let declaration = symbol_of(self.types, part).and_then(|symbol| symbol.value_declaration.clone());
+                let declaration = declaration.and_then(|handle| At::of(self.types, &handle));
+                let parameter =
+                    declaration.and_then(|declaration| declaration.chain().find(|ancestor| ancestor.is(k::PARAMETER)));
+                parameter.is_some_and(|parameter| parameters.contains(&key(&parameter)))
+            })
     }
 
     fn any_refers(&mut self, nodes: &[At], parameters: &HashSet<Key>) -> bool {
@@ -96,17 +131,25 @@ impl Summaries<'_> {
         }
         let site = outermost(node);
         let Some(parent) = site.parent() else { return true };
-        let holds = parent.child("expression").is_some_and(|expression| expression.same(&site));
+        let holds = parent
+            .child("expression")
+            .is_some_and(|expression| expression.same(&site));
         match parent.kind() {
             k::CALL_EXPRESSION if holds => self.any_refers(&parent.listed("arguments"), parameters),
             k::PROPERTY_ACCESS_EXPRESSION if holds => FUNCTION_METHODS.contains(&reference_name(&parent).as_str()),
-            k::ELEMENT_ACCESS_EXPRESSION if holds => parent.child("argumentExpression").is_some_and(|argument| self.refers_to_parameter(&argument, parameters)),
+            k::ELEMENT_ACCESS_EXPRESSION if holds => parent
+                .child("argumentExpression")
+                .is_some_and(|argument| self.refers_to_parameter(&argument, parameters)),
             _ => true,
         }
     }
 
     fn forwards_to_callee(&mut self, node: &At, parameters: &HashSet<Key>) -> bool {
-        let args = if is_call_like(node) { node.listed("arguments") } else { Vec::new() };
+        let args = if is_call_like(node) {
+            node.listed("arguments")
+        } else {
+            Vec::new()
+        };
         reference_of(node).is_none_or(|(_, mode)| mode != Mode::Call) || self.any_refers(&args, parameters)
     }
 
@@ -118,17 +161,27 @@ impl Summaries<'_> {
             if evidence.is_some() && self.forwards_to_lookup(&node, &parameters) {
                 return Scan { evidence, callees };
             }
-            let found = if evidence.is_none() { self.resolved_callees(&node) } else { Vec::new() };
+            let found = if evidence.is_none() {
+                self.resolved_callees(&node)
+            } else {
+                Vec::new()
+            };
             if !found.is_empty() && self.forwards_to_callee(&node, &parameters) {
                 callees.extend(found);
             }
         }
-        Scan { evidence: None, callees }
+        Scan {
+            evidence: None,
+            callees,
+        }
     }
 
     fn summary_of(&mut self, function: &At) -> Scan {
         match self.state.summaries.get(&key(function)) {
-            Some(known) => Scan { evidence: known.clone(), callees: Vec::new() },
+            Some(known) => Scan {
+                evidence: known.clone(),
+                callees: Vec::new(),
+            },
             None => self.scan_body(function),
         }
     }
@@ -144,7 +197,9 @@ impl Summaries<'_> {
             next += 1;
             let scan = self.summary_of(&function);
             if scan.evidence.is_some() {
-                let path = std::iter::successors(Some(key(&function)), |current| parents.get(current).cloned().flatten()).collect();
+                let path =
+                    std::iter::successors(Some(key(&function)), |current| parents.get(current).cloned().flatten())
+                        .collect();
                 return (scan.evidence, path);
             }
             for callee in scan.callees {
@@ -171,12 +226,18 @@ impl Summaries<'_> {
     /// `lookupAt`: the lookup this node is, directly or through a project function that looks its token up.
     pub fn lookup_at(&mut self, node: &At) -> Option<Lookup> {
         if let Some(evidence) = self.direct_evidence(node) {
-            return Some(Lookup { wrapper: None, evidence });
+            return Some(Lookup {
+                wrapper: None,
+                evidence,
+            });
         }
         let callees = self.resolved_callees(node);
         let found: Vec<Option<Rc<Evidence>>> = callees.iter().map(|function| self.evidence_of(function)).collect();
         let evidence = found.into_iter().flatten().next()?;
         let (target, _) = reference_of(node)?;
-        Some(Lookup { wrapper: Some(reference_name(&target)), evidence })
+        Some(Lookup {
+            wrapper: Some(reference_name(&target)),
+            evidence,
+        })
     }
 }

@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
-import { readDependencyFindings as untypedRead, scanDependencies } from './dependency-findings.mts';
+import {
+  readDependencyFindings as readFindings,
+  scanDependencies,
+} from './dependency-findings.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
@@ -19,12 +22,6 @@ type DependencyRequest = {
   readonly projectRoot: string;
   readonly snapshot?: string;
 };
-
-const readFindings: (request: {
-  reportRoot: string;
-  projectRoot: string;
-  snapshot: string | undefined;
-}) => IngestedFinding[] = untypedRead;
 
 function readDependencyFindings({
   reportRoot,
@@ -255,5 +252,79 @@ describe('Python dependency findings', () => {
     const stored = parseJson(readFileSync(path.join(reportRoot, 'dependencies.json'), 'utf8'));
     expect(fieldOf(stored, 'environment')).toBe('uv');
     expect(fieldOf(fieldOf(stored, 'declared'), 'runtime')).toEqual(['requests']);
+  });
+});
+
+describe('dependency reports that leave parts out', () => {
+  const MODULES = IMPORTS.modules;
+  const dependency = (name: string, file: string) => ({
+    name,
+    normalized: name,
+    group: 'production',
+    file,
+  });
+  const unused = (name: string, file: string) => ({
+    tool: 'dependencies',
+    rule: 'unused-dependency',
+    path: file,
+    identity: `unused:${name}`,
+    classification: 'enforceable',
+    message: `Unused dependency ${name}: nothing imports or runs it. Remove it from ${file}`,
+  });
+
+  it('finds nothing before the dependency scan ran', () => {
+    expect(readDependencyFindings({ reportRoot: directory(), projectRoot: directory() })).toEqual(
+      [],
+    );
+  });
+
+  it('rejects a stored report without a manifest', () => {
+    const reportRoot = directory({ 'dependencies.json': '{"declared":{"dependencies":[]}}' });
+
+    expect(() => readDependencyFindings({ reportRoot, projectRoot: directory() })).toThrow(
+      new TypeError('The dependencies report is malformed'),
+    );
+  });
+
+  it('gives an unused dependency no line when its file is gone or does not name it', () => {
+    const projectRoot = directory({ 'requirements.txt': 'other\n' });
+    const declared = {
+      manifest: 'requirements.txt',
+      complete: true,
+      dependencies: [dependency('rich', 'requirements.txt'), dependency('tabulate', 'gone.txt')],
+    };
+    const reportRoot = directory({
+      'imports.json': JSON.stringify({ modules: MODULES, imports: {} }),
+      'dependencies.json': JSON.stringify({ declared, scan: SCAN, environment: 'uv' }),
+    });
+
+    expect(readDependencyFindings({ reportRoot, projectRoot })).toEqual([
+      unused('rich', 'requirements.txt'),
+      unused('tabulate', 'gone.txt'),
+    ]);
+  });
+
+  it('scans a report that lists only production modules', () => {
+    const reportRoot = directory({
+      'imports.json': JSON.stringify({ modules: MODULES, imports: {} }),
+    });
+    const { calls, run } = recordingRun(JSON.stringify(SCAN));
+
+    scanDependencies(
+      { reportRoot, projectRoot: directory(), launcher: { description: 'uv' } },
+      run,
+    );
+
+    expect(fieldOf(calls[0]?.request, 'files')).toEqual(['src/app/a.py']);
+  });
+
+  it('leaves an import of a package that is not installed to the unresolved check', () => {
+    const projectRoot = directory({ 'requirements.txt': 'requests\n' });
+    const imports = {
+      modules: MODULES,
+      imports: { 'src/app/a.py': [from('requests'), from('nowhere')] },
+    };
+
+    expect(readDependencyFindings(reports(projectRoot, { imports }))).toEqual([]);
   });
 });

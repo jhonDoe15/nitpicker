@@ -7,11 +7,12 @@ import {
   gate,
   newFindings,
   removeWorkspace,
-  rustRepository,
+  committedRepository,
   toolErrors,
-} from './test-support/rust-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   CRATE_FILES,
+  FEATURE_CHANGE,
   PANICKING_LOOKUP,
   SOURCE_ONLY_CRATE_FILES,
   TESTED_LOOKUP,
@@ -29,6 +30,7 @@ const PATH_WITHOUT_CARGO = (process.env['PATH'] ?? '')
   .join(path.delimiter);
 const CARGO_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
 const FILE_LIMITS = /^structure\//u;
+const BOUNDARIES = /^coupling\//u;
 const SKIPPED = '/build-skipped: ';
 const SKIPPED_PARTS = ['mutation', 'rust', 'rust-dependencies', 'rust-tests'];
 const WIDE_CHANGE = {
@@ -41,7 +43,7 @@ const GREEN_CHANGE = {
   'src/lookup.rs': TESTED_LOOKUP,
 };
 
-function skippedParts(result: ReturnType<typeof gate>): string[] {
+function skippedParts(result: Awaited<ReturnType<typeof gate>>): string[] {
   return listOf(fieldOf(result.json('summary.json'), 'notices'))
     .map(textOf)
     .filter((notice) => notice.includes(SKIPPED))
@@ -49,7 +51,7 @@ function skippedParts(result: ReturnType<typeof gate>): string[] {
     .toSorted();
 }
 
-function matching(result: ReturnType<typeof gate>, checks: RegExp): string[] {
+function matching(result: Awaited<ReturnType<typeof gate>>, checks: RegExp): string[] {
   return newFindings(result).filter((finding) => checks.test(finding));
 }
 
@@ -60,10 +62,11 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
 
   beforeAll(() => {
     workspace = createWorkspace();
-    sourceOnly = rustRepository(workspace, SOURCE_ONLY_CRATE_FILES);
+    sourceOnly = committedRepository(workspace, SOURCE_ONLY_CRATE_FILES);
     commitBranch(sourceOnly, 'wide', WIDE_CHANGE);
     commitBranch(sourceOnly, 'green', GREEN_CHANGE);
-    full = rustRepository(workspace, CRATE_FILES);
+    commitBranch(sourceOnly, 'features', FEATURE_CHANGE);
+    full = committedRepository(workspace, CRATE_FILES);
     commitBranch(full, 'wide', WIDE_CHANGE);
   });
 
@@ -78,7 +81,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
   it('checks the files without cargo on the PATH and names the steps it skipped', async () => {
     vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
 
-    const result = gate(sourceOnly, 'wide');
+    const result = await gate(sourceOnly, 'wide');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
@@ -90,7 +93,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
   it('passes a clean change without cargo on the PATH', async () => {
     vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
 
-    const result = gate(sourceOnly, 'green');
+    const result = await gate(sourceOnly, 'green');
 
     expect(await result.exitCode).toBe(0);
     expect(toolErrors(result)).toEqual([]);
@@ -98,8 +101,22 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
     expect(skippedParts(result)).toEqual(SKIPPED_PARTS);
   });
 
+  it('reports the feature boundaries a change breaks, without cargo', async () => {
+    vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
+
+    const result = await gate(sourceOnly, 'features');
+
+    expect(toolErrors(result)).toEqual([]);
+    expect(matching(result, BOUNDARIES).toSorted()).toEqual([
+      'coupling/feature-cycle src/features/billing/rates.rs',
+      'coupling/feature-cycle src/features/orders/mod.rs',
+      'coupling/feature-internal-import src/features/orders/mod.rs',
+      'coupling/shared-imports-feature src/shared/money.rs',
+    ]);
+  });
+
   it('runs the cargo steps too on the same change with cargo and no "build" in "disable"', async () => {
-    const result = gate(full, 'wide');
+    const result = await gate(full, 'wide');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);

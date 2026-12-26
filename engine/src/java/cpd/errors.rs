@@ -3,6 +3,7 @@
 //! `cpd-skipped.txt` for a malformed Unicode escape, and the file text as Java decodes bytes that are not UTF-8.
 use super::lexer::Stop;
 use super::text::{Lines, Malformed, Translated};
+use std::fmt::Write as _;
 
 const REPLACEMENT: char = '\u{fffd}';
 
@@ -21,7 +22,9 @@ fn escaped_java(units: &[u16]) -> String {
             0x27 => out.push_str("\\'"),
             0x5c => out.push_str("\\\\"),
             0x20..=0x7e => out.push(char::from(unit as u8)),
-            _ => out.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
         }
     }
     out
@@ -32,7 +35,12 @@ fn escaped_java(units: &[u16]) -> String {
 /// line) when the file ended; the text after `after :` is the token read so far, when the last try read two or
 /// more characters.
 pub fn lexical_error(file: &str, text: &[u16], stop: &Stop, translation: &mut Translated, lines: &Lines) -> String {
-    let Stop { fail, token, attempt, state } = *stop;
+    let Stop {
+        fail,
+        token,
+        attempt,
+        state,
+    } = *stop;
     let end_of_file = fail + 1 >= text.len();
     let read = (fail + 1).min(text.len());
     let after = match (read - attempt <= 1, end_of_file) {
@@ -42,7 +50,7 @@ pub fn lexical_error(file: &str, text: &[u16], stop: &Stop, translation: &mut Tr
     };
     let current = if end_of_file { text[text.len() - 1] } else { text[fail] };
     let (line, column) = lines.position(translation.to_input(read, true), true);
-    let (mut line, mut column) = (line as i64, column as i64 - 1);
+    let (mut line, mut column) = (i64::from(line), i64::from(column) - 1);
     if end_of_file {
         if current == 0x0a || current == 0x0d {
             line += 1;
@@ -84,7 +92,11 @@ pub fn decoded(bytes: &[u8]) -> String {
         if bytes[at] == 0xed && (0xa0..=0xbf).contains(&bytes[at + 1]) {
             out.push_str(&String::from_utf8_lossy(&bytes[from..at]));
             out.push(REPLACEMENT);
-            at += if bytes.get(at + 2).is_some_and(|&next| next & 0xc0 == 0x80) { 3 } else { 2 };
+            at += if bytes.get(at + 2).is_some_and(|&next| next & 0xc0 == 0x80) {
+                3
+            } else {
+                2
+            };
             from = at;
         } else {
             at += 1;

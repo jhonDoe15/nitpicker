@@ -2,12 +2,12 @@
 //! they export through re-exports. Whether a module is production code is a question of the project layout, which
 //! the caller answers: the walk is run once for each way those answers can go, and says which ones it asked.
 use super::module::{
-    DEFAULT_EXPORT, Key, MAX_REEXPORT_DEPTH, Module, Value, is_constant_path, module_of, relevant_files, renamed_head,
+    DEFAULT_EXPORT, Key, MAX_REEXPORT_DEPTH, Value, is_constant_path, module_of, relevant_files, renamed_head,
 };
+use crate::typescript::resolve::is_declaration;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 
 const MAX_LEAVES: usize = 64;
 
@@ -21,7 +21,10 @@ pub struct Load {
 
 impl Load {
     fn bound(&self, name: &str) -> &[String] {
-        self.names.iter().find(|(imported, _)| imported == name).map_or(&[], |(_, local)| local.as_slice())
+        self.names
+            .iter()
+            .find(|(imported, _)| imported == name)
+            .map_or(&[], |(_, local)| local.as_slice())
     }
 }
 
@@ -55,11 +58,6 @@ struct Step {
     rename: Rc<Rename>,
 }
 
-fn is_declaration(file: &Path) -> bool {
-    let name = file.to_string_lossy();
-    [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| name.ends_with(ending))
-}
-
 /// `path.relative(root, file)` with `/` between its parts, when it stays inside the root.
 fn relative(root: &Path, file: &Path) -> Option<String> {
     let inside = file.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");
@@ -73,18 +71,17 @@ pub struct Eval<'r> {
     answers: HashMap<PathBuf, bool>,
     relevant: &'r HashSet<PathBuf>,
     pub asked: Vec<(String, bool)>,
-    pub unparsed: bool,
 }
 
 impl<'r> Eval<'r> {
     pub fn new(root: &'r Path, prefix: &'r [bool], relevant: &'r HashSet<PathBuf>) -> Eval<'r> {
-        Eval { root, prefix, answers: HashMap::new(), relevant, asked: Vec::new(), unparsed: false }
-    }
-
-    fn module(&mut self, file: &Path) -> Arc<Module> {
-        let module = module_of(file);
-        self.unparsed |= module.unparsed;
-        module
+        Eval {
+            root,
+            prefix,
+            answers: HashMap::new(),
+            relevant,
+            asked: Vec::new(),
+        }
     }
 
     /// `isProductionModule`. A file whose answer cannot change what the test sees is production without asking.
@@ -92,7 +89,9 @@ impl<'r> Eval<'r> {
         if is_declaration(file) {
             return false;
         }
-        let Some(inside) = relative(self.root, file) else { return true };
+        let Some(inside) = relative(self.root, file) else {
+            return true;
+        };
         if let Some(answer) = self.answers.get(file) {
             return *answer;
         }
@@ -115,7 +114,7 @@ impl<'r> Eval<'r> {
             if depth > MAX_REEXPORT_DEPTH || !self.is_production(&file) {
                 continue;
             }
-            let module = self.module(&file);
+            let module = module_of(&file);
             if module.defined.contains(&name) {
                 found.push(file);
                 continue;
@@ -123,7 +122,10 @@ impl<'r> Eval<'r> {
             for reexport in &module.reexports {
                 let local = match &reexport.names {
                     None => (name != DEFAULT_EXPORT).then(|| name.clone()),
-                    Some(names) => names.iter().find(|(exported, _)| *exported == name).map(|(_, local)| local.clone()),
+                    Some(names) => names
+                        .iter()
+                        .find(|(exported, _)| *exported == name)
+                        .map(|(_, local)| local.clone()),
                 };
                 if let (Some(target), Some(local)) = (reexport.target(&file), local) {
                     pending.push((target, local, depth + 1));
@@ -137,7 +139,11 @@ impl<'r> Eval<'r> {
         let mut found: Vec<(String, Value)> = Vec::new();
         let mut at: HashMap<String, usize> = HashMap::new();
         let mut visited: HashSet<PathBuf> = HashSet::new();
-        let mut pending = vec![Step { file: file.to_path_buf(), depth: 0, rename: Rc::new(Rename::Identity) }];
+        let mut pending = vec![Step {
+            file: file.to_path_buf(),
+            depth: 0,
+            rename: Rc::new(Rename::Identity),
+        }];
         let mut index = 0;
         while index < pending.len() {
             let step = &pending[index];
@@ -147,7 +153,7 @@ impl<'r> Eval<'r> {
                 continue;
             }
             visited.insert(file.clone());
-            let module = self.module(&file);
+            let module = module_of(&file);
             let wanted = only.is_none_or(|only| depth == 0 || only.contains(&file));
             let fresh: Vec<(String, Value)> = module
                 .constants
@@ -156,12 +162,11 @@ impl<'r> Eval<'r> {
                 .filter(|(name, _)| wanted && is_constant_path(name) && !at.contains_key(name))
                 .collect();
             for (name, value) in fresh {
-                match at.get(&name) {
-                    Some(place) => found[*place].1 = value,
-                    None => {
-                        at.insert(name.clone(), found.len());
-                        found.push((name, value));
-                    }
+                if let Some(place) = at.get(&name) {
+                    found[*place].1 = value;
+                } else {
+                    at.insert(name.clone(), found.len());
+                    found.push((name, value));
                 }
             }
             if depth < MAX_REEXPORT_DEPTH {
@@ -171,7 +176,11 @@ impl<'r> Eval<'r> {
                             None => rename.clone(),
                             Some(names) => Rc::new(Rename::Through(names.clone(), rename.clone())),
                         };
-                        pending.push(Step { file: target, depth: depth + 1, rename: outer });
+                        pending.push(Step {
+                            file: target,
+                            depth: depth + 1,
+                            rename: outer,
+                        });
                     }
                 }
             }
@@ -199,7 +208,11 @@ impl<'r> Eval<'r> {
                 if member == name {
                     mentions.extend(load.bound(&name).iter().cloned());
                 }
-                entries.push(Entry { name, owner: load.specifier.clone(), mentions });
+                entries.push(Entry {
+                    name,
+                    owner: load.specifier.clone(),
+                    mentions,
+                });
             }
         }
         entries
@@ -230,9 +243,6 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
         }
         let mut eval = Eval::new(root, &prefix, &relevant);
         let entries = eval.entries(loads, key);
-        if eval.unparsed {
-            return Outcome::Undecided;
-        }
         let asked = eval.asked;
         for at in prefix.len()..asked.len() {
             let mut next: Vec<bool> = asked[..at].iter().map(|(_, answer)| *answer).collect();
@@ -247,6 +257,7 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
     use std::fs;
 
     /// A barrel of `modules` constant modules with one renaming re-export, and a load of the barrel.
@@ -258,12 +269,21 @@ mod tests {
         let root = root.canonicalize().unwrap();
         let mut index = String::new();
         for number in 1..=modules {
-            fs::write(root.join(format!("mod-{number}.ts")), format!("export const MOD_{number} = 'value-{number}';\n")).unwrap();
-            index.push_str(&format!("export * from './mod-{number}';\n"));
+            fs::write(
+                root.join(format!("mod-{number}.ts")),
+                format!("export const MOD_{number} = 'value-{number}';\n"),
+            )
+            .unwrap();
+            let _ = writeln!(index, "export * from './mod-{number}';");
         }
         index.push_str("export { MOD_1 as ALIAS_ONE } from './mod-1';\n");
         fs::write(root.join("index.ts"), index).unwrap();
-        let load = Load { specifier: "./index".into(), names: Vec::new(), whole: true, target: root.join("index.ts") };
+        let load = Load {
+            specifier: "./index".into(),
+            names: Vec::new(),
+            whole: true,
+            target: root.join("index.ts"),
+        };
         (root, load)
     }
 
@@ -271,10 +291,16 @@ mod tests {
     fn a_renaming_reexport_does_not_multiply_the_leaves() {
         let (root, load) = barrel("rename", 7);
         let key = Value::Text("value-3".into()).key();
-        let Outcome::Leaves(found) = leaves(&root, &[&load], &key) else { panic!("the walk gave up on the barrel") };
+        let Outcome::Leaves(found) = leaves(&root, &[&load], &key) else {
+            panic!("the walk gave up on the barrel")
+        };
         // Only the barrel and the module holding the value can be production code or not: 2 files, 4 ways at most.
         assert!(found.len() <= 4, "{} leaves", found.len());
-        assert!(found.iter().any(|leaf| leaf.entries.iter().any(|entry| entry.name == "MOD_3")));
+        assert!(
+            found
+                .iter()
+                .any(|leaf| leaf.entries.iter().any(|entry| entry.name == "MOD_3"))
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -282,11 +308,17 @@ mod tests {
     fn a_renamed_constant_still_asks_about_the_module_it_would_shadow() {
         let (root, load) = barrel("shadow", 2);
         // `ALIAS_ONE` is also the name of a constant of mod-2, so which of the two the test sees depends on the layout.
-        fs::write(root.join("mod-2.ts"), "export const ALIAS_ONE = 'value-1';\nexport const MOD_2 = 'value-2';\n").unwrap();
+        fs::write(
+            root.join("mod-2.ts"),
+            "export const ALIAS_ONE = 'value-1';\nexport const MOD_2 = 'value-2';\n",
+        )
+        .unwrap();
         let key = Value::Text("value-1".into()).key();
         let relevant = relevant_files(&[load.target.as_path()], &key);
-        let names: HashSet<String> =
-            relevant.iter().filter_map(|file| Some(file.file_name()?.to_string_lossy().into_owned())).collect();
+        let names: HashSet<String> = relevant
+            .iter()
+            .filter_map(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+            .collect();
         assert!(names.contains("mod-1.ts") && names.contains("mod-2.ts"), "{names:?}");
         let _ = fs::remove_dir_all(&root);
     }

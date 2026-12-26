@@ -77,3 +77,31 @@ describe('the package.json guard of the knip run', () => {
     expect(readFileSync(path.join(root, 'package.json'), 'utf8')).toBe('{ "knip": {} }');
   });
 });
+
+describe('reads the guard leaves alone', () => {
+  it('passes through a path given as a buffer', async () => {
+    const root = manifestIn('{ "knip": {} }');
+    guarded(path.join(root, 'package.json'));
+
+    const contents = await readFile(Buffer.from(path.join(root, 'package.json')), 'utf8');
+
+    expect(contents).toBe('{ "knip": {} }');
+  });
+
+  it('passes through a manifest without a knip key as it is written', async () => {
+    const root = manifestIn('{ "name": "app" }');
+    guarded(path.join(root, 'package.json'));
+
+    const contents = await readFile(path.join(root, 'package.json'), 'utf8');
+
+    expect(contents).toBe('{ "name": "app" }');
+  });
+
+  it('guards a manifest that does not exist yet by its resolved path', async () => {
+    const root = manifestIn('{}');
+    const manifest = path.join(root, 'sub', 'package.json');
+    guarded(manifest);
+
+    await expect(readFile(manifest, 'utf8')).rejects.toThrow('ENOENT');
+  });
+});

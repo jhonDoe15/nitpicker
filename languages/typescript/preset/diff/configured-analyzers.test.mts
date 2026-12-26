@@ -2,14 +2,11 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { importClosure as untypedImportClosure } from '../../../../shared/import-closure.mts';
+import { importClosure } from '../../../../shared/import-closure.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './configured-analyzers.mts';
 import { applyCustomRules } from './custom-rules.mts';
 import type { PackageAnalyzer as Analyzer } from './typed/analyzer-types.mts';
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
-
-const importClosure: (files: readonly string[], root: string) => Map<string, unknown> =
-  untypedImportClosure;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 
@@ -67,8 +64,8 @@ describe('analyzer cache keys', () => {
       missing('eslint-lint', [
         'languages/typescript/preset/architecture/strict-boundary-rules.mts',
         'languages/typescript/preset/architecture/strict-layout.mts',
-        'languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts',
-        ...['no-dev-dependency-in-production.mts', 'package-manifest.mts', 'test-support.mts'].map(
+        'languages/typescript/preset/eslint-plugin/rules/security/security-values.mts',
+        ...['package-manifest.mts', 'support-files.mts'].map(
           (file) => `languages/typescript/preset/eslint-plugin/rules/dependencies/${file}`,
         ),
       ]),
@@ -103,7 +100,7 @@ describe('the type check on a large project', () => {
       fieldOf(memory, 'perThousandFilesMegabytes'),
       fieldOf(memory, 'extensions'),
       typeof fieldOf(memory, 'roots'),
-    ]).toEqual([1000, extensions, 'function']);
+    ]).toEqual([200, extensions, 'function']);
   });
 });
 

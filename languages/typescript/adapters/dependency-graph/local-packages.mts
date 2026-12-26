@@ -1,14 +1,14 @@
-import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { repositoryRootOf } from '../../../../core/init/support/repository.mts';
 import { TEMPORARY_WORKTREE_PREFIX } from '../../../../core/diff/git/repository/worktree.mts';
-import { containedPath } from './package-managers/contained-path.mts';
-import { manifestDirectories } from './package-managers/members.mts';
+import { containedPath } from './dependency-install/contained-path.mts';
+import { manifestDirectories } from './dependency-install/members.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
+import { LOCAL_DEPENDENCY_SPECIFIER } from '../../../../shared/patterns/text-patterns.mts';
 
-const LOCAL_SPEC = /^(?:file|link|portal):(?<target>.+)$/u;
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -22,15 +22,6 @@ type MirrorSource = {
 };
 
 const UNCOPIED_FOLDERS = new Set(['node_modules', '.git']);
-
-function repositoryRoot(directory: string): string | undefined {
-  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: directory,
-    encoding: 'utf8',
-    timeout: GIT_TIMEOUT_MS,
-  });
-  return result.status === 0 ? realpathSync(result.stdout.trim()) : undefined;
-}
 
 function parsedManifest(file: string): unknown {
   try {
@@ -48,7 +39,9 @@ function manifestTargets(root: string, directory: string): string[] {
   const manifest = parsedManifest(manifestFile);
   return DEPENDENCY_FIELDS.flatMap((field) => Object.values(fieldsOf(fieldOf(manifest, field))))
     .map((spec) =>
-      typeof spec === 'string' ? LOCAL_SPEC.exec(spec)?.groups?.['target'] : undefined,
+      typeof spec === 'string'
+        ? LOCAL_DEPENDENCY_SPECIFIER.exec(spec)?.groups?.['target']
+        : undefined,
     )
     .filter((target) => target !== undefined && !path.isAbsolute(target))
     .map((target) => path.resolve(root, directory, target ?? ''));
@@ -60,13 +53,13 @@ function localPackageTargets(root: string): string[] {
 }
 
 function mirrorSource(root: string, liveProjectRoot: string | undefined): MirrorSource | undefined {
-  const snapshotRepository = repositoryRoot(root);
+  const snapshotRepository = repositoryRootOf(root, GIT_TIMEOUT_MS);
   if (liveProjectRoot === undefined || snapshotRepository === undefined) {
     return undefined;
   }
   const scratchRoot = path.dirname(snapshotRepository);
-  const liveRepository = repositoryRoot(liveProjectRoot);
-  if (!path.basename(scratchRoot).startsWith(TEMPORARY_WORKTREE_PREFIX) || !liveRepository) {
+  const liveRepository = repositoryRootOf(liveProjectRoot, GIT_TIMEOUT_MS);
+  if (!(path.basename(scratchRoot).startsWith(TEMPORARY_WORKTREE_PREFIX) && liveRepository)) {
     return undefined;
   }
   return { scratchRoot, snapshotRepository, liveRepository };

@@ -1,8 +1,9 @@
 //! `no-runtime-exclusive-props-check`: an `if` that rejects a combination of props at runtime.
 use super::components::components;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::react::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::Context;
+use std::borrow::Cow;
 
 const RULE: &str = "no-runtime-exclusive-props-check";
 
@@ -25,14 +26,22 @@ fn static_key(owner: Node) -> Option<String> {
     }
     let text = key.get("value");
     matches!(text, Value::Text(..))
-        .then(|| key.view.text(text).map(|text| text.into_owned()))
+        .then(|| key.view.text(text).map(Cow::into_owned))
         .flatten()
 }
 
 fn local_name(property: Node) -> Option<String> {
     let value = property.node("value")?;
-    let target = if value.is("AssignmentPattern") { value.node("left")? } else { value };
-    if target.is("Identifier") { name_of(Some(target)) } else { None }
+    let target = if value.is("AssignmentPattern") {
+        value.node("left")?
+    } else {
+        value
+    };
+    if target.is("Identifier") {
+        name_of(Some(target))
+    } else {
+        None
+    }
 }
 
 /// `propResolver`: the prop a node reads from the first parameter.
@@ -40,7 +49,11 @@ fn prop_resolver<'a, 's: 'a>(parameter: Option<Node<'s>>) -> Box<dyn Fn(Node<'s>
     match parameter {
         Some(pattern) if pattern.is("ObjectPattern") => {
             let mut locals: Vec<(Option<String>, Option<String>)> = Vec::new();
-            for property in pattern.nodes("properties").into_iter().filter(|each| each.is("Property")) {
+            for property in pattern
+                .nodes("properties")
+                .into_iter()
+                .filter(|each| each.is("Property"))
+            {
                 locals.push((local_name(property), static_key(property)));
             }
             Box::new(move |node| {
@@ -48,13 +61,19 @@ fn prop_resolver<'a, 's: 'a>(parameter: Option<Node<'s>>) -> Box<dyn Fn(Node<'s>
                     return None;
                 }
                 let name = name_of(Some(node))?;
-                locals.iter().rev().find(|(local, _)| local.as_deref() == Some(name.as_str())).and_then(|(_, key)| key.clone())
+                locals
+                    .iter()
+                    .rev()
+                    .find(|(local, _)| local.as_deref() == Some(name.as_str()))
+                    .and_then(|(_, key)| key.clone())
             })
         }
         Some(identifier) if identifier.is("Identifier") => {
             let parameter = name_of(Some(identifier));
             Box::new(move |node| {
-                let object = node.node("object").filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
+                let object = node
+                    .node("object")
+                    .filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
                 if !object.is("Identifier") || name_of(Some(object)) != parameter {
                     return None;
                 }
@@ -88,7 +107,11 @@ fn presence_of<'s>(node: Node<'s>, prop_of: &dyn Fn(Node<'s>) -> Option<String>)
     if node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!") {
         return prop_of(node.node("argument")?).map(|prop| Presence { prop, present: false });
     }
-    if node.is("BinaryExpression") { comparison_presence(node, prop_of) } else { None }
+    if node.is("BinaryExpression") {
+        comparison_presence(node, prop_of)
+    } else {
+        None
+    }
 }
 
 /// `logicalOperands`: the operands of a chain of one logical operator, ordered by position.
@@ -106,12 +129,15 @@ fn logical_operands(test: Node) -> Vec<Node> {
             operands.push(node);
         }
     }
-    operands.sort_by_key(|node| node.start());
+    operands.sort_by_key(Node::start);
     operands
 }
 
 fn exclusive_props<'s>(test: Node<'s>, prop_of: &dyn Fn(Node<'s>) -> Option<String>) -> Vec<String> {
-    let checks: Vec<Option<Presence>> = logical_operands(test).into_iter().map(|operand| presence_of(operand, prop_of)).collect();
+    let checks: Vec<Option<Presence>> = logical_operands(test)
+        .into_iter()
+        .map(|operand| presence_of(operand, prop_of))
+        .collect();
     let presences: Vec<&Presence> = checks.iter().flatten().collect();
     if presences.len() < checks.len() {
         return Vec::new();
@@ -120,27 +146,45 @@ fn exclusive_props<'s>(test: Node<'s>, prop_of: &dyn Fn(Node<'s>) -> Option<Stri
     props.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
     props.dedup();
     let same_kind = presences.iter().all(|each| each.present == presences[0].present);
-    if same_kind && props.len() >= 2 { props } else { Vec::new() }
+    if same_kind && props.len() >= 2 {
+        props
+    } else {
+        Vec::new()
+    }
 }
 
 fn rejects(statement: Node) -> bool {
     if statement.is("ThrowStatement") {
         return true;
     }
-    let Some(call) = statement.node("expression").filter(|call| statement.is("ExpressionStatement") && call.is("CallExpression"))
+    let Some(call) = statement
+        .node("expression")
+        .filter(|call| statement.is("ExpressionStatement") && call.is("CallExpression"))
     else {
         return false;
     };
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else {
+    let Some(callee) = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+    else {
         return false;
     };
-    let on_console = callee.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("console"));
-    let method = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| name_of(Some(property)));
+    let on_console = callee
+        .node("object")
+        .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("console"));
+    let method = callee
+        .node("property")
+        .filter(|property| property.is("Identifier"))
+        .and_then(|property| name_of(Some(property)));
     on_console && matches!(method.as_deref(), Some("error" | "warn"))
 }
 
 fn consequent_rejects(consequent: Node) -> bool {
-    if consequent.is("BlockStatement") { consequent.nodes("body").into_iter().any(rejects) } else { rejects(consequent) }
+    if consequent.is("BlockStatement") {
+        consequent.nodes("body").into_iter().any(rejects)
+    } else {
+        rejects(consequent)
+    }
 }
 
 pub fn check(context: &mut Context) {
@@ -150,7 +194,9 @@ pub fn check(context: &mut Context) {
         for statement in component.ifs {
             let Some(test) = statement.node("test") else { continue };
             let props = exclusive_props(test, &*prop_of);
-            let Some(consequent) = statement.node("consequent") else { continue };
+            let Some(consequent) = statement.node("consequent") else {
+                continue;
+            };
             if !props.is_empty() && consequent_rejects(consequent) {
                 let listed: Vec<String> = props.iter().map(|prop| format!("`{prop}`")).collect();
                 let message = format!(

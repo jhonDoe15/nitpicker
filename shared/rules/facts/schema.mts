@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   isBoolean,
   isCount,
@@ -12,17 +11,22 @@ import {
   oneOf,
   optional,
   type Check,
-} from './checks.mts';
-import { DESIGN_SHAPES, designItemProblem } from '../design/schema/design-shapes.mts';
+} from './shape/checks.mts';
+import {
+  DESIGN_SHAPES,
+  designItemProblem,
+  type DesignList,
+} from '../design/schema/design-shapes.mts';
 import { designReferenceProblem } from '../design/schema/design-references.mts';
-import { fieldOf, listOf, messageOf } from '../../values/readers.mts';
+import { fieldOf, listOf } from '../../values/readers.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Facts } from './typed/fact-types.mts';
 
 const ROLES = ['production', 'test'];
 const PERSISTENCE_KINDS = ['entity', 'data-access'];
 const KINDS = ['function', 'class', 'const', 'type', 'interface', 'enum'];
 const DOC_COMMENT_KINDS = ['type', 'member'];
-const SCHEMA_DOCS = 'see "Facts schema" in docs/internals.md';
+const SCHEMA_DOCS = 'see "Facts schema" in docs/internals/shared/facts.md';
 const PATH_RULE =
   'paths are project-relative with "/" separators, without "./", ".." or a trailing "/"';
 
@@ -37,6 +41,10 @@ function isName(value: unknown): boolean {
 
 function isTree(value: unknown): boolean {
   return typeof value === 'object' && value !== null && isNonEmpty(fieldOf(value, 'kind'));
+}
+
+function isDepth(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 function isNames(value: unknown): boolean {
@@ -107,9 +115,24 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     tokens: isCount,
     tree: isTree,
   },
+  depth: {
+    package: isString,
+    file: isProjectPath,
+    line: isLine,
+    interfaceMembers: isCount,
+    interface: isCount,
+    implementation: isCount,
+    bodies: isCount,
+    thinBodies: isCount,
+    passThroughs: isCount,
+    depth: isDepth,
+    shallow: isBoolean,
+  },
 };
 
-const DESIGN_LISTS: Readonly<Record<string, unknown>> = DESIGN_SHAPES;
+function isDesignList(list: string): list is DesignList {
+  return Object.hasOwn(DESIGN_SHAPES, list);
+}
 
 const FACT_LISTS = [...Object.keys(SHAPES), ...Object.keys(DESIGN_SHAPES)];
 
@@ -133,6 +156,7 @@ const MODULE_REFERENCES: readonly (readonly [string, string, KnownCheck])[] = [
   ['definitions', 'file', isModule],
   ['docComments', 'file', isModule],
   ['nearDuplicateUnits', 'file', isModule],
+  ['depth', 'file', isModule],
   ['console', 'file', isModuleOrFolder],
 ];
 
@@ -140,22 +164,23 @@ const REFERENCE_NOUNS: Readonly<Record<string, string>> = {
   docComments: 'doc comment',
   console: 'console entry',
   nearDuplicateUnits: 'near-duplicate unit',
+  depth: 'depth row',
 };
 
 function itemProblem(list: string, item: unknown, index: number): string | undefined {
-  if (Object.hasOwn(DESIGN_LISTS, list) && DESIGN_LISTS[list] !== undefined) {
+  if (isDesignList(list)) {
     return designItemProblem(list, item, index);
   }
   if (!isRecord(item)) {
     return `facts.${list}[${String(index)}] must be an object`;
   }
-  const found = Object.entries(SHAPES[list] ?? {}).find(([key, test]) => !test(item[key]));
+  const found = Object.entries(present(SHAPES[list])).find(([key, test]) => !test(item[key]));
   if (found === undefined) {
     return undefined;
   }
   const [field, check] = found;
-  const present = Object.hasOwn(item, field) && item[field] !== undefined;
-  const value = present ? JSON.stringify(item[field]) : 'missing';
+  const isSet = Object.hasOwn(item, field) && item[field] !== undefined;
+  const value = isSet ? JSON.stringify(item[field]) : 'missing';
   const hint = PATH_CHECKS.has(check) && isString(item[field]) ? `: ${PATH_RULE}` : '';
   return `facts.${list}[${String(index)}].${field} is ${value}${hint}`;
 }
@@ -224,17 +249,4 @@ function assertFacts(facts: unknown): asserts facts is Facts {
 export function validateFacts(facts: unknown): Facts {
   assertFacts(facts);
   return facts;
-}
-
-function parsedFacts(file: string): unknown {
-  const text = readFileSync(file, 'utf8');
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new SyntaxError(messageOf(error), { cause: error });
-  }
-}
-
-export function readFactsFile(file: string): Facts {
-  return validateFacts(parsedFacts(file));
 }

@@ -1,3 +1,4 @@
+import { CONSEQUENCE, TASK_ALLOWED } from '../../../scan/fan-out/fan-out-messages.mts';
 import { UNBOUNDED_FAN_OUT } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { SpringView } from '../../spring/typed/spring-shapes.mts';
 import type {
@@ -12,34 +13,17 @@ import type {
 import { occurrenceCounter } from '../../../../../../../shared/rules/finding-parts.mts';
 import { fanOutReport } from './typed/fan-out-views.mts';
 import { springViews } from '../../spring/view/spring-view.mts';
-import {
-  REACTIVE_FAN_OUT_MESSAGES,
-  reactiveFindingsOf,
-} from '../reactive-fan-out/reactive-fan-out.mts';
+import { reactiveFindingsOf } from './reactive/reactive-fan-out.mts';
 import { projectIndex, remoteWork } from './reach.mts';
+import { statedShort } from './typed/short-lists.mts';
 import { collectionLabel, isFixed, siteOf, starterOf, waitsInside } from './sites.mts';
 import { target, workText } from './work-text.mts';
 
-const ALLOWED = [
-  'Hold one `Semaphore(8)` created outside the loop and run each call in `permits.withPermit { ... }`,',
-  'await fixed-size chunks (`items.chunked(20)`), or make one batch call when the API has one.',
-  'An exception fits only when the collection is always small.',
-].join(' ');
-const CONSEQUENCE = 'so a large collection exhausts the';
-
 type FanOutText = { starter: string; collection: string; work: MessageWork };
-
-export const FAN_OUT_MESSAGES = {
-  [UNBOUNDED_FAN_OUT]: [
-    'A task started for every element of a collection makes a remote or message call,',
-    `${CONSEQUENCE} connections or rate limit of the remote service. ${ALLOWED}`,
-  ].join(' '),
-  ...REACTIVE_FAN_OUT_MESSAGES,
-};
 
 export function fanOutMessage({ starter, collection, work }: FanOutText): string {
   const started = `\`${starter}\` starts ${workText(work)} for every element of \`${collection}\` at once`;
-  return `${started}, ${CONSEQUENCE} ${target(work.kind)}'s connections or rate limit. ${ALLOWED}`;
+  return `${started}, ${CONSEQUENCE} ${target(work.kind)}'s connections or rate limit. ${TASK_ALLOWED}`;
 }
 
 function startedTasks(project: ProjectIndex, view: SpringView): Task[] {
@@ -52,7 +36,7 @@ function startedTasks(project: ProjectIndex, view: SpringView): Task[] {
 
 type SiteTasks = { site: Frame; tasks: [Task, ...Task[]] };
 
-function sitesOf(view: SpringView, tasks: Task[]): SiteTasks[] {
+function sitesOf(project: ProjectIndex, view: SpringView, tasks: Task[]): SiteTasks[] {
   const bySite = new Map<Frame, [Task, ...Task[]]>();
   for (const task of tasks) {
     const site = siteOf(view, task.scope);
@@ -63,13 +47,20 @@ function sitesOf(view: SpringView, tasks: Task[]): SiteTasks[] {
   }
   const started = new Set(tasks.map(({ scope }) => scope.id));
   return [...bySite]
-    .filter(([site]) => !(isFixed(view, site) || waitsInside(view, site, started)))
+    .filter(
+      ([site]) =>
+        !(
+          isFixed(view, site) ||
+          statedShort(project, view, site) ||
+          waitsInside(view, site, started)
+        ),
+    )
     .map(([site, siteTasks]) => ({ site, tasks: siteTasks }));
 }
 
 function findingsOf(project: ProjectIndex, view: SpringView): FanOutReport[] {
   const nextOccurrence = occurrenceCounter();
-  return sitesOf(view, startedTasks(project, view))
+  return sitesOf(project, view, startedTasks(project, view))
     .toSorted((left, right) => left.site.line - right.site.line)
     .map(({ site, tasks: [first, ...rest] }) => {
       const collection = collectionLabel(site);
@@ -107,5 +98,3 @@ export function fanOutFindings({
     ),
   };
 }
-
-export const kotlinSourceRules = { messages: FAN_OUT_MESSAGES };

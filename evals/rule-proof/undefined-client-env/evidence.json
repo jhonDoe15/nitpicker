@@ -1,0 +1,454 @@
+{
+  "id": "undefined-client-env",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 13,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 25,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "faiceoff-supabase-client",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e25ceba185de",
+          "rule": "undefined-client-env",
+          "file": "src/lib/supabase/client.ts",
+          "line": 21,
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is looked up by a computed name, which is undefined in the browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser through `src/components/chat/chat-inbox.tsx`. Pass the value, written out as `process.env.NEXT_PUBLIC_SUPABASE_URL`, instead of its name.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "trainingmanager-shared-env",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "94858d24981e",
+          "rule": "undefined-client-env",
+          "file": "apps/web/src/lib/env.ts",
+          "line": 8,
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ee224939a91",
+          "rule": "undefined-client-env",
+          "file": "apps/web/src/lib/env.ts",
+          "line": 9,
+          "message": "`NEXT_PUBLIC_SUPABASE_ANON_KEY` is looked up by a computed name, which is undefined in the browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`. Pass the value, written out as `process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY`, instead of its name.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "411c90e3191d",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/web/src/lib/env.ts",
+          "line": 8,
+          "message": "Object Literal Property name `NEXT_PUBLIC_SUPABASE_URL` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "55b2253977c5",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/web/src/lib/env.ts",
+          "line": 9,
+          "message": "Object Literal Property name `NEXT_PUBLIC_SUPABASE_ANON_KEY` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sporthub-tiles-url",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c59e423c8771",
+          "rule": "undefined-client-env",
+          "file": "lib/env.ts",
+          "line": 41,
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `app/[locale]/map/MapClient.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
+          "verdict": "true"
+        },
+        {
+          "key": "3fa91a2cef49",
+          "rule": "undefined-client-env",
+          "file": "lib/env.ts",
+          "line": 46,
+          "message": "`NEXT_PUBLIC_TILES_URL` is looked up by a computed name, which is undefined in the browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser through `app/[locale]/map/MapClient.tsx`. Pass the value, written out as `process.env.NEXT_PUBLIC_TILES_URL`, instead of its name.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "studycat-login-mode",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "974fec0eea7d",
+          "rule": "undefined-client-env",
+          "file": "app/login/page.tsx",
+          "line": 23,
+          "message": "`AUTH_MODE` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_AUTH_MODE` and read `process.env.NEXT_PUBLIC_AUTH_MODE`, spelled out.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "58bf5ebd1b1d",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "app/login/page.tsx",
+          "line": 23,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "29be18c51653",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "app/login/page.tsx",
+          "line": 23,
+          "message": "Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "studio-space-api-url",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "43e84b84b7ce",
+          "rule": "undefined-client-env",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
+          "verdict": "true"
+        },
+        {
+          "key": "1717c19a68f1",
+          "rule": "undefined-client-env",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b2c06e6552e",
+          "rule": "undefined-client-env",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "1ea4078c5a42",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/edit-studio/edit-studio-view.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "faa62ef42c16",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/edit-studio/edit-studio-view.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9ceee4b1436b",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "11ce382b0b38",
+          "rule": "nitpicker/react-no-effect-data-fetching",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5667431824cf",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cc0802c7d05e",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "src/components/edit-studio/edit-studio-view.tsx",
+          "line": 76,
+          "message": "Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c9f4442748f6",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/saved-studios/saved-studios-view.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b77220ded095",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "23eca33a2e93",
+          "rule": "nitpicker/react-no-effect-data-fetching",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b75a59750617",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ce51f842b456",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "src/components/saved-studios/saved-studios-view.tsx",
+          "line": 253,
+          "message": "Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "90cda729873b",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/studios/studios-view.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f41ba4eb4aa1",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e85c064504ae",
+          "rule": "nitpicker/react-no-effect-data-fetching",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7640f4e39eca",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d6c364984bed",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "src/components/studios/studios-view.tsx",
+          "line": 54,
+          "message": "Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "agentrade-crossmint-key",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "84ab1506a5a2",
+          "rule": "undefined-client-env",
+          "file": "web/src/features/payment/components/PaymentModal.tsx",
+          "line": 79,
+          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined in the browser: Vite puts only variables that start with `VITE_` into `import.meta.env`, and this code runs there. Keep it on the server and pass on what the browser needs. Only if the value may be public, rename it to `VITE_CROSSMINT_CLIENT_API_KEY` and read `import.meta.env.VITE_CROSSMINT_CLIENT_API_KEY`, spelled out.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6ef9da60075",
+          "rule": "undefined-client-env",
+          "file": "web/src/features/payment/services/CrossmintService.ts",
+          "line": 13,
+          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined in the browser: Vite puts only variables that start with `VITE_` into `import.meta.env`, and this code runs there. Keep it on the server and pass on what the browser needs. Only if the value may be public, rename it to `VITE_CROSSMINT_CLIENT_API_KEY` and read `import.meta.env.VITE_CROSSMINT_CLIENT_API_KEY`, spelled out.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "f142eac9e946",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "web/src/features/payment/components/PaymentModal.tsx",
+          "line": 79,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "df8c590e7f2f",
+          "rule": "typescript-typecheck/TS2339",
+          "file": "web/src/features/payment/components/PaymentModal.tsx",
+          "line": 79,
+          "message": "Property 'env' does not exist on type 'ImportMeta'.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d9b5826fbfb3",
+          "rule": "functional/no-this-expressions",
+          "file": "web/src/features/payment/services/CrossmintService.ts",
+          "line": 13,
+          "message": "Unexpected this, use functions not classes.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6821b0ec57bc",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "web/src/features/payment/services/CrossmintService.ts",
+          "line": 13,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6cc80699d22f",
+          "rule": "typescript-typecheck/TS2339",
+          "file": "web/src/features/payment/services/CrossmintService.ts",
+          "line": 13,
+          "message": "Property 'env' does not exist on type 'ImportMeta'.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "rallly-web",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dokploy-app",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "omniscient-chat",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7bb217705aca",
+          "rule": "undefined-client-env",
+          "file": "components/crisp-chat.tsx",
+          "line": 8,
+          "message": "`CRISP_TOKEN_ID` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_CRISP_TOKEN_ID` and read `process.env.NEXT_PUBLIC_CRISP_TOKEN_ID`, spelled out.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "feastqr-base-url",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "71b993c8fe8b",
+          "rule": "undefined-client-env",
+          "file": "src/utils/getBaseUrl.ts",
+          "line": 2,
+          "message": "`VERCEL_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there through `src/pageComponents/ResetPasswordPage/ResetPassword.page.tsx`. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_VERCEL_URL` and read `process.env.NEXT_PUBLIC_VERCEL_URL`, spelled out.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

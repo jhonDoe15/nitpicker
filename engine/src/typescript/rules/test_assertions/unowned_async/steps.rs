@@ -1,5 +1,5 @@
-//! `later-steps.mts`: the steps of a test that run after a host (later siblings on the way up to the test, through
-//! the uses of a named function holding it, and the helpers they call), and whether they own its callback.
+//! The steps of a test that run after a host (later siblings on the way up to the test, through the uses of a named
+//! function holding it, and the helpers they call), and whether they own its callback.
 use super::facts::{Facts, UNKNOWN_DELAY, is_call_like, literal_delay, node_facts};
 use super::hosts::{Host, Kind, host_shape};
 use super::nodes::{Env, nodes_in, uses};
@@ -30,7 +30,11 @@ fn reachable_nodes<'s>(env: &Env<'_, '_, 's>, roots: &[Node<'s>]) -> Vec<Node<'s
     while index < pending.len() {
         let own = nodes_in(Some(pending[index]), |child| runs_inline(env, child));
         for node in &own {
-            let helper = if node.is("CallExpression") { resolved_function(env.scopes, node.node("callee")) } else { None };
+            let helper = if node.is("CallExpression") {
+                resolved_function(env.scopes, node.node("callee"))
+            } else {
+                None
+            };
             if let Some(helper) = helper.filter(|helper| !followed.contains(helper)) {
                 followed.push(helper);
                 pending.extend(helper.node("body"));
@@ -57,8 +61,11 @@ pub fn step_facts<'s>(env: &Env<'_, '_, 's>, roots: &[Node<'s>], owners: &[Node<
 }
 
 fn later_siblings(node: Node) -> Vec<Node> {
-    let siblings = node.parent().map(|parent| parent.children()).unwrap_or_default();
-    siblings.into_iter().filter(|sibling| sibling.start() >= node.end()).collect()
+    let siblings = node.parent().map_or_default(|parent| parent.children());
+    siblings
+        .into_iter()
+        .filter(|sibling| sibling.start() >= node.end())
+        .collect()
 }
 
 fn climb<'v>(start: Node<'v>, test: Node<'v>) -> Vec<Node<'v>> {
@@ -73,7 +80,11 @@ fn first_binding(pattern: Node) -> Option<Node> {
     match pattern.kind() {
         "Identifier" => Some(pattern),
         "ObjectPattern" => pattern.nodes("properties").into_iter().find_map(|property| {
-            first_binding(if property.is("RestElement") { property.node("argument")? } else { property.node("value")? })
+            first_binding(if property.is("RestElement") {
+                property.node("argument")?
+            } else {
+                property.node("value")?
+            })
         }),
         "ArrayPattern" => pattern.nodes("elements").into_iter().find_map(first_binding),
         "AssignmentPattern" => first_binding(pattern.node("left")?),
@@ -89,9 +100,14 @@ fn local_uses<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
     let binding = if node.is("FunctionDeclaration") {
         node.node("id")
     } else {
-        node.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node)).and_then(|parent| parent.node("id")).and_then(first_binding)
+        node.parent()
+            .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node))
+            .and_then(|parent| parent.node("id"))
+            .and_then(first_binding)
     };
-    binding.and_then(|binding| scopes.variable_named(binding)).map(|symbol| uses(scopes, symbol)).unwrap_or_default()
+    binding
+        .and_then(|binding| scopes.variable_named(binding))
+        .map_or_default(|symbol| uses(scopes, symbol))
 }
 
 fn roots_from<'s>(scopes: &Scopes<'_, 's>, start: Node<'s>, test: Node<'s>) -> (Vec<Node<'s>>, Vec<Node<'s>>) {
@@ -125,7 +141,11 @@ pub fn owner_roots<'s>(scopes: &Scopes<'_, 's>, host: Node<'s>, test: Node<'s>) 
 }
 
 fn host_delay(host: &Host) -> f64 {
-    let delay = if host.node.is("CallExpression") && host.name == "setTimeout" { literal_delay(host.node.list("arguments").get(1).copied().flatten(), 0.0) } else { 0.0 };
+    let delay = if host.node.is("CallExpression") && host.name == "setTimeout" {
+        literal_delay(host.node.list("arguments").get(1).copied().flatten(), 0.0)
+    } else {
+        0.0
+    };
     if delay == UNKNOWN_DELAY { 0.0 } else { delay }
 }
 

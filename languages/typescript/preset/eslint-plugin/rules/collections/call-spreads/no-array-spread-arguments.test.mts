@@ -1,10 +1,9 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-array-spread-arguments.mts';
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-array-spread-arguments', rule, {
+ruleTester.run('no-array-spread-arguments', {
   valid: cases([
     'Math.max(...[left, right]);',
     'positions.push(...(next ? [index + 2] : []));',
@@ -14,6 +13,9 @@ ruleTester.run('no-array-spread-arguments', rule, {
     'function legacy() { return target(...arguments); }',
     'const merged = { ...defaults, ...options };',
     'target.push(item);',
+    'function collect(target) { target.push(...arguments); }',
+    'target[method](...items);',
+    'class Log { #push(...entries) {} add(items) { this.#push(...items); } }',
     'path.join(root, ...segments);',
     'format(...values);',
     'aliases.set(...pair);',
@@ -38,7 +40,7 @@ ruleTester.run('no-array-spread-arguments', rule, {
 
 const { tester, typed } = typedIoProject('array-spread-arguments', 'export const none = 0;');
 
-tester.run('no-array-spread-arguments with types', rule, {
+tester.run('no-array-spread-arguments with types', {
   valid: [
     [
       'export function pair(point: [number, number], seen: Set<number>, sizes: number[]) {',

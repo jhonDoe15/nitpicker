@@ -31,19 +31,14 @@ pub fn avoid_reassigning_catch_variables(ctx: &Ctx, out: &mut Vec<Hit>) {
 }
 
 pub fn avoid_reassigning_parameters(ctx: &Ctx, out: &mut Vec<Hit>) {
-    for name in ["MethodDeclaration", "ConstructorDeclaration"] {
-        for &method in ctx.all(name) {
-            let Some(list) = ctx.kid(method, "FormalParameters") else {
-                continue;
-            };
-            for parameter in ctx.kids_named(list, "FormalParameter") {
-                let Some(variable) = ctx.kid(parameter, "VariableId") else {
-                    continue;
-                };
-                if let Some(&usage) = writes(ctx, variable).first() {
-                    out.push(hit_with(usage, &[&ctx.text(variable, "Name")]));
-                }
-            }
+    let methods = ctx
+        .all("MethodDeclaration")
+        .iter()
+        .chain(ctx.all("ConstructorDeclaration"));
+    let formals = methods.flat_map(|method| ctx.formal_parameters(*method));
+    for variable in formals.filter_map(|formal| ctx.kid(formal, "VariableId")) {
+        if let Some(&usage) = writes(ctx, variable).first() {
+            out.push(hit_with(usage, &[&ctx.text(variable, "Name")]));
         }
     }
 }

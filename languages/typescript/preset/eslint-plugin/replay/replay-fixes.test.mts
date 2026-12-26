@@ -53,6 +53,7 @@ beforeAll(() => {
   const file = path.join(folder, 'replay.jsonl');
   writeReplay(file, {
     file: ['a.ts'],
+    ownFile: ['a.ts'],
     rule: ['fixing'],
     typedFile: [],
     typedRule: [],

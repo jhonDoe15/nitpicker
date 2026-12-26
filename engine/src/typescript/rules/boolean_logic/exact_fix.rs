@@ -1,9 +1,8 @@
-//! `exactFixText` of `shared/logic/fixes/exact-fix.mts`: the source text of a simpler form, built from the source
-//! of the original leaves, when every leaf traces back to one original leaf and the operands with effects stay
-//! the same ones, in the same order.
+//! The source text of a simpler form, built from the source of the original leaves, when every leaf traces back to
+//! one original leaf and the operands with effects stay the same ones, in the same order.
 use crate::typescript::rules::logic_terms::print::print_with;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
-use crate::typescript::rules::logic_terms::{is_statement, key, Term};
+use crate::typescript::rules::logic_terms::{Term, is_statement, key};
 use std::collections::{HashMap, HashSet};
 
 fn nodes_of<'t>(root: &'t Term, found: &mut Vec<&'t Term>) {
@@ -40,7 +39,11 @@ impl<'t> Originals<'t> {
                 by_identity.insert(identity, index);
             }
         }
-        Originals { nodes, keys, by_identity }
+        Originals {
+            nodes,
+            keys,
+            by_identity,
+        }
     }
 
     /// The original node a node of the form stands for: the one at its range with its key, else the only one
@@ -50,7 +53,12 @@ impl<'t> Originals<'t> {
         if let Some(exact) = identity(node, &keyed).and_then(|identity| self.by_identity.get(&identity)) {
             return Some(*exact);
         }
-        let mut same = self.keys.iter().enumerate().filter(|(_, original)| **original == keyed).map(|(index, _)| index);
+        let mut same = self
+            .keys
+            .iter()
+            .enumerate()
+            .filter(|(_, original)| **original == keyed)
+            .map(|(index, _)| index);
         match (same.next(), same.next()) {
             (Some(only), None) => Some(only),
             _ => None,
@@ -79,13 +87,24 @@ pub fn exact_fix_text(root: &Term, form: &Term, source: &str) -> Option<String> 
             return None;
         }
         let (start, end) = original.range?;
-        texts.insert(*node as *const Term, source.get(start as usize..end as usize)?);
+        texts.insert(
+            std::ptr::from_ref::<Term>(*node),
+            source.get(start as usize..end as usize)?,
+        );
     }
-    let atoms: Vec<usize> = (0..originals.nodes.len()).filter(|index| is_atom(originals.nodes[*index])).collect();
+    let atoms: Vec<usize> = (0..originals.nodes.len())
+        .filter(|index| is_atom(originals.nodes[*index]))
+        .collect();
     let wanted: HashSet<usize> = atoms.iter().copied().collect();
-    let kept: Vec<usize> = resolved.into_iter().flatten().filter(|index| wanted.contains(index)).collect();
+    let kept: Vec<usize> = resolved
+        .into_iter()
+        .flatten()
+        .filter(|index| wanted.contains(index))
+        .collect();
     if kept != atoms {
         return None;
     }
-    Some(print_with(form, &|node| texts.get(&(node as *const Term)).map(|text| text.to_string())))
+    Some(print_with(form, &|node| {
+        texts.get(&std::ptr::from_ref::<Term>(node)).map(ToString::to_string)
+    }))
 }

@@ -220,6 +220,24 @@ describe('comment labels', () => {
   itFiltersByLine(era, { lineOf }, { allowed: [1, 2, 3, 4], kept: [5, 6], subject: 'the label' });
 });
 
+describe('lines that cannot be read', () => {
+  const era = { ...finding('ERA001', 'Found commented-out code'), location: { line: 3 } };
+
+  it('asks for the line of a finding without a path as the empty path', () => {
+    const lineOf = (path: string) => (path === '' ? '# Raises: ValueError' : undefined);
+
+    expect(withoutAllowedForms([era], { lineOf })).toEqual([]);
+  });
+
+  it('keeps a finding whose line the reader cannot give', () => {
+    const lineOf = () => undefined;
+
+    expect(withoutAllowedForms([{ ...era, path: 'a.py' }], { lineOf })).toEqual([
+      { ...era, path: 'a.py' },
+    ]);
+  });
+});
+
 describe('other findings', () => {
   it('stay untouched, including those of other tools', () => {
     const rest = [
@@ -257,4 +275,55 @@ describe('calendar parses', () => {
       subject: 'a datetime parse',
     },
   );
+});
+
+describe('weak hashes that only derive a key', () => {
+  const source = [
+    'import hashlib',
+    'def cache_key(',
+    '    text: str,',
+    ') -> str:',
+    '    """',
+    'Stored under this key.',
+    '    """',
+    '    return hashlib.md5(text.encode()).hexdigest()',
+    'class Store:',
+    '    def shard_of(self, user):',
+    '        return hashlib.sha1(user).hexdigest()[:2]',
+    '    def shard_token(self, user):',
+    '        return hashlib.sha1(user).hexdigest()',
+    'def cache_key_of(x): return hashlib.md5(x).hexdigest()',
+    'def stable_id_of(text):',
+    '    pass',
+    '    return hashlib.md5(text).digest()',
+    'def name_of(text):',
+    '    return uuid.UUID(',
+    '        bytes=hashlib.md5(text).digest(), version=3)',
+    'def sign(text):',
+    '    return hashlib.md5(text).hexdigest()',
+    'def login(v):',
+    '    return check(uuid.UUID(int=1), hashlib.md5(v).hexdigest())  # UUID(',
+    'def cache_key_for(v):',
+    '    digest = hashlib.md5(v).hexdigest()',
+    '# store',
+    '    save_password(digest)',
+    'def verify_password(v):',
+    '    def cache_key(x):',
+    '        return hashlib.md5(x).hexdigest()',
+    'digest = hashlib.md5(shard).hexdigest()',
+  ];
+  const lineOf = (_path: string, line: number) => source[line - 1];
+  const at = (line: number) => ({
+    ...finding('S324', 'm'),
+    path: 'a.py',
+    location: { line, column: (source[line - 1] ?? '').indexOf('hashlib') + 1 },
+  });
+
+  it.each([8, 11, 14, 17, 20])('drop the finding on line %s', (line) => {
+    expect(withoutAllowedForms([at(line)], { lineOf })).toEqual([]);
+  });
+
+  it.each([13, 22, 24, 26, 31, 32])('keep the finding on line %s', (line) => {
+    expect(withoutAllowedForms([at(line)], { lineOf })).toEqual([at(line)]);
+  });
 });

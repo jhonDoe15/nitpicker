@@ -17,12 +17,24 @@ const NOT_READ: &[&str] = &[DEFAULT, "skip", "skip_deserializing", "flatten"];
 const READ_WITH: &[&str] = &["with", "deserialize_with"];
 /// Standard collections and strings, which fail to read from a missing field.
 const STANDARD: &[&str] = &[
-    "Vec", "VecDeque", "LinkedList", "BinaryHeap", "HashMap", "BTreeMap", "HashSet", "BTreeSet",
+    "Vec",
+    "VecDeque",
+    "LinkedList",
+    "BinaryHeap",
+    "HashMap",
+    "BTreeMap",
+    "HashSet",
+    "BTreeSet",
     "String",
 ];
 /// Kinds of types that fail to read from a missing field.
-const FAILING_KINDS: &[&str] =
-    &["primitive_type", "array_type", "tuple_type", "unit_type", "reference_type"];
+const FAILING_KINDS: &[&str] = &[
+    "primitive_type",
+    "array_type",
+    "tuple_type",
+    "unit_type",
+    "reference_type",
+];
 
 /// Reports skipped fields whose output cannot be read back.
 pub struct UnreadableSkippedField;
@@ -34,7 +46,9 @@ fn fails_when_missing(view: &View, serde: &Serde, ty: u32) -> bool {
     if FAILING_KINDS.contains(&view.kind(ty)) {
         return true;
     }
-    let Some(path) = head(view, ty).filter(|_| !is_option(view, ty)) else { return false };
+    let Some(path) = head(view, ty).filter(|_| !is_option(view, ty)) else {
+        return false;
+    };
     let name = last(path);
     let local = !path.contains("::") && serde.named(name).is_some_and(Container::reads_itself);
     STANDARD.contains(&name) || local
@@ -43,7 +57,9 @@ fn fails_when_missing(view: &View, serde: &Serde, ty: u32) -> bool {
 fn check_fields(view: &View, serde: &Serde, fields: &[Field], out: &mut Vec<Finding>) {
     for field in fields {
         let attributes = &field.attributes;
-        let Some(test) = attributes.value(SKIP_IF).filter(|_| read(attributes)) else { continue };
+        let Some(test) = attributes.value(SKIP_IF).filter(|_| read(attributes)) else {
+            continue;
+        };
         let read_with = READ_WITH.iter().any(|key| attributes.has(key));
         if read_with || fails_when_missing(view, serde, field.ty) {
             let message = format!(
@@ -67,6 +83,24 @@ fn round_trips(container: &Container) -> bool {
     attributes.derives("Serialize") && container.reads_itself() && !attributes.has(DEFAULT)
 }
 
+/// The named fields of a struct, or of each variant that is read.
+fn named_fields(body: &Body) -> Vec<&[Field]> {
+    let shapes: Vec<&Shape> = match body {
+        Body::Struct(shape) => vec![shape],
+        Body::Enum(variants) => {
+            let read = variants.iter().filter(|variant| read(&variant.attributes));
+            read.map(|variant| &variant.shape).collect()
+        }
+    };
+    let mut found = Vec::new();
+    for shape in shapes {
+        if let Shape::Named(fields) = shape {
+            found.push(fields.as_slice());
+        }
+    }
+    found
+}
+
 impl crate::engine::FileRule for UnreadableSkippedField {
     fn id(&self) -> &'static str {
         UNREADABLE
@@ -74,20 +108,10 @@ impl crate::engine::FileRule for UnreadableSkippedField {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let serde = Serde::of(&view);
-        for container in &serde.containers {
-            if !round_trips(container) || in_test(&view, container.node) {
-                continue;
-            }
-            match &container.body {
-                Body::Struct(Shape::Named(fields)) => check_fields(&view, &serde, fields, out),
-                Body::Enum(variants) => {
-                    for variant in variants.iter().filter(|variant| read(&variant.attributes)) {
-                        if let Shape::Named(fields) = &variant.shape {
-                            check_fields(&view, &serde, fields, out);
-                        }
-                    }
-                }
-                Body::Struct(_) => {}
+        let containers = serde.containers.iter();
+        for container in containers.filter(|it| round_trips(it) && !in_test(&view, it.node)) {
+            for fields in named_fields(&container.body) {
+                check_fields(&view, &serde, fields, out);
             }
         }
     }

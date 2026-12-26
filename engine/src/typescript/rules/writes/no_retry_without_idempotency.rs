@@ -7,12 +7,13 @@ use super::syntax::member_name;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::get;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::held_scopes::owners::compiler_node_at;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -36,7 +37,10 @@ struct Check<'c, 'a, 'v> {
 
 /// `isBindCall`.
 pub fn is_bind_call(node: Node) -> bool {
-    node.is("CallExpression") && node.node("callee").is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("bind"))
+    node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("bind"))
 }
 
 fn is_callback(node: Node) -> bool {
@@ -52,11 +56,12 @@ pub fn compiler_node(types: &mut Types, node: Node) -> Option<At> {
         "CallExpression" => Some(k::CALL_EXPRESSION),
         _ => None,
     };
-    let found = types.handle_at(kind, node.start(), node.end()).and_then(|handle| At::of(types, &handle));
-    if found.is_none() {
-        types.refuse("the compiler has no node for an expression of the file");
-    }
-    found
+    compiler_node_at(
+        types,
+        kind,
+        node,
+        "the compiler has no node for an expression of the file",
+    )
 }
 
 impl Check<'_, '_, '_> {
@@ -66,13 +71,16 @@ impl Check<'_, '_, '_> {
 
     fn unsafe_path(&mut self, call: Node) -> Option<Vec<String>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        let effects = self.state.call_effects(&mut types, &compiler);
+        let effects = effects_of(&mut types, &mut self.state, self.scopes, call)?;
         get(&effects, UNSAFE).cloned()
     }
 
     fn reference_path(&mut self, node: Node) -> Option<Vec<String>> {
-        let target = if is_bind_call(node) { node.node("callee").and_then(|callee| callee.node("object"))? } else { node };
+        let target = if is_bind_call(node) {
+            node.node("callee").and_then(|callee| callee.node("object"))?
+        } else {
+            node
+        };
         let mut types = self.types.borrow_mut();
         let compiler = compiler_node(&mut types, target)?;
         let text = &self.source[target.start() as usize..target.end() as usize];
@@ -81,10 +89,14 @@ impl Check<'_, '_, '_> {
     }
 
     fn report(&mut self, node: Node, path: &[String], scope: &str) {
-        self.found.push((node.start(), node.end(), interpolate(MESSAGE, &[("callee", &describe_path(path)), ("scope", scope)])));
+        self.found.push((
+            node.start(),
+            node.end(),
+            interpolate(MESSAGE, &[("callee", &describe_path(path)), ("scope", scope)]),
+        ));
     }
 
-    fn check_scope(&mut self, node: Node, scope: RetryScope) {
+    fn check_scope(&mut self, node: Node, scope: &RetryScope) {
         let Some(retried) = scope.retried else { return };
         if is_callback(retried) {
             let Some(body) = retried.node("body") else { return };
@@ -118,14 +130,16 @@ impl Check<'_, '_, '_> {
     fn check(&mut self, node: Node) {
         let scope = retry_scope(&mut self.types.borrow_mut(), self.scopes, node, &self.bindings);
         match scope {
-            Some(scope) => self.check_scope(node, scope),
+            Some(scope) => self.check_scope(node, &scope),
             None => self.check_loop(node),
         }
     }
 }
 
 pub fn no_retry_without_idempotency(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let setting = context.setting(&format!("{RULE}.test-sources")).map(str::to_string);
     let mut state: State = {
         let mut borrowed = types.borrow_mut();
@@ -135,7 +149,14 @@ pub fn no_retry_without_idempotency(context: &mut Context) {
         borrowed.take_store()
     };
     state.with_tests(setting.as_deref());
-    let mut check = Check { types, state, scopes, bindings: imported_bindings(view.program()), source: context.file.text, found: Vec::new() };
+    let mut check = Check {
+        types,
+        state,
+        scopes,
+        bindings: imported_bindings(view.program()),
+        source: context.file.text,
+        found: Vec::new(),
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         if check.refused() {
             break;
@@ -144,7 +165,9 @@ pub fn no_retry_without_idempotency(context: &mut Context) {
     }
     let refused = check.refused();
     let Check { state, found, .. } = check;
-    types.borrow_mut().put_store(if refused { state.after_refusal() } else { state });
+    types
+        .borrow_mut()
+        .put_store(if refused { state.after_refusal() } else { state });
     if refused {
         return;
     }

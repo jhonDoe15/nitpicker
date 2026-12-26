@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import {
   type AdapterOverrides,
   BASE,
@@ -9,6 +9,8 @@ import {
   filesOf,
 } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
+
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const FOLDER = 'src/main/java/demo';
 const COVER = 'the code uses a value of the differing type in a way a type parameter cannot cover';
@@ -105,7 +107,7 @@ describe('javaExtractNearDuplicateRecipe with a differing type that has a common
 
   it.runIf(javacAvailable())('produces code that compiles', () => {
     const result = compileFilesStatus({ 'Adapter.java': BASE, ...plan(both({})).after });
-    expect([result.status, result.stderr.replace(/Picked up.*\n/u, '')]).toEqual([0, '']);
+    expect([result.status, result.stderr]).toEqual([0, '']);
   });
 
   it.each([

@@ -17,10 +17,10 @@ export const SIZE_NOTES: Readonly<Record<string, RuleNote>> = {
   'function-control-nesting-limit': [
     'A function that nests control flow deeper than the limit.',
     'Deep nesting makes the paths through a function hard to follow and to test.',
-    'Return early instead of nesting, or move the nested part into its own function.',
+    'Return early instead of nesting. Where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.',
   ],
   'function-parameters-limit': [
-    'A function with more parameters than the limit, except a Java @Override method, whose parameters its supertype fixes.',
+    'A function with more parameters than the limit, except a Java @Override method, whose parameters its supertype fixes. A receiver (Rust `self`, Java `this`, a Go receiver) is not counted.',
     'Long parameter lists are easy to call in the wrong order and tend to grow.',
     'Group related parameters into one object (an options object, a record or a data class) instead of adding another.',
   ],

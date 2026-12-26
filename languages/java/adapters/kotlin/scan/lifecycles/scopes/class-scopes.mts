@@ -1,4 +1,5 @@
-import { escapeRegExp } from '../../typed/typed-scan.mts';
+import { textOf } from '../../../../../../../shared/values/readers.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { braceDepths } from '../../kotlin-source.mts';
 import {
   type Member,
@@ -38,7 +39,7 @@ export function closeHandles(scope: ClassScope, name: string, verbs: RegExp): bo
   return scope.closers.some((closer) => {
     const called = new Set(
       [...code.slice(closer.open, closer.end).matchAll(/(?<![\w.])([A-Za-z_]\w*)\s*\(/g)].map(
-        (match) => match[1] ?? '',
+        (match) => textOf(match[1]),
       ),
     );
     return [closer, ...scope.functions.filter((fn) => called.has(fn.name))].some((fn) =>

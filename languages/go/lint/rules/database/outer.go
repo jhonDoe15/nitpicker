@@ -72,7 +72,7 @@ func encloses(object types.Object, at token.Pos) bool {
 }
 
 func closedBefore(info *types.Info, function ast.Node, variable types.Object, at token.Pos) bool {
-	body := functionBody(function)
+	body := support.BodyOf(function)
 	for _, statement := range body.List {
 		if statement.Pos() >= at {
 			return false
@@ -82,13 +82,6 @@ func closedBefore(info *types.Info, function ast.Node, variable types.Object, at
 		}
 	}
 	return false
-}
-
-func functionBody(function ast.Node) *ast.BlockStmt {
-	if declaration, ok := function.(*ast.FuncDecl); ok {
-		return declaration.Body
-	}
-	return function.(*ast.FuncLit).Body
 }
 
 func commits(info *types.Info, statement ast.Stmt, variable types.Object) bool {

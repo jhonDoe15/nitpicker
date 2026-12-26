@@ -3,7 +3,7 @@ import type { FixSettings } from '../../core/fix/typed/fix-types.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { analyzersOf } from '../../shared/values/analyzers.mts';
 import { isPlainObject } from '../../shared/values/readers.mts';
-import { configuredRunnerAnalyzer } from '../java/adapters/configured-analyzer.mts';
+import { configuredRunnerAnalyzer } from '../../core/tooling/runner-language/configured-analyzer.mts';
 import {
   createPythonAnalyzers,
   MUTATION_ANALYZER_NAME,
@@ -17,6 +17,7 @@ import { describePythonProject } from './init/describe-project.mts';
 import { MEASURED_PYTHON_CONVENTIONS } from './conventions/measured-conventions.mts';
 import { pythonStyle } from './conventions/python-style.mts';
 import { pythonNotices } from './adapters/notices/python-notices.mts';
+import { pythonDoctor } from './doctor/python-doctor.mts';
 
 /** The fix settings core passes, with the config and head policy read as objects. */
 export function pythonFixSettings(settings: FixSettings): PythonFixSettings {
@@ -29,6 +30,7 @@ export function pythonFixSettings(settings: FixSettings): PythonFixSettings {
 }
 
 export const entry: LanguageEntry = {
+  doctor: pythonDoctor,
   analyzers: (config) => analyzersOf(createPythonAnalyzers(config.python)),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {

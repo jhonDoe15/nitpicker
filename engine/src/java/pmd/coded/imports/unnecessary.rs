@@ -1,7 +1,8 @@
 //! PMD's `UnnecessaryImport`: imports nothing uses, duplicates, and imports of `java.lang` or the file's own
 //! package.
-use super::chain::{self, Imports, Tag, last_segment};
+use super::chain::{self, Imports, Tag};
 use super::javadoc;
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::hit_saying;
 use crate::java::types::expr::Binding;
@@ -21,12 +22,16 @@ impl Entry {
     }
 
     pub fn simple(&self) -> &str {
-        if self.wide { "" } else { last_segment(&self.name) }
+        if self.wide { "" } else { simple_name(&self.name) }
     }
 
     /// PMD's `getPackageName`: the imported name for an on-demand import, else the name before the last dot.
     fn package(&self) -> &str {
-        if self.wide { &self.name } else { self.name.rsplit_once('.').map_or("", |(owner, _)| owner) }
+        if self.wide {
+            &self.name
+        } else {
+            self.name.rsplit_once('.').map_or("", |(owner, _)| owner)
+        }
     }
 }
 
@@ -60,21 +65,29 @@ impl State {
     /// import when none has that name.
     fn failed(&mut self, name: &str, only_static: bool) {
         let before = self.singles.len();
-        self.singles.retain(|entry| !((!only_static || entry.is_static) && entry.simple() == name));
+        self.singles
+            .retain(|entry| !((!only_static || entry.is_static) && entry.simple() == name));
         if self.singles.len() == before {
-            if only_static { self.wide_static.clear() } else { self.wide_types.clear() }
+            if only_static {
+                self.wide_static.clear();
+            } else {
+                self.wide_types.clear();
+            }
         }
     }
 
     fn used_single(&mut self, name: &str, only_static: bool) {
-        self.singles.retain(|entry| !((entry.is_static || !only_static) && entry.simple() == name));
+        self.singles
+            .retain(|entry| !((entry.is_static || !only_static) && entry.simple() == name));
     }
 
     fn used_wide(&mut self, ctx: &Ctx, symbol: &Symbol, only_static: bool) {
         let before = self.wide_types.len();
-        self.wide_types.retain(|entry| !imports_symbol(ctx, symbol, only_static, entry));
+        self.wide_types
+            .retain(|entry| !imports_symbol(ctx, symbol, only_static, entry));
         if self.wide_types.len() == before {
-            self.wide_static.retain(|entry| !imports_symbol(ctx, symbol, only_static, entry));
+            self.wide_static
+                .retain(|entry| !imports_symbol(ctx, symbol, only_static, entry));
         }
     }
 }
@@ -98,24 +111,49 @@ fn imports_symbol(ctx: &Ctx, symbol: &Symbol, only_static: bool, entry: &Entry) 
 pub fn class_symbol(ctx: &Ctx, class: &str) -> Symbol {
     let index = ctx.machine.resolver.index;
     let info = index.get(class);
-    let outer = class.rsplit_once('.').map(|(outer, _)| outer.to_string()).filter(|outer| index.has(outer));
+    let outer = class
+        .rsplit_once('.')
+        .map(|(outer, _)| outer.to_string())
+        .filter(|outer| index.has(outer));
     Symbol {
-        package: info.map(|info| info.package.clone()).unwrap_or_else(|| class.rsplit_once('.').map_or(String::new(), |(package, _)| package.to_string())),
+        package: info.map_or_else(
+            || {
+                class
+                    .rsplit_once('.')
+                    .map_or(String::new(), |(package, _)| package.to_string())
+            },
+            |info| info.package.clone(),
+        ),
         is_static: info.is_some_and(|info| {
             let implicit = info.flags & (flag::ENUM | flag::RECORD | flag::ANNOTATION) != 0 || info.is_interface;
             info.flags & flag::STATIC != 0 || (outer.is_some() && implicit)
-        }) || outer.as_ref().and_then(|outer| index.get(outer)).is_some_and(|outer| outer.is_interface),
+        }) || outer
+            .as_ref()
+            .and_then(|outer| index.get(outer))
+            .is_some_and(|outer| outer.is_interface),
         owner: outer,
     }
 }
 
 fn member_symbol(ctx: &Ctx, declaring: &str, is_static: bool) -> Symbol {
-    let package = ctx.machine.resolver.index.get(declaring).map(|info| info.package.clone()).unwrap_or_default();
-    Symbol { owner: Some(declaring.to_string()), package, is_static }
+    let package = ctx
+        .machine
+        .resolver
+        .index
+        .get(declaring)
+        .map_or_default(|info| info.package.clone());
+    Symbol {
+        owner: Some(declaring.to_string()),
+        package,
+        is_static,
+    }
 }
 
 fn collect(ctx: &Ctx, state: &mut State, out: &mut Vec<Hit>) {
-    let package = ctx.all("CompilationUnit").first().map(|unit| ctx.text(*unit, "PackageName")).unwrap_or_default();
+    let package = ctx
+        .all("CompilationUnit")
+        .first()
+        .map_or_default(|unit| ctx.text(*unit, "PackageName"));
     for &import in ctx.all("ImportDeclaration") {
         let entry = Entry {
             node: import,
@@ -132,14 +170,21 @@ fn collect(ctx: &Ctx, state: &mut State, out: &mut Vec<Hit>) {
             _ => &mut state.singles,
         };
         if !add(list, entry) {
-            out.push(hit_saying(import, format!("Duplicate import ''{}''", pretty(ctx, import))));
+            out.push(hit_saying(
+                import,
+                format!("Duplicate import ''{}''", pretty(ctx, import)),
+            ));
         }
     }
 }
 
 fn pretty(ctx: &Ctx, import: u32) -> String {
     let name = ctx.text(import, "ImportedName");
-    if ctx.flag(import, "ImportOnDemand") { format!("{name}.*") } else { name }
+    if ctx.flag(import, "ImportOnDemand") {
+        format!("{name}.*")
+    } else {
+        name
+    }
 }
 
 fn java_lang_needed(ctx: &Ctx, imports: &Imports, entry: &Entry) -> bool {
@@ -160,16 +205,26 @@ fn class_type(ctx: &Ctx, imports: &Imports, state: &mut State, node: u32) {
     let groups = chain::types(ctx, imports, node, &name);
     let Some(first) = groups.first() else { return };
     match first.tag {
-        Tag::Single => state.used_single(last_segment(&first.found[0]), false),
+        Tag::Single => state.used_single(simple_name(&first.found[0]), false),
         Tag::OnDemand => state.used_wide(ctx, &class_symbol(ctx, &first.found[0]), false),
         _ => {}
     }
 }
 
 fn enum_switch(ctx: &Ctx, label: u32) -> bool {
-    let switch = ctx.ancestors(label).find(|at| matches!(ctx.name(*at), "SwitchStatement" | "SwitchExpression"));
-    let tested = switch.and_then(|switch| ctx.nth(switch, 0)).and_then(|tested| ctx.type_of(tested));
-    tested.is_some_and(|kind| ctx.machine.resolver.index.get(&kind.erased().name()).is_some_and(|info| info.flags & flag::ENUM != 0))
+    let switch = ctx
+        .ancestors(label)
+        .find(|at| matches!(ctx.name(*at), "SwitchStatement" | "SwitchExpression"));
+    let tested = switch
+        .and_then(|switch| ctx.nth(switch, 0))
+        .and_then(|tested| ctx.type_of(tested));
+    tested.is_some_and(|kind| {
+        ctx.machine
+            .resolver
+            .index
+            .get(&kind.erased().name())
+            .is_some_and(|info| info.flags & flag::ENUM != 0)
+    })
 }
 
 /// The class that declares the field a name reads and whether it is static, from this file or the type model.
@@ -179,7 +234,9 @@ fn field_of(ctx: &Ctx, access: u32, name: &str) -> Option<Option<(String, bool)>
         if !constant && !ctx.flag(variable, "Field") {
             return Some(None);
         }
-        let owner = ctx.enclosing(variable, TYPE_DECLARATIONS).and_then(|owner| ctx.class_name(owner))?;
+        let owner = ctx
+            .enclosing(variable, TYPE_DECLARATIONS)
+            .and_then(|owner| ctx.class_name(owner))?;
         return Some(Some((owner, constant || ctx.flag(variable, "Static"))));
     }
     let source = ctx.tree.nodes[access as usize].source?;
@@ -192,20 +249,29 @@ fn field_of(ctx: &Ctx, access: u32, name: &str) -> Option<Option<(String, bool)>
 /// Whether a member of a class is in scope through the classes around a node: declared or inherited there.
 fn member_in_scope(ctx: &Ctx, at: u32, declaring: &str) -> bool {
     let index = ctx.machine.resolver.index;
-    chain::enclosing_classes(ctx, at).iter().any(|class| index.lineage(class).iter().any(|known| known == declaring))
+    chain::enclosing_classes(ctx, at)
+        .iter()
+        .any(|class| index.lineage(class).iter().any(|known| known == declaring))
 }
 
 /// Whether a single static import of the name brings in the member of a class.
 fn single_imports(ctx: &Ctx, imports: &Imports, name: &str, declaring: &str) -> bool {
     let index = ctx.machine.resolver.index;
     imports.single_static.iter().any(|(_, imported)| {
-        last_segment(imported) == name && index.lineage(chain::owner_of(imported)).iter().any(|known| known == declaring)
+        simple_name(imported) == name
+            && index
+                .lineage(chain::owner_of(imported))
+                .iter()
+                .any(|known| known == declaring)
     })
 }
 
 fn variable(ctx: &Ctx, imports: &Imports, state: &mut State, access: u32) {
     let name = ctx.text(access, "Name");
-    if ctx.parent(access).is_some_and(|label| ctx.is(label, "SwitchLabel") && enum_switch(ctx, label)) {
+    if ctx
+        .parent(access)
+        .is_some_and(|label| ctx.is(label, "SwitchLabel") && enum_switch(ctx, label))
+    {
         return;
     }
     let Some(found) = field_of(ctx, access, &name) else {
@@ -260,16 +326,31 @@ fn loose_place(ctx: &Ctx, imports: &Imports, call: u32, name: &str) -> Option<Pl
         }
     }
     let statics = |owner: &str| -> Vec<String> {
-        index.methods(owner, name).into_iter().filter(|(_, method)| method.is_static && fits(method)).map(|(class, _)| class.name.clone()).collect()
+        index
+            .methods(owner, name)
+            .into_iter()
+            .filter(|(_, method)| method.is_static && fits(method))
+            .map(|(class, _)| class.name.clone())
+            .collect()
     };
-    let single = imports.single_static.iter().filter(|(_, imported)| last_segment(imported) == name);
-    if single.clone().any(|(_, imported)| !statics(chain::owner_of(imported)).is_empty()) {
+    let single = imports
+        .single_static
+        .iter()
+        .filter(|(_, imported)| simple_name(imported) == name);
+    if single
+        .clone()
+        .any(|(_, imported)| !statics(chain::owner_of(imported)).is_empty())
+    {
         return Some(Place::Single);
     }
     if single.count() > 0 {
         return None;
     }
-    let mut declaring: Vec<String> = imports.on_demand_static.iter().flat_map(|(_, imported)| statics(imported)).collect();
+    let mut declaring: Vec<String> = imports
+        .on_demand_static
+        .iter()
+        .flat_map(|(_, imported)| statics(imported))
+        .collect();
     declaring.dedup();
     match declaring.as_slice() {
         [only] => Some(Place::Wide(only.clone(), true)),
@@ -287,7 +368,9 @@ fn method_call(ctx: &Ctx, imports: &Imports, state: &mut State, call: u32) {
         None => state.failed(&name, true),
         Some(Place::Member) => {}
         Some(Place::Single) => state.used_single(&name, true),
-        Some(Place::Wide(declaring, is_static)) => state.used_wide(ctx, &member_symbol(ctx, &declaring, is_static), true),
+        Some(Place::Wide(declaring, is_static)) => {
+            state.used_wide(ctx, &member_symbol(ctx, &declaring, is_static), true);
+        }
     }
 }
 
@@ -295,7 +378,12 @@ pub fn unnecessary_import(ctx: &Ctx, out: &mut Vec<Hit>) {
     let imports = Imports::of(ctx);
     let mut state = State::default();
     collect(ctx, &mut state, out);
-    state.java_lang = state.singles.iter().filter(|entry| entry.package() == "java.lang" && !java_lang_needed(ctx, &imports, entry)).cloned().collect();
+    state.java_lang = state
+        .singles
+        .iter()
+        .filter(|entry| entry.package() == "java.lang" && !java_lang_needed(ctx, &imports, entry))
+        .cloned()
+        .collect();
     for id in 0..ctx.tree.nodes.len() as u32 {
         match ctx.name(id) {
             "ClassType" => class_type(ctx, &imports, &mut state, id),
@@ -310,16 +398,24 @@ pub fn unnecessary_import(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
     }
     if javadoc::references(ctx, &mut state) {
-        report(ctx, state, out);
+        report(ctx, &state, out);
     }
 }
 
-fn report(ctx: &Ctx, state: State, out: &mut Vec<Hit>) {
+fn report(ctx: &Ctx, state: &State, out: &mut Vec<Hit>) {
     let say = |out: &mut Vec<Hit>, entry: &Entry, message: &str| {
         out.push(hit_saying(entry.node, message.replace("{0}", &pretty(ctx, entry.node))));
     };
     for entry in &state.singles {
-        say(out, entry, if entry.is_static { "Unused static import ''{0}''" } else { "Unused import ''{0}''" });
+        say(
+            out,
+            entry,
+            if entry.is_static {
+                "Unused static import ''{0}''"
+            } else {
+                "Unused import ''{0}''"
+            },
+        );
     }
     for entry in &state.wide_static {
         say(out, entry, "Unused static import ''{0}''");
@@ -328,7 +424,9 @@ fn report(ctx: &Ctx, state: State, out: &mut Vec<Hit>) {
         say(out, entry, "Unused import ''{0}''");
     }
     let reported = |entry: &Entry| {
-        [&state.singles, &state.wide_static, &state.wide_types].iter().any(|list| list.iter().any(|known| known.same(entry)))
+        [&state.singles, &state.wide_static, &state.wide_types]
+            .iter()
+            .any(|list| list.iter().any(|known| known.same(entry)))
     };
     for entry in state.java_lang.iter().filter(|entry| !reported(entry)) {
         say(out, entry, "Unnecessary import from the java.lang package ''{0}''");

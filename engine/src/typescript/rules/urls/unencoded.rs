@@ -1,9 +1,11 @@
 //! `no-unencoded-url-part`: a query value, path segment or credential put into a URL template without encoding, a
 //! query appended to a URL that may have one, and a path starting the target of `new URL(path, base)`.
 use super::values::{
-    CONSTANT_NAME, SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text, source, string_value,
+    SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text, source,
+    string_value,
 };
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -43,7 +45,9 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     scheme_start: pattern(r"(?i)^(?:[a-z][a-z0-9+.-]*:)?//"),
     credential_scheme: pattern(r"(?i)(?:postgres(?:ql)?|mysql|mariadb|rediss?|mongodb(?:\+srv)?|amqps?)://$"),
     url_name: pattern(r"(?i)(?:url|uri|endpoint|origin|host)s?$|^api"),
-    segment_name: pattern(r"(?i)(?:branch|ref|tag|title|username|filename|label|query|search|term|keyword|message|email|token)$|^q$"),
+    segment_name: pattern(
+        r"(?i)(?:branch|ref|tag|title|username|filename|label|query|search|term|keyword|message|email|token)$|^q$",
+    ),
     query_name: pattern(concat!(
         r"(?i)(?:branch|ref|tag|title|username|filename|label|query|search|term|keyword|message|email|url|uri|",
         r"href|link|path|redirect|callback|returnTo|next|error|description|reason|text)s?$|^q$",
@@ -72,18 +76,21 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn texts(template: Node) -> Vec<String> {
-        (0..template.list("quasis").len()).map(|index| quasi_text(template, index)).collect()
+        (0..template.list("quasis").len())
+            .map(|index| quasi_text(template, index))
+            .collect()
     }
 
     fn first_name(template: Node) -> String {
         last_name_of(template.nodes("expressions").first().copied().unwrap_or(template)).unwrap_or_default()
     }
 
-    fn looks_like_url(&self, template: Node) -> bool {
+    fn looks_like_url(template: Node) -> bool {
         let p = &*PATTERNS;
         let texts = Self::texts(template);
         let first = texts.first().cloned().unwrap_or_default();
-        let anchored = p.scheme_start.is_match(&first) || (first.is_empty() && p.url_name.is_match(&Self::first_name(template)));
+        let anchored =
+            p.scheme_start.is_match(&first) || (first.is_empty() && p.url_name.is_match(&Self::first_name(template)));
         !texts.iter().any(|text| p.space.is_match(text)) && (anchored || p.query_value_start.is_match(&first))
     }
 
@@ -108,7 +115,9 @@ impl<'s> Check<'_, '_, 's> {
             if anchored
                 && index > 0
                 && tail.ends_with('/')
-                && leaf_names_of(expression).iter().any(|name| p.segment_name.is_match(name))
+                && leaf_names_of(expression)
+                    .iter()
+                    .any(|name| p.segment_name.is_match(name))
                 && !p.slash_keeping_segment.is_match(&tail)
                 && self.is_open(expression)
             {
@@ -128,11 +137,13 @@ impl<'s> Check<'_, '_, 's> {
     fn appended_query(&self, template: Node<'s>, found: &mut Vec<(Node<'s>, &'static str)>) {
         let p = &*PATTERNS;
         let base = template.nodes("expressions").first().copied();
-        let names = base.map(leaf_names_of).unwrap_or_default();
+        let names = base.map_or_default(leaf_names_of);
         if quasi_text(template, 0).is_empty()
             && quasi_text(template, 1).starts_with('?')
             && names.iter().any(|name| p.link_name.is_match(name))
-            && !names.iter().any(|name| p.fixed_base_name.is_match(name) || CONSTANT_NAME.is_match(name))
+            && !names
+                .iter()
+                .any(|name| p.fixed_base_name.is_match(name) || CONSTANT_NAME.is_match(name))
             && !self.is_query_free(base)
         {
             found.push((template, APPENDED_QUERY));
@@ -144,7 +155,9 @@ impl<'s> Check<'_, '_, 's> {
         let expressions = template.nodes("expressions");
         for (index, expression) in expressions.iter().copied().enumerate() {
             let tail = quasi_text(template, index);
-            let user = p.credential_scheme.is_match(&tail) && p.credential_name.is_match(&last_name_of(expression).unwrap_or_default());
+            let user = p.credential_scheme.is_match(&tail)
+                && p.credential_name
+                    .is_match(&last_name_of(expression).unwrap_or_default());
             let password = expressions.get(index + 1).copied();
             let mut candidates: Vec<Node> = if user { vec![expression] } else { Vec::new() };
             if user && quasi_text(template, index + 1) == ":" {
@@ -157,13 +170,16 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn template(&self, template: Node<'s>) -> Option<(Node<'s>, &'static str)> {
-        if template.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression")) {
+        if template
+            .parent()
+            .is_some_and(|parent| parent.is("TaggedTemplateExpression"))
+        {
             return None;
         }
         let mut found = Vec::new();
         self.credential_reports(template, &mut found);
         self.appended_query(template, &mut found);
-        if self.looks_like_url(template) {
+        if Self::looks_like_url(template) {
             self.query_reports(template, &mut found);
             self.segment_reports(template, &mut found);
         }
@@ -174,18 +190,24 @@ impl<'s> Check<'_, '_, 's> {
 fn is_parsed_pathname(node: Node) -> bool {
     node.is("MemberExpression")
         && last_name_of(node).as_deref() == Some("pathname")
-        && PATTERNS.url_part.is_match(&node.node("object").and_then(last_name_of).unwrap_or_default())
+        && PATTERNS
+            .url_part
+            .is_match(&node.node("object").and_then(last_name_of).unwrap_or_default())
 }
 
 fn relative_start(node: Node) -> Option<Node> {
     let p = &*PATTERNS;
     let arguments = node.nodes("arguments");
-    let target = arguments.first().copied().filter(|target| target.is("TemplateLiteral"))?;
+    let target = arguments
+        .first()
+        .copied()
+        .filter(|target| target.is("TemplateLiteral"))?;
     arguments.get(1)?;
     let first = target.nodes("expressions").first().copied()?;
     let name = last_name_of(first).unwrap_or_default();
     let starts = is_url_constructor(node.node("callee")) && quasi_text(target, 0).is_empty();
-    (starts && p.path_name.is_match(&name) && !p.fixed_base_name.is_match(&name) && !is_parsed_pathname(first)).then_some(target)
+    (starts && p.path_name.is_match(&name) && !p.fixed_base_name.is_match(&name) && !is_parsed_pathname(first))
+        .then_some(target)
 }
 
 pub fn check(context: &mut Context) {
@@ -193,7 +215,10 @@ pub fn check(context: &mut Context) {
     if PATTERNS.mock_file.is_match(context.file.path) {
         return;
     }
-    let state = Check { scopes, text: context.file.text };
+    let state = Check {
+        scopes,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         let report = match node.kind() {

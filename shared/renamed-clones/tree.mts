@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
+import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import {
   hasGeneratorHeader,
   hasGeneratorMarker,
@@ -19,7 +20,6 @@ type NormalizedTree = {
   readonly files: readonly string[];
   readonly syntaxOf: (file: string) => string;
   readonly typescript?: typeof TypeScript | undefined;
-  readonly scratchRoot: string;
   readonly temporaryPaths: TemporaryPaths;
 };
 
@@ -53,11 +53,12 @@ function writeNormalizedTree({
 }
 
 export function withNormalizedTree<Result>(
-  { projectRoot, files, syntaxOf, typescript, scratchRoot, temporaryPaths }: NormalizedTree,
+  { projectRoot, files, syntaxOf, typescript, temporaryPaths }: NormalizedTree,
   run: (scratch: { readonly tree: string; readonly scratch: string }) => Result,
 ): Result {
-  mkdirSync(scratchRoot, { recursive: true });
-  const scratch = mkdtempSync(path.resolve(scratchRoot, 'renamed-'));
+  const scratch = mkdtempSync(
+    path.join(realpathSync.native(runTemporaryFolder()), 'nitpicker-renamed-'),
+  );
   temporaryPaths.track(scratch);
   const tree = path.resolve(scratch, 'tree');
   try {

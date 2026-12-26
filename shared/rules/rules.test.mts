@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateBaselineExpansions } from './baseline-expansion.mts';
-import { computeCoupling, evaluateCoupling } from './coupling.mts';
+import { computeCoupling, evaluateCoupling } from './coupling/coupling.mts';
 import { declarationLine, nameFreeHash, testsFailOnBase } from './finding-parts.mts';
 import { evaluateStructure } from './structure.mts';
 import { evaluateTestRuntime } from './test-runtime/evaluate.mts';
 import { fieldOf, type Fields } from '../values/readers.mts';
 import { byRule } from '../test-support/findings-by-rule.mts';
+
+function near(value: number): unknown {
+  return expect.closeTo(value, 4);
+}
 
 describe('structure rule on neutral function metrics', () => {
   const fn = (overrides: Fields = {}) => ({
@@ -20,18 +24,31 @@ describe('structure rule on neutral function metrics', () => {
     ...overrides,
   });
 
+  const enforced = (overrides: Fields) =>
+    evaluateStructure({ functions: [fn({ lines: 10, ...overrides })] }, 'structure')
+      .filter((finding) => finding.classification === 'enforceable')
+      .map((finding) => finding.rule);
+
   it('fails a metric above its limit and keeps the others descriptive', () => {
     const findings = evaluateStructure({ functions: [fn()] }, 'structure');
     const violations = findings.filter((finding) => finding.classification === 'enforceable');
-    expect(violations).toEqual([
-      expect.objectContaining({
+    expect(
+      violations.map(({ rule, path, message, symbol, location }) => ({
+        rule,
+        path,
+        message,
+        symbol,
+        location,
+      })),
+    ).toEqual([
+      {
         rule: 'function-lines-limit',
         path: 'src/A.java',
         message:
           'run has 80 lines; limit is 50. If this is intended, add {"rule":"function-lines-limit","paths":["src/A.java"],"function":"run","reason":"..."} to "exceptions" in nitpicker.config.json.',
         symbol: 'run',
         location: { line: 10 },
-      }),
+      },
     ]);
     expect(
       byRule(findings, 'function-structure').map((finding) =>
@@ -61,13 +78,28 @@ describe('structure rule on neutral function metrics', () => {
   });
 
   it('does not fail the parameters of an override, whose signature the supertype fixes', () => {
-    const enforced = (overrides: Fields) =>
-      evaluateStructure({ functions: [fn({ lines: 10, ...overrides })] }, 'structure')
-        .filter((finding) => finding.classification === 'enforceable')
-        .map((finding) => finding.rule);
     expect(enforced({ parameters: 4, override: true })).toEqual([]);
     expect(enforced({ parameters: 4 })).toEqual(['function-parameters-limit']);
     expect(enforced({ parameters: 4, override: true, lines: 60 })).toEqual([
+      'function-lines-limit',
+    ]);
+  });
+
+  it('does not fail the parameters of a query spelled by the method name', () => {
+    expect(enforced({ parameters: 4, declaration: true, derivedQuery: true })).toEqual([]);
+    expect(enforced({ parameters: 4, declaration: true })).toEqual(['function-parameters-limit']);
+  });
+
+  it('checks nothing but the parameters of a method without a body', () => {
+    expect(enforced({ parameters: 1, declaration: true, lines: 60 })).toEqual([]);
+  });
+
+  it('does not fail the parameters of a handler whose parameters are all framework-bound', () => {
+    expect(enforced({ parameters: 4, boundParameters: true })).toEqual([]);
+    expect(enforced({ parameters: 4, boundParameters: false })).toEqual([
+      'function-parameters-limit',
+    ]);
+    expect(enforced({ parameters: 4, boundParameters: true, lines: 60 })).toEqual([
       'function-lines-limit',
     ]);
   });
@@ -217,7 +249,8 @@ describe('test-runtime rule on neutral findings', () => {
       value: 1,
     });
     const failures = findings.filter((finding) => finding.classification === 'enforceable');
-    expect(failures[0]).toMatchObject({
+    const [{ rule, path, identity, message } = {}] = failures;
+    expect({ rule, path, identity, message }).toEqual({
       rule: 'no-production-runtime',
       path: 'test/AT.java',
       identity: 'test:test/AT.java:source:h1',
@@ -232,15 +265,25 @@ describe('baseline-expansion rule on neutral sites', () => {
   const site = { file: 'src/a.ts', rule: 'any', source: 'x as any', count: 1 };
 
   it('fails a raised or new allowance and ignores equal or lower ones', () => {
-    expect(evaluateBaselineExpansions([site], [{ ...site, count: 3 }], 'cs')).toEqual([
-      expect.objectContaining({
+    const raised = evaluateBaselineExpansions([site], [{ ...site, count: 3 }], 'cs');
+    expect(
+      raised.map(({ rule, path, message, classification }) => ({
+        rule,
+        path,
+        message,
+        classification,
+      })),
+    ).toEqual([
+      {
         rule: 'baseline-expansion',
         path: 'src/a.ts',
         message: 'Legacy allowance increased from 1 to 3 for any',
         classification: 'enforceable',
-      }),
+      },
     ]);
-    expect(evaluateBaselineExpansions([], [site], 'cs')[0]?.message).toContain('from 0 to 1');
+    expect(evaluateBaselineExpansions([], [site], 'cs')[0]?.message).toBe(
+      'Legacy allowance increased from 0 to 1 for any',
+    );
     expect(evaluateBaselineExpansions([{ ...site, count: 2 }], [site], 'cs')).toEqual([]);
   });
 
@@ -274,10 +317,16 @@ describe('coupling metrics on a neutral dependency graph', () => {
       instability: core?.instability,
     });
     expect(result.packages.map((entry) => entry.name)).toEqual(['core', 'ui', 'util']);
-    expect(result.packages[0]).toMatchObject({
+    const [{ name, modules: size, cohesion } = {}] = result.packages;
+    expect({ name, size, cohesion }).toEqual({
       name: 'core',
-      modules: 2,
-      cohesion: { internalEdges: 1, edgeDensity: 0.5, connectedComponents: 1 },
+      size: 2,
+      cohesion: {
+        internalEdges: 1,
+        edgeDensity: near(0.5),
+        connectedComponents: 1,
+        largestComponentShare: 1,
+      },
     });
   });
 
@@ -286,11 +335,12 @@ describe('coupling metrics on a neutral dependency graph', () => {
       'runtimeFanIn',
     );
     const runtime = computeCoupling({ modules, edges, packageOf, runtime: true });
-    expect(runtime.modules.find((entry) => entry.module === 'core/a')).toMatchObject({
-      runtimeFanIn: 1,
-      runtimeFanOut: 1,
-      runtimeInstability: 0.5,
-    });
+    const entry = runtime.modules.find(({ module }) => module === 'core/a');
+    expect([entry?.runtimeFanIn, entry?.runtimeFanOut, entry?.runtimeInstability]).toEqual([
+      1,
+      1,
+      near(0.5),
+    ]);
   });
 
   it('lists a package pair whose source is less stable than its target once', () => {
@@ -319,9 +369,9 @@ describe('coupling metrics on a neutral dependency graph', () => {
       {
         source: 's',
         target: 'v',
-        sourceInstability: 0.4,
-        targetInstability: 0.5,
-        delta: 0.1,
+        sourceInstability: near(0.4),
+        targetInstability: near(0.5),
+        delta: near(0.1),
         cause: {
           folders: ['s'],
           units: [

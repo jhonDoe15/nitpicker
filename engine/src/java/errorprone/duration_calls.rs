@@ -1,13 +1,14 @@
 //! CanonicalDuration and JodaWithDurationAddedLong.
+use super::Context;
 use super::call_match::instance_on_exact_class;
-use super::consts::{constant, Const};
 use super::constant_exprs::is_negated_literal;
+use super::consts::{Const, constant};
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::odd_calls::receiver_class;
 use super::parts::arguments;
 use super::positions::preferred;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, walk};
 use tree_sitter::Node;
 
@@ -16,21 +17,49 @@ const JODA_DURATION: &str = "org.joda.time.Duration";
 
 /// The class a static method is called on: the qualifier's class, or the declaring class without one.
 fn static_owner(context: &Context, call: Node) -> Option<String> {
-    let resolved = context.resolver.resolve_call(call).filter(|resolved| resolved.method.is_static)?;
-    Some(if call.child_by_field_name("object").is_some() { resolved.receiver.erased().name() } else { resolved.declaring })
+    let resolved = context
+        .resolver
+        .resolve_call(call)
+        .filter(|resolved| resolved.method.is_static)?;
+    Some(if call.child_by_field_name("object").is_some() {
+        resolved.receiver.erased().name()
+    } else {
+        resolved.declaring
+    })
 }
 
 fn same_method(context: &Context, first: Node, second: Node) -> bool {
-    match (context.resolver.resolve_call(first), context.resolver.resolve_call(second)) {
-        (Some(a), Some(b)) => a.declaring == b.declaring && a.method.name == b.method.name && a.method.parameters == b.method.parameters,
+    match (
+        context.resolver.resolve_call(first),
+        context.resolver.resolve_call(second),
+    ) {
+        (Some(a), Some(b)) => {
+            a.declaring == b.declaring && a.method.name == b.method.name && a.method.parameters == b.method.parameters
+        }
         _ => false,
     }
 }
 
 const EXPRESSIONS: &[&str] = &[
-    "method_invocation", "argument_list", "parenthesized_expression", "binary_expression", "unary_expression", "update_expression", "ternary_expression",
-    "assignment_expression", "object_creation_expression", "array_creation_expression", "array_access", "field_access", "cast_expression",
-    "instanceof_expression", "lambda_expression", "method_reference", "switch_expression", "array_initializer", "dimensions_expr",
+    "method_invocation",
+    "argument_list",
+    "parenthesized_expression",
+    "binary_expression",
+    "unary_expression",
+    "update_expression",
+    "ternary_expression",
+    "assignment_expression",
+    "object_creation_expression",
+    "array_creation_expression",
+    "array_access",
+    "field_access",
+    "cast_expression",
+    "instanceof_expression",
+    "lambda_expression",
+    "method_reference",
+    "switch_expression",
+    "array_initializer",
+    "dimensions_expr",
     "explicit_constructor_invocation",
 ];
 
@@ -38,11 +67,17 @@ fn only_literals_and_binaries(context: &Context, node: Node) -> bool {
     if is_negated_literal(context, node) {
         return true;
     }
-    if !(node.kind() == "binary_expression" || node.kind().ends_with("_literal") || matches!(node.kind(), "true" | "false")) {
+    if !(node.kind() == "binary_expression"
+        || node.kind().ends_with("_literal")
+        || matches!(node.kind(), "true" | "false"))
+    {
         return false;
     }
     let mut cursor = node.walk();
-    let parts: Vec<Node> = node.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect();
+    let parts: Vec<Node> = node
+        .named_children(&mut cursor)
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     parts.into_iter().all(|part| only_literals_and_binaries(context, part))
 }
 
@@ -50,7 +85,12 @@ fn number(context: &Context, node: Node) -> Option<Const> {
     if !only_literals_and_binaries(context, node) {
         return None;
     }
-    constant(context, node).filter(|value| matches!(value, Const::Int(_) | Const::Long(_) | Const::Float(_) | Const::Double(_)))
+    constant(context, node).filter(|value| {
+        matches!(
+            value,
+            Const::Int(_) | Const::Long(_) | Const::Float(_) | Const::Double(_)
+        )
+    })
 }
 
 fn long_value(value: &Const) -> i64 {
@@ -84,7 +124,11 @@ fn all_invocations<'t>(context: &Context<'t>, call: Node<'t>) -> Vec<Node<'t>> {
             found.push(node);
         }
     });
-    if found.first().is_some_and(|first| first.id() == call.id()) { found } else { Vec::new() }
+    if found.first().is_some_and(|first| first.id() == call.id()) {
+        found
+    } else {
+        Vec::new()
+    }
 }
 
 fn report_all(context: &Context, matched: Node, calls: &[Node], message: &str, fixes: Vec<Fix>) {
@@ -97,7 +141,7 @@ fn report_all(context: &Context, matched: Node, calls: &[Node], message: &str, f
 }
 
 pub fn canonical_duration(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
     let joda = match static_owner(context, call).as_deref() {
@@ -109,89 +153,108 @@ pub fn canonical_duration(context: &Context, call: Node) {
         return;
     }
     let calls = all_invocations(context, call);
+    let value = |call: &Node| number(context, *arguments(*call).first()?).map(|value| long_value(&value));
+    let Some(values) = calls.iter().map(value).collect::<Option<Vec<i64>>>() else {
+        return;
+    };
     if calls.is_empty() {
         return;
     }
-    let mut values = Vec::new();
-    for found in &calls {
-        let Some(argument) = arguments(*found).first().copied() else { return };
-        let Some(value) = number(context, argument) else { return };
-        values.push(value);
-    }
-    let message = "Duration can be expressed more clearly with different units";
-    if values.iter().all(|value| long_value(value) == 0) {
-        if !joda {
-            return;
+    if values.iter().any(|value| *value != 0) {
+        let name = call.child_by_field_name("name").map_or("", |name| context.text(name));
+        if let Some(clearer) = clearer(name, joda, &values) {
+            let fixes = calls
+                .iter()
+                .zip(&clearer)
+                .map(|(found, text)| factory(*found, text, text));
+            let message = "Duration can be expressed more clearly with different units";
+            report_all(context, call, &calls, message, fixes.collect());
         }
-        let mut fixes = Vec::new();
-        for found in &calls {
-            fixes.push(match found.child_by_field_name("object") {
-                Some(receiver) => Fix::replace(receiver.end_byte(), found.end_byte(), ".ZERO"),
-                None => Fix::replace(found.start_byte(), found.end_byte(), "Duration.ZERO").with_imports(),
-            });
-        }
-        report_all(context, call, &calls, "Duration can be expressed more clearly without units, as Duration.ZERO", fixes);
-        return;
+    } else if joda {
+        let fixes = calls.iter().map(|found| factory(*found, "ZERO", "Duration.ZERO"));
+        let message = "Duration can be expressed more clearly without units, as Duration.ZERO";
+        report_all(context, call, &calls, message, fixes.collect());
     }
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return };
-    let Some(unit_index) = UNITS.iter().position(|unit| if joda { unit.3 == Some(name) } else { unit.2 == name }) else { return };
-    let unit = UNITS[unit_index];
+}
+
+/// Replaces the call of a factory: `named` after its receiver, or `imported` where it has none.
+fn factory(call: Node, named: &str, imported: &str) -> Fix {
+    match call.child_by_field_name("object") {
+        Some(receiver) => Fix::replace(receiver.end_byte(), call.end_byte(), format!(".{named}")),
+        None => Fix::replace(call.start_byte(), call.end_byte(), imported).with_imports(),
+    }
+}
+
+/// The calls written with the largest unit in which every value is a whole number, where that is not their own unit.
+fn clearer(name: &str, joda: bool, values: &[i64]) -> Option<Vec<String>> {
+    let own = UNITS
+        .iter()
+        .position(|unit| if joda { unit.3 == Some(name) } else { unit.2 == name })?;
+    let unit = UNITS[own];
     let banned = match unit.0 {
         "HOURS" => Some(24),
         "MINUTES" | "SECONDS" => Some(60),
         _ => None,
     };
-    if banned.is_some_and(|ban| values.iter().any(|value| long_value(value) == ban)) {
-        return;
+    if banned.is_some_and(|ban| values.contains(&ban)) {
+        return None;
     }
-    let mut nanos: Vec<i128> = Vec::new();
-    for value in &values {
-        let total = i128::from(long_value(value)) * unit.1;
-        if total / 1_000_000_000 > i128::from(i64::MAX) || total / 1_000_000_000 < i128::from(i64::MIN) {
-            return;
-        }
-        nanos.push(total);
+    let nanos: Vec<i128> = values.iter().map(|value| i128::from(*value) * unit.1).collect();
+    if nanos.iter().any(|total| i64::try_from(total / 1_000_000_000).is_err()) {
+        return None;
     }
-    for next in UNITS.iter().take(unit_index) {
-        if joda && next.3.is_none() {
-            continue;
-        }
-        if nanos.iter().all(|total| total % next.1 == 0) {
-            let factory = if joda { next.3.unwrap_or_default() } else { next.2 };
-            let mut fixes = Vec::new();
-            for (found, total) in calls.iter().zip(&nanos) {
-                let converted = total / next.1;
-                let replacement = format!("{factory}({converted}{})", if i32::try_from(converted).is_ok() { "" } else { "L" });
-                fixes.push(match found.child_by_field_name("object") {
-                    Some(receiver) => Fix::replace(receiver.end_byte(), found.end_byte(), format!(".{replacement}")),
-                    None => Fix::replace(found.start_byte(), found.end_byte(), replacement).with_imports(),
-                });
-            }
-            report_all(context, call, &calls, message, fixes);
-            return;
-        }
-    }
+    let mut larger = UNITS[..own]
+        .iter()
+        .filter_map(|unit| Some((unit.1, if joda { unit.3? } else { unit.2 })));
+    let (size, factory) = larger.find(|(size, _)| nanos.iter().all(|total| total % size == 0))?;
+    let written = |total: &i128| {
+        let value = total / size;
+        let suffix = if i32::try_from(value).is_ok() { "" } else { "L" };
+        format!("{factory}({value}{suffix})")
+    };
+    Some(nanos.iter().map(written).collect())
 }
 
-const WITH_DURATION_ADDED: [&str; 3] = ["org.joda.time.DateTime", "org.joda.time.Duration", "org.joda.time.Instant"];
+const WITH_DURATION_ADDED: [&str; 3] = [
+    "org.joda.time.DateTime",
+    "org.joda.time.Duration",
+    "org.joda.time.Instant",
+];
 
 pub fn joda_with_duration_added_long(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" || call.child_by_field_name("name").is_none_or(|name| context.text(name) != "withDurationAdded") {
+    if call.tag() != "method_invocation"
+        || call
+            .child_by_field_name("name")
+            .is_none_or(|name| context.text(name) != "withDurationAdded")
+    {
         return;
     }
-    if !WITH_DURATION_ADDED.iter().any(|class| instance_on_exact_class(context, call, class, &["withDurationAdded"])) {
+    if !WITH_DURATION_ADDED
+        .iter()
+        .any(|class| instance_on_exact_class(context, call, class, &["withDurationAdded"]))
+    {
         return;
     }
     let package = context.resolver.scope.package.as_str();
     if package == "org.joda.time" || package.starts_with("org.joda.time.") {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(call) else { return };
-    if resolved.method.parameters.iter().map(|kind| kind.name()).ne(["long".to_string(), "int".to_string()]) {
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return;
+    };
+    if resolved
+        .method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .ne(["long".to_string(), "int".to_string()])
+    {
         return;
     }
     let list = arguments(call);
-    let (Some(receiver), [first, second]) = (call.child_by_field_name("object"), list.as_slice()) else { return };
+    let (Some(receiver), [first, second]) = (call.child_by_field_name("object"), list.as_slice()) else {
+        return;
+    };
     let receiver_text = context.text(receiver);
     let scalar = match constant(context, *second) {
         Some(Const::Int(value)) => Some(value),
@@ -202,22 +265,42 @@ pub fn joda_with_duration_added_long(context: &Context, call: Node) {
         fix = fix.and(call.start_byte(), call.end_byte(), receiver_text);
     } else {
         let is_get_millis = first.kind() == "method_invocation"
-            && first.child_by_field_name("name").is_some_and(|name| context.text(name) == "getMillis")
+            && first
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "getMillis")
             && arguments(*first).is_empty()
-            && receiver_class(context, *first).is_some_and(|owner| context.resolver.index.is_subtype(&owner, "org.joda.time.ReadableDuration"));
-        let replacement = match first.child_by_field_name("object").filter(|_| is_get_millis) {
-            Some(inner) => context.text(inner).to_string(),
-            None => {
-                let name = qualify_type(context, call, JODA_DURATION, &mut fix);
-                format!("{name}.millis({})", context.text(*first))
-            }
+            && receiver_class(context, *first).is_some_and(|owner| {
+                context
+                    .resolver
+                    .index
+                    .is_subtype(&owner, "org.joda.time.ReadableDuration")
+            });
+        let replacement = if let Some(inner) = first.child_by_field_name("object").filter(|_| is_get_millis) {
+            context.text(inner).to_string()
+        } else {
+            let name = qualify_type(context, call, JODA_DURATION, &mut fix);
+            format!("{name}.millis({})", context.text(*first))
         };
         fix = match scalar {
-            Some(1) => fix.and(call.start_byte(), call.end_byte(), format!("{receiver_text}.plus({replacement})")),
-            Some(-1) => fix.and(call.start_byte(), call.end_byte(), format!("{receiver_text}.minus({replacement})")),
+            Some(1) => fix.and(
+                call.start_byte(),
+                call.end_byte(),
+                format!("{receiver_text}.plus({replacement})"),
+            ),
+            Some(-1) => fix.and(
+                call.start_byte(),
+                call.end_byte(),
+                format!("{receiver_text}.minus({replacement})"),
+            ),
             _ => fix.and(first.start_byte(), first.end_byte(), replacement),
         };
     }
     let message = "Use of JodaTime's type.withDurationAdded(long, int) (where <type> = {Duration,Instant,DateTime}). Please use type.withDurationAdded(Duration.millis(long), int) instead.";
-    context.report_fixed("JodaWithDurationAddedLong", call, preferred(context, call), message, &[fix]);
+    context.report_fixed(
+        "JodaWithDurationAddedLong",
+        call,
+        preferred(context, call),
+        message,
+        &[fix],
+    );
 }

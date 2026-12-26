@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-map-fix-');
 afterAll(cleanup);
@@ -40,7 +39,7 @@ const BUILD = [
   '  }',
 ];
 
-tester.run('no-costly-collection-form map suggestion', rule, {
+tester.run('no-costly-collection-form map suggestion', {
   valid: [],
   invalid: [
     fixes(

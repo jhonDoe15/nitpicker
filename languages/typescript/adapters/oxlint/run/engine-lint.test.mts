@@ -1,16 +1,28 @@
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { withEngineLint } from './engine-pass.mts';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { residualResults } from './residual-run.mts';
+import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
 
-const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
+const TYPED_RULE = 'react-x/no-leaked-conditional-rendering';
+const OWN_TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
 const PLAIN_RULE = 'nitpicker/no-silent-catch';
 
 const root = createProject('nitpicker-engine-lint-', {
@@ -68,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       '--files',
       path.join(path.dirname(replayFile), 'files.tsv'),
       '--rules',
-      'no-mutating-method-in-domain,no-silent-catch',
+      `no-silent-catch,${TYPED_RULE}`,
       '--compiler',
       nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
@@ -84,8 +96,10 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       [
         JSON.stringify(['file', 'src/a.ts']),
         JSON.stringify(['file', 'src/b.ts']),
-        JSON.stringify(['rule', TYPED_RULE]),
+        JSON.stringify(['ownFile', 'src/a.ts']),
+        JSON.stringify(['ownFile', 'src/b.ts']),
         JSON.stringify(['rule', PLAIN_RULE]),
+        JSON.stringify(['rule', TYPED_RULE]),
         JSON.stringify(['typedFile', 'src/a.ts']),
         JSON.stringify(['typedFile', 'src/b.ts']),
         JSON.stringify(['typedRule', TYPED_RULE]),
@@ -112,6 +126,20 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
     const project = engineArguments.indexOf('--project');
     expect(engineArguments.slice(project + 2, -2)).toEqual(expected);
+  });
+
+  it('keeps its files in the folder the run removes', async () => {
+    const run = mkdtempSync(path.join(root, 'run-'));
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, run);
+    try {
+      const pass = enginePass(path.join(root, 'tsconfig.json'));
+      const replayFile = await withEngineLint(pass, ({ environment }) =>
+        Promise.resolve(String(environment[ENGINE_FINDINGS_FILE])),
+      );
+      expect(path.dirname(path.dirname(replayFile))).toBe(run);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('gives the typed rules queued behind the run shared typed server more time than the pass allows', async () => {
@@ -156,27 +184,73 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
 
     expect(path.dirname(project)).toBe(legacy);
     expect(project).not.toBe(config);
-    expect(path.basename(project).startsWith('.nitpicker-typescript7-')).toBe(true);
-    expect(readdirSync(legacy).some((name) => name.startsWith('.nitpicker-typescript7-'))).toBe(
-      false,
-    );
+    expect(isRunFile(path.basename(project))).toBe(true);
+    expect(readdirSync(legacy).some((name) => isRunFile(name))).toBe(false);
     expect(coverage.rules.has(TYPED_RULE)).toBe(true);
   });
 
-  it('keeps the environment as it was when the engine fails', async () => {
+  it('notes a failure and leaves the engine rules unrun when the engine fails', async () => {
     const failing = path.join(root, 'failing-engine.sh');
-    writeFileSync(failing, '#!/bin/sh\nexit 1\n');
+    writeFileSync(failing, '#!/bin/sh\necho broken >&2\nexit 1\n');
     chmodSync(failing, 0o755);
     const environment = { ...process.env, NITPICKER_ENGINE: failing };
     const pass = { ...enginePass(path.join(root, 'tsconfig.json')), environment };
 
-    const engine = await withEngineLint(pass, (lint) => Promise.resolve(lint));
+    const { value: replay, failures } = await withEngineNotices(() =>
+      withEngineLint(pass, ({ environment: replayed, coverage }) =>
+        Promise.resolve({
+          coverage,
+          replay: readFileSync(String(replayed[ENGINE_FINDINGS_FILE]), 'utf8'),
+        }),
+      ),
+    );
 
-    expect([engine.environment, engine.coverage.rules.size, engine.coverage.files.size]).toEqual([
-      environment,
-      0,
-      0,
+    expect(replay.coverage).toEqual({
+      rules: new Set([TYPED_RULE]),
+      files: new Set(['src/a.ts', 'src/b.ts']),
+    });
+    expect(replay.replay).not.toContain('finding');
+    expect(failures.map(({ tool, rule, message }) => [tool, rule, message])).toEqual([
+      [
+        'eslint',
+        'engine-unavailable',
+        'The lint rules that run on the engine did not run: ' +
+          'the engine failed: typescript-lint ended with status 1: broken. nitpicker does not start ESLint ' +
+          'or the oxlint JavaScript plugin host in their place; install or fix the engine to check them.',
+      ],
     ]);
+  });
+
+  it('notes the missing engine and leaves the engine rules unrun', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const environment = { ...pass.environment, NITPICKER_ENGINE: 'off' };
+
+    const {
+      value: coverage,
+      runNotes,
+      failures,
+    } = await withEngineNotices(() =>
+      withEngineLint({ ...pass, environment }, (engine) => Promise.resolve(engine.coverage)),
+    );
+
+    expect([coverage.rules, failures]).toEqual([new Set([TYPED_RULE]), []]);
+    expect(runNotes.map(({ tool }) => tool)).toEqual(['eslint']);
+  });
+
+  it('asks the engine only for our own rules when the caller wants the original plugins', async () => {
+    const pass = {
+      ...enginePass(path.join(root, 'tsconfig.json')),
+      parityOracle: 'original-plugins' as const,
+    };
+
+    const { value: coverage, runNotes } = await withEngineNotices(() =>
+      withEngineLint(pass, (engine) => Promise.resolve(engine.coverage)),
+    );
+
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
+    expect([coverage.rules.size, runNotes]).toEqual([0, []]);
   });
 
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {
@@ -189,6 +263,49 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
     expect(engineArguments).not.toContain('--compiler');
     expect(coverage.rules.size).toBe(0);
+  });
+
+  it('fails when our own typed rules have a project but no compiler', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const groups = [{ files: ['src/a.ts'], rules: { [OWN_TYPED_RULE]: 'error' } }];
+    const policy = path.join(root, 'compiler-policy.json');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
+    const { failures } = await withEngineNotices(() =>
+      withEngineLint(
+        {
+          ...pass,
+          plan: { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] },
+          environment: {
+            ...pass.environment,
+            NITPICKER_POLICY: policy,
+            TSRS_BINARY: path.join(root, 'no-compiler'),
+          },
+        },
+        (engine) => Promise.resolve(engine),
+      ),
+    );
+
+    expect(failures.map(({ message }) => message)).toEqual([
+      expect.stringMatching(
+        /^Nitpicker's own lint rules that need types did not run: no TypeScript 7 compiler/u,
+      ),
+    ]);
+  });
+
+  it('asks the engine for our own typed rules also without types, and never hands them to ESLint', async () => {
+    const groups = [{ files: ['src/a.ts'], rules: { [OWN_TYPED_RULE]: 'error' } }];
+    const plan: OxlintPlan = { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] };
+    const { coverage } = await withEngineLint(
+      { ...enginePass(path.join(root, 'missing.json')), plan },
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(
+      'no-mutating-method-in-domain',
+    );
+    expect(coverage.rules.size).toBe(0);
+    expect(withTypedCoverage(plan, coverage)).toEqual({ ...plan, typedPluginRules: [] });
   });
 });
 
@@ -279,7 +396,7 @@ describe('plans split by what the engine typed', () => {
 
   it('keeps the plan when the engine typed no rule', () => {
     const unchanged = plan([group(['a.ts'])]);
-    expect(withTypedCoverage(unchanged, { rules: new Set(), files: new Set() })).toBe(unchanged);
+    expect(withTypedCoverage(unchanged, { rules: new Set(), files: new Set() })).toEqual(unchanged);
   });
 
   it('moves the typed rules onto the program for the files the engine did not type', () => {

@@ -26,12 +26,20 @@ pub fn port(class: &str) -> Option<Port> {
 const CAMEL_CASE: &str = "[a-z][a-zA-Z0-9]*";
 const PASCAL_CASE: &str = "[A-Z][a-zA-Z0-9]*";
 
-/// PMD's `checkMatches`: the whole name must match the property's pattern, else the rule reports the kind, the name
-/// and the pattern as written.
-fn check(ctx: &Ctx, node: u32, property: &str, default: &str, kind: &str, name: &str, out: &mut Vec<Hit>) {
-    let written = ctx.property(property).unwrap_or(default);
-    if whole(written).is_some_and(|pattern| !pattern.is_match(name).unwrap_or(true)) {
-        out.push(hit_with(node, &[kind, name, written]));
+/// The pattern that the names of one kind of declaration match: a property of the rule and its default.
+struct Convention {
+    property: &'static str,
+    default: &'static str,
+    kind: &'static str,
+}
+
+impl Convention {
+    /// PMD's `checkMatches`: the whole name must match the property's pattern, else the rule reports the kind, the
+    /// name and the pattern as written.
+    fn check(&self, ctx: &Ctx, node: u32, name: &str) -> Option<Hit> {
+        let written = ctx.property(self.property).unwrap_or(self.default);
+        let is_broken = whole(written).is_some_and(|pattern| !pattern.is_match(name).unwrap_or(true));
+        is_broken.then(|| hit_with(node, &[self.kind, name, written]))
     }
 }
 
@@ -41,8 +49,16 @@ thread_local! {
 
 fn whole(written: &str) -> Option<Rc<Regex>> {
     WHOLE.with(|cache| {
-        let built = || java_regex::translated(written).and_then(|rust| Regex::new(&format!("^(?:{rust})$")).ok()).map(Rc::new);
-        cache.borrow_mut().entry(written.to_string()).or_insert_with(built).clone()
+        let built = || {
+            java_regex::translated(written)
+                .and_then(|rust| Regex::new(&format!("^(?:{rust})$")).ok())
+                .map(Rc::new)
+        };
+        cache
+            .borrow_mut()
+            .entry(written.to_string())
+            .or_insert_with(built)
+            .clone()
     })
 }
 
@@ -79,20 +95,47 @@ mod tests {
         let (mut checked, mut refused, mut wrong) = (0, std::collections::BTreeSet::new(), Vec::new());
         for line in std::fs::read_to_string(path).expect("cases").lines() {
             let parts: Vec<String> = line.split('\t').map(unescaped).collect();
-            let [pattern, name, java] = parts.as_slice() else { panic!("bad line {line}") };
+            let [pattern, name, java] = parts.as_slice() else {
+                panic!("bad line {line}")
+            };
             let Some(regex) = whole(pattern) else {
                 refused.insert(pattern.clone());
                 continue;
             };
             checked += 1;
             if regex.is_match(name).expect("match") != (java == "1") {
-                wrong.push(format!("{pattern} {name:?} java={java} rust={:?}", java_regex::translated(pattern)));
+                wrong.push(format!(
+                    "{pattern} {name:?} java={java} rust={:?}",
+                    java_regex::translated(pattern)
+                ));
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         assert!(checked > 4000, "{checked}");
-        let expected = ["\\p{InGreek}+", "\\p{IsLatin}+", "\\h+", "\\v+", "\\bab\\b", "(?u)(?i)é", "(?x)a b", "(a)\\1", "(?<n>a)b", "\\cA", "\\R", "\\x{41}b", "\\0101", "[&&a]", "[\\x{41}]", "[]a]", "[a&&&&b]", "[a&&]"];
-        let unexpected: Vec<&String> = refused.iter().filter(|pattern| !expected.contains(&pattern.as_str())).collect();
+        let expected = [
+            "\\p{InGreek}+",
+            "\\p{IsLatin}+",
+            "\\h+",
+            "\\v+",
+            "\\bab\\b",
+            "(?u)(?i)é",
+            "(?x)a b",
+            "(a)\\1",
+            "(?<n>a)b",
+            "\\cA",
+            "\\R",
+            "\\x{41}b",
+            "\\0101",
+            "[&&a]",
+            "[\\x{41}]",
+            "[]a]",
+            "[a&&&&b]",
+            "[a&&]",
+        ];
+        let unexpected: Vec<&String> = refused
+            .iter()
+            .filter(|pattern| !expected.contains(&pattern.as_str()))
+            .collect();
         assert!(unexpected.is_empty(), "{unexpected:?}");
     }
 

@@ -1,13 +1,11 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { fieldAt, listOf } from '../../../../../../scripts/json/fields.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
-import { textOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
-
-const checkoutPath: (modulePath: string) => string = checkoutModulePath;
 
 const repositoryRoot = path.join(import.meta.dirname, '../../../../../..');
 
@@ -120,27 +118,38 @@ export function executeStep({ step, root, cwd, environment, searchPath }: StepRe
   writeFileSync(log, '');
   const script = path.join(root, 'step.sh');
   writeFileSync(script, step.run);
-  const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], {
+  const options: SpawnSyncOptionsWithStringEncoding & { readonly detached: boolean } = {
     cwd,
     encoding: 'utf8',
     timeout: STEP_TIMEOUT_MS,
+    detached: true,
     env: {
       HOME: root,
       GITHUB_OUTPUT: outputFile,
       GITHUB_WORKSPACE: root,
       FAKE_LOG: log,
-      NITPICKER_CLI: checkoutPath(path.join(repositoryRoot, 'core/cli.mjs')),
+      NITPICKER_CLI: checkoutModulePath(path.join(repositoryRoot, 'core/cli.mjs')),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       ...environment,
       PATH: `${bin}:${textOf(searchPath)}`,
     },
-  });
+  };
+  const result = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], options);
+  if (fieldOf(result.error, 'code') === 'ETIMEDOUT') {
+    try {
+      process.kill(-result.pid, 'SIGKILL');
+    } catch (error) {
+      if (fieldOf(error, 'code') !== 'ESRCH') {
+        throw error;
+      }
+    }
+  }
   return {
     status: result.status ?? undefined,
     stdout: result.stdout,
     stderr: result.stderr,
     outputs: parseOutputs(readFileSync(outputFile, 'utf8')),
-    commands: existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [],
+    commands: existsSync(log) ? readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : [],
   };
 }

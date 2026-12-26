@@ -13,6 +13,7 @@ import {
 import { allowedFormField, definedField, type MessageValues } from '../messages/messages.mts';
 import { containedPath } from '../paths/contained-path.mts';
 import { exceptionMatcher } from './exceptions.mts';
+import { isGeneratedOutput } from './output/generated.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../values/readers.mts';
 import { hash, occurrenceCounter } from './finding-parts.mts';
@@ -31,7 +32,7 @@ type LimitFile = {
 
 export type CheckName = keyof typeof MESSAGES & keyof typeof GREW_MESSAGES;
 
-type LimitOptions = {
+export type LimitOptions = {
   readonly analyzerName: string;
   readonly thresholds?: unknown;
   readonly exceptions?: readonly unknown[] | undefined;
@@ -112,7 +113,8 @@ export function evaluateFileLimits(files: readonly LimitFile[], options: LimitOp
     isExcepted: exceptionMatcher(options.exceptions ?? []),
   };
   const checked = [...new Map(files.map((file) => [file.path, file])).values()].filter(
-    (file) => file.kind !== 'test' || !TEST_DATA_FOLDER.test(file.path),
+    (file) =>
+      (file.kind !== 'test' || !TEST_DATA_FOLDER.test(file.path)) && !isGeneratedOutput(file.path),
   );
   const checks = options.checks ?? FILE_LIMIT_CHECKS;
   return [
@@ -191,26 +193,28 @@ function countedLength(text: string): number {
   return Array.from(withoutTemplateText.replaceAll(QUOTED_STRING, "''").replaceAll(URL, '')).length;
 }
 
+type FolderCount = { readonly folder: string; readonly kind: string; readonly value: number };
+
 function folderFindings(files: readonly LimitFile[], context: Context): Finding[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, FolderCount>();
   for (const file of files.filter(({ countsInFolder }) => countsInFolder !== false)) {
     const folder = path.posix.dirname(file.path);
     if (!context.isExcepted(RULE_IDS.folderFiles, file.path, folder)) {
-      const key = `${folder}\0${textOf(file.kind)}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const kind = textOf(file.kind);
+      const key = JSON.stringify([folder, kind]);
+      counts.set(key, { folder, kind, value: (counts.get(key)?.value ?? 0) + 1 });
     }
   }
   const limit = context.limits.folderFiles;
-  return [...counts]
-    .filter(([, value]) => value > limit)
-    .map(([key, value]) => folderFinding(context, { key, value, limit }));
+  return [...counts.values()]
+    .filter(({ value }) => value > limit)
+    .map((count) => folderFinding(context, { ...count, limit }));
 }
 
 function folderFinding(
   context: Context,
-  { key, value, limit }: { readonly key: string; readonly value: number; readonly limit: number },
+  { folder, kind, value, limit }: FolderCount & { readonly limit: number },
 ): Finding {
-  const [folder = '', kind = ''] = key.split('\0');
   const glob = folder === '.' ? '*' : `${escapeGlob(folder)}/*`;
   const exception = exceptionEntryText({ rule: RULE_IDS.folderFiles, glob });
   return ratchetedFinding(context, {

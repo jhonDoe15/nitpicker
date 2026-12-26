@@ -15,14 +15,6 @@ func Analyzers() []*analysis.Analyzer {
 	return []*analysis.Analyzer{pairAnalyzer, keyAnalyzer, hostAnalyzer, lineAnalyzer, cutAnalyzer}
 }
 
-func constString(info *types.Info, expr ast.Expr) (string, bool) {
-	value := info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
-
 func isString(info *types.Info, expr ast.Expr) bool {
 	basic, ok := types.Unalias(info.TypeOf(expr)).Underlying().(*types.Basic)
 	return ok && basic.Info()&types.IsString != 0
@@ -74,7 +66,7 @@ func mentionsLiteral(root ast.Node, info *types.Info, test func(string) bool) bo
 	found := false
 	ast.Inspect(root, func(node ast.Node) bool {
 		if expr, ok := node.(ast.Expr); ok && !found {
-			if text, isConst := constString(info, expr); isConst && test(text) {
+			if text, isConst := support.ConstString(info, expr); isConst && test(text) {
 				found = true
 			}
 		}
@@ -105,3 +97,5 @@ func intConst(info *types.Info, expr ast.Expr) (int64, bool) {
 }
 
 var clockName = regexp.MustCompile(`(?i)time|clock|duration|hhmm|ratio|aspect`)
+
+var coordinateName = regexp.MustCompile(`(?i)coordinates?$|^gav$`)

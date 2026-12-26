@@ -2,13 +2,13 @@ import type { Linter } from 'eslint';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { selectTypeScriptApi as untypedSelectTypeScriptApi } from '../../../typescript-api/api-selection.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { selectTypeScriptApi } from '../../../typescript-api/api-selection.mts';
 import {
-  checksJavascript as untypedChecksJavascript,
-  projectTsconfigs as untypedProjectTsconfigs,
-  readJsonc as untypedReadJsonc,
-  referencedTsconfigs as untypedReferencedTsconfigs,
+  checksJavascript,
+  projectTsconfigs,
+  readJsonc,
+  referencedTsconfigs,
 } from '../../modules/tsconfig-files.mts';
 
 export type JavascriptLayout = {
@@ -18,34 +18,18 @@ export type JavascriptLayout = {
   readonly projectCodeFiles?: (projectRoot: string) => readonly string[];
 };
 
-type ProjectFileOptions = {
-  readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-};
-
 type ConfigCoverage = {
   readonly directory: string;
   readonly checked: boolean;
   readonly files: ReadonlySet<string>;
 };
 
-const projectFilesUnder: (root: string, options: ProjectFileOptions) => string[] =
-  untypedProjectFilesUnder;
-const selectTypeScriptApi: () => { readonly file: string } = untypedSelectTypeScriptApi;
-const checksJavascript: (configFile: string) => boolean = untypedChecksJavascript;
-const projectTsconfigs: (
-  projectRoot: string,
-  files: readonly string[],
-  hiddenFile: (file: string) => boolean,
-) => string[] = untypedProjectTsconfigs;
-const readJsonc: (file: string) => unknown = untypedReadJsonc;
-const referencedTsconfigs: (configFile: string) => string[] = untypedReferencedTsconfigs;
-
 function isTypeScriptApi(value: unknown): value is typeof TypeScript {
   return typeof value === 'object' && value !== null && 'parseJsonConfigFileContent' in value;
 }
 
-function loadTypeScript(): typeof TypeScript {
-  const loaded: unknown = createRequire(import.meta.url)(selectTypeScriptApi().file);
+export function loadTypeScript(apiFile: string = selectTypeScriptApi().file): typeof TypeScript {
+  const loaded: unknown = createRequire(import.meta.url)(apiFile);
   if (!isTypeScriptApi(loaded)) {
     throw new TypeError('The selected TypeScript API does not load.');
   }
@@ -70,7 +54,7 @@ export const UNTYPED_JAVASCRIPT_RULES = [
 const JAVASCRIPT_FILES = ['**/*.{js,mjs,cjs,jsx}'];
 const JAVASCRIPT_FILE = /\.(?:jsx?|[cm]js)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
-const GLOB_CHARACTER = /[!*?{}[\]()+@]/gu;
+const GLOB_CHARACTER = /[!*?{}[\]()+@\\]/gu;
 
 function selectedConfigs(file: string): string[] {
   const found = new Set([file]);
@@ -100,7 +84,7 @@ function configFiles(
 function configCoverage(file: string, typescript: typeof TypeScript): ConfigCoverage {
   const directory = path.dirname(file);
   const parsed = typescript.parseJsonConfigFileContent(
-    readJsonc(file) ?? {},
+    readJsonc(file),
     typescript.sys,
     directory,
     { allowJs: true },

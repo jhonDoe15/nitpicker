@@ -1,19 +1,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { readStamped } from '../../../modules/stamped-file-cache.mts';
+import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { PLAIN_SCRIPT_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Stamped<Value> = { readonly stamp: string; readonly value: Value };
 
-const readStamped: <Value>(
-  cache: Map<string, Stamped<Value>>,
-  file: string,
-  read: (file: string) => Value,
-) => Value | undefined = untypedReadStamped;
-const projectFilesUnder: (root: string) => string[] = untypedProjectFilesUnder;
-
 const MANIFEST = 'package.json';
-const SOURCE_FILE = /\.[cm]?[jt]s$/u;
 const SKIPPED = /(?:^|[\\/])(?:node_modules|dist|build|coverage|\.next)(?:[\\/]|$)/u;
 const MAX_FILES = 4000;
 const MAX_BYTES = 400_000;
@@ -43,9 +37,9 @@ function projectRootOf(fileName: string): string {
 
 function readable(file: string): boolean {
   return (
-    SOURCE_FILE.test(file) &&
+    PLAIN_SCRIPT_FILE.test(file) &&
     !SKIPPED.test(file) &&
-    (statSync(file, { throwIfNoEntry: false })?.size ?? MAX_BYTES) < MAX_BYTES
+    Number(statSync(file, { throwIfNoEntry: false })?.size) < MAX_BYTES
   );
 }
 
@@ -58,7 +52,7 @@ function scan(root: string): boolean {
   return projectFilesUnder(root)
     .filter(readable)
     .slice(0, MAX_FILES)
-    .some((file) => registersTrimmer(readFileSync(file, 'utf8')));
+    .some((file) => registersTrimmer(decodedText(readFileSync(file))));
 }
 
 export function hasGlobalTrimmer(fileName: string): boolean {

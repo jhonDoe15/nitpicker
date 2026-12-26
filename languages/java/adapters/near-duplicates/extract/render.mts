@@ -9,7 +9,7 @@ import type {
   Renderer,
   Shape,
 } from '../extract-types.mts';
-import { indentOf, withReplacements } from '../jvm-views.mts';
+import { indentOf, withReplacements } from '../../../../../shared/fix/recipes/extract/text.mts';
 import { rewritten } from './creation/rewrite.mts';
 import { isBounded } from './holes/bounds.mts';
 import { supplierOf } from './holes/deferred.mts';
@@ -139,7 +139,7 @@ export function helperText(request: HelperRequest): string {
     .join('');
   const lead = `${suppressed}${modifiers} ${generic}${type} ${name}`;
   const throwing = throwsText(method, shape.throws);
-  const head = signatureText({ lead, parameters, throwing, indent: request.indent ?? '' });
+  const head = signatureText({ lead, parameters, throwing, indent: request.indent });
   return `${head} ${outdented(replaced(required(method, 'body')), outdent)}`;
 }
 

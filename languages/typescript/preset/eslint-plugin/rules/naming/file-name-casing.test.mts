@@ -5,13 +5,13 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './file-name-casing.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 const roots: string[] = [];
 
-const plugins = { nitpicker: { rules: { 'file-name-casing': ruleModule(rule) } } };
+const plugins = { nitpicker: { rules: { 'file-name-casing': askedRule('file-name-casing') } } };
 
 afterAll(() => {
   for (const root of roots) {
@@ -34,7 +34,7 @@ const smallFolder = folderWith(['a_b.ts', 'c_d.ts']);
 const tiedFolder = folderWith(['a_b.ts', 'c_d.ts', 'e-f.ts', 'g-h.ts']);
 const code = 'export const a = 1;';
 
-ruleTester.run('file-name-casing', rule, {
+ruleTester.run('file-name-casing', {
   valid: [
     { code, filename: 'src/user-profile.ts' },
     { code, filename: 'src/index.ts', options: [{ casing: 'snake_case' }] },

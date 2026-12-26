@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { collectJavaReport } from './java-diff.mts';
+import { unbuiltTopBuildNote } from './notices/unbuilt-top-build.mts';
 import { withJavaCustomRules } from './custom-rules/java-custom-rules.mts';
 import { moduleImportsSection } from '../../../shared/history/co-change/dependencies/module-imports.mts';
 import { detectJavaBuild } from '../catalog/java-build.mts';
@@ -9,10 +10,7 @@ import { featureLayout } from '../../../shared/rules/features/feature-roles.mts'
 import { javaStyle, javaStyleVoted } from './style/java-style.mts';
 import { gradleBudget, mavenBudget } from './gradle-wrapper/gradle-budget.mts';
 import { withinOutputLimit } from './reporting/output-limit/output-limit.mts';
-import {
-  compactJsonLines,
-  writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+import { compactJsonLines, writePieces } from '../../../shared/values/json/pieces/json-pieces.mts';
 import {
   MINUTE_MS,
   analyzerDeadlineMs,
@@ -32,6 +30,7 @@ import {
 import {
   fieldOf,
   fieldsOf,
+  messageOf,
   objectOf,
   optionalText,
   textOf,
@@ -45,8 +44,13 @@ import {
   javaPolicyOf,
 } from './typed/java-values.mts';
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
-import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
+import {
+  INTERNAL_ERROR_RULE,
+  isProgramError,
+  withInternalFrames,
+} from '../../../shared/messages/crashes/internal-error.mts';
 import { largest } from '../../../shared/lists/lists.mts';
+import { headOf } from '../../../shared/messages/cut/head-of.mts';
 
 type Budget = TimeBudget;
 type JavaSnapshotOptions = {
@@ -64,8 +68,7 @@ type JavaSnapshot = {
 
 export const GRADLE_FAILURE_RULE = 'gradle-failure';
 export const MAVEN_FAILURE_RULE = 'maven-failure';
-export const INTERNAL_ERROR_RULE = 'internal-error';
-const INTERNAL_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError];
+export { INTERNAL_ERROR_RULE };
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_TESTS_FAILED_LENGTH = 40_000;
 const PIT_RESERVE_MS = 2 * MINUTE_MS;
@@ -79,7 +82,7 @@ function truncated(message: string, rule: string): string {
   const kept = message.replace(link ?? '', '').trimEnd();
   const logAt = kept.lastIndexOf(`\n${GRADLE_LOG_LINE}`);
   const [body, log] = logAt < 0 ? [kept, ''] : [kept.slice(0, logAt), kept.slice(logAt)];
-  const cut = body.length > limit ? `${body.slice(0, limit)}...` : body;
+  const cut = body.length > limit ? `${headOf(body, limit)}...` : body;
   return `${cut}${log}${link === undefined ? '' : `\n${link}`}`;
 }
 
@@ -166,6 +169,10 @@ function failedSnapshot(
   if (compileErrors.length > 0) {
     return { findings: compileErrorFindings(compileErrors, preset) };
   }
+  const unbuilt = unbuiltTopBuildNote(error, projectRoot, preset);
+  if (unbuilt !== undefined) {
+    return { findings: [], runNotes: [unbuilt] };
+  }
   const rule = failureRule(error, projectRoot, policy?.['buildTool']);
   return {
     findings: [
@@ -200,11 +207,11 @@ export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPol
   const { conventions, kotlin, history } = fields;
   return {
     ...policy,
-    conventions,
+    conventions: conventions === undefined ? undefined : fieldsOf(conventions),
     javaStyle: javaStyle(conventions),
     ...(javaStyleVoted(fieldOf(headPolicy, 'votedConventions')) ? { javaStyleVoted: true } : {}),
     ...springPolicy(fields),
-    kotlinFormatter: fieldOf(kotlin, 'formatter') ?? policy.kotlinFormatter,
+    kotlinFormatter: optionalText(fieldOf(kotlin, 'formatter')) ?? policy.kotlinFormatter,
     ...(kotlin === undefined ? {} : { kotlinFacts: kotlin }),
     ...(history === undefined ? {} : { history }),
   };
@@ -220,15 +227,11 @@ function hasFailures(error: unknown): boolean {
   );
 }
 
-function isInternalError(error: unknown): boolean {
-  return INTERNAL_ERRORS.some((type) => error instanceof type);
-}
-
 function failureRule(error: unknown, projectRoot: string, buildTool: unknown): string {
   if (hasFailures(error)) {
     return TESTS_FAILED_RULE;
   }
-  if (isInternalError(error)) {
+  if (isProgramError(error)) {
     return INTERNAL_ERROR_RULE;
   }
   return detectJavaBuild(projectRoot, optionalText(buildTool)) === 'maven'
@@ -238,11 +241,10 @@ function failureRule(error: unknown, projectRoot: string, buildTool: unknown): s
 
 function failureMessage(error: unknown, rule: string, preset: string): string {
   if (rule === INTERNAL_ERROR_RULE) {
-    const reason = error instanceof Error ? error.message : textOf(error);
     return withInternalFrames(
       textOf(
         withTroubleshooting(
-          `Internal error in the ${preset} analyzer: ${reason}`,
+          `Internal error in the ${preset} analyzer: ${messageOf(error)}`,
           TROUBLESHOOTING_ANCHORS.analyzerCrashed,
         ),
       ),
@@ -260,8 +262,8 @@ export function readRunnerPolicy(
   runnerArguments: readonly string[],
   environment: JavaEnvironment = process.env,
 ): { readonly projectRoot: string; readonly policy: JavaPolicy } {
-  const parsed: unknown = parseJavaRunnerArguments(runnerArguments);
-  const head: unknown = readHeadPolicyFile(environment);
+  const parsed = parseJavaRunnerArguments(runnerArguments);
+  const head = readHeadPolicyFile(environment);
   return {
     projectRoot: textOf(fieldOf(parsed, 'projectRoot')),
     policy: withHeadPolicy(javaPolicyOf(fieldOf(parsed, 'policy')), head),

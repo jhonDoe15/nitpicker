@@ -1,7 +1,8 @@
 import { RULE_IDS } from '../../policy.mts';
 import { appendAll } from '../../lists/lists.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../values/findings.mts';
-import { groupBy, reexportSteps, type ReexportStep } from '../facts/fact-graph.mts';
+import { groupBy, reexportSteps, type ReexportStep } from '../facts/graph/fact-graph.mts';
 import type { FactImport } from '../facts/typed/fact-types.mts';
 import type { ReuseDefinition } from '../facts/typed/reuse-module-types.mts';
 import { listPaths, reuseFinding } from './reuse-finding.mts';
@@ -23,16 +24,26 @@ function localKey(definition: ReuseDefinition): string {
   return definition.qualifier ?? definition.name;
 }
 
+function withOverload(
+  known: MergedDefinition | undefined,
+  { key, exported, overloads, line }: ReuseDefinition,
+): MergedDefinition {
+  if (known === undefined) {
+    return { key, exported, overloads: overloads === true, line };
+  }
+  return {
+    key: `${known.key}+${key}`,
+    exported: known.exported || exported,
+    overloads: known.overloads && overloads === true,
+    line: known.line,
+  };
+}
+
 function mergedDefinitions(definitions: readonly ReuseDefinition[]): Map<string, MergedDefinition> {
   const byName = new Map<string, MergedDefinition>();
   for (const definition of definitions) {
-    const known = byName.get(localKey(definition));
-    byName.set(localKey(definition), {
-      key: known === undefined ? definition.key : `${known.key}+${definition.key}`,
-      exported: (known?.exported ?? false) || definition.exported,
-      overloads: (known?.overloads ?? true) && definition.overloads === true,
-      line: known?.line ?? definition.line,
-    });
+    const name = localKey(definition);
+    byName.set(name, withOverload(byName.get(name), definition));
   }
   return byName;
 }
@@ -74,6 +85,16 @@ function moduleIndex(
   return index;
 }
 
+function definedOrigin(
+  entry: ModuleEntry | undefined,
+  { file, name }: ReexportStep,
+): Origin | undefined {
+  const local = entry?.exports.get(name);
+  return local !== undefined && entry?.definitions.has(local) === true
+    ? { path: file, name: local }
+    : undefined;
+}
+
 function findOrigin(index: ModuleIndex, start: ReexportStep): Origin | undefined {
   const seen = new Set<string>();
   const pending = [start];
@@ -81,9 +102,9 @@ function findOrigin(index: ModuleIndex, start: ReexportStep): Origin | undefined
     const visit = JSON.stringify([step.file, step.name]);
     const entry = seen.has(visit) || step.name === '*' ? undefined : index.get(step.file);
     seen.add(visit);
-    const local = entry?.exports.get(step.name);
-    if (entry !== undefined && local !== undefined && entry.definitions.has(local)) {
-      return { path: step.file, name: local };
+    const origin = definedOrigin(entry, step);
+    if (origin !== undefined) {
+      return origin;
     }
     appendAll(pending, reexportSteps(entry?.reexports ?? [], step.name));
   }
@@ -94,7 +115,7 @@ function importedOrigins(
   path: string,
   { index, importsByFile }: Environment,
 ): { name: string; keepsName: boolean; origin: Origin | undefined }[] {
-  return (importsByFile.get(path) ?? []).flatMap(({ to, names }) =>
+  return present(importsByFile.get(path)).flatMap(({ to, names }) =>
     names
       .filter(({ name }) => name !== '*')
       .map(({ name, alias }) => ({

@@ -1,11 +1,9 @@
+import type { Language } from '../reuse/source/jvm-source-types.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../shared/ingest/report-records.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/exceptions.mts';
-import {
-  sourceFileOf as untypedSourceFileOf,
-  sourceLocator as untypedSourceLocator,
-} from '../reporting/kotlin-reports.mts';
+import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { sourceFileOf, sourceLocator } from '../source-locator/source-locator.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   fieldOf,
@@ -14,11 +12,14 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
-import { EFFECTS_MESSAGES } from './effects-messages.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
+import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
+import { EFFECTS_MESSAGES, effectsMessage } from './effects-messages.mts';
+import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { settledBodies } from '../../builds/build-index/bodies/open-bodies.mts';
 
-type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
 type ReadOptions = { resolvePath: Resolve; kotlin?: true | false };
 type Spans = Map<string, { first: number; last: number }[]>;
@@ -28,22 +29,13 @@ type EffectsContext = {
   readonly sourceRoots: readonly string[];
   readonly reportRoot: string;
   readonly kotlin: boolean;
+  readonly buildIndex?: unknown;
 };
 
-const createIdentityCounter: () => (key: string) => string = untypedCreateIdentityCounter;
-const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
-const sourceLocator: (projectRoot: string, sourceRoots: readonly string[]) => Locator =
-  untypedSourceLocator;
-const sourceFileOf: (
-  locate: Locator,
-  className: string,
-  fileName: string | undefined,
-) => string | undefined = untypedSourceFileOf;
-const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
-
 const EFFECTS_REPORT = 'effects.json';
-const EFFECTS_TOOL = 'effects';
+const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE, LAST_DAY_LEFT_OUT]);
 const LOOP_RULE = 'IoCallInLoop';
+const CATCH_RULE = 'SpringNoSwallowedTransactionException';
 const REACTIVE_RULE = 'ReactiveLookupPerElement';
 const REACTIVE_FAN_OUT_RULES = new Set(['UnboundedReactiveFanOut']);
 const LOOP_RULES = new Set([
@@ -55,79 +47,8 @@ const LOOP_RULES = new Set([
   'SpringDataNoFlush',
 ]);
 
-function languageOf(file: string): string {
+function languageOf(file: string): Language {
   return file.endsWith('.kt') ? 'kotlin' : 'java';
-}
-
-const SKIPPED_RULE = 'effects-skipped-classes';
-const DEGRADED_RULE = 'effects-degraded';
-const CLASSPATH_RULE = 'effects-classpath-incomplete';
-const UNAVAILABLE_RULE = 'effects-unavailable';
-const MIN_UNRESOLVED = 3;
-const UNRESOLVED_SHARE = 10;
-
-function notice(rule: string, message: string): Finding[] {
-  return [
-    { tool: EFFECTS_TOOL, rule, path: '.', identity: rule, message, classification: 'descriptive' },
-  ];
-}
-
-function skippedNotice({ skipped, unreadableLibraries }: EffectsReport): Finding[] {
-  if (skipped === 0 && unreadableLibraries === 0) {
-    return [];
-  }
-  return notice(
-    SKIPPED_RULE,
-    [
-      `The effects engine could not read ${String(skipped)} class files of this module and`,
-      `${String(unreadableLibraries)} library classes, so its rules did not check that code; class files`,
-      'of a newer Java release than the engine reads are the usual cause: compile for an older release, or',
-      'upgrade nitpicker.',
-    ].join(' '),
-  );
-}
-
-function degradedNotice({ degraded }: EffectsReport): Finding[] {
-  const { oversizedMethods, timeBudgetExceeded } = degraded;
-  if (oversizedMethods === 0 && !timeBudgetExceeded) {
-    return [];
-  }
-  const reasons = [
-    oversizedMethods === 0 ? undefined : `${String(oversizedMethods)} methods too large to analyze`,
-    timeBudgetExceeded ? 'the time budget ran out' : undefined,
-  ].filter((reason) => reason !== undefined);
-  return notice(
-    DEGRADED_RULE,
-    `The effects engine skipped part of this module (${reasons.join(' and ')}), so its rules did not check that code; split the large methods, or set the effects option timeBudgetSeconds higher.`,
-  );
-}
-
-function classpathNotice({ unresolved }: EffectsReport): Finding[] {
-  const { supertypes, total } = unresolved;
-  if (supertypes < MIN_UNRESOLVED || supertypes * UNRESOLVED_SHARE < total) {
-    return [];
-  }
-  return notice(
-    CLASSPATH_RULE,
-    `The effects engine could not find ${String(supertypes)} of the ${String(total)} parent types of this module's classes on its classpath, so it may miss clients and entities behind them; make the module's compile classpath complete (run the build that resolves its dependencies).`,
-  );
-}
-
-function unavailableNotice({ unavailable, failed }: EffectsReport): Finding[] {
-  if (unavailable === undefined) {
-    return [];
-  }
-  const found = notice(UNAVAILABLE_RULE, unavailable);
-  return failed ? found.map((finding) => ({ ...finding, classification: 'tool-error' })) : found;
-}
-
-function noticesOf(report: EffectsReport): Finding[] {
-  return [
-    ...skippedNotice(report),
-    ...degradedNotice(report),
-    ...classpathNotice(report),
-    ...unavailableNotice(report),
-  ];
 }
 
 function requireReadableClasses({ classes, skipped }: EffectsReport): void {
@@ -170,17 +91,16 @@ export function readEffectsReport(
   const counters = new Map<string, (key: string) => string>();
   const findings = report.violations.flatMap((violation) => {
     const { rule, className, fileName, line, firstLine, detail } = violation;
-    const describe = messageFor[rule];
-    if (describe === undefined) {
+    if (!Object.hasOwn(EFFECTS_MESSAGES, rule)) {
       throw new Error(`Unknown effects rule ${rule} in ${EFFECTS_REPORT}`);
     }
     const filePath = resolve(className, fileName);
-    if (filePath === undefined) {
+    if (filePath === undefined || fieldOf(violation.raw, 'alsoReportedBy') !== undefined) {
       return [];
     }
     const unique = counters.get(filePath) ?? createIdentityCounter();
     counters.set(filePath, unique);
-    const message = textOf(callUntyped(describe, violation.raw, languageOf(filePath)));
+    const message = textOf(effectsMessage(rule, violation.raw, languageOf(filePath)));
     return [
       {
         tool: EFFECTS_TOOL,
@@ -188,7 +108,7 @@ export function readEffectsReport(
         path: filePath,
         identity: unique(`${rule}:${detail}`),
         message: `${message} ${exceptionHint(`${EFFECTS_TOOL}/${rule}`, filePath)}`,
-        classification: 'enforceable',
+        classification: REPORT_ONLY_RULES.has(rule) ? 'descriptive' : 'enforceable',
         location: { line },
         firstLine,
       },
@@ -206,10 +126,6 @@ function withoutFirstLine<Subject extends JavaFinding>(finding: Subject): Subjec
   return kept;
 }
 
-export function readEffectsFindings(reportRoot: string, options: ReadOptions): Finding[] {
-  return readEffectsReport(reportRoot, options).findings.map(withoutFirstLine);
-}
-
 function spanOf(source: object): { first: number; last: number } {
   const last = numberOr(
     fieldOf(fieldOf(source, 'location'), 'line'),
@@ -225,7 +141,7 @@ function within(spans: Spans, file: string, line: number): boolean {
 function spansBy(entries: readonly (JavaFinding | LocatedFact)[]): Spans {
   const spans: Spans = new Map();
   for (const entry of entries) {
-    spans.set(entry.path, [...(spans.get(entry.path) ?? []), spanOf(entry)]);
+    addToGroup(spans, entry.path, spanOf(entry));
   }
   return spans;
 }
@@ -237,7 +153,7 @@ function linesOf(
   const lines = new Map<string, number[]>();
   for (const { tool, rule, path: file, location } of findings) {
     if (tool !== EFFECTS_TOOL && rules.has(rule) && location?.line !== undefined) {
-      lines.set(file, [...(lines.get(file) ?? []), location.line]);
+      addToGroup(lines, file, location.line);
     }
   }
   return lines;
@@ -246,6 +162,14 @@ function linesOf(
 function coveredByOtherTool(finding: JavaFinding, lines: Map<string, number[]>): boolean {
   const { first, last } = spanOf(finding);
   return (lines.get(finding.path) ?? []).some((line) => first <= line && line <= last);
+}
+
+function inQuietCatch(finding: JavaFinding, quiet: readonly LocatedFact[]): boolean {
+  const { rule, path: file, location } = finding;
+  return (
+    rule === CATCH_RULE &&
+    quiet.some((fact) => fact.path === file && fact['line'] === location?.line)
+  );
 }
 
 export function withoutCoveredLines(
@@ -257,15 +181,21 @@ export function withoutCoveredLines(
     (finding) => finding.tool === EFFECTS_TOOL && finding.rule === LOOP_RULE,
   );
   const reactiveLines = linesOf(findings, REACTIVE_FAN_OUT_RULES);
-  const exempt = spansBy(covered.filter(({ verdict }) => verdict === 'exempt'));
+  const quiet = covered.filter((fact) => fact['rule'] === CATCH_RULE);
+  const exempt = spansBy(
+    covered.filter((fact) => fact['rule'] !== CATCH_RULE && fact.verdict === 'exempt'),
+  );
   const kept = spansBy([...covered.filter(({ verdict }) => verdict === 'owned'), ...effects]);
   return findings
     .filter((finding) => {
+      if (finding.tool === EFFECTS_TOOL && finding.rule === REACTIVE_RULE) {
+        return !coveredByOtherTool(finding, reactiveLines);
+      }
       if (finding.tool === EFFECTS_TOOL) {
-        if (finding.rule === REACTIVE_RULE) {
-          return !coveredByOtherTool(finding, reactiveLines);
-        }
         return finding.rule !== LOOP_RULE || !coveredByOtherTool(finding, loopLines);
+      }
+      if (inQuietCatch(finding, quiet)) {
+        return false;
       }
       const line = finding.location?.line;
       return (
@@ -295,5 +225,6 @@ export function withEffectsFindings(
       sourceFileOf(locate, className, fileName),
     kotlin: context.kotlin,
   });
-  return withoutCoveredLines([...findings, ...effects.findings], effects.covered);
+  const covered = settledBodies(effects.covered, context.buildIndex);
+  return withoutCoveredLines([...findings, ...effects.findings], covered);
 }

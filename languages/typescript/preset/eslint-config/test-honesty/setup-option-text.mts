@@ -1,9 +1,12 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 const QUOTED = /(['"`])([^'"`]+)\1/gu;
 const SCRIPT_PRELOAD =
-  /(?:^|[\s"'=])(?:--import|--require|-r|--file|--test-global-setup)(?:=|\s+)(?:(['"])([^'"]+)\1|([^\s'"]+))/gu;
+  /(?:^|[\s"'=])(--import|--require|-r|--file|--test-global-setup)(?:=|\s+)(?:(['"])([^'"]+)\2|([^\s'"]+))/gu;
+const GLOBAL_SETUP_OPTION = '--test-global-setup';
+const TEST_FILES_IN_OWN_PROCESSES = /(?:^|\s)--test(?=\s|$)/u;
+const TEST_FILES_IN_ONE_PROCESS =
+  /(?:^|[\s"'=])--(?:experimental-)?test-isolation(?:=|\s+)["']?none\b/u;
 const YAML_FILE = /\.ya?ml$/u;
 const YAML_COMMENT = /(^|\s)#.*$/gmu;
 const LINE_COMMENT = /^\s*\/\/.*$/gmu;
@@ -19,9 +22,7 @@ function optionPattern(keys: readonly string[]): RegExp {
 }
 
 function entriesOf(value: string): string[] {
-  const quoted = [...value.matchAll(QUOTED)].flatMap((match) =>
-    match[2] === undefined ? [] : [match[2]],
-  );
+  const quoted = [...value.matchAll(QUOTED)].map(([, , text]) => String(text));
   if (quoted.length > 0) {
     return quoted;
   }
@@ -40,16 +41,28 @@ export function withoutComments(text: string, file: string): string {
 }
 
 export function optionEntries(text: string, keys: readonly string[]): string[] {
-  return [...text.matchAll(optionPattern(keys))].flatMap(([, value]) => entriesOf(value ?? ''));
+  return [...text.matchAll(optionPattern(keys))].flatMap(([, value]) => entriesOf(String(value)));
 }
 
 export function rootDirIn(text: string): string | undefined {
   return ROOT_DIR_OPTION.exec(text)?.[2];
 }
 
+function preloadsOf(command: string): { readonly option: string; readonly file: string }[] {
+  return [...command.matchAll(SCRIPT_PRELOAD)].map(([, option, , quoted, plain]) => ({
+    option: String(option),
+    file: String(quoted ?? plain),
+  }));
+}
+
 export function scriptPreloads(command: string): string[] {
-  return [...command.matchAll(SCRIPT_PRELOAD)].flatMap((match) => {
-    const preload = match[2] ?? match[3];
-    return preload === undefined ? [] : [preload];
-  });
+  return preloadsOf(command).map(({ file }) => file);
+}
+
+export function scriptPreloadsBesideTests(command: string): string[] {
+  const globalSetupRunsApart =
+    TEST_FILES_IN_OWN_PROCESSES.test(command) && !TEST_FILES_IN_ONE_PROCESS.test(command);
+  return preloadsOf(command)
+    .filter(({ option }) => option !== GLOBAL_SETUP_OPTION || !globalSetupRunsApart)
+    .map(({ file }) => file);
 }

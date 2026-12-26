@@ -1,15 +1,14 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { JSONSchema } from '@typescript-eslint/utils';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../shared/filesystem.mts';
-import { posixRelative as untypedPosixRelative } from '../../../../../../shared/project-files/tree-walk.mts';
-import { readHeadPolicy, readLayout } from '../typed/policy-views.mts';
-import { DEFAULT_TEST_RUNNER, TEST_RUNNERS } from '../../../test-runner/runners.mts';
-import { recordedTestRunner as untypedRecordedTestRunner } from '../../../test-runner/vocabulary/runner-vocabulary.mts';
+import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
+import { posixRelative } from '../../../../../../shared/project-files/tree-walk.mts';
+import { DEFAULT_TEST_RUNNER } from '../../../test-runner/runners.mts';
 import {
-  type RunnerVocabulary,
+  recordedTestRunner,
   runnerVocabulary,
-} from '../../../test-runner/vocabulary/typed-vocabulary.mts';
+} from '../../../test-runner/vocabulary/runner-vocabulary.mts';
+import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
+import { readHeadPolicy, readLayout } from '../../../head-policy.mts';
 import {
   defaultTestFiles,
   testFileMatcher,
@@ -23,21 +22,8 @@ type RunnerContext = {
 };
 type FileMatcher = (file: string) => boolean;
 
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
-const posixRelative: (from: string, to: string) => string = untypedPosixRelative;
-const recordedTestRunner: (policy: unknown) => string | undefined = untypedRecordedTestRunner;
-const defaultRunner: string = DEFAULT_TEST_RUNNER;
-
-export const RUNNER_OPTION_PROPERTY: Readonly<Record<string, JSONSchema.JSONSchema4>> = {
-  runner: { type: 'string', enum: [...TEST_RUNNERS] },
-};
-
-export const RUNNER_OPTION_SCHEMA: JSONSchema.JSONSchema4[] = [
-  { type: 'object', properties: { ...RUNNER_OPTION_PROPERTY }, additionalProperties: false },
-];
-
 function projectRunner(): string {
-  return recordedTestRunner(readHeadPolicy()) ?? defaultRunner;
+  return recordedTestRunner(readHeadPolicy()) ?? DEFAULT_TEST_RUNNER;
 }
 
 export function runnerOf(context: Pick<RunnerContext, 'options'>): string {

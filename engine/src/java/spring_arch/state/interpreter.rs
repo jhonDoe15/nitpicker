@@ -1,26 +1,37 @@
 //! `state/flow/FlowInterpreter.java` and `Instructions.java`: the frame analysis interpreter that follows request
 //! data and object identities through one method and records its stores, calls, lambdas and returns.
+mod calls;
+
 use super::super::super::bytecode::analysis::{Analysed, Frame, Interpreter};
-use super::super::super::bytecode::class::{Method, ACC_STATIC};
-use super::super::super::bytecode::code::opcodes::*;
+use super::super::super::bytecode::class::{ACC_STATIC, Method};
+use super::super::super::bytecode::code::opcodes::{
+    ANEWARRAY, ARETURN, ATHROW, CHECKCAST, D2L, DADD, DALOAD, DCONST_0, DCONST_1, DDIV, DMUL, DNEG, DREM, DSUB, F2D,
+    F2L, GETFIELD, GETSTATIC, I2D, I2L, IALOAD, IF_ACMPNE, IF_ICMPEQ, IFEQ, IFLE, IFNONNULL, IFNULL, L2D, LADD, LALOAD,
+    LAND, LCONST_0, LCONST_1, LDC, LDIV, LMUL, LNEG, LOR, LREM, LSHL, LSHR, LSUB, LUSHR, LXOR, MONITORENTER,
+    MONITOREXIT, NEW, NEWARRAY, PUTFIELD, PUTSTATIC, SALOAD, TABLESWITCH,
+};
 use super::super::super::bytecode::code::{Insn, Operand, TryCatch};
 use super::super::super::bytecode::descriptor;
-use super::super::super::bytecode::pool::Const;
-use super::flow::{self, id, Call, Flow, Ids, MethodFlow, ARG, LAMBDA, NEW as CREATED, OUTER, SELF, SOURCE};
+use super::super::super::bytecode::pool::{Const, Member};
+use super::flow::aliases::{self, Holder};
+use super::flow::{ARG, Flow, Ids, MethodFlow, NEW as CREATED, OUTER, SELF, SOURCE, id};
 use super::flows::Flows;
+use calls::Invoked;
 use std::collections::HashMap;
 
-const LAMBDA_FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
-const H_INVOKEVIRTUAL: u8 = 5;
-const H_INVOKEINTERFACE: u8 = 9;
-const PREDICATES: [&str; 11] = ["filter", "anyMatch", "allMatch", "noneMatch", "takeWhile", "dropWhile", "peek", "removeIf", "sorted", "min", "max"];
 const VALUES: [&str; 8] = [
-    "Ljava/lang/Boolean;", "Ljava/lang/Byte;", "Ljava/lang/Character;", "Ljava/lang/Short;", "Ljava/lang/Integer;", "Ljava/lang/Long;",
-    "Ljava/lang/Float;", "Ljava/lang/Double;",
+    "Ljava/lang/Boolean;",
+    "Ljava/lang/Byte;",
+    "Ljava/lang/Character;",
+    "Ljava/lang/Short;",
+    "Ljava/lang/Integer;",
+    "Ljava/lang/Long;",
+    "Ljava/lang/Float;",
+    "Ljava/lang/Double;",
 ];
 const DOUBLE_WORDS: [u8; 30] = [
-    LALOAD, DALOAD, LADD, DADD, LSUB, DSUB, LMUL, DMUL, LDIV, DDIV, LREM, DREM, LSHL, LSHR, LUSHR, LAND, LOR, LXOR, LNEG, DNEG, I2L, I2D,
-    L2D, F2L, F2D, D2L, LCONST_0, LCONST_1, DCONST_0, DCONST_1,
+    LALOAD, DALOAD, LADD, DADD, LSUB, DSUB, LMUL, DMUL, LDIV, DDIV, LREM, DREM, LSHL, LSHR, LUSHR, LAND, LOR, LXOR,
+    LNEG, DNEG, I2L, I2D, L2D, F2L, F2D, D2L, LCONST_0, LCONST_1, DCONST_0, DCONST_1,
 ];
 
 /// The spilled locals of a Kotlin coroutine by continuation field name, kept over the passes of one method.
@@ -43,12 +54,16 @@ fn size_of(opcode: u8) -> u8 {
 
 fn holds_data(desc: &str, flows: &Flows) -> bool {
     let object = desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';'));
-    (object.is_some() || desc.starts_with('[')) && !VALUES.contains(&desc) && !object.is_some_and(|name| flows.is_enum(name))
+    (object.is_some() || desc.starts_with('['))
+        && !VALUES.contains(&desc)
+        && !object.is_some_and(|name| flows.is_enum(name))
 }
 
 /// `Type.getType(desc).getInternalName()` of an object type.
 fn internal_name(desc: &str) -> &str {
-    desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(desc)
+    desc.strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .unwrap_or(desc)
 }
 
 fn one(found: impl Into<String>) -> Ids {
@@ -93,100 +108,18 @@ impl<'f, 'a> FlowInterpreter<'f, 'a> {
         |name: &str| self.flows.is_stateful(name)
     }
 
+    /// What a field read or write through a value with these aliases reaches.
+    fn field_of(&self, alias: &Ids, field: &Member) -> Ids {
+        let holder = Holder {
+            owner: &field.owner,
+            stateful: &self.stateful(),
+        };
+        holder.field_of(alias, &field.name)
+    }
+
     fn created(at: usize) -> Flow {
         let made = format!("{CREATED}{at}");
         Flow::new(1, one(made.clone()), one(made))
-    }
-
-    fn invoke(&mut self, at: usize, opcode: u8, owner: &str, name: &str, desc: &str, values: &[Flow]) -> Flow {
-        let returned = descriptor::size(descriptor::returns(desc));
-        let mut taint = if PREDICATES.contains(&name) { flow::data_of(values) } else { flow::taint_of(values, 0) };
-        self.feed_lambdas(at, values, &flow::data_of(values));
-        if let Some(source) = self.flows.library.source(owner, name) {
-            let source = format!("{SOURCE}{source}");
-            self.flow.sources.insert(id(source.clone()));
-            return Flow::tainted(returned, one(source));
-        }
-        let instance = opcode != INVOKESTATIC;
-        if name == "<init>" {
-            let created = values[0].alias().iter().filter(|found| found.starts_with(CREATED)).cloned().collect();
-            self.flow.store(at.to_string(), "new", &created, &flow::taint_of(values, 1));
-            return Flow::of(1);
-        }
-        if instance && self.flows.library.is_mutator(owner, name) {
-            self.flow.store(at.to_string(), name, values[0].alias(), &flow::taint_of(values, 1));
-        }
-        if let Some(target) = self.flows.library.static_target(owner, name).filter(|target| *target < values.len()) {
-            self.flow.store(at.to_string(), name, values[target].alias(), &flow::taint_of(values, 0));
-        }
-        let mut held = Ids::new();
-        if self.flows.is_project_class(owner) {
-            let dispatch = opcode == INVOKEVIRTUAL || opcode == INVOKEINTERFACE;
-            self.flow.call(at, Call::new(owner, name, desc, dispatch), values);
-            for (declaring, target) in self.flows.targets(owner, name, desc, dispatch) {
-                held.extend(flow::held(&target.returns, values, instance, &declaring, &self.stateful()));
-                taint.extend(target.return_sources.iter().cloned());
-                self.flow.sources.extend(target.return_sources.iter().cloned());
-            }
-        } else {
-            let created = flow::created(values);
-            if !created.is_empty() {
-                self.flow.store(format!("{at}:into"), name, &created, &flow::data_of(values));
-            }
-            if let Some(kind) = self.created_receiver(instance, values) {
-                self.flow.call(at, Call::new(&kind, name, desc, false), values);
-            }
-        }
-        if descriptor::returns(desc) == "V" {
-            return Flow::of(1);
-        }
-        if (instance && self.flows.library.is_accessor(owner, name)) || self.flows.library.is_identity(owner, name) {
-            return Flow { size: returned, sets: values[0].sets.clone() };
-        }
-        if held.is_empty() { Flow::tainted(returned, taint) } else { Flow::new(returned, taint, held) }
-    }
-
-    fn created_receiver(&self, instance: bool, values: &[Flow]) -> Option<String> {
-        if !instance {
-            return None;
-        }
-        let kinds = values[0].alias().iter().filter_map(|found| self.new_types.get(&**found));
-        kinds.into_iter().find(|kind| self.flows.is_project_class(kind)).cloned()
-    }
-
-    fn dynamic(&mut self, at: usize, call: &super::super::super::bytecode::code::InvokeDynamic, values: &[Flow]) -> Flow {
-        let returned = descriptor::size(descriptor::returns(&call.desc));
-        let taint = flow::taint_of(values, 0);
-        self.feed_lambdas(at, values, &flow::data_of(values));
-        if &*call.bootstrap.member.owner == LAMBDA_FACTORY {
-            if let Some(Const::Handle(target)) = call.arguments.get(1) {
-                let made = format!("{LAMBDA}{at}");
-                let bound = target.tag == H_INVOKEVIRTUAL || target.tag == H_INVOKEINTERFACE;
-                let member = &target.member;
-                if self.flows.is_project_class(&member.owner) {
-                    self.flow.lambda(made.clone(), Call::new(&member.owner, &member.name, &member.desc, bound), values);
-                    return Flow::new(returned, taint, one(made));
-                }
-                if bound && !values.is_empty() && self.flows.library.is_mutator(&member.owner, &member.name) {
-                    self.bound_receivers.insert(made.clone(), values[0].alias().clone());
-                    self.bound_names.insert(made.clone(), member.name.to_string());
-                    return Flow::new(returned, taint, one(made));
-                }
-            }
-        }
-        Flow::tainted(returned, taint)
-    }
-
-    fn feed_lambdas(&mut self, at: usize, values: &[Flow], taint: &Ids) {
-        let lambdas: Ids = values.iter().flat_map(|value| value.alias().iter().filter(|found| found.starts_with(LAMBDA)).cloned()).collect();
-        if !lambdas.is_empty() {
-            self.flow.feed(at, &lambdas, taint);
-        }
-        for made in &lambdas {
-            if let (Some(receivers), Some(name)) = (self.bound_receivers.get(&**made), self.bound_names.get(&**made)) {
-                self.flow.store(format!("{at}:{made}"), name, receivers, taint);
-            }
-        }
     }
 }
 
@@ -199,7 +132,11 @@ impl Interpreter for FlowInterpreter<'_, '_> {
 
     fn new_parameter_value(&mut self, instance_method: bool, local: usize, kind: &str) -> Flow {
         let argument = format!("{ARG}{}", self.argument_of_local.get(local).copied().unwrap_or(0));
-        let alias = if instance_method && local == 0 { Ids::from([id(SELF), id(argument.clone())]) } else { one(argument.clone()) };
+        let alias = if instance_method && local == 0 {
+            Ids::from([id(SELF), id(argument.clone())])
+        } else {
+            one(argument.clone())
+        };
         Flow::new(descriptor::size(kind), one(argument), alias)
     }
 
@@ -213,8 +150,14 @@ impl Interpreter for FlowInterpreter<'_, '_> {
                 self.new_types.insert(format!("{CREATED}{at}"), kind.to_string());
                 Self::created(at)
             }
-            (GETSTATIC, Operand::Field(field)) => Flow::new(descriptor::size(&field.desc), Ids::new(), Ids::from([flow::static_field(&field.owner, &field.name)])),
-            (LDC, Operand::Ldc(constant)) => Flow::of(if matches!(constant, Const::Long(_) | Const::Double(_)) { 2 } else { 1 }),
+            (GETSTATIC, Operand::Field(field)) => Flow::new(
+                descriptor::size(&field.desc),
+                Ids::new(),
+                Ids::from([aliases::static_field(&field.owner, &field.name)]),
+            ),
+            (LDC, Operand::Ldc(constant)) => {
+                Flow::of(1 + u8::from(matches!(constant, Const::Long(_) | Const::Double(_))))
+            }
             (opcode, _) => Flow::of(size_of(opcode)),
         })
     }
@@ -228,24 +171,38 @@ impl Interpreter for FlowInterpreter<'_, '_> {
         if let (GETFIELD, Operand::Field(field)) = (opcode, &insn.operand) {
             let size = descriptor::size(&field.desc);
             if self.flows.is_continuation(&field.owner) {
-                return Ok(Flow::tainted(size, self.spilled.get(&*field.name).cloned().unwrap_or_default()));
+                return Ok(Flow::tainted(
+                    size,
+                    self.spilled.get(&*field.name).cloned().unwrap_or_default(),
+                ));
             }
             if field.name.starts_with("this$") && value.alias().contains(SELF) {
-                return Ok(Flow::new(1, value.taint().clone(), one(format!("{OUTER}{}", internal_name(&field.desc)))));
+                return Ok(Flow::new(
+                    1,
+                    value.taint().clone(),
+                    one(format!("{OUTER}{}", internal_name(&field.desc))),
+                ));
             }
-            let fields = flow::field_of(value.alias(), &field.owner, &field.name, &self.stateful());
+            let fields = self.field_of(value.alias(), field);
             return Ok(Flow::new(size, value.taint().clone(), fields));
         }
         if let (PUTSTATIC, Operand::Field(field)) = (opcode, &insn.operand) {
             if holds_data(&field.desc, self.flows) {
-                self.flow.store(at.to_string(), "=", &Ids::from([flow::static_field(&field.owner, &field.name)]), value.taint());
+                self.flow.store(
+                    at.to_string(),
+                    "=",
+                    &Ids::from([aliases::static_field(&field.owner, &field.name)]),
+                    value.taint(),
+                );
             }
             return Ok(Flow::of(1));
         }
         Ok(match opcode {
             NEWARRAY | ANEWARRAY => Self::created(at),
             CHECKCAST => value.clone(),
-            IFEQ..=IFLE | TABLESWITCH..=ARETURN | ATHROW | MONITORENTER | MONITOREXIT | IFNULL | IFNONNULL => Flow::of(1),
+            IFEQ..=IFLE | TABLESWITCH..=ARETURN | ATHROW | MONITORENTER | MONITOREXIT | IFNULL | IFNONNULL => {
+                Flow::of(1)
+            }
             _ => Flow::tainted(size_of(opcode), value.taint().clone()),
         })
     }
@@ -259,20 +216,24 @@ impl Interpreter for FlowInterpreter<'_, '_> {
                 held.extend(second.taint().iter().cloned());
                 self.spilled_grew |= held.len() != before;
             } else if holds_data(&field.desc, self.flows) {
-                let targets = flow::field_of(first.alias(), &field.owner, &field.name, &self.stateful());
+                let targets = self.field_of(first.alias(), field);
                 self.flow.store(at.to_string(), "=", &targets, second.taint());
             }
             return Ok(Flow::of(1));
         }
         Ok(match opcode {
-            IALOAD..=SALOAD => Flow { size: size_of(opcode), sets: first.sets.clone() },
+            IALOAD..=SALOAD => Flow {
+                size: size_of(opcode),
+                sets: first.sets.clone(),
+            },
             IF_ICMPEQ..=IF_ACMPNE => Flow::of(1),
             _ => Flow::tainted(size_of(opcode), first.taint().union(second.taint()).cloned().collect()),
         })
     }
 
     fn ternary_operation(&mut self, at: usize, _insn: &Insn, values: [&Flow; 3]) -> Analysed<Flow> {
-        self.flow.store(at.to_string(), "[]", values[0].alias(), values[2].taint());
+        self.flow
+            .store(at.to_string(), "[]", values[0].alias(), values[2].taint());
         Ok(Flow::of(1))
     }
 
@@ -280,14 +241,23 @@ impl Interpreter for FlowInterpreter<'_, '_> {
         Ok(match &insn.operand {
             Operand::MultiNewArray { .. } => Self::created(at),
             Operand::Dynamic(call) => self.dynamic(at, call, values),
-            Operand::Method(member) => self.invoke(at, insn.opcode, &member.owner, &member.name, &member.desc, values),
+            Operand::Method(member) => self.invoke(&Invoked {
+                at,
+                opcode: insn.opcode,
+                member,
+                values,
+            }),
             _ => Flow::of(1),
         })
     }
 
     fn return_operation(&mut self, _at: usize, _insn: &Insn, value: &Flow, _expected: Option<&Flow>) -> Analysed<()> {
-        self.flow.returns.extend(value.alias().iter().filter(|found| flow::returnable(found)).cloned());
-        self.flow.return_sources.extend(value.taint().iter().filter(|found| found.starts_with(SOURCE)).cloned());
+        self.flow
+            .returns
+            .extend(value.alias().iter().filter(|found| aliases::returnable(found)).cloned());
+        self.flow
+            .return_sources
+            .extend(value.taint().iter().filter(|found| found.starts_with(SOURCE)).cloned());
         Ok(())
     }
 

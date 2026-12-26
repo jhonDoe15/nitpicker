@@ -7,7 +7,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 fn lines(path: &Path) -> BTreeSet<String> {
-    std::fs::read_to_string(path).expect("file").lines().filter(|line| !line.is_empty()).map(str::to_string).collect()
+    std::fs::read_to_string(path)
+        .expect("file")
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 #[test]
@@ -20,8 +25,20 @@ fn every_public_java_base_class_has_rows_or_waits_for_a_measurement() {
         .collect();
     let all = lines(&root.join("tests/jdk-returns/java-base-classes.txt"));
     let waiting = lines(&root.join("tests/jdk-returns/unmeasured.txt"));
-    let missing: Vec<&String> = all.iter().filter(|class| !measured.contains(*class) && !waiting.contains(*class)).collect();
-    assert!(missing.is_empty(), "public java.base classes with no rows; measure them or list them in unmeasured.txt: {missing:?}");
-    let stale: Vec<&String> = waiting.iter().filter(|class| measured.contains(*class) || !all.contains(*class)).collect();
-    assert!(stale.is_empty(), "listed in unmeasured.txt but measured or not a java.base class: {stale:?}");
+    let missing: Vec<&String> = all
+        .iter()
+        .filter(|class| !measured.contains(*class) && !waiting.contains(*class))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "public java.base classes with no rows; measure them or list them in unmeasured.txt: {missing:?}"
+    );
+    let stale: Vec<&String> = waiting
+        .iter()
+        .filter(|class| measured.contains(*class) || !all.contains(*class))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "listed in unmeasured.txt but measured or not a java.base class: {stale:?}"
+    );
 }

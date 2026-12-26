@@ -4,7 +4,9 @@ import path from 'node:path';
 import { type FileMap, writeFiles } from '../fixture-files.mts';
 import { commit, copyGitTemplate, createGitTemplate, fixtureGit } from '../git-repository.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { type ChangedFile, readChangedLines } from './changed-lines-views.mts';
+import type { ChangedFile } from '../../line-types.mts';
+import { readChangedLines } from '../../patches/changed-lines.mts';
+
 export type SideTexts = Readonly<Record<string, readonly string[]>>;
 
 export function lines(...text: readonly string[]): string {

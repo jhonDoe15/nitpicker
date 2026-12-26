@@ -34,6 +34,7 @@ export type CheckArguments = {
   projectRoot?: string;
   historyRef?: string;
   baselineRoot?: string;
+  liveRoot?: string;
 };
 
 export type CheckOptions = Readonly<CheckArguments> & { readonly policy: HygienePolicy };
@@ -55,12 +56,14 @@ export type RepositoryContext = {
   readonly baselineRoot?: string | undefined;
   readonly baseFiles?: readonly string[] | undefined;
   readonly parseYaml?: ParseYaml | undefined;
+  readonly testLayers?: { readonly folder: string; readonly liveRoot: string } | undefined;
 };
 
 export type InvocationContext = {
   readonly projectRoot: string;
   readonly toolRoot: string;
   readonly snapshot?: string | undefined;
+  readonly liveProjectRoot?: string | undefined;
   readonly baselineRoot?: string | undefined;
 };
 
@@ -70,7 +73,7 @@ export type CheckAnalyzerOptions = {
   readonly command: string;
   readonly runner: string;
   readonly entryPath: string;
-  readonly extraArguments?: (context: InvocationContext) => string[];
+  readonly extraArguments: (context: InvocationContext) => string[];
   readonly environmentToken?: ((policyRoot: string) => string) | undefined;
 };
 
@@ -94,4 +97,6 @@ export type HygieneCheck = {
   readonly policy?: HygienePolicy | undefined;
   readonly baselineRoot?: string | undefined;
   readonly parseYaml?: ParseYaml | undefined;
+  readonly testLayers?: string | undefined;
+  readonly liveRoot?: string | undefined;
 };

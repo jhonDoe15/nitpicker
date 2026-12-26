@@ -11,7 +11,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 pub fn is_runner(binary: &str) -> bool {
-    matches!(binary, "bun" | "bunx" | "nub" | "nubx" | "find" | "npm" | "npx" | "pnpm" | "pn" | "pnpx" | "pnx" | "yarn")
+    matches!(
+        binary,
+        "bun" | "bunx" | "nub" | "nubx" | "find" | "npm" | "npx" | "pnpm" | "pn" | "pnpx" | "pnx" | "yarn"
+    )
 }
 
 pub fn resolve(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
@@ -29,7 +32,10 @@ pub fn resolve(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs>
 }
 
 fn find(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
-    if let Some(at) = words.iter().position(|word| matches!(word.value(), "-exec" | "-execdir")) {
+    if let Some(at) = words
+        .iter()
+        .position(|word| matches!(word.value(), "-exec" | "-execdir"))
+    {
         let command: Vec<Arg> = words[at + 1..]
             .iter()
             .take_while(|word| !matches!(word.value(), ";" | "\\;" | "+"))
@@ -47,7 +53,11 @@ fn find(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
 /// `manifest.scriptNames.has(name)`.
 pub fn is_script(context: &Context, name: &Js) -> bool {
     let Js::Text(name) = name else { return false };
-    context.manifest.get("scripts").and_then(Value::as_object).is_some_and(|scripts| scripts.contains_key(name))
+    context
+        .manifest
+        .get("scripts")
+        .and_then(Value::as_object)
+        .is_some_and(|scripts| scripts.contains_key(name))
 }
 
 /// `expandScript` of knip: the script `name` read again with the forwarded arguments; `Some(None)` where knip
@@ -69,13 +79,25 @@ pub fn expand_script_in(name: &Js, args: Vec<Arg>, context: &Context, cwd: Optio
         Some(Value::Number(number)) if number.as_f64() == Some(0.0) => return Some(None),
         Some(_) => return None,
     };
-    let expanded = context.expanded.clone().unwrap_or_else(|| Rc::new(RefCell::new(Vec::new())));
+    let expanded = context
+        .expanded
+        .clone()
+        .unwrap_or_else(|| Rc::new(RefCell::new(Vec::new())));
     if expanded.borrow().contains(name) {
         return Some(None);
     }
     expanded.borrow_mut().push(name.clone());
     let args = [vec![Arg::Text(source)], args].concat();
-    from_args(&args, context, Overrides { expanded: Some(expanded), cwd, ..Overrides::default() }).map(Some)
+    from_args(
+        &args,
+        context,
+        Overrides {
+            expanded: Some(expanded),
+            cwd,
+            ..Overrides::default()
+        },
+    )
+    .map(Some)
 }
 
 /// `stripVersionFromSpecifier` of a parsed value, which knip calls only on texts.
@@ -88,7 +110,12 @@ fn packages(parsed: &Js) -> Option<Vec<String>> {
     if !parsed.get("package").truthy() || parsed.get("yes").truthy() {
         return Some(Vec::new());
     }
-    parsed.get("package").flat().iter().map(|id| id.text().map(str::to_string)).collect()
+    parsed
+        .get("package")
+        .flat()
+        .iter()
+        .map(|id| id.text().map(str::to_string))
+        .collect()
 }
 
 /// `fromArgs([value])` for an option value, which must be a text.

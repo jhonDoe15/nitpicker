@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { outputRootFor as untypedOutputRoot } from '../../diff/reporting/reporters.mts';
-import { failingHeadTests as untypedFailingTests } from '../../diff/reporting/failing-tests/failing-tests.mts';
+import { outputRootFor } from '../../diff/reporting/reporters.mts';
+import { failingHeadTests } from '../../diff/reporting/failing-tests/failing-tests.mts';
 import { fieldOf, fieldsOf, listOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 
 type ReportKind = 'diff' | 'snapshot';
@@ -18,13 +18,6 @@ export type LoadedReport = {
   readonly notes: readonly Entry[];
 };
 
-const outputRootFor: (
-  projectRoot: string,
-  outputOption: string | undefined,
-  kind: ReportKind,
-) => string = untypedOutputRoot;
-const failingTestsOf: (toolErrors: readonly Entry[]) => readonly unknown[] = untypedFailingTests;
-
 const SNAPSHOT: ReportKind = 'snapshot';
 const SUMMARY_FILE = 'summary.json';
 const FINDINGS_FILE = { diff: 'new-findings.json', snapshot: 'findings.json' } as const;
@@ -36,12 +29,22 @@ function hasReport(outputRoot: string, kind: ReportKind): boolean {
   );
 }
 
+function readReport(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`Cannot read the report ${file}. Run nitpicker again to write it.`, {
+      cause: error,
+    });
+  }
+}
+
 function readList(outputRoot: string, name: string): readonly Entry[] {
   const file = path.join(outputRoot, path.basename(name));
   if (!existsSync(file)) {
     return [];
   }
-  const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const value = readReport(file);
   return listOf(value).map(fieldsOf);
 }
 
@@ -49,7 +52,7 @@ type Request = { readonly all: boolean; readonly outputRoot?: string | undefined
 type Location = { readonly kind: ReportKind; readonly outputRoot: string };
 
 function generatedAtOf(outputRoot: string): number {
-  const summary: unknown = JSON.parse(readFileSync(path.join(outputRoot, SUMMARY_FILE), 'utf8'));
+  const summary = readReport(path.join(outputRoot, SUMMARY_FILE));
   const time = Date.parse(textOf(fieldOf(summary, 'generatedAt')));
   return Number.isNaN(time) ? 0 : time;
 }
@@ -84,7 +87,7 @@ export function loadReport({ kind, outputRoot }: Location): LoadedReport | undef
   if (!hasReport(outputRoot, kind)) {
     return undefined;
   }
-  const summary: unknown = JSON.parse(readFileSync(path.join(outputRoot, SUMMARY_FILE), 'utf8'));
+  const summary = readReport(path.join(outputRoot, SUMMARY_FILE));
   return {
     kind,
     outputRoot,
@@ -109,7 +112,7 @@ export function runFailed(report: LoadedReport): boolean {
   );
   return (
     Math.max(enforceable, counted) > 0 ||
-    failingTestsOf(report.toolErrors).length > 0 ||
+    failingHeadTests(report.toolErrors).length > 0 ||
     textOf(fieldOf(report.summary, 'overallStatus')) === 'tool-error'
   );
 }

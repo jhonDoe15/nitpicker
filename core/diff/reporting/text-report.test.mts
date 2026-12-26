@@ -4,21 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { absoluteTextReportPath, writeDiffReports } from './reporters.mts';
-import { renderTextReport } from './text.mts';
+import { textReport } from './test-support/report-reading.mts';
 import {
   expectValidSarif,
   expectWellFormedXml,
 } from './test-support/format-checks/report-assertions.mts';
 import { finding, report } from './test-support/report-builders.mts';
-import { docsUrl as untypedDocsUrl } from '../../../shared/messages/docs-url.mts';
-import { referenceLinks as untypedReferenceLinks } from '../../../shared/reference/store.mts';
+import { docsUrl } from '../../../shared/messages/docs-url.mts';
+import { referenceLinks } from '../../../shared/reference/store.mts';
 import { fieldAt, listOf } from '../../../scripts/json/fields.mts';
 import type { ReportEntry } from '../../../shared/values/findings.mts';
-import type { ReferenceLinks } from '../../../shared/reference/typed/entry-types.mts';
 import { parseJson } from '../../../shared/values/readers.mts';
-
-const referenceLinks: () => ReferenceLinks = untypedReferenceLinks;
-const docsUrl: (relativePath: string, anchor?: string) => string | undefined = untypedDocsUrl;
 
 const temporaryRoots: string[] = [];
 const KNOWN_FINDING = finding({ tool: 'eslint-lint', rule: 'no-debugger' });
@@ -130,7 +126,7 @@ describe('absoluteTextReportPath', () => {
   });
 });
 
-describe('renderTextReport', () => {
+describe('textReport', () => {
   it('marks an analyzer that was skipped instead of showing it as clean', () => {
     const tool = (name: string, extra: object = {}): object => ({
       name,
@@ -143,7 +139,7 @@ describe('renderTextReport', () => {
       elapsedMs: 0,
       ...extra,
     });
-    const text = renderTextReport({
+    const text = textReport({
       summary: {
         requestedBaseRef: 'main',
         mergeBaseSha: 'a',
@@ -159,17 +155,18 @@ describe('renderTextReport', () => {
       toolErrors: [],
     });
 
-    expect(text).toMatch(/^crap: .* skipped \(coverage failed\)$/mu);
+    const crap = text.split('\n').find((line) => line.startsWith('crap: '));
+    expect(crap).toMatch(/^crap: .* skipped \(coverage failed\)$/u);
     expect(text).not.toMatch(/^coverage: .*skipped/mu);
   });
 
   it('ends the new findings with a link to the rule reference, only when one of them has an entry', () => {
     const line = /^Rule reference: https:\/\/\S+\/docs\/rules\/README\.md \(.*\)$/mu;
 
-    expect(renderTextReport(report({ newFindings: [KNOWN_FINDING] }))).toMatch(line);
-    expect(renderTextReport(report())).not.toMatch(/Rule reference/u);
+    expect(textReport(report({ newFindings: [KNOWN_FINDING] }))).toMatch(line);
+    expect(textReport(report())).not.toMatch(/Rule reference/u);
     expect(
-      renderTextReport(report({ newFindings: [finding({ tool: 'custom', rule: 'text-file' })] })),
+      textReport(report({ newFindings: [finding({ tool: 'custom', rule: 'text-file' })] })),
     ).not.toMatch(/Rule reference/u);
   });
 
@@ -177,7 +174,7 @@ describe('renderTextReport', () => {
     const known = referenceLinks();
     const reference = { index: () => known.index(), root: () => undefined };
 
-    expect(renderTextReport(report({ newFindings: [KNOWN_FINDING] }), { reference })).not.toMatch(
+    expect(textReport(report({ newFindings: [KNOWN_FINDING] }), { reference })).not.toMatch(
       /Rule reference/u,
     );
   });

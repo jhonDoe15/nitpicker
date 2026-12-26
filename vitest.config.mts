@@ -1,7 +1,11 @@
+import { durationFile } from './scripts/test-shards/duration-profile.mts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import type { TestSequencer, TestSpecification, Vitest } from 'vitest/node';
 import {
   createDurationSequencer,
+  readDurations,
   type DurationSequencer as Sequencer,
 } from './scripts/test-shards/sequencer.mts';
 import { testInclude } from './scripts/test-shards/selection/selection.mts';
@@ -13,7 +17,7 @@ class DurationSequencer implements TestSequencer {
   readonly #sequencer: Sequencer;
 
   constructor(context: Vitest) {
-    this.#sequencer = createDurationSequencer(context);
+    this.#sequencer = createDurationSequencer(context, readDurations(durationFile(process.env)));
   }
 
   shard(specifications: TestSpecification[]): TestSpecification[] {
@@ -27,11 +31,8 @@ class DurationSequencer implements TestSequencer {
 
 const { include, passWithNoTests } = testInclude(import.meta.dirname, process.env);
 
-const mavenCentralRetries = [
-  '-Daether.connector.http.retryHandler.count=6',
-  '-Daether.connector.http.retryHandler.interval=10000',
-  '-Daether.connector.http.retryHandler.serviceUnavailable=429,503',
-];
+const MAVEN_RETRIES = path.join(import.meta.dirname, '.github', 'maven-retries.txt');
+const mavenCentralRetries = readFileSync(MAVEN_RETRIES, 'utf8').trim().split(' ');
 
 export default defineConfig({
   test: {
@@ -43,6 +44,7 @@ export default defineConfig({
       NITPICKER_GITHUB_OUTPUT: 'off',
       NITPICKER_SHARED_BUILD_DIRECTORY: '',
       NITPICKER_PROJECT_LISTINGS: 'off',
+      NITPICKER_RUN_MEMORY_MB: '',
       ...(jvmEndToEnd
         ? {
             MAVEN_OPTS: [process.env['MAVEN_OPTS'], ...mavenCentralRetries]
@@ -61,7 +63,7 @@ export default defineConfig({
     },
     testTimeout: 30_000,
     hookTimeout: 30_000,
-    globalSetup: ['./scripts/reference/global-setup.mts'],
+    globalSetup: ['./scripts/reference/global-setup.mts', './scripts/test-engine/global-setup.mts'],
     setupFiles: jvmEndToEnd ? ['./scripts/test-shards/repository-timeouts.mts'] : [],
   },
 });

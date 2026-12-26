@@ -1,8 +1,10 @@
 //! The pipe to the API server: MessagePack tuples `[kind, method, payload]` with a JSON or binary payload.
+use super::silence::{self, Watch};
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const REQUEST: u8 = 1;
@@ -23,10 +25,17 @@ pub struct MethodTotals {
     pub received: u64,
 }
 
-pub struct Channel {
-    child: Child,
+/// The running server and the two ends of its pipe.
+struct Pipe {
+    child: Arc<Mutex<Child>>,
     input: BufWriter<ChildStdin>,
     output: BufReader<ChildStdout>,
+    watch: Watch,
+}
+
+pub struct Channel {
+    /// None when there is no server: every question then fails.
+    pipe: Option<Pipe>,
     pub requests: u64,
     /// Exchanges the engine waited on: a batch of questions written together counts once.
     pub round_trips: u64,
@@ -40,6 +49,14 @@ pub struct Channel {
 
 impl Channel {
     pub fn start(executable: &Path, directory: &Path) -> std::io::Result<Channel> {
+        Channel::start_within(silence::LIMIT, executable, directory)
+    }
+
+    pub(super) fn start_within(
+        silence_limit: Duration,
+        executable: &Path,
+        directory: &Path,
+    ) -> std::io::Result<Channel> {
         let mut command = Command::new(executable);
         if let Some((name, value)) = collector_setting(std::env::var_os(GOGC_NAME)) {
             command.env(name, value);
@@ -54,11 +71,32 @@ impl Channel {
             .spawn()?;
         let input = BufWriter::with_capacity(1 << 16, child.stdin.take().expect("stdin"));
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
-        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false })
+        let child = Arc::new(Mutex::new(child));
+        let watch = Watch::over(Arc::clone(&child), silence_limit);
+        Ok(Channel::over(Some(Pipe {
+            child,
+            input,
+            output,
+            watch,
+        })))
     }
 
-    pub fn process_id(&self) -> u32 {
-        self.child.id()
+    /// A channel without a server, for rules that run where no types are known.
+    pub fn absent() -> Channel {
+        Channel::over(None)
+    }
+
+    fn over(pipe: Option<Pipe>) -> Channel {
+        Channel {
+            pipe,
+            requests: 0,
+            round_trips: 0,
+            sent: 0,
+            received: 0,
+            waited: Duration::ZERO,
+            by_method: HashMap::new(),
+            broken: false,
+        }
     }
 
     /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
@@ -68,7 +106,12 @@ impl Channel {
 
     /// Whether the server still runs and every question so far got its answer, so it can take more.
     pub fn is_usable(&mut self) -> bool {
-        !self.broken && matches!(self.child.try_wait(), Ok(None))
+        !self.broken
+            && self.pipe.as_ref().is_some_and(|pipe| {
+                pipe.child
+                    .lock()
+                    .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
+            })
     }
 
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
@@ -82,7 +125,12 @@ impl Channel {
         self.sent += payload.len() as u64;
         let spent = started.elapsed();
         self.waited += spent;
-        self.tally(method, 1, spent, if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 });
+        self.tally(
+            method,
+            1,
+            spent,
+            if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 },
+        );
         match answer {
             (RESPONSE, body) => {
                 self.received += body.len() as u64;
@@ -97,22 +145,7 @@ impl Channel {
     /// next question. The answers come in the order of the questions.
     pub fn request_many(&mut self, method: &str, payloads: &[Vec<u8>]) -> Result<Vec<Vec<u8>>, String> {
         let started = Instant::now();
-        let Channel { child, input, output, .. } = self;
-        let answers = std::thread::scope(|scope| {
-            let writer = scope.spawn(move || -> std::io::Result<()> {
-                for payload in payloads {
-                    write_request(input, method, payload)?;
-                }
-                input.flush()
-            });
-            let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads.iter().map(|_| read_answer(output)).collect();
-            if answers.is_err() {
-                let _ = child.kill();
-            }
-            let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
-            written.and(answers)
-        })
-        .map_err(|error| {
+        let answers = self.many(method, payloads).map_err(|error| {
             self.broken = true;
             format!("{method}: {error}")
         })?;
@@ -121,7 +154,11 @@ impl Channel {
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();
         let spent = started.elapsed();
         self.waited += spent;
-        let received = answers.iter().filter(|(kind, _)| *kind == RESPONSE).map(|(_, body)| body.len() as u64).sum();
+        let received = answers
+            .iter()
+            .filter(|(kind, _)| *kind == RESPONSE)
+            .map(|(_, body)| body.len() as u64)
+            .sum();
         self.tally(method, payloads.len() as u64, spent, received);
         answers
             .into_iter()
@@ -140,24 +177,77 @@ impl Channel {
         if !self.by_method.contains_key(method) {
             self.by_method.insert(method.to_string(), MethodTotals::default());
         }
-        let Some(totals) = self.by_method.get_mut(method) else { return };
+        let Some(totals) = self.by_method.get_mut(method) else {
+            return;
+        };
         totals.questions += questions;
         totals.waited += waited;
         totals.received += received;
     }
 
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
-        write_request(&mut self.input, method, payload)?;
-        self.input.flush()?;
-        read_answer(&mut self.output)
+        let Pipe {
+            input, output, watch, ..
+        } = self.pipe.as_mut().ok_or_else(no_server)?;
+        watch.heard();
+        let answer = write_request(input, method, payload)
+            .and_then(|()| input.flush())
+            .and_then(|()| read_answer(output));
+        watch.done(answer)
     }
+
+    fn many(&mut self, method: &str, payloads: &[Vec<u8>]) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
+        let Pipe {
+            child,
+            input,
+            output,
+            watch,
+        } = self.pipe.as_mut().ok_or_else(no_server)?;
+        watch.heard();
+        let answers = std::thread::scope(|scope| {
+            let writer = scope.spawn(move || -> std::io::Result<()> {
+                for payload in payloads {
+                    write_request(input, method, payload)?;
+                }
+                input.flush()
+            });
+            let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads
+                .iter()
+                .map(|_| read_answer(output).inspect(|_| watch.heard()))
+                .collect();
+            if answers.is_err()
+                && let Ok(mut child) = child.lock()
+            {
+                let _ = child.kill();
+            }
+            let written = writer
+                .join()
+                .unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
+            written.and(answers)
+        });
+        watch.done(answers)
+    }
+}
+
+fn no_server() -> std::io::Error {
+    std::io::Error::other("no compiler is running")
 }
 
 /// One line per method, the costliest first: method, questions, milliseconds waited, bytes received.
 fn method_lines(by_method: &HashMap<String, MethodTotals>) -> Vec<String> {
     let mut methods: Vec<(&String, &MethodTotals)> = by_method.iter().collect();
     methods.sort_by(|left, right| right.1.waited.cmp(&left.1.waited).then_with(|| left.0.cmp(right.0)));
-    methods.into_iter().map(|(method, totals)| format!("{method}\t{}\t{}\t{}", totals.questions, totals.waited.as_millis(), totals.received)).collect()
+    methods
+        .into_iter()
+        .map(|(method, totals)| {
+            format!(
+                "{method}\t{}\t{}\t{}",
+                totals.questions,
+                totals.waited.as_millis(),
+                totals.received
+            )
+        })
+        .collect()
 }
 
 fn write_request(input: &mut impl Write, method: &str, payload: &[u8]) -> std::io::Result<()> {
@@ -188,8 +278,10 @@ impl Drop for Channel {
                 let _ = writeln!(error, "compiler questions\t{line}");
             }
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(mut child) = self.pipe.as_ref().and_then(|pipe| pipe.child.lock().ok()) {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
 }
 
@@ -239,8 +331,22 @@ mod tests {
     #[test]
     fn lists_the_methods_that_cost_most_first() {
         let mut by_method = HashMap::new();
-        by_method.insert("cheap".to_string(), MethodTotals { questions: 9, waited: Duration::from_millis(2), received: 10 });
-        by_method.insert("dear".to_string(), MethodTotals { questions: 1, waited: Duration::from_millis(30), received: 5 });
+        by_method.insert(
+            "cheap".to_string(),
+            MethodTotals {
+                questions: 9,
+                waited: Duration::from_millis(2),
+                received: 10,
+            },
+        );
+        by_method.insert(
+            "dear".to_string(),
+            MethodTotals {
+                questions: 1,
+                waited: Duration::from_millis(30),
+                received: 5,
+            },
+        );
         assert_eq!(method_lines(&by_method), ["dear\t1\t30\t5", "cheap\t9\t2\t10"]);
     }
 

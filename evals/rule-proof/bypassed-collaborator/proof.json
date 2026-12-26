@@ -1,0 +1,83 @@
+{
+  "issue": 5058,
+  "language": "java",
+  "rules": ["BypassedCollaborator"],
+  "expect": "Reports a class that is given a collaborator and still uses the ambient one. No wrong reports.",
+  "cases": [
+    {
+      "name": "injected-mapper",
+      "kind": "fix",
+      "repo": "https://github.com/X-Xcc/Simulate",
+      "commit": "75fd2cfdedc3c75822d11d27dbe9c2d18372a189",
+      "fixed": "955a6b38a74ba793bd3d5f96b41388a09720f8ce",
+      "files": [
+        "server/src/main/java/com/yolov8/security/service/AlertService.java",
+        "server/src/main/java/com/yolov8/security/service/AbstractJsonFileService.java",
+        "server/src/main/java/com/yolov8/security/config/AppConfig.java",
+        "server/src/main/java/com/yolov8/security/model"
+      ],
+      "at": [
+        {
+          "file": "server/src/main/java/com/yolov8/security/service/AlertService.java",
+          "lines": [191, 191]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar",
+          "sha256": "4b364e6850dc89172fcf1d4dd26b8ff5488eda44ff4657e22dd265203dd5ab3c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar",
+          "sha256": "d8054ae7c0d1c2d2f55d28e46026ebe5892881f3fab5f439233184381c3b4a1f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar",
+          "sha256": "581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/7.0.0/spring-context-7.0.0.jar",
+          "sha256": "0347a306dd8e3aae2a1bfbb27fe871d07a508f8e4bfa401b538e3e08a6191d11"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/7.0.0/spring-beans-7.0.0.jar",
+          "sha256": "aa6993df6f63ab32d1a25925621a6d192e16c7e291e06bb6eb02a2387165f884"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.0/spring-core-7.0.0.jar",
+          "sha256": "8ef42578b6cab18ef4e3d63e960d6aac1e3d48f10d91c559974308407a345658"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.0/spring-boot-4.0.0.jar",
+          "sha256": "ebd1d628f57703a5a7375196fc4ce9f6d34933dec4671e4a6c75a20b7dcad1b9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar",
+          "sha256": "c27d6b2aff56241d1b07fcbcc6b183709e6b432c80f7374eeb1d823e86d4b81a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar",
+          "sha256": "a12578dde1ba00bd9b816d388a0b879928d00bab3c83c240f7013bf4196c579a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/7.0.0/spring-web-7.0.0.jar",
+          "sha256": "0c5f5389011acf9b2a18f20887df0e5868b22b587f98bf3155084e4209f8e063"
+        }
+      ]
+    },
+    {
+      "name": "shenyu-admin-services",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "0b69b8df886be458e55a9e1794dc8c1cdae85921",
+      "files": ["shenyu-admin/src/main/java/org/apache/shenyu/admin/service"]
+    },
+    {
+      "name": "pulsar-delayed-delivery",
+      "kind": "sample",
+      "repo": "https://github.com/apache/pulsar",
+      "commit": "935db09607b17b7260ee66f783a538f1140e8c21",
+      "files": ["pulsar-broker/src/main/java/org/apache/pulsar/broker/delayed"]
+    }
+  ]
+}

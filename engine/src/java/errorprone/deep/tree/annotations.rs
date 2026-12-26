@@ -1,18 +1,22 @@
 //! Modifiers and annotations, and the annotations javac drops from what it copies from a record component.
-use super::{Build, parts, token};
+use super::{Build, token};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// `MODIFIERS`, with the annotations among the modifiers and any written elsewhere on the declaration.
     pub fn modifiers(&mut self, holder: Node<'t>, level: usize, fallback: Option<usize>, more: &[Node<'t>]) {
         let modifiers = children(holder).into_iter().find(|part| part.kind() == "modifiers");
         let pos = modifiers.map(|found| found.start_byte()).or(fallback);
         self.push(level, "MODIFIERS", pos, modifiers);
-        let mut annotations: Vec<Node<'t>> = modifiers.map(parts).unwrap_or_default();
+        let mut annotations: Vec<Node<'t>> = modifiers.map_or_default(code_children);
         annotations.extend(more.iter().copied());
-        for annotation in annotations.into_iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation")) {
+        for annotation in annotations
+            .into_iter()
+            .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
+        {
             if self.applies(annotation) {
                 self.annotation(annotation, level + 1, "ANNOTATION");
             }
@@ -25,13 +29,15 @@ impl<'c, 't> Build<'c, 't> {
             return true;
         }
         let resolver = &self.context.resolver;
-        let class = annotation.child_by_field_name("name").and_then(|name| resolver.class_name(annotation, self.text(name)));
-        match class.and_then(|class| resolver.index.get(&class)) {
-            Some(info) => info.targets.is_none_or(|bits| bits & (self.applicable | target::bit("TYPE_USE")) != 0),
-            None => {
-                self.give_up(line!());
-                true
-            }
+        let class = annotation
+            .child_by_field_name("name")
+            .and_then(|name| resolver.class_name(annotation, self.text(name)));
+        if let Some(info) = class.and_then(|class| resolver.index.get(&class)) {
+            info.targets
+                .is_none_or(|bits| bits & (self.applicable | target::bit("TYPE_USE")) != 0)
+        } else {
+            self.give_up(line!());
+            true
         }
     }
 
@@ -40,8 +46,10 @@ impl<'c, 't> Build<'c, 't> {
         if let Some(name) = annotation.child_by_field_name("name") {
             self.name(name, level + 1);
         }
-        let Some(list) = annotation.child_by_field_name("arguments") else { return };
-        let values = parts(list);
+        let Some(list) = annotation.child_by_field_name("arguments") else {
+            return;
+        };
+        let values = code_children(list);
         for value in &values {
             if value.kind() == "element_value_pair" {
                 let equals = token(*value, "=");
@@ -66,7 +74,7 @@ impl<'c, 't> Build<'c, 't> {
             "element_value_array_initializer" => {
                 self.push(level, "NEW_ARRAY", Some(value.start_byte()), Some(value));
                 self.null(level + 1);
-                for item in parts(value) {
+                for item in code_children(value) {
                     self.element_value(item, level + 1);
                 }
             }
@@ -80,7 +88,7 @@ impl<'c, 't> Build<'c, 't> {
             "element_value_array_initializer" => {
                 self.push(level, "NEW_ARRAY", Some(value.start_byte()), Some(value));
                 self.null(level + 1);
-                for item in parts(value) {
+                for item in code_children(value) {
                     self.annotation_value(item, level + 1);
                 }
             }

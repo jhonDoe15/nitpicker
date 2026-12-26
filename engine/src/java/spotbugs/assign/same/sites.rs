@@ -18,7 +18,7 @@ pub enum Op {
 
 const COMPARES: &[&str] = &["==", "!=", "<", "<=", ">", ">="];
 
-fn floating(kind: &Option<Type>) -> bool {
+fn floating(kind: Option<&Type>) -> bool {
     match kind {
         Some(Type::Primitive(name)) => matches!(*name, "float" | "double"),
         Some(Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Float" | "java.lang.Double"),
@@ -26,7 +26,7 @@ fn floating(kind: &Option<Type>) -> bool {
     }
 }
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(_)))
 }
 
@@ -36,13 +36,16 @@ fn text<'s>(context: &'s Context, node: Node, name: &str) -> &'s str {
 
 /// What a node does to its two operands, when it is one the comparisons look at.
 pub fn op(context: &Context, node: Node) -> Option<Op> {
-    let kind = |name: &str| node.child_by_field_name(name).and_then(|part| context.resolver.type_of(part));
+    let kind = |name: &str| {
+        node.child_by_field_name(name)
+            .and_then(|part| context.resolver.type_of(part))
+    };
     match node.kind() {
         "binary_expression" => {
             let (left, right) = (kind("left"), kind("right"));
             let operator = text(context, node, "operator");
-            let numeric = primitive(&left) || primitive(&right) || !COMPARES.contains(&operator);
-            if numeric && (floating(&left) || floating(&right)) {
+            let numeric = primitive(left.as_ref()) || primitive(right.as_ref()) || !COMPARES.contains(&operator);
+            if numeric && (floating(left.as_ref()) || floating(right.as_ref())) {
                 return None;
             }
             match operator {
@@ -52,7 +55,7 @@ pub fn op(context: &Context, node: Node) -> Option<Op> {
                 _ => None,
             }
         }
-        "assignment_expression" if !floating(&kind("left")) => match text(context, node, "operator") {
+        "assignment_expression" if !floating(kind("left").as_ref()) => match text(context, node, "operator") {
             "-=" => Some(Op::Compute(true)),
             "&=" | "|=" | "^=" => Some(Op::Compute(false)),
             _ => None,
@@ -73,8 +76,16 @@ fn used(node: Node) -> bool {
 
 /// Whether the operator works on `long` values.
 pub fn long(context: &Context, node: Node) -> bool {
-    let long = |kind: Option<Type>| matches!(kind.map(|kind| kind.unboxed_or_same()), Some(Type::Primitive("long")));
-    ["left", "right"].iter().filter_map(|name| node.child_by_field_name(name)).any(|part| long(context.resolver.type_of(part)))
+    let long = |kind: Option<Type>| {
+        matches!(
+            kind.map(crate::java::types::model::Type::unboxed_or_same),
+            Some(Type::Primitive("long"))
+        )
+    };
+    ["left", "right"]
+        .iter()
+        .filter_map(|name| node.child_by_field_name(name))
+        .any(|part| long(context.resolver.type_of(part)))
 }
 
 /// The variable FindSelfComparison2 names: of those holding the value, the one declared first.
@@ -88,7 +99,10 @@ pub fn first_declared(context: &Context, site: &Site) -> Option<String> {
         Some(Found::Local(declared)) => declared.start_byte(),
         _ => usize::MAX,
     };
-    site.holders.iter().min_by_key(|name| (at(name), (*name).clone())).cloned()
+    site.holders
+        .iter()
+        .min_by_key(|name| (at(name), (*name).clone()))
+        .cloned()
 }
 
 /// The called method as SpotBugs names it: by the class that declares it, but by the interface it is called on
@@ -96,7 +110,20 @@ pub fn first_declared(context: &Context, site: &Site) -> Option<String> {
 pub fn called(context: &Context, node: Node) -> Option<String> {
     let call = context.resolver.resolve_call(unwrap(node))?;
     let receiver = call.receiver.erased().name();
-    let interface = context.resolver.index.get(&receiver).is_some_and(|info| info.is_interface);
-    let owner = if interface && call.declaring == "java.lang.Object" { receiver } else { call.declaring.clone() };
-    Some(idioms::called(context, &owner, &call.method.name, &call.method.parameters))
+    let interface = context
+        .resolver
+        .index
+        .get(&receiver)
+        .is_some_and(|info| info.is_interface);
+    let owner = if interface && call.declaring == "java.lang.Object" {
+        receiver
+    } else {
+        call.declaring.clone()
+    };
+    Some(idioms::called(
+        context,
+        &owner,
+        &call.method.name,
+        &call.method.parameters,
+    ))
 }

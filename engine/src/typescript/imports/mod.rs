@@ -2,12 +2,13 @@
 //! parser finds, and which of those survive the transpile to JavaScript, which marks the rest pre-compilation only.
 mod directives;
 mod extract;
-pub mod gather;
 mod factories;
+pub mod gather;
 mod kept;
 mod resolve;
 mod transpile;
 
+use crate::typescript::resolve::side::is_typescript;
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -23,12 +24,18 @@ use std::time::Instant;
 /// enhanced-resolve finds nothing for; the rest is left out.
 /// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
 /// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
+pub(crate) fn listed(parsed: &crate::typescript::ParsedFile) -> Result<Vec<serde_json::Value>, String> {
+    extract::dependencies(parsed)
+}
+
 pub fn run(args: &[String]) {
     let started = Instant::now();
     let (options, args) = split_options(args);
     let (files, out) = crate::cli::typescript::listed_files("typescript-import-extract", &args);
     let resolver = options.extensions.map(|extensions| {
-        let mapping = options.paths.map(|file| resolve::mappings(&crate::cli::args::read(&file)));
+        let mapping = options
+            .paths
+            .map(|file| resolve::mappings(&crate::cli::args::read(&file)));
         resolve::Resolver::new(extensions, mapping)
     });
     let transpile = &options.transpile;
@@ -62,18 +69,28 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
         match args[index].as_str() {
             "--extensions" => {
                 index += 1;
-                let list = args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --extensions needs a value"));
+                let list = args
+                    .get(index)
+                    .unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --extensions needs a value"));
                 let extensions = list.split(',').filter(|part| !part.is_empty()).map(str::to_string);
                 options.extensions = Some(extensions.collect());
             }
             "--paths" => {
                 index += 1;
-                options.paths = Some(args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --paths needs a value")).clone());
+                options.paths = Some(
+                    args.get(index)
+                        .unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --paths needs a value"))
+                        .clone(),
+                );
             }
             "--transpile" => {
                 index += 1;
-                let spec = args.get(index).unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --transpile needs a value"));
-                options.transpile = transpile::Transpile::parse(spec).unwrap_or_else(|error| crate::cli::fail(&format!("typescript-import-extract: --transpile: {error}")));
+                let spec = args
+                    .get(index)
+                    .unwrap_or_else(|| crate::cli::fail("typescript-import-extract: --transpile needs a value"));
+                options.transpile = transpile::Transpile::parse(spec).unwrap_or_else(|error| {
+                    crate::cli::fail(&format!("typescript-import-extract: --transpile: {error}"))
+                });
             }
             _ => rest.push(args[index].clone()),
         }
@@ -85,7 +102,11 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
 /// The module names of the file, from both extractions, resolved against the file's directory: `resolved` maps the
 /// names enhanced-resolve finds to their files, `missing` lists the names it finds nothing for.
 fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resolve::Resolver) -> (Value, Value) {
-    let modules: BTreeSet<&str> = dependencies.iter().chain(kept).filter_map(|entry| entry.get(0)?.as_str()).collect();
+    let modules: BTreeSet<&str> = dependencies
+        .iter()
+        .chain(kept)
+        .filter_map(|entry| entry.get(0)?.as_str())
+        .collect();
     let dir = Path::new(path).parent().unwrap_or(Path::new("/"));
     let mut found = serde_json::Map::new();
     let mut missing = Vec::new();
@@ -113,19 +134,20 @@ fn line(path: &str, display: &str, transpile: &transpile::Transpile, resolver: O
             }
             entry
         }
-        Err(reason) => crate::engine::report::fact_hand_back_line(display, crate::engine::report::Reason::Unparsed, Some(&reason)),
+        Err(reason) => {
+            crate::engine::report::fact_hand_back_line(display, crate::engine::report::Reason::Unparsed, Some(&reason))
+        }
     }
 }
 
 /// Whether the transpile step of dependency-cruiser rewrites the file: TypeScript sources go through the compiler,
 /// JavaScript sources are read as they are.
 fn is_transpiled(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    [".ts", ".tsx", ".mts", ".cts"].iter().any(|ending| lower.ends_with(ending))
+    is_typescript(path)
 }
 
 fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value>, Vec<Value>), String> {
-    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let text = crate::engine::encoding::read_typescript(path).map_err(|error| error.to_string())?;
     let (dependencies, kept) = super::with_parsed(path, &text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
             return Err(parsed.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
@@ -142,7 +164,10 @@ fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value
         Some(kept) => Ok((dependencies, kept)),
         None => super::with_parsed_tsx(path, &text, |parsed| {
             if parsed.panicked || !parsed.errors.is_empty() {
-                return Err(format!("read as TSX: {}", parsed.errors.first().map_or("unparsed", String::as_str)));
+                return Err(format!(
+                    "read as TSX: {}",
+                    parsed.errors.first().map_or("unparsed", String::as_str)
+                ));
             }
             Ok((dependencies, kept::transpiled(parsed, transpile, path)?))
         }),

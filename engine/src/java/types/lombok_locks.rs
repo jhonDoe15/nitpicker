@@ -37,7 +37,6 @@ pub struct LombokLock {
     pub kind: LockKind,
     pub name: String,
     pub made: bool,
-    pub at: usize,
 }
 
 const NAMES: &[(&str, LockKind)] = &[
@@ -59,11 +58,13 @@ impl Resolver<'_> {
             owner.map(|owner| format!("{owner}.{written}"))
         };
         let outer = written.split('.').next().unwrap_or(written);
-        let full = resolved.filter(|name| name.starts_with("lombok.")).or_else(|| match outer {
-            "Synchronized" | "Locked" if self.lombok_name(outer, outer) => Some(format!("lombok.{written}")),
-            _ if written.starts_with("lombok.") => Some(written.to_string()),
-            _ => statics(),
-        })?;
+        let full = resolved
+            .filter(|name| name.starts_with("lombok."))
+            .or_else(|| match outer {
+                "Synchronized" | "Locked" if self.lombok_name(outer, outer) => Some(format!("lombok.{written}")),
+                _ if written.starts_with("lombok.") => Some(written.to_string()),
+                _ => statics(),
+            })?;
         NAMES.iter().find(|(name, _)| *name == full).map(|(_, kind)| *kind)
     }
 
@@ -72,18 +73,22 @@ impl Resolver<'_> {
         if !self.index.lombok || method.kind() != "method_declaration" || has_modifier(method, "abstract") {
             return None;
         }
-        let annotations = modifiers(method).map(children).unwrap_or_default();
-        let annotation = annotations.into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
-        let (annotation, kind) = annotation.filter_map(|part| Some((part, self.lock_annotation(method, part)?))).next()?;
-        let arguments = annotation.field("arguments").map(|list| self.file.text_of(list)).unwrap_or_default();
+        let annotations = modifiers(method).map_or_default(children);
+        let mut annotation = annotations
+            .into_iter()
+            .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
+        let (annotation, kind) = annotation.find_map(|part| Some((part, self.lock_annotation(method, part)?)))?;
+        let arguments = annotation
+            .field("arguments")
+            .map_or_default(|list| self.file.text_of(list));
         let value = arguments.split('"').nth(1).unwrap_or_default();
         let made = value.is_empty();
         let name = match () {
-            _ if !made => value.to_string(),
-            _ if has_modifier(method, "static") => "$LOCK".to_string(),
-            _ => "$lock".to_string(),
+            () if !made => value.to_string(),
+            () if has_modifier(method, "static") => "$LOCK".to_string(),
+            () => "$lock".to_string(),
         };
-        Some(LombokLock { kind, name, made, at: annotation.start_byte() })
+        Some(LombokLock { kind, name, made })
     }
 
     /// Adds the lock fields Lombok writes for the methods of a class body to `info`, which holds its own fields.
@@ -93,14 +98,24 @@ impl Resolver<'_> {
         }
         let body = match declaration.kind() {
             "class_declaration" | "enum_declaration" => declaration.field("body"),
-            "object_creation_expression" => children(declaration).into_iter().find(|part| part.kind() == "class_body"),
+            "object_creation_expression" => children(declaration)
+                .into_iter()
+                .find(|part| part.kind() == "class_body"),
             _ => None,
         };
         let Some(body) = body else { return };
         let mut members = children(body);
-        members.extend(members.clone().into_iter().filter(|child| child.kind() == "enum_body_declarations").flat_map(children));
+        members.extend(
+            members
+                .clone()
+                .into_iter()
+                .filter(|child| child.kind() == "enum_body_declarations")
+                .flat_map(children),
+        );
         for method in members {
-            let Some(lock) = self.lombok_lock(method).filter(|lock| lock.made) else { continue };
+            let Some(lock) = self.lombok_lock(method).filter(|lock| lock.made) else {
+                continue;
+            };
             if info.fields.iter().any(|field| field.name == lock.name) {
                 continue;
             }

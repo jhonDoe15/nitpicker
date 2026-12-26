@@ -7,17 +7,6 @@ import type { AnalyzerReport, Finding, ReportEntry } from '../../../shared/value
 
 export type SnapshotRoot = { readonly projectRoot: string; readonly snapshot: string };
 
-const messaged: (
-  finding: Finding,
-  advice: { readonly message: string; readonly allowedForm: string | undefined },
-) => Readonly<Record<string, unknown>> = withMessage;
-
-const ansiFree: (text: string) => string = withoutAnsi;
-
-function isFinding(value: Readonly<Record<string, unknown>>): value is Finding {
-  return typeof value['message'] === 'string' && typeof value['classification'] === 'string';
-}
-
 export function withoutSnapshotRoot(text: string, snapshotRoot: SnapshotRoot | undefined): string;
 export function withoutSnapshotRoot(
   text: string | undefined,
@@ -47,17 +36,13 @@ function namedFinding(finding: Finding, snapshotRoot: SnapshotRoot | undefined):
     return finding;
   }
   const allowedForm = finding['allowedForm'];
-  const named = messaged(finding, {
+  return withMessage(finding, {
     message: withoutSnapshotRoot(finding.message, snapshotRoot),
     allowedForm: withoutSnapshotRoot(
       typeof allowedForm === 'string' ? allowedForm : undefined,
       snapshotRoot,
     ),
   });
-  if (!isFinding(named)) {
-    throw new TypeError('renamed finding lost its fields');
-  }
-  return named;
 }
 
 export function namedToolErrors(
@@ -68,7 +53,7 @@ export function namedToolErrors(
     ...error,
     message:
       typeof error.message === 'string'
-        ? ansiFree(withoutSnapshotRoot(error.message, snapshotRoot))
+        ? withoutAnsi(withoutSnapshotRoot(error.message, snapshotRoot))
         : error.message,
   }));
 }

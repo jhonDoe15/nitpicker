@@ -96,8 +96,9 @@ export function suiteFiles(root: string, environment: Environment): string[] {
   if (flags.length === 0) {
     return [];
   }
+  const enabled = new Set(flags);
   return gateCandidates(root)
-    .filter((candidate) => candidate.flags.some((flag) => flags.includes(flag)))
+    .filter((candidate) => candidate.flags.some((flag) => enabled.has(flag)))
     .map(({ file }) => file);
 }
 
@@ -105,8 +106,11 @@ export function caseId({ file, name }: ListedCase): string {
   return `${file} > ${name}`;
 }
 
-function gatingSuites(file: string, { baseline, listed }: SuiteListings): string[] {
-  const ungated = new Set(baseline.map(caseId));
+function gatingSuites(
+  file: string,
+  listed: SuiteListings['listed'],
+  ungated: ReadonlySet<string>,
+): string[] {
   return SUITES.filter((suite) =>
     (listed[suite] ?? []).some((entry) => entry.file === file && !ungated.has(caseId(entry))),
   );
@@ -131,10 +135,12 @@ export function classifyGates(
   candidates: readonly GateCandidate[],
   listings: SuiteListings,
 ): { problems: string[]; expected: Record<string, string[]> } {
-  const suitesOf = new Map(candidates.map(({ file }) => [file, gatingSuites(file, listings)]));
-  const problems = candidates.flatMap((candidate) =>
-    candidateProblems(candidate, suitesOf.get(candidate.file) ?? []),
+  const ungated = new Set(listings.baseline.map(caseId));
+  const gated = candidates.map(
+    (candidate) => [candidate, gatingSuites(candidate.file, listings.listed, ungated)] as const,
   );
+  const suitesOf = new Map(gated.map(([{ file }, suites]) => [file, suites]));
+  const problems = gated.flatMap(([candidate, suites]) => candidateProblems(candidate, suites));
   const expected = Object.fromEntries(
     SUITES.map((suite) => [
       suite,
@@ -182,7 +188,9 @@ export function workflowProblems(workflow: unknown, language: string): string[] 
   const shard = `${language}-shard`;
   const plan = `${language}-shard-plan`;
   const jobs = fieldsOf(fieldsOf(workflow)?.['jobs']) ?? {};
-  const others = Object.keys(jobs).filter((name) => ![shard, plan, 'changes'].includes(name));
+  const others = Object.keys(jobs).filter(
+    (name) => ![shard, plan, 'changes', 'engine'].includes(name),
+  );
   const aggregate =
     others.length === 1 && others[0] !== undefined ? jobNamed(jobs, others[0]) : undefined;
   return [

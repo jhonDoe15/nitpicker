@@ -1,24 +1,20 @@
 import path from 'node:path';
-import { isCompositionRootFile } from '../../rules/boundaries/composition-root-files.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
-import { folderCasing as untypedFolderCasing } from '../../../../conventions/file-name-casing.mts';
-import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';
+import { compositionRootFacts } from '../fact-builders.mts';
+import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
+import { folderCasing } from '../../../../conventions/file-name-casing.mts';
+import { validationBehavior } from '../../../libraries/project-libraries.mts';
 import { siblingNames } from '../../rules/naming/file-name-casing.mts';
-import { nearestManifest } from '../../rules/dependencies/package-manifest.mts';
-import { isTestSupportFile } from '../../rules/dependencies/test-support.mts';
-import { perPolicy, readLayout, type LibraryChoices } from '../../rules/typed/policy-views.mts';
+import {
+  isUnpublishedScript,
+  nearestManifest,
+} from '../../rules/dependencies/package-manifest.mts';
+import { isTestSupportFile } from '../../rules/dependencies/support-files.mts';
+import { readLayout, perPolicy } from '../../../head-policy.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
 import { fileLibraries } from '../library-facts/project-libraries-fact.mts';
 import { knownSelectors, syntaxBanFacts } from './syntax-ban-facts.mts';
 import { uiFrameworkFacts } from './ui-framework-facts.mts';
 import { isNonProductionPath } from '../../../../../../shared/rules/placeholders/placeholder-comments.mts';
-import type { ValidationBehavior } from '../../../libraries/typed/library-types.mts';
-
-const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
-const folderCasing: (file: string, siblingNames: readonly string[]) => string | undefined =
-  untypedFolderCasing;
-const validationBehavior: (libraries: LibraryChoices | undefined) => ValidationBehavior =
-  untypedValidationBehavior;
 
 const DEV_DEPENDENCY_RULE = 'nitpicker/no-dev-dependency-in-production';
 const validationName = perPolicy((policy) => validationBehavior(policy.libraries).name);
@@ -72,7 +68,7 @@ function devDependencyFacts(
   if (manifest.kind === 'unreadable') {
     return { unreadable: projectPath(root, manifest.file) };
   }
-  if (manifest.bundledApp) {
+  if (manifest.bundledApp || isUnpublishedScript(manifest, filename)) {
     return {};
   }
   const developmentOnly = [...manifest.development].filter((name) => !manifest.runtime.has(name));
@@ -82,7 +78,7 @@ function devDependencyFacts(
   };
 }
 
-function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+export function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
   return { jsdoc: optionFlag(options, 'jsdoc') };
 }
 
@@ -107,13 +103,6 @@ function commentFacts(_filename: string, options: readonly unknown[]): Record<st
     'suppressions-only': optionFlag(options, 'suppressionsOnly'),
     validation: validationName(),
   };
-}
-
-function compositionRootFacts(
-  filename: string,
-  options: readonly unknown[],
-): Record<string, string> {
-  return { 'composition-root': String(isCompositionRootFile({ filename, options })) };
 }
 
 function mainFolderFacts(_filename: string, options: readonly unknown[]): Record<string, string> {

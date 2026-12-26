@@ -1,0 +1,54 @@
+{
+  "6bb2a2039573": {
+    "verdict": "true",
+    "reason": "Every return is an empty list on an early exit, and both calls are bare statements: the results go into the two arrays passed in."
+  },
+  "4b73afee2792": {
+    "verdict": "true",
+    "reason": "The only return is an empty list on an early exit, and all six calls are bare statements."
+  },
+  "4ca4f43ab5ec": {
+    "verdict": "true",
+    "reason": "All three calls pass the array to fill and ignore the return, which is that same array."
+  },
+  "fa9ea5f9cbc8": {
+    "verdict": "true",
+    "reason": "The browser entry and the test setup call it as a statement; no caller takes the instance."
+  },
+  "4b2f0dda6fd5": {
+    "verdict": "true",
+    "reason": "Its one caller awaits it and drops the list of documents."
+  },
+  "4d31c18f40a8": {
+    "verdict": "true",
+    "reason": "Both services and the one test await or void it without taking the instance."
+  },
+  "611a288dc219": {
+    "verdict": "true",
+    "reason": "The test awaits it and the editor node voids it; neither reads the map."
+  },
+  "54380e41cace": {
+    "verdict": "true",
+    "reason": "The local helper has one call, inside the seed loop, which drops the envelope."
+  },
+  "15e2be9bd3a8": {
+    "verdict": "true",
+    "reason": "It logs the points and also builds a map of them that its one call drops."
+  },
+  "8dc2cddc21ab": {
+    "verdict": "true",
+    "reason": "It stores the rules in the state and hands them back too; none of its five calls reads them."
+  },
+  "3ba7717e8139": {
+    "verdict": "true",
+    "reason": "It fills an array for its callers and adds up a total that neither of them reads."
+  },
+  "920357993eed": {
+    "verdict": "true",
+    "reason": "It keeps the list in a module variable, which the caller reads; the returned list goes nowhere."
+  },
+  "4e0d290af529": {
+    "verdict": "true",
+    "reason": "It returns the number of deleted rows, and its one call does not look whether anything was deleted."
+  }
+}

@@ -27,11 +27,7 @@ fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64, Str
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| {
-            finding["rule"]
-                .as_str()
-                .is_some_and(|rule| rules.contains(&rule))
-        })
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rules.contains(&rule)))
         .map(|finding| {
             (
                 finding["rule"].as_str().expect("rule").to_string(),
@@ -44,18 +40,15 @@ fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64, Str
 
 #[test]
 fn issue_2774_double_assignment_reports_ip_parameter_is_dead_but_overwritten() {
-    let java = r#"package p;
+    let java = r"package p;
 public class V {
     int a4(int v) { v = v = 3; return v; }
 }
-"#;
+";
     let found = run_spotbugs(
         "issue_2774",
         java,
-        &[
-            "IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN",
-            "SA_LOCAL_DOUBLE_ASSIGNMENT",
-        ],
+        &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN", "SA_LOCAL_DOUBLE_ASSIGNMENT"],
     );
     assert!(
         found.contains(&(
@@ -85,11 +78,7 @@ public class V {
     int expr(int v) { v = (v = 3) + 1; return v; }
 }
 "#;
-    let found = run_spotbugs(
-        "nested_chained",
-        java,
-        &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"],
-    );
+    let found = run_spotbugs("nested_chained", java, &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"]);
     assert_eq!(
         found,
         vec![
@@ -119,12 +108,12 @@ public class V {
 
 #[test]
 fn single_live_overwrite_and_read_before_double_assignment_do_not_report() {
-    let java = r#"package p;
+    let java = r"package p;
 public class V {
     int single(int v) { v = 3; return v; }
     int readFirst(int v) { int x = v; v = v = 3; return x + v; }
 }
-"#;
+";
     let found = run_spotbugs("negative", java, &["IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"]);
     assert!(
         found.is_empty(),

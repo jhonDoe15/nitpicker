@@ -3,11 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { ruffFindings } from '../../python-reports.mts';
-import { lint, RUFF_REPORT } from '../../python-tools.mts';
-import {
-  createToolContext,
-  type ToolContextOptions,
-} from '../../test-support/typed/tool-context.mts';
+import { lint, RUFF_REPORT, createToolContext } from '../../python-tools.mts';
+import type { ToolContextOptions } from '../../typed/context/tool-context-types.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 
 type LintOptions = {

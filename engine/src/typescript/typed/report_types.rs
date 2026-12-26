@@ -64,7 +64,8 @@ fn returns_promise(session: &mut Session, function: Type) -> Result<bool, String
     for part in parts(session, function)? {
         let signatures = session.server.signatures_of(&session.project, part.id, false)?;
         for signature in signatures {
-            let returned: Option<Type> = session.ask("getReturnTypeOfSignature", json!({ "objectId": signature.id }))?;
+            let returned: Option<Type> =
+                session.ask("getReturnTypeOfSignature", json!({ "objectId": signature.id }))?;
             if let Some(returned) = returned
                 && returned.flags & OPEN == 0
                 && is_thenable(session, returned)?
@@ -87,7 +88,10 @@ struct IndexInfo {
 /// The value type of the type's string index signature, which a property without its own declaration has.
 fn string_index(session: &mut Session, holder: &Type) -> Result<Option<Type>, String> {
     let infos: Option<Vec<serde_json::Value>> = session.ask("getIndexInfosOfType", json!({ "type": holder.id }))?;
-    let infos = infos.unwrap_or_default().into_iter().filter_map(|info| serde_json::from_value::<IndexInfo>(info).ok());
+    let infos = infos
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|info| serde_json::from_value::<IndexInfo>(info).ok());
     let by_string = |info: &IndexInfo| info.key.as_ref().is_some_and(|key| key.flags & type_flags::STRING != 0);
     Ok(infos.filter(by_string).find_map(|info| info.value))
 }
@@ -101,12 +105,19 @@ fn declared_parameter(session: &mut Session, file: &str, argument: &Argument) ->
     }
     let Some(call) = call else { return Ok(None) };
     let resolved: Option<Signature> = session.ask("getResolvedSignature", json!({ "location": call }))?;
-    let Some(declaration) = resolved.and_then(|signature| signature.declaration) else { return Ok(None) };
+    let Some(declaration) = resolved.and_then(|signature| signature.declaration) else {
+        return Ok(None);
+    };
     let declared: Option<Signature> = session.ask("getSignatureFromDeclaration", json!({ "location": declaration }))?;
     let Some(declared) = declared else { return Ok(None) };
-    let parameters: Option<Vec<Symbol>> = session.ask("getParametersOfSignature", json!({ "objectId": declared.id }))?;
-    let Some(parameter) = parameters.unwrap_or_default().into_iter().nth(argument.index) else { return Ok(None) };
-    session.server.type_of_symbol_at(&session.project, parameter.id, &declaration)
+    let parameters: Option<Vec<Symbol>> =
+        session.ask("getParametersOfSignature", json!({ "objectId": declared.id }))?;
+    let Some(parameter) = parameters.unwrap_or_default().into_iter().nth(argument.index) else {
+        return Ok(None);
+    };
+    session
+        .server
+        .type_of_symbol_at(&session.project, parameter.id, &declaration)
 }
 
 /// The type the function's position expects: the declared parameter type for a call argument, otherwise its
@@ -121,10 +132,14 @@ fn expected_function(
         Some(argument) => declared_parameter(session, file, argument)?,
         None => session.ask("getContextualType", json!({ "location": handle }))?,
     };
-    let (Some(slot), Some(member)) = (slot.clone(), question.member.as_deref()) else { return Ok(slot) };
+    let (Some(slot), Some(member)) = (slot.clone(), question.member.as_deref()) else {
+        return Ok(slot);
+    };
     for part in parts(session, slot)? {
         let found = match session.property_of(part.id, member)? {
-            Some(property) => session.server.type_of_symbol_at(&session.project, property.id, handle)?,
+            Some(property) => session
+                .server
+                .type_of_symbol_at(&session.project, property.id, handle)?,
             None => string_index(session, &part)?,
         };
         if found.is_some() {
@@ -144,14 +159,20 @@ fn expects_promise(session: &mut Session, file: &str, handle: &str, question: &Q
 
 /// Whether the expression is a string, or of a type that may hold one (`any`, `unknown`).
 fn may_be_string(session: &mut Session, handle: &str) -> Result<bool, String> {
-    let Some(found) = session.types_at(&[handle.to_string()])?.pop().flatten() else { return Ok(true) };
+    let Some(found) = session.type_at(handle)? else {
+        return Ok(true);
+    };
     if found.flags & OPEN != 0 {
         return Ok(true);
     }
     let intersection = found.flags & type_flags::INTERSECTION != 0;
     let listed = parts(session, found)?;
     let strings = |part: &Type| part.flags & STRINGS != 0;
-    Ok(if intersection { listed.iter().any(strings) } else { listed.iter().all(strings) })
+    Ok(if intersection {
+        listed.iter().any(strings)
+    } else {
+        listed.iter().all(strings)
+    })
 }
 
 fn handle_of(session: &mut Session, file: &str, question: &Question) -> Result<Option<String>, String> {
@@ -171,7 +192,9 @@ fn answer(session: &mut Session, question: &Question) -> Result<Option<bool>, St
     if !session.files.contains(&file) {
         return Ok(None);
     }
-    let Some(handle) = handle_of(session, &file, question)? else { return Ok(None) };
+    let Some(handle) = handle_of(session, &file, question)? else {
+        return Ok(None);
+    };
     match question.ask.as_str() {
         "promise-context" => expects_promise(session, &file, &handle, question).map(Some),
         "string-type" => may_be_string(session, &handle).map(Some),

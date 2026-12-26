@@ -56,6 +56,7 @@ async function lintWithMemory(memory: number, typedFails: boolean) {
       naming,
       environment: {},
       timeoutMs: undefined,
+      unfilteredKeys: true,
       configs,
       memory,
       spawnReport,
@@ -101,6 +102,7 @@ describe('the passes of one stage', () => {
         naming,
         environment: {},
         timeoutMs: undefined,
+        unfilteredKeys: true,
         configs,
         memory: 64 * GIB,
         spawnReport: async (command) => {
@@ -149,6 +151,7 @@ describe('the argument chunks of a plain pass', () => {
       naming,
       environment: {},
       timeoutMs: undefined,
+      unfilteredKeys: true,
       configs: [config],
       spawnReport: (command) => {
         commands.push(command.filter((argument) => argument.endsWith('.ts')));
@@ -164,6 +167,15 @@ describe('the argument chunks of a plain pass', () => {
     expect(await commandsFor([long('a'), long('b'), 'c.ts'])).toEqual([
       [long('a')],
       [long('b'), 'c.ts'],
+    ]);
+  });
+
+  it('count the bytes of a name, not its characters', async () => {
+    const wide = (letter: string) => `${letter.repeat(200_000)}.ts`;
+
+    expect(await commandsFor([wide('\u3042'), wide('\u3044')])).toEqual([
+      [wide('\u3042')],
+      [wide('\u3044')],
     ]);
   });
 

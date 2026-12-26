@@ -2,14 +2,12 @@ import { ESLint, type Linter } from 'eslint';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
 import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
 import { i18nScopeConfigFor } from ${JSON.stringify(checkoutModuleUrl(new URL('./i18n-scope.mjs', import.meta.url)).href)};

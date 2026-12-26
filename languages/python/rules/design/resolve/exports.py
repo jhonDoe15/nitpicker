@@ -1,4 +1,5 @@
 import ast
+from nodes.values import is_text
 
 SET = "set"
 ADD = "add"
@@ -8,14 +9,10 @@ def is_all(node):
     return isinstance(node, ast.Name) and node.id == "__all__"
 
 
-def is_string(node):
-    return isinstance(node, ast.Constant) and isinstance(node.value, str)
-
-
 def string_list(node):
     if not isinstance(node, (ast.List, ast.Tuple)):
         return None
-    if not all(is_string(element) for element in node.elts):
+    if not all(is_text(element) for element in node.elts):
         return None
     return [element.value for element in node.elts]
 
@@ -25,7 +22,7 @@ def call_exports(call):
         return None
     argument = call.args[0]
     if call.func.attr == "append":
-        return [argument.value] if is_string(argument) else None
+        return [argument.value] if is_text(argument) else None
     return string_list(argument) if call.func.attr == "extend" else None
 
 

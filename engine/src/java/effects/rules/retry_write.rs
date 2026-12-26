@@ -30,13 +30,16 @@ pub fn run(program: &Program, scopes: &Scopes<'_>, report: &mut Report) -> Optio
                 continue;
             }
             let found = writes.at(program, &call);
-            let Some((write, path)) = ORDER.iter().find_map(|write| found.get(write).map(|path| (*write, path))) else {
+            let Some((write, path)) = ORDER
+                .iter()
+                .find_map(|write| found.get(write).map(|path| (*write, path)))
+            else {
                 continue;
             };
-            let detail = format!("{}|{}|{}", call.flow.name, scope.label, path.join(">"));
+            let detail = format!("{}|{}|{}", call.flow.name(), scope.label, path.join(">"));
             let extra = vec![
                 ("scope", scope.label.clone().into()),
-                ("holder", scope.flow.name.clone().into()),
+                ("holder", scope.flow.name().into()),
                 ("write", write.into()),
                 ("path", (**path).clone().into()),
             ];

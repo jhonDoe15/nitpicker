@@ -2,7 +2,10 @@ import type { QualityCheck, QualityChecks } from '../checks/typed/check-types.mt
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import type { AnalyzerBody, PackageAnalyzer, ThresholdRequest } from './typed/analyzer-types.mts';
-import { DEFAULT_LEGACY_INVENTORY } from '../../../../shared/legacy-inventory.mts';
+import {
+  DEFAULT_LEGACY_INVENTORY,
+  withLegacyInventory,
+} from '../../../../shared/inventory/legacy-inventory.mts';
 import { resolveAnalyzerVersion, testRunnerAnalyzerVersion } from '../analyzer-versions.mts';
 import {
   createEntryPointAnalyzer,
@@ -19,22 +22,20 @@ import {
 import { createQualityChecks } from '../quality-checks.mts';
 import { eslintVersion } from '../checks/constants.mts';
 import { hashFiles } from '../checks/hash.mts';
-import { EXECUTION_INPUTS } from '../../../../shared/input-sets/inputs.mts';
+import { EXECUTION_INPUTS, sourceInputs } from '../../../../shared/input-sets/inputs.mts';
 import { withSizeScales } from './memory-scales.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import { sourceInputs, withLegacyInventory } from './typed/shared-views.mts';
 
-const QUALITY_CHECKS_FILE = 'languages/typescript/preset/quality-checks.mjs';
 const TEST_RUNNER_ANALYZERS = new Set(['coverage', 'mutation', 'test-console']);
 const EXECUTION_ANALYZERS = new Set([...TEST_RUNNER_ANALYZERS, 'test-runtime', 'crap']);
 const ANALYZER_RUNTIME_FILES = [
-  'core/diff/execution/analyzer-scheduler.mjs',
+  'languages/typescript/preset/quality-checks.mjs',
+  'core/diff/execution/scheduler/schedule.mjs',
   'core/diff/execution/run-analyzers.mjs',
   'languages/typescript/preset/syntax/children.mjs',
   'shared/filesystem.mjs',
 ];
 const ESLINT_ADAPTER_FILES = [
-  QUALITY_CHECKS_FILE,
   ...ANALYZER_RUNTIME_FILES,
   'languages/typescript/adapters/eslint/analyzer.mjs',
   'languages/typescript/adapters/eslint/chains/any-chain.mjs',
@@ -54,18 +55,15 @@ const ESLINT_ADAPTER_FILES = [
   'languages/typescript/adapters/oxlint/oxlint-plan.mjs',
 ];
 const ENTRY_POINT_ADAPTER_FILES = [
-  QUALITY_CHECKS_FILE,
   ...ANALYZER_RUNTIME_FILES,
   'languages/typescript/adapters/entry-points-runner.mjs',
 ];
 const STATIC_CHECK_ADAPTER_FILES = [
-  QUALITY_CHECKS_FILE,
   ...ANALYZER_RUNTIME_FILES,
   'languages/typescript/adapters/static-checks/analyzer.mjs',
   'languages/typescript/adapters/static-checks-runner.mjs',
 ];
 const QUALITY_AREA_ADAPTER_FILES = [
-  QUALITY_CHECKS_FILE,
   ...ANALYZER_RUNTIME_FILES,
   'languages/typescript/adapters/quality-areas/analyzer.mjs',
   'languages/typescript/adapters/quality-areas-runner.mjs',
@@ -171,6 +169,7 @@ export function createQualityAreaCheckAnalyzer(
         reportedTools: check.reportedTools,
         shardWeight: check.shardWeight,
         publishesModuleImports: check.publishesModuleImports,
+        colocatedWith: check.colocatedWith,
       }),
   );
 }

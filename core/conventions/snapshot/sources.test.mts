@@ -3,9 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nestedCheckout, useGitCheckouts } from '../../diff/git/test-support/git-checkout.mts';
 import { commit, fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
-import { commitSource, workingTreeSource } from '../sources.mts';
+import { commitSource, headCommit, workingTreeSource } from '../sources.mts';
 
-const { createGitRepository } = useGitFixtures();
+const { createGitRepository, temporaryRoot } = useGitFixtures();
 const { gitCheckout } = useGitCheckouts();
 
 function repositoryWithLinks() {
@@ -83,5 +83,21 @@ describe('the paths of the working tree', () => {
       'config/checkstyle.xml',
       'config/link.xml',
     ]);
+  });
+});
+
+describe('the head commit of a folder outside any repository', () => {
+  it('fails with the git command and its message', () => {
+    const root = temporaryRoot('no-repository-');
+
+    expect(() => headCommit(root)).toThrow(`git rev-parse --show-toplevel failed in ${root}: `);
+  });
+});
+
+describe('a path the file system cannot look up', () => {
+  it('fails instead of reading as missing', () => {
+    const source = workingTreeSource(temporaryRoot('long-name-'));
+
+    expect(() => source.readMany(['x'.repeat(300)])).toThrow('ENAMETOOLONG');
   });
 });

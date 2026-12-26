@@ -41,6 +41,15 @@ export function committedSizes(root: string): Map<string, number> {
     return new Map<string, number>();
   }
   const input = `${blobs.map(({ object }) => object).join('\n')}\n`;
-  const sizes = git(root, ['cat-file', '--batch-check=%(objectsize)'], input).split('\n');
-  return new Map(blobs.map(({ file }, index): [string, number] => [file, Number(sizes[index])]));
+  const sizes = new Map(
+    git(root, ['cat-file', '--batch-check=%(objectname) %(objectsize)'], input)
+      .split('\n')
+      .map((line): [string, string] => {
+        const space = line.indexOf(' ');
+        return [line.slice(0, space), line.slice(space + 1)];
+      }),
+  );
+  return new Map(
+    blobs.map(({ file, object }): [string, number] => [file, Number(sizes.get(object))]),
+  );
 }

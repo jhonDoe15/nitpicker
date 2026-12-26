@@ -25,7 +25,9 @@ pub fn null_branch(resolver: &Resolver, test: Node, identity: SymbolId) -> Optio
             Branch::Alternate => Some(Branch::Consequent),
         };
     }
-    let operator = unwrapped.text("operator").filter(|_| unwrapped.is("BinaryExpression"))?;
+    let operator = unwrapped
+        .text("operator")
+        .filter(|_| unwrapped.is("BinaryExpression"))?;
     if !matches!(operator.as_ref(), "===" | "==" | "!==" | "!=") {
         return None;
     }
@@ -34,7 +36,11 @@ pub fn null_branch(resolver: &Resolver, test: Node, identity: SymbolId) -> Optio
     if !matches(left, right) && !matches(right, left) {
         return None;
     }
-    Some(if matches!(operator.as_ref(), "===" | "==") { Branch::Consequent } else { Branch::Alternate })
+    Some(if matches!(operator.as_ref(), "===" | "==") {
+        Branch::Consequent
+    } else {
+        Branch::Alternate
+    })
 }
 
 /// `isGuardTestAccess`: the access is the null check of an `if`.
@@ -46,11 +52,21 @@ pub fn is_guard_test(resolver: &Resolver, node: Node, identity: SymbolId) -> boo
     if let Some(parent) = current.parent().filter(|parent| parent.is("BinaryExpression")) {
         current = parent;
     }
-    if let Some(parent) = current.parent().filter(|parent| parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!")) {
+    if let Some(parent) = current
+        .parent()
+        .filter(|parent| parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!"))
+    {
         current = parent;
     }
-    let Some(statement) = current.parent().filter(|parent| parent.is("IfStatement") && parent.node("test") == Some(current)) else { return false };
-    statement.node("test").is_some_and(|test| null_branch(resolver, test, identity).is_some())
+    let Some(statement) = current
+        .parent()
+        .filter(|parent| parent.is("IfStatement") && parent.node("test") == Some(current))
+    else {
+        return false;
+    };
+    statement
+        .node("test")
+        .is_some_and(|test| null_branch(resolver, test, identity).is_some())
 }
 
 /// `getGuardDisposition`: whether the closest null-checking `if` around the access holds it in its null branch.
@@ -68,7 +84,9 @@ pub fn in_null_branch(resolver: &Resolver, node: Node, identity: SymbolId) -> Op
             } else {
                 None
             };
-            let null = current.node("test").and_then(|test| null_branch(resolver, test, identity));
+            let null = current
+                .node("test")
+                .and_then(|test| null_branch(resolver, test, identity));
             if let (Some(actual), Some(null)) = (actual, null) {
                 return Some(actual == null);
             }
@@ -105,10 +123,25 @@ pub fn after_terminating_guard(resolver: &Resolver, node: Node, identity: Symbol
         statement = parent;
     };
     let siblings = block.nodes("body");
-    let Some(index) = siblings.iter().position(|sibling| *sibling == statement) else { return false };
-    for sibling in siblings[..index].iter().rev().filter(|sibling| sibling.is("IfStatement")) {
-        let Some(null) = sibling.node("test").and_then(|test| null_branch(resolver, test, identity)) else { continue };
-        let set = if null == Branch::Alternate { sibling.node("consequent") } else { sibling.node("alternate") };
+    let Some(index) = siblings.iter().position(|sibling| *sibling == statement) else {
+        return false;
+    };
+    for sibling in siblings[..index]
+        .iter()
+        .rev()
+        .filter(|sibling| sibling.is("IfStatement"))
+    {
+        let Some(null) = sibling
+            .node("test")
+            .and_then(|test| null_branch(resolver, test, identity))
+        else {
+            continue;
+        };
+        let set = if null == Branch::Alternate {
+            sibling.node("consequent")
+        } else {
+            sibling.node("alternate")
+        };
         return set.is_some_and(terminates);
     }
     false

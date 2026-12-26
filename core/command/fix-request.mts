@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fixWorkingTree } from '../fix/run-fix.mts';
 import type { FixInvocation, FixOutcome } from '../fix/typed/fix-types.mts';
@@ -9,6 +9,7 @@ import type { TextOutput } from '../cli-context.mts';
 import { fixAnalysis, type VerifyCli } from './fix/verify-analysis.mts';
 import { clearDryRunOutput, reportDryRun } from './fix/dry-run-report.mts';
 import { FIX_LOG_FILE, sectionText, writeFixLog, type Section } from './fix/console-lines.mts';
+import { textsOf } from '../../shared/values/readers.mts';
 
 type FixCli = VerifyCli & {
   readonly options: {
@@ -37,18 +38,18 @@ function writeSections(cli: FixCli, sections: readonly Section[]): void {
   writeFixLog(cli.outputRoot, sections);
 }
 
-export function fixIfRequested(
+export async function fixIfRequested(
   cli: FixCli,
   repositoryRoot: string,
   base: { readonly baseRef: unknown },
-): FixResult {
+): Promise<FixResult> {
   if (!cli.options.fix) {
     return { fixedFiles: [], toolErrors: [] };
   }
   if (!cli.options.dryRun) {
     clearDryRunOutput(cli.outputRoot);
   }
-  const fixResult = fixWorkingTree({
+  const fixResult = await fixWorkingTree({
     repositoryRoot,
     projectRoot: cli.currentProjectRoot,
     baseRef: base.baseRef,
@@ -67,7 +68,9 @@ export function fixIfRequested(
   });
   if (fixResult.dryRun !== undefined) {
     reportDryRun(cli.stdout, cli.outputRoot, fixResult.dryRun);
-    writeSections(cli, [{ heading: 'Fix notes (from the dry run)', lines: fixResult.notes ?? [] }]);
+    writeSections(cli, [
+      { heading: 'Fix notes (from the dry run)', lines: textsOf(fixResult.notes) },
+    ]);
     return fixResult;
   }
   writeSections(cli, [
@@ -77,7 +80,7 @@ export function fixIfRequested(
       indent: '',
     },
     { heading: 'Fixed findings', lines: fixResult.fixedFindings ?? [] },
-    { heading: 'Fix notes', lines: fixResult.notes ?? [] },
+    { heading: 'Fix notes', lines: textsOf(fixResult.notes) },
   ]);
   return fixResult;
 }
@@ -97,20 +100,17 @@ type SnapshotFixRun = {
   readonly setup: { readonly analyzers: unknown; readonly quick: unknown };
 };
 
-const outputRootOf: (root: string, requested: string | undefined, name: string) => string =
-  outputRootFor;
-
-export function fixAllFilesIfRequested(
+export async function fixAllFilesIfRequested(
   cli: SnapshotFixCli,
   run: SnapshotFixRun,
-): readonly unknown[] {
+): Promise<readonly unknown[]> {
   if (!cli.options.fix) {
     return [];
   }
-  const repositoryRoot = realpathSync(
+  const repositoryRoot = await realpath(
     runGit(run.currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
   );
-  const result = fixIfRequested(
+  const result = await fixIfRequested(
     {
       ...cli,
       currentProjectRoot: run.currentProjectRoot,
@@ -118,7 +118,7 @@ export function fixAllFilesIfRequested(
       scope: run.scope,
       headPolicy: run.headPolicy,
       analyzers: run.setup.analyzers,
-      outputRoot: outputRootOf(run.currentProjectRoot, cli.options.outputRoot, 'snapshot'),
+      outputRoot: outputRootFor(run.currentProjectRoot, cli.options.outputRoot, 'snapshot'),
     },
     repositoryRoot,
     { baseRef: undefined },

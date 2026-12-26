@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
-import { jscpdVersion } from './test-support/views/tools-test-views.mts';
+import { jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
 import { createFakeProjects } from './test-support/fake-project.mts';
 import { toolVersions } from './python-tools.mts';
 import { PYRIGHT_TOOL, pyrightConfig } from './project-tools/pyright/pyright-config.mts';
@@ -267,6 +267,14 @@ describe('running mypy', () => {
     }).toThrow(
       'No type checker found in the virtualenv environment: install mypy, pyright or basedpyright there, or set "python.typeChecker" in nitpicker.config.json',
     );
+  });
+
+  it('refuses a checker it cannot run', () => {
+    const { context } = fakes.contextFor(fakes.project());
+
+    expect(() => {
+      typeCheck({ ...context, project: { ...context.project, typeCheckers: ['pytype'] } });
+    }).toThrow('Unsupported type checker: pytype');
   });
 
   it('says where a configured checker should be installed', () => {

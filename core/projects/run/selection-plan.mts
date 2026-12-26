@@ -2,20 +2,11 @@ import { basePlanOf, planInputsChanged } from '../policy/base-plan.mts';
 import { changedFiles } from '../selection/changed-files.mts';
 import { dependencyGraph } from '../selection/dependencies/graph.mts';
 import { requestedProjects } from '../selection/requested-projects.mts';
-import {
-  selectProjects,
-  type Selected,
-  type ToolchainImpact,
-} from '../selection/select-projects.mts';
+import { selectProjects, type Selected } from '../selection/select-projects.mts';
 import { lockfileImpact } from '../selection/lockfile-impact.mts';
 import { comparisonBase, rootConfigFiles } from './context.mts';
-import type {
-  Comparison,
-  MonorepoPlan,
-  PlanProject,
-  ProjectRow,
-  SelectionCli,
-} from '../project-types.mts';
+import type { Comparison, MonorepoPlan, ProjectRow, SelectionCli } from '../project-types.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Analyzers = ReadonlyMap<string, readonly string[]>;
 export type PlannedSelection = {
@@ -23,6 +14,17 @@ export type PlannedSelection = {
   readonly rows: readonly ProjectRow[];
   readonly outside: readonly string[];
 };
+
+export function warnOfBasePlan(
+  { basePlanProblem }: Comparison,
+  stderr: { write(text: string): unknown },
+): void {
+  if (basePlanProblem !== undefined) {
+    stderr.write(
+      `nitpicker: The base's project plan cannot be read (${basePlanProblem}); settings from the base's projects list are ignored.\n`,
+    );
+  }
+}
 
 export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison {
   if (cli.options.all) {
@@ -35,20 +37,18 @@ export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison 
     cli,
   });
   const changed: readonly string[] = changedFiles({ repositoryRoot, mergeBaseSha });
-  const { plan: basePlan } = planInputsChanged({ repositoryRoot, mergeBaseSha, changed })
+  const { plan: basePlan, problem: basePlanProblem } = planInputsChanged({
+    repositoryRoot,
+    mergeBaseSha,
+    changed,
+  })
     ? basePlanOf({ ...plan, mergeBaseSha })
-    : { plan };
-  return { base, mergeBaseSha, changed, basePlan };
+    : { plan, problem: undefined };
+  return { base, mergeBaseSha, changed, basePlan, basePlanProblem };
 }
 
-const impactOfLockfiles: (request: {
-  readonly repositoryRoot: string;
-  readonly mergeBaseSha: string;
-  readonly projects: readonly PlanProject[];
-}) => ToolchainImpact = lockfileImpact;
-
 function foldersOf(plan: MonorepoPlan): ReadonlyMap<string, string> {
-  return new Map(plan.projects.map((project) => [project.path, project.folder ?? project.path]));
+  return new Map(plan.projects.map((project) => [project.path, project.folder]));
 }
 
 function choose(plan: MonorepoPlan, cli: SelectionCli, comparison: Comparison): Selected {
@@ -70,7 +70,7 @@ function choose(plan: MonorepoPlan, cli: SelectionCli, comparison: Comparison): 
     rootConfigFiles: rootConfigFiles(plan),
     impactOf:
       byChanges && comparison.mergeBaseSha !== undefined
-        ? impactOfLockfiles({
+        ? lockfileImpact({
             repositoryRoot: plan.repositoryRoot,
             mergeBaseSha: comparison.mergeBaseSha,
             projects: plan.projects,
@@ -117,9 +117,9 @@ export function selectionOf(plan: MonorepoPlan, cli: SelectionCli): PlannedSelec
   const { selection, outside: unclaimed } = choose(plan, cli, comparison);
   const submodules = submodulePaths(plan);
   const outside = unclaimed.filter((file) => !submodules.includes(file));
-  const rows = plan.projects.flatMap((project, index) => {
-    const entry = selection[index];
-    return entry === undefined ? [] : [{ project, selection: entry }];
-  });
+  const rows = plan.projects.map((project, index) => ({
+    project,
+    selection: present(selection[index]),
+  }));
   return { comparison, rows, outside };
 }

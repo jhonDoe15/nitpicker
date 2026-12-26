@@ -1,12 +1,13 @@
 //! The variables `StatementSwitchToExpressionSwitch` hoists above the arrow switch: those a colon case declares and a
 //! later case uses. The direct conversion prints their declarations first.
+use super::Context;
+use super::deep::builder::{local_classes, pretty_at, printable};
 use super::switch_cases::statements_of;
 use super::switch_fixes::{is_variable_use, rendered_declaration, written_type};
 use super::switch_scope::{declares, uses_original};
-use super::Context;
-use super::deep::builder::{local_classes, pretty_at, printable};
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// A variable a case declares: its declaration statement and its declarator.
@@ -28,32 +29,52 @@ pub(super) enum Hoisting<'t> {
 }
 
 fn name<'t>(context: &'t Context, declared: &Declared) -> &'t str {
-    declared.declarator.child_by_field_name("name").map_or("", |name| context.text(name))
+    declared
+        .declarator
+        .child_by_field_name("name")
+        .map_or("", |name| context.text(name))
 }
 
 /// The variables a case declares among its top-level statements, as `extractSymbolsDefinedInStatementBlock` lists them.
-pub(super) fn declared_in<'t>(case: Node<'t>) -> Vec<Declared<'t>> {
+pub(super) fn declared_in(case: Node<'_>) -> Vec<Declared<'_>> {
     let statements = statements_of(case);
-    let scoped = statements.first().and_then(|first| parent(*first)).is_some_and(|holder| holder.kind() == "block");
+    let scoped = statements
+        .first()
+        .and_then(|first| parent(*first))
+        .is_some_and(|holder| holder.kind() == "block");
     statements
         .into_iter()
         .filter(|statement| statement.kind() == "local_variable_declaration")
         .flat_map(|statement| {
-            children(statement).into_iter().filter(|part| part.kind() == "variable_declarator").map(move |declarator| Declared { statement, declarator, scoped })
+            children(statement)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+                .map(move |declarator| Declared {
+                    statement,
+                    declarator,
+                    scoped,
+                })
         })
         .collect()
 }
 
 fn uses(context: &Context, switch: Node, case: Node, wanted: &str) -> bool {
     let mut found = false;
-    walk(case, |node| found |= node.kind() == "identifier" && context.text(node) == wanted && is_variable_use(node) && uses_original(context, node, switch, wanted));
+    walk(case, |node| {
+        found |= node.kind() == "identifier"
+            && context.text(node) == wanted
+            && is_variable_use(node)
+            && uses_original(context, node, switch, wanted);
+    });
     found
 }
 
 fn bound_by_pattern(context: &Context, switch: Node, wanted: &str) -> bool {
     let mut found = false;
     walk(switch, |node| {
-        found |= node.kind() == "identifier" && context.text(node) == wanted && parent(node).is_some_and(|holder| matches!(holder.kind(), "type_pattern" | "record_pattern_component"))
+        found |= node.kind() == "identifier"
+            && context.text(node) == wanted
+            && parent(node).is_some_and(|holder| matches!(holder.kind(), "type_pattern" | "record_pattern_component"));
     });
     found
 }
@@ -62,7 +83,12 @@ fn declared_again(context: &Context, switch: Node, declared: &Declared) -> bool 
     let original = declared.declarator.child_by_field_name("name").map(|name| name.id());
     let wanted = name(context, declared);
     let mut found = false;
-    walk(switch, |node| found |= node.kind() == "identifier" && Some(node.id()) != original && context.text(node) == wanted && declares(node));
+    walk(switch, |node| {
+        found |= node.kind() == "identifier"
+            && Some(node.id()) != original
+            && context.text(node) == wanted
+            && declares(node);
+    });
     found
 }
 
@@ -82,7 +108,10 @@ pub(super) fn hoisting<'t>(context: &Context, switch: Node<'t>, cases: &[Node<'t
             if declared_again(context, switch, declared) {
                 return Hoisting::Conflict;
             }
-            if !hoisted.iter().any(|known| known.declarator.id() == declared.declarator.id()) {
+            if !hoisted
+                .iter()
+                .any(|known| known.declarator.id() == declared.declarator.id())
+            {
                 hoisted.push(*declared);
             }
         }
@@ -112,7 +141,11 @@ enum Printed {
 fn variable_type(context: &Context, declared: &Declared) -> Option<Printed> {
     let written = written_type(context, declared.statement)?;
     if written != "var" {
-        return Some(if written.trim_end().ends_with(']') { Printed::Array } else { Printed::Text(written.to_string()) });
+        return Some(if written.trim_end().ends_with(']') {
+            Printed::Array
+        } else {
+            Printed::Text(written.to_string())
+        });
     }
     let value = declared.declarator.child_by_field_name("value")?;
     let kind = context.resolver.type_of(value)?;
@@ -120,7 +153,14 @@ fn variable_type(context: &Context, declared: &Declared) -> Option<Printed> {
         return Some(Printed::Array);
     }
     let generic = matches!(&kind, Type::Class(_, arguments) if !arguments.is_empty());
-    let diamond = value.kind() != "object_creation_expression" || context.text(value).split('(').next().unwrap_or_default().replace(char::is_whitespace, "").ends_with("<>");
+    let diamond = value.kind() != "object_creation_expression"
+        || context
+            .text(value)
+            .split('(')
+            .next()
+            .unwrap_or_default()
+            .replace(char::is_whitespace, "")
+            .ends_with("<>");
     if !printable(&kind, value) || (generic && diamond) || local_classes(context) {
         return None;
     }
@@ -134,9 +174,16 @@ pub(super) fn rendered(context: &Context, switch: Node, hoisted: &[Declared]) ->
         text.push_str("{\n");
     }
     for declared in hoisted {
-        let Printed::Text(kind) = variable_type(context, declared)? else { return None };
-        text.push_str(&rendered_declaration(context, declared.statement, declared.declarator, &kind));
-        text.push_str(&format!(" {};\n", name(context, declared)));
+        let Printed::Text(kind) = variable_type(context, declared)? else {
+            return None;
+        };
+        text.push_str(&rendered_declaration(
+            context,
+            declared.statement,
+            declared.declarator,
+            &kind,
+        ));
+        let _ = writeln!(text, " {};", name(context, declared));
     }
     Some(text)
 }

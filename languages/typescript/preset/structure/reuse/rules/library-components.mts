@@ -1,4 +1,6 @@
-import { RULE_IDS, isScopePackage, reuseFinding } from '../typed/reuse-views.mts';
+import { isScopePackage } from '../../../eslint-config/scope-support.mts';
+import { RULE_IDS } from '../../../../../../shared/policy.mts';
+import { reuseFinding } from '../../../../../../shared/rules/reuse/reuse-finding.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import type { ImportFact, DefinitionFact } from '../typed/syntax-types.mts';
@@ -99,17 +101,10 @@ function librariesFor(
   );
 }
 
-function mostUsedPackage(packages: ReadonlyMap<string, ReadonlySet<string>>): Library | undefined {
-  const candidates = [...packages].map(([name, files]) => ({ name, count: files.size }));
-  return candidates.reduce<Library | undefined>(
-    (best, candidate) =>
-      best === undefined ||
-      candidate.count - best.count > 0 ||
-      (candidate.count === best.count && candidate.name.localeCompare(best.name) < 0)
-        ? candidate
-        : best,
-    undefined,
-  );
+function rankedPackages(packages: ReadonlyMap<string, ReadonlySet<string>>): Library[] {
+  return [...packages]
+    .map(([name, files]) => ({ name, count: files.size }))
+    .toSorted((left, right) => right.count - left.count || left.name.localeCompare(right.name));
 }
 
 function isComponent(definition: DefinitionFact): boolean {
@@ -184,10 +179,11 @@ function candidatesIn(fact: ReuseFact, components: Rendered, lookup: Lookup): Ca
       ({ libraries }) =>
         libraries.size > 0 && !importsFromAny(fact, new Set(libraries.keys()), lookup),
     )
-    .flatMap(({ definition, libraries }) => {
-      const library = mostUsedPackage(libraries);
-      return library === undefined ? [] : [{ fact, definition, library }];
-    });
+    .flatMap(({ definition, libraries }) =>
+      rankedPackages(libraries)
+        .slice(0, 1)
+        .map((library) => ({ fact, definition, library })),
+    );
 }
 
 export function redefinedLibraryComponentFindings(

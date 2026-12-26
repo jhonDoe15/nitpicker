@@ -3,6 +3,7 @@ import { makeFact } from '../scanning/facts.mts';
 import { blankComments, lineAt } from '../scanning/scan.mts';
 import { patternLength } from '../scanning/pattern-length.mts';
 import type { Bounds, Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Statement = { text: string; readonly line: number };
 type ClassBody = {
@@ -31,10 +32,14 @@ function numberFrom(pattern: RegExp, text: string): number | undefined {
   return found === undefined ? undefined : Number(found);
 }
 
-function appendContinuation(last: Statement | undefined, line: string): void {
-  if (last !== undefined) {
+function continueLast(statements: readonly Statement[], line: string): void {
+  for (const last of statements.slice(-1)) {
     last.text += ` ${line.trim()}`;
   }
+}
+
+function bracketBalance(line: string): number {
+  return (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
 }
 
 function statementsOf(lines: readonly string[], startLine: number): Statement[] {
@@ -46,10 +51,9 @@ function statementsOf(lines: readonly string[], startLine: number): Statement[] 
     if (open === 0 && line.trim() !== '' && leadingSpaces(line) === indent) {
       statements.push({ text: line.trim(), line: startLine + offset });
     } else if (open > 0) {
-      appendContinuation(statements.at(-1), line);
+      continueLast(statements, line);
     }
-    open += (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
-    open = Math.max(open, 0);
+    open = Math.max(open + bracketBalance(line), 0);
   }
   return statements;
 }
@@ -58,31 +62,36 @@ function classBodies(text: string): ClassBody[] {
   const lines = text.split(/\r?\n/u);
   return [...text.matchAll(CLASS)].map((match) => {
     const start = lineAt(text, match.index);
-    const bodyLines: string[] = [];
-    for (const line of lines.slice(start)) {
-      if (line.trim() !== '' && leadingSpaces(line) <= (match[1] ?? '').length) {
-        break;
-      }
-      bodyLines.push(line);
-    }
-    return { name: match[2] ?? '', bases: match[3] ?? '', start, bodyLines };
+    const after = lines.slice(start);
+    const end = after.findIndex(
+      (line) => line.trim() !== '' && leadingSpaces(line) <= textOf(match[1]).length,
+    );
+    return {
+      name: textOf(match[2]),
+      bases: match[3] ?? '',
+      start,
+      bodyLines: end === -1 ? after : after.slice(0, end),
+    };
   });
 }
 
 function patternBounds(text: string): { readonly min?: number; readonly max?: number } {
   const regex = PATTERN.exec(text)?.[2];
-  return regex === undefined ? {} : (patternLength(regex) ?? {});
+  return regex === undefined ? {} : (patternLength(regex, { python: true }) ?? {});
 }
 
 export function pythonFacts(file: string, source: string): Fact[] {
   const text = blankComments(source, { hash: true });
-  return classBodies(text).flatMap((entity) => {
-    const statements = statementsOf(entity.bodyLines, entity.start + 1);
-    const table = statements
-      .map(({ text: statement }) => TABLE.exec(statement)?.[1] ?? DB_TABLE.exec(statement)?.[1])
-      .find((name) => name !== undefined);
-    const isTable = entity.bases.includes('SQLModel') && /table\s*=\s*True/u.test(entity.bases);
-    return statements.flatMap(({ text: statement, line }) => {
+  return classBodies(text)
+    .flatMap((entity) => {
+      const statements = statementsOf(entity.bodyLines, entity.start + 1);
+      const table = statements
+        .map(({ text: statement }) => TABLE.exec(statement)?.[1] ?? DB_TABLE.exec(statement)?.[1])
+        .find((name) => name !== undefined);
+      const isTable = entity.bases.includes('SQLModel') && /table\s*=\s*True/u.test(entity.bases);
+      return statements.map((statement) => ({ ...statement, entity, table, isTable }));
+    })
+    .flatMap(({ text: statement, line, entity, table, isTable }) => {
       const field = STATEMENT.exec(statement)?.[1];
       if (field === undefined || field.startsWith('__')) {
         return [];
@@ -117,7 +126,6 @@ export function pythonFacts(file: string, source: string): Fact[] {
         ...(validated ? [makeFact({ ...names, kind: 'validation', bounds: finite(bounds) })] : []),
       ];
     });
-  });
 }
 
 function finite(bounds: Bounds): Bounds {

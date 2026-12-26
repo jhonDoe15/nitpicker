@@ -2,25 +2,23 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { type PlanRequest, lintRecipe } from '../plan/lint-recipe.mts';
 import type { FixContext, Planned, Project, ReplaceEdit } from '../typed/project-types.mts';
-import {
-  type ImporterReference,
-  declined,
-  productionScope,
-  referencesTo,
-  renameEdits,
-  replaceEdit,
-  verifyEdits,
-} from '../typed/project-views.mts';
+import type { ImporterReference } from '../model/reference-types.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { productionScope } from '../model/project-model.mts';
+import { referencesTo } from '../model/module-references.mts';
+import { renameEdits } from '../edits/symbol-rename.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 import {
   type TargetOrigin,
   type WrapperDeclaration,
-  importSpecifier,
-  removalEdit,
   targetOrigin,
   wrapperDeclaration,
-} from '../typed/wrapper-views.mts';
-import { keptImport } from '../imports/retarget.mts';
+} from './wrapper-target.mts';
+import { importSpecifier, keptImport } from '../imports/retarget.mts';
+import { removalEdit } from '../reuse/declarations.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
 
 const ts = typescriptApi();
 
@@ -60,7 +58,7 @@ function importerEdits(
   const declaration = { path: importer, start: node.getStart(), end: node.end };
   const uses = renamed.edits.filter((edit) => edit.path === importer && !inside(edit, declaration));
   const rebuilt = keptImport(node, clause, kept);
-  const added = `import { ${origin.imported} } from '${importSpecifier(project, importer, origin.module)}';`;
+  const added = `import { ${origin.imported} } from ${quoted(importSpecifier(project, importer, origin.module), "'")};`;
   const text =
     origin.module === importer ? rebuilt : `${rebuilt}${rebuilt === '' ? '' : '\n'}${added}`;
   return { edits: [replaceEdit(importer, [declaration.start, declaration.end], text), ...uses] };
@@ -71,6 +69,24 @@ type CallerRequest = {
   readonly origin: TargetOrigin;
 };
 
+function specifierNamed(
+  node: TypeScript.ImportDeclaration | undefined,
+  exported: string,
+): TypeScript.ImportSpecifier | undefined {
+  const bindings = node?.importClause?.namedBindings;
+  return bindings !== undefined && ts.isNamedImports(bindings)
+    ? bindings.elements.find((each) => (each.propertyName ?? each.name).text === exported)
+    : undefined;
+}
+
+function isOpaque(
+  kind: ImporterReference['kind'],
+  node: TypeScript.ImportDeclaration | undefined,
+): boolean {
+  const clause = node?.importClause;
+  return kind !== 'import' || clause?.name !== undefined || clause?.namedBindings !== undefined;
+}
+
 function callerEdit(
   context: FixContext,
   project: Project,
@@ -78,17 +94,11 @@ function callerEdit(
 ): Planned<ReplaceEdit> {
   const { importer, kind } = reference;
   const node = ts.isImportDeclaration(reference.node) ? reference.node : undefined;
-  const bindings = node?.importClause?.namedBindings;
-  const element =
-    bindings !== undefined && ts.isNamedImports(bindings)
-      ? bindings.elements.find((each) => (each.propertyName ?? each.name).text === wrapper.exported)
-      : undefined;
-  if (kind === 'import' && node !== undefined && element !== undefined) {
+  const element = specifierNamed(node, wrapper.exported);
+  if (node !== undefined && element !== undefined) {
     return importerEdits(context, project, { importer, node, element, origin });
   }
-  const opaque =
-    kind !== 'import' || node?.importClause?.name !== undefined || bindings !== undefined;
-  return opaque
+  return isOpaque(kind, node)
     ? declined(`${importer} refers to the wrapper in a form --fix does not retarget`)
     : { edits: [] };
 }
@@ -136,33 +146,51 @@ function ownEdits(
   return { edits: [removalEdit(name, declaration.statement), ...uses] };
 }
 
-function planMessage({ context, project, name, message }: PlanRequest): Planned | undefined {
-  const [, wrapperName] = MESSAGE.exec(message.message) ?? [];
+type Wrapper = { readonly declaration: WrapperDeclaration; readonly origin: TargetOrigin };
+
+function wrapperIn(project: Project, name: string, message: string): Wrapper | undefined {
+  const [, wrapperName] = MESSAGE.exec(message) ?? [];
   const declaration =
     wrapperName === undefined
       ? undefined
       : wrapperDeclaration(project.sourceFile(name), wrapperName);
   const origin =
     declaration === undefined ? undefined : targetOrigin(project, { name, fn: declaration.fn });
-  if (declaration === undefined || origin === undefined) {
+  return declaration === undefined || origin === undefined ? undefined : { declaration, origin };
+}
+
+function exportedAs({ messageId, message }: PlanRequest['message']): string | undefined {
+  return messageId === 'forwardingWrapper' ? EXPORTED.exec(message)?.[1] : undefined;
+}
+
+function importersEdits(
+  context: FixContext,
+  project: Project,
+  { exported, name, origin }: { exported: string | undefined; name: string; origin: TargetOrigin },
+): Planned<ReplaceEdit> {
+  return exported === undefined
+    ? { edits: [] }
+    : callerEdits(context, project, { wrapper: { path: name, exported }, origin });
+}
+
+export function planMessage({ context, project, name, message }: PlanRequest): Planned | undefined {
+  const wrapper = wrapperIn(project, name, message.message);
+  if (wrapper === undefined) {
     return declined(
       'the target is not a named import or a named export --fix can point callers at',
     );
   }
-  const exported =
-    message.messageId === 'forwardingWrapper' ? EXPORTED.exec(message.message)?.[1] : undefined;
-  const callers =
-    exported === undefined
-      ? { edits: [] }
-      : callerEdits(context, project, { wrapper: { path: name, exported }, origin });
-  const own =
-    callers.declined === undefined
-      ? ownEdits(context, project, { name, declaration, origin })
-      : callers;
+  const { declaration, origin } = wrapper;
+  const exported = exportedAs(message);
+  const callers = importersEdits(context, project, { exported, name, origin });
+  if (callers.declined !== undefined) {
+    return callers;
+  }
+  const own = ownEdits(context, project, { name, declaration, origin });
   if (own.declined !== undefined) {
     return own;
   }
-  const edits = [...own.edits, ...(callers.edits ?? [])];
+  const edits = [...own.edits, ...callers.edits];
   const unsafe = verifyEdits(context, project, edits);
   return unsafe === undefined ? { edits } : declined(unsafe);
 }

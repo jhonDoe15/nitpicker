@@ -1,30 +1,27 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../../languages/typescript/preset/eslint-plugin/index.mts';
-import { i18nRuleIds as untypedI18nRuleIds } from '../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
+import { i18nRuleIds } from '../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 import {
-  reactRuleIds as untypedReactRuleIds,
-  reactTestRuleIds as untypedReactTestRuleIds,
+  reactRuleIds,
+  reactTestRuleIds,
 } from '../../languages/typescript/preset/eslint-config/react/react-rules.mts';
-import { SPRING_ARCH_RULES as UNTYPED_SPRING_ARCH_RULES } from '../../languages/java/adapters/spring-arch/spring-arch.mts';
-import { KOTLIN_EXCEPTION_RULES as UNTYPED_KOTLIN_EXCEPTION_RULES } from '../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
-import { KOTLIN_SOURCE_MESSAGES as UNTYPED_KOTLIN_SOURCE_MESSAGES } from '../../languages/java/adapters/kotlin/scan/kotlin-scan.mts';
-import { leftOutPmdRules as untypedLeftOutPmdRules } from '../../languages/java/reference/pmd-rules.mts';
-import {
-  CATALOG_TOOLS as UNTYPED_CATALOG_TOOLS,
-  readCatalog as untypedReadCatalog,
-} from '../../languages/java/messages/rule-messages.mts';
+import { SPRING_ARCH_RULES } from '../../languages/java/adapters/spring-arch/spring-arch.mts';
+import { KOTLIN_EXCEPTION_RULES } from '../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
+import { KOTLIN_SOURCE_MESSAGES } from '../../languages/java/adapters/kotlin/scan/kotlin-scan.mts';
+import { leftOutPmdRules } from '../../languages/java/reference/pmd-rules.mts';
+import { CATALOG_TOOLS, readCatalog } from '../../languages/java/messages/rule-messages.mts';
 import {
   RUFF_IGNORE as UNTYPED_RUFF_IGNORE,
   RUFF_SELECT as UNTYPED_RUFF_SELECT,
 } from '../../languages/python/catalog/rules/python-rule-ids.mts';
-import { PYTHON_TOP_LEVEL_EXCEPTION_RULES as UNTYPED_PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../languages/python/catalog/python-config.mts';
-import { RULE_HINTS as UNTYPED_RULE_HINTS } from '../../languages/python/rules/rule-hints.mts';
-import { RULES as UNTYPED_RULES } from '../../shared/policy.mts';
+import { PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../languages/python/catalog/python-config.mts';
+import { RULE_HINTS } from '../../languages/python/rules/rule-hints.mts';
+import { RULES } from '../../shared/policy.mts';
 import {
   CODING_STANDARDS_RULES as UNTYPED_CODING_STANDARDS_RULES,
   DEPENDENCY_RULES as UNTYPED_DEPENDENCY_RULES,
-  toolsOf as untypedToolsOf,
+  toolsOf,
 } from '../../shared/exceptions/rule-tools.mts';
 import { PRESETS } from '../../shared/reference/entry.mts';
 import { PAGES } from '../../shared/reference/pages.mts';
@@ -37,26 +34,10 @@ import {
 import { fieldAt, fieldsOf } from '../../scripts/json/fields.mts';
 import { parseJson, textsOf } from '../../shared/values/readers.mts';
 
-type Hint = { tool: string; rules?: unknown; prefix?: unknown };
-
-const i18nRuleIds: readonly string[] = untypedI18nRuleIds;
-const reactRuleIds: readonly string[] = untypedReactRuleIds;
-const reactTestRuleIds: readonly string[] = untypedReactTestRuleIds;
-const SPRING_ARCH_RULES: readonly string[] = UNTYPED_SPRING_ARCH_RULES;
-const KOTLIN_EXCEPTION_RULES: readonly string[] = UNTYPED_KOTLIN_EXCEPTION_RULES;
-const KOTLIN_SOURCE_MESSAGES: unknown = UNTYPED_KOTLIN_SOURCE_MESSAGES;
-const leftOutPmdRules: () => string[] = untypedLeftOutPmdRules;
-const CATALOG_TOOLS: readonly string[] = UNTYPED_CATALOG_TOOLS;
-const readCatalog: (tool: string) => Readonly<Record<string, unknown>> = untypedReadCatalog;
 const RUFF_IGNORE: readonly string[] = textsOf(UNTYPED_RUFF_IGNORE);
 const RUFF_SELECT: readonly string[] = textsOf(UNTYPED_RUFF_SELECT);
-const PYTHON_TOP_LEVEL_EXCEPTION_RULES: readonly string[] =
-  UNTYPED_PYTHON_TOP_LEVEL_EXCEPTION_RULES;
-const RULE_HINTS: readonly Hint[] = UNTYPED_RULE_HINTS;
-const RULES: readonly { id: string; check: string }[] = UNTYPED_RULES;
 const CODING_STANDARDS_RULES: readonly string[] = textsOf(UNTYPED_CODING_STANDARDS_RULES);
 const DEPENDENCY_RULES: readonly string[] = textsOf(UNTYPED_DEPENDENCY_RULES);
-const toolsOf: (rule: string) => string[] | undefined = untypedToolsOf;
 
 const entries = readReferenceEntries();
 const index = indexEntries(entries);
@@ -110,7 +91,7 @@ describe('the rule reference', () => {
         .map((rule) => ({ tool, rule })),
     );
 
-    expect(leftOut.length).toBeGreaterThan(0);
+    expect(leftOut.includes('ReplaceJavaUtilDate')).toBe(true);
     expect(findings.length).toBeGreaterThan(CATALOG_TOOLS.length);
     expect(missingFindings(findings)).toEqual([]);
     expect(missingFindings(leftOut.map((rule) => ({ tool: 'pmd', rule })))).toEqual(
@@ -150,7 +131,7 @@ describe('the rule reference', () => {
       (name) => !(disabled.includes(name) || defaultOff.includes(name)),
     );
 
-    expect(turnedOn.length).toBeGreaterThan(0);
+    expect(turnedOn.includes('AddressSelection')).toBe(true);
     expect(
       missingFindings([
         ...turnedOn.map((rule) => ({ tool: 'errorprone', rule })),
@@ -174,7 +155,7 @@ describe('the rule reference', () => {
         textsOf(names).map((name) => ({ tool: 'detekt', rule: `detekt.${ruleset}.${name}` })),
     );
 
-    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.map(({ rule }) => rule).includes('detekt.complexity.LargeClass')).toBe(true);
     expect(missingFindings(rules)).toEqual([]);
   });
 
@@ -197,7 +178,7 @@ describe('the rule reference', () => {
     const exact = hinted.filter(({ prefix }) => !prefix).map(({ tool, rule }) => `${tool}/${rule}`);
     const families = hinted.filter(({ prefix }) => prefix);
 
-    expect(exact.length).toBeGreaterThan(0);
+    expect(exact.includes('ruff/UP031')).toBe(true);
     expect(missingNames(exact)).toEqual([]);
     expect(
       families.filter(
@@ -212,7 +193,7 @@ describe('the rule reference', () => {
       (selector) => !ruffCodes.some((code) => code.startsWith(selector)),
     );
 
-    expect(RUFF_SELECT.length).toBeGreaterThan(0);
+    expect(RUFF_SELECT.includes('F')).toBe(true);
     expect(unreported).toEqual([]);
     expect(ruffCodes.filter((code) => RUFF_IGNORE.includes(code))).toEqual([]);
   });
@@ -225,7 +206,7 @@ describe('the rule reference', () => {
     );
     const sent = checks.filter(({ presetKeys }) => presetKeys?.['python'] === 'python.exceptions');
 
-    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.map(({ rule }) => rule).includes('domain-imports-io')).toBe(true);
     expect(sent.filter(({ rule }) => PYTHON_TOP_LEVEL_EXCEPTION_RULES.includes(rule))).toEqual([]);
     expect(
       checks.filter(
@@ -257,7 +238,9 @@ describe('the rule reference', () => {
       )
       .map(({ id }) => id);
 
-    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.map(({ id }) => id).includes('archunit/contract-infrastructure-type')).toBe(
+      true,
+    );
     expect(malformed).toEqual([]);
   });
 });

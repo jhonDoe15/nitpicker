@@ -1,14 +1,10 @@
 import ast
 
 from checks.common import functions_of
+from nodes.enclosing import enclosing_class
+from nodes.values import unwrap_await
 from security.resolve.classes import bases_of, class_facts
-from security.resolve.scopes import (
-    FUNCTIONS,
-    definition,
-    enclosing_class,
-    is_enum_class,
-    module_where,
-)
+from security.resolve.scopes import FUNCTIONS, definition, is_enum_class, module_where
 from unreturned.annotations import result_names
 
 SELF_NAMES = {"self", "cls"}
@@ -48,7 +44,7 @@ def has_unresolved_base(cls, context):
     return any(definition(base, where) is None for base in cls.bases)
 
 
-def is_self_call(call, context):
+def is_self_call(call):
     owner = call.func.value if isinstance(call.func, ast.Attribute) else None
     return isinstance(owner, ast.Name) and owner.id in SELF_NAMES
 
@@ -58,7 +54,7 @@ def target_of(call, context):
     if isinstance(call.func, ast.Name):
         found = definition(call.func, where, kinds=FUNCTIONS)
         return (found[0], found[1].context) if found else None
-    if is_self_call(call, context):
+    if is_self_call(call):
         cls = enclosing_class(call, context)
         return method_in(cls, context, call.func.attr) if cls is not None else None
     if isinstance(call.func, ast.Attribute) and not is_enum_class(
@@ -93,10 +89,6 @@ def declared_type(function, context):
     return result_names(function.returns, context.aliases)
 
 
-def unwrapped(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
 def returned_evidence(project):
     found = {}
     for context in project.contexts.values():
@@ -104,11 +96,11 @@ def returned_evidence(project):
             names = result_names(function.returns, context.aliases)
             for node in ast.walk(function):
                 call = (
-                    unwrapped(node.value)
+                    unwrap_await(node.value)
                     if isinstance(node, ast.Return) and node.value
                     else None
                 )
-                if names and isinstance(call, ast.Call) and is_self_call(call, context):
+                if names and isinstance(call, ast.Call) and is_self_call(call):
                     found.setdefault(call.func.attr, set()).add(names)
     return {name: next(iter(kinds)) for name, kinds in found.items() if len(kinds) == 1}
 
@@ -117,7 +109,7 @@ def call_type(call, context):
     located = target_of(call, context)
     if located is not None:
         return declared_type(*located)
-    if not is_self_call(call, context):
+    if not is_self_call(call):
         return None
     cls = enclosing_class(call, context)
     if cls is None or not has_unresolved_base(cls, context):

@@ -1,7 +1,7 @@
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
-import { strictPresetConfig as untypedStrictPresetConfig } from '../../typescript/preset/eslint-config/strict.mts';
+import { strictPresetConfig } from '../../typescript/preset/eslint-config/strict.mts';
 import { defaultResolvedLayout } from '../../typescript/preset/layout.mts';
 import {
   JAVASCRIPT_ONLY_RULES,
@@ -12,14 +12,13 @@ import {
 
 type ConfigEntry = Linter.Config;
 
-const strictPresetConfig: (layout: typeof defaultResolvedLayout, options: object) => ConfigEntry[] =
-  untypedStrictPresetConfig;
-
 function isLinterConfig(value: unknown): value is Linter.Config {
   return typeof value === 'object' && value !== null;
 }
 
 const javascript = { preset: 'javascript' };
+const REWRITTEN_SELECTOR =
+  "AssignmentExpression[left.type='MemberExpression']:not([left.object.name='exports']):not([left.object.name='module'][left.property.name='exports']):not([left.object.object.name='module'][left.object.property.name='exports'])";
 const JAVASCRIPT_FILES = '**/*.{js,mjs,cjs,jsx}';
 const TYPESCRIPT_FILES = '**/*.{ts,mts,cts}';
 
@@ -192,6 +191,25 @@ describe('applyJavascriptDialect', () => {
     ]);
   });
 
+  it('rewrites a restriction written as a selector string', () => {
+    const selector = "AssignmentExpression[left.type='MemberExpression']";
+    const entries: ConfigEntry[] = [{ rules: { 'no-restricted-syntax': ['error', selector] } }];
+    const [, forJavascript] = applyJavascriptDialect(entries, javascript);
+    const [rewritten] = listOf(forJavascript?.rules?.['no-restricted-syntax']).slice(1);
+    expect(rewritten).toBe(REWRITTEN_SELECTOR);
+  });
+
+  it('rewrites a restriction object in place, keeping its message', () => {
+    const selector = "AssignmentExpression[left.type='MemberExpression']";
+    const entries: ConfigEntry[] = [
+      { rules: { 'no-restricted-syntax': ['error', { selector, message: 'no mutation' }] } },
+    ];
+    const [, forJavascript] = applyJavascriptDialect(entries, javascript);
+    const [rewritten] = listOf(forJavascript?.rules?.['no-restricted-syntax']).slice(1);
+    expect(fieldOf(rewritten, 'message')).toBe('no mutation');
+    expect(fieldOf(rewritten, 'selector')).toBe(REWRITTEN_SELECTOR);
+  });
+
   it('does not filter a no-restricted-syntax rule that is not an array', () => {
     const entries: ConfigEntry[] = [{ rules: { 'no-restricted-syntax': 'off' } }];
     expect(applyJavascriptDialect(entries, javascript)).toEqual(entries);
@@ -199,15 +217,16 @@ describe('applyJavascriptDialect', () => {
 });
 
 describe('the dialect applied to files', () => {
-  const restrictedSyntax = strictPresetConfig(defaultResolvedLayout, {}).filter(
-    (entry) => entry.rules?.['no-restricted-syntax'] !== undefined,
-  );
+  const restrictedSyntax = strictPresetConfig(defaultResolvedLayout, {}).flatMap((entry) => {
+    const setting = entry.rules?.['no-restricted-syntax'];
+    return setting === undefined ? [] : [{ ...entry, rules: { 'no-restricted-syntax': setting } }];
+  });
   const linter = new Linter({ configType: 'flat' });
-  const config = applyJavascriptDialect(restrictedSyntax, javascript);
+  const config = applyJavascriptDialect(restrictedSyntax, javascript).filter(isLinterConfig);
 
   function messages(filename: string, code: string) {
     return linter
-      .verify(code, config.filter(isLinterConfig), { filename })
+      .verify(code, config, { filename })
       .filter(({ ruleId }) => ruleId === 'no-restricted-syntax')
       .map(({ message }) => message);
   }
@@ -235,7 +254,9 @@ describe('the dialect applied to files', () => {
   it('keeps the TypeScript rules for .ts files of a JavaScript project', () => {
     const typescript = messages(`${domain}/mode.ts`, 'export enum Mode { On }');
     const plainJavascript = messages(`${domain}/mode.js`, 'export const mode = 1;');
-    expect(typescript.length).toBeGreaterThan(0);
+    expect(typescript).toEqual([
+      "Do not declare an `enum`. Use a union of string literals: `type Mode = 'read' | 'write'`.",
+    ]);
     expect(plainJavascript).toEqual([]);
   });
 });

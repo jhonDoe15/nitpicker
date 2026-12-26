@@ -9,11 +9,11 @@ import { useGitFixtures } from '../../../../../../../core/diff/git/test-support/
 import { compareFindings } from '../../../../../../../core/diff/comparison/compare.mts';
 import { withoutGeneratedSources } from '../../../../generated/generated-sources.mts';
 import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
-import type { ClassFact, FunctionFact, RuleFinding } from '../../test-support/facts.mts';
+import type { ClassFact, FunctionFact } from '../../test-support/facts.mts';
 import { routed, routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, klass, parameter } from '../../test-support/loose-facts.mts';
-import { forward, params } from './forwarding-support.mts';
+import { forward, params } from './test-support/forwarding-support.mts';
 import { methodAliasFindings } from './method-aliases.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -30,8 +30,6 @@ const total = (overrides: Loose = {}) =>
     ...overrides,
   });
 const cart = klass('Cart');
-const withoutGenerated: (findings: RuleFinding[], root: string) => RuleFinding[] =
-  withoutGeneratedSources;
 
 const findingsFor = (
   functions: FunctionFact[],
@@ -267,6 +265,16 @@ describe('method alias identity and generated sources', () => {
     const findings = run(methodAliasFindings, facts);
 
     expect(findings).toHaveLength(3);
-    expect(withoutGenerated(findings, root).map(({ path: found }) => found)).toEqual([handWritten]);
+    expect(withoutGeneratedSources(findings, root).map(({ path: found }) => found)).toEqual([
+      handWritten,
+    ]);
+  });
+});
+
+describe('method alias facts without annotations', () => {
+  it('reports an alias recorded without an annotation list', () => {
+    const findings = findingsFor([sum(), total({ annotations: undefined })]);
+
+    expect(summary(findings)).toEqual([`${METHOD_ALIAS_RULE} Cart.total 5`]);
   });
 });

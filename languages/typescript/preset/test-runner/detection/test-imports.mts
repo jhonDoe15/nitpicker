@@ -2,7 +2,7 @@ import { textOf } from '../../../../../shared/values/readers.mts';
 import { largest } from '../typed/shared-views.mts';
 import type { DetectionLayout, RunnerEvidence } from '../typed/command-types.mts';
 import { TEST_RUNNERS } from '../runners.mts';
-import { projectText } from '../../test-environment/dom-code/dom-tests.mts';
+import { projectText } from '../../test-environment/dom-code/directives/dom-tests.mts';
 import {
   defaultTestFiles,
   mergedTestFiles,

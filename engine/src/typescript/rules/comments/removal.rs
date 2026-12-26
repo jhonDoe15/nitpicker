@@ -1,7 +1,6 @@
-//! The fix of `no-comments` (`fixes/comments/comment-removal.mts`): remove the comment, with its line when it stands
-//! alone, its leading padding when it ends the line, or the spaces after it when it opens one, and a space in its
-//! place when removing it would join two words or two operators. A comment inside JSX braces or spanning lines
-//! in the middle of code is left alone.
+//! The fix of `no-comments`: remove the comment, with its line when it stands alone, its leading padding when it ends
+//! the line, or the spaces after it when it opens one, and a space in its place when removing it would join two words
+//! or two operators. A comment inside JSX braces or spanning lines in the middle of code is left alone.
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
@@ -43,7 +42,8 @@ fn alone_on_line(text: &str, (start, end): (usize, usize)) -> Option<(usize, usi
     let line_start = text[..start].rfind('\n').map_or(0, |at| at + 1);
     let newline = text[end..].find('\n').map(|at| at + end);
     let line_end = newline.unwrap_or(text.len());
-    (is_blank(&text[line_start..start]) && is_blank(&text[end..line_end])).then(|| (line_start, newline.map_or(text.len(), |at| at + 1)))
+    (is_blank(&text[line_start..start]) && is_blank(&text[end..line_end]))
+        .then(|| (line_start, newline.map_or(text.len(), |at| at + 1)))
 }
 
 fn inline_removal(text: &str, (start, end): (usize, usize)) -> (usize, usize, &'static str) {
@@ -67,10 +67,16 @@ pub fn removal(file_text: &str, program: Node, (start, end): (u32, u32), value: 
     if inside_jsx(program, start) {
         return None;
     }
-    let base = if file_text.starts_with(BYTE_ORDER_MARK) { BYTE_ORDER_MARK.len() } else { 0 };
+    let base = if file_text.starts_with(BYTE_ORDER_MARK) {
+        BYTE_ORDER_MARK.len()
+    } else {
+        0
+    };
     let text = &file_text[base..];
     let range = (start as usize - base, end as usize - base);
-    let edit = |(from, to, replacement): (usize, usize, &str)| Some(Edit::replace((from + base) as u32, (to + base) as u32, replacement));
+    let edit = |(from, to, replacement): (usize, usize, &str)| {
+        Some(Edit::replace((from + base) as u32, (to + base) as u32, replacement))
+    };
     if let Some((from, to)) = alone_on_line(text, range) {
         return edit((from, to, ""));
     }

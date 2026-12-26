@@ -1,9 +1,11 @@
 import type { FixOutcome, FixSettings } from './typed/fix-types.mts';
 import { languageEntry } from '../languages/language-table.mts';
 
-/** The fixer of a preset whose language core loads on demand; undefined for the others. */
-export function languageFixer(
-  preset: string | undefined,
-): ((settings: FixSettings) => FixOutcome) | undefined {
-  return languageEntry(preset)?.fix;
+/** The fixer of a preset's language, which must be loaded first. */
+export function languageFixer(preset: string | undefined): (settings: FixSettings) => FixOutcome {
+  const entry = languageEntry(preset);
+  if (entry === undefined) {
+    throw new Error(`no language fixes the ${String(preset)} preset`);
+  }
+  return entry.fix;
 }

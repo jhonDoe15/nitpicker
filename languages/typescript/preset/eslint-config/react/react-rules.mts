@@ -2,7 +2,7 @@ import { extraAccessibilityRuleNames } from './rules/accessibility/accessibility
 import { nitpickerReactRuleIds } from './rules/nitpicker-rules.mts';
 import { thirdPartyReactRuleIds } from './rules/third-party-rules.mts';
 
-export { stylingApproaches } from '../../eslint-plugin/rules/react/react-single-styling-approach.mts';
+export const stylingApproaches = ['class-names', 'css-in-js', 'inline-style', 'style-sheet'];
 
 export const defaultStylingApproach = 'class-names';
 

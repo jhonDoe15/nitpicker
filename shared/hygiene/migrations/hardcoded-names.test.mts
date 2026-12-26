@@ -157,3 +157,18 @@ describe('hardcoded names in migrations', () => {
     expect(summary(findings)).toEqual([['drizzle/0001_users.sql', 'owner-name', 2]]);
   });
 });
+
+describe('hardcoded names at the edges of a file', () => {
+  it('reads a last line without a newline and a language without comment rules', () => {
+    const findings = check({ [`${FLYWAY}/V5__a.groovy`]: 'sql "select * from public.users"' });
+
+    expect(summary(findings)).toEqual([[`${FLYWAY}/V5__a.groovy`, 'public-schema', 1]]);
+    expect(findings[0]?.message.split('`')[3]).toBe('sql "select * from public.users"');
+  });
+
+  it('passes over a listed migration that is missing', () => {
+    const context = { projectRoot: '.', files: ['migrations/1_gone.sql'] };
+
+    expect(hardcodedNameFindings('repository-hygiene', context)).toEqual([]);
+  });
+});

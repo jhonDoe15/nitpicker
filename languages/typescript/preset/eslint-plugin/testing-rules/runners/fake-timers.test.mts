@@ -1,4 +1,3 @@
-import { rule as noWaitFor } from '../../rules/test-runtime/assertions/no-wait-for-with-fake-timers.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
@@ -7,7 +6,7 @@ const nodeMock = "import { mock } from 'node:test';";
 const sinonImport = "import sinon from 'sinon';";
 const lines = (...parts: string[]) => parts.join('\n');
 
-ruleTester.run('no-wait-for-with-fake-timers across runners', noWaitFor, {
+ruleTester.run('no-wait-for-with-fake-timers across runners', {
   valid: [
     lines(waitFor, "it('real', async () => { await waitFor(check); });"),
     lines(
@@ -60,6 +59,20 @@ ruleTester.run('no-wait-for-with-fake-timers across runners', noWaitFor, {
       "it('restored', async function () { this.clock.restore(); await waitFor(check); });",
     ),
     lines(waitFor, "it('stub', async () => { sinon.stub(api, 'load'); await waitFor(check); });"),
+    lines(
+      waitFor,
+      "it('unknown', async () => { getTimers().withGlobal(window).install(); await waitFor(check); });",
+    ),
+    lines(
+      "import { createSandbox } from 'sinon';",
+      waitFor,
+      "it('sandbox', async () => { createSandbox().install(); await waitFor(check); });",
+    ),
+    lines(
+      sinonImport,
+      waitFor,
+      "it('dynamic', async () => { const made = sinon[name](); await waitFor(check); });",
+    ),
   ],
   invalid: [
     {
@@ -140,6 +153,23 @@ ruleTester.run('no-wait-for-with-fake-timers across runners', noWaitFor, {
         waitFor,
         "it('installed', async () => { const clock = FakeTimers.install(); await waitFor(check); });",
       ),
+      lines(
+        "import { withGlobal } from '@sinonjs/fake-timers';",
+        waitFor,
+        "it('global', async () => { withGlobal(window).install(); await waitFor(check); });",
+      ),
+      lines(
+        "import FakeTimers from '@sinonjs/fake-timers';",
+        waitFor,
+        "it('global', async () => { FakeTimers.withGlobal(window).install(); await waitFor(check); });",
+      ),
     ].map((code) => ({ code, errors: [{ messageId: 'clockWait' }] })),
+    {
+      code: lines(
+        'import { "waitFor" as settle } from \'@testing-library/react\';',
+        "it('fake', async () => { jest.useFakeTimers(); await settle(check); });",
+      ),
+      errors: [{ messageId: 'fakeWait' }],
+    },
   ],
 });

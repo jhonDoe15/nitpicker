@@ -1,4 +1,5 @@
-import { editDistance, prefixesOf } from '../typed/shared-views.mts';
+import { editDistance } from '../../../../../shared/messages/closest-match.mts';
+import { prefixesOf } from '../../../../../shared/paths/prefixes.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import type {
   ClasspathMetadata,
@@ -48,6 +49,7 @@ export function knownKeys({ metadata, classes, references }: KnownInput): KnownI
   const index: KnownIndex = {
     exact: new Set(),
     open: new Set(),
+    presence: new Set(references.presence.map((name) => relaxKey(name))),
     owned: new Set(),
     claimed: new Set(),
     removed: new Map(),
@@ -132,7 +134,7 @@ function corrected(index: KnownIndex, key: string): string | undefined {
   );
   const parent = segments.slice(0, depth).join('.');
   const near = childrenOf(index, parent).find((node) =>
-    isTypo(segments[depth] ?? '', node.split('.').at(-1) ?? ''),
+    isTypo(String(segments[depth]), node.replace(/^.*\./su, '')),
   );
   return near === undefined ? undefined : [near, ...segments.slice(depth + 1)].join('.');
 }
@@ -152,7 +154,7 @@ function parentOf(key: string): string {
 }
 
 function lastSegment(key: string): string {
-  return key.split('.').at(-1) ?? '';
+  return key.replace(/^.*\./su, '');
 }
 
 function ranked(key: string, candidate: string): RankedCandidate {
@@ -172,17 +174,19 @@ function closest(index: KnownIndex, key: string, prefix: string): string | undef
   ].filter(({ candidate, shown }) => shown !== undefined && candidate.startsWith(`${prefix}.`));
   const limit = Math.max(CLOSEST_MINIMUM, Math.floor(key.length / CLOSEST_SHARE));
   const segmentLimit = Math.max(2, Math.floor(lastSegment(key).length / CLOSEST_SHARE));
-  return candidates
+  const near = candidates
     .map((entry) => ({ ...entry, ...ranked(key, entry.candidate) }))
-    .filter((entry) => entry.segment <= segmentLimit || entry.distance <= limit)
-    .sort(
-      (left, right) =>
-        left.sibling - right.sibling ||
-        left.segment - right.segment ||
-        left.distance - right.distance ||
-        left.candidate.localeCompare(right.candidate),
-    )
-    .at(0)?.shown;
+    .filter((entry) => entry.segment <= segmentLimit || entry.distance <= limit);
+  return near.length === 0
+    ? undefined
+    : near.reduce((best, entry) =>
+        (entry.sibling - best.sibling ||
+          entry.segment - best.segment ||
+          entry.distance - best.distance ||
+          entry.candidate.localeCompare(best.candidate)) < 0
+          ? entry
+          : best,
+      ).shown;
 }
 
 function suggestion(index: KnownIndex, key: string): string | undefined {

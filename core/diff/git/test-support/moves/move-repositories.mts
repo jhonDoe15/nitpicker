@@ -28,14 +28,15 @@ import {
 } from '../../../../../shared/values/readers.mts';
 
 const FINDING_MARKER = '// FINDING ';
+const PROBE = 'probe';
 
 type ProbeTask = Pick<AnalyzerTask, 'name' | 'acceptedExitCodes' | 'reportedTools' | 'invocation'>;
 
 export function probeAnalyzer(): ProfiledAnalyzer {
   const analyzer = {
-    name: 'probe',
+    name: PROBE,
     version: '1.0.0',
-    configurationHash: 'probe',
+    configurationHash: PROBE,
     exclusions: [],
     createInvocation: (context: unknown) => ({
       command: process.execPath,
@@ -105,14 +106,14 @@ function scan(projectRoot: string, sourceRoot: string, skipped: readonly string[
 
 function findingsIn(projectRoot: string, relativePath: string) {
   return readFileSync(requiredInside(projectRoot, relativePath), 'utf8')
-    .split('\n')
+    .split(/\r?\n/)
     .flatMap((line, index) => {
       const marker = line.indexOf(FINDING_MARKER);
       return marker === -1
         ? []
         : [
             {
-              tool: 'probe',
+              tool: PROBE,
               rule: 'probe-rule',
               path: relativePath,
               classification: 'enforceable',
@@ -193,7 +194,7 @@ export function compare(
     readonly resolveBaseSetup?: DiffOptions['resolveBaseSetup'];
     readonly describeNotices?: DiffOptions['describeNotices'];
   } = {},
-): DiffReport {
+): Promise<DiffReport> {
   return runQualityDiff({
     repositoryRoot: root,
     projectRelativePath,

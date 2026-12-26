@@ -1,31 +1,35 @@
-import type { JavaEnvironment, JavaPolicy } from '../../adapters/typed/java-values.mts';
-import type { Classpaths, MavenModule, MavenScope } from './maven-values.mts';
+import type { JavaEnvironment, JavaPolicy, JavaSpawn } from '../../adapters/typed/java-values.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
+import type { KotlinSetup } from '../kotlin/kotlin-setup.mts';
+import type { mavenScope } from '../reactor/maven-scope.mts';
+import type { ResolvedClasspaths, MavenModule, ToolClasspathLists } from './maven-values.mts';
+import type { GuardProject } from './module-run.mts';
 import type { FailedModule } from '../reactor/failed-modules.mts';
 
 export type MavenRun = {
   readonly projectRoot: string;
   readonly mavenRoot: string;
   readonly maven: string | undefined;
-  readonly spawn: unknown;
+  readonly spawn: JavaSpawn | undefined;
   readonly timeoutMs: number | undefined;
-  readonly pinned: unknown;
+  readonly pinned: PinnedTools;
   readonly quick: boolean;
   readonly mutationOff: boolean;
 };
 type AnalyzedModule = {
   readonly module: MavenModule;
-  readonly classpaths: Classpaths;
+  readonly classpaths: ResolvedClasspaths;
 };
 export type AnalyzeRequest = MavenRun & {
   readonly analyzed: readonly AnalyzedModule[];
   readonly policy: JavaPolicy;
-  readonly kotlin: unknown;
+  readonly kotlin: KotlinSetup;
   readonly work: string;
   readonly pitDeadline: number | undefined;
-  readonly tools: unknown;
+  readonly tools: ToolClasspathLists;
   readonly configs: unknown;
   readonly since: number;
-  readonly project: unknown;
+  readonly project: GuardProject;
   readonly testsSkipped: boolean;
   readonly environment: JavaEnvironment;
 };
@@ -33,15 +37,15 @@ export type ToolsRequest = {
   readonly modules: readonly MavenModule[];
   readonly analyzed: readonly AnalyzedModule[];
   readonly policy: JavaPolicy;
-  readonly pinned: unknown;
-  readonly kotlin: unknown;
+  readonly pinned: PinnedTools;
+  readonly kotlin: KotlinSetup;
 };
 export type MavenPresetOptions = {
   readonly maven?: string | undefined;
   readonly policy?: JavaPolicy | undefined;
   readonly configs?: unknown;
   readonly environment?: JavaEnvironment | undefined;
-  readonly spawn?: unknown;
+  readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly pitDeadline?: number | undefined;
   readonly warn?: { readonly write: (text: string) => unknown } | undefined;
@@ -56,23 +60,28 @@ export type MavenPresetRun = {
   readonly failedModules: readonly FailedModule[];
   /** Whether the run holds the whole reactor: every module that builds classes was checked. */
   readonly complete: boolean;
+  readonly unseenModules: boolean;
+  readonly buildIndexReport: string;
+  readonly awaitBuildIndex: () => void;
 };
 export type Prepared = {
   readonly modules: MavenModule[];
+  readonly reactor: MavenModule[];
   readonly built: MavenModule[];
-  readonly scope: MavenScope;
-  readonly kotlin: unknown;
+  readonly scope: ReturnType<typeof mavenScope<MavenModule>>;
+  readonly kotlin: KotlinSetup;
   readonly since: number;
   readonly analyzed: AnalyzedModule[];
-  readonly tools: unknown;
+  readonly tools: ToolClasspathLists;
   readonly timedOut: unknown[];
   readonly failed: readonly FailedModule[];
 };
 export type ReadModules = {
   readonly modules: MavenModule[];
+  readonly reactor: MavenModule[];
   readonly built: MavenModule[];
-  readonly scope: MavenScope;
-  readonly effectivePom: unknown;
+  readonly scope: ReturnType<typeof mavenScope<MavenModule>>;
+  readonly effectivePom: string;
 };
 
 export type PrepareRequest = {

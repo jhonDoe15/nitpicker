@@ -2,11 +2,12 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runJava } from '../../maven-command.mts';
 import { withStyleWorkspace } from './kotlin-style-workspace.mts';
-import { EMPTY_SARIF, kotlinFiles, lintedRoots } from './kotlin-files.mts';
-import { relativeTo } from '../../module/module-paths.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
-import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { kotlinFiles, lintedRoots } from './kotlin-files.mts';
+import { EMPTY_SARIF } from '../../results/empty-sarif.mts';
+import { relativeTo } from '../../paths/module-paths.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import type { KotlinModule, KotlinOptions, ToolClasspaths } from '../../typed/kotlin-types.mts';
+import { underRoot } from '../../../builds/paths/module-path.mts';
 
 type FormatRun = {
   readonly module: KotlinModule;
@@ -14,6 +15,7 @@ type FormatRun = {
   readonly options: KotlinOptions;
   readonly files: readonly string[];
 };
+type KtfmtResult = ReturnType<typeof runJava>;
 type FormatReport = FormatRun & { readonly reportDir: string };
 
 const KTLINT_FAILURE_CODE = 1;
@@ -32,7 +34,9 @@ export function ktlintArguments({
     '--relative',
     `--reporter=sarif,output=${report}`,
     ...(defaultsFile === undefined ? [] : [`--editorconfig=${defaultsFile}`]),
-    ...lintedRoots(module.kotlin).map((root) => `${relativeTo(module.basedir, root)}/**/*.kt`),
+    ...lintedRoots(module.kotlin).map((root) =>
+      underRoot(relativeTo(module.basedir, root), '**/*.kt'),
+    ),
   ];
 }
 
@@ -43,16 +47,14 @@ export function ktfmtArguments({
 }: {
   readonly module: Pick<KotlinModule, 'basedir'>;
   readonly options: Pick<KotlinOptions, 'ktfmtStyle' | 'ktfmtEditorconfig'> & {
-    readonly ktfmtMaxWidth?: unknown;
+    readonly ktfmtMaxWidth?: string | undefined;
   };
   readonly files: readonly string[];
 }): string[] {
   return [
     `--${textOf(options.ktfmtStyle)}-style`,
     '--dry-run',
-    ...(options.ktfmtMaxWidth === undefined
-      ? []
-      : [`--max-width=${textOf(options.ktfmtMaxWidth)}`]),
+    ...(options.ktfmtMaxWidth === undefined ? [] : [`--max-width=${options.ktfmtMaxWidth}`]),
     ...(options.ktfmtEditorconfig ? ['--enable-editorconfig'] : []),
     ...files.map((file) => relativeTo(module.basedir, file)),
   ];
@@ -62,7 +64,7 @@ function runKtlint({ module, reportDir, tools, options, files }: FormatReport): 
   const report = path.join(reportDir, 'ktlint.sarif');
   rmSync(report, { force: true });
   withStyleWorkspace({ module, options, files }, ({ cwd, defaultsFile }) =>
-    callUntyped(runJava, {
+    runJava({
       tool: 'ktlint',
       classpath: tools['ktlint'],
       mainClass: 'com.pinterest.ktlint.Main',
@@ -70,15 +72,14 @@ function runKtlint({ module, reportDir, tools, options, files }: FormatReport): 
       cwd,
       spawn: options.spawn,
       timeoutMs: options.timeoutMs,
-      accept: (result: unknown) =>
-        numberOr(fieldOf(result, 'status'), 0) <= KTLINT_FAILURE_CODE && existsSync(report),
+      accept: ({ status }) => (status ?? 0) <= KTLINT_FAILURE_CODE && existsSync(report),
     }),
   );
 }
 
-function ktfmtResult({ module, tools, options, files }: FormatRun): unknown {
-  function run(cwd: string): unknown {
-    return callUntyped(runJava, {
+function ktfmtResult({ module, tools, options, files }: FormatRun): KtfmtResult {
+  function run(cwd: string): KtfmtResult {
+    return runJava({
       tool: 'ktfmt',
       classpath: tools['ktfmt'],
       mainClass: 'com.facebook.ktfmt.cli.Main',
@@ -86,9 +87,7 @@ function ktfmtResult({ module, tools, options, files }: FormatRun): unknown {
       cwd,
       spawn: options.spawn,
       timeoutMs: options.timeoutMs,
-      accept: (outcome: unknown) =>
-        fieldOf(outcome, 'status') === 0 &&
-        !textOf(fieldOf(outcome, 'stderr')).includes(KTFMT_ERROR),
+      accept: ({ status, stderr }) => status === 0 && !stderr.includes(KTFMT_ERROR),
     });
   }
   return options.ktfmtEditorconfig
@@ -97,8 +96,8 @@ function ktfmtResult({ module, tools, options, files }: FormatRun): unknown {
 }
 
 function runKtfmt({ module, reportDir, tools, options, files }: FormatReport): void {
-  const result = ktfmtResult({ module, tools, options, files });
-  const changed = textOf(fieldOf(result, 'stdout'))
+  const { stdout } = ktfmtResult({ module, tools, options, files });
+  const changed = stdout
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line.endsWith('.kt'));

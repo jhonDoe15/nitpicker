@@ -1,0 +1,64 @@
+{
+  "issue": 5033,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["repeated-format"],
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "repeated-format"
+  ],
+  "expect": "Reports one non-trivial regex written in two or more modules of a package. No wrong reports.",
+  "cases": [
+    {
+      "name": "vite-asset-url",
+      "kind": "fix",
+      "repo": "https://github.com/vitejs/vite",
+      "commit": "6d97142abc4805ad53cc732826bb502d6d5dd6ce",
+      "fixed": "dbe41bddb9db3563c21ae9ce0ebc310e8b8878c9",
+      "files": [
+        "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+        "packages/vite/src/node/plugins/assetImportMetaUrl.ts"
+      ],
+      "at": [
+        { "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts", "lines": [316, 321] },
+        { "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts", "lines": [59, 64] }
+      ]
+    },
+    {
+      "name": "vite-plugins",
+      "kind": "sample",
+      "repo": "https://github.com/vitejs/vite",
+      "commit": "46e06b19a2c4052e51b7a40f60644c0a1e2eccda",
+      "files": ["packages/vite/src/node/plugins"]
+    },
+    {
+      "name": "gson-main",
+      "kind": "sample",
+      "repo": "https://github.com/google/gson",
+      "commit": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+      "files": ["gson/src/main/java"]
+    },
+    {
+      "name": "ripgrep-crates",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates"]
+    }
+  ]
+}

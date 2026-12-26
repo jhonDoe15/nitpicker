@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-compatibility-shim.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function alias(code: string, aliasName: string, target: string) {
   return { code, errors: [{ messageId: 'aliasExport', data: { alias: aliasName, target } }] };
 }
 
-tester.run('no-compatibility-shim', rule, {
+tester.run('no-compatibility-shim', {
   valid: [
     'export function fetchUser() { return 1; }',
     '/** The user id. */\nexport function fetchUser() { return 1; }',
@@ -21,6 +20,7 @@ tester.run('no-compatibility-shim', rule, {
     'export type User = { id: string };\nexport type Entity = Array<User>;',
     'type Raw = { id: string };\nexport type User = Raw;',
     'export const limit = 3;\nexport const retries = 3;',
+    'export interface User { id: string }\nexport { load } from "./load";',
     {
       code: '/** @deprecated use load */\nexport function fetchUser() { return 1; }',
       options: [{ jsdoc: true }],
@@ -55,6 +55,16 @@ tester.run('no-compatibility-shim', rule, {
     ),
     alias(
       'function load() { return 1; }\nexport { load };\nexport const fetchUser = load;',
+      'fetchUser',
+      'load',
+    ),
+    alias(
+      "export function load() { return 1; }\nexport { load as 'fetch-user' };",
+      'fetch-user',
+      'load',
+    ),
+    alias(
+      'export const { a } = source;\nexport function load() {}\nexport const fetchUser = load;',
       'fetchUser',
       'load',
     ),

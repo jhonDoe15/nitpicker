@@ -12,12 +12,17 @@ export const HYGIENE_RULE_IDS = {
   committedMinifiedBundle: 'committed-minified-bundle',
   migrationOrder: 'migration-order',
   migrationHardcodedName: 'migration-hardcoded-name',
+  migrationChanged: 'migration-changed',
+  migrationNotNull: 'migration-not-null',
+  testAssertsAMock: 'test-asserts-a-mock',
   startSchemaPush: 'start-schema-push',
   foreignKeyIndex: 'foreign-key-index',
   fieldLimitMismatch: 'field-limit-mismatch',
   muslDefaultAllocator: 'musl-default-allocator',
   lintCheckSuppressedEverywhere: 'lint-check-suppressed-everywhere',
   pmdXpathRuleMistake: 'pmd-xpath-rule-mistake',
+  onlyEndToEndCovered: 'only-end-to-end-covered',
+  newMemberHitsDefault: 'new-member-hits-default',
 };
 
 export const PACKAGE_RULE_IDS = {
@@ -107,6 +112,20 @@ export const HYGIENE_RULES: RuleEntry[] = [
     enforcedBy: EVERY_LANGUAGE,
   },
   {
+    id: HYGIENE_RULE_IDS.migrationChanged,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a migration the base branch already has whose record the change breaks: an edit of a SQL migration, or a rename or delete the runner notices (Flyway, Prisma, sqlx)',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.migrationNotNull,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a SQL migration the change adds that fails on a PostgreSQL table with rows: a `NOT NULL` column with no default, or `SET NOT NULL` on a column it adds and never fills',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
     id: HYGIENE_RULE_IDS.foreignKeyIndex,
     check: REPOSITORY_HYGIENE,
     limit:
@@ -118,6 +137,13 @@ export const HYGIENE_RULES: RuleEntry[] = [
     check: REPOSITORY_HYGIENE,
     limit:
       'a bounded string column (`VARCHAR(n)`, `@Column(length = n)`, Prisma `@db.VarChar(n)`, TypeORM, Drizzle, SQLAlchemy, GORM) written from a request with no validation bound at or below `n`, a validation bound or pattern that admits more than the column holds, or an OpenAPI or JSON Schema bound that disagrees with the validation of the same field',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.testAssertsAMock,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a Java test whose every assertion reads what a Mockito mock returns, so it passes whatever the code under test does',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
@@ -147,6 +173,22 @@ export const HYGIENE_RULES: RuleEntry[] = [
     limit:
       'a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`...) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path',
     enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.onlyEndToEndCovered,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a line that end-to-end tests run and unit and integration tests measure and never run, read from the coverage reports in `NITPICKER_TEST_LAYERS`; never fails',
+    enforcedBy: EVERY_LANGUAGE,
+    reportOnly: true,
+  },
+  {
+    id: HYGIENE_RULE_IDS.newMemberHitsDefault,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'Java and TypeScript files: a `switch` whose silent `default` takes a member that the change adds to an enum, or in TypeScript to a union of texts, when the switch names every earlier member and already had the same default on the base; a default that throws, logs, checks exhaustiveness, works with the value itself or shares its arm with a named member is left alone, and so is a value whose declared type cannot be followed to the enum or union; needs a base, never fails',
+    enforcedBy: EVERY_LANGUAGE,
+    reportOnly: true,
   },
   {
     id: PACKAGE_RULE_IDS.unusedDependency,

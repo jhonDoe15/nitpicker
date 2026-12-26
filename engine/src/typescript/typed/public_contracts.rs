@@ -1,5 +1,7 @@
 //! Methods of exported interfaces that classes implement and no caller reaches through the interface or the
 //! class from outside it. The engine walks its own trees; symbols, types and signatures come from the compiler.
+pub mod assigned;
+
 use super::plan::{self, FilePlan, Place};
 use super::sources::{self, Sources};
 use crate::typescript::rules::typed::types::FileKind;
@@ -38,7 +40,6 @@ struct Method {
     name: String,
     declarations: HashSet<String>,
     implementations: HashSet<(usize, u32)>,
-    used: bool,
 }
 
 struct Contract {
@@ -66,7 +67,12 @@ pub struct Input {
 }
 
 /// The exported interface declaration in a production file of the own root among the declarations of a symbol.
-fn contract_declaration(session: &mut Session, sources: &Sources, own_root: &str, symbol: &Symbol) -> Result<Option<String>, String> {
+fn contract_declaration(
+    session: &mut Session,
+    sources: &Sources,
+    own_root: &str,
+    symbol: &Symbol,
+) -> Result<Option<String>, String> {
     let interface = |handle: &&String| parse_handle(handle).is_some_and(|(_, kind, _)| kind == INTERFACE_DECLARATION);
     let Some(declaration) = symbol.declarations.iter().find(interface) else {
         return Ok(None);
@@ -76,13 +82,18 @@ fn contract_declaration(session: &mut Session, sources: &Sources, own_root: &str
         return Ok(None);
     }
     let table = session.table(path)?;
-    Ok(table.children(index).any(|child| table.kind(child) == EXPORT_KEYWORD).then(|| declaration.clone()))
+    Ok(table
+        .children(index)
+        .any(|child| table.kind(child) == EXPORT_KEYWORD)
+        .then(|| declaration.clone()))
 }
 
 /// Whether a member is declared only in default library files or dependencies, where the project cannot drop it.
 fn is_library_member(session: &mut Session, declarations: &[String]) -> Result<bool, String> {
     for declaration in declarations {
-        let Some((_, _, path)) = parse_handle(declaration) else { return Ok(false) };
+        let Some((_, _, path)) = parse_handle(declaration) else {
+            return Ok(false);
+        };
         if path.contains("/node_modules/") {
             continue;
         }
@@ -109,7 +120,9 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
             }
             let mut entries = Vec::new();
             for kind in session.types_at(&heritage)?.into_iter().flatten() {
-                let Some(symbol) = session.symbol_of_type(&kind)? else { continue };
+                let Some(symbol) = session.symbol_of_type(&kind)? else {
+                    continue;
+                };
                 if let Some(declaration) = contract_declaration(session, sources, own_root, &symbol)? {
                     entries.push((kind, symbol, declaration));
                 }
@@ -117,40 +130,56 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
             if entries.is_empty() {
                 continue;
             }
-            let Some(class_handle) = handle(session, path, plan, class.place)? else { continue };
+            let Some(class_handle) = handle(session, path, plan, class.place)? else {
+                continue;
+            };
             let implementation = session.types_at(&[class_handle])?.into_iter().next().flatten();
             for (kind, symbol, declaration) in entries {
-                let contract = match contract_of.get(&declaration) {
-                    Some(contract) => *contract,
-                    None => {
-                        let mut own = Vec::new();
-                        for member in session.server.properties_of(&session.project, kind.id)? {
-                            if is_library_member(session, &member.declarations)? {
-                                continue;
-                            }
-                            let Some(member_type) = session.server.type_of_symbol_at(&session.project, member.id, &declaration)? else { continue };
-                            if !session.server.signatures_of(&session.project, member_type.id, false)?.is_empty() {
-                                own.push(found.methods.len());
-                                found.methods.push(Method {
-                                    name: member.name,
-                                    declarations: member.declarations.into_iter().collect(),
-                                    implementations: HashSet::new(),
-                                    used: false,
-                                });
-                            }
+                let contract = if let Some(contract) = contract_of.get(&declaration) {
+                    *contract
+                } else {
+                    let mut own = Vec::new();
+                    for member in session.server.properties_of(&session.project, kind.id)? {
+                        if is_library_member(session, &member.declarations)? {
+                            continue;
                         }
-                        let (_, _, declared_in) = parse_handle(&declaration).expect("handle");
-                        found.contracts.push(Contract { name: symbol.name.clone(), file: declared_in.to_string(), methods: own });
-                        contract_of.insert(declaration.clone(), found.contracts.len() - 1);
-                        found.contracts.len() - 1
+                        let Some(member_type) =
+                            session
+                                .server
+                                .type_of_symbol_at(&session.project, member.id, &declaration)?
+                        else {
+                            continue;
+                        };
+                        if !session
+                            .server
+                            .signatures_of(&session.project, member_type.id, false)?
+                            .is_empty()
+                        {
+                            own.push(found.methods.len());
+                            found.methods.push(Method {
+                                name: member.name,
+                                declarations: member.declarations.into_iter().collect(),
+                                implementations: HashSet::new(),
+                            });
+                        }
                     }
+                    let (_, _, declared_in) = parse_handle(&declaration).expect("handle");
+                    found.contracts.push(Contract {
+                        name: symbol.name.clone(),
+                        file: declared_in.to_string(),
+                        methods: own,
+                    });
+                    contract_of.insert(declaration.clone(), found.contracts.len() - 1);
+                    found.contracts.len() - 1
                 };
                 for method in found.contracts[contract].methods.clone() {
                     found.methods[method].implementations.insert((file, class.place.start));
-                    if let Some(implementation) = &implementation {
-                        if let Some(property) = session.property_of(implementation.id, &found.methods[method].name)? {
-                            found.methods[method].declarations.extend(property.declarations.iter().cloned());
-                        }
+                    if let Some(implementation) = &implementation
+                        && let Some(property) = session.property_of(implementation.id, &found.methods[method].name)?
+                    {
+                        found.methods[method]
+                            .declarations
+                            .extend(property.declarations.iter().cloned());
                     }
                 }
             }
@@ -181,11 +210,23 @@ impl Uses<'_> {
 /// `all_reads` asks the compiler about every member read. Without it only reads whose written name is the
 /// name of a contract method are asked, which finds the same uses: a read reaches a method only by its name.
 /// Contracts come from classes and interfaces under the own root; uses count from every production file.
-pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads: bool) -> Result<(Vec<Finding>, Counts), String> {
+pub fn check(
+    session: &mut Session,
+    sources: &Sources,
+    input: &Input,
+    all_reads: bool,
+) -> Result<(Vec<Finding>, Counts), String> {
     let own_root = input.own_root.clone().unwrap_or_else(|| session.root.clone());
-    let mut counts = Counts { production_files: sources.files.len(), ..Counts::default() };
+    let mut counts = Counts {
+        production_files: sources.files.len(),
+        ..Counts::default()
+    };
     let parsing = Instant::now();
-    let plans: Vec<FilePlan> = sources.files.par_iter().map(|path| sources::text_of(path).map_or_else(FilePlan::empty, |text| plan::plan_of(path, &text))).collect();
+    let plans: Vec<FilePlan> = sources
+        .files
+        .par_iter()
+        .map(|path| sources::text_of(path).map_or_else(FilePlan::empty, |text| plan::plan_of(path, &text)))
+        .collect();
     counts.parse_ms = parsing.elapsed().as_millis();
 
     let collecting = Instant::now();
@@ -198,7 +239,11 @@ pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads:
     }
 
     let using = Instant::now();
-    let mut uses = Uses { index: HashMap::new(), used: vec![false; methods.len()], implementations: methods.iter().map(|method| &method.implementations).collect() };
+    let mut uses = Uses {
+        index: HashMap::new(),
+        used: vec![false; methods.len()],
+        implementations: methods.iter().map(|method| &method.implementations).collect(),
+    };
     for (method, entry) in methods.iter().enumerate() {
         for declaration in &entry.declarations {
             uses.index.entry(declaration.as_str()).or_default().push(method);
@@ -228,20 +273,23 @@ pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads:
         }
         let mut handles = Vec::new();
         let mut asked = Vec::new();
-        for (from, name, class) in &plan.picks {
-            if !all_reads && !named.contains(name.as_str()) {
+        for pick in &plan.picks {
+            if !all_reads && !named.contains(pick.name.as_str()) {
                 continue;
             }
-            if let Some(handle) = handle(session, path, plan, *from)? {
+            if let Some(handle) = handle(session, path, plan, pick.from)? {
                 handles.push(handle);
-                asked.push((name, class.map(|(start, _)| (file, start))));
+                asked.push(pick);
             }
         }
         counts.picks_asked += handles.len();
-        for (kind, (name, class)) in session.types_at(&handles)?.into_iter().zip(asked) {
-            let Some(kind) = kind else { continue };
-            if let Some(symbol) = session.property_of(kind.id, name)? {
-                uses.mark(&symbol, class);
+        for ((kind, pick), location) in session.types_at(&handles)?.into_iter().zip(asked).zip(&handles) {
+            let Some(whole) = kind else { continue };
+            let Some(kind) = assigned::reached(session, whole, &pick.steps, location)? else {
+                continue;
+            };
+            if let Some(symbol) = session.property_of(kind.id, &pick.name)? {
+                uses.mark(&symbol, pick.class.map(|(start, _)| (file, start)));
             }
         }
         session.release_table(path);
@@ -254,7 +302,13 @@ pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads:
         .flat_map(|contract| {
             let file = session.relative(&contract.file).unwrap_or(&contract.file).to_string();
             let unused = contract.methods.iter().filter(|method| !used[**method]);
-            unused.map(|method| Finding { file: file.clone(), contract: contract.name.clone(), method: methods[*method].name.clone() }).collect::<Vec<_>>()
+            unused
+                .map(|method| Finding {
+                    file: file.clone(),
+                    contract: contract.name.clone(),
+                    method: methods[*method].name.clone(),
+                })
+                .collect::<Vec<_>>()
         })
         .collect();
     findings.sort();

@@ -4,6 +4,7 @@ use super::compat::castable;
 use super::fixes::Fix;
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -29,23 +30,36 @@ fn report_instance(context: &Context, node: Node, offset: usize, argument: &Type
     if castable(context, argument, receiver) {
         return;
     }
-    let message = format!("This expression will always evaluate to false because {} cannot be cast to {}", pretty(&argument.erased()), pretty(&receiver.erased()));
+    let message = format!(
+        "This expression will always evaluate to false because {} cannot be cast to {}",
+        pretty(&argument.erased()),
+        pretty(&receiver.erased())
+    );
     context.report_fixed("IsInstanceIncompatibleType", node, offset, &message, &[]);
 }
 
 pub fn is_instance_incompatible_type(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "method_invocation" => {
-            if node.child_by_field_name("name").is_none_or(|name| context.text(name) != "isInstance") {
+            if node
+                .child_by_field_name("name")
+                .is_none_or(|name| context.text(name) != "isInstance")
+            {
                 return;
             }
             let list = arguments(node);
-            let Some(object) = node.child_by_field_name("object").filter(|_| list.len() == 1) else { return };
+            let Some(object) = node.child_by_field_name("object").filter(|_| list.len() == 1) else {
+                return;
+            };
             if receiver_class(context, node).as_deref() != Some("java.lang.Class") {
                 return;
             }
-            let Some(receiver) = class_argument(context.resolver.type_of(object)) else { return };
-            let Some(argument) = context.resolver.type_of(list[0]) else { return };
+            let Some(receiver) = class_argument(context.resolver.type_of(object)) else {
+                return;
+            };
+            let Some(argument) = context.resolver.type_of(list[0]) else {
+                return;
+            };
             report_instance(context, node, preferred(context, node), &argument, &receiver);
         }
         "method_reference" => {
@@ -53,27 +67,50 @@ pub fn is_instance_incompatible_type(context: &Context, node: Node) {
             if parts.last().is_none_or(|name| context.text(*name) != "isInstance") {
                 return;
             }
-            let Some(qualifier) = parts.first().copied().filter(|first| first.is_named()) else { return };
-            let Some(receiver) = class_argument(context.resolver.type_of(qualifier)) else { return };
-            if context.resolver.type_of(qualifier).is_none_or(|kind| kind.erased().name() != "java.lang.Class") {
+            let Some(qualifier) = parts.first().copied().filter(Node::is_named) else {
+                return;
+            };
+            let Some(receiver) = class_argument(context.resolver.type_of(qualifier)) else {
+                return;
+            };
+            if context
+                .resolver
+                .type_of(qualifier)
+                .is_none_or(|kind| kind.erased().name() != "java.lang.Class")
+            {
                 return;
             }
-            let Some(target) = context.resolver.expected(node) else { return };
-            let Some((formals, _)) = context.resolver.function_type(&target) else { return };
-            let Some(argument) = formals.into_iter().next() else { return };
+            let Some(target) = context.resolver.expected(node) else {
+                return;
+            };
+            let Some((formals, _)) = context.resolver.function_type(&target) else {
+                return;
+            };
+            let Some(argument) = formals.into_iter().next() else {
+                return;
+            };
             report_instance(context, node, node.start_byte(), &argument, &receiver);
         }
         _ => {}
     }
 }
 
-const SORTED: [&str; 4] = ["java.util.TreeMap", "java.util.TreeSet", "java.util.concurrent.ConcurrentSkipListMap", "java.util.concurrent.ConcurrentSkipListSet"];
+const SORTED: [&str; 4] = [
+    "java.util.TreeMap",
+    "java.util.TreeSet",
+    "java.util.concurrent.ConcurrentSkipListMap",
+    "java.util.concurrent.ConcurrentSkipListSet",
+];
 
 fn sorted_constructor(context: &Context, creation: Node) -> bool {
-    if creation.child_by_field_name("object").is_some() || named_children(creation).iter().any(|part| part.kind() == "class_body") {
+    if creation.child_by_field_name("object").is_some()
+        || named_children(creation).iter().any(|part| part.kind() == "class_body")
+    {
         return false;
     }
-    let Some(resolved) = context.resolver.resolve_constructor(creation) else { return false };
+    let Some(resolved) = context.resolver.resolve_constructor(creation) else {
+        return false;
+    };
     let owner = resolved.receiver.erased().name();
     if !SORTED.contains(&owner.as_str()) {
         return false;
@@ -88,14 +125,24 @@ fn sorted_constructor(context: &Context, creation: Node) -> bool {
 }
 
 pub fn incomparable(context: &Context, creation: Node) {
-    if creation.kind() != "object_creation_expression" || !creation.child_by_field_name("type").is_some_and(|written| context.text(written).contains("Tree") || context.text(written).contains("SkipList")) {
+    if creation.tag() != "object_creation_expression"
+        || !creation
+            .child_by_field_name("type")
+            .is_some_and(|written| context.text(written).contains("Tree") || context.text(written).contains("SkipList"))
+    {
         return;
     }
     if !sorted_constructor(context, creation) {
         return;
     }
-    let written = creation.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
-    let kind = context.resolver.expected(creation).filter(|kind| matches!(kind, Type::Class(..))).or(written);
+    let written = creation
+        .child_by_field_name("type")
+        .and_then(|written| context.resolver.type_node(written));
+    let kind = context
+        .resolver
+        .expected(creation)
+        .filter(|kind| matches!(kind, Type::Class(..)))
+        .or(written);
     let Some(Type::Class(_, given)) = kind else { return };
     let Some(key) = given.first() else { return };
     let comparable = Type::class("java.lang.Comparable");
@@ -108,7 +155,9 @@ pub fn incomparable(context: &Context, creation: Node) {
 
 fn iterable_of_path(context: &Context, kind: &Type) -> bool {
     let shaped = match kind {
-        Type::Class(name, given) if name == "java.lang.Iterable" => given.len() == 1 && given[0].name() == "java.nio.file.Path" && matches!(given[0], Type::Class(..)),
+        Type::Class(name, given) if name == "java.lang.Iterable" => {
+            given.len() == 1 && given[0].name() == "java.nio.file.Path" && matches!(given[0], Type::Class(..))
+        }
         _ => false,
     };
     shaped && context.resolver.index.has("java.nio.file.Path")
@@ -125,28 +174,43 @@ fn report_parameter(context: &Context, node: Node, name: Node, fix: Option<Fix>)
 }
 
 pub fn iterable_path_parameter(context: &Context, node: Node) {
-    match node.kind() {
+    match node.tag() {
         "formal_parameter" => {
-            let Some(name) = node.child_by_field_name("name") else { return };
-            let Some(kind) = context.resolver.declared_type(node, None) else { return };
+            let Some(name) = node.child_by_field_name("name") else {
+                return;
+            };
+            let Some(kind) = context.resolver.declared_type(node, None) else {
+                return;
+            };
             if !iterable_of_path(context, &kind) || node.child_by_field_name("dimensions").is_some() {
                 return;
             }
-            let written = node.child_by_field_name("type").filter(|written| written.kind() == "generic_type");
-            let fix = written.and_then(|written| written.named_child(0)).map(|base| {
-                Fix::replace(base.start_byte(), base.end_byte(), "Collection").with_imports()
-            });
+            let written = node
+                .child_by_field_name("type")
+                .filter(|written| written.kind() == "generic_type");
+            let fix = written
+                .and_then(|written| written.named_child(0))
+                .map(|base| Fix::replace(base.start_byte(), base.end_byte(), "Collection").with_imports());
             report_parameter(context, node, name, fix);
         }
         "lambda_expression" => {
-            let Some(list) = node.child_by_field_name("parameters") else { return };
+            let Some(list) = node.child_by_field_name("parameters") else {
+                return;
+            };
             let implicit: Vec<Node> = match list.kind() {
                 "identifier" => vec![list],
-                "inferred_parameters" => named_children(list).into_iter().filter(|part| part.kind() == "identifier").collect(),
+                "inferred_parameters" => named_children(list)
+                    .into_iter()
+                    .filter(|part| part.kind() == "identifier")
+                    .collect(),
                 _ => return,
             };
-            let Some(target) = context.resolver.lambda_target(node) else { return };
-            let Some((formals, _)) = context.resolver.function_type(&target) else { return };
+            let Some(target) = context.resolver.lambda_target(node) else {
+                return;
+            };
+            let Some((formals, _)) = context.resolver.function_type(&target) else {
+                return;
+            };
             for (name, kind) in implicit.into_iter().zip(formals) {
                 if iterable_of_path(context, &kind) {
                     report_parameter(context, name, name, None);

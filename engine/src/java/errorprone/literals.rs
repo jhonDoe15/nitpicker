@@ -2,6 +2,8 @@
 use super::Context;
 use super::fixes::Fix;
 use super::java_text::java_scientific;
+use crate::engine::nodes::java_kinds::Tag;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Floating point literal loses precision";
@@ -20,7 +22,9 @@ fn parse(text: &str) -> Option<(String, i64)> {
         None => (text, 0),
     };
     let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    if (whole.is_empty() && fraction.is_empty()) || !whole.bytes().chain(fraction.bytes()).all(|byte| byte.is_ascii_digit()) {
+    if (whole.is_empty() && fraction.is_empty())
+        || !whole.bytes().chain(fraction.bytes()).all(|byte| byte.is_ascii_digit())
+    {
         return None;
     }
     Some((format!("{whole}{fraction}"), exponent - fraction.len() as i64))
@@ -30,9 +34,15 @@ fn normal((digits, exponent): (String, i64)) -> Decimal {
     let trimmed = digits.trim_start_matches('0');
     let kept = trimmed.trim_end_matches('0');
     if kept.is_empty() {
-        return Decimal { digits: String::new(), exponent: 0 };
+        return Decimal {
+            digits: String::new(),
+            exponent: 0,
+        };
     }
-    Decimal { digits: kept.to_string(), exponent: exponent + (trimmed.len() - kept.len()) as i64 }
+    Decimal {
+        digits: kept.to_string(),
+        exponent: exponent + (trimmed.len() - kept.len()) as i64,
+    }
 }
 
 /// `Double.toString` or `Float.toString` of a value, from the shortest digits that identify it.
@@ -58,7 +68,9 @@ fn java_string(scientific: &str) -> String {
 
 /// `BigDecimal.toString` of the number `Double.toString` wrote.
 fn big_decimal_string(java: &str) -> String {
-    let Some((digits, exponent)) = parse(java) else { return java.to_string() };
+    let Some((digits, exponent)) = parse(java) else {
+        return java.to_string();
+    };
     let scale = -exponent;
     let unscaled = digits.trim_start_matches('0');
     let unscaled = if unscaled.is_empty() { "0" } else { unscaled };
@@ -80,18 +92,21 @@ fn big_decimal_string(java: &str) -> String {
         out.push_str(&unscaled[1..]);
     }
     if adjusted != 0 {
-        out.push_str(&format!("E{}{adjusted}", if adjusted > 0 { "+" } else { "" }));
+        let _ = write!(out, "E{}{adjusted}", if adjusted > 0 { "+" } else { "" });
     }
     out
 }
 
 pub fn floating_point_literal_precision(context: &Context, node: Node) {
-    if node.kind() != "decimal_floating_point_literal" {
+    if node.tag() != "decimal_floating_point_literal" {
         return;
     }
     let source = context.text(node);
     let float = source.ends_with(['f', 'F']);
-    let trimmed = source.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(source).replace('_', "");
+    let trimmed = source
+        .strip_suffix(['f', 'F', 'd', 'D'])
+        .unwrap_or(source)
+        .replace('_', "");
     let Some(exact) = parse(&trimmed) else { return };
     let scientific = if float {
         let Ok(value) = trimmed.parse::<f32>() else { return };
@@ -106,6 +121,16 @@ pub fn floating_point_literal_precision(context: &Context, node: Node) {
         return;
     }
     let replacement = format!("{}{}", big_decimal_string(&java), if float { "f" } else { "" });
-    let fixes = if replacement.chars().count() > 3 * trimmed.chars().count() { Vec::new() } else { vec![Fix::replace(node.start_byte(), node.end_byte(), replacement)] };
-    context.report_fixed("FloatingPointLiteralPrecision", node, node.start_byte(), MESSAGE, &fixes);
+    let fixes = if replacement.chars().count() > 3 * trimmed.chars().count() {
+        Vec::new()
+    } else {
+        vec![Fix::replace(node.start_byte(), node.end_byte(), replacement)]
+    };
+    context.report_fixed(
+        "FloatingPointLiteralPrecision",
+        node,
+        node.start_byte(),
+        MESSAGE,
+        &fixes,
+    );
 }

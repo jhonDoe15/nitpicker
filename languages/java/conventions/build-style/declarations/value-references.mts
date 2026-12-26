@@ -1,6 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const QUOTED = /^(["'])([\s\S]*)\1$/u;
 const INTERPOLATED = /^\$\{?([\w.-]+)\}?$/u;
@@ -37,11 +35,15 @@ function catalogVersion(toml: string | undefined, name: string): string | undefi
   const section = /\[versions\]([\s\S]*?)(?=^\[|(?![\s\S]))/mu.exec(toml ?? '')?.[1] ?? '';
   for (const line of section.split('\n')) {
     const [key, ...rest] = line.split('=');
-    if (rest.length > 0 && normalized((key ?? '').trim()) === normalized(name)) {
+    if (rest.length > 0 && normalized(String(key).trim()) === normalized(name)) {
       return /["']([^"']+)["']/u.exec(rest.join('='))?.[1];
     }
   }
   return undefined;
+}
+
+function referencedName(trimmed: string, quoted: string | undefined): string | undefined {
+  return INTERPOLATED.exec(quoted ?? '')?.[1] ?? (IDENTIFIER.test(trimmed) ? trimmed : undefined);
 }
 
 export function gradleValue(
@@ -57,8 +59,7 @@ export function gradleValue(
   if (catalogName !== undefined) {
     return catalogVersion(catalog, catalogName);
   }
-  const name =
-    INTERPOLATED.exec(quoted ?? '')?.[1] ?? (IDENTIFIER.test(trimmed) ? trimmed : undefined);
+  const name = referencedName(trimmed, quoted);
   if (name === undefined) {
     return undefined;
   }

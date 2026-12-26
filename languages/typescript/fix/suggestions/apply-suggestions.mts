@@ -1,10 +1,6 @@
 import { keepsBehaviour } from './suggestion-checks.mts';
-import {
-  isRuleSelected,
-  pickedSuggestions,
-  suggestionName,
-  type LintMessage,
-} from './typed/suggestion-views.mts';
+import type { LintMessage } from './typed/suggestion-views.mts';
+import { isRuleSelected, pickedSuggestions, suggestionName } from './suggestion-rules.mts';
 
 const BYTE_ORDER_MARK = '﻿';
 
@@ -18,34 +14,39 @@ export type SuggestionEdit = {
 
 type AppliedSuggestion = { readonly rule: string; readonly line: number | undefined };
 
-export function singleSuggestionEdit(
-  message: LintMessage,
-  source: string,
-): SuggestionEdit | undefined {
-  const { ruleId, suggestions, fatal, fix } = message;
-  if (fatal === true || fix !== undefined) {
-    return undefined;
-  }
+function isPosition(value: unknown): value is number {
+  return Number.isInteger(value);
+}
+
+export function textEditOf(
+  fix: LintMessage['fix'],
+): Pick<SuggestionEdit, 'start' | 'end' | 'text'> | undefined {
+  const [start, end] = fix?.range ?? [];
+  const text = fix?.text;
+  return isPosition(start) && isPosition(end) && start <= end && typeof text === 'string'
+    ? { start, end, text }
+    : undefined;
+}
+
+function onlySuggestion({ ruleId, suggestions }: LintMessage) {
   const picked = ruleId === undefined ? undefined : pickedSuggestions[ruleId];
   const offered = (suggestions ?? []).filter(
     ({ messageId }) => picked === undefined || messageId === picked,
   );
-  if (offered.length !== 1) {
+  return offered.length === 1 ? offered[0] : undefined;
+}
+
+export function singleSuggestionEdit(
+  message: LintMessage,
+  source: string,
+): SuggestionEdit | undefined {
+  const { ruleId, fatal, fix } = message;
+  if (fatal === true || fix !== undefined) {
     return undefined;
   }
-  const edit = offered[0]?.fix;
-  const [start, end] = edit?.range ?? [];
-  const valid =
-    typeof start === 'number' &&
-    typeof end === 'number' &&
-    Number.isInteger(start) &&
-    Number.isInteger(end) &&
-    start <= end;
-  return valid &&
-    typeof edit?.text === 'string' &&
-    end <= source.length &&
-    keepsBehaviour(ruleId, source, { start, end })
-    ? { start, end, text: edit.text, rule: ruleId, line: message.line }
+  const edit = textEditOf(onlySuggestion(message)?.fix);
+  return edit !== undefined && edit.end <= source.length && keepsBehaviour(ruleId, source, edit)
+    ? { ...edit, rule: ruleId, line: message.line }
     : undefined;
 }
 

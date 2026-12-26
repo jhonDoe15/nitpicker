@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { createFakeProjects } from '../test-support/fake-project.mts';
 import { DEFAULT_NORECURSEDIRS } from '../configuration/pytest/pytest-config.mts';
-import { checkRules, contractFaces, pythonSources, RULES_REPORT } from './python-ast-rules.mts';
+import {
+  beginRules,
+  contractFaces,
+  pythonSources,
+  readAllowances,
+  readRegexSites,
+  readTestFiles,
+  RULES_REPORT,
+} from './python-ast-rules.mts';
 import { failureOf } from '../test-support/runs/failure-of.mts';
 
 const fakes = createFakeProjects();
@@ -52,7 +60,7 @@ describe('running the rules script', () => {
     const { context, reportRoot } = fakes.contextFor(root);
 
     try {
-      checkRules(context);
+      beginRules(context)();
     } finally {
       Reflect.deleteProperty(process.env, 'FAKE_PYTHON_LOG');
     }
@@ -63,7 +71,7 @@ describe('running the rules script', () => {
     expect(call?.['args']).toEqual([
       '-I',
       expect.stringMatching(/rules\/nitpicker_rules\.py$/),
-      path.join(reportRoot, 'python-files.txt'),
+      path.join(reportRoot, 'rule-files.txt'),
       path.join(reportRoot, RULES_REPORT),
       path.join(reportRoot, 'rule-options.json'),
     ]);
@@ -93,8 +101,15 @@ describe('running the rules script', () => {
       entryPoints: [],
       blockingGetters: [],
       contractFaces: {},
+      libraryBehaviours: {
+        'torch/load-unpickles-by-default': {
+          library: 'torch',
+          spans: [{ from: [0, 0, 0], before: [2, 6, 0] }],
+          declared: 'unknown',
+        },
+      },
     });
-    expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe('src/demo/a.py');
+    expect(readFileSync(path.join(reportRoot, 'rule-files.txt'), 'utf8')).toBe('src/demo/a.py');
     expect(readFileSync(path.join(reportRoot, RULES_REPORT), 'utf8')).toBe('[{"rule":"x"}]');
   });
 
@@ -111,7 +126,7 @@ describe('running the rules script', () => {
     });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     const options = optionsOf(reportRoot);
     expect({
@@ -138,7 +153,7 @@ describe('running the rules script', () => {
     const { context } = fakes.contextFor(root);
 
     const failure = failureOf(() => {
-      checkRules(context);
+      beginRules(context)();
     });
 
     expect(fieldOf(failure, 'rule')).toBe('rules-failed');
@@ -149,7 +164,7 @@ describe('running the rules script', () => {
     const root = fakes.project({ 'requirements.txt': 'marshmallow\nmsgspec\n' });
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(fieldOf(optionsOf(reportRoot), 'boundaryRoots')).toEqual([
       'msgspec',
@@ -162,7 +177,7 @@ describe('running the rules script', () => {
     const root = fakes.project();
     const { context, reportRoot } = fakes.contextFor(root);
 
-    checkRules(context);
+    beginRules(context)();
 
     expect(fieldOf(optionsOf(reportRoot), 'boundaryRoots')).toEqual([
       'pydantic',
@@ -196,5 +211,56 @@ describe('the public faces of the features the contract rule reads', () => {
       'app/billing/ledger.py': 'app/billing',
       'app/features/helpers.py': 'app/features',
     });
+  });
+});
+
+describe('what the analyzers read back from the rules step', () => {
+  function reportRootWith(files: Readonly<Record<string, string>>): string {
+    const reportRoot = fakes.temporaryRoot();
+    for (const [file, text] of Object.entries(files)) {
+      writeFileSync(path.join(reportRoot, file), text);
+    }
+    return reportRoot;
+  }
+
+  it('is empty before the step has run', () => {
+    const reportRoot = reportRootWith({});
+
+    expect(readTestFiles(reportRoot)).toEqual([]);
+    expect(readRegexSites(reportRoot)).toBe('[]');
+    expect(readAllowances(reportRoot)).toEqual({ supportFiles: [], allowed: [] });
+  });
+
+  it('is what the step wrote', () => {
+    const reportRoot = reportRootWith({
+      'rule-options.json': '{"testFiles":["tests/test_a.py"]}',
+      'rules-regexes.json': '[{"line":1}]',
+      'rules-allowances.json': '{"supportFiles":["tests/support.py"],"allowed":[{"rule":"r"}]}',
+    });
+
+    expect(readTestFiles(reportRoot)).toEqual(['tests/test_a.py']);
+    expect(readRegexSites(reportRoot)).toBe('[{"line":1}]');
+    expect(readAllowances(reportRoot)).toEqual({
+      supportFiles: ['tests/support.py'],
+      allowed: [{ rule: 'r' }],
+    });
+  });
+
+  it('asks for the Python version the project requires', () => {
+    const root = fakes.project({ 'pyproject.toml': '[project]\nrequires-python = ">=3.11"\n' });
+    const { context, reportRoot } = fakes.contextFor(root);
+
+    beginRules(context)();
+
+    expect(fieldOf(optionsOf(reportRoot), 'minimumPython')).toEqual([3, 11]);
+  });
+
+  it('leaves no findings report when the script wrote none', () => {
+    const root = fakes.project({ '.venv/bin/python': '#!/bin/sh\nexit 0\n' });
+    const { context, reportRoot } = fakes.contextFor(root);
+
+    beginRules(context)();
+
+    expect(existsSync(path.join(reportRoot, RULES_REPORT))).toBe(false);
   });
 });

@@ -12,6 +12,12 @@ on a small project plus a taint analysis that grows with the code. Its findings 
 `spotbugs/<PATTERN>` (for example `spotbugs/SQL_INJECTION_SPRING_JDBC`), which is also the `rule` of a
 config exception.
 
+On a module nitpicker's engine covers, the patterns rebuilt on the engine are reported and no SpotBugs JVM starts
+(#4499). The detectors not rebuilt yet (`languages/java/builds/spotbugs/detectors/spotbugs-left.json`, among them
+`CRLF_INJECTION_LOGS`, `IMPROPER_UNICODE`, SSRF, XPath, template and script injection, permissive CORS, entity
+leaks and unsafe Jackson deserialization) then report nothing; set `NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for
+them as before.
+
 Every message is rewritten to the allowed form, for example: "Pass values as bind parameters (...)
 and never build query text from input."; the gate appends the shared exception sentence for
 `spotbugs/SQL_INJECTION_JPA`, as it does for every rule. The texts live in
@@ -53,6 +59,29 @@ request input, not for a directory or endpoint that comes from a parameter, a fi
 engines read alike, that matches every input in one way only (a deterministic position automaton,
 no double empty match) and that `BacktrackingRegex`'s check finds linear, and a `text.matches(p)` after a check that caps `text`'s length at 256 or less is
 reported at priority 3 instead of 2 when that automaton check proves the pattern linear.
+
+More shapes that no one can act on are left out, each a known difference from the plugin:
+
+- `CRLF_INJECTION_LOGS`: a statement whose logged values are all numbers, booleans, `UUID`s, `java.time`
+  values, enums, HTTP status codes or literals is dropped, since none can hold a line break. One whose only other
+  values are caught exceptions or their messages is a note. It stays as find-sec-bugs rated it when the caught type
+  parses or validates input, or is a broad type around a parsing call. A value whose type the file does not show
+  (an inherited field, a lambda parameter, a ternary) is kept.
+- `IMPROPER_UNICODE`: dropped when every case folding of the statement compares with a format or protocol literal
+  (`csv`, `json`, a MIME type, a file extension, `http` and the like) or an enum name, and neither the method nor
+  its class names anything an allow or deny decision is made on (a role, user, password, key, token, path, host and
+  the like).
+- `LI_LAZY_INIT_STATIC`: dropped for an `if (field == null)` block that only fills a `String`, boxed or enum field
+  from a literal, a `System` property, a boxed `valueOf`/`parse*` of one, or a `get`, `getString`, `getInt`,
+  `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named
+  `..Config`, `..Settings` or `..Properties`.
+- `DP_DO_INSIDE_DO_PRIVILEGED` and `DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED`: dropped when the module compiles
+  for Java 17 or later, where the security manager is deprecated for removal.
+- `PREDICTABLE_RANDOM`: also not reported when every number only picks a server (an index into a collection whose
+  name ends in `servers`, `nodes`, `hosts` and the like) or draws a sample (compared with a `sampleRate`, `probability` and the like), even in a
+  class or method named after a secret.
+- `UNSAFE_HASH_EQUALS`: not reported when the expected value is read from a manifest or file metadata and neither
+  side names a secret.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the
 other Java e2e tests) runs the plugin through Gradle on the `gradle-project` fixture and expects
@@ -105,7 +134,7 @@ are not in the plugin, so `pmd-main-ruleset.xml` has them for main sources of ev
 
 | Rule                     | Reports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Allowed form                                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `pmd/HttpWithoutTimeout` | `HttpClient.newHttpClient()` and an `HttpClient.newBuilder()` built without `connectTimeout`, besides the request, connection and Apache and JAX-RS client forms listed under [Review rules](review-rules.md).                                                                                                                                                                                                                                                                                                                                                           | `HttpClient.newBuilder().connectTimeout(...)`, `HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))` |
+| `pmd/HttpWithoutTimeout` | `HttpClient.newHttpClient()` and an `HttpClient.newBuilder()` built without `connectTimeout` (unless every request the class sends with it has a limit), besides the request, connection and Apache and JAX-RS client forms listed under [Review rules](review-rules.md).                                                                                                                                                                                                                                                                                                | `HttpClient.newBuilder().connectTimeout(...)`, `HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))` |
 | `pmd/WeakHmac`           | `Mac.getInstance` with `HmacMD5`, `HmacMD4` or `HmacMD2` (any case, also through a constant), Guava `Hashing.hmacMd5`, commons-codec `HmacUtils.hmacMd5*` and `HmacAlgorithms.HMAC_MD5`, and Bouncy Castle `new HMac(new MD5Digest())`. HMAC-SHA1 passes, as in the other presets: HMAC does not rest on collision resistance and protocols such as TOTP fix it.                                                                                                                                                                                                         | `Mac.getInstance("HmacSHA256")`, `Hashing.hmacSha256`, `HmacAlgorithms.HMAC_SHA_256`                         |
 | `pmd/TlsVerificationOff` | Trust-all and accept-any-host objects from libraries, which the plugin does not see because they are not project classes: Netty `InsecureTrustManagerFactory`, Apache HttpClient 4 and 5 `NoopHostnameVerifier`, `AllowAllHostnameVerifier`, `ALLOW_ALL_HOSTNAME_VERIFIER`, `TrustAllStrategy` and `TrustSelfSignedStrategy`; a lambda that returns `true` as a `HostnameVerifier` or `TrustStrategy`; and `System.setProperty("jdk.internal.httpclient.disableHostnameVerification", ...)`. They are reported also inside an `if` on a flag or an environment variable. | A trust store holding the private CA, given to a `TrustManagerFactory` (or a Spring SSL bundle)              |
 

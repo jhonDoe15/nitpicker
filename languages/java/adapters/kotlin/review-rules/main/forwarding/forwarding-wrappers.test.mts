@@ -7,7 +7,7 @@ import type { ClassFact, FunctionFact } from '../../test-support/facts.mts';
 import { routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
-import { forward, params } from './forwarding-support.mts';
+import { forward, params } from './test-support/forwarding-support.mts';
 import { forwardingWrapperFindings } from './forwarding-wrappers.mts';
 
 const target = (name = 'scaled', overrides: Loose = {}) =>
@@ -20,6 +20,7 @@ const wrapper = (overrides: Loose = {}) =>
     ...overrides,
   });
 
+const MATH = { qualifier: 'Math' };
 const COMPONENT = [importOf('org.springframework.stereotype.Component')];
 const findingsFor = (functions: FunctionFact[], classes: ClassFact[] = []) =>
   run(forwardingWrapperFindings, [file({ functions, classes, imports: COMPONENT })]);
@@ -236,5 +237,16 @@ describe('forwarding wrapper targets in Kotlin', () => {
     wrapperFile.imports = [importOf('demo.other.scaled')];
 
     expect(summary(run(forwardingWrapperFindings, files))).toEqual([`${FORWARDING_RULE} price 3`]);
+  });
+});
+
+describe('forwarding members of an anonymous object', () => {
+  it('leaves them alone, having no type to call them through', () => {
+    const member = wrapper({ owner: '<anonymous>', forward: forward('abs', ['cents'], MATH) });
+
+    expect(findingsFor([member, target()])).toEqual([]);
+    expect(summary(findingsFor([wrapper({ forward: forward('abs', ['cents'], MATH) })]))).toEqual([
+      `${FORWARDING_RULE} price 3`,
+    ]);
   });
 });

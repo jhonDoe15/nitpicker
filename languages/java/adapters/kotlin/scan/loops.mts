@@ -1,5 +1,6 @@
 import { closingIndex, enclosingOpen } from './kotlin-source.mts';
 import type { Block } from './typed/rule-shapes.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type LoopBody = {
   open: number;
@@ -78,7 +79,9 @@ export function loopBodies(code: string): LoopBody[] {
     const variables =
       parameters === null
         ? ['it']
-        : (parameters[1] ?? '').split(/[\s,()]+/).filter((name) => name !== '');
+        : present(parameters[1])
+            .split(/[\s,()]+/)
+            .filter((name) => name !== '');
     return { open, close: closingIndex(code, open), variables, condition: undefined };
   });
   return [...loops, ...doLoops, ...lambdas];

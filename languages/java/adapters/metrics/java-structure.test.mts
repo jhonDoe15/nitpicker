@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { readJavaFileLimitFindings, readJavaStructureFindings } from './java-structure.mts';
+import { existingRoot } from './duplicate-views.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
 const FILE = 'src/main/java/demo/Big.java';
@@ -99,7 +100,7 @@ describe('Java structure findings', () => {
       ],
       [
         RULE_IDS.functionControlNesting,
-        'Big.big nests control flow 3 deep (limit 2). Return early instead of nesting. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/main/java/demo/Big.java"],"function":"Big.big","reason":"..."} to "exceptions" in nitpicker.config.json.',
+        'Big.big nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/main/java/demo/Big.java"],"function":"Big.big","reason":"..."} to "exceptions" in nitpicker.config.json.',
         'enforceable',
         'structure',
       ],
@@ -404,6 +405,31 @@ describe('Java file limits', () => {
     ).toEqual([]);
   });
 
+  it('skips registered generated folders and Maven output outside build/generated', () => {
+    const roots = ['target/generated-sources/api', 'src/generated/java', 'mybatis'];
+    for (const root of [...roots, 'src/main/java/demo']) {
+      writeClasses(root, 7);
+    }
+    mkdirSync(path.join(projectRoot, 'mybatis/com/demo/dal'), { recursive: true });
+    writeFileSync(
+      path.join(projectRoot, 'generatorConfig.xml'),
+      '<javaModelGenerator targetPackage="com.demo.dal" targetProject="mybatis"/>',
+    );
+    for (const name of Array.from({ length: 7 }, (_, index) => `R${String(index)}`)) {
+      writeFileSync(path.join(projectRoot, `mybatis/com/demo/dal/${name}.java`), 'class R {}\n');
+    }
+
+    const found = readJavaFileLimitFindings(projectRoot, {
+      manifest: {
+        sourceRoots: [...roots.slice(0, 2), 'mybatis/com', 'src/main/java'],
+        testSourceRoots: [],
+      },
+      kotlin: false,
+    });
+
+    expect(found.map(({ path: findingPath }) => findingPath)).toEqual(['src/main/java/demo']);
+  });
+
   it('skips source roots that do not exist', () => {
     expect(readJavaFileLimitFindings(projectRoot, { manifest, kotlin: false })).toEqual([]);
   });
@@ -427,5 +453,41 @@ describe('Java files measured in a Git checkout', () => {
     });
 
     expect(found.map(({ path: file }) => file)).toEqual(['src/main/java/demo/A.java']);
+  });
+});
+
+describe('source roots outside the project', () => {
+  const made: string[] = [];
+
+  afterEach(() => {
+    for (const folder of made.splice(0)) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('are no roots, though the project folder itself and a folder in it are', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-roots-'));
+    made.push(root);
+
+    expect(['.', '..', 'gone'].map((folder) => existingRoot(root, folder))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('have no long lines counted', () => {
+    const outer = mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-'));
+    made.push(outer);
+    mkdirSync(path.join(outer, 'app'));
+    mkdirSync(path.join(outer, 'other'));
+    writeFileSync(path.join(outer, 'other/Long.java'), `// ${'x'.repeat(200)}\n`);
+
+    expect(
+      readJavaFileLimitFindings(path.join(outer, 'app'), {
+        manifest: { sourceRoots: ['../other', 'src/../../other', './../other'] },
+        kotlin: false,
+      }),
+    ).toEqual([]);
   });
 });

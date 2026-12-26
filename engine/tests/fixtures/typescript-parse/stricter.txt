@@ -118,10 +118,6 @@ function f(...a?) {}
 === 215.js
 x
 =>1
-=== 220.js
-class C { [a]?() {} }
-=== 241.js
-class C { m?() {} }
 === 243.ts
 let x: asserts x;
 === 245.js
@@ -145,20 +141,6 @@ x; }
 const o = (x) => { class x {}
 async function x() {}
 x; };
-=== annex-b-block-function.js
-function f(b) { { function a() {} } a; }
-=== type-and-namespace.ts
-type x = 1; namespace x {} x;
-=== 109.cjs
-function o() { x: ;
-{ function x() {} }
-x; }
-=== 120.cjs
-function o() { { function x() {} }
-function x() {}
-x; }
-=== 130.cjs
-function f({a}, a) { return function g() { { function a() {} } a; }; }
 === assign-optional-chain.ts
 // oxc stops at the invalid assignment target and leaves no tree to lint
 a?.b = 1;
@@ -168,22 +150,6 @@ a?.b = 1;
 === regex-repeated-flag.ts
 // oxc stops at the repeated regular expression flag and leaves no tree to lint
 /a/gg;
-=== class-name-written.ts
-class s { m() { return s; } }
-s = 1;
-=== class-name-written-in-body.ts
-class s { m() { s = 1; } }
-export {};
-=== namespace-without-values-written.ts
-arr = 1;
-namespace arr { export type X = 1 }
-=== namespace-without-values-declared.ts
-declare namespace arr {}
-arr;
-=== decorator-before-export-names-type-parameter.ts
-@dec(name) export class C<name> {}
-=== enum-member-named-by-string.ts
-enum E { 'name' = 1, B = name }
 === coalesce-or-after.ts
 declare const a: string | undefined, x: string; export const b = a ?? "x" || x;
 === coalesce-or-after-chain.ts

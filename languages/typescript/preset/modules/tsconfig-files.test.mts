@@ -7,19 +7,12 @@ import {
   configFileNames,
   parsedTsconfig,
   projectRootFiles,
-  projectTsconfigs as untypedProjectTsconfigs,
+  projectTsconfigs,
   PROJECT_TSCONFIG,
-  tsconfigProblems as untypedTsconfigProblems,
+  tsconfigProblems,
 } from './tsconfig-files.mts';
 
 type Files = Readonly<Record<string, string>>;
-
-const projectTsconfigs: (
-  projectRoot: string,
-  files: readonly string[],
-  isHidden?: (file: string) => boolean,
-) => string[] = untypedProjectTsconfigs;
-const tsconfigProblems: (configFile: string) => string[] = untypedTsconfigProblems;
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -33,7 +26,7 @@ describe('checksJavascript', () => {
     });
 
     expect([
-      checksJavascript(path.join(root, 'tsconfig.json')),
+      checksJavascript(path.join(root, PROJECT_TSCONFIG)),
       checksJavascript(path.join(root, 'plain/tsconfig.json')),
     ]).toEqual([true, false]);
   });
@@ -53,7 +46,7 @@ describe('projectTsconfigs', () => {
 
     expect(
       projectTsconfigs(root, Object.keys(files), (file) => file.startsWith('vendor/')),
-    ).toEqual(['config/app.json', 'packages/shared/tsconfig.json', 'tsconfig.json']);
+    ).toEqual(['config/app.json', 'packages/shared/tsconfig.json', PROJECT_TSCONFIG]);
   });
 });
 
@@ -76,7 +69,7 @@ describe('tsconfigProblems', () => {
   const problemsOf = (files: Files) => {
     const root = temporaryRoot('nitpicker-tsconfig-problems-');
     writeFiles(root, files);
-    return { root, problems: tsconfigProblems(path.join(root, 'tsconfig.json')) };
+    return { root, problems: tsconfigProblems(path.join(root, PROJECT_TSCONFIG)) };
   };
 
   it('reports invalid JSON, a missing extends target and an unknown option', () => {
@@ -91,6 +84,13 @@ describe('tsconfigProblems', () => {
     expect(
       problemsOf({ 'tsconfig.json': '{ "compilerOptions": { "noSuchOption": true } }' }).problems,
     ).toEqual(["Unknown compiler option 'noSuchOption'."]);
+  });
+
+  it('accepts an option only TypeScript 7 knows', () => {
+    expect(
+      problemsOf({ 'tsconfig.json': '{ "compilerOptions": { "checkers": 4, "lib": ["es2026"] } }' })
+        .problems,
+    ).toEqual([]);
   });
 
   it('accepts a config without inputs, comments and an extends target next to a folder', () => {

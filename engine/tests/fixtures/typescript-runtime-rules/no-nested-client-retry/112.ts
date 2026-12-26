@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); await pRetry(async () => { const rows = await repo.find(id); return client.embeddings.create({ input: rows }); });

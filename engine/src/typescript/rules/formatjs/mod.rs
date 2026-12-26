@@ -46,17 +46,27 @@ const COUNT_HINT: &str = " Write `#` for the count, as in `one {# item}`.";
 /// The hint `i18n-rules.mts` gives each rule, which the preset's wrapper puts after the rule's message.
 fn hint(rule: &str) -> &'static str {
     match rule.trim_start_matches("formatjs/") {
-        "enforce-default-message" => ". Write the text as a literal, as in `defaultMessage: 'Save changes'`, so extraction can collect it.",
-        "enforce-description" => ". Say where the message appears, as in `description: 'Button that saves the profile form'`.",
-        "enforce-placeholders" => " Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values.",
+        "enforce-default-message" => {
+            ". Write the text as a literal, as in `defaultMessage: 'Save changes'`, so extraction can collect it."
+        }
+        "enforce-description" => {
+            ". Say where the message appears, as in `description: 'Button that saves the profile form'`."
+        }
+        "enforce-placeholders" => {
+            " Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values."
+        }
         "no-complex-selectors" => ". Split the message so it flattens to at most 20 sentences.",
         "no-invalid-icu" => ". Close every `{`, and give each `plural` and `select` an `other` branch.",
-        "no-literal-string-in-jsx" => ". Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+        "no-literal-string-in-jsx" => {
+            ". Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`."
+        }
         "no-missing-icu-plural-one-placeholders" | "prefer-pound-in-plural" => COUNT_HINT,
         "no-multiple-plurals" => ". Split it into one message per count.",
         "no-multiple-whitespaces" => ". Use single spaces; layout spacing belongs in the markup.",
         "no-offset" => ". Write each case out, as in `=0 {none} one {# item} other {# items}`.",
-        "no-useless-message" => " Use `<FormattedNumber>`, `<FormattedDate>`, `<FormattedTime>` or the matching `intl.format*` call.",
+        "no-useless-message" => {
+            " Use `<FormattedNumber>`, `<FormattedDate>`, `<FormattedTime>` or the matching `intl.format*` call."
+        }
         _ => ". Write the whole sentence in one message, and format a unit as `{size, number, ::unit/megabyte}`.",
     }
 }
@@ -67,7 +77,11 @@ fn with_hint(text: &str, hint: &str) -> String {
         return format!("{text}{hint}");
     }
     let trimmed = text.trim_end();
-    if trimmed.ends_with(['.', '!', '?', ':', ';']) { format!("{trimmed}{hint}") } else { format!("{trimmed}.{hint}") }
+    if trimmed.ends_with(['.', '!', '?', ':', ';']) {
+        format!("{trimmed}{hint}")
+    } else {
+        format!("{trimmed}.{hint}")
+    }
 }
 
 /// The parsed trees of a file's messages, shared by every rule; the key is the text and `ignoreTag`.
@@ -86,13 +100,17 @@ impl Run<'_, '_, '_> {
     /// The message's tree, or the message of the error `parse` throws.
     fn tree(&mut self, text: &str, ignore_tag: bool) -> Rc<Result<Vec<Element>, String>> {
         let key = (text.to_string(), ignore_tag);
-        self.trees.entry(key).or_insert_with(|| Rc::new(icu::parse(text, ignore_tag))).clone()
+        self.trees
+            .entry(key)
+            .or_insert_with(|| Rc::new(icu::parse(text, ignore_tag)))
+            .clone()
     }
 
     /// Reports the rule's message with the preset's hint, once per node and rule (`reportOncePerNode`).
     fn report(&mut self, rule: &'static str, node: Node, message: &str) {
         if self.reported.insert((rule, node.index)) {
-            self.rows.push((rule, node.start(), node.end(), with_hint(message, hint(rule))));
+            self.rows
+                .push((rule, node.start(), node.end(), with_hint(message, hint(rule))));
         }
     }
 
@@ -109,7 +127,12 @@ impl Run<'_, '_, '_> {
     }
 
     fn finish(self) {
-        let Run { context, rows, mut refused, .. } = self;
+        let Run {
+            context,
+            rows,
+            mut refused,
+            ..
+        } = self;
         for (rule, start, end, message) in rows.into_iter().filter(|(rule, ..)| !refused.contains(rule)) {
             context.report_range(rule, start, Some(end), message);
         }
@@ -118,12 +141,22 @@ impl Run<'_, '_, '_> {
         }
         refused.sort_unstable();
         let (file, message) = (context.display().to_string(), refused.join(","));
-        let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message, symbol: None, priority: None, arguments: None, end: None };
+        let finding = Finding {
+            file,
+            line: 1,
+            column: 1,
+            rule: HAND_BACK.into(),
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
         context.findings.push(finding.into());
     }
 }
 
-fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
+pub fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
     match serde_json::from_str(context.setting(&format!("{rule}.options"))?).ok()? {
         Json::Array(list) => Some(list),
         _ => None,
@@ -138,14 +171,27 @@ fn given_names(context: &Context, key: &str) -> Vec<String> {
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let read: &Context = context;
-    let given: Vec<(&'static str, Vec<Json>)> =
-        RULES.iter().copied().filter(|rule| read.selected.contains(rule)).filter_map(|rule| Some((rule, options(read, rule)?))).collect();
+    let given: Vec<(&'static str, Vec<Json>)> = RULES
+        .iter()
+        .copied()
+        .filter(|rule| read.selected.contains(rule))
+        .filter_map(|rule| Some((rule, options(read, rule)?)))
+        .collect();
     if given.is_empty() {
         return;
     }
-    let names = Names { functions: given_names(read, "formatjs.additionalFunctionNames"), components: given_names(read, "formatjs.additionalComponentNames") };
+    let names = Names {
+        functions: given_names(read, "formatjs.additionalFunctionNames"),
+        components: given_names(read, "formatjs.additionalComponentNames"),
+    };
     let sites = messages::sites(view.nodes(), &names);
-    let mut run = Run { context, rows: Vec::new(), reported: HashSet::new(), refused: Vec::new(), trees: HashMap::new() };
+    let mut run = Run {
+        context,
+        rows: Vec::new(),
+        reported: HashSet::new(),
+        refused: Vec::new(),
+        trees: HashMap::new(),
+    };
     for (rule, options) in &given {
         let rule = *rule;
         if rule == jsx_text::RULE {

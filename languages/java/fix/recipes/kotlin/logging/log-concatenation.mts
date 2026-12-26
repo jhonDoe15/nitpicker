@@ -1,39 +1,19 @@
-import { logCalls as untypedLogCalls } from '../../../../adapters/kotlin/scan/log-calls.mts';
-import { operands as untypedOperands } from '../../../../adapters/kotlin/scan/logging/log-format-rules.mts';
-import { trimmed as untypedTrimmed } from '../../../../adapters/kotlin/scan/regexes/regex-values.mts';
-import { logTemplates as untypedLogTemplates } from '../../../../adapters/kotlin/scan/rules/calls.mts';
-import { templatePieces as untypedTemplatePieces } from '../../../../adapters/kotlin/scan/security/sql-values.mts';
+import { logCalls } from '../../../../adapters/kotlin/scan/log-calls.mts';
+import { operands } from '../../../../adapters/kotlin/scan/logging/log-format-rules.mts';
+import { trimmed } from '../../../../adapters/kotlin/scan/templates/plus-operands.mts';
+import { logTemplates } from '../../../../adapters/kotlin/scan/rules/calls.mts';
+import { templatePieces } from '../../../../adapters/kotlin/scan/security/sql-templates.mts';
 import { withoutGroups } from '../shared/boundaries.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { literalAt } from '../shared/kotlin-scan.mts';
-import type { ScannedKotlin, Span } from '../shared/kotlin-scan.mts';
+import { literalAt } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { ScannedKotlin } from '../shared/kotlin-scan.mts';
+import type { Span } from '../../../../adapters/near-duplicates/extract-types.mts';
 
 type TemplatePiece = {
   readonly text?: string;
   readonly expression?: string;
   readonly runtime?: true;
 };
-
-type LogCall = {
-  readonly start: number;
-  readonly method: string;
-  readonly arguments: readonly Span[];
-  readonly lambda?: unknown;
-};
-
-const logCalls: (code: string) => readonly LogCall[] = untypedLogCalls;
-
-const operands: (code: string, span: Span) => readonly Span[] = untypedOperands;
-
-const trimmed: (code: string, span: Span) => Span = untypedTrimmed;
-
-const logTemplates: (scanned: ScannedKotlin) => readonly { readonly offset: number }[] =
-  untypedLogTemplates;
-
-const templatePieces: (literal: {
-  readonly text: string;
-  readonly raw: boolean;
-}) => readonly TemplatePiece[] = untypedTemplatePieces;
 
 const PLACEHOLDER_LEVELS = new Set(['info', 'warn', 'error']);
 const PLACEHOLDER_LOGGER = /^\s*import\s+(?:org\.slf4j|org\.apache\.logging\.log4j)\./mu;
@@ -57,15 +37,10 @@ function piecesOf(
 }
 
 function rewritten(scanned: ScannedKotlin, message: Span): string | undefined {
-  const spans = operands(scanned.code, message);
+  const spans = operands(scanned, message);
   const parts = spans.map((operand, index) => piecesOf(scanned, operand, index === 0));
   const resolved = parts.filter((part) => part !== undefined);
-  const [head] = spans;
-  if (head === undefined || resolved.length < parts.length) {
-    return undefined;
-  }
-  const first = trimmed(scanned.source, head);
-  if (literalAt(scanned, first.start) === undefined) {
+  if (resolved.length < parts.length) {
     return undefined;
   }
   const pieces = resolved.flat();

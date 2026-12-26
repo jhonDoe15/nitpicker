@@ -6,7 +6,7 @@ import { readBlobTexts } from '../../../git/repository/blobs.mts';
 import { JVM_SOURCE, declaredPackage } from './declared-package.mts';
 
 const TREE_ENTRY = /^\S+ \S+ (\S+)\t([\s\S]*)$/u;
-const MAX_CANDIDATES = 20_000;
+export const MAX_CANDIDATES = 20_000;
 const NO_MATCH_STATUS = 1;
 
 export type TreeSide = {
@@ -77,7 +77,9 @@ export function packagesOf(side: TreeSide, files: readonly string[]): Map<string
 
 function lastSegments(names: readonly string[]): string[] {
   return [
-    ...new Set(names.flatMap((name) => name.split('.').at(-1) ?? []).filter((part) => part !== '')),
+    ...new Set(
+      names.map((name) => name.slice(name.lastIndexOf('.') + 1)).filter((part) => part !== ''),
+    ),
   ];
 }
 

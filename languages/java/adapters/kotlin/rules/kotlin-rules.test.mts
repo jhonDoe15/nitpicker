@@ -2,26 +2,30 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import {
-  exceptionHint,
   withAllowedForm,
-  withKotlinRuleMessage,
-} from './test-support/kotlin-finding-views.mts';
-import type { RuleFinding } from './test-support/kotlin-finding-views.mts';
-import type { KotlinRuleCase } from './test-support/kotlin-guard-cases.mts';
-import {
   compilerWarningRule,
-  DISABLED_DETEKT_RULES,
   isBannedSuppression,
   isUnusedCodeSuppression,
   ONE_WAY_RULE_IDS,
-  ONE_WAY_RULES,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
+import { withKotlinRuleMessage } from './kotlin-messages.mts';
+import type { RuleFinding } from './kotlin-rules.mts';
+import type { KotlinRuleCase } from './test-support/kotlin-guard-cases.mts';
+import {
+  COROUTINES,
+  ONE_WAY_RULES,
+  POTENTIAL_BUGS,
+  STYLE,
+} from '../scan/one-way/one-way-rules.mts';
 import { expectedMessage, kotlinRuleCases } from './test-support/kotlin-rule-cases.mts';
 import { fileURLToPath } from 'node:url';
 import { repeatedStringLiterals } from '../scan/literals/repeated-strings.mts';
-import { scanKotlinSource } from '../scan/typed/typed-scan.mts';
+import { scanKotlinSource } from '../scan/kotlin-source.mts';
+
+const DISABLED_DETEKT_RULES = ['detekt.complexity.StringLiteralDuplication'];
 
 type Section = Record<string, string | undefined>;
 type Ruleset = { settings: Section; rules: Record<string, Section> };
@@ -30,7 +34,7 @@ function bannedMessage(testCase: KotlinRuleCase) {
   return assigned(expectedMessage(testCase, 'banned'), 'banned message');
 }
 
-const detektFinding = (rule: string, message: string): RuleFinding => ({
+const detektFinding = (rule: string, message: string): RuleFinding & { message: string } => ({
   tool: 'detekt',
   rule,
   path: 'src/main/kotlin/demo/A.kt',
@@ -71,7 +75,6 @@ describe('one-way rule messages', () => {
     expect([...new Set(kotlinRuleCases.map(({ rule }) => rule))].toSorted()).toEqual(
       [...ONE_WAY_RULE_IDS, SUPPRESSION_RULE].toSorted(),
     );
-    expect(kotlinRuleCases).not.toHaveLength(0);
     expect(kotlinRuleCases.map((testCase) => testCase.banned === testCase.allowed)).toEqual(
       kotlinRuleCases.map(() => false),
     );
@@ -136,7 +139,7 @@ describe('one-way rule messages', () => {
   });
 
   it('lists each rule once under the id detekt reports', () => {
-    expect(ONE_WAY_RULE_IDS).not.toHaveLength(0);
+    expect(ONE_WAY_RULE_IDS).not.toStrictEqual([]);
     expect(new Set(ONE_WAY_RULE_IDS).size).toBe(ONE_WAY_RULE_IDS.length);
     expect(
       ONE_WAY_RULE_IDS.filter(
@@ -238,8 +241,14 @@ describe('nitpicker-detekt.yml', () => {
         })),
     );
 
-    expect(pinnedSettings).not.toHaveLength(0);
-    expect(ruleSettings).not.toHaveLength(0);
+    expect(Object.keys(rulesets).toSorted()).toEqual([
+      'complexity',
+      COROUTINES,
+      'exceptions',
+      POTENTIAL_BUGS,
+      STYLE,
+    ]);
+    expect(ruleSettings).toHaveLength(ONE_WAY_RULE_IDS.length);
     expect(pinnedSettings).toEqual(pinnedSettings.map(() => pinned));
     expect(ruleSettings).toEqual(ruleSettings.map(() => ({ ...pinned, severity: 'warning' })));
   });
@@ -257,9 +266,9 @@ describe('isBannedSuppression', () => {
     'detekt:potential-bugs:UnsafeCallOnNullableType',
     'detekt.all',
     'detekt:ALL',
-    'style',
+    STYLE,
     'naming',
-    'potential-bugs',
+    POTENTIAL_BUGS,
     'all',
     'ALL',
     'All',

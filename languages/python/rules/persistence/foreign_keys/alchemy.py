@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, string_value
+from nodes.values import keyword_value
 from persistence.foreign_keys.keys import Column, Model, with_bases
 
 ROOTS = ("sqlalchemy.", "flask_sqlalchemy.", "sqlmodel.")
@@ -32,10 +33,6 @@ def kind(node, context):
 def keyword_true(call, name):
     value = next((item.value for item in call.keywords if item.arg == name), None)
     return isinstance(value, ast.Constant) and value.value is True
-
-
-def keyword_value(call, name):
-    return next((item.value for item in call.keywords if item.arg == name), None)
 
 
 def column_name(node):

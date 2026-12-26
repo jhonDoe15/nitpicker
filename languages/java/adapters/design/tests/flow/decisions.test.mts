@@ -74,6 +74,7 @@ const CALLABLES_0 = [
         groups: [['BASIC', 'TRIAL'], ['PLUS']],
         line: 24,
         otherwise: true,
+        selects: true,
       },
     ],
   }),
@@ -118,6 +119,7 @@ const CALLABLES_1 = [
         subject: ref('rules/Kind.java', 'Kind'),
         groups: [['BASIC', 'TRIAL'], ['PLUS'], ['PRO']],
         line: 5,
+        selects: true,
       },
     ],
     reads: [
@@ -151,6 +153,7 @@ const CALLABLES_1 = [
         subject: ref('rules/Account.java', 'Account.region'),
         groups: [['eu', 'uk'], ['us']],
         line: 22,
+        selects: true,
       },
     ],
     reads: [
@@ -177,6 +180,7 @@ const CALLABLES_1 = [
         groups: [['1', '2']],
         line: 33,
         otherwise: true,
+        selects: true,
       },
     ],
     reads: [
@@ -249,7 +253,7 @@ const CALLABLES_1 = [
       {
         type: ref('rules/Account.java', 'Account'),
         fields: ['premium', 'kind', 'level', 'region', 'tier'],
-        decided: ['premium', 'kind', 'region', 'tier'],
+        decided: ['kind', 'region', 'tier'],
         line: 66,
       },
     ],
@@ -295,5 +299,71 @@ describe('design facts: decisions made on a field or a parameter', () => {
 
   it.each(CALLABLES_1)('records equality chains, switches and groups: $id', (expected) => {
     expect(facts.callables.find(({ id }) => id === expected.id)).toEqual(expected);
+  });
+});
+
+describe('design facts: what counts as state a condition decides on', () => {
+  const collaborators = fixtureFacts('collaborators').callables;
+
+  it('counts fields and their getters, not query methods or static fields', () => {
+    const run = fixtureFacts('stored-state').callables.find(
+      ({ id }) => id === ref('rules/Runner.java', 'Runner.run'),
+    );
+
+    expect(run?.['reads']).toEqual([
+      {
+        type: ref('rules/Job.java', 'Job'),
+        fields: ['active', 'size', 'status', 'tries', 'LIMIT'],
+        decided: ['status', 'tries'],
+        line: 5,
+      },
+    ]);
+  });
+
+  const held = ref('passes/Ctx.java', 'Ctx');
+
+  it.each([
+    ['asks', 7, ['index', 'clock'], undefined],
+    ['asksOwn', 11, ['index', 'clock'], undefined],
+    ['replaced', 15, ['next', 'ready'], ['next']],
+    [
+      'values',
+      19,
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+    ],
+    ['missing', 29, ['index', 'clock'], ['index', 'clock']],
+    ['inspects', 33, ['index', 'clock'], ['index', 'clock']],
+  ])('leaves out the final objects that %s only asks', (member, line, fields, decided) => {
+    const found = collaborators.find(({ id }) => id === ref('passes/Pass.java', `Pass.${member}`));
+
+    expect(found?.['reads']).toEqual([{ type: held, fields, line, ...(decided && { decided }) }]);
+  });
+
+  it('keeps an object that one condition asks and another compares', () => {
+    const both = collaborators.find(({ id }) => id === ref('passes/Pass.java', 'Pass.both'));
+    const read = { type: held, fields: ['index'], decided: ['index'], line: 37 };
+
+    expect(both?.['reads']).toEqual([read, read]);
+  });
+});
+
+describe('design facts: a switch that answers yes or no', () => {
+  const answers = fixtureFacts('questions').callables;
+  const TIERS = ['BASIC', 'TRIAL'];
+  it.each([
+    ['arrows', { groups: [TIERS, ['PLUS', 'PRO']], line: 5 }],
+    ['labels', { groups: [TIERS], line: 14, otherwise: true }],
+    ['partly', { groups: [TIERS], line: 25, otherwise: true, selects: true }],
+    ['refuses', { groups: [TIERS], line: 32, otherwise: true, selects: true }],
+    ['throwing', { groups: [TIERS, ['PLUS']], line: 42, otherwise: true }],
+    ['idle', { groups: [TIERS, ['PLUS'], ['PRO']], line: 50, otherwise: true }],
+    ['works', { groups: [TIERS], line: 64, otherwise: true, selects: true }],
+  ])('tells whether the switch in %s does more than answer yes or no', (member, decision) => {
+    const id = ref('rules/Answers.java', `Answers.${member}`);
+
+    expect(answers.find((found) => found.id === id)?.['decisions']).toEqual([
+      { subject: ref('rules/Kind.java', 'Kind'), ...decision },
+    ]);
   });
 });

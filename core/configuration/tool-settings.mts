@@ -1,16 +1,16 @@
 import path from 'node:path';
-import {
-  BUILD_DECLARED_TOOLS,
-  GRADLE_PRESETS,
-  PROJECT_TOOL_CONFIGS,
-  styleToolsOf,
-} from '../../languages/java/catalog/gradle-presets.mts';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
-import { isPlainObject } from './views/config-views.mts';
-import { textOf, textsOf } from '../../shared/values/readers.mts';
-import { TEST_RUNNERS } from '../../languages/typescript/preset/test-runner/runners.mts';
+import { textOf, textsOf, isPlainObject } from '../../shared/values/readers.mts';
 import { validateTestTimeouts } from '../../shared/test-timeouts/resolve.mts';
 import { suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
+import { DESCRIPTORS } from '../languages/descriptors.mts';
+
+const {
+  buildDeclaredTools,
+  presets: GRADLE_PRESETS,
+  projectToolConfigs,
+  styleToolsOf,
+} = DESCRIPTORS.java.settings;
 
 type EngineSetting = {
   readonly key: string;
@@ -21,6 +21,14 @@ type EngineSetting = {
 type ToolSettingKeys = ReadonlyMap<string, readonly string[]>;
 
 const PRECEDENCE = 'precedence';
+const ENGINE_KEY = 'engine';
+const COMPILER_KEY = 'compiler';
+const TYPED_LINTER_KEY = 'typedLinter';
+const ESLINT = 'eslint';
+const TYPESCRIPT = 'typescript';
+const TESTS = 'tests';
+const PROJECT_LAYER = 'project';
+const NITPICKER_LAYER = 'nitpicker';
 
 const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['prettier', [PRECEDENCE]],
@@ -28,44 +36,61 @@ const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['stryker', [PRECEDENCE]],
   ['knip', [PRECEDENCE]],
   ['dependency-cruiser', [PRECEDENCE]],
-  ['eslint', ['engine', PRECEDENCE]],
-  ['typescript', ['engine', 'compiler', 'project', PRECEDENCE]],
-  ['tests', ['runner', 'timeouts', PRECEDENCE]],
+  [ESLINT, [ENGINE_KEY, TYPED_LINTER_KEY, PRECEDENCE]],
+  [TYPESCRIPT, [ENGINE_KEY, COMPILER_KEY, 'project', PRECEDENCE]],
+  [TESTS, ['runner', 'timeouts', PRECEDENCE]],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
   [
-    'eslint',
+    ESLINT,
     {
-      key: 'engine',
-      values: ['oxlint', 'eslint'],
+      key: ENGINE_KEY,
+      values: ['oxlint', ESLINT],
       meaning: '"oxlint" runs the lint rules on oxlint (the default); "eslint" runs them on ESLint',
     },
   ],
   [
-    'typescript',
+    TYPESCRIPT,
     {
-      key: 'engine',
+      key: ENGINE_KEY,
       values: ['native', 'project'],
       meaning:
         '"native" type checks with TypeScript 7 (the default); "project" uses the project\'s own TypeScript',
     },
   ],
   [
-    'tests',
+    TESTS,
     {
       key: 'runner',
-      values: TEST_RUNNERS,
+      values: DESCRIPTORS.typescript.settings.testRunners,
       meaning:
         "It names the runner that runs the project's tests; without it nitpicker follows the project's test scripts, runner config files, test-file imports and runner dependencies, and stops when they name several runners",
     },
   ],
 ]);
-export const TYPESCRIPT_COMPILER = {
-  values: ['tsgo', 'tsrs'],
-  meaning:
-    '"tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it ' +
-    'pins (the default when its binary is installed); "tsgo" runs TypeScript 7',
-};
+const CHOICES = new Map<string, EngineSetting>([
+  [
+    COMPILER_KEY,
+    {
+      key: COMPILER_KEY,
+      values: ['tsgo', 'tsrs'],
+      meaning:
+        '"tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it ' +
+        'pins (the default when its binary is installed); "tsgo" runs TypeScript 7',
+    },
+  ],
+  [
+    TYPED_LINTER_KEY,
+    {
+      key: TYPED_LINTER_KEY,
+      values: ['tsgolint', 'tsrs'],
+      meaning:
+        '"tsrs" runs the type-aware lint rules of oxlint in the linter inside tsrs (the default, except ' +
+        'on Windows, with "compiler": "tsgo", and where nitpicker\'s engine cannot check its reports); ' +
+        '"tsgolint" runs them in tsgolint',
+    },
+  ],
+]);
 const PRECEDENCE_KEYS = [PRECEDENCE];
 const NITPICKER_FIRST_REJECTED = new Map([
   [
@@ -81,17 +106,8 @@ const NITPICKER_FIRST_REJECTED = new Map([
     "black has no flag that switches string normalization back on, so nitpicker's quote style cannot win over the project's skip-string-normalization",
   ],
 ]);
-export const ORDERED_PRECEDENCE_TOOLS = [
-  'prettier',
-  'jscpd',
-  'stryker',
-  'knip',
-  'dependency-cruiser',
-  'eslint',
-  'typescript',
-  'tests',
-];
-export const PRECEDENCE_LAYERS = ['project', 'nitpicker'];
+export const ORDERED_PRECEDENCE_TOOLS = [...TOOL_SETTING_KEYS.keys()];
+export const PRECEDENCE_LAYERS = [PROJECT_LAYER, NITPICKER_LAYER];
 
 export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
   if (preset === 'rust') {
@@ -100,7 +116,7 @@ export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
   const isGradle = preset !== undefined && GRADLE_PRESETS.includes(preset);
   if (isGradle || preset === 'python' || preset === 'go') {
     const names = [
-      ...(isGradle ? [...PROJECT_TOOL_CONFIGS.keys(), ...BUILD_DECLARED_TOOLS] : []),
+      ...(isGradle ? [...projectToolConfigs.keys(), ...buildDeclaredTools] : []),
       ...styleToolsOf(preset),
     ];
     return new Map([...names, 'jscpd'].map((tool) => [tool, PRECEDENCE_KEYS]));
@@ -132,14 +148,10 @@ function validateToolSettings(
   if (!isPlainObject(settings)) {
     throw configError(`"tools.${name}" must be an object`);
   }
-  const unknown = Object.keys(settings).filter((key) => !allowedKeys.includes(key));
-  if (unknown.length > 0) {
-    throw configError(
-      `"tools.${name}" has unknown key "${unknown[0] ?? ''}"${suggestionOrAllowed(unknown[0] ?? '', allowedKeys)}`,
-    );
-  }
-  if (ENGINES.has(name)) {
-    validateEngineSettings(name, settings);
+  validateSettingKeys(name, settings, allowedKeys);
+  const engine = ENGINES.get(name);
+  if (engine !== undefined) {
+    validateEngineSettings(name, settings, engine);
     if (!Object.hasOwn(settings, PRECEDENCE)) {
       return;
     }
@@ -148,24 +160,42 @@ function validateToolSettings(
   validatePrecedenceOrder(settings[PRECEDENCE], name);
 }
 
+function validateSettingKeys(name: string, settings: object, allowedKeys: readonly string[]): void {
+  const first = Object.keys(settings).find((key) => !allowedKeys.includes(key));
+  if (first !== undefined) {
+    throw configError(
+      `"tools.${name}" has unknown key "${first}"${suggestionOrAllowed(first, allowedKeys)}`,
+    );
+  }
+}
+
 export function engineOf(tool: string): EngineSetting | undefined {
   return ENGINES.get(tool);
+}
+
+export function choiceOf(key: string): EngineSetting | undefined {
+  return CHOICES.get(key);
 }
 
 export function nitpickerFirstReason(tool: string): string | undefined {
   return NITPICKER_FIRST_REJECTED.get(tool);
 }
 
-function validateEngineSettings(name: string, settings: Record<string, unknown>): void {
-  validateEngine(name, settings[ENGINES.get(name)?.key ?? '']);
-  if (name === 'tests' && settings['timeouts'] !== undefined) {
+function validateEngineSettings(
+  name: string,
+  settings: Record<string, unknown>,
+  engine: EngineSetting,
+): void {
+  for (const setting of [engine, ...CHOICES.values()]) {
+    validateChoice(name, settings[setting.key], setting);
+  }
+  if (name === TESTS && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
-  if (name === 'tests' && Object.hasOwn(settings, PRECEDENCE)) {
+  if (name === TESTS && Object.hasOwn(settings, PRECEDENCE)) {
     validatePrecedence(settings[PRECEDENCE], name);
   }
-  if (name === 'typescript') {
-    validateTypeScriptCompiler(settings['compiler']);
+  if (name === TYPESCRIPT) {
     validateTypeScriptProject(settings['project']);
     validateTypeScriptPrecedence(settings);
   }
@@ -173,23 +203,25 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
 
 function validatePrecedenceOrder(precedence: unknown, name: string): void {
   const layers = textsOf(precedence);
-  if (NITPICKER_FIRST_REJECTED.has(name) && layers[0] === 'nitpicker' && layers.length > 1) {
-    throw configError(
-      `"tools.${name}.precedence" must list "project" first: ${NITPICKER_FIRST_REJECTED.get(name) ?? ''}`,
-    );
+  const reason = NITPICKER_FIRST_REJECTED.get(name);
+  if (reason !== undefined && layers[0] === NITPICKER_LAYER && layers.length > 1) {
+    throw configError(`"tools.${name}.precedence" must list "project" first: ${reason}`);
   }
 }
 
-function validateEngine(name: string, engine: unknown): void {
-  const { key, values, meaning } = ENGINES.get(name) ?? { key: '', values: [], meaning: '' };
-  if (engine !== undefined && !values.includes(textOf(engine))) {
+function validateChoice(
+  name: string,
+  chosen: unknown,
+  { key, values, meaning }: EngineSetting,
+): void {
+  if (chosen !== undefined && !values.includes(textOf(chosen))) {
     throw configError(`"tools.${name}.${key}" must be ${choiceList(values)}. ${meaning}`);
   }
 }
 
 function choiceList(values: readonly string[]): string {
   const quoted = values.map((value) => `"${value}"`);
-  return `${quoted.slice(0, -1).join(', ')} or ${quoted.at(-1) ?? ''}`;
+  return `${quoted.slice(0, -1).join(', ')} or ${quoted.slice(-1).join('')}`;
 }
 
 function validatePrecedence(precedence: unknown, name: string): void {
@@ -209,7 +241,7 @@ function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
   if (!Object.hasOwn(settings, PRECEDENCE)) {
     return;
   }
-  validatePrecedence(settings[PRECEDENCE], 'typescript');
+  validatePrecedence(settings[PRECEDENCE], TYPESCRIPT);
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',
@@ -217,12 +249,22 @@ function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
   }
 }
 
-function validateTypeScriptCompiler(compiler: unknown): void {
-  if (compiler !== undefined && !TYPESCRIPT_COMPILER.values.includes(textOf(compiler))) {
-    throw configError(
-      `"tools.typescript.compiler" must be ${choiceList(TYPESCRIPT_COMPILER.values)}. ${TYPESCRIPT_COMPILER.meaning}`,
-    );
-  }
+function leavesProject(normalized: string): boolean {
+  return (
+    path.posix.isAbsolute(normalized) ||
+    DRIVE_LETTER.test(normalized) ||
+    PARENT_SEGMENT.test(normalized)
+  );
+}
+
+function isProjectConfigPath(normalized: string): boolean {
+  return (
+    normalized.trim().length > 0 &&
+    !normalized.includes('\0') &&
+    !leavesProject(normalized) &&
+    !GLOB_CHARACTER.test(normalized) &&
+    normalized.endsWith('.json')
+  );
 }
 
 function validateTypeScriptProject(project: unknown): void {
@@ -230,15 +272,7 @@ function validateTypeScriptProject(project: unknown): void {
     return;
   }
   const normalized = typeof project === 'string' ? project.replaceAll('\\', '/') : '';
-  if (
-    normalized.trim().length === 0 ||
-    normalized.includes('\0') ||
-    path.posix.isAbsolute(normalized) ||
-    DRIVE_LETTER.test(normalized) ||
-    PARENT_SEGMENT.test(normalized) ||
-    GLOB_CHARACTER.test(normalized) ||
-    !normalized.endsWith('.json')
-  ) {
+  if (!isProjectConfigPath(normalized)) {
     throw configError('"tools.typescript.project" must name a JSON config file inside the project');
   }
 }

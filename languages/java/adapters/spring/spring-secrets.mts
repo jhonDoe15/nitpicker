@@ -1,3 +1,5 @@
+import { LOWER_TO_UPPER_CASE } from '../../../../shared/patterns/text-patterns.mts';
+
 const SECRET_WORDS = new Set([
   'password',
   'passwd',
@@ -30,6 +32,7 @@ const KEY_OWNER_WORDS = new Set([
   'private',
 ]);
 const PLACEHOLDER = /^\$\{[^}:]*(?::(.*))?\}$/;
+const DEFAULTED = /\$\{[^${}:]*:((?:[^{}]|\$\{[^${}:]*\})*)\}/g;
 const ENUM_WORD = /^[a-z]+(?:[-_][a-z]+)*$/;
 const NOT_LITERAL = [
   /^(?:null|~)$/i,
@@ -52,9 +55,9 @@ const ALGORITHM = /^(?:[A-Z]{2,6}\d{0,4}|[A-Z]+(?:_[A-Z]+)+)$/;
 
 function keyWords(key: string): string[] {
   const segments = key.split('.');
-  const words = segmentWords(segments.pop() ?? '');
+  const words = segmentWords(String(segments.pop()));
   if (words.length === 1 && words[0] === 'key' && segments.length > 0) {
-    const owner = segmentWords(segments.at(-1) ?? '').at(-1) ?? '';
+    const owner = segmentWords(String(segments.at(-1))).at(-1) ?? '';
     return KEY_OWNER_WORDS.has(owner) ? [owner, 'key'] : words;
   }
   return words;
@@ -63,15 +66,19 @@ function keyWords(key: string): string[] {
 function segmentWords(segment: string): string[] {
   return segment
     .replaceAll(/\[\d+\]/g, '')
-    .replaceAll(/([a-z\d])([A-Z])/g, '$1-$2')
+    .replaceAll(LOWER_TO_UPPER_CASE, '$1-$2')
     .replaceAll(/([A-Z])([A-Z][a-z])/g, '$1-$2')
     .toLowerCase()
     .split(/[-_]+/)
     .filter((word) => word !== '');
 }
 
+const COMPOUND_WORDS = 2;
+
 function endsWithSecretWord(words: readonly string[]): boolean {
-  return SECRET_WORDS.has(words.at(-1) ?? '') || SECRET_WORDS.has(words.slice(-2).join(''));
+  return (
+    SECRET_WORDS.has(words.at(-1) ?? '') || SECRET_WORDS.has(words.slice(-COMPOUND_WORDS).join(''))
+  );
 }
 
 export function isSecretKey(key: string): boolean {
@@ -86,7 +93,18 @@ export function placeholderDefault(value: string): string {
       pending.push(placeholder[1] ?? '');
     }
   }
-  return pending.at(-1) ?? value;
+  return String(pending.at(-1));
+}
+
+export function resolveDefaults(value: string): string {
+  const pending = [value];
+  for (const text of pending) {
+    const next = text.replaceAll(DEFAULTED, '$1');
+    if (next !== text) {
+      pending.push(next);
+    }
+  }
+  return String(pending.at(-1));
 }
 
 function isLiteralValue(value: string, isLabel: boolean): boolean {
@@ -99,7 +117,7 @@ function isLiteralValue(value: string, isLabel: boolean): boolean {
 
 export function isLiteralSecret(key: string, value: string): boolean {
   const words = keyWords(key);
-  const ownerKey = segmentWords(key.split('.').at(-1) ?? '').join('-') === 'key';
+  const ownerKey = segmentWords(key.replace(/^.*\./su, '')).join('-') === 'key';
   return (
     endsWithSecretWord(words) && isLiteralValue(value.trim(), ownerKey || words.at(-1) === 'token')
   );

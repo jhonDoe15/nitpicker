@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { TestFileFacts, TestFileRequest } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
-import { hasDomEnvironment } from '../../test-environment/environments.mts';
+import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
 import {
   environmentsFromJestConfig,
   relativeGlob,
@@ -42,14 +42,17 @@ function runsTests(config: JestConfig): boolean {
   return TEST_RUNNER_PACKAGES.has(runnerPackage(config['runner']) ?? '');
 }
 
+const PATH_NAME_CHARACTER = /^[\w-]/u;
+
 function relativeRegex(projectRoot: string, rootDir: string, source: string): string {
   const anchored = source.startsWith('^');
   const body = anchored ? source.slice(1) : source;
-  if (!body.startsWith(rootDir)) {
+  const rest = body.slice(rootDir.length);
+  if (!body.startsWith(rootDir) || PATH_NAME_CHARACTER.test(rest)) {
     return source;
   }
   const prefix = posixRelative(projectRoot, rootDir);
-  return `^${prefix === '' ? '' : `/${prefix}`}${body.slice(rootDir.length)}`;
+  return `^${prefix === '' ? '' : `/${prefix}`}${rest}`;
 }
 
 function projectRoots(config: JestConfig, projectRoot: string): string[] {

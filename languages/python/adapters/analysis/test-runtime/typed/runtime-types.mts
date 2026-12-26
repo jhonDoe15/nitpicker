@@ -1,3 +1,4 @@
+import type { TestRuntimeResult } from '../../../../../../shared/rules/test-runtime/classify.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -19,6 +20,7 @@ type FileLiterals = {
   readonly requests: readonly string[];
   readonly marks: readonly string[];
   readonly strings: readonly string[];
+  readonly paths: readonly string[];
 };
 
 export type Literals = Readonly<Record<string, FileLiterals>>;
@@ -44,16 +46,11 @@ export type RuntimeGraph = {
   readonly edges: Map<string, GraphEdge[]>;
 };
 
-export type RuntimeClassification = Readonly<Record<string, unknown>> & {
-  readonly test: string;
-  readonly category: string;
-};
-
 export type TestRuntimeReport = {
   readonly summary: Readonly<Record<string, unknown>> & { readonly discoveredTests: number };
   readonly exclusions: unknown;
-  readonly tests: readonly RuntimeClassification[];
-  readonly findings: readonly (RuntimeClassification & { readonly test: string })[];
+  readonly tests: readonly TestRuntimeResult[];
+  readonly findings: readonly TestRuntimeResult[];
 };
 
 function fixtureOf(entry: unknown): FixtureEntry {
@@ -74,6 +71,7 @@ export function literalsOf(value: unknown): Literals {
         requests: textsOf(fieldOf(found, 'requests')),
         marks: textsOf(fieldOf(found, 'marks')),
         strings: textsOf(fieldOf(found, 'strings')),
+        paths: textsOf(fieldOf(found, 'paths')),
       },
     ]),
   );

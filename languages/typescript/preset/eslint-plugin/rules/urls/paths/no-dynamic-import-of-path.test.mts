@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-dynamic-import-of-path.mts';
 
 const tester = typescriptRuleTester();
 const PATH = "import path from 'node:path';\nimport { pathToFileURL } from 'node:url';\n";
@@ -14,7 +13,7 @@ function flagged(code: string) {
   return { code: `${PATH}${code}`, errors: [{ messageId: 'filePath' as const }] };
 }
 
-tester.run('no-dynamic-import-of-path', rule, {
+tester.run('no-dynamic-import-of-path', {
   valid: [
     `${PATH}const mod = await import(pathToFileURL(path.resolve(root, configFile)).href);`,
     `${PATH}const mod = await import(pathToFileURL(configPath));`,
@@ -24,6 +23,8 @@ tester.run('no-dynamic-import-of-path', rule, {
     `const mod = await import(\`./locales/\${lang}.js\`);`,
     'const mod = await import(specifier);',
     'const mod = await import(base - offset);',
+    `${PATH}const mod = await import(path['join'](root, 'x.mjs'));`,
+    `${PATH}const a = b + 'x'; const b = a + 'y'; const mod = await import(a);`,
     `${PATH}const mod = await import(new URL('./x.mjs', import.meta.url).href);`,
     `${PATH}const mod = await import(import.meta.resolve('pkg'));`,
     `${PATH}const mod = await import(url.href);`,
@@ -42,6 +43,7 @@ tester.run('no-dynamic-import-of-path', rule, {
   ],
   invalid: [
     flagged('const mod = await import(path.resolve(root, configFile));'),
+    flagged('const mod = await import(node.path.join(root, "x.mjs"));'),
     {
       code: `${PATH}const mod = import(path.resolve(root, 'x.js'));\nexport default mod;`,
       errors: [{ messageId: 'filePath' as const }],

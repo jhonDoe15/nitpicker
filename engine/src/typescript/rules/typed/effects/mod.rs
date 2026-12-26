@@ -21,7 +21,9 @@ impl Types {
     /// `getSymbolAtLocation`; an index signature access answers no symbol, as in TypeScript 6.
     pub fn symbol_at_handle(&mut self, handle: &str) -> Option<Rc<Symbol>> {
         let found = self.session.symbol_at(handle);
-        self.answered(found.map(Some)).flatten().filter(|symbol| symbol.name != "__index")
+        self.answered(found.map(Some))
+            .flatten()
+            .filter(|symbol| symbol.name != "__index")
     }
 
     /// `getAliasedSymbol` when the symbol is an alias.
@@ -32,7 +34,9 @@ impl Types {
 
     /// `getShorthandAssignmentValueSymbol` of a shorthand property assignment.
     pub fn shorthand_value_symbol(&mut self, handle: &str) -> Option<Rc<Symbol>> {
-        let found: Result<Option<Symbol>, String> = self.session.ask("getShorthandAssignmentValueSymbol", json!({ "location": handle }));
+        let found: Result<Option<Symbol>, String> = self
+            .session
+            .ask("getShorthandAssignmentValueSymbol", json!({ "location": handle }));
         self.answered(found).map(Rc::new)
     }
 
@@ -41,7 +45,8 @@ impl Types {
         let kind = self.type_at_handle(handle)?;
         let kind = self.non_nullable(&kind)?;
         let symbol = if kind.alias_symbol.is_some() {
-            let found: Result<Option<Symbol>, String> = self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
+            let found: Result<Option<Symbol>, String> =
+                self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
             self.answered(found).map(Rc::new)
         } else {
             self.symbol(&kind)
@@ -54,9 +59,13 @@ impl Types {
         let key = format!("origin:{path}");
         if let Some(known) = self.kept.get(&key) {
             let external = self.kept.get(&format!("external:{path}")).copied().unwrap_or_default();
-            return FileOrigin { default_library: *known, external_library: external };
+            return FileOrigin {
+                default_library: *known,
+                external_library: external,
+            };
         }
-        let found: Result<Option<FileOrigin>, String> = self.session.ask("getSourceFileMetadata", json!({ "file": path }));
+        let found: Result<Option<FileOrigin>, String> =
+            self.session.ask("getSourceFileMetadata", json!({ "file": path }));
         let found = self.answered(found).unwrap_or_default();
         if self.refused.is_none() {
             self.kept.insert(key, found.default_library);
@@ -67,7 +76,10 @@ impl Types {
 
     /// Fills the kept answers of `file_origin` for many files with one request.
     pub fn file_origins_ahead(&mut self, paths: &[String]) {
-        let missing: Vec<&String> = paths.iter().filter(|path| !self.kept.contains_key(&format!("origin:{path}"))).collect();
+        let missing: Vec<&String> = paths
+            .iter()
+            .filter(|path| !self.kept.contains_key(&format!("origin:{path}")))
+            .collect();
         let questions = missing.iter().map(|path| json!({ "file": path })).collect();
         let found: Result<Vec<Option<FileOrigin>>, String> = self.session.ask_many("getSourceFileMetadata", questions);
         let found = self.answered(found);
@@ -84,15 +96,26 @@ impl Types {
     /// `isAsyncCall` without its callback test: the call's type is `any`, or some member of it has a `then`
     /// that can be called.
     pub fn is_awaitable_call(&mut self, call: &str) -> bool {
-        let Some(kind) = self.type_at_handle(call) else { return false };
+        let Some(kind) = self.type_at_handle(call) else {
+            return false;
+        };
         if kind.flags & type_flags::ANY != 0 {
             return true;
         }
-        let parts = if kind.flags & type_flags::UNION != 0 { self.parts(&kind).to_vec() } else { vec![kind] };
+        let parts = if kind.flags & type_flags::UNION != 0 {
+            self.parts(&kind).to_vec()
+        } else {
+            vec![kind]
+        };
         for part in parts {
             let Some(apparent) = self.apparent(&part) else { continue };
-            let Some(then) = self.property(&apparent, "then") else { continue };
-            let found = self.session.server.type_of_symbol_at(&self.session.project, then.id, call);
+            let Some(then) = self.property(&apparent, "then") else {
+                continue;
+            };
+            let found = self
+                .session
+                .server
+                .type_of_symbol_at(&self.session.project, then.id, call);
             let Some(callable) = self.answered(found) else { continue };
             if self.signature_count(&callable, false) > 0 {
                 return true;
@@ -103,12 +126,16 @@ impl Types {
 
     /// The declarations of a property of the type at the node: `getPropertyOfType(getTypeAtLocation(node), name)`.
     pub fn property_declarations(&mut self, handle: &str, name: &str) -> Vec<String> {
-        let Some(kind) = self.type_at_handle(handle) else { return Vec::new() };
-        self.property(&kind, name).map(|symbol| symbol.declarations.clone()).unwrap_or_default()
+        let Some(kind) = self.type_at_handle(handle) else {
+            return Vec::new();
+        };
+        self.property(&kind, name)
+            .map_or_default(|symbol| symbol.declarations.clone())
     }
 
     /// The files of the program, in the compiler's order.
-    pub fn program_files(&self) -> Vec<String> {
+    pub fn program_files(&mut self) -> Vec<String> {
+        self.asks_types();
         self.session.files.clone()
     }
 }

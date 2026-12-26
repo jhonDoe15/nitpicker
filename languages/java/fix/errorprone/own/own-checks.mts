@@ -1,11 +1,9 @@
 import { REVIEW, SAFE } from '../../../../../core/fix/engine/safety.mts';
 import path from 'node:path';
-import { GRADLE_DIRECTORY as untypedGradleDirectory } from '../../../catalog/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import type { RuleRef } from '../../../../../core/fix/typed/fix-types.mts';
 
 type OwnCheck = { readonly check: string; readonly tool: string; readonly safety: string };
-
-const GRADLE_DIRECTORY: string = untypedGradleDirectory;
 
 export const OWN_CHECKS_DIRECTORY = path.join(GRADLE_DIRECTORY, 'errorprone', 'fix-checks');
 
@@ -46,10 +44,6 @@ export const OWN_CHECKS: readonly OwnCheck[] = Object.freeze([
 ]);
 
 const BY_CHECK = new Map(OWN_CHECKS.map((entry) => [entry.check, entry]));
-
-export function ownCheck(check: string): OwnCheck | undefined {
-  return BY_CHECK.get(check);
-}
 
 export function ownChecksOf(safety: string): string[] {
   return OWN_CHECKS.filter((entry) => entry.safety === safety).map(({ check }) => check);

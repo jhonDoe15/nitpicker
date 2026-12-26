@@ -1,4 +1,4 @@
-import { enclosingOpen } from './kotlin-scan.mts';
+import { enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 
 export type BodyKind = 'type' | 'interface' | 'other';
 
@@ -9,7 +9,7 @@ const JOINERS = ',:{';
 const GROUP_DEPTH: Readonly<Record<string, number>> = { ')': 1, ']': 1, '(': -1, '[': -1 };
 
 function joinsLines(code: string, newline: number): boolean {
-  const before = code.slice(0, newline).trimEnd().at(-1) ?? '';
+  const before = code.slice(0, newline).trimEnd().slice(-1);
   const after = code.slice(newline).trimStart();
   return JOINERS.includes(before) || (after !== '' && ':,{'.includes(after.charAt(0)));
 }

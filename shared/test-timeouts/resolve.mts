@@ -7,10 +7,16 @@ import {
 } from '../config.mts';
 import { globMatcher } from '../paths/glob.mts';
 import { didYouMean } from '../messages/closest-match.mts';
-import { fieldOf, fieldsOf, isText } from '../values/readers.mts';
+import { fieldOf, fieldsOf, mappedFields, textOf, textsOf } from '../values/readers.mts';
 
-type LimitKey =
-  'testTimeoutMs' | 'hookTimeoutMs' | 'testDeclarationCeilingMs' | 'hookDeclarationCeilingMs';
+export const TIMEOUT_LIMIT_KEYS = [
+  'testTimeoutMs',
+  'hookTimeoutMs',
+  'testDeclarationCeilingMs',
+  'hookDeclarationCeilingMs',
+] as const;
+
+type LimitKey = (typeof TIMEOUT_LIMIT_KEYS)[number];
 type Limits = Partial<Record<LimitKey, number>>;
 type Tiers = {
   readonly testTimeoutMs: number;
@@ -25,7 +31,7 @@ type Context = {
   readonly language?: string | undefined;
   readonly integration?: unknown;
 };
-export type ResolvedTimeouts = Tiers & { readonly language: string; readonly project?: string };
+type ResolvedTimeouts = Tiers & { readonly language: string; readonly project?: string };
 
 export const TEST_TIMEOUT_CEILING_MS = 10_000;
 export const INTEGRATION_TEST_TIMEOUT_MS = 180_000;
@@ -36,12 +42,6 @@ export const TEST_TIMEOUT_LANGUAGES: readonly string[] = [
   'java',
   'kotlin',
   'python',
-];
-export const TIMEOUT_LIMIT_KEYS: readonly LimitKey[] = [
-  'testTimeoutMs',
-  'hookTimeoutMs',
-  'testDeclarationCeilingMs',
-  'hookDeclarationCeilingMs',
 ];
 export const TIMEOUT_PROJECT_KEYS: readonly string[] = ['language', 'include'];
 export const TIMEOUT_SECTION_KEYS: readonly string[] = ['defaults', 'languages', 'projects'];
@@ -142,22 +142,13 @@ function limitsOf(settings: unknown): Limits {
   return limits;
 }
 
-function projectOf(settings: unknown): Project | undefined {
+function projectOf(settings: unknown): Project {
   const { language, include } = fieldsOf(settings);
-  return typeof language === 'string' && Array.isArray(include) && include.every(isText)
-    ? { ...limitsOf(settings), language, include }
-    : undefined;
+  return { ...limitsOf(settings), language: textOf(language), include: textsOf(include) };
 }
 
 function projectsOf(settings: unknown): Record<string, Project> {
-  const projects: Record<string, Project> = {};
-  for (const [name, value] of Object.entries(fieldsOf(settings))) {
-    const project = projectOf(value);
-    if (project !== undefined) {
-      projects[name] = project;
-    }
-  }
-  return projects;
+  return mappedFields(settings, projectOf);
 }
 
 function matchingProject(
@@ -174,7 +165,7 @@ function matchingProject(
   );
   if (selected.length > 1) {
     throw configError(
-      `test file "${file ?? ''}" belongs to multiple timeout projects: ${selected.map(([name]) => name).join(', ')}`,
+      `test file "${String(file)}" belongs to multiple timeout projects: ${selected.map(([name]) => name).join(', ')}`,
     );
   }
   if (context.project === undefined) {
@@ -216,14 +207,17 @@ function withIntegrationFloors(limits: Tiers, integration: unknown): Tiers {
     : limits;
 }
 
+function subjectLanguage(selectedLanguage: unknown, context: Context, config: unknown): unknown {
+  return selectedLanguage ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+}
+
 export function resolveTestTimeouts(config: unknown = {}, context: Context = {}): ResolvedTimeouts {
   const thresholds = { ...TEST_TIME_DEFAULTS, ...fieldsOf(fieldOf(config, 'thresholds')) };
   const tests = fieldOf(fieldOf(fieldOf(config, 'tools'), 'tests'), 'timeouts') ?? {};
   validateTestTimeouts(tests);
   const settings = fieldsOf(tests);
   const selected = matchingProject(projectsOf(settings['projects'] ?? {}), context);
-  const language =
-    selected?.[1].language ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+  const language = subjectLanguage(selected?.[1].language, context, config);
   validateLanguage(language, 'timeout subject language');
   const tiers = {
     testTimeoutMs:

@@ -1,21 +1,28 @@
 //! `react-no-literal-id-in-list-component`: a literal DOM id in a component rendered once per item.
 use super::list_renders::{export_name_of, is_rendered_per_item, literal_text};
-use crate::typescript::rules::react::names::enclosing_component;
-use crate::typescript::rules::react::name_of;
-use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::react::name_of;
+use crate::typescript::rules::react::names::enclosing_component;
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 const RULE: &str = "react-no-literal-id-in-list-component";
 const ELSEWHERE: &str = "rendered-per-item-elsewhere";
-const REFERENCE_ATTRIBUTES: [&str; 7] =
-    ["htmlFor", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "list", "form"];
+const REFERENCE_ATTRIBUTES: [&str; 7] = [
+    "htmlFor",
+    "aria-labelledby",
+    "aria-describedby",
+    "aria-controls",
+    "aria-owns",
+    "list",
+    "form",
+];
 const LOOKUP_METHODS: [&str; 2] = ["getElementById", "querySelector"];
 
 static SPACES: LazyLock<Regex> = LazyLock::new(|| {
-    let spaces = r"[\t\n\x0B\x0C\r    -     　﻿]+";
+    let spaces = r"[\t\n\x0B\x0C\r    -     　﻿]+";
     Regex::new(spaces).expect("pattern")
 });
 
@@ -42,7 +49,9 @@ fn add_ids(references: &mut HashMap<u32, HashSet<String>>, owner: u32, text: &st
 }
 
 fn called_method(call: Node) -> Option<String> {
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     name_of(callee.node("property"))
 }
 
@@ -54,12 +63,22 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         match node.kind() {
             "JSXAttribute" => {
-                let key = node.node("name").filter(|name| name.is("JSXIdentifier")).and_then(|name| name_of(Some(name)));
-                let Some(text) = literal_text(node.node("value")) else { continue };
+                let key = node
+                    .node("name")
+                    .filter(|name| name.is("JSXIdentifier"))
+                    .and_then(|name| name_of(Some(name)));
+                let Some(text) = literal_text(node.node("value")) else {
+                    continue;
+                };
                 let owner = enclosing_component(node);
                 match (key.as_deref(), owner) {
                     (Some("id"), Some((function, name))) if !text.is_empty() => {
-                        candidates.push(Candidate { attribute: node, value: text, function: function.start(), name });
+                        candidates.push(Candidate {
+                            attribute: node,
+                            value: text,
+                            function: function.start(),
+                            name,
+                        });
                     }
                     (Some(key), Some((function, _))) if REFERENCE_ATTRIBUTES.contains(&key) => {
                         add_ids(&mut references, function.start(), &text);
@@ -75,18 +94,27 @@ pub fn check(context: &mut Context) {
                 }
             }
             "JSXOpeningElement" => {
-                let name = node.node("name").filter(|name| name.is("JSXIdentifier")).and_then(|name| name_of(Some(name)));
-                if let Some(name) = name.filter(|name| name.starts_with(|first: char| first.is_ascii_uppercase())) {
-                    if is_rendered_per_item(node) {
-                        listed.insert(name);
-                    }
+                let name = node
+                    .node("name")
+                    .filter(|name| name.is("JSXIdentifier"))
+                    .and_then(|name| name_of(Some(name)));
+                if let Some(name) = name.filter(|name| name.starts_with(|first: char| first.is_ascii_uppercase()))
+                    && is_rendered_per_item(node)
+                {
+                    listed.insert(name);
                 }
             }
             _ => {}
         }
     }
     let program = view.program();
-    for Candidate { attribute, value, function, name } in candidates {
+    for Candidate {
+        attribute,
+        value,
+        function,
+        name,
+    } in candidates
+    {
         if !references.get(&function).is_some_and(|ids| ids.contains(&value)) {
             continue;
         }

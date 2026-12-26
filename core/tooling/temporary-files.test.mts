@@ -18,9 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../shared/paths/checkout-module.mts';
-
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
+import { checkoutModuleUrl } from '../../shared/paths/checkout-module.mts';
 
 const moduleUrl = checkoutModuleUrl(new URL('./temporary-files.mjs', import.meta.url)).href;
 const temporaryRoots: string[] = [];
@@ -161,7 +159,7 @@ describe('signal handlers', () => {
     vi.restoreAllMocks();
   });
 
-  it('leaves the exit to another listener of the signal', async () => {
+  it('leaves the exit and the cleanup to another listener of the signal', async () => {
     const handlers = await installedHandlers();
     const exit = vi.spyOn(process, 'exit').mockImplementation(vi.fn<() => never>());
     vi.spyOn(process, 'listenerCount').mockReturnValue(2);

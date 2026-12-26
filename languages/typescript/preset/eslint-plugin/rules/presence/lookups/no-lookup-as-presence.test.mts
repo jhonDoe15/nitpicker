@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './no-lookup-as-presence.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-lookup-presence-');
 afterAll(cleanup);
@@ -8,7 +8,7 @@ afterAll(cleanup);
 const CACHE = [{ messageId: 'cache' }];
 const INDEX = [{ messageId: 'index' }];
 
-tester.run('no-lookup-as-presence', rule, {
+tester.run('no-lookup-as-presence', {
   valid: [
     'export function f(m: Map<string, any>, k: string) { let s = m.get(k); if (!s) { s = {}; m.set(k, s); } ' +
       'return s; }',
@@ -105,5 +105,71 @@ tester.run('no-lookup-as-presence', rule, {
         'return 2; }',
       INDEX,
     ),
+  ],
+});
+
+typescriptRuleTester().run('no-lookup-as-presence without types', {
+  valid: [
+    { code: 'export function f(cache, key) { if (cache.get(key)) { return 1; } return 2; }' },
+  ],
+  invalid: [],
+});
+
+const fill = (body: string, value = 'number', stored = 'k.length') =>
+  typed(
+    `export function f(m: Map<string, ${value}>, k: string) { const s = m.get(k); ${body.replaceAll('STORE', `m.set(k, ${stored})`)} return 1; }`,
+  );
+const filled = (value: string, stored: string) => fill('if (!s) { STORE; }', value, stored);
+const record = (body: string) =>
+  typed(`export function f(r: Record<string, unknown>, k: string) { ${body} }`);
+
+tester.run('no-lookup-as-presence stored value shapes', {
+  valid: [
+    filled('number', '5'),
+    filled('string', "'id-' + k"),
+    filled('string', 'crypto.randomUUID()'),
+    filled('string', "k ? 'a' : 'b'"),
+    filled("'a' | 'b'", "'a'"),
+    filled("number | 'a'", "'a'"),
+    fill('if (m.get(k) === 0) { STORE; }'),
+    fill('if (-m.get(k)!) { STORE; }'),
+    fill('if (k.length > 1) { STORE; }'),
+    fill('if (s) { use(s); } STORE;'),
+    typed(
+      'export function f(m: Map<string, number>, s: number) { if (!s) { m.set("a", s); } return 1; }',
+    ),
+    typed(
+      'export function f(m: { get(k: string): number; set(k: string, v: number): void }, k: string) { ' +
+        'const s = m.get(k); if (!s) { m.set(k, k.length); } return s; }',
+    ),
+    record('return compare(r[k] !== undefined);'),
+    typed(
+      'export function f(m: Map<string, number>, keys: string[]) { for (const k of keys) if (m.get(k)) continue; ' +
+        'm.set("a", keys.length); }',
+    ),
+    record('return hasOwn(r, k) && r[k] !== undefined;'),
+  ],
+  invalid: [
+    ...[
+      filled('number', '0'),
+      filled('string', 'k + k'),
+      filled('string', 'makers[1]()'),
+      filled("'a' | ''", "''"),
+      filled('0 | 1', '0'),
+      filled("number | 'a'", '0'),
+      fill('if (s) return 2; STORE;'),
+      fill('if (s) { throw new Error("seen"); } STORE;'),
+      fill('if (s) { return 2; } else { STORE; }'),
+      typed(
+        'export function f<T extends unknown>(m: Map<string, T>, k: string, v: T) { if (!m.get(k)) { m.set(k, v); } return 1; }',
+      ),
+      typed(
+        'export function f(m: Map<string, number>, k: string) { const s = m.get(k) as number; if (!s) { m.set(k, k.length); } return s; }',
+      ),
+      typed(
+        'export function f(m: Map<string, number>, keys: string[]) { for (const k of keys) { const s = m.get(k); if (s) continue; m.set(k, k.length); } }',
+      ),
+    ].map((testCase) => ({ ...testCase, errors: CACHE })),
+    { ...record('return probes[0 + 1](r) && r[k] !== undefined;'), errors: INDEX },
   ],
 });

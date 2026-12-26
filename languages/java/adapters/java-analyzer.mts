@@ -40,24 +40,25 @@ type JavaAnalyzer = {
   readonly inputs: unknown;
   readonly createInvocation: (context: InvocationContext) => Invocation;
 };
-
-const sourcePath: (file: string) => string = checkoutModulePath;
-const closureOf: (files: readonly string[], root: string) => Map<string, string> = importClosure;
-const javaBinary: (name: string) => string = javaCommand;
 import { HEAD_TESTS_TOOL } from './red-base/tests-failed.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts';
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
+import { present } from '../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
-const runnerPath = sourcePath(path.join(import.meta.dirname, 'java-runner.mjs'));
+const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'java-runner.mjs'));
 const ENTRY_FILES = [
   'languages/java/adapters/java-analyzer.mjs',
   'languages/java/adapters/java-runner.mjs',
 ];
-const ARCHUNIT_DIRECTORY = 'languages/java/gradle/archunit';
-const KOTLIN_PSI_DIRECTORY = 'languages/java/gradle/kotlin-psi';
-const DESIGN_DIRECTORY = 'languages/java/gradle/design';
-const HOST_DIRECTORY = 'languages/java/gradle/host';
+const PROGRAMS_ROOT = 'languages/java/gradle';
+const PROGRAM_DIRECTORIES = [
+  'languages/java/gradle/kotlin-psi',
+  'languages/java/gradle/design',
+  'languages/java/gradle/host',
+  'languages/java/gradle/structure',
+  'languages/java/gradle/errorprone/report',
+];
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
   'languages/java/gradle/nitpicker.init.gradle',
@@ -75,13 +76,21 @@ const RESOURCE_FILES = [
   'languages/java/gradle/rules/test-honesty-ruleset.xml',
   'languages/java/gradle/tasks/cpd-task.gradle',
   'languages/java/gradle/tasks/dependency-tasks.gradle',
+  'languages/java/gradle/tasks/lint-capture.gradle',
   'languages/java/gradle/tasks/lint-tasks.gradle',
   'languages/java/gradle/tasks/tool-host.gradle',
+  'languages/java/gradle/tasks/node-calls.gradle',
+  'languages/java/builds/host/calls/node-calls.mjs',
   'languages/java/gradle/tasks/tool-jdk.gradle',
   'languages/java/builds/host/gradle/host-job.mjs',
   'languages/java/gradle/tasks/analysis/effects-task.gradle',
-  'languages/java/builds/rulesets/write-rules.mjs',
+  'languages/java/gradle/tasks/analysis/index-task.gradle',
+  'languages/java/gradle/tasks/analysis/runtime-modules.gradle',
+  'languages/java/gradle/tasks/engine/engine-families.gradle',
+  'languages/java/gradle/review/review-plan.gradle',
+  'languages/java/builds/write-rules/write-rules.mjs',
   'languages/java/builds/tools/tool-commands.json',
+  'languages/java/builds/rulesets/engine/marks/context-marks.json',
   'languages/java/builds/tools/tool-commands.mjs',
   'languages/java/adapters/gradle-reports/gradle-guards.mjs',
   'languages/java/gradle/pmd-test-ruleset.xml',
@@ -97,6 +106,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',
+  'languages/java/gradle/state/untracked-tasks.gradle',
   'languages/java/gradle/pit/pit-retry.gradle',
   'languages/java/gradle/pit/pit-task.gradle',
   'languages/java/gradle/kotlin/kotlin-detekt.gradle',
@@ -106,7 +116,6 @@ const RESOURCE_FILES = [
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/adapters/overlaps/overlap-pairs.json',
-  'languages/java/gradle/errorprone/ErrorProneReport.java',
   'languages/java/gradle/generated/generated-roots.gradle',
   'languages/java/gradle/generated/generated-roots.json',
   'languages/java/gradle/generated/GeneratedClasses.java',
@@ -117,57 +126,32 @@ const RESOURCE_FILES = [
   'languages/java/messages/spotbugs.json',
 ];
 
-function javaSources(directory: string, entries: readonly string[]): string[] {
-  return entries
-    .filter((entry) => entry.endsWith('.java'))
-    .map((entry) => `${directory}/${entry.replaceAll(path.sep, '/')}`);
+function programFiles(): string[] {
+  return readdirSync(path.join(packageRoot, PROGRAMS_ROOT), { recursive: true, encoding: 'utf8' })
+    .map((entry) => `${PROGRAMS_ROOT}/${entry.replaceAll(path.sep, '/')}`)
+    .filter((file) => file.endsWith('.java'))
+    .filter((file) => PROGRAM_DIRECTORIES.some((directory) => file.startsWith(`${directory}/`)));
 }
 
 function configurationContents(): Map<string, string> {
-  const kotlinPsi = readdirSync(path.join(packageRoot, KOTLIN_PSI_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const archunit = readdirSync(path.join(packageRoot, ARCHUNIT_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const design = readdirSync(path.join(packageRoot, DESIGN_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const host = readdirSync(path.join(packageRoot, HOST_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  return closureOf(
-    [
-      ...ENTRY_FILES,
-      ...RESOURCE_FILES,
-      ...javaSources(KOTLIN_PSI_DIRECTORY, kotlinPsi),
-      ...javaSources(ARCHUNIT_DIRECTORY, archunit),
-      ...javaSources(DESIGN_DIRECTORY, design),
-      ...javaSources(HOST_DIRECTORY, host),
-    ],
-    packageRoot,
-  );
+  return importClosure([...ENTRY_FILES, ...RESOURCE_FILES, ...programFiles()], packageRoot);
 }
 
 export function configurationFiles(): string[] {
   return [...configurationContents().keys()].sort();
 }
 
-function readPinnedVersions(initScript: string = INIT_SCRIPT): string {
-  const pinned: unknown = readPinnedTools(initScript);
+function readPinnedVersions(): string {
+  const pinned = readPinnedTools(INIT_SCRIPT);
   const versions = Object.entries(fieldsOf(pinned)).map(
     ([name, version]) => `${name}@${textOf(version)}`,
   );
-  const jscpd: unknown = jscpdVersion();
+  const jscpd = jscpdVersion();
   return [...versions, `jscpd@${textOf(jscpd)}`].join(';');
 }
 
 export function javaRuntimeVersion(spawn: JavaSpawn = spawnSync): string {
-  const java = javaBinary('java');
+  const java = javaCommand('java');
   const result = spawn(java, ['-version'], { encoding: 'utf8', timeout: 60_000 });
   if (result.status !== 0) {
     return `jdk:unavailable(${java})`;
@@ -183,7 +167,7 @@ function hashConfiguration(): string {
   const contents = configurationContents();
   for (const relativePath of [...contents.keys()].sort()) {
     hash.update(`${relativePath}\0`);
-    hash.update(contents.get(relativePath) ?? '');
+    hash.update(present(contents.get(relativePath)));
     hash.update('\0');
   }
   return hash.digest('hex');

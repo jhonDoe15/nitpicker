@@ -2,21 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import {
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
-} from '../../head-policy.mts';
+import { withHeadPolicyFile, headPolicyEnvironment } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
-import { analyzeUnusedApi } from '../analyze.mts';
+import { unusedApiPlan } from '../analyze.mts';
+import { runTypedPlan } from '../engine/typed-plans.mts';
 
 type Files = Readonly<Record<string, unknown>>;
 type Policy = Readonly<Record<string, unknown>>;
-
-const withHeadPolicyFile: <T>(policy: Policy, operation: (policyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const TYPESCRIPT_CONFIG = 'languages/typescript/preset/defaults/tsconfig.quality.json';
@@ -62,12 +55,13 @@ export function analyzeProject(
     const transform = layoutTransformFor(TYPESCRIPT_CONFIG, resolveLayoutFor(fullPolicy));
     const source = readFileSync(path.join(packageRoot, TYPESCRIPT_CONFIG), 'utf8');
     writeFileSync(configPath, configSource ?? transform?.(source, configPath) ?? source);
-    return analyzeUnusedApi({
+    const plan = unusedApiPlan({
       projectRoot: root,
       configPath,
       analyzerName: 'structure',
       environment,
     });
+    return runTypedPlan(plan, environment);
   });
 }
 

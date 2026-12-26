@@ -1,11 +1,10 @@
-import { typescriptRuleTester, ruleModule } from '../test-support/rule-tester.mts';
-import { rule } from '../rules/test-runtime/processes/timeouts/require-test-process-timeout.mts';
-import { withoutFixes } from '../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('require-test-process-timeout', withoutFixes(ruleModule(rule)), {
+tester.runWithoutFixes('require-test-process-timeout', {
   valid: [
+    "import { execSync } from 'node:child_process'; getShell().execSync('tool');",
     "import { spawnSync } from 'node:child_process'; spawnSync('tool', [], { timeout: 1 });",
     "import { execSync } from 'child_process'; const SECOND = 1000; const OPTIONS = { timeout: SECOND * 90 }; execSync('tool', OPTIONS);",
     "import * as cp from 'node:child_process'; cp.execFileSync('tool', { timeout: 1000 } as const);",

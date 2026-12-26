@@ -1,18 +1,23 @@
 import { createHash } from 'node:crypto';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, optionalText } from '../values/readers.mts';
+import { exceptionHint } from './exceptions.mts';
+import type { RuleContext } from './facts/typed/fact-types.mts';
 
 export const TESTS_FAILED_RULE = 'tests-failed';
 export const TESTS_NOT_RUN_RULE = 'tests-not-run';
 export const TESTS_FAILED_SKIPPED_RULE = 'tests-failed-skipped';
 export const TESTS_TIMED_OUT_RULE = 'tests-timed-out';
 export const TESTS_BASE_NOT_RUN_RULE = 'tests-not-run-on-base';
-export const TESTS_UNMEASURED_RULES: string[] = [
+export const TESTS_UNMEASURED_RULES: readonly unknown[] = [
   TESTS_FAILED_RULE,
   TESTS_TIMED_OUT_RULE,
   TESTS_BASE_NOT_RUN_RULE,
 ];
-export const TESTS_FAILED_RULES: string[] = [...TESTS_UNMEASURED_RULES, TESTS_FAILED_SKIPPED_RULE];
+export const TESTS_FAILED_RULES: readonly unknown[] = [
+  ...TESTS_UNMEASURED_RULES,
+  TESTS_FAILED_SKIPPED_RULE,
+];
 export const TOOL_SKIPPED_RULE = 'tool-skipped';
 export const MODULE_BUILD_FAILED_RULE = 'module-build-failed';
 export const TESTS_FAILED_SCOPE_SEPARATOR = ',';
@@ -21,6 +26,7 @@ export const TYPECHECK_FAILED_SKIPPED_RULE = 'typecheck-failed-skipped';
 export const COMPILE_ERROR_TOOL = 'build';
 export const COMPILE_ERROR_RULE = 'compile-error';
 export const COMPILE_FAILED_SKIPPED_RULE = 'compile-failed-skipped';
+export const RULE_CRASHED_RULE = 'rule-crashed';
 const COMPILE_ERROR_HINT = 'The code does not compile; fix it before anything else is checked.';
 
 export function compileErrorMessage(compilerText: string): string {
@@ -78,6 +84,51 @@ export function occurrenceCounter(): OccurrenceCounter {
     const occurrence = (occurrences.get(key) ?? 0) + 1;
     occurrences.set(key, occurrence);
     return occurrence;
+  };
+}
+
+export type FindingAnchor = {
+  readonly key: string;
+  readonly otherKeys?: readonly string[];
+  readonly moveKey?: string;
+};
+
+type RuleFindingInput = {
+  readonly rule: string;
+  readonly path: string;
+  readonly identity: string;
+  readonly symbol?: string | undefined;
+  readonly line?: number | undefined;
+  readonly anchor?: FindingAnchor | undefined;
+  readonly message: string;
+  readonly occurrence?: number | undefined;
+};
+
+export type RuleFinding = (input: RuleFindingInput) => Finding[];
+
+export function ruleFindingFactory(
+  context: RuleContext,
+  isReportOnly: (rule: string) => boolean,
+): RuleFinding {
+  const nextOccurrence = occurrenceCounter();
+  return ({ rule, path, identity, symbol, line, anchor, message, occurrence: counted }) => {
+    if (context.isExcepted(rule, path)) {
+      return [];
+    }
+    const occurrence = counted ?? nextOccurrence(`${rule}\0${path}\0${identity}`);
+    return [
+      {
+        tool: context.analyzerName,
+        rule,
+        path,
+        identity: occurrence === 1 ? identity : `${identity}#${String(occurrence)}`,
+        message: `${message} ${exceptionHint(rule, path)}`,
+        classification: isReportOnly(rule) ? 'descriptive' : 'enforceable',
+        ...(symbol === undefined ? {} : { symbol }),
+        ...(anchor === undefined ? {} : { anchor }),
+        ...(line === undefined ? {} : { location: { line } }),
+      },
+    ];
   };
 }
 

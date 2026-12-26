@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
-import { typedProject } from './typed-project.mts';
+import { typedProject } from './test-support/typed-project.mts';
 
 const ESM = { type: 'module', dependencies: { 'p-map': '^7.0.0' } };
 const IMPORT = "import pMap from 'p-map';\n";
@@ -17,7 +16,7 @@ function kept(code: string) {
   return typed(code, [{ messageId: 'unbounded' }]);
 }
 
-project.tester.run('Promise.all over map becomes pMap', rule, {
+project.tester.run('unbounded-fan-out: Promise.all over map becomes pMap', {
   valid: [
     typed(
       `${IMPORT}declare const ids: string[];\nexport async function a() { return await pMap(ids, (id) => fetch(id), ${LIMIT}); }`,
@@ -72,8 +71,8 @@ project.tester.run('Promise.all over map becomes pMap', rule, {
       `import { join } from 'node:path';\nimport pMap from 'p-map';\ndeclare const ids: string[];\nexport async function h() { return pMap(ids, (id) => fetch(join('/', id)), ${LIMIT}); }`,
     ),
     rewritten(
-      'declare const ids: readonly [string, string];\nexport async function i() { return Promise.all(ids.map((id) => fetch(id))); }',
-      `${IMPORT}declare const ids: readonly [string, string];\nexport async function i() { return pMap(ids, (id) => fetch(id), ${LIMIT}); }`,
+      'declare const ids: readonly string[];\nexport async function i() { return Promise.all(ids.map((id) => fetch(id))); }',
+      `${IMPORT}declare const ids: readonly string[];\nexport async function i() { return pMap(ids, (id) => fetch(id), ${LIMIT}); }`,
     ),
     rewritten(
       'declare const ids: string[];\nexport async function j() { return Promise.all(ids.map(function (id) { return fetch(id); })); }',

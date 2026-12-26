@@ -15,13 +15,11 @@ import type {
   Pom,
   Script,
 } from './declared-types.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import { gradleStatements, quotedGroups } from '../../../builds/narrowing/gradle-script.mts';
 import { buildFiles } from '../../../conventions/build-style/build-files.mts';
 import { appendAll } from '../../../../../shared/lists/items.mjs';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
@@ -57,6 +55,10 @@ const ROOT_MARK = '\u0000root';
 const MODULE_MARK = '\u0000module';
 const CONDITIONAL = /^(?:if|when|else|onlyIf)\b/u;
 
+function testSources(name: string, relative: string): boolean {
+  return (relative === 'src' || relative.endsWith('/src')) && TEST_SOURCE_SET.test(name);
+}
+
 function skipped(name: string, relative: string): boolean {
   if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) {
     return true;
@@ -64,10 +66,7 @@ function skipped(name: string, relative: string): boolean {
   if (name === 'src' && !LOGIC_ROOT.test(relative)) {
     return true;
   }
-  if ((relative === 'src' || relative.endsWith('/src')) && TEST_SOURCE_SET.test(name)) {
-    return true;
-  }
-  return name === 'resources' && SOURCE_SET_ROOT.test(relative);
+  return testSources(name, relative) || (name === 'resources' && SOURCE_SET_ROOT.test(relative));
 }
 
 function relativeOf(directory: string, name: string): string {
@@ -159,27 +158,28 @@ export function gradleSettings(
   { context, skip, names }: GradleSettingOptions,
 ): FoundSetting[] {
   const pattern = settingPattern(names);
-  return scripts.flatMap((script) =>
-    script.statements.flatMap((statement) =>
-      [...statement.text.matchAll(pattern)].flatMap((match) => {
-        const segments = [...statement.path, statement.text.slice(0, match.index)];
-        const before = segments.join('.');
-        if (!context.test(before) || skip?.test(before) === true) {
-          return [];
-        }
-        return [
-          {
-            file: script.file,
-            directory: script.directory,
-            name: match[1] ?? '',
-            conditional: segments.some((segment) => CONDITIONAL.test(segment.trim())),
-            text: statement.text,
-            value: statement.text.slice(match.index + match[0].length),
-          },
-        ];
-      }),
-    ),
-  );
+  return scripts
+    .flatMap((script) => script.statements.map((statement) => ({ script, statement })))
+    .flatMap(({ script, statement }) =>
+      [...statement.text.matchAll(pattern)].map((match) => ({ script, statement, match })),
+    )
+    .flatMap(({ script, statement, match }) => {
+      const segments = [...statement.path, statement.text.slice(0, match.index)];
+      const before = segments.join('.');
+      if (!context.test(before) || skip?.test(before) === true) {
+        return [];
+      }
+      return [
+        {
+          file: script.file,
+          directory: script.directory,
+          name: String(match[1]),
+          conditional: segments.some((segment) => CONDITIONAL.test(segment.trim())),
+          text: statement.text,
+          value: statement.text.slice(match.index + match[0].length),
+        },
+      ];
+    });
 }
 
 function insideProject(relative: string): string | undefined {
@@ -202,7 +202,7 @@ export function gradlePath({
   if (literal === undefined) {
     return undefined;
   }
-  const fromRoot = ROOT_PREFIX.test(literal) || ROOT_RECEIVER.test(value.split(literal)[0] ?? '');
+  const fromRoot = ROOT_PREFIX.test(literal) || ROOT_RECEIVER.test(String(value.split(literal)[0]));
   const relative = literal.replace(ROOT_PREFIX, '').replace(PROJECT_PREFIX, '');
   const inside = insideProject(relative);
   if (inside === undefined) {
@@ -217,14 +217,11 @@ function ancestors(directory: string): string[] {
 }
 
 function propertyOf(poms: readonly Pom[], directory: string, name: string): string | undefined {
-  for (const owner of ancestors(directory)) {
-    const pom = poms.find((candidate) => candidate.directory === owner);
-    const value = pom?.project === undefined ? undefined : childAt(pom.project, 'properties', name);
-    if (value?.text !== undefined) {
-      return value.text.trim();
-    }
-  }
-  return undefined;
+  const projects = new Map(poms.toReversed().map((pom) => [pom.directory, pom.project]));
+  return ancestors(directory)
+    .map((owner) => projects.get(owner))
+    .map((project) => project && childAt(project, 'properties', name)?.text?.trim())
+    .find((text) => text !== undefined);
 }
 
 function interpolated(poms: readonly Pom[], pom: Pom, text: string): string {
@@ -243,20 +240,10 @@ function marked(poms: readonly Pom[], pom: Pom, text: string): string {
   return interpolated(poms, pom, interpolated(poms, pom, text.trim()));
 }
 
-export function mavenText(poms: readonly Pom[], pom: Pom, text: string): string;
-export function mavenText(
-  poms: readonly Pom[],
-  pom: Pom,
-  text: string | undefined,
-): string | undefined;
-export function mavenText(
-  poms: readonly Pom[],
-  pom: Pom,
-  text: string | undefined,
-): string | undefined {
-  return text === undefined
-    ? undefined
-    : marked(poms, pom, text).replaceAll(MODULE_MARK, pom.directory).replaceAll(ROOT_MARK, '.');
+export function mavenText(poms: readonly Pom[], pom: Pom, text: string): string {
+  return marked(poms, pom, text)
+    .replaceAll(MODULE_MARK, () => pom.directory)
+    .replaceAll(ROOT_MARK, '.');
 }
 
 function withoutMark(value: string, mark: string): string {

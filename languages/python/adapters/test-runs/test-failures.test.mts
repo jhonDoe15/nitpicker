@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unittestFailures } from './test-failures.mts';
-import { testFailureFindings } from '../typed/report/report-views.mts';
+import { testFailureFindings, unittestFailures } from './test-failures.mts';
 
 describe('failing tests', () => {
   it('reads the failing unittest tests from the runner output', () => {
@@ -83,8 +82,8 @@ describe('failing tests', () => {
     const [finding] = testFailureFindings({
       testRunner: 'pytest',
       testFailures: [
-        { id: 'tests/test_a.py::test_x', file: 'tests/test_a.py' },
-        { id: 'tests/test_a.py::test_y', file: 'tests/test_a.py' },
+        { id: 'tests/test_a.py::test_x', file: 'tests/test_a.py', notRun: false },
+        { id: 'tests/test_a.py::test_y', file: 'tests/test_a.py', notRun: false },
       ],
     });
 
@@ -106,6 +105,7 @@ describe('failing tests', () => {
   it('lists at most 50 tests and leaves the mutation line out for unittest', () => {
     const testFailures = Array.from({ length: 53 }, (_, index) => ({
       id: `t.T.test_${String(index)}`,
+      notRun: false,
     }));
 
     const [finding] = testFailureFindings({ testRunner: 'unittest', testFailures });
@@ -122,7 +122,7 @@ describe('failing tests', () => {
     const [finding] = testFailureFindings(
       {
         testRunner: 'pytest',
-        testFailures: [{ id: 'tests/test_a.py::test_x', file: 'tests/test_a.py' }],
+        testFailures: [{ id: 'tests/test_a.py::test_x', file: 'tests/test_a.py', notRun: false }],
       },
       'base',
     );
@@ -151,5 +151,28 @@ describe('failing tests', () => {
   });
   it('reports nothing when every test passes', () => {
     expect(testFailureFindings({ testFailures: [] })).toEqual([]);
+  });
+});
+
+describe('a traceback without a project root', () => {
+  it('names the test module by its file name', () => {
+    const stderr = [
+      'ERROR: test_total (test_cart.CartTest.test_total)',
+      '----------------------------------------------------------------------',
+      'Traceback (most recent call last):',
+      '  File "/work/app/test_cart.py", line 7, in test_total',
+      '    total()',
+      'NameError: total',
+      '',
+    ].join('\n');
+
+    expect(unittestFailures(stderr)).toEqual([
+      {
+        id: 'test_cart.CartTest.test_total',
+        file: undefined,
+        notRun: false,
+        failure: { path: 'test_cart.py', line: 7, message: 'NameError: total' },
+      },
+    ]);
   });
 });

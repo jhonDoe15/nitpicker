@@ -1,4 +1,5 @@
-import { jsonFacts, optionFacts } from './fact-builders.mts';
+import { compositionRootFacts, jsonFacts, optionFacts } from './fact-builders.mts';
+import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 const TYPED = { needs: 'types' } as const;
@@ -13,7 +14,9 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-dropped-subscription-handle', TYPED],
   ['no-early-wait-on-started-work', TYPED],
   ['no-growing-process-arguments', {}],
+  ['no-inherited-git-environment', {}],
   ['no-head-cut-error-output', {}],
+  ['no-nested-client-retry', {}],
   ['no-overflowing-backoff', {}],
   ['no-parse-held-across-project-read', {}],
   ['no-per-call-debounce', {}],
@@ -37,13 +40,13 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-wall-clock-elapsed', {}],
   ['no-wrapper-only-timeout', {}],
   ['promise-wait-deadline', {}],
-  ['release-listeners-on-close', {}],
+  ['release-listeners-on-close', { facts: compositionRootFacts }],
   ['require-abort-signal-forwarding', {}],
   ['require-go-collector-setting', {}],
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
   ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
-  ['unbounded-fan-out', {}],
+  ['unbounded-fan-out', TEST_SOURCES],
   ['unbounded-reactive-fan-out', {}],
 ];

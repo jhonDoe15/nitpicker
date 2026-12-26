@@ -16,11 +16,14 @@ use tree::{At, declaration_files, same_symbol, symbol_at, type_at, type_of_name,
 const RULE: &str = "no-unguarded-cyclic-recursion";
 const GUARD_TYPES: [&str; 6] = ["Set", "WeakSet", "Map", "WeakMap", "ReadonlySet", "ReadonlyMap"];
 
-static GUARD_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)depth|level|seen|visited|visiting|stack|memo|cache|limit|remaining|budget|ttl").expect("pattern"));
+static GUARD_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)depth|level|seen|visited|visiting|stack|memo|cache|limit|remaining|budget|ttl").expect("pattern")
+});
 static SYNTAX_PACKAGES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"node_modules/(?:typescript/lib/typescript\.d\.ts|@typescript-eslint/|@types/estree/|estree/|eslint/|@babel/|acorn/)").expect("pattern")
 });
-static TYPE_API: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"node_modules/typescript/lib/typescript\.d\.ts$").expect("pattern"));
+static TYPE_API: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"node_modules/typescript/lib/typescript\.d\.ts$").expect("pattern"));
 
 struct Walk {
     function: At,
@@ -40,12 +43,24 @@ fn walk_of(node: &At) -> Option<Walk> {
     if node.is(kind::FUNCTION_DECLARATION) || node.is(kind::METHOD_DECLARATION) {
         node.child("body")?;
         let name = node.child("name").filter(|name| name.is(kind::IDENTIFIER))?;
-        return Some(Walk { function: node.clone(), name: name.text(), name_node: name });
+        return Some(Walk {
+            function: node.clone(),
+            name: name.text(),
+            name_node: name,
+        });
     }
-    let initializer = node.child("initializer").filter(|_| node.is(kind::VARIABLE_DECLARATION))?;
+    let initializer = node
+        .child("initializer")
+        .filter(|_| node.is(kind::VARIABLE_DECLARATION))?;
     let callable = initializer.is(kind::ARROW_FUNCTION) || initializer.is(kind::FUNCTION_EXPRESSION);
-    let name = node.child("name").filter(|name| callable && name.is(kind::IDENTIFIER))?;
-    Some(Walk { function: initializer, name: name.text(), name_node: name })
+    let name = node
+        .child("name")
+        .filter(|name| callable && name.is(kind::IDENTIFIER))?;
+    Some(Walk {
+        function: initializer,
+        name: name.text(),
+        name_node: name,
+    })
 }
 
 /// `recursiveTarget`: the callee name of a plain call or of a call on `this`.
@@ -54,7 +69,10 @@ fn recursive_target(call: &At) -> Option<At> {
     if callee.is(kind::IDENTIFIER) {
         return Some(callee);
     }
-    let on_this = callee.is(kind::PROPERTY_ACCESS_EXPRESSION) && callee.child("expression").is_some_and(|object| object.is(kind::THIS_KEYWORD));
+    let on_this = callee.is(kind::PROPERTY_ACCESS_EXPRESSION)
+        && callee
+            .child("expression")
+            .is_some_and(|object| object.is(kind::THIS_KEYWORD));
     if on_this { callee.child("name") } else { None }
 }
 
@@ -72,29 +90,51 @@ fn symbol_or_alias(types: &mut Types, kind: &Type) -> Option<Symbol> {
 
 /// `isSyntaxType`: a type of an ESTree or Babel tree, or of the compiler's own tree (its `Type` aside).
 fn is_syntax_type(types: &mut Types, kind: &Type) -> bool {
-    let Some(symbol) = symbol_or_alias(types, kind) else { return false };
-    declaration_files(&symbol).iter().any(|file| SYNTAX_PACKAGES.is_match(file)) && symbol.name != "Type"
+    let Some(symbol) = symbol_or_alias(types, kind) else {
+        return false;
+    };
+    declaration_files(&symbol)
+        .iter()
+        .any(|file| SYNTAX_PACKAGES.is_match(file))
+        && symbol.name != "Type"
 }
 
 /// `isTypeApi`: the compiler's `Type` interface.
 fn is_type_api(types: &mut Types, kind: &Type) -> bool {
     let Some(symbol) = types.symbol(kind) else { return false };
-    symbol.name == "Type" && declaration_files(&symbol).first().is_some_and(|file| TYPE_API.is_match(file))
+    symbol.name == "Type"
+        && declaration_files(&symbol)
+            .first()
+            .is_some_and(|file| TYPE_API.is_match(file))
 }
 
 /// `findingOf`: the edge the first argument that steps from its parameter to a neighbour follows.
 fn finding_of(types: &mut Types, call: &At, function: &At) -> Option<String> {
     let parameters = function.listed("parameters");
     for (index, argument) in call.listed("arguments").iter().enumerate() {
-        let Some(name) = parameters.get(index).and_then(|parameter| parameter.child("name")).filter(|name| name.is(kind::IDENTIFIER)) else { continue };
+        let Some(name) = parameters
+            .get(index)
+            .and_then(|parameter| parameter.child("name"))
+            .filter(|name| name.is(kind::IDENTIFIER))
+        else {
+            continue;
+        };
         let Some(param) = symbol_at(types, &name) else { continue };
-        let Some(param_type) = type_at(types, &name) else { continue };
-        let Some(argument_type) = type_at(types, &unwrap(argument)).and_then(|found| types.non_nullable(&found)) else { continue };
+        let Some(param_type) = type_at(types, &name) else {
+            continue;
+        };
+        let Some(argument_type) = type_at(types, &unwrap(argument)).and_then(|found| types.non_nullable(&found)) else {
+            continue;
+        };
         if is_any(&param_type) || is_any(&argument_type) || is_syntax_type(types, &param_type) {
             continue;
         }
-        let is_type = types.non_nullable(&param_type).is_some_and(|plain| is_type_api(types, &plain));
-        let Some(via) = step_of(types, argument, &Scope { param: &param, is_type }) else { continue };
+        let is_type = types
+            .non_nullable(&param_type)
+            .is_some_and(|plain| is_type_api(types, &plain));
+        let Some(via) = step_of(types, argument, &Scope { param: &param, is_type }) else {
+            continue;
+        };
         if types.is_assignable(&argument_type, &param_type) {
             return Some(via);
         }
@@ -117,7 +157,11 @@ fn finding_of_walk(types: &mut Types, walk: &Walk) -> Option<Finding> {
     for call in calls {
         let recursive = recursive_target(&call).is_some_and(|target| same_symbol(types, &target, &symbol));
         if let Some(via) = recursive.then(|| finding_of(types, &call, &walk.function)).flatten() {
-            return Some(Finding { call, name: walk.name.clone(), via });
+            return Some(Finding {
+                call,
+                name: walk.name.clone(),
+                via,
+            });
         }
     }
     None
@@ -126,10 +170,16 @@ fn finding_of_walk(types: &mut Types, walk: &Walk) -> Option<Finding> {
 /// `isGuarded`: a name in the function that reads as a visited set, a depth or a budget, or a value whose type is
 /// a `Set` or `Map`.
 fn is_guarded(types: &mut Types, function: &At) -> bool {
-    function.descendants().into_iter().filter(|node| node.is(kind::IDENTIFIER)).any(|node| {
-        GUARD_NAME.is_match(&node.text())
-            || type_of_name(types, &node).and_then(|found| types.symbol(&found)).is_some_and(|symbol| GUARD_TYPES.contains(&symbol.name.as_str()))
-    })
+    function
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is(kind::IDENTIFIER))
+        .any(|node| {
+            GUARD_NAME.is_match(&node.text())
+                || type_of_name(types, &node)
+                    .and_then(|found| types.symbol(&found))
+                    .is_some_and(|symbol| GUARD_TYPES.contains(&symbol.name.as_str()))
+        })
 }
 
 fn findings(types: &mut Types) -> Vec<Finding> {
@@ -162,16 +212,25 @@ fn byte_of(text: &str, unit: u32) -> u32 {
     text.len() as u32
 }
 
-const MESSAGE: &str = "`{name}` recurses into `{via}` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an \
-                       error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at \
-                       a depth limit.";
+const MESSAGE: &str = "`{name}` recurses into `{via}` with no visited set or depth limit, so a cycle (a recursive \
+                       type, a dependency graph, an \
+                       error cause chain) overflows the stack. Pass a `Set` of visited values and return when the \
+                       value is in it, or stop at a depth limit.";
 
 pub fn check(context: &mut Context) {
     let Some(types) = context.types else { return };
     let found = findings(&mut types.borrow_mut());
     let text = context.file.text;
     for Finding { call, name, via } in found {
-        let (start, end) = (byte_of(text, call.table.start(call.index)), byte_of(text, call.table.end(call.index)));
-        context.report_range(RULE, start, Some(end), MESSAGE.replace("{name}", &name).replace("{via}", &via));
+        let (start, end) = (
+            byte_of(text, call.table.start(call.index)),
+            byte_of(text, call.table.end(call.index)),
+        );
+        context.report_range(
+            RULE,
+            start,
+            Some(end),
+            MESSAGE.replace("{name}", &name).replace("{via}", &via),
+        );
     }
 }

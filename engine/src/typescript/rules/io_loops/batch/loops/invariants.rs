@@ -3,15 +3,42 @@
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
 const DELETE: &str = "delete";
-pub const MUTATING_METHODS: [&str; 14] =
-    ["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", DELETE, "clear", "assign"];
+pub const MUTATING_METHODS: [&str; 14] = [
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+    "set",
+    "add",
+    DELETE,
+    "clear",
+    "assign",
+];
 pub const PLAIN_KINDS: [&str; 14] = [
-    "Identifier", "Literal", "ThisExpression", "MemberExpression", "ObjectExpression", "ArrayExpression", "Property", "TemplateLiteral",
-    "TemplateElement", "UnaryExpression", "BinaryExpression", "LogicalExpression", "TSNonNullExpression", "TSAsExpression",
+    "Identifier",
+    "Literal",
+    "ThisExpression",
+    "MemberExpression",
+    "ObjectExpression",
+    "ArrayExpression",
+    "Property",
+    "TemplateLiteral",
+    "TemplateElement",
+    "UnaryExpression",
+    "BinaryExpression",
+    "LogicalExpression",
+    "TSNonNullExpression",
+    "TSAsExpression",
 ];
 static LOGGING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)log").expect("pattern"));
 
@@ -34,7 +61,11 @@ fn is_plain_link(node: Node) -> bool {
 /// `plainChainRoot`: the root of a member chain of plain links.
 pub fn plain_chain_root(node: Node) -> Option<Node> {
     let mut links = vec![node];
-    while let Some(object) = links.last().filter(|link| link.is("MemberExpression")).and_then(|link| link.node("object")) {
+    while let Some(object) = links
+        .last()
+        .filter(|link| link.is("MemberExpression"))
+        .and_then(|link| link.node("object"))
+    {
         links.push(object);
     }
     let root = links.pop()?;
@@ -58,7 +89,9 @@ fn root_name(node: Node) -> Option<String> {
     if root.is("ThisExpression") {
         return Some("this".into());
     }
-    root.is("Identifier").then(|| root.name().map(|name| name.into_owned())).flatten()
+    root.is("Identifier")
+        .then(|| root.name().map(Cow::into_owned))
+        .flatten()
 }
 
 fn member_names(node: Node) -> Vec<String> {
@@ -66,7 +99,11 @@ fn member_names(node: Node) -> Vec<String> {
     let mut current = Some(node);
     while let Some(member) = current.filter(|member| member.is("MemberExpression")) {
         let property = member.node("property").filter(|property| property.is("Identifier"));
-        names.push(property.and_then(|property| property.name()).map(|name| name.into_owned()).unwrap_or_default());
+        names.push(
+            property
+                .and_then(|property| property.name())
+                .map_or_default(Cow::into_owned),
+        );
         current = member.node("object");
     }
     names
@@ -78,7 +115,11 @@ fn call_mutation(node: Node) -> Option<String> {
         return (!LOGGING.is_match(&member_names(callee).join("."))).then(|| "this".to_string());
     }
     let method = member_names(callee).into_iter().next().unwrap_or_default();
-    if MUTATING_METHODS.contains(&method.as_str()) { root_name(callee.node("object")?) } else { None }
+    if MUTATING_METHODS.contains(&method.as_str()) {
+        root_name(callee.node("object")?)
+    } else {
+        None
+    }
 }
 
 fn target_of(node: Node) -> Option<Node> {
@@ -94,11 +135,19 @@ fn mutation_root(node: Node) -> Option<String> {
     if node.is("CallExpression") {
         return call_mutation(node);
     }
-    target_of(node).filter(|target| target.is("MemberExpression")).and_then(root_name)
+    target_of(node)
+        .filter(|target| target.is("MemberExpression"))
+        .and_then(root_name)
 }
 
 fn mutated_roots(repeated: &Repeated) -> HashSet<String> {
-    repeated.body.descendants().into_iter().filter(|node| !repeated.target.contains(*node)).filter_map(mutation_root).collect()
+    repeated
+        .body
+        .descendants()
+        .into_iter()
+        .filter(|node| !repeated.target.contains(*node))
+        .filter_map(mutation_root)
+        .collect()
 }
 
 /// `isReference`: not a property name of a member, nor the key of a plain property.
@@ -107,7 +156,10 @@ pub fn is_reference(node: Node) -> bool {
     if parent.is("MemberExpression") {
         return parent.node("object") == Some(node) || parent.flag("computed");
     }
-    !(parent.is("Property") && parent.node("key") == Some(node) && !parent.flag("computed") && !parent.flag("shorthand"))
+    !(parent.is("Property")
+        && parent.node("key") == Some(node)
+        && !parent.flag("computed")
+        && !parent.flag("shorthand"))
 }
 
 fn within(range: (u32, u32), node: Node) -> bool {
@@ -116,9 +168,17 @@ fn within(range: (u32, u32), node: Node) -> bool {
 
 fn is_stable(scopes: &Scopes, node: Node, range: (u32, u32)) -> bool {
     let Some(name) = node.name() else { return true };
-    let Some(variable) = scopes.find_by_name(&name, node) else { return true };
-    let declared_inside = scopes.defs(variable).iter().any(|definition| within(range, definition.name));
-    let written_inside = scopes.references(variable).iter().any(|reference| reference.write && within(range, reference.identifier));
+    let Some(variable) = scopes.find_by_name(&name, node) else {
+        return true;
+    };
+    let declared_inside = scopes
+        .defs(variable)
+        .iter()
+        .any(|definition| within(range, definition.name));
+    let written_inside = scopes
+        .references(variable)
+        .iter()
+        .any(|reference| reference.write && within(range, reference.identifier));
     !(declared_inside || written_inside)
 }
 
@@ -129,7 +189,8 @@ pub fn is_plain_node(node: Node) -> bool {
     if node.is("UnaryExpression") {
         return node.text("operator").as_deref() != Some(DELETE);
     }
-    !node.is("Property") || (!node.flag("computed") && node.text("kind").as_deref() == Some("init") && !node.flag("method"))
+    !node.is("Property")
+        || (!node.flag("computed") && node.text("kind").as_deref() == Some("init") && !node.flag("method"))
 }
 
 /// `isInvariant`.
@@ -143,7 +204,9 @@ pub fn is_invariant(scopes: &Scopes, node: Node, repeated: &Repeated) -> bool {
         if each.is("ThisExpression") {
             return !mutated.contains("this");
         }
-        let Some(name) = each.name().filter(|_| each.is("Identifier") && is_reference(*each)) else { return true };
+        let Some(name) = each.name().filter(|_| each.is("Identifier") && is_reference(*each)) else {
+            return true;
+        };
         if repeated.except.as_deref() == Some(name.as_ref()) {
             return true;
         }
@@ -153,5 +216,7 @@ pub fn is_invariant(scopes: &Scopes, node: Node, repeated: &Repeated) -> bool {
 
 /// `mentions`: a reference to the name somewhere in the node.
 pub fn mentions(node: Node, name: &str) -> bool {
-    node.descendants().into_iter().any(|each| each.is("Identifier") && each.name().as_deref() == Some(name) && is_reference(each))
+    node.descendants()
+        .into_iter()
+        .any(|each| each.is("Identifier") && each.name().as_deref() == Some(name) && is_reference(each))
 }

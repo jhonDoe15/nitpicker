@@ -1,0 +1,307 @@
+{
+  "id": "unread-result-field",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 22,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 2,
+    "other": 1,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "dub-payout-filters",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "beaad02be6a0",
+          "rule": "unread-result-field",
+          "file": "apps/web/app/(ee)/partners.dub.co/(dashboard)/payouts/use-payout-filters.tsx",
+          "line": 10,
+          "message": "`usePayoutFilters` returns `isFiltered`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "96ef326b8888",
+          "rule": "eslint-lint/@typescript-eslint/explicit-module-boundary-types",
+          "file": "apps/web/app/(ee)/partners.dub.co/(dashboard)/payouts/use-payout-filters.tsx",
+          "line": 10,
+          "message": "Write the return type of an exported function: `export function total(rows: readonly Row[]): number`, `export async function load(): Promise<Report>`; a React component returns `ReactElement`. If this is intended, add {\"rule\":\"@typescript-eslint/explicit-module-boundary-types\",\"paths\":[\"apps/web/app/(ee)/partners.dub.co/(dashboard)/payouts/use-payout-filters.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "memos-drag-and-drop",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ca1943984b6b",
+          "rule": "unread-result-field",
+          "file": "web/src/components/MemoEditor/hooks/useDragAndDrop.ts",
+          "line": 3,
+          "message": "`useDragAndDrop` returns `isDragging`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [
+        {
+          "key": "a5d5907d6c3e",
+          "rule": "unread-result-field",
+          "file": "web/src/components/MemoEditor/hooks/useBlobUrls.ts",
+          "line": 3,
+          "message": "`useBlobUrls` returns `revokeBlobUrl`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "other"
+        }
+      ],
+      "today": [
+        {
+          "key": "20ab0ff5456d",
+          "rule": "eslint-lint/@typescript-eslint/explicit-module-boundary-types",
+          "file": "web/src/components/MemoEditor/hooks/useDragAndDrop.ts",
+          "line": 3,
+          "message": "Write the return type of an exported function: `export function total(rows: readonly Row[]): number`, `export async function load(): Promise<Report>`; a React component returns `ReactElement`. If this is intended, add {\"rule\":\"@typescript-eslint/explicit-module-boundary-types\",\"paths\":[\"web/src/components/MemoEditor/hooks/useDragAndDrop.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "actual",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "b0e2da12f32d",
+          "rule": "unread-result-field",
+          "file": "packages/desktop-client/src/components/modals/BudgetAutomationsModal/useBudgetAutomationsEditor.ts",
+          "line": 63,
+          "message": "`useBudgetAutomationsEditor` returns `indexedEntries`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "e9da92514bed",
+          "rule": "unread-result-field",
+          "file": "packages/desktop-client/src/components/modals/BudgetAutomationsModal/useBudgetAutomationsEditor.ts",
+          "line": 63,
+          "message": "`useBudgetAutomationsEditor` returns `active`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3c0c741e2eb3",
+          "rule": "unread-result-field",
+          "file": "packages/eslint-plugin-actual/lib/rules/prefer-logger-over-console.js",
+          "line": 40,
+          "message": "`getLoggerImportInfo` returns `decl`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "bba9ccad39ed",
+          "rule": "unread-result-field",
+          "file": "packages/loot-core/src/server/importers/ynab5.ts",
+          "line": 334,
+          "message": "`createCategoryGroupWithUniqueName` returns `name`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "89eed1857c8b",
+          "rule": "unread-result-field",
+          "file": "packages/loot-core/src/server/importers/ynab5.ts",
+          "line": 359,
+          "message": "`createCategoryWithUniqueName` returns `name`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c6da341225b4",
+          "rule": "unread-result-field",
+          "file": "apps/remix/app/components/general/envelope-editor/canvas/use-envelope-canvas-fields-layer.ts",
+          "line": 39,
+          "message": "`useEnvelopeCanvasFieldsLayer` returns `localPageFields`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "69a0c880e361",
+          "rule": "unread-result-field",
+          "file": "packages/prisma/seed/analytics-seed.ts",
+          "line": 781,
+          "message": "`verifyTeam` returns `teamUrl`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "3f1eb2fdc4fb",
+          "rule": "unread-result-field",
+          "file": "apps/dashboard/src/hooks/use-telegram-connection.ts",
+          "line": 84,
+          "message": "`useTelegramConnection` returns `isPending`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "7f98782fe4f7",
+          "rule": "unread-result-field",
+          "file": "apps/status-page/src/lib/domain.ts",
+          "line": 51,
+          "message": "`getValidCustomDomain` returns `type`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "11fc1094af60",
+          "rule": "unread-result-field",
+          "file": "packages/ui/src/lib/data-table-filters/hooks/use-ai-filters.ts",
+          "line": 34,
+          "message": "`useAIFilters` returns `error`, but its only caller does not read it. Show or handle `error` where the result is used, or remove what no caller reads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "karakeep",
+      "kind": "sample",
+      "total": 11,
+      "findings": [
+        {
+          "key": "ad05a32fc2fe",
+          "rule": "unread-result-field",
+          "file": "apps/mobile/lib/upload.ts",
+          "line": 28,
+          "message": "`useUploadAsset` returns `isPending`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "7a4f6c9b423a",
+          "rule": "unread-result-field",
+          "file": "apps/web/components/dashboard/bookmarks/ManageListsModal.tsx",
+          "line": 183,
+          "message": "`useManageListsModal` returns `open`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "d4d0d44cbc22",
+          "rule": "unread-result-field",
+          "file": "apps/web/components/dashboard/bookmarks/TagModal.tsx",
+          "line": 66,
+          "message": "`useTagModal` returns `open`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "c82f748746b6",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/bookmark-search.ts",
+          "line": 34,
+          "message": "`useBookmarkSearchState` returns `parsedSearchQuery`, but none of its 3 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5bebd25bda11",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/bookmark-search.ts",
+          "line": 136,
+          "message": "`useBookmarkSearch` returns `isPending`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "fb98e74eedcd",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/bookmark-search.ts",
+          "line": 136,
+          "message": "`useBookmarkSearch` returns `isPlaceholderData`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c2ff5adf727",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/useBookmarkImport.ts",
+          "line": 24,
+          "message": "`useBookmarkImport` returns `clearQuotaError`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "ac1261861a8d",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/useBookmarkImport.ts",
+          "line": 24,
+          "message": "`useBookmarkImport` returns `isImporting`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "102ae3bfb93d",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/i18n/server.ts",
+          "line": 23,
+          "message": "`useTranslation` returns `i18n`, but none of its 48 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "07fafe1cf7f8",
+          "rule": "unread-result-field",
+          "file": "apps/workers/server.ts",
+          "line": 25,
+          "message": "`buildServer` returns `_server`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "615dbe4e708f",
+          "rule": "unread-result-field",
+          "file": "tools/seed-snapshot/src/index.ts",
+          "line": 360,
+          "message": "`startContainers` returns `port`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,25 +1,26 @@
 import path from 'node:path';
+import { floorOf } from '../../../shared/support/versions.mts';
 import {
   configError,
   validateProjectRelativePath,
   validateStringArray,
 } from '../../../shared/config.mts';
-import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { validateExceptions } from '../../../shared/exceptions/validation.mts';
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
 import { PYTHON_SIZE_RULES } from '../../../shared/project-rules/size-rules.mts';
 import { UNUSED_API_RULE_IDS } from '../../../shared/unused-api/unused-api-policy.mts';
-import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, isPlainObject, listOf } from '../../../shared/values/readers.mts';
 import { ruleIdProblem } from './rules/python-rule-ids.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 
+const PYTHON = 'python';
+
 type RuleOptions = { readonly projectRuff: boolean };
 
-const canonicalRule: (rule: string) => string = untypedCanonicalRule;
-
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
-  ...COMMON_EXCEPTION_RULES,
+  ...rulesReportedBy(PYTHON, COMMON_EXCEPTION_RULES),
   ...PYTHON_SIZE_RULES,
   UNUSED_API_RULE_IDS.unusedOption,
 ];
@@ -44,20 +45,20 @@ export function validatePythonConfig(
   config: Readonly<Record<string, unknown>>,
   typescriptOnlyKeys: readonly string[],
 ): void {
-  if (config['preset'] !== 'python') {
-    if (config['python'] !== undefined) {
+  if (config['preset'] !== PYTHON) {
+    if (config[PYTHON] !== undefined) {
       throw configError('"python" is only supported with "preset": "python"');
     }
     return;
   }
-  const unsupported = typescriptOnlyKeys.filter((key: string) => config[key] !== undefined);
+  const unsupported = typescriptOnlyKeys.filter((key: string) => Object.hasOwn(config, key));
   if (unsupported.length > 0) {
     throw configError(
-      `"${unsupported[0] ?? ''}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
+      `"${String(unsupported[0])}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
     );
   }
-  if (config['python'] !== undefined) {
-    validateSettings(config['python'], {
+  if (Object.hasOwn(config, PYTHON) && config[PYTHON] !== undefined) {
+    validateSettings(config[PYTHON], {
       projectRuff: listOf(
         fieldOf(fieldOf(fieldOf(config, 'tools'), 'ruff'), 'precedence'),
       ).includes('project'),
@@ -108,8 +109,8 @@ function validateSettings(settings: unknown, options: RuleOptions): void {
   }
   if (settings['exceptions'] !== undefined) {
     validateRuleIds(settings['exceptions'], options);
-    callUntyped(validateExceptions, settings['exceptions'], 'python.exceptions', {
-      preset: 'python',
+    validateExceptions(settings['exceptions'], 'python.exceptions', {
+      preset: PYTHON,
     });
   }
 }
@@ -173,4 +174,4 @@ function validateChoice(value: unknown, name: string, choices: readonly string[]
   }
 }
 
-export const MINIMUM_PYTHON = '3.10';
+export const MINIMUM_PYTHON = floorOf(PYTHON);

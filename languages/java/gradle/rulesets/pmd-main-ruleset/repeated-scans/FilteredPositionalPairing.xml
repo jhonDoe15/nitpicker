@@ -1,5 +1,5 @@
   <rule name="FilteredPositionalPairing" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This list is filtered before it is paired by index with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.">
+        message="This list leaves out entries (by a filter, or by a loop that skips some) before it is paired by index with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -8,7 +8,96 @@ let $filtered := function($name, $scope) {
       exists($scope//VariableDeclarator[VariableId/@Name = $name]/*[2]/descendant-or-self::MethodCall[@MethodName = 'filter']
           [*[1]/descendant-or-self::MethodCall[@MethodName = ('stream', 'parallelStream')]]
         | $scope//MethodCall[@MethodName = 'removeIf'][*[1][self::VariableAccess][@Name = $name]])
-    }
+    },
+    $sizeOf := function($e) {
+      $e/self::MethodCall[@MethodName = 'size'][ArgumentList/@Size = 0]/*[1]/self::VariableAccess/@Name },
+    $opposite := function($operator) {
+      ('!=', '==', '>=', '<', '<=', '>')[index-of(('==', '!=', '<', '>=', '>', '<='), $operator)] },
+    $last := function($branch) { $branch/(self::Block/*[last()] | self::*[not(self::Block)]) },
+    $leaves := function($branch) {
+      exists($last($branch)[self::ReturnStatement or self::ThrowStatement or self::ContinueStatement
+        or self::BreakStatement or self::ExpressionStatement[MethodCall[@MethodName = 'exit']]]) },
+    $met := function($test, $holds, $is, $names, $self) {
+      if ($test[self::UnaryExpression][@Operator = '!']) then $self($test/*[1], not($holds), $is, $names, $self)
+      else if ($test[self::InfixExpression][@Operator = (if ($holds) then '&&' else '||')])
+      then (some $part in $test/* satisfies $self($part, $holds, $is, $names, $self))
+      else exists($test) and $is($test, $holds,
+        if ($holds) then string($test/@Operator) else string($opposite(string($test/@Operator))), $names) },
+    $known := function($at, $is, $names) {
+      (for $around in $at/ancestor::IfStatement return
+         $around/*[1][$met(., exists($around/*[2] intersect $at/ancestor-or-self::*), $is, $names, $met)]),
+      (for $before in $at/ancestor-or-self::*/preceding-sibling::* return $before[
+         self::IfStatement[if ($leaves(*[2])) then $met(*[1], false(), $is, $names, $met)
+           else $leaves(*[3]) and $met(*[1], true(), $is, $names, $met)]
+         or self::AssertStatement[$met(*[1], true(), $is, $names, $met)]
+         or self::ExpressionStatement/MethodCall[@MethodName = ('isTrue', 'state', 'checkArgument', 'checkState')]
+              [$met(ArgumentList/*[1], true(), $is, $names, $met)]]) },
+    $changes := function($name, $scope) {
+      for $use in $scope//VariableAccess[@Name = $name] return $use
+        [empty(parent::ForeachStatement | parent::ReturnStatement)]
+        [empty(parent::MethodCall[*[1] is $use]
+          [@MethodName = ('size', 'get', 'isEmpty', 'contains', 'indexOf', 'stream', 'forEach', 'toArray')])] },
+    $sameSize := function($test, $holds, $operator, $names) {
+      $operator = '==' and $sizeOf($test/*[1]) = $names and $sizeOf($test/*[2]) = $names
+        and $sizeOf($test/*[1]) != $sizeOf($test/*[2]) },
+    $asLong := function($test, $holds, $operator, $names) {
+      $sameSize($test, $holds, $operator, $names)
+      or ($operator = '>=' and $sizeOf($test/*[1]) = $names[1] and $sizeOf($test/*[2]) = $names[2])
+      or ($operator = '<=' and $sizeOf($test/*[1]) = $names[2] and $sizeOf($test/*[2]) = $names[1]) },
+    $isEmpty := function($test, $holds, $operator, $names) {
+      ($holds and $test[self::MethodCall][@MethodName = 'isEmpty']/*[1][self::VariableAccess]/@Name = $names)
+      or ($sizeOf($test/*[1]) = $names and $operator = ('==', '<=')
+          and exists($test/*[2][self::NumericLiteral][@ValueAsInt = 0])) },
+    $isUnraised := function($test, $holds, $operator, $names) {
+      $test[self::VariableAccess]/@Name = $names[1] and string($holds) != $names[2] },
+    $measured := function($a, $b, $at, $orLonger) {
+      let $body := $at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][last()]
+      return
+        (every $name in ($a, $b) satisfies
+           exists($body//(FormalParameter | LocalVariableDeclaration/VariableDeclarator)/VariableId[@Name = $name]))
+        and (some $check in $known($at, if ($orLonger) then $asLong else $sameSize, ($a, $b)) satisfies
+          empty(($changes($a, $body), $changes($b, $body), $body//FieldAccess[@Name = ($a, $b)])
+            [(. >> $check and empty(ancestor::* intersect $check))
+             or exists(ancestor::LambdaExpression) or exists(ancestor::AnonymousClassDeclaration)])) },
+    $recorded := function($statements, $walk, $at) {
+      let $body := $walk/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
+      return
+        (some $list in $statements[self::ExpressionStatement]/MethodCall[@MethodName = 'add'][ArgumentList/@Size = 1]
+            /*[1][self::VariableAccess]/@Name satisfies
+          (some $check in $known($at, $isEmpty, string($list))[. >> $walk] satisfies
+             (every $use in $changes($list, $body)[. << $check] satisfies
+                exists($use/parent::MethodCall[@MethodName = 'add']))))
+        or (some $raise in $statements[self::ExpressionStatement]/AssignmentExpression[@Operator = '=']
+              [*[1][self::VariableAccess]][*[2][self::BooleanLiteral]] satisfies
+          (let $flag := $raise/*[1]/@Name, $raised := boolean($raise/*[2]/@True)
+           return exists($body//VariableDeclarator[VariableId/@Name = $flag]/*[2][self::BooleanLiteral][@True != $raised])
+             and (every $set in $body//AssignmentExpression[*[1]/@Name = $flag] satisfies
+                    exists($set/*[2][self::BooleanLiteral][@True = $raised]))
+             and exists($known($at, $isUnraised, (string($flag), string($raised)))[. >> $walk]))) },
+    $passOf := function($skip) {
+      if (string($skip/@Label) != '') then $skip/ancestor::LabeledStatement[@Label = $skip/@Label][1]/*[last()]
+      else $skip/ancestor::*[self::ForeachStatement or self::ForStatement or self::WhileStatement or self::DoStatement][1] },
+    $filled := function($list, $other, $at) {
+      let $made := ($at/ancestor::Block/LocalVariableDeclaration[. << $at]/VariableDeclarator
+            [VariableId/@Name = $list][*[2][self::ConstructorCall]
+              [every $given in ArgumentList/* satisfies $given[self::NumericLiteral or self::MethodCall[@MethodName = 'size']]]])[last()],
+          $block := $made/ancestor::Block[1],
+          $changed := $changes($list, $block),
+          $add := $changed/parent::MethodCall[@MethodName = 'add'][ArgumentList/@Size = 1][parent::ExpressionStatement],
+          $walk := $add/ancestor::*[not(self::Block or self::IfStatement or self::ExpressionStatement)][1]
+            [self::ForeachStatement][*[2][self::VariableAccess][@Name = $other]][. << $at]
+      return
+        if (count($changed) != 1 or empty($walk) or empty($walk/ancestor::*[not(self::LabeledStatement)][1][. is $block])
+            or exists($changes($other, $block)[. >> $walk][empty(ancestor::* intersect $walk)]))
+        then ()
+        else if (
+          (every $choice in $add/ancestor::IfStatement[ancestor::* intersect $walk] satisfies
+            (let $branch := $choice/*[position() > 1][empty(. intersect $add/ancestor::*)] return
+              ($leaves($branch) and empty($last($branch)[self::ContinueStatement][$passOf(.) is $walk]))
+              or $recorded($branch/(self::Block/* | self::ExpressionStatement), $walk, $at)))
+          and (every $skip in $walk//ContinueStatement[. << $add][$passOf(.) is $walk] satisfies
+            $recorded($skip/preceding-sibling::*, $walk, $at)))
+        then 'each' else 'fewer' }
 return
 //ForStatement[ForInit//VariableId]
   [let $index := ForInit//VariableId/@Name
@@ -22,9 +111,13 @@ return
          $name := *[1][self::VariableAccess]/@Name,
          $others := distinct-values($loop/*[last()]//MethodCall[@MethodName = 'get'][ArgumentList/@Size = 1]
            [ArgumentList/*[1][self::VariableAccess][@Name = $index]]/*[1][self::VariableAccess]/@Name[. != $name])
-     return exists($name) and $filtered($name, $scope)
-       and (some $other in $others satisfies not($filtered($other, $scope)
-         or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])))]
+     return exists($name)
+       and (some $other in $others satisfies
+         (if (exists($filled($name, $other, $loop)))
+          then $filled($name, $other, $loop) = 'fewer' and not($measured($name, $other, $loop, true()))
+          else not($measured($name, $other, $loop, false())) and $filtered($name, $scope) and not($filtered($other, $scope)
+            or exists($scope//VariableDeclarator[VariableId/@Name = $other]/*[2]//VariableAccess[@Name = $name])
+            or exists($filled($other, $name, $loop)))))]
 ]]></value>
       </property>
     </properties>

@@ -12,7 +12,7 @@ use std::collections::HashSet;
 pub fn nested_alternatives(pattern: &Pattern, alternative: Id, out: &mut Vec<Id>) {
     for element in pattern.children(alternative) {
         let node = pattern.node(*element);
-        if matches!(node.kind, Kind::Group | Kind::CapturingGroup) {
+        if node.kind.is_group() {
             for inner in &node.children {
                 if node.children.len() > 1 {
                     out.push(*inner);
@@ -20,7 +20,7 @@ pub fn nested_alternatives(pattern: &Pattern, alternative: Id, out: &mut Vec<Id>
                 nested_alternatives(pattern, *inner, out);
             }
         }
-        if node.kind == Kind::CharacterClass && !node.negate {
+        if node.is_plain_class() {
             let mut nested = Vec::new();
             for inner in &node.children {
                 class_parts(pattern, *inner, &mut nested);
@@ -69,7 +69,13 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
         let pattern = analysis.pattern;
         let mut ancestors: HashSet<Id> = pattern.ancestors(nested).collect();
         ancestors.insert(nested);
-        PartialParser { parser, analysis, pattern, nested, ancestors }
+        PartialParser {
+            parser,
+            analysis,
+            pattern,
+            nested,
+            ancestors,
+        }
     }
 
     fn span(&self, id: Id) -> (u32, u32) {
@@ -80,7 +86,10 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
     /// `parse(alternative, nested)` of an alternative.
     pub fn parse(&mut self, alternative: Id) -> Result<Expression, Fail> {
         let concat = self.alternative(alternative)?;
-        Ok(Expression { alternatives: vec![concat], source: self.span(alternative) })
+        Ok(Expression {
+            alternatives: vec![concat],
+            source: self.span(alternative),
+        })
     }
 
     fn alternative(&mut self, id: Id) -> Result<Concat, Fail> {
@@ -88,7 +97,10 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
         for element in self.pattern.children(id).to_vec() {
             elements.push(self.element(element)?);
         }
-        Ok(Concat { elements, source: self.span(id) })
+        Ok(Concat {
+            elements,
+            source: self.span(id),
+        })
     }
 
     fn alternatives(&mut self, ids: &[Id]) -> Result<Vec<Concat>, Fail> {
@@ -114,7 +126,10 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
         for element in self.pattern.children(id).to_vec() {
             elements.push(self.native(element)?);
         }
-        Ok(Concat { elements, source: self.span(id) })
+        Ok(Concat {
+            elements,
+            source: self.span(id),
+        })
     }
 
     fn element(&mut self, id: Id) -> Result<Element, Fail> {
@@ -126,21 +141,32 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
         match node.kind {
             Kind::CharacterClassRange if node.children.contains(&self.nested) => self.native(self.nested),
             Kind::CharacterClass => self.class(id),
-            Kind::ClassStringDisjunction => {
-                Ok(Element::Alternation { alternatives: self.string_alternatives(&node.children.clone())?, source })
-            }
-            Kind::Group | Kind::CapturingGroup => {
-                Ok(Element::Alternation { alternatives: self.alternatives(&node.children.clone())?, source })
-            }
+            Kind::ClassStringDisjunction => Ok(Element::Alternation {
+                alternatives: self.string_alternatives(&node.children.clone())?,
+                source,
+            }),
+            Kind::Group | Kind::CapturingGroup => Ok(Element::Alternation {
+                alternatives: self.alternatives(&node.children.clone())?,
+                source,
+            }),
             Kind::Quantifier => {
                 let (min, max, lazy) = (node.min, node.max, !node.greedy);
                 let inner = self.pattern.element(id);
-                let alternatives = if matches!(self.pattern.node(inner).kind, Kind::Group | Kind::CapturingGroup) {
-                    self.alternatives(&self.pattern.children(inner).to_vec())?
+                let alternatives = if self.pattern.node(inner).kind.is_group() {
+                    self.alternatives(self.pattern.children(inner))?
                 } else {
-                    vec![Concat { elements: vec![self.element(inner)?], source: self.span(inner) }]
+                    vec![Concat {
+                        elements: vec![self.element(inner)?],
+                        source: self.span(inner),
+                    }]
                 };
-                Ok(Element::Quantifier { alternatives, min, max, lazy, source })
+                Ok(Element::Quantifier {
+                    alternatives,
+                    min,
+                    max,
+                    lazy,
+                    source,
+                })
             }
             _ => self.native(id),
         }
@@ -163,14 +189,26 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
         let source = self.span(id);
         match node.kind {
             Kind::CharacterClassRange => {
-                let (low, high) =
-                    (self.pattern.node(node.children[0]).value, self.pattern.node(node.children[1]).value);
-                Ok(Element::Class { chars: self.analysis.created(vec![(low, high)]), source })
+                let (low, high) = (
+                    self.pattern.node(node.children[0]).value,
+                    self.pattern.node(node.children[1]).value,
+                );
+                Ok(Element::Class {
+                    chars: self.analysis.created(vec![(low, high)]),
+                    source,
+                })
             }
             Kind::ClassStringDisjunction => {
-                let alternatives: Result<Vec<Concat>, Fail> =
-                    node.children.clone().iter().map(|at| self.string_alternative(*at)).collect();
-                Ok(Element::Alternation { alternatives: alternatives?, source })
+                let alternatives: Result<Vec<Concat>, Fail> = node
+                    .children
+                    .clone()
+                    .iter()
+                    .map(|at| self.string_alternative(*at))
+                    .collect();
+                Ok(Element::Alternation {
+                    alternatives: alternatives?,
+                    source,
+                })
             }
             _ => {
                 let mut expression = self.parser.parse(id, options())?;
@@ -179,7 +217,10 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
                 {
                     return Ok(only.elements.remove(0));
                 }
-                Ok(Element::Alternation { alternatives: expression.alternatives, source })
+                Ok(Element::Alternation {
+                    alternatives: expression.alternatives,
+                    source,
+                })
             }
         }
     }

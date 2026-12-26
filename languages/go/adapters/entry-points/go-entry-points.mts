@@ -1,6 +1,6 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { directoryOf, goPackages } from '../typed/go-readers.mts';
+import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { directoryOf, goPackages } from '../facts/go-packages.mts';
 import type {
   FindingRow,
   GoDefinition,
@@ -10,11 +10,6 @@ import type {
   GoUsage,
   InspectReport,
 } from '../go-types.mts';
-
-const sharedFactFindings: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FindingRow[] = untypedSharedFactFindings;
 
 type EntryReport = Pick<InspectReport, 'files' | 'definitions' | 'usages'>;
 type Reexport = GoImportFact & { readonly reexport: true };
@@ -49,8 +44,17 @@ function isBelow(directory: string, folder: string) {
   return folder !== '' && directory.startsWith(`${folder}/`);
 }
 
-function typeFile(report: EntryReport, { directory, name }: { directory: string; name: string }) {
-  const production = new Set(report.files.filter(({ test }) => !test).map(({ path }) => path));
+type EntryContext = {
+  readonly report: EntryReport;
+  readonly packages: GoPackages;
+  readonly usages: ReadonlyMap<string, GoUsage>;
+  readonly production: ReadonlySet<string>;
+};
+
+function typeFile(
+  { report, production }: EntryContext,
+  { directory, name }: { directory: string; name: string },
+) {
   return report.definitions.find(
     (definition) =>
       TYPE_KINDS.has(definition.kind) &&
@@ -60,14 +64,8 @@ function typeFile(report: EntryReport, { directory, name }: { directory: string;
   )?.file;
 }
 
-function reexportOf(
-  definition: GoDefinition,
-  {
-    report,
-    packages,
-    usages,
-  }: { report: EntryReport; packages: GoPackages; usages: ReadonlyMap<string, GoUsage> },
-): Reexport[] {
+function reexportOf(definition: GoDefinition, context: EntryContext): Reexport[] {
+  const { packages, usages } = context;
   const alias = aliasOf(definition);
   const directory =
     alias === undefined
@@ -77,7 +75,7 @@ function reexportOf(
     alias !== undefined &&
     directory !== undefined &&
     isBelow(directory, directoryOf(definition.file))
-      ? typeFile(report, { directory, name: alias.target })
+      ? typeFile(context, { directory, name: alias.target })
       : undefined;
   if (to === undefined || alias === undefined) {
     return [];
@@ -91,12 +89,13 @@ function reexportOf(
 }
 
 export function goReexports(report: EntryReport, module: string): Reexport[] {
+  const production = new Set(report.files.filter(({ test }) => !test).map(({ path }) => path));
   const context = {
     report,
     packages: goPackages(report, module),
     usages: new Map(report.usages.map((usage) => [usage.file, usage])),
+    production,
   };
-  const production = new Set(report.files.filter(({ test }) => !test).map(({ path }) => path));
   return report.definitions
     .filter(({ file }) => production.has(file))
     .flatMap((definition) => reexportOf(definition, context));
@@ -107,10 +106,11 @@ function entryModules(
   { reexports, module }: { reexports: readonly Reexport[]; module: string },
 ) {
   const packages = goPackages(report, module);
+  const reexportsOf = Map.groupBy(reexports, ({ from }) => from);
   return report.files.map(({ path: file, test, package: name }) => {
-    const publicNames = reexports
-      .filter(({ from }) => from === file)
-      .flatMap(({ names }) => names.map(({ name: each, alias }) => alias ?? each));
+    const publicNames = (reexportsOf.get(file) ?? []).flatMap(({ names }) =>
+      names.map(({ name: each, alias }) => alias ?? each),
+    );
     return {
       file,
       role: test ? 'test' : 'production',

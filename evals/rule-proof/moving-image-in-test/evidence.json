@@ -1,0 +1,167 @@
+{
+  "id": "moving-image-in-test",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 3,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "error-handler-postgres-latest",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bf714584c6aa",
+          "rule": "MovingImageInTest",
+          "file": "src/test/java/com/example/demo/TestcontainersConfiguration.java",
+          "line": 15,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "tutorial-postgres-latest",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7c6d702b4e2a",
+          "rule": "MovingImageInTest",
+          "file": "src/test/java/com/edgareldy/springboottutorial/TestcontainersConfiguration.java",
+          "line": 15,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "idempotency-latest",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "50e160fa941c",
+          "rule": "MovingImageInTest",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 16,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "bfd7d0940c03",
+          "rule": "MovingImageInTest",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 22,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "d7c10b980c4f",
+          "rule": "MagicNumber",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 22,
+          "message": "'6379' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "29abc25b906f",
+          "rule": "UnclosedInlineResource",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 22,
+          "message": "This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), long-lived clients (the handedOffTypes property) passed to the constructor of an object that is returned or stored in a field, connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a86f0a401ffb",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MagicNumberCheck",
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "line": 22,
+          "message": "'6379' is a magic number. Name it as a private static final constant.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "spring-modulith",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "939fd50b0992",
+          "rule": "MovingImageInTest",
+          "file": "spring-modulith-events/spring-modulith-events-amqp/src/test/java/org/springframework/modulith/events/amqp/RabbitEventPublicationIntegrationTests.java",
+          "line": 59,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        },
+        {
+          "key": "cc66a4c32968",
+          "rule": "MovingImageInTest",
+          "file": "spring-modulith-examples/spring-modulith-example-epr-mongodb/src/test/java/example/ApplicationIntegrationTests.java",
+          "line": 66,
+          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "testcontainers-modules",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "petclinic",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

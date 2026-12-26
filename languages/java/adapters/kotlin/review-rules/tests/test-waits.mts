@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { NEGATIVE_WAIT_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { FIXED_SLEEP_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { AWAITILITY_ADVICE, timedWaitAdvice } from '../../../../messages/wait-advice.mts';
@@ -68,7 +69,7 @@ function isMilliseconds(text: string): boolean {
 }
 
 function isDelay(wait: WaitFact): boolean {
-  return wait.arguments.length === 1 && DELAY_ARGUMENT.test(wait.arguments[0]?.text ?? '');
+  return wait.arguments.length === 1 && DELAY_ARGUMENT.test(present(wait.arguments[0]).text);
 }
 
 function hasName(names: ReadonlySet<string>, name: string | undefined): boolean {
@@ -79,13 +80,18 @@ function isNegativeFollower(outer: WaitFact['outer']): boolean {
   return hasName(NEGATIVE_FOLLOWERS, outer?.name) || isZeroTimes(outer);
 }
 
-function threadSleep(wait: WaitFact, context: WaitContext): WaitFound | undefined {
+function sleepsThread(wait: WaitFact, context: WaitContext): boolean {
   const qualifier = wait.qualifier ?? '';
-  const known =
+  return (
     THREAD_QUALIFIER.test(qualifier) ||
     TIME_UNIT_QUALIFIER.test(qualifier) ||
     context.timeUnit ||
-    (context.unqualified && IMPORTED_SLEEP.test(wait.imported ?? ''));
+    (context.unqualified && IMPORTED_SLEEP.test(wait.imported ?? ''))
+  );
+}
+
+function threadSleep(wait: WaitFact, context: WaitContext): WaitFound | undefined {
+  const known = sleepsThread(wait, context);
   return wait.arguments.length <= SLEEP_ARGUMENTS && known ? fixed(SLEEP, true) : undefined;
 }
 
@@ -97,7 +103,7 @@ const CLASSIFIERS: Record<string, WaitClassifier> = {
       : undefined,
   join: (wait, context) =>
     wait.arguments.length === 1 &&
-    (wait.statement || isMilliseconds(wait.arguments[0]?.text ?? '')) &&
+    (wait.statement || isMilliseconds(present(wait.arguments[0]).text)) &&
     !context.shadowed
       ? fixed(TIMED, true)
       : undefined,
@@ -106,7 +112,7 @@ const CLASSIFIERS: Record<string, WaitClassifier> = {
   delay: (_wait, context) =>
     context.unqualified && !context.shadowed ? fixed('delay', true) : undefined,
   after: (wait, context) => {
-    const mockitoCall = context.unqualified || MOCKITO_QUALIFIER.test(wait.qualifier ?? '');
+    const mockitoCall = wait.qualifier === undefined || MOCKITO_QUALIFIER.test(wait.qualifier);
     if (!context.mockito || context.shadowed || !mockitoCall || !isDelay(wait)) {
       return undefined;
     }
@@ -161,20 +167,24 @@ function isBoundary(scope: WaitScope, inlineHosts: ReadonlySet<string>): boolean
   );
 }
 
+function isSparedBoundary(boundary: WaitScope, owner: WaitScope | undefined): boolean {
+  if (boundary.k === 'loop') {
+    return isPolling(boundary);
+  }
+  if (boundary.k === LAMBDA) {
+    return hasName(SPARED_HOSTS, boundary.host);
+  }
+  return (
+    boundary.k === 'fun' &&
+    boundary.name === 'run' &&
+    owner?.supers.some((name) => THREAD_TYPES.has(name)) === true
+  );
+}
+
 function isSpared(wait: WaitFact, { file, isProduction, inlineHosts }: SpareContext): boolean {
   const boundary = wait.scopes.find((scope) => isBoundary(scope, inlineHosts));
   const owner = ownerOf(wait);
-  if (boundary?.k === 'loop' && isPolling(boundary)) {
-    return true;
-  }
-  if (boundary?.k === LAMBDA && hasName(SPARED_HOSTS, boundary.host)) {
-    return true;
-  }
-  if (
-    boundary?.k === 'fun' &&
-    boundary.name === 'run' &&
-    owner?.supers.some((name) => THREAD_TYPES.has(name))
-  ) {
+  if (boundary !== undefined && isSparedBoundary(boundary, owner)) {
     return true;
   }
   return (
@@ -265,22 +275,22 @@ export function testWaitFindings(
   return files
     .filter(({ test }) => test)
     .flatMap((file) =>
-      waitsOf(file).flatMap((wait) => {
-        const found = classify(wait, file, declared);
-        if (!isReported(found, wait, { file, isProduction, inlineHosts })) {
-          return [];
-        }
-        const symbol = symbolOf(wait);
-        return [
-          finding({
-            rule: found.rule,
-            file: file.file,
-            line: wait.line,
-            symbol,
-            key: `${symbol}:${wait.name}`,
-            message: waitMessage(found, { awaitility }),
-          }),
-        ];
-      }),
-    );
+      waitsOf(file).map((wait) => ({ file, wait, found: classify(wait, file, declared) })),
+    )
+    .flatMap(({ file, wait, found }) => {
+      if (!isReported(found, wait, { file, isProduction, inlineHosts })) {
+        return [];
+      }
+      const symbol = symbolOf(wait);
+      return [
+        finding({
+          rule: found.rule,
+          file: file.file,
+          line: wait.line,
+          symbol,
+          key: `${symbol}:${wait.name}`,
+          message: waitMessage(found, { awaitility }),
+        }),
+      ];
+    });
 }

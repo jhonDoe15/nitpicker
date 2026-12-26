@@ -1,11 +1,7 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { batchForm, GENERIC_FORM } from './batch-forms.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
+import { GENERIC_FORM, KNEX_FORM, PRISMA_FORM } from '../test-support/batch-form-texts.mts';
 
 const ruleTester = typescriptRuleTester();
-
-const PRISMA_FORM = batchForm('prisma.user.findUnique()', undefined);
-const KNEX_FORM = batchForm('knex().where()', undefined);
 
 function inLoop(statement: string, loopHead = 'const id of ids') {
   return `for (${loopHead}) { ${statement} }`;
@@ -15,8 +11,11 @@ function reported(messageId: string, data?: Record<string, string>) {
   return (code: string) => ({ code, errors: [{ messageId, ...(data ? { data } : {}) }] });
 }
 
-ruleTester.run('no-io-in-loop advice', ioInLoop, {
-  valid: [],
+ruleTester.run('no-io-in-loop advice', {
+  valid: [
+    inLoop('await repo.findByIds(ids.slice(start, start + 100));'),
+    inLoop('await prisma.$queryRaw`select ${ids.slice(start, start + 100)}`;'),
+  ],
   invalid: [
     {
       code: inLoop('await userRepository.findById(id);'),
@@ -55,6 +54,10 @@ ruleTester.run('no-io-in-loop advice', ioInLoop, {
       inLoop('await repo.update(post.authorId, { seen: true });', 'const post of posts'),
       inLoop('await repo.findOne({ where: { slug: post.slug } });', 'const post of posts'),
       inLoop('await repo.findOne({ where: { id: ids[post.index] } });', 'const post of posts'),
+      inLoop('await repo.findOne({ where: { id: post[0] } });', 'const post of posts'),
+      'let current; for (current of ids) { await repository.findById(current); }',
+      'for (const id of ids) { let rest; this.pending.push(repository.findById(id)); }',
+      'while (more) { await prisma.$queryRaw`select ${cursor}`; }',
     ].map(reported('query')),
     ...[
       'let parent = start; for (let depth = 0; depth < 5; depth++) { parent = await repo.findById(parent.parentId); }',
@@ -64,5 +67,9 @@ ruleTester.run('no-io-in-loop advice', ioInLoop, {
     ...[
       'let latest = first; for (const id of ids) { const row = await repo.findOne({ where: { previousId: latest.id } }); latest = other; }',
     ].map(reported('query')),
+    ...[
+      'while (i < n) { await client.get(i); i = 1 + i; }',
+      'for (let i = 0; i < n; i++, await client.send(ids[i])) {}',
+    ].map(reported('request')),
   ],
 });

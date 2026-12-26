@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   analyzeFiles,
   analyzeProject,
@@ -9,7 +9,7 @@ import {
 } from '../test-support/project.mts';
 
 const COMPONENT = `type BadgeProps = { tone?: string; size?: number; icon?: string };
-export function Badge(props: BadgeProps) { return <i>{props.tone}</i>; }
+export function Badge(props: BadgeProps) { return <i>{props.tone}{props.size}</i>; }
 `;
 const CALLERS = {
   'src/badge.tsx': COMPONENT,
@@ -102,4 +102,14 @@ describe('workspace packages', () => {
       'unused-prop src/chip.tsx Chip.icon',
     ]);
   });
+
+  it('reads the sibling files in this process when the engine is off, with the same findings', () => {
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
+
+    expect(summarize(analyzeProject(path.join(root, 'packages/ui')))).toEqual(findings);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });

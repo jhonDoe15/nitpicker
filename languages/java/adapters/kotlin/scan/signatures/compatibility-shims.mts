@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { COMPATIBILITY_SHIM } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { hasModifier } from './declarations.mts';
@@ -20,16 +21,18 @@ function annotatedDeclaration(code: string, match: RegExpExecArray) {
     end = closingIndex(code, end + code.slice(end).indexOf('(')) + 1;
   }
   const rest = code.slice(end, end + DECLARATION_WINDOW);
-  const keyword = DECLARATION_KEYWORD.exec(rest) ?? undefined;
-  return keyword === undefined ? rest : rest.slice(0, keyword.index);
+  const keyword = DECLARATION_KEYWORD.exec(rest);
+  return keyword === null ? rest : rest.slice(0, keyword.index);
 }
 
 function deprecations(code: string) {
   return [...code.matchAll(DEPRECATED)]
     .filter(
       (match) =>
-        !hasModifier(code, match.index, 'override') &&
-        !/\boverride\b/.test(annotatedDeclaration(code, match)),
+        !(
+          hasModifier(code, match.index, 'override') ||
+          /\boverride\b/.test(annotatedDeclaration(code, match))
+        ),
     )
     .map((match) => ({ rule: COMPATIBILITY_SHIM, offset: match.index, subject: '@Deprecated' }));
 }
@@ -41,7 +44,7 @@ function aliases(code: string) {
     .map((match) => ({
       rule: COMPATIBILITY_SHIM,
       offset: match.index,
-      subject: `typealias ${match[1] ?? ''}`,
+      subject: `typealias ${present(match[1])}`,
     }));
 }
 

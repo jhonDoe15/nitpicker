@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint';
 import type { TSESTree } from '@typescript-eslint/utils';
 import { hasKind } from '../../syntax/kinds/node-kinds.mts';
-import { chainOf as untypedChainOf } from '../../../../../shared/traversal.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 
 type Descriptor = Rule.ReportDescriptor & { readonly messageId?: string };
@@ -12,54 +12,47 @@ type Groups = {
   name?: string | undefined;
 };
 
-const chainOf: (
-  start: TSESTree.Node,
-  next: (current: TSESTree.Node) => TSESTree.Node | undefined,
-) => TSESTree.Node[] = untypedChainOf;
-
 const JSX_ATTRIBUTE = 'JSXAttribute';
-const HEXADECIMAL_RADIX = 16;
-const DECIMAL_RADIX = 10;
 
-const SYMBOL_ENTITIES: Readonly<Record<string, string>> = {
-  nbsp: ' ',
-  ensp: ' ',
-  emsp: ' ',
-  thinsp: ' ',
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  copy: '©',
-  reg: '®',
-  trade: '™',
-  middot: '·',
-  bull: '•',
-  mdash: '—',
-  ndash: '–',
-  hellip: '…',
-  laquo: '«',
-  raquo: '»',
-  lsquo: '‘',
-  rsquo: '’',
-  ldquo: '“',
-  rdquo: '”',
-  times: '×',
-  divide: '÷',
-  deg: '°',
-  plusmn: '±',
-  euro: '€',
-  pound: '£',
-  yen: '¥',
-  cent: '¢',
-  sect: '§',
-  para: '¶',
-  larr: '←',
-  rarr: '→',
-  uarr: '↑',
-  darr: '↓',
-};
+const SYMBOL_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ['nbsp', ' '],
+  ['ensp', ' '],
+  ['emsp', ' '],
+  ['thinsp', ' '],
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['copy', '©'],
+  ['reg', '®'],
+  ['trade', '™'],
+  ['middot', '·'],
+  ['bull', '•'],
+  ['mdash', '—'],
+  ['ndash', '–'],
+  ['hellip', '…'],
+  ['laquo', '«'],
+  ['raquo', '»'],
+  ['lsquo', '‘'],
+  ['rsquo', '’'],
+  ['ldquo', '“'],
+  ['rdquo', '”'],
+  ['times', '×'],
+  ['divide', '÷'],
+  ['deg', '°'],
+  ['plusmn', '±'],
+  ['euro', '€'],
+  ['pound', '£'],
+  ['yen', '¥'],
+  ['cent', '¢'],
+  ['sect', '§'],
+  ['para', '¶'],
+  ['larr', '←'],
+  ['rarr', '→'],
+  ['uarr', '↑'],
+  ['darr', '↓'],
+]);
 const ENTITY = /&(?:#(?<decimal>\d+)|#x(?<hexadecimal>[\da-f]+)|(?<name>[a-z][a-z\d]*));/giu;
 const LETTER = /\p{L}/u;
 const SPACELESS_SCRIPTS = [
@@ -81,12 +74,9 @@ const CODE_ELEMENTS = new Set(['code', 'pre', 'kbd', 'samp']);
 
 function decodeEntity(match: string, { decimal, hexadecimal, name }: Groups): string {
   if (name !== undefined) {
-    return SYMBOL_ENTITIES[name.toLowerCase()] ?? match;
+    return SYMBOL_ENTITIES.get(name.toLowerCase()) ?? match;
   }
-  const codePoint = Number.parseInt(
-    decimal ?? hexadecimal ?? '',
-    decimal === undefined ? HEXADECIMAL_RADIX : DECIMAL_RADIX,
-  );
+  const codePoint = Number(decimal ?? `0x${String(hexadecimal)}`);
   return codePoint > MAX_CODE_POINT ? match : String.fromCodePoint(codePoint);
 }
 
@@ -110,7 +100,7 @@ function isNode(value: unknown): value is TSESTree.Node {
 }
 
 function nodeOf(descriptor: Descriptor): TSESTree.Node | undefined {
-  const node: unknown = 'node' in descriptor ? descriptor.node : undefined;
+  const node = 'node' in descriptor ? descriptor.node : undefined;
   return isNode(node) ? node : undefined;
 }
 
@@ -228,9 +218,7 @@ export function dropSpacelessScriptMessages(context: Rule.RuleContext): Filter {
 export function reportOncePerNode(): Filter {
   const reported = new Set<unknown>();
   return (descriptor) => {
-    const key =
-      ('node' in descriptor ? descriptor.node : undefined) ??
-      JSON.stringify('loc' in descriptor ? descriptor.loc : undefined);
+    const key = fieldOf(descriptor, 'node') ?? JSON.stringify(fieldOf(descriptor, 'loc'));
     if (reported.has(key)) {
       return undefined;
     }

@@ -4,9 +4,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dev-dependency-in-production.mts';
-import { packageNameOf } from './package-manifest.mts';
-import { isTestSupportFile } from './test-support.mts';
+import { isTestSupportFile } from './support-files.mts';
+import { ruleMessages } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dev-dependency-'));
 afterAll(() => {
@@ -57,6 +56,24 @@ const arrayManifest = project('array', '[1]');
 const viteApp = project('vite-app', JSON.stringify({ devDependencies: { react: '^19.0.0' } }), {
   'vite.config.ts': 'export default {};\n',
 });
+function publishing(name: string, manifest: Record<string, unknown>) {
+  const devDependencies = { zod: '^4.0.0' };
+  const source = project(name, JSON.stringify({ ...manifest, devDependencies }));
+  return path.join(source, '../../../scripts/seed.ts');
+}
+
+const leftOut = publishing('left-out', { files: ['dist', '!**/test'] });
+const publishedScripts = [
+  publishing('lists-scripts', { files: ['dist', 'scripts'] }),
+  publishing('lists-everything', { files: ['**/*.js'] }),
+  publishing('runs-a-script', { files: ['dist'], bin: './scripts/seed.js' }),
+  publishing('lists-nothing', {}),
+  publishing('lists-a-glob', { files: ['s*/**'] }),
+  publishing('bin-folder', { files: ['dist'], directories: { bin: 'scripts' } }),
+  publishing('private-app', { files: ['dist'], private: true }),
+  publishing('starts-a-script', { files: ['dist'], scripts: { start: 'node scripts/seed.js' } }),
+];
+
 const scriptedApp = project(
   'scripted-app',
   JSON.stringify({
@@ -95,8 +112,9 @@ const unreadable = (filename: string) => ({
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-dev-dependency-in-production', rule, {
+ruleTester.run('no-dev-dependency-in-production', {
   valid: [
+    { code: "import { z } from 'zod';", filename: leftOut },
     { filename: app, code: "import express from 'express';" },
     { filename: app, code: "import { useState } from 'react';" },
     { filename: app, code: "import { join } from 'node:path';" },
@@ -124,6 +142,11 @@ ruleTester.run('no-dev-dependency-in-production', rule, {
     { filename: inProject(app, '../test-support/render.ts'), code: "import { z } from 'zod';" },
   ],
   invalid: [
+    ...publishedScripts.map((filename) => ({
+      code: "import { z } from 'zod';",
+      filename,
+      errors: [{ messageId: 'devDependency' as const }],
+    })),
     { filename: app, code: "import { z } from 'zod';", errors: [message('zod')] },
     { filename: app, code: "import { z } from 'zod/v4';", errors: [message('zod')] },
     {
@@ -162,19 +185,6 @@ ruleTester.run('no-dev-dependency-in-production', rule, {
   ],
 });
 
-describe('packageNameOf', () => {
-  it('names the package behind a specifier and ignores local and built-in ones', () => {
-    expect(packageNameOf('zod')).toBe('zod');
-    expect(packageNameOf('zod/v4')).toBe('zod');
-    expect(packageNameOf('@scope/tool/dist/x.js')).toBe('@scope/tool');
-    expect(packageNameOf('./local')).toBeUndefined();
-    expect(packageNameOf('../up')).toBeUndefined();
-    expect(packageNameOf('/absolute')).toBeUndefined();
-    expect(packageNameOf('#alias')).toBeUndefined();
-    expect(packageNameOf('node:fs')).toBeUndefined();
-  });
-});
-
 describe('isTestSupportFile', () => {
   it('knows the test helpers, mocks and stories that live next to production code', () => {
     const paths = [
@@ -200,7 +210,7 @@ describe('isTestSupportFile', () => {
 
 describe('the messages', () => {
   it('name the allowed form and print the exception entry', () => {
-    expect(rule.meta.messages).toEqual({
+    expect(ruleMessages('no-dev-dependency-in-production')).toEqual({
       devDependency:
         '{{name}} is only a devDependency, but production code imports it. Move it to "dependencies" in package.json. {{hint}}',
       unreadableManifest:

@@ -4,20 +4,23 @@ mod literals;
 pub mod sites;
 pub mod summaries;
 pub mod table;
-mod targets;
+pub mod targets;
 
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor;
 use crate::java::effects::classes::index::ClassIndex;
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use table::{DATABASE, REMOTE};
 
-const OBJECT_METHODS: &[&str] =
-    &["toString", "hashCode", "equals", "getClass", "<init>", "<clinit>", "close", "finalize"];
-const CLIENT_TYPES: &[&str] =
-    &["Lorg/springframework/cloud/openfeign/FeignClient;", "Lorg/springframework/web/service/annotation/HttpExchange;"];
+const OBJECT_METHODS: &[&str] = &[
+    "toString", "hashCode", "equals", "getClass", "<init>", "<clinit>", "close", "finalize",
+];
+const CLIENT_TYPES: &[&str] = &[
+    "Lorg/springframework/cloud/openfeign/FeignClient;",
+    "Lorg/springframework/web/service/annotation/HttpExchange;",
+];
 const MAPPER: &str = "Lorg/apache/ibatis/annotations/Mapper;";
 const CLIENT_METHODS: &[&str] = &[
     "Lfeign/RequestLine;",
@@ -55,12 +58,15 @@ const REDIS_TYPES: &[&str] = &[
 
 pub struct Kinds {
     index: Rc<ClassIndex>,
-    cache: RefCell<HashMap<String, Option<&'static str>>>,
+    cache: RefCell<FxHashMap<String, Option<&'static str>>>,
 }
 
 /// The internal name of the first argument of a method descriptor when it is a class type.
 pub fn first_object_argument(desc: &str) -> Option<&str> {
-    descriptor::arguments(desc).first()?.strip_prefix('L')?.strip_suffix(';')
+    descriptor::arguments(desc)
+        .first()?
+        .strip_prefix('L')?
+        .strip_suffix(';')
 }
 
 pub fn annotated(method: &Method, descs: &[&str]) -> bool {
@@ -73,7 +79,10 @@ pub fn annotated(method: &Method, descs: &[&str]) -> bool {
 
 impl Kinds {
     pub fn new(index: Rc<ClassIndex>) -> Kinds {
-        Kinds { index, cache: RefCell::default() }
+        Kinds {
+            index,
+            cache: RefCell::default(),
+        }
     }
 
     /// `Kinds.direct`: database, remote or message when the call itself is I/O.
@@ -95,13 +104,24 @@ impl Kinds {
         REDIS_TYPES.contains(&&label[..label.find('.').unwrap_or(0)])
     }
 
+    /// Whether values of the type are clients: the table lists it, or a framework implements it.
+    pub fn is_client(&self, kind: &str) -> bool {
+        let header = self.index.header(kind);
+        table::entries()
+            .iter()
+            .any(|entry| self.index.is_subtype(kind, &entry.owner))
+            || header.annotated(MAPPER)
+            || CLIENT_TYPES.iter().any(|client| header.annotated(client))
+    }
+
     pub fn is_repository(&self, owner: &str) -> bool {
-        self.index.is_subtype(owner, "org/springframework/data/repository/Repository")
+        self.index
+            .is_subtype(owner, "org/springframework/data/repository/Repository")
     }
 
     fn resolve(&self, owner: &str, name: &str, desc: &str) -> Option<&'static str> {
-        let listed =
-            table::entries().iter().find(|entry| entry.matches(name) && self.index.is_subtype(owner, &entry.owner));
+        let rows = table::rows_for(name);
+        let listed = rows.iter().find(|entry| self.index.is_subtype(owner, &entry.owner));
         listed
             .map(|entry| entry.kind)
             .or_else(|| self.declarative_client(owner, name, desc))
@@ -114,8 +134,9 @@ impl Kinds {
             return None;
         }
         let receiver = first_object_argument(desc)?;
-        let listed =
-            table::entries().iter().find(|entry| entry.allows(name) && self.index.is_subtype(receiver, &entry.owner));
+        let listed = table::entries()
+            .iter()
+            .find(|entry| entry.allows(name) && self.index.is_subtype(receiver, &entry.owner));
         listed.map(|entry| entry.kind)
     }
 
@@ -133,7 +154,11 @@ impl Kinds {
             return Some(DATABASE);
         }
         let node = self.index.library(owner)?;
-        let method = node.class()?.methods.iter().find(|method| &*method.name == name && &*method.desc == desc)?;
+        let method = node
+            .class()?
+            .methods
+            .iter()
+            .find(|method| &*method.name == name && &*method.desc == desc)?;
         annotated(method, CLIENT_METHODS).then_some(REMOTE)
     }
 }

@@ -4,8 +4,7 @@ use crate::java::checkstyle::report::Report;
 use regex::Regex;
 use std::sync::OnceLock;
 
-const FORBIDDEN: &str =
-    "^@return the *|^This method returns |^A [{]@code [a-zA-Z0-9]+[}]( is a )|^[a-z]";
+const FORBIDDEN: &str = "^@return the *|^This method returns |^A [{]@code [a-zA-Z0-9]+[}]( is a )|^[a-z]";
 
 fn forbidden() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
@@ -25,21 +24,11 @@ pub fn check(doc: &Doc, report: &mut Report) {
         .collect();
     let first = nodes.iter().find(|node| !blank(node));
     let rule = source("SummaryJavadoc");
-    let mut say = |message: &str| {
-        report.at(
-            doc.root.line,
-            Some(doc.root.col),
-            &rule,
-            message.to_string(),
-        )
-    };
+    let mut say = |message: &str| report.at(doc.root.line, Some(doc.root.col), &rule, message.to_string());
     if first.is_some_and(|node| inline_name(node) == Some("inheritDoc")) {
         return;
     }
-    if let Some(summary) = nodes
-        .iter()
-        .find(|node| inline_name(node) == Some("summary"))
-    {
+    if let Some(summary) = nodes.iter().find(|node| inline_name(node) == Some("summary")) {
         let text = raw(&summary.children[0].children, true);
         if !text.trim_end().ends_with('.') {
             say("Summary of Javadoc is missing an ending period.");
@@ -75,41 +64,22 @@ pub fn check(doc: &Doc, report: &mut Report) {
 /// Text of the summary: the top-level text, plus the direct text of an HTML element that comes before any text.
 fn summary_text(nodes: &[&JNode], out: &mut String) {
     for node in nodes {
-        match node.kind {
-            "TEXT" => out.push_str(&node.text),
-            "NEWLINE" => out.push('\n'),
-            "HTML_ELEMENT" if out.trim().is_empty() => {
-                let Some(content) = node.first("HTML_CONTENT") else {
-                    continue;
-                };
-                for child in &content.children {
-                    match child.kind {
-                        "TEXT" => out.push_str(&child.text),
-                        "NEWLINE" => out.push('\n'),
-                        _ => {}
-                    }
-                }
+        if node.kind == "HTML_ELEMENT" && out.trim().is_empty() {
+            let content = node.first("HTML_CONTENT").map_or(&[][..], |content| &content.children);
+            for child in content {
+                push_text(child, out);
             }
-            _ => {}
         }
+        push_text(node, out);
     }
 }
 
-fn element_name(element: &JNode) -> &str {
-    let Some(start) = element.children.first() else {
-        return "";
-    };
-    let start = if start.kind == "VOID_ELEMENT" {
-        start.children.first().unwrap_or(start)
-    } else {
-        start
-    };
-    let tag = if start.kind == "HTML_TAG_START" {
-        start
-    } else {
-        start
-    };
-    tag.first("TAG_NAME").map_or("", |name| name.text.as_str())
+fn push_text(node: &JNode, out: &mut String) {
+    match node.kind {
+        "TEXT" => out.push_str(&node.text),
+        "NEWLINE" => out.push('\n'),
+        _ => {}
+    }
 }
 
 fn sentence_end(text: &str) -> Option<usize> {
@@ -152,16 +122,14 @@ fn raw_into(node: &JNode, out: &mut String) {
 fn period_later(root: &JNode) -> bool {
     let mut text = String::new();
     all_text(root, &mut text);
-    text.find('.')
-        .is_some_and(|at| sentence_end(&text[at + 1..]).is_some())
+    text.find('.').is_some_and(|at| sentence_end(&text[at + 1..]).is_some())
 }
 
 fn all_text(node: &JNode, out: &mut String) {
     match node.kind {
         "TEXT" => out.push_str(&node.text),
         "NEWLINE" => out.push('\n'),
-        "JAVADOC_INLINE_TAG" | "HTML_COMMENT" | "HTML_TAG_START" | "HTML_TAG_END"
-        | "VOID_ELEMENT" => {}
+        "JAVADOC_INLINE_TAG" | "HTML_COMMENT" | "HTML_TAG_START" | "HTML_TAG_END" | "VOID_ELEMENT" => {}
         _ => node.children.iter().for_each(|child| all_text(child, out)),
     }
 }

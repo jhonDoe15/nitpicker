@@ -191,6 +191,11 @@ describeRules('sql-string-formatting: fragments, builders and helpers', () => {
       [],
     ],
     [
+      'a value behind a unary operator',
+      'def f(cursor, x):\n    cursor.execute(f"SELECT * FROM t WHERE a = {~x} AND b = {-x} AND c = {not x}")\n',
+      [],
+    ],
+    [
       'psycopg sql.Identifier and sql.Literal',
       'from psycopg import sql\n\n\ndef f(cursor, table, value):\n    cursor.execute(sql.SQL("SELECT * FROM {} WHERE a = {}").format(sql.Identifier(table), sql.Literal(value)))\n',
       [],

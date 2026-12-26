@@ -1,9 +1,13 @@
 import type TypeScript from 'typescript';
-import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { chainEnd } from '../../../../../shared/traversal.mts';
 import type { Hole, NamedHole } from './typed/extract-types.mts';
-import { nameHoles as sharedNameHoles, withReplacements } from './typed/typed-views.mts';
 import { descendants } from './syntax.mts';
-import { TYPE_PARAMETER_NAMES } from '../../../../../shared/fix/recipes/extract/names.mts';
+import {
+  TYPE_PARAMETER_NAMES,
+  nameHoles as sharedNameHoles,
+} from '../../../../../shared/fix/recipes/extract/names.mts';
+import { withReplacements } from '../../../../../shared/fix/recipes/extract/text.mts';
 
 const ts = typescriptApi();
 
@@ -19,10 +23,8 @@ export function identifierTexts(sourceFile: TypeScript.SourceFile): Set<string> 
 }
 
 export function topLevelStatement(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf<TypeScript.Node>(node, ({ parent }) =>
-      ts.isSourceFile(parent) ? undefined : parent,
-    ).at(-1) ?? node
+  return chainEnd<TypeScript.Node>(node, ({ parent }) =>
+    ts.isSourceFile(parent) ? undefined : parent,
   );
 }
 
@@ -42,20 +44,17 @@ export function nameHoles(
   return sharedNameHoles(holes, taken, (hole) => flowName(hole.occurrences[0].a));
 }
 
-const TYPE_NAMES: readonly string[] = TYPE_PARAMETER_NAMES;
-
 export function nameTypeHoles(
   holes: readonly Hole[],
   taken: ReadonlySet<string>,
 ): NamedHole[] | undefined {
-  const free = TYPE_NAMES.filter((name) => !taken.has(name));
+  const free = TYPE_PARAMETER_NAMES.filter((name) => !taken.has(name));
   if (holes.length > free.length) {
     return undefined;
   }
-  return holes.flatMap((hole, index) => {
-    const name = free[index];
-    return name === undefined ? [] : [{ ...hole, name }];
-  });
+  return holes.flatMap((hole, index) =>
+    free.slice(index, index + 1).map((name) => ({ ...hole, name })),
+  );
 }
 
 export function typeArgumentText(

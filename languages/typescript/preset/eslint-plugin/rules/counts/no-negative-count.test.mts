@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-negative-count.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -12,6 +11,11 @@ const invalid = [
   'function line(width, used, extra) { return "-".repeat(width - used + extra); }',
   'function pad(text, width) { if (text) { return " ".repeat(width - text.length); } return ""; }',
   'function pad(text, width) { if (width > 10) { return ""; } return "=".repeat(width - text.length); }',
+];
+
+const invalidDeclared = [
+  'function pad(text, width) { let used; used = 3; return " ".repeat(width - used); }',
+  'function pad(a, b) { if ("=".repeat(a - b)) { return 1; } return 0; }',
 ];
 
 const valid = [
@@ -37,7 +41,10 @@ const valid = [
   'function bar(w, p) { const filled = Math.round(w * p); return "-".repeat(w - filled); }',
 ];
 
-ruleTester.run('no-negative-count', rule, {
+ruleTester.run('no-negative-count', {
   valid: cases(valid),
-  invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'negativeCount' as const }] })),
+  invalid: [...invalid, ...invalidDeclared].map((code) => ({
+    code,
+    errors: [{ messageId: 'negativeCount' as const }],
+  })),
 });

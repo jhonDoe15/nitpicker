@@ -1,3 +1,4 @@
+import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import {
   chmodSync,
   mkdirSync,
@@ -61,7 +62,7 @@ function statusLoggingEngine(): { readonly binary: string; readonly statuses: ()
   writeFileSync(log, '');
   writeFileSync(
     binary,
-    `#!/bin/sh\n'${engine ?? ''}' "$@"\nstatus=$?\necho $status >> '${log}'\nexit $status\n`,
+    `#!/bin/sh\n'${engine ?? ''}' "$@"\nstatus=$?\necho $status $1 >> '${log}'\nexit $status\n`,
   );
   chmodSync(binary, 0o755);
   return { binary, statuses: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };
@@ -89,8 +90,10 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.statuses()).toEqual(['0']);
-    expect(viaEngine).toEqual(typedStructure({ NITPICKER_TYPED_ENGINE: 'off' }));
+    expect(logged.statuses().filter((line) => line.endsWith(' typescript-typed'))).toEqual([
+      '0 typescript-typed',
+    ]);
+    expect(viaEngine).toEqual(withJavascriptOracle(() => typedStructure({})));
     const unused = viaEngine['unused-api'];
     expect(
       Array.isArray(unused) ? unused.map(({ rule, identity }) => [rule, identity]) : unused,
@@ -123,5 +126,17 @@ describe('the project config the engine reads', () => {
     expect(options['paths']).toEqual({});
     expect(options['jsx']).toBeUndefined();
     expect(compilerOptionsOf(configOf({}))['jsx']).toBe('react-jsx');
+  });
+
+  it('roots a project without a root folder at the disk, so its files are not outside it', () => {
+    const disk = path.parse(projectRoot).root;
+
+    expect(compilerOptionsOf(configOf({}))['rootDir']).toBe(disk);
+  });
+
+  it('keeps the root folder the project chose', () => {
+    const options = compilerOptionsOf(configOf({ rootDir: path.resolve('/project/src') }));
+
+    expect(options['rootDir']).toBeUndefined();
   });
 });

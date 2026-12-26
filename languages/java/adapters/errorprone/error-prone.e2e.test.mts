@@ -14,8 +14,9 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { programSources } from '../../maven/programs/helper-programs.mts';
 import { JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
-import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
+import { runInitScriptGradleWith, writeJobsProject } from './test-support/jobs-project.mts';
 import {
   WIRED,
   OWNER,
@@ -30,6 +31,7 @@ import {
   LEVEL_FORMS,
 } from './test-support/e2e-sources.mts';
 import { readErrorProneFindings } from './java-errorprone.mts';
+import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -75,7 +77,12 @@ function project(extraBuild = '') {
 }
 
 function runGradle(root: string, ...tasks: readonly string[]): SpawnSyncReturns<string> {
-  return runInitScriptGradle(gradle, root, ...tasks);
+  return runInitScriptGradleWith(
+    { ...process.env, NITPICKER_ENGINE: 'off' },
+    gradle,
+    root,
+    ...tasks,
+  );
 }
 
 function regularClass(root: string): Buffer {
@@ -204,16 +211,21 @@ describe.skipIf(!enabled)('Error Prone through the init script', () => {
     writeFileSync(
       path.join(work, 'LevelProbe.java'),
       'public class LevelProbe {\n  public static void main(String[] args) {\n' +
-        '    System.out.println(String.join(" ", ErrorProneReport.javacOptions(java.util.List.of(args))));\n' +
+        '    var options = nitpicker.errorprone.arguments.JavacOptions.of(java.util.List.of(args), java.util.List.of());\n' +
+        '    System.out.println(String.join(" ", options));\n' +
         '  }\n}\n',
     );
-    const runner = path.join(GRADLE_DIRECTORY, 'errorprone/ErrorProneReport.java');
-    spawnSync('javac', ['-d', work, runner, path.join(work, 'LevelProbe.java')], {
+    const runner = programSources(path.join(GRADLE_DIRECTORY, 'errorprone/report'), {
+      recursive: true,
+    });
+    spawnSync('javac', ['-d', work, ...runner, path.join(work, 'LevelProbe.java')], {
       encoding: 'utf8',
+      timeout: GRADLE_STEP_TIMEOUT_MS,
     });
     function options(...args: readonly string[]): string {
       return spawnSync('java', ['-cp', work, 'LevelProbe', ...args], {
         encoding: 'utf8',
+        timeout: GRADLE_STEP_TIMEOUT_MS,
       }).stdout.trim();
     }
     function project(option: string): string[] {

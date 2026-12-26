@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, simpleTypeName, typeArguments } from '../spring-names.mts';
 import { BODY_STATUS } from '../../validation/constraint-names.mts';
 import { bodyConstraints } from './body-constraints.mts';
@@ -149,21 +150,20 @@ function mappings(view: SpringView): Reported[] {
 }
 
 function requestBodies(view: SpringView): Reported[] {
-  return view.file.functions.flatMap((fn) =>
-    fn.parameters
-      .filter((parameter) => has(view, parameter, REQUEST_BODY))
-      .flatMap((parameter) => {
-        const symbol = `${fn.owner}.${fn.name}.${parameter.name}`;
-        if (untyped(view, parameter.type)) {
-          return [report('SpringTypedRequestBody', parameter, symbol)];
-        }
-        return has(view, parameter, VALID) ||
-          plainBody(parameter.type) ||
-          bodyConstraints(view, parameter.type) === BODY_STATUS.unconstrained
-          ? []
-          : [report('SpringValidRequestBody', parameter, symbol)];
-      }),
-  );
+  return view.file.functions
+    .flatMap((fn) => fn.parameters.map((parameter) => ({ fn, parameter })))
+    .filter(({ parameter }) => has(view, parameter, REQUEST_BODY))
+    .flatMap(({ fn, parameter }) => {
+      const symbol = `${fn.owner}.${fn.name}.${parameter.name}`;
+      if (untyped(view, parameter.type)) {
+        return [report('SpringTypedRequestBody', parameter, symbol)];
+      }
+      return has(view, parameter, VALID) ||
+        plainBody(parameter.type) ||
+        bodyConstraints(view, parameter.type) === BODY_STATUS.unconstrained
+        ? []
+        : [report('SpringValidRequestBody', parameter, symbol)];
+    });
 }
 
 function responses(view: SpringView): Reported[] {
@@ -177,11 +177,9 @@ function responses(view: SpringView): Reported[] {
     .map((fn) => report('SpringTypedResponse', fn, `${fn.owner}.${fn.name}`));
   const nulls = view.file.nullReturns
     .filter(({ scope }) => known.has(view.functionAt(scope)))
-    .flatMap((site) => {
-      const fn = view.functionAt(site.scope);
-      return fn === undefined
-        ? []
-        : [report('SpringTypedResponse', site, `${fn.owner}.${fn.name}:null`)];
+    .map((site) => {
+      const fn = present(view.functionAt(site.scope));
+      return report('SpringTypedResponse', site, `${fn.owner}.${fn.name}:null`);
     });
   return [...typed, ...nulls];
 }

@@ -2,18 +2,17 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { rule as noProductionImportsInSetupFiles } from './no-production-imports-in-setup-files.mts';
-import { rule as noRealTimeRandomOrNetwork } from './no-real-time-random-or-network.mts';
-import { isCollected, rule as noUncollectedTests } from './no-uncollected-tests.mts';
+import { isCollected } from './no-uncollected-tests.mts';
 import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const lines = (...parts: string[]) => parts.join('\n');
 const setupFile = '/repo/test/setup.ts';
 
-tester.run('no-production-imports-in-setup-files', noProductionImportsInSetupFiles, {
+tester.run('no-production-imports-in-setup-files', {
   valid: [
     { filename: setupFile, code: "import '@testing-library/jest-dom/vitest';" },
+    { filename: setupFile, code: 'export const retries = 3;' },
     { filename: setupFile, code: "import { afterEach } from 'vitest'; afterEach(() => {});" },
     { filename: setupFile, code: "import { build } from './helpers/build.js';" },
     { filename: setupFile, code: "import { build } from '../src/main/feature.test.js';" },
@@ -55,7 +54,7 @@ tester.run('no-production-imports-in-setup-files', noProductionImportsInSetupFil
 
 const unitOptions = [{ network: true }];
 
-tester.run('no-real-time-random-or-network', noRealTimeRandomOrNetwork, {
+tester.run('no-real-time-random-or-network', {
   valid: [
     "it('x', () => { expect(new Date(0).getTime()).toBe(0); });",
     "it('x', () => { vi.useFakeTimers(); vi.setSystemTime(0); expect(Date.now()).toBe(0); });",
@@ -118,7 +117,7 @@ tester.run('no-real-time-random-or-network', noRealTimeRandomOrNetwork, {
 
 const helperFile = '/repo/test/helpers/orders-check.ts';
 
-tester.run('no-uncollected-tests', noUncollectedTests, {
+tester.run('no-uncollected-tests', {
   valid: [
     { filename: '/repo/test/orders.test.ts', code: "it('x', () => {});" },
     { filename: '/repo/src/orders.spec.ts', code: "describe('x', () => { it('y', () => {}); });" },
@@ -152,7 +151,7 @@ tester.run('no-uncollected-tests', noUncollectedTests, {
 
 const nodeTestFile = '/repo/src/orders.spec.ts';
 
-tester.run('no-uncollected-tests follows the runner', noUncollectedTests, {
+tester.run('no-uncollected-tests follows the runner', {
   valid: [
     { filename: '/repo/test/orders.js', code: "it('x', () => {});", options: [{ runner: 'node' }] },
     {
@@ -283,9 +282,10 @@ describe('no-uncollected-tests in a workspace', () => {
   });
 });
 
-tester.run('no-real-time-random-or-network under every runner', noRealTimeRandomOrNetwork, {
+tester.run('no-real-time-random-or-network under every runner', {
   valid: [
     "it('x', () => { jest.useFakeTimers(); jest.setSystemTime(0); expect(Date.now()).toBe(0); });",
+    "it('x', () => { vi.useFakeTimers({ ...base, [mode]: 1, [`m`]: 1, 'toFake': ['Date', , kind] }); expect(Date.now()).toBe(0); });",
     "import { mock } from 'node:test'; it('x', () => { mock.timers.enable({ apis: ['Date'] }); assert.equal(Date.now(), 0); });",
     "it('x', () => { const clock = sinon.useFakeTimers(); assert.equal(Date.now(), 0); clock.restore(); });",
     "import { mock } from 'node:test'; it('x', () => { mock.method(Math, 'random', () => 0.5); assert.equal(Math.random(), 0.5); });",

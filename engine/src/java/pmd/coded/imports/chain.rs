@@ -1,5 +1,6 @@
 //! PMD's shadow chain for type names: the scopes a simple type name is looked up in, innermost first, each with
 //! the classes it gives for the name.
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::{Ctx, TYPE_DECLARATIONS};
 use crate::java::types::model::flag;
 
@@ -33,7 +34,10 @@ pub struct Imports {
 impl Imports {
     pub fn of(ctx: &Ctx) -> Imports {
         let mut imports = Imports {
-            package: ctx.all("CompilationUnit").first().map(|unit| ctx.text(*unit, "PackageName")).unwrap_or_default(),
+            package: ctx
+                .all("CompilationUnit")
+                .first()
+                .map_or_default(|unit| ctx.text(*unit, "PackageName")),
             single: Vec::new(),
             single_static: Vec::new(),
             on_demand: Vec::new(),
@@ -53,10 +57,6 @@ impl Imports {
     }
 }
 
-pub fn last_segment(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 pub fn owner_of(name: &str) -> &str {
     name.rsplit_once('.').map_or("", |(owner, _)| owner)
 }
@@ -70,7 +70,8 @@ pub fn inherited_types(ctx: &Ctx, class: &str, name: &str) -> Vec<String> {
         let nested = format!("{ancestor}.{name}");
         let hidden = index.get(&nested).is_some_and(|info| {
             let open = info.is_interface || info.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
-            info.flags & flag::PRIVATE != 0 || (!open && package.as_ref().is_some_and(|package| *package != info.package))
+            info.flags & flag::PRIVATE != 0
+                || (!open && package.as_ref().is_some_and(|package| *package != info.package))
         });
         if index.has(&nested) && !hidden && !found.contains(&nested) {
             found.push(nested);
@@ -94,8 +95,13 @@ fn declared_name(ctx: &Ctx, declaration: u32) -> String {
 }
 
 fn type_parameters(ctx: &Ctx, owner: u32, name: &str) -> Vec<String> {
-    let Some(list) = ctx.kid(owner, "TypeParameters") else { return Vec::new() };
-    ctx.kids_named(list, "TypeParameter").filter(|parameter| ctx.text(*parameter, "Name") == name).map(|_| name.to_string()).collect()
+    let Some(list) = ctx.kid(owner, "TypeParameters") else {
+        return Vec::new();
+    };
+    ctx.kids_named(list, "TypeParameter")
+        .filter(|parameter| ctx.text(*parameter, "Name") == name)
+        .map(|_| name.to_string())
+        .collect()
 }
 
 fn push(groups: &mut Vec<Group>, tag: Tag, found: Vec<String>) {
@@ -105,7 +111,10 @@ fn push(groups: &mut Vec<Group>, tag: Tag, found: Vec<String>) {
 }
 
 fn body_of(ctx: &Ctx, declaration: u32) -> Option<u32> {
-    ctx.kids(declaration).iter().copied().find(|kid| ctx.name(*kid).ends_with("Body"))
+    ctx.kids(declaration)
+        .iter()
+        .copied()
+        .find(|kid| ctx.name(*kid).ends_with("Body"))
 }
 
 /// The scopes of a class body for a name: type parameters, member classes, inherited member classes, the class.
@@ -133,7 +142,11 @@ fn local_classes(ctx: &Ctx, block: u32, inner: u32, name: &str) -> Vec<String> {
         if !ctx.is(statement, "LocalClassStatement") {
             continue;
         }
-        let declared = ctx.kids(statement).iter().copied().find(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)));
+        let declared = ctx
+            .kids(statement)
+            .iter()
+            .copied()
+            .find(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)));
         if let Some(declaration) = declared.filter(|declaration| declared_name(ctx, *declaration) == name) {
             found.extend(ctx.class_name(declaration));
             break;
@@ -148,21 +161,15 @@ pub fn types(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Vec<Group> {
     let mut inner = at;
     for holder in ctx.ancestors(at) {
         match ctx.name(holder) {
-            "Block" | "SwitchFallthroughBranch" => push(&mut groups, Tag::Local, local_classes(ctx, holder, inner, name)),
+            "Block" | "SwitchFallthroughBranch" => {
+                push(&mut groups, Tag::Local, local_classes(ctx, holder, inner, name));
+            }
             "MethodDeclaration" | "ConstructorDeclaration" if !ctx.is(inner, "ModifierList") => {
                 push(&mut groups, Tag::TypeParam, type_parameters(ctx, holder, name));
             }
-            kind if TYPE_DECLARATIONS.contains(&kind) => {
-                if ctx.name(inner).ends_with("Body") {
-                    class_body(ctx, holder, name, &mut groups);
-                } else if !ctx.is(inner, "ModifierList") {
-                    push(&mut groups, Tag::TypeParam, type_parameters(ctx, holder, name));
-                    if declared_name(ctx, holder) == name {
-                        push(&mut groups, Tag::Member, ctx.class_name(holder).into_iter().collect());
-                    }
-                }
-            }
-            _ => {}
+            kind if !TYPE_DECLARATIONS.contains(&kind) || ctx.is(inner, "ModifierList") => {}
+            _ if ctx.name(inner).ends_with("Body") => class_body(ctx, holder, name, &mut groups),
+            _ => class_header(ctx, holder, name, &mut groups),
         }
         inner = holder;
     }
@@ -170,34 +177,57 @@ pub fn types(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Vec<Group> {
     groups
 }
 
+/// The scopes of a class for a name in its header: its type parameters and the class itself.
+fn class_header(ctx: &Ctx, declaration: u32, name: &str, groups: &mut Vec<Group>) {
+    push(groups, Tag::TypeParam, type_parameters(ctx, declaration, name));
+    if declared_name(ctx, declaration) == name {
+        push(groups, Tag::Member, ctx.class_name(declaration).into_iter().collect());
+    }
+}
+
 /// The file-level scopes for a type name: types of the file, imports, the package, `java.lang`.
 pub fn file_types(ctx: &Ctx, imports: &Imports, name: &str, groups: &mut Vec<Group>) {
     let index = ctx.machine.resolver.index;
     let unit = ctx.all("CompilationUnit").first().copied();
-    let in_file: Vec<String> = unit
-        .map(|unit| {
-            ctx.kids(unit)
-                .iter()
-                .copied()
-                .filter(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)) && declared_name(ctx, *kid) == name)
-                .filter_map(|kid| ctx.class_name(kid))
-                .collect()
-        })
-        .unwrap_or_default();
+    let in_file: Vec<String> = unit.map_or_default(|unit| {
+        ctx.kids(unit)
+            .iter()
+            .copied()
+            .filter(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)) && declared_name(ctx, *kid) == name)
+            .filter_map(|kid| ctx.class_name(kid))
+            .collect()
+    });
     push(groups, Tag::SameFile, in_file);
     let statics = imports
         .single_static
         .iter()
-        .filter(|(_, imported)| last_segment(imported) == name)
+        .filter(|(_, imported)| simple_name(imported) == name)
         .filter_map(|(_, imported)| member_type(ctx, owner_of(imported), name))
         .collect();
     push(groups, Tag::Single, statics);
-    let singles = imports.single.iter().filter(|(_, imported)| last_segment(imported) == name).map(|(_, imported)| imported.clone()).collect();
+    let singles = imports
+        .single
+        .iter()
+        .filter(|(_, imported)| simple_name(imported) == name)
+        .map(|(_, imported)| imported.clone())
+        .collect();
     push(groups, Tag::Single, singles);
-    let local = if imports.package.is_empty() { name.to_string() } else { format!("{}.{name}", imports.package) };
-    push(groups, Tag::SamePackage, if index.has(&local) { vec![local] } else { Vec::new() });
+    let local = if imports.package.is_empty() {
+        name.to_string()
+    } else {
+        format!("{}.{name}", imports.package)
+    };
+    push(
+        groups,
+        Tag::SamePackage,
+        if index.has(&local) { vec![local] } else { Vec::new() },
+    );
     let lang = format!("java.lang.{name}");
-    push(groups, Tag::JavaLang, if index.has(&lang) { vec![lang] } else { Vec::new() });
+    push(
+        groups,
+        Tag::JavaLang,
+        if index.has(&lang) { vec![lang] } else { Vec::new() },
+    );
     let mut wide: Vec<String> = Vec::new();
     for (_, imported) in &imports.on_demand {
         let candidate = format!("{imported}.{name}");
@@ -216,9 +246,11 @@ pub fn file_types(ctx: &Ctx, imports: &Imports, name: &str, groups: &mut Vec<Gro
 /// Whether an on-demand import of a package brings in one of its classes: one that is not public stays hidden
 /// from a file of another package.
 fn importable(ctx: &Ctx, imports: &Imports, package: &str, class: &str) -> bool {
-    ctx.machine.resolver.index.get(class).is_none_or(|info| {
-        info.package != package || info.flags & flag::PUBLIC != 0 || info.package == imports.package
-    })
+    ctx.machine
+        .resolver
+        .index
+        .get(class)
+        .is_none_or(|info| info.package != package || info.flags & flag::PUBLIC != 0 || info.package == imports.package)
 }
 
 /// The classes whose body a node sits in, innermost first, as the type model names them, with their declarations.
@@ -236,5 +268,8 @@ pub fn enclosing_declarations(ctx: &Ctx, at: u32) -> Vec<(String, u32)> {
 }
 
 pub fn enclosing_classes(ctx: &Ctx, at: u32) -> Vec<String> {
-    enclosing_declarations(ctx, at).into_iter().map(|(name, _)| name).collect()
+    enclosing_declarations(ctx, at)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
 }

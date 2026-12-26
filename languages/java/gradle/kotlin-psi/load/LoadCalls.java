@@ -1,13 +1,31 @@
 package nitpicker.kotlinpsi.load;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.arguments;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPsiUtil;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
 
 public final class LoadCalls {
+  private static final String NAME = "name";
+
   private final LoadTime time;
   private final IntUnaryOperator lineOf;
   private final List<Object> loads = new ArrayList<>();
@@ -19,12 +37,12 @@ public final class LoadCalls {
   }
 
   public void observe(PsiElement element) {
-    if (element instanceof KtCallExpression) {
-      call((KtCallExpression) element);
-    } else if (element instanceof KtQualifiedExpression) {
-      access((KtQualifiedExpression) element);
-    } else if (element instanceof KtProperty) {
-      binding((KtProperty) element);
+    if (element instanceof KtCallExpression call) {
+      call(call);
+    } else if (element instanceof KtQualifiedExpression access) {
+      access(access);
+    } else if (element instanceof KtProperty property) {
+      binding(property);
     }
   }
 
@@ -38,24 +56,29 @@ public final class LoadCalls {
     if (context == null) {
       return;
     }
-    PsiElement top = call;
-    List<Object> receiver = List.of();
-    if (call.getParent() instanceof KtQualifiedExpression
-        && ((KtQualifiedExpression) call.getParent()).getSelectorExpression() == call) {
-      top = call.getParent();
-      receiver = chain(((KtQualifiedExpression) top).getReceiverExpression());
-    }
-    record(top, m("name", name, "call", true, "receiver", receiver, "arguments", arguments(call)), context);
+    KtExpression receiver = receiverOf(call);
+    record(
+        receiver == null ? call : call.getParent(),
+        m(
+            NAME,
+            name,
+            "call",
+            true,
+            "receiver",
+            receiver == null ? List.of() : chain(receiver),
+            "arguments",
+            arguments(call)),
+        context);
   }
 
   private void access(KtQualifiedExpression access) {
-    if (!(access.getSelectorExpression() instanceof KtNameReferenceExpression)) {
+    if (!(access.getSelectorExpression() instanceof KtNameReferenceExpression name)) {
       return;
     }
     Map<String, Object> context = time.contextOf(access);
     if (context != null) {
-      String name = nameOf(access.getSelectorExpression());
-      record(access, m("name", name, "call", false, "receiver", chain(access.getReceiverExpression())), context);
+      List<Object> receiver = chain(access.getReceiverExpression());
+      record(access, m(NAME, nameOf(name), "call", false, "receiver", receiver), context);
     }
   }
 
@@ -68,38 +91,44 @@ public final class LoadCalls {
 
   private void binding(KtProperty property) {
     KtExpression initializer = property.getInitializer();
-    if (property.getName() == null || (property.getTypeReference() == null && initializer == null)
+    if ((property.getTypeReference() == null && initializer == null)
         || (property.isLocal() && time.contextOf(property) == null)) {
       return;
     }
     bindings.add(
         m(
-            "name", property.getName(), "owner", LoadTime.ownerOf(property), "local", property.isLocal(),
-            "type", clip(property.getTypeReference()),
-            "init", initializer == null ? null : chain(initializer)));
+            NAME,
+            property.getName(),
+            "owner",
+            LoadTime.qualified(property.getParent()),
+            "local",
+            property.isLocal(),
+            "type",
+            clip(property.getTypeReference()),
+            "init",
+            initializer == null ? null : chain(initializer)));
   }
 
-  static List<Object> chain(KtExpression expression) {
-    LinkedList<Object> segments = new LinkedList<>();
+  private static List<Object> chain(KtExpression expression) {
+    Deque<Object> segments = new ArrayDeque<>();
     KtExpression current = KtPsiUtil.safeDeparenthesize(expression);
-    while (current instanceof KtQualifiedExpression) {
-      segments.addFirst(segment(((KtQualifiedExpression) current).getSelectorExpression()));
-      current = KtPsiUtil.safeDeparenthesize(((KtQualifiedExpression) current).getReceiverExpression());
+    while (current instanceof KtQualifiedExpression qualified) {
+      segments.push(segment(qualified.getSelectorExpression()));
+      current = KtPsiUtil.safeDeparenthesize(qualified.getReceiverExpression());
     }
-    if (!(current instanceof KtThisExpression && ((KtThisExpression) current).getLabelName() == null)) {
-      segments.addFirst(segment(current));
+    if (!(current instanceof KtThisExpression self && self.getLabelName() == null)) {
+      segments.push(segment(current));
     }
-    return segments;
+    return new ArrayList<>(segments);
   }
 
-  private static Map<String, Object> segment(KtExpression expression) {
-    if (expression instanceof KtCallExpression) {
-      KtCallExpression call = (KtCallExpression) expression;
-      String name = nameOf(call.getCalleeExpression());
-      return name == null ? m("opaque", true) : m("name", name, "call", true, "arguments", arguments(call));
+  private static Map<String, Object> segment(@Nullable KtExpression expression) {
+    if (expression instanceof KtNameReferenceExpression reference) {
+      return m(NAME, nameOf(reference), "call", false);
     }
-    if (expression instanceof KtNameReferenceExpression) {
-      return m("name", nameOf(expression), "call", false);
+    if (expression instanceof KtCallExpression call && nameOf(call.getCalleeExpression()) != null) {
+      return m(
+          NAME, nameOf(call.getCalleeExpression()), "call", true, "arguments", arguments(call));
     }
     return m("opaque", true);
   }

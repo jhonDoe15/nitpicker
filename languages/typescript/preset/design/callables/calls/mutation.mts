@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { ts, chainOf } from '../../syntax/typed.mts';
+import { ts, chainOf, chainEnd } from '../../syntax/typed.mts';
 import type { Scope } from '../../design-types.mts';
 import { isAccess, isValueWrapper, isWrite } from '../../syntax/nodes.mts';
 import { symbolOf } from '../scope.mts';
@@ -26,10 +26,8 @@ const MUTATING_METHODS = new Set([
 ]);
 
 function outermostWrapper(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf(node, (current) =>
-      isValueWrapper(current.parent, current) ? current.parent : undefined,
-    ).at(-1) ?? node
+  return chainEnd(node, (current) =>
+    isValueWrapper(current.parent, current) ? current.parent : undefined,
   );
 }
 
@@ -47,7 +45,9 @@ function assignmentMutation(outer: TypeScript.Node): string | undefined {
   const accessed = chainOf(outer, (current) =>
     isAccess(current.parent) && current.parent.expression === current ? current.parent : undefined,
   );
-  return accessed.length > 1 && isWrite(accessed.at(-1) ?? outer) ? 'assign' : undefined;
+  return accessed.length > 1 && accessed.slice(-1).some((last) => isWrite(last))
+    ? 'assign'
+    : undefined;
 }
 
 function mutationOfValue(node: TypeScript.Node): string | undefined {

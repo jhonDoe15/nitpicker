@@ -7,19 +7,17 @@ import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { describeConfigOverrides } from '../configuration/config.mts';
 import { validateConfig } from '../configuration/validate.mts';
 import { resolveComparison } from '../diff/git/repository/git.mts';
-import { resolveHeadPolicy as untypedHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
+import { resolveHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { comparisonPolicy, publishHeadPolicy, snapshotPolicy } from './resolve.mts';
 import { loadLanguages } from '../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['java', 'python', 'go', 'rust']);
 
 const { createGitRepository } = useGitFixtures();
 
 const twoSpaces = 'class A {\n  void a() {\n    run();\n  }\n}\n';
 const fourSpaces = 'class B {\n    void b() {\n        run();\n    }\n}\n';
-
-const resolveHeadPolicy: (config: NitpickerConfig, root: string) => unknown = untypedHeadPolicy;
 
 // Files with no wrapped call give no formatter vote and no width: no formatter, and 120 columns.
 const NO_FORMATTER = { 'java.formatter': 'none', 'java.lineLength': '120' };
@@ -198,6 +196,40 @@ describe('reading the measured files', () => {
     );
   });
 
+  it.each([
+    [2, 3],
+    [3, 3],
+    [3, 2],
+  ])('allows both import forms when %i files use wildcards and %i do not', (wildcards, named) => {
+    const { root } = createGitRepository(
+      Object.fromEntries(
+        Array.from({ length: wildcards + named }, (_, index) => [
+          `src/main/java/C${String(index)}.java`,
+          `import a.${index < wildcards ? '*' : 'B'};\n\nclass C${String(index)} {}\n`,
+        ]),
+      ),
+    );
+
+    const { conventions } = compare(root, { preset: 'java' });
+
+    expect(conventions).toHaveProperty(['java.wildcardImports'], 'wildcard');
+  });
+
+  it('prints that the import forms are mixed', () => {
+    const { root } = createGitRepository({
+      'src/main/java/A.java': 'import a.*;\n\nclass A {}\n',
+      'src/main/java/B.java': 'import a.C;\n\nclass B {}\n',
+    });
+    const stdout = output();
+
+    compare(root, { preset: 'java' }, { stdout });
+
+    const printed = stdout.text().split('\n');
+    expect(printed.filter((line) => line.includes('Java imports'))).toEqual([
+      '  Java imports: wildcards allowed (the 2 measured files mix the forms)',
+    ]);
+  });
+
   it('needs no git when every convention is pinned', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-no-git-'));
     try {
@@ -281,5 +313,50 @@ describe('conventions config key', () => {
     expect(() =>
       validateConfig({ preset: 'java', conventions: { 'java.indentation': 'tabs' } }),
     ).toThrow('"conventions.java.indentation" must be one of: "2", "4"');
+  });
+});
+
+describe('conventions with what the head policy and the project say', () => {
+  it('leaves out the files the head policy excludes', () => {
+    const { root } = createGitRepository({
+      'src/A.java': fourSpaces,
+      'legacy/L1.java': twoSpaces,
+      'legacy/L2.java': twoSpaces,
+    });
+    const run = runOf({ preset: 'java' }, root);
+
+    const policy = snapshotPolicy({
+      ...run,
+      headPolicy: { layout: { excludedGlobs: ['legacy/**'] } },
+    });
+
+    expect(policy['conventions']).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
+  });
+
+  it('names no override for a pin that the project says too', () => {
+    const { root } = createGitRepository({ 'a.py': 'a = 1\n', 'ruff.toml': 'indent-width = 2\n' });
+    const stdout = output();
+    const config: NitpickerConfig = {
+      preset: 'python',
+      conventions: { 'python.indentation': '2' },
+      tools: { ruff: { precedence: ['project', 'nitpicker'] } },
+    };
+
+    const policy = snapshotPolicy(runOf(config, root, stdout));
+
+    expect([policy['conventions'], stdout.text()]).toEqual([
+      { 'python.indentation': '2' },
+      "Following this project's conventions:\n" +
+        '  Python indentation: 2 spaces (from your ruff config)\n' +
+        'Format with ruff: ruff format --config ruff.toml --target-version py38 --line-length 88 ' +
+        `--config 'format.quote-style = "double"' .\n`,
+    ]);
+  });
+
+  it('returns the policy it was given, or none, where the preset has no conventions', () => {
+    const { root } = createGitRepository({ 'src/lib.rs': 'fn a() {}\n' });
+    const run = runOf({ preset: 'rust' }, root);
+
+    expect(snapshotPolicy({ ...run, headPolicy: undefined })).toEqual({});
   });
 });

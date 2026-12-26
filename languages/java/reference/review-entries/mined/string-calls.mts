@@ -3,7 +3,7 @@ import {
   EXPANDING_REPLACEMENT_RULE,
   UNESCAPED_HTML_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
-import type { RuleEntry } from '../../typed/entry-views.mts';
+import type { RuleEntry } from '../../../../../shared/reference/typed/entry-types.mts';
 import { pmdGuideEntry } from '../../catalog-rules.mts';
 import {
   EXPANDING_REPLACEMENT_ALLOWED,

@@ -31,7 +31,7 @@ struct Code<'c, 'a> {
     ops: Vec<Op>,
 }
 
-fn primitive(kind: &Option<Type>) -> Option<&'static str> {
+fn primitive(kind: Option<&Type>) -> Option<&'static str> {
     match kind {
         Some(Type::Primitive(name)) => Some(name),
         _ => None,
@@ -87,8 +87,7 @@ fn character(text: &str) -> Option<i64> {
             'f' => 12,
             's' => 32,
             '0'..='7' => octal_escape(inner.strip_prefix('\\')?)?,
-            'u' => i64::from_str_radix(inner.trim_start_matches("\\u").trim_start_matches('u'), 16)
-                .ok()?,
+            'u' => i64::from_str_radix(inner.trim_start_matches("\\u").trim_start_matches('u'), 16).ok()?,
             other => other as i64,
         }),
         (single, None) => Some(single as i64),
@@ -107,26 +106,7 @@ fn octal_escape(digits: &str) -> Option<i64> {
     i64::from_str_radix(&digits[..end], 8).ok()
 }
 
-#[cfg(test)]
-mod character_tests {
-    use super::character;
-
-    #[test]
-    fn octal_escapes_use_their_octal_value() {
-        assert_eq!(character("'\\0'"), Some(0));
-        assert_eq!(character("'\\1'"), Some(1));
-        assert_eq!(character("'\\12'"), Some(10));
-        assert_eq!(character("'\\377'"), Some(255));
-    }
-
-    #[test]
-    fn simple_escapes_are_unchanged() {
-        assert_eq!(character("'\\n'"), Some(10));
-        assert_eq!(character("'a'"), Some(97));
-    }
-}
-
-impl<'c, 'a> Code<'c, 'a> {
+impl<'a> Code<'_, 'a> {
     fn push(&mut self, op: Op) {
         self.ops.push(op);
     }
@@ -154,9 +134,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 .child_by_field_name("operand")
                 .is_some_and(|operand| self.constant(operand)),
             "binary_expression" => {
-                let both = node
-                    .child_by_field_name("left")
-                    .is_some_and(|left| self.constant(left))
+                let both = node.child_by_field_name("left").is_some_and(|left| self.constant(left))
                     && node
                         .child_by_field_name("right")
                         .is_some_and(|right| self.constant(right));
@@ -168,23 +146,18 @@ impl<'c, 'a> Code<'c, 'a> {
             }
             "cast_expression" => {
                 primitive(
-                    &node
-                        .child_by_field_name("type")
-                        .and_then(|kind| self.context.resolver.type_node(kind)),
+                    node.child_by_field_name("type")
+                        .and_then(|kind| self.context.resolver.type_node(kind))
+                        .as_ref(),
                 )
                 .is_some()
                     && node
                         .child_by_field_name("value")
                         .is_some_and(|value| self.constant(value))
             }
-            "ternary_expression" => {
-                ["condition", "consequence", "alternative"]
-                    .iter()
-                    .all(|part| {
-                        node.child_by_field_name(part)
-                            .is_some_and(|part| self.constant(part))
-                    })
-            }
+            "ternary_expression" => ["condition", "consequence", "alternative"]
+                .iter()
+                .all(|part| node.child_by_field_name(part).is_some_and(|part| self.constant(part))),
             _ => false,
         }
     }
@@ -192,7 +165,7 @@ impl<'c, 'a> Code<'c, 'a> {
     /// The instruction a constant becomes when javac loads it as a value of `kind`.
     fn load_constant(&mut self, node: Node<'a>, kind: &str) {
         let node = crate::java::types::expr::unwrap(node);
-        if !matches!(stack_kind(kind), "int") || primitive(&self.kind(node)).is_none() {
+        if !matches!(stack_kind(kind), "int") || primitive(self.kind(node).as_ref()).is_none() {
             return self.push(Op::Keep);
         }
         let value = super::super::folds::number(self.context, node).or_else(|| match node.kind() {
@@ -221,12 +194,10 @@ impl<'c, 'a> Code<'c, 'a> {
 
     /// A value of type `from` turned into one of type `to`: a conversion instruction between primitives, a call for
     /// boxing and unboxing.
-    fn convert(&mut self, from: &Option<Type>, to: &str) {
+    fn convert(&mut self, from: Option<&Type>, to: &str) {
         match primitive(from) {
             Some(from) if stack_kind(from) != stack_kind(to) => self.push(Op::Forget),
-            Some(from) if matches!(to, "byte" | "short" | "char") && from != to => {
-                self.push(Op::Forget)
-            }
+            Some(from) if matches!(to, "byte" | "short" | "char") && from != to => self.push(Op::Forget),
             Some(_) => {}
             None => {
                 self.push(Op::Keep);
@@ -253,15 +224,13 @@ impl<'c, 'a> Code<'c, 'a> {
         }
         self.value(node);
         let from = self.kind(node);
-        self.convert(&from, kind);
+        self.convert(from.as_ref(), kind);
     }
 
     fn statement(&mut self, node: Node<'a>) {
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
-            "block" => named_children(node)
-                .into_iter()
-                .for_each(|part| self.statement(part)),
+            "block" => named_children(node).into_iter().for_each(|part| self.statement(part)),
             "local_variable_declaration" => {
                 for value in declarators(node)
                     .into_iter()
@@ -290,9 +259,9 @@ impl<'c, 'a> Code<'c, 'a> {
                 let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for part in init {
                     if part.kind() == "local_variable_declaration" {
-                        self.statement(part)
+                        self.statement(part);
                     } else {
-                        self.effect(part)
+                        self.effect(part);
                     }
                 }
                 self.value_of(field("value"));
@@ -303,8 +272,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
                 self.statement_of(field("body"));
                 let mut cursor = node.walk();
-                let update: Vec<Node> =
-                    node.children_by_field_name("update", &mut cursor).collect();
+                let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
                 update.into_iter().for_each(|part| self.effect(part));
                 if node.kind() == "do_statement" {
                     self.value_of(field("condition"));
@@ -312,10 +280,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.push(Op::Forget);
             }
             "return_statement" | "throw_statement" | "yield_statement" => {
-                self.value_of(
-                    node.named_child(0)
-                        .filter(|part| !part.kind().ends_with("comment")),
-                );
+                self.value_of(node.named_child(0).filter(|part| !part.kind().ends_with("comment")));
                 self.push(Op::Forget);
             }
             "synchronized_statement" => {
@@ -337,10 +302,7 @@ impl<'c, 'a> Code<'c, 'a> {
                         self.statement(part);
                     } else if matches!(
                         part.kind(),
-                        "catch_clause"
-                            | "finally_clause"
-                            | "resource_specification"
-                            | "switch_block"
+                        "catch_clause" | "finally_clause" | "resource_specification" | "switch_block"
                     ) {
                         self.nested(part);
                     } else if !part.kind().ends_with("comment") && part.kind() != "identifier" {
@@ -363,9 +325,9 @@ impl<'c, 'a> Code<'c, 'a> {
                         .filter(|inner| inner.kind() != "switch_label")
                     {
                         if inner.kind().ends_with("statement") || inner.kind() == "block" {
-                            self.statement(inner)
+                            self.statement(inner);
                         } else {
-                            self.effect(inner)
+                            self.effect(inner);
                         }
                     }
                     if part.kind() == "switch_rule" {
@@ -422,11 +384,7 @@ impl<'c, 'a> Code<'c, 'a> {
     fn target(&self, node: Node) -> Option<(Key, bool)> {
         let node = crate::java::types::expr::unwrap(node);
         let key = match node.kind() {
-            "identifier" => match self
-                .context
-                .resolver
-                .binding(node, self.context.text(node))?
-            {
+            "identifier" => match self.context.resolver.binding(node, self.context.text(node))? {
                 Binding::Field(..) => field_key(self.context, node)?,
                 Binding::Local(_) => return None,
             },
@@ -464,23 +422,19 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     fn assign(&mut self, node: Node<'a>, used: bool) {
-        let (Some(left), Some(right)) = (
-            node.child_by_field_name("left"),
-            node.child_by_field_name("right"),
-        ) else {
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
             return self.push(Op::Forget);
         };
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| self.context.text(operator))
-            .unwrap_or("=");
+            .map_or("=", |operator| self.context.text(operator));
         let Some((key, instance)) = self.target(left) else {
             self.value(left);
             self.value(right);
             return self.push(Op::Forget);
         };
         let field_kind = self.field_type(&key);
-        let kind = field_kind.map(|(kind, _)| kind).unwrap_or("int");
+        let kind = field_kind.map_or("int", |(kind, _)| kind);
         if instance {
             self.holder(left);
         }
@@ -490,8 +444,8 @@ impl<'c, 'a> Code<'c, 'a> {
             } else {
                 self.value(right);
                 let from = self.kind(right);
-                if primitive(&from).is_some() {
-                    self.convert(&from, kind);
+                if primitive(from.as_ref()).is_some() {
+                    self.convert(from.as_ref(), kind);
                 }
             }
         } else if let Some((kind, _)) = field_kind {
@@ -502,17 +456,16 @@ impl<'c, 'a> Code<'c, 'a> {
             let symbol = operator.trim_end_matches('=');
             let shift = matches!(symbol, "<<" | ">>" | ">>>");
             let right_kind = self.kind(right);
-            let right_prim =
-                primitive(&right_kind).or_else(|| right_kind.as_ref().and_then(unboxed));
+            let right_prim = primitive(right_kind.as_ref()).or_else(|| right_kind.as_ref().and_then(unboxed));
             let work = if shift {
                 stack_kind(kind)
             } else {
                 promoted(Some(kind), right_prim)
             };
-            self.convert(&Some(Type::Primitive(kind)), work);
+            self.convert(Some(&Type::Primitive(kind)), work);
             self.operand(right, if shift { "int" } else { work });
             self.push(Op::Arith);
-            self.convert(&Some(Type::Primitive(work)), kind);
+            self.convert(Some(&Type::Primitive(work)), kind);
         } else {
             self.value(right);
             self.push(Op::Forget);
@@ -559,24 +512,19 @@ impl<'c, 'a> Code<'c, 'a> {
                 .context
                 .resolver
                 .resolve_call(call)
-                .map(|call| (call.method.parameters, call.method.varargs)),
+                .map(|call| (call.method.parameters.clone(), call.method.varargs)),
             _ => None,
         };
         let arguments: Vec<Node> = call
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
             .collect();
         for (at, argument) in arguments.iter().enumerate() {
             let wanted = parameters.as_ref().and_then(|(parameters, varargs)| {
                 let spread = *varargs && at + 1 >= parameters.len();
-                if spread {
-                    None
-                } else {
-                    parameters.get(at).cloned()
-                }
+                if spread { None } else { parameters.get(at).cloned() }
             });
             if parameters.as_ref().is_some_and(|(parameters, varargs)| {
                 *varargs && at + 1 == parameters.len() && arguments.len() != parameters.len()
@@ -584,17 +532,15 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.push(Op::Forget);
             }
             match wanted {
-                Some(Type::Primitive(kind)) if self.constant(*argument) => {
-                    self.load_constant(*argument, kind)
-                }
+                Some(Type::Primitive(kind)) if self.constant(*argument) => self.load_constant(*argument, kind),
                 Some(Type::Primitive(kind)) => {
                     self.value(*argument);
                     let from = self.kind(*argument);
-                    self.convert(&from, kind);
+                    self.convert(from.as_ref(), kind);
                 }
                 _ => {
                     self.value(*argument);
-                    if primitive(&self.kind(*argument)).is_some() {
+                    if primitive(self.kind(*argument).as_ref()).is_some() {
                         self.push(Op::Keep);
                     }
                 }
@@ -609,7 +555,7 @@ impl<'c, 'a> Code<'c, 'a> {
 
     fn value(&mut self, node: Node<'a>) {
         if self.constant(node) {
-            let kind = primitive(&self.kind(node)).unwrap_or("int");
+            let kind = primitive(self.kind(node).as_ref()).unwrap_or("int");
             return self.load_constant(node, kind);
         }
         match node.kind() {
@@ -694,25 +640,20 @@ impl<'c, 'a> Code<'c, 'a> {
             "array_access" => {
                 self.value_of(node.child_by_field_name("array"));
                 self.value_of(node.child_by_field_name("index"));
-                let element = primitive(&self.kind(node));
-                self.push(
-                    if matches!(element, Some("int" | "long" | "float" | "double")) {
-                        Op::Keep
-                    } else {
-                        Op::Forget
-                    },
-                );
+                let element = primitive(self.kind(node).as_ref());
+                self.push(if matches!(element, Some("int" | "long" | "float" | "double")) {
+                    Op::Keep
+                } else {
+                    Op::Forget
+                });
             }
             "binary_expression" => self.binary(node),
             "unary_expression" => {
-                let operator = node
-                    .child(0)
-                    .map(|operator| self.context.text(operator))
-                    .unwrap_or("");
+                let operator = node.child(0).map_or("", |operator| self.context.text(operator));
                 let Some(operand) = node.child_by_field_name("operand") else {
                     return self.push(Op::Forget);
                 };
-                let kind = stack_kind(primitive(&self.kind(node)).unwrap_or("int"));
+                let kind = stack_kind(primitive(self.kind(node).as_ref()).unwrap_or("int"));
                 match operator {
                     "+" => self.operand(operand, kind),
                     "-" => {
@@ -739,15 +680,19 @@ impl<'c, 'a> Code<'c, 'a> {
                     .and_then(|kind| self.context.resolver.type_node(kind));
                 self.value(value);
                 let from = self.kind(value);
-                match (primitive(&target), primitive(&from)) {
-                    (Some(to), Some(_)) => self.convert(&from, to),
+                match (primitive(target.as_ref()), primitive(from.as_ref())) {
+                    (Some(to), Some(_)) => self.convert(from.as_ref(), to),
                     (Some(to), None) => {
                         self.push(Op::Forget);
-                        self.convert(&from, to);
+                        self.convert(from.as_ref(), to);
                     }
                     (None, Some(_)) => self.push(Op::Keep),
                     (None, None) => {
-                        let upcast = matches!((&target, &from), (Some(Type::Class(to, _)), Some(Type::Class(from, _))) if self.context.resolver.index.is_subtype(from, to));
+                        let upcast = matches!(
+                            (&target, &from),
+                            (Some(Type::Class(to, _)), Some(Type::Class(from, _)))
+                                if self.context.resolver.index.is_subtype(from, to)
+                        );
                         if !upcast {
                             self.push(Op::Forget);
                         }
@@ -755,10 +700,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 }
             }
             "ternary_expression" => {
-                match super::super::folds::fixed(
-                    self.context,
-                    node.child_by_field_name("condition"),
-                ) {
+                match super::super::folds::fixed(self.context, node.child_by_field_name("condition")) {
                     Some(true) => self.value_of(node.child_by_field_name("consequence")),
                     Some(false) => self.value_of(node.child_by_field_name("alternative")),
                     None => {
@@ -779,9 +721,9 @@ impl<'c, 'a> Code<'c, 'a> {
                         continue;
                     }
                     if part.kind() == "block" {
-                        self.statement(part)
+                        self.statement(part);
                     } else if !matches!(part.kind(), "lambda_expression" | "method_reference") {
-                        self.value(part)
+                        self.value(part);
                     }
                 }
                 self.push(Op::Forget);
@@ -790,17 +732,13 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     fn binary(&mut self, node: Node<'a>) {
-        let (Some(left), Some(right)) = (
-            node.child_by_field_name("left"),
-            node.child_by_field_name("right"),
-        ) else {
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
             return self.push(Op::Forget);
         };
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| self.context.text(operator))
-            .unwrap_or("");
-        let result = primitive(&self.kind(node));
+            .map_or("", |operator| self.context.text(operator));
+        let result = primitive(self.kind(node).as_ref());
         let arithmetic = matches!(
             operator,
             "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | ">>>" | "&" | "|" | "^"
@@ -824,13 +762,16 @@ impl<'c, 'a> Code<'c, 'a> {
         }
         self.value(left);
         if !matches!(operator, "&&" | "||") {
-            let kind = promoted(primitive(&self.kind(left)), primitive(&self.kind(right)));
-            let numbers = primitive(&self.kind(left)).is_some()
-                && primitive(&self.kind(right)).is_some()
-                && !matches!(operator, "==" | "!=" if primitive(&self.kind(left)) == Some("boolean"));
+            let kind = promoted(
+                primitive(self.kind(left).as_ref()),
+                primitive(self.kind(right).as_ref()),
+            );
+            let numbers = primitive(self.kind(left).as_ref()).is_some()
+                && primitive(self.kind(right).as_ref()).is_some()
+                && !matches!(operator, "==" | "!=" if primitive(self.kind(left).as_ref()) == Some("boolean"));
             if numbers {
                 let from = self.kind(left);
-                self.convert(&from, kind);
+                self.convert(from.as_ref(), kind);
                 self.operand(right, kind);
                 return self.push(Op::Forget);
             }
@@ -872,4 +813,23 @@ pub fn operations<'a>(context: &Context<'a>, body: Node<'a>) -> HashSet<usize> {
         }
     }
     found
+}
+
+#[cfg(test)]
+mod character_tests {
+    use super::character;
+
+    #[test]
+    fn octal_escapes_use_their_octal_value() {
+        assert_eq!(character("'\\0'"), Some(0));
+        assert_eq!(character("'\\1'"), Some(1));
+        assert_eq!(character("'\\12'"), Some(10));
+        assert_eq!(character("'\\377'"), Some(255));
+    }
+
+    #[test]
+    fn simple_escapes_are_unchanged() {
+        assert_eq!(character("'\\n'"), Some(10));
+        assert_eq!(character("'a'"), Some(97));
+    }
 }

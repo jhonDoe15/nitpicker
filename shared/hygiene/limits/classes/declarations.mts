@@ -8,6 +8,7 @@ import type {
   LocatedField,
   PositionedAnnotation,
 } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Step = {
   readonly annotation?: Annotation;
@@ -41,7 +42,7 @@ function readAnnotation(
   }
   return {
     annotation: {
-      name: (match[1] ?? '').split('.').at(-1) ?? '',
+      name: textOf(match[1]).split('.').slice(-1).join(''),
       args: parseArguments(args),
       raw: args,
     },
@@ -113,6 +114,11 @@ function stepAt(text: string, index: number, declaration: RegExp): Step {
   return { match, end };
 }
 
+function pastSpace(text: string, position: number): number {
+  SPACE.lastIndex = position;
+  return position + (SPACE.exec(text)?.[0].length ?? 0);
+}
+
 export function scanDeclarations(text: string, declaration: RegExp, baseLine = 1): DeclaredField[] {
   const fields: DeclaredField[] = [];
   let pending: Annotation[] = [];
@@ -121,13 +127,12 @@ export function scanDeclarations(text: string, declaration: RegExp, baseLine = 1
     if (position < next) {
       continue;
     }
-    SPACE.lastIndex = position;
-    const index = position + (SPACE.exec(text)?.[0].length ?? 0);
+    const index = pastSpace(text, position);
     const { annotation, match, end } = stepAt(text, index, declaration);
     if (match !== undefined) {
       fields.push({
-        name: match.groups?.['name'] ?? '',
-        type: match.groups?.['type'] ?? '',
+        name: textOf(match.groups?.['name']),
+        type: textOf(match.groups?.['type']),
         annotations: pending,
         line: baseLine + lineAt(text, index) - 1,
       });

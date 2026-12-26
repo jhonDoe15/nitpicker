@@ -1,3 +1,5 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import {
   MOCKED_SUBJECT_RULE,
   STATIC_MOCK_RULE,
@@ -75,7 +77,7 @@ function staticTarget(text: string, scanned: Scanned, part: Span): StaticTarget 
   }
   if (STRING_LITERAL.test(trimmed)) {
     const found = scanned.literals.find(({ start }) => start >= part.start && start < part.end);
-    return found === undefined ? undefined : { kind: 'facade', name: found.text };
+    return { kind: 'facade', name: present(found).text };
   }
   return OBJECT_NAME.test(trimmed)
     ? { kind: 'type', name: trimmed.replace(COMPANION, '') }
@@ -109,27 +111,16 @@ function staticSites(scanned: Scanned, file: KotlinFile, checks: Checks): Site[]
     const open = match.index + match[0].length - 1;
     const { parts } = splitArguments(code, open);
     const used = FIRST_ARGUMENT_ONLY.has(groupOf(match, 1)) ? parts.slice(0, 1) : parts;
-    const seen = new Set<string>();
-    return used.flatMap((part) => {
-      const target = staticTarget(code.slice(part.start, part.end), scanned, part);
-      if (
-        target === undefined ||
-        seen.has(target.name) ||
-        !checks[target.kind](target.name, file)
-      ) {
-        return [];
-      }
-      seen.add(target.name);
-      const name = target.name.split('.').at(-1) ?? '';
-      return [
-        {
-          rule: STATIC_MOCK_RULE,
-          offset: match.index,
-          name,
-          message: staticMessage(groupOf(match, 1), name),
-        },
-      ];
-    });
+    const targets = used
+      .map((part) => staticTarget(code.slice(part.start, part.end), scanned, part))
+      .filter((target) => target !== undefined)
+      .filter(({ kind, name }) => checks[kind](name, file));
+    return [...new Set(targets.map(({ name }) => name))].map(lastSegment).map((name) => ({
+      rule: STATIC_MOCK_RULE,
+      offset: match.index,
+      name,
+      message: staticMessage(groupOf(match, 1), name),
+    }));
   });
 }
 

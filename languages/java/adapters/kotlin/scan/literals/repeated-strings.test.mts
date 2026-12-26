@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Messaged,
-  type Subjected,
-  lineOf,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
-import { repeatedStringLiterals as untypedRepeatedStringLiterals } from './repeated-strings.mts';
-
-const repeatedStringLiterals: Check<Subjected & Messaged> = untypedRepeatedStringLiterals;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { repeatedStringLiterals } from './repeated-strings.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);
@@ -26,6 +18,16 @@ describe('repeatedStringLiterals', () => {
     expect(reported[0]?.subject).toBe('pending');
     expect(reported[0]?.message).toBe(
       'The string "pending" is repeated three times or more in the file. Name it once as a constant (`private const val NAME = "..."`) and use the constant.',
+    );
+  });
+
+  it('cuts a long string in the message between characters', () => {
+    const text = `${'a'.repeat(29)}\u{1F600}tail`;
+    const [reported] = repeatedStringLiterals(scanKotlinSource(repeat(`val a = "${text}"`)));
+
+    expect(reported?.message).toBe(
+      `The string "${'a'.repeat(29)}\u{1F600}..." is repeated three times or more in the file. ` +
+        'Name it once as a constant (`private const val NAME = "..."`) and use the constant.',
     );
   });
 
@@ -198,5 +200,13 @@ describe('repeatedStringLiterals', () => {
       repeat('val a = listOf("order-admin")') + '\n@Table(name = "order-admin")\nclass A\n';
 
     expect(lines(source)).toEqual([3]);
+  });
+});
+
+describe('a test name in backticks that says when', () => {
+  it('opens no branch labels, so its file is counted as any other', () => {
+    const source = `fun \`totals when (empty)\`() = Unit\n${repeat('val a = "order-admin"')}`;
+
+    expect(lines(source)).toEqual([4]);
   });
 });

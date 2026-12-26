@@ -1,5 +1,6 @@
 //! The `resolveConfig` functions of the knip plugins whose config files are plain data, ported. Each answers the
 //! inputs knip adds for one loaded config, or `None` where knip would read it otherwise (or throw).
+use crate::typescript::knip::configs::truthy;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_scripts};
 use serde_json::{Value, json};
 
@@ -34,16 +35,6 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         "prettier" => prettier(config, options),
         "github-action" | "github-actions" => github::resolve_config(plugin, config, options),
         _ => data::resolve_config(plugin, config, options),
-    }
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(text) => !text.is_empty(),
-        _ => true,
     }
 }
 
@@ -83,7 +74,9 @@ fn typescript(config: &Value, options: &Options) -> Option<Vec<Value>> {
         }
         Some(_) => return None,
     }
-    let Some(compiler) = config.get("compilerOptions").filter(|value| truthy(value)) else { return Some(inputs) };
+    let Some(compiler) = config.get("compilerOptions").filter(|value| truthy(value)) else {
+        return Some(inputs);
+    };
     match compiler.get("types") {
         None | Some(Value::Null) => {}
         Some(Value::Array(types)) => {
@@ -134,7 +127,7 @@ fn changesets(config: &Value) -> Option<Vec<Value>> {
 }
 
 /// `getPackageNameFromFilePath` of knip for a path inside `node_modules`.
-fn package_from_path(value: &str) -> Option<String> {
+pub fn package_from_path(value: &str) -> Option<String> {
     let name = value.strip_prefix("file://").unwrap_or(value);
     if name.contains("node_modules/.bin/") || name.contains('\\') {
         return None;
@@ -178,7 +171,9 @@ fn biome(config: &Value) -> Option<Vec<Value>> {
 }
 
 fn lint_staged(config: &Value, options: &Options) -> Option<Vec<Value>> {
-    let Value::Object(entries) = config else { return if truthy(config) { None } else { Some(Vec::new()) } };
+    let Value::Object(entries) = config else {
+        return if truthy(config) { None } else { Some(Vec::new()) };
+    };
     if entries.keys().any(|key| key.chars().all(|c| c.is_ascii_digit())) {
         return None;
     }

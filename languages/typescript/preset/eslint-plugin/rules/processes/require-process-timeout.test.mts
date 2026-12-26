@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-process-timeout.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -10,7 +9,7 @@ function invalid(code: string, method: string, messageId = 'missingDeadline') {
   return { code, errors: [{ messageId, data: { method } }] };
 }
 
-tester.run('require-process-timeout', rule, {
+tester.run('require-process-timeout', {
   valid: [
     `${CP} execFileSync('git', ['status'], { timeout: 30_000 });`,
     `${CP} const LIMIT = { timeout: 30_000 }; execSync('make', LIMIT);`,
@@ -28,6 +27,8 @@ tester.run('require-process-timeout', rule, {
     `${CP} export function run(signal) { return new Promise((resolve) => { spawn('tool', [], { signal }).on('exit', resolve); }); }`,
     `${CP} ${EVENTS} export async function run() { const child = fork('worker.js', [], { timeout: 1000 }); await once(child, 'exit'); }`,
     "import { execa } from 'execa'; export async function run() { await execa('tool', [], { timeout: 1000 }); }",
+    `${CP} export class Runner { run() { return new Promise((resolve) => { const child = spawn('tool', []); child.#watch('exit', resolve); }); } }`,
+    "import { promisify } from 'node:util'; const run = promisify(); export async function f() { await run('git', []); }",
     "import { execa } from 'execa'; export async function run() { await execa('tool', { cancelSignal: AbortSignal.timeout(1000) }); }",
     "import { execa } from 'execa'; export function start() { return execa('server'); }",
     "import { execSync } from 'other-library'; execSync('tool');",
@@ -50,6 +51,11 @@ tester.run('require-process-timeout', rule, {
       '$',
     ),
     invalid("import { $ } from 'execa'; $.sync`make`;", '$.sync', 'missingTimeout'),
+    invalid(
+      `${CP} execFileSync('tool', ['a'], { timeout: undefined });`,
+      'execFileSync',
+      'missingTimeout',
+    ),
     invalid(
       `${CP} const a = { x: undefined }; execFileSync('tool', ['a'], undefined);`,
       'execFileSync',
@@ -114,6 +120,58 @@ tester.run('require-process-timeout', rule, {
     invalid(
       "import { execaSync } from 'execa'; execaSync('tool', [], { signal: AbortSignal.timeout(1) });",
       'execaSync',
+      'missingTimeout',
+    ),
+  ],
+});
+
+const opts = (body: string) => `${CP} const o = { timeout: 1000 }; ${body} execSync('make', o);`;
+
+tester.run('require-process-timeout option mutations and shapes', {
+  valid: [
+    `${CP} let o; execSync('make', o);`,
+    opts('o.timeout++;'),
+    opts('adjust(o as object);'),
+    opts('new Config(o);'),
+    opts('const alias = o!; alias.timeout = 0;'),
+    `${CP} const run = (key) => execSync('make', { [key]: 1 });`,
+    `${CP} export function f(o) { let other; const same = other; return execSync('make', o); }`,
+    `${CP} promisify()('git');`,
+    `${CP} spawn\`make\`;`,
+    "import { execa } from 'execa'; export function f() { const { stdout } = execa('tool'); }",
+    `${CP} export function f() { const { pid } = spawn('server', []); }`,
+    'const run = String; run`make`;',
+  ],
+  invalid: [
+    invalid(
+      opts('log(typeof o);').replace('timeout: 1000', 'cwd: "/r"'),
+      'execSync',
+      'missingTimeout',
+    ),
+    invalid(`${CP} execSync('make', null);`, 'execSync', 'missingTimeout'),
+    invalid(
+      `${CP} const o = null; execSync('make', { ...null, ...o });`,
+      'execSync',
+      'missingTimeout',
+    ),
+  ],
+});
+
+tester.run('require-process-timeout reading options through constants and assertions', {
+  valid: [
+    `${CP} const o = { timeout: 1000 } as Options; execSync('make', o);`,
+    `${CP} const o = { timeout: 1000 } as const; const p = o satisfies Options; execSync('make', p);`,
+    `${CP} execSync('make', { ...({ timeout: 1000 } as Options) });`,
+  ],
+  invalid: [
+    invalid(
+      `${CP} const o = { cwd: '.' } as Options; execSync('make', o);`,
+      'execSync',
+      'missingTimeout',
+    ),
+    invalid(
+      `${CP} const o = { cwd: '.' } as const; const p = o!; execSync('make', p);`,
+      'execSync',
       'missingTimeout',
     ),
   ],

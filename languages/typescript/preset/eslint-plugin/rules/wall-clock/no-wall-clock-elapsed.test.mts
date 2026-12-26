@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-wall-clock-elapsed.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -49,7 +48,22 @@ const valid = [
   'async function f(held) { const from = Date.now(); await held; const ms = Date.now() - from; return ms < tapLimit; }',
 ];
 
-ruleTester.run('no-wall-clock-elapsed', rule, {
+ruleTester.run('no-wall-clock-elapsed', {
   valid: cases(valid),
   invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'wallClockElapsed' as const }] })),
+});
+
+ruleTester.run('no-wall-clock-elapsed other readers', {
+  valid: cases([
+    'function run() { const start = Date.now(); handlers[0](Date.now() - start); }',
+    'function run() { const start = Date.now(); const spent = Date.now() - start; return spent; }',
+    'function run() { const start = Date.now(); const [spent] = [Date.now() - start]; return spent; }',
+    'function run() { const start = Date.now(); total = Date.now() - start; }',
+  ]),
+  invalid: [
+    {
+      code: 'function run(timeout) { const start = Date.now(); if (timeout < Date.now() - start) { warn(); } }',
+      errors: [{ messageId: 'wallClockElapsed' as const, data: { name: 'start' } }],
+    },
+  ],
 });

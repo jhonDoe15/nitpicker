@@ -1,8 +1,9 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, openSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, openSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { writeJsonList } from '../../../shared/report-output/json-list.mts';
 import { LANGUAGES, REPOSITORY, type Language, repositoryPath } from './areas.mts';
 import { type Selection, select } from './select.mts';
 
@@ -145,11 +146,7 @@ function describeSelection(selection: Selection, suite: Suite | undefined): stri
 function writeSelectionFile(file: string, files: readonly string[]): void {
   const descriptor = openSync(file, 'w');
   try {
-    writeSync(descriptor, '[');
-    for (const [position, name] of files.entries()) {
-      writeSync(descriptor, `${position === 0 ? '' : ','}${JSON.stringify(name)}`);
-    }
-    writeSync(descriptor, ']');
+    writeJsonList(descriptor, files);
   } finally {
     closeSync(descriptor);
   }

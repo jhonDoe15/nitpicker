@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { file, fn, klass } from '../../test-support/facts.mts';
-import { mockProject } from './mock-project.mts';
-import { routedMessage } from './routed-message.mts';
-import {
-  staticMessage as untypedStaticMessage,
-  subjectMessage as untypedSubjectMessage,
-  subjectMockFindings,
-} from './subject-mocks.mts';
+import { mockProject } from './test-support/mock-project.mts';
+import { routedMessage } from './test-support/routed-message.mts';
+import { staticMessage, subjectMessage, subjectMockFindings } from './subject-mocks.mts';
 
-const staticMessage: (call: string, target: string) => string = untypedStaticMessage;
-const subjectMessage: (type: string) => string = untypedSubjectMessage;
 const TEST_FILE = 'src/test/kotlin/demo/OrderServiceTest.kt';
 const HEAD = `package demo
 
@@ -219,5 +213,37 @@ class OrderServiceTest {
 }
 `;
     expect(rawFindings(`package demo\n\n${body}`, TEST_FILE, () => true)).toEqual([]);
+  });
+});
+
+describe('mocks of the subject that are bound late or never', () => {
+  it('reads an unnamed mock, an assigned one and a method reference', () => {
+    const body = `class OrderServiceTest {
+  lateinit var assigned: OrderService
+
+  fun setUp() {
+    this.assigned = mockk()
+    use(mockk<OrderService>())
+    mockkStatic(Repo::find)
+  }
+}
+`;
+
+    expect(summary(body)).toEqual([
+      'MockedSubjectInTest@5',
+      'MockedSubjectInTest@6',
+      'StaticMockOfProjectType@7',
+    ]);
+  });
+});
+
+describe('mocks that nothing names', () => {
+  it('gives an argument mock without a declared type no subject', () => {
+    const body = `class OrderServiceTest {
+  private val used = service.use(mockk())
+}
+`;
+
+    expect(summary(body)).toEqual([]);
   });
 });

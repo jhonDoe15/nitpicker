@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import { moveToDependencies, nearestManifest } from '../typed/preset-views.mts';
+import { nearestManifest } from '../../../preset/eslint-plugin/rules/dependencies/package-manifest.mts';
+import { moveToDependencies } from './manifest-move.mts';
 import type { FixContext, Planned, ProjectEdit } from '../typed/project-types.mts';
-import { composed, declined, productionScope } from '../typed/project-views.mts';
+import { composed, declined } from '../edits/text-edits.mts';
+import { productionScope } from '../model/project-model.mts';
 import { fieldOf, parseJson as parseJsonText } from '../../../../../shared/values/readers.mts';
 
 const MESSAGE = /^(\S+) is only a devDependency/u;
@@ -35,25 +37,31 @@ function manifestOf(context: FixContext, name: string): string | undefined {
     : undefined;
 }
 
-function planMessage({ context, name, message }: PlanRequest): Planned | undefined {
-  const [, packageName] = MESSAGE.exec(message.message) ?? [];
+function movingEdits(
+  context: FixContext,
+  manifest: string,
+  packageName: string,
+): readonly ProjectEdit[] | undefined {
+  const text = context.read(manifest);
+  const edits = text === undefined ? undefined : moveToDependencies(manifest, text, packageName);
+  return text !== undefined &&
+    edits !== undefined &&
+    context.accepts(manifest) &&
+    movedValid(text, edits, packageName)
+    ? edits
+    : undefined;
+}
+
+export function planMessage({ context, name, message }: PlanRequest): Planned | undefined {
+  const packageName = MESSAGE.exec(message.message)?.[1];
   const manifest = packageName === undefined ? undefined : manifestOf(context, name);
   if (manifest === undefined || packageName === undefined) {
     return undefined;
   }
-  const text = context.read(manifest);
-  const edits = text === undefined ? undefined : moveToDependencies(manifest, text, packageName);
-  if (
-    text === undefined ||
-    edits === undefined ||
-    !context.accepts(manifest) ||
-    !movedValid(text, edits, packageName)
-  ) {
-    return declined(
-      `${manifest} has no devDependencies entry for ${packageName} that --fix can move`,
-    );
-  }
-  return { edits };
+  const edits = movingEdits(context, manifest, packageName);
+  return edits === undefined
+    ? declined(`${manifest} has no devDependencies entry for ${packageName} that --fix can move`)
+    : { edits };
 }
 
 export const noDevDependencyInProductionRecipe = lintRecipe({

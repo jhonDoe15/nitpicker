@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
-  isToolInstalled as untypedIsToolInstalled,
+  isToolInstalled,
   missingToolMessage,
   PACKAGE_ROOT,
-  resolveTool as untypedResolveTool,
+  resolveTool,
   toolNameForPath,
 } from './tool-resolution.mts';
 import {
@@ -26,19 +26,12 @@ import { callUntyped } from '../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, messageOf, parseJson, textOf } from '../../shared/values/readers.mts';
 import { runQualitySnapshot } from '../snapshot/run-snapshot.mts';
 
-type ToolOptions = { projectRoot?: string; bin?: string; packageRoot?: string };
 type ConfiguredAnalyzer = {
   name: string;
   resolveConfigurationHash: (root: string) => string;
   resolveVersion: (root: string) => string;
   createInvocation: (context: object) => { args: string[] };
 };
-
-const resolveTool: (
-  name: string,
-  options?: ToolOptions,
-) => { root: string; version: string; binPath: string | undefined } = untypedResolveTool;
-const isToolInstalled: (name: string, options?: ToolOptions) => boolean = untypedIsToolInstalled;
 function isConfigured(value: unknown): value is ConfiguredAnalyzer {
   return (
     typeof value === 'object' &&
@@ -72,10 +65,10 @@ afterEach(() => {
 it('resolves installed tool versions and binaries outside snapshots', () => {
   const tool = resolveTool('eslint', { bin: 'bin/eslint.js' });
   expect(tool.version).toBe('10.9.1');
-  expect(tool.binPath?.startsWith(tool.root + path.sep)).toBe(true);
+  expect(tool.binPath.startsWith(tool.root + path.sep)).toBe(true);
   const prettier = resolveTool('prettier', { bin: 'bin/prettier.cjs' });
-  expect(prettier.binPath?.startsWith(prettier.root + path.sep)).toBe(true);
-  expect(resolveTool('vitest', { projectRoot: PACKAGE_ROOT }).version).toBe('4.1.11');
+  expect(prettier.binPath.startsWith(prettier.root + path.sep)).toBe(true);
+  expect(resolveTool('vitest', { projectRoot: PACKAGE_ROOT }).version).toBe('4.1.12');
 });
 
 it('tells whether a project has a peer tool installed', () => {
@@ -125,7 +118,7 @@ it('names the npm 10 install failure when a Vitest peer is missing', () => {
   );
 });
 
-it('records the TypeScript version imported by structure instead of the consumer version', () => {
+it('records the TypeScript version imported by structure instead of the consumer version', async () => {
   const liveProjectRoot = createTemporaryRoot('nitpicker-live-typescript-');
   const consumerTypeScriptVersion = '5.0.0-consumer';
   writeFileSync(path.join(liveProjectRoot, 'package.json'), '{"name":"consumer"}');
@@ -144,7 +137,7 @@ it('records the TypeScript version imported by structure instead of the consumer
   );
   const structure = packageAnalyzers.find(({ name }) => name === 'structure');
   const typecheck = packageAnalyzers.find(({ name }) => name === 'typescript-typecheck');
-  const report = runQualitySnapshot({
+  const report = await runQualitySnapshot({
     analyzers: [
       {
         ...structure,

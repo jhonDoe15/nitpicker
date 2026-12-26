@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-query-per-parent.mts';
 
 const STORE = [
   "import { Repository } from 'typeorm';",
@@ -68,7 +67,7 @@ const error = (callee: string) => ({
   data: { callee: callee.replaceAll(/`([^`]+)`/gu, '`$1()`'), parent: 'View' },
 });
 
-tester.run('no-query-per-parent', rule, {
+tester.run('no-query-per-parent', {
   valid: [
     nest(
       '@ResolveField() async owner(@Parent() view: View) { return this.prisma.user.findUnique({ where: { id: view.id } }); }',
@@ -212,7 +211,7 @@ const UNTYPED = [
   'const typeDefs = `type Query { views: [View!]! }`;',
 ].join('\n');
 
-typescriptRuleTester().run('no-query-per-parent without types', rule, {
+typescriptRuleTester().run('no-query-per-parent without types', {
   valid: [
     `${UNTYPED}\nconst resolvers = { View: { owner: (view, args, ctx) => ctx.loaders.owner.load(view.ownerId) } };`,
     `${UNTYPED}\nconst resolvers = { Query: { views: () => viewRepository.find() } };`,
@@ -224,4 +223,62 @@ typescriptRuleTester().run('no-query-per-parent without types', rule, {
       errors: [{ messageId: 'perParent' }],
     },
   ],
+});
+
+const DECORATED = [
+  "import { ApolloServer } from '@apollo/server';",
+  "import { Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';",
+].join('\n');
+
+const fields = (list: string, member: string, decorator = '@Resolver(() => View)') =>
+  [
+    DECORATED,
+    `class Views { @Query(${list}) views() {} }`,
+    `${decorator} class ViewFields { ${member} }`,
+  ].join('\n');
+
+const OWNER =
+  '@ResolveField() owner(@Parent() view: View) { return this.ownerRepository.findOne(view.ownerId); }';
+
+const map = (body: string, suffix = '') =>
+  `${UNTYPED}\nconst resolvers = { View: { owner: (view) => ${body} } }${suffix};`;
+
+const FIND = 'ownerRepository.findOne(view.ownerId)';
+
+typescriptRuleTester().run('no-query-per-parent shapes', {
+  valid: [
+    fields('() => [View, Owner]', OWNER),
+    fields('() => View', OWNER),
+    fields(
+      '() => [View]',
+      '@ResolveField() owner(@Parent() view: any) { return db.user.findMany(); }',
+      '@Resolver()',
+    ),
+    fields(
+      '() => [View]',
+      '@ResolveField() owner(@Parent() view = fallback) { return db.user.findMany(); }',
+      '@Resolver()',
+    ),
+    "import { ApolloServer } from '@apollo/server';\nconst typeDefs = `type Query { view: View }`;\n" +
+      `const resolvers = { View: { owner: (view) => ${FIND} } };`,
+    `${UNTYPED}\nconst resolvers = { View: { __resolveType: () => ${FIND} } };`,
+    `${UNTYPED}\nconst resolvers = { owner: (view) => ${FIND} };`,
+  ],
+  invalid: [
+    fields('() => ([View])', OWNER),
+    fields('() => [View]', OWNER.replace('@ResolveField()', '@ResolveField')),
+    fields('() => [View]', OWNER.replace('@ResolveField()', '@trace.time() @ResolveField()')),
+    "import { ApolloServer } from '@apollo/server';\nconst typeDefs = `type Query { views: [View!]! } ${more}`;\n" +
+      `const resolvers = { View: { owner: (view) => ${FIND} } };`,
+    map(FIND, ' satisfies Resolvers'),
+    map(FIND, ' as const'),
+    map(`${FIND}.then(format)`),
+    map('getOwnerRepository().findOne(view.ownerId)'),
+    map('view.db.prisma.$queryRaw`SELECT 1`'),
+    map('this.#ownerRepository.findOne(view.ownerId)'),
+    map('db.users[view.kind].findMany()'),
+    map('ownerRepository.createQueryBuilder().relation("posts").of(view).loadMany()'),
+    map('ownerRepository.createQueryBuilder().where("a").getMany()'),
+    map('ownerRepository.createQueryBuilder().where("a").andWhere("b").getMany()'),
+  ].map((code) => ({ code, errors: [{ messageId: 'perParent' }] })),
 });

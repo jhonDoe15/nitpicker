@@ -14,11 +14,11 @@ pub type Thunk<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Option<Ty<'v>> + 'v>;
 pub type Items<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Vec<Option<Ty<'v>>> + 'v>;
 pub type Props<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Vec<(String, Thunk<'v>)> + 'v>;
 
-pub fn fixed<'v>(ty: Option<Ty<'v>>) -> Thunk<'v> {
+pub fn fixed(ty: Option<Ty<'_>>) -> Thunk<'_> {
     Rc::new(move |_| ty.clone())
 }
 
-pub fn of_node<'v>(node: Node<'v>) -> Thunk<'v> {
+pub fn of_node(node: Node<'_>) -> Thunk<'_> {
     Rc::new(move |typer| typer.type_of(node))
 }
 
@@ -60,22 +60,32 @@ pub struct Array<'v> {
     unknown: Cell<Option<usize>>,
 }
 
-pub fn function<'v>(returns: Return<'v>) -> Ty<'v> {
+pub fn function(returns: Return<'_>) -> Ty<'_> {
     Ty::Function(Rc::new(Function { returns, statics: None }))
 }
 
-pub fn array<'v>(items: Items<'v>, tuple: bool) -> Ty<'v> {
-    Ty::Array(Rc::new(Array { items, tuple, tag: 0, unknown: Cell::new(None) }))
+pub fn array(items: Items<'_>, tuple: bool) -> Ty<'_> {
+    Ty::Array(Rc::new(Array {
+        items,
+        tuple,
+        tag: 0,
+        unknown: Cell::new(None),
+    }))
 }
 
 /// One of the arrays the plugin shares, the same instance wherever it is used.
-pub fn tagged<'v>(items: Items<'v>, tag: u8) -> Ty<'v> {
-    Ty::Array(Rc::new(Array { items, tuple: false, tag, unknown: Cell::new(None) }))
+pub fn tagged(items: Items<'_>, tag: u8) -> Ty<'_> {
+    Ty::Array(Rc::new(Array {
+        items,
+        tuple: false,
+        tag,
+        unknown: Cell::new(None),
+    }))
 }
 
 /// `hasType`.
-pub fn has(ty: &Option<Ty>, name: &str) -> bool {
-    ty.as_ref().is_some_and(|ty| ty.has(name))
+pub fn has(ty: Option<&Ty>, name: &str) -> bool {
+    ty.is_some_and(|ty| ty.has(name))
 }
 
 /// `TypeUnionOrIntersection.buildType`: the one type when all are equal, else their union.
@@ -89,7 +99,7 @@ pub fn build<'v>(typer: &dyn Typer<'v>, items: Vec<Option<Ty<'v>>>) -> Option<Ty
 }
 
 /// `TypeCollection.all`: the known items, each instance once.
-fn distinct<'v>(items: Vec<Option<Ty<'v>>>) -> Vec<Ty<'v>> {
+fn distinct(items: Vec<Option<Ty<'_>>>) -> Vec<Ty<'_>> {
     let mut all: Vec<Ty> = Vec::new();
     for item in items.into_iter().flatten() {
         if !all.iter().any(|seen| same(seen, &item)) {
@@ -123,18 +133,25 @@ pub fn equals<'v>(typer: &dyn Typer<'v>, left: &Ty<'v>, right: &Ty<'v>) -> bool 
         return true;
     }
     match (left, right) {
-        (Ty::Name(_), _) | (_, Ty::Name(_)) | (Ty::Function(_), _) => false,
+        (Ty::Name(_) | Ty::Function(_), _) | (_, Ty::Name(_)) => false,
         (Ty::Object(a), Ty::Object(b)) => objects_equal(typer, a, b),
         (Ty::Array(_) | Ty::Set(_) | Ty::Iterable(_), _) => {
-            std::mem::discriminant(left) == std::mem::discriminant(right) && maybe_equal(typer, &left.iterate(typer), &right.iterate(typer))
+            std::mem::discriminant(left) == std::mem::discriminant(right)
+                && maybe_equal(typer, left.iterate(typer).as_ref(), right.iterate(typer).as_ref())
         }
-        (Ty::Map(_), Ty::Map(_)) => (0..2).all(|index| maybe_equal(typer, &left.param(typer, index), &right.param(typer, index))),
+        (Ty::Map(_), Ty::Map(_)) => (0..2).all(|index| {
+            maybe_equal(
+                typer,
+                left.param(typer, index).as_ref(),
+                right.param(typer, index).as_ref(),
+            )
+        }),
         (Ty::Union(a), Ty::Union(b)) => a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| equals(typer, x, y)),
         _ => std::mem::discriminant(left) == std::mem::discriminant(right),
     }
 }
 
-fn maybe_equal<'v>(typer: &dyn Typer<'v>, left: &Option<Ty<'v>>, right: &Option<Ty<'v>>) -> bool {
+fn maybe_equal<'v>(typer: &dyn Typer<'v>, left: Option<&Ty<'v>>, right: Option<&Ty<'v>>) -> bool {
     match (left, right) {
         (Some(a), Some(b)) => equals(typer, a, b),
         (None, None) => true,
@@ -158,15 +175,16 @@ fn objects_equal<'v>(typer: &dyn Typer<'v>, left: &Props<'v>, right: &Props<'v>)
     let theirs = all_properties(typer, right);
     let mut read = 0;
     for (name, value) in all_properties(typer, left) {
-        let found = match theirs[..read].iter().find(|(known, _)| *known == name) {
-            Some((_, other)) => other.clone(),
-            None => {
-                let Some(at) = theirs[read..].iter().position(|(known, _)| *known == name) else { return false };
-                read += at + 1;
-                theirs[read - 1].1.clone()
-            }
+        let found = if let Some((_, other)) = theirs[..read].iter().find(|(known, _)| *known == name) {
+            other.clone()
+        } else {
+            let Some(at) = theirs[read..].iter().position(|(known, _)| *known == name) else {
+                return false;
+            };
+            read += at + 1;
+            theirs[read - 1].1.clone()
         };
-        if !maybe_equal(typer, &value(typer), &found(typer)) {
+        if !maybe_equal(typer, value(typer).as_ref(), found(typer).as_ref()) {
             return false;
         }
     }
@@ -175,7 +193,10 @@ fn objects_equal<'v>(typer: &dyn Typer<'v>, left: &Props<'v>, right: &Props<'v>)
 
 impl<'v> Ty<'v> {
     fn simple(&self) -> bool {
-        matches!(self, Ty::Str | Ty::Num | Ty::Bool | Ty::BigInt | Ty::RegExp | Ty::Global)
+        matches!(
+            self,
+            Ty::Str | Ty::Num | Ty::Bool | Ty::BigInt | Ty::RegExp | Ty::Global
+        )
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -246,7 +267,10 @@ impl<'v> Ty<'v> {
             Ty::Array(_) | Ty::Set(_) | Ty::Iterable(_) => self.param(typer, 0),
             Ty::Map(pair) => {
                 let pair = pair.clone();
-                Some(array(Rc::new(move |typer| vec![(pair.0)(typer), (pair.1)(typer)]), true))
+                Some(array(
+                    Rc::new(move |typer| vec![(pair.0)(typer), (pair.1)(typer)]),
+                    true,
+                ))
             }
             Ty::Union(all) => build(typer, all.iter().map(|member| member.iterate(typer)).collect()),
             _ => None,
@@ -258,13 +282,24 @@ impl<'v> Ty<'v> {
     }
 
     /// `returnType(thisType, argTypes, meta)`.
-    pub fn returns(&self, typer: &dyn Typer<'v>, this: Option<Thunk<'v>>, arguments: &[Option<Thunk<'v>>], construct: bool) -> Option<Ty<'v>> {
+    pub fn returns(
+        &self,
+        typer: &dyn Typer<'v>,
+        this: Option<Thunk<'v>>,
+        arguments: &[Option<Thunk<'v>>],
+        construct: bool,
+    ) -> Option<Ty<'v>> {
         match self {
             Ty::Function(function) => match &function.returns {
                 Return::Lazy(thunk) => thunk(typer),
                 Return::Builtin(builtin) => super::calls::call(*builtin, typer, this, arguments, construct),
             },
-            Ty::Union(all) => build(typer, all.iter().map(|member| member.returns(typer, this.clone(), arguments, false)).collect()),
+            Ty::Union(all) => build(
+                typer,
+                all.iter()
+                    .map(|member| member.returns(typer, this.clone(), arguments, false))
+                    .collect(),
+            ),
             _ => None,
         }
     }

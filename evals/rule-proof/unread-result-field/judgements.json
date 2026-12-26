@@ -1,0 +1,106 @@
+{
+  "beaad02be6a0": {
+    "verdict": "true",
+    "reason": "The one table that calls the hook never takes `isFiltered`, and the maintainers later removed the field."
+  },
+  "96ef326b8888": {
+    "verdict": "unrelated",
+    "reason": "The missing written return type is another problem; it does not say that a field is never read."
+  },
+  "ca1943984b6b": {
+    "verdict": "true",
+    "reason": "The editor takes only `dragHandlers`; the state behind `isDragging` caused renders for nothing, and the maintainers removed both."
+  },
+  "a5d5907d6c3e": {
+    "verdict": "other",
+    "reason": "Another unread field, left in the fixed version: the editor takes only `createBlobUrl`, and URLs are released when the component unmounts."
+  },
+  "20ab0ff5456d": {
+    "verdict": "unrelated",
+    "reason": "The missing written return type is another problem; it does not say that a field is never read."
+  },
+  "e9da92514bed": {
+    "verdict": "true",
+    "reason": "Neither the desktop nor the mobile body takes `active`; both use the values derived from it."
+  },
+  "3c0c741e2eb3": {
+    "verdict": "true",
+    "reason": "The one caller takes `localName` only, so the declaration node is returned for nothing."
+  },
+  "bba9ccad39ed": {
+    "verdict": "true",
+    "reason": "The one caller reads `id`; the unique name it built is dropped."
+  },
+  "89eed1857c8b": {
+    "verdict": "true",
+    "reason": "The one caller reads `id` twice and never the name."
+  },
+  "c6da341225b4": {
+    "verdict": "true",
+    "reason": "The page renderer keeps the whole result and reads other members of it, never `localPageFields`."
+  },
+  "69a0c880e361": {
+    "verdict": "true",
+    "reason": "It hands back its own argument, and the caller prints every field but that one."
+  },
+  "3f1eb2fdc4fb": {
+    "verdict": "true",
+    "reason": "The one component takes nine fields and not `isPending`."
+  },
+  "7f98782fe4f7": {
+    "verdict": "true",
+    "reason": "Both callers take `prefix`; `type` is computed in each branch only to be logged and returned."
+  },
+  "11fc1094af60": {
+    "verdict": "true",
+    "reason": "The one caller takes `infer` and `isLoading`, and handles failures through the `onError` it passes in, so `error` is a second, unread way."
+  },
+  "ad05a32fc2fe": {
+    "verdict": "true",
+    "reason": "Both screens take `uploadAsset` only."
+  },
+  "7a4f6c9b423a": {
+    "verdict": "true",
+    "reason": "The one caller takes `setOpen` and `content`; `content` already depends on `open`."
+  },
+  "d4d0d44cbc22": {
+    "verdict": "true",
+    "reason": "The one caller takes `setOpen` and `content`; `content` already depends on `open`."
+  },
+  "c82f748746b6": {
+    "verdict": "true",
+    "reason": "None of the three callers takes the parsed query; the hook uses it only inside."
+  },
+  "5bebd25bda11": {
+    "verdict": "true",
+    "reason": "The search page takes five fields and not `isPending`."
+  },
+  "2c2ff5adf727": {
+    "verdict": "true",
+    "reason": "The import section takes the progress, the error and the upload function, and has no way to clear the error."
+  },
+  "102ae3bfb93d": {
+    "verdict": "debatable",
+    "reason": "No server page reads `i18n`, but the function copies the shape of the library hook used on the client."
+  },
+  "07fafe1cf7f8": {
+    "verdict": "true",
+    "reason": "Both callers use `serve` and `stop` only; the leading underscore already marks the field as not for use."
+  },
+  "615dbe4e708f": {
+    "verdict": "true",
+    "reason": "The one caller uses `stop` only."
+  },
+  "b0e2da12f32d": {
+    "verdict": "true",
+    "reason": "Neither the desktop nor the mobile body takes `indexedEntries`; both use the two lists filtered from it."
+  },
+  "fb98e74eedcd": {
+    "verdict": "true",
+    "reason": "The search page takes five fields and not `isPlaceholderData`."
+  },
+  "ac1261861a8d": {
+    "verdict": "true",
+    "reason": "The import section takes the progress, the error and the upload function; it shows the progress and never asks whether an import runs."
+  }
+}

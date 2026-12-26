@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry from "p-retry"; let cached = null; function get() { if (cached) return cached; cached = new OpenAI(); return cached; } await pRetry(() => get().responses.create({ model }));

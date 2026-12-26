@@ -2,7 +2,9 @@
 //! functions, Playwright fixture `use` callbacks, static hook methods of a class, and hooks behind a
 //! `process.env.NODE_ENV` build-time guard. The rule still reports them as the plugin does; the report carries the
 //! exemption as a condition, which the preset does not hold.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub const CONDITION: &str = "preset-exempt-hook";
 
@@ -11,7 +13,6 @@ const IN_CLASS: &str = "cannot be called in a class component.";
 const CONDITIONAL: &str = "is called conditionally.";
 const EARLY_RETURN: &str = "early return?";
 const STORY_KEYS: [&str; 2] = ["render", "decorators"];
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 const BRANCHING: [&str; 10] = [
     "SwitchCase",
@@ -31,22 +32,26 @@ enum Guard<'v> {
     Untested,
 }
 
-fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
 fn key_name(node: Option<Node>) -> Option<String> {
     let node = node.filter(|node| node.is("Property") || node.is("MethodDefinition"))?;
-    let key = node.node("key").filter(|key| !node.flag("computed") && key.is("Identifier"))?;
-    key.name().map(|name| name.into_owned())
+    let key = node
+        .node("key")
+        .filter(|key| !node.flag("computed") && key.is("Identifier"))?;
+    key.name().map(Cow::into_owned)
 }
 
 fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").is_some_and(|rest| rest.chars().next().is_none_or(|first| first.is_ascii_uppercase() || first.is_ascii_digit()))
+    name.strip_prefix("use").is_some_and(|rest| {
+        rest.chars()
+            .next()
+            .is_none_or(|first| first.is_ascii_uppercase() || first.is_ascii_digit())
+    })
 }
 
 fn is_story_file(file: &str) -> bool {
-    let Some((_, extension)) = file.rsplit_once(".stories.") else { return false };
+    let Some((_, extension)) = file.rsplit_once(".stories.") else {
+        return false;
+    };
     let extension = extension.strip_prefix(['c', 'm']).unwrap_or(extension);
     ["js", "jsx", "ts", "tsx"].contains(&extension)
 }
@@ -86,7 +91,9 @@ fn outside_nested_functions(root: Node) -> Vec<Node> {
 }
 
 fn exits_before(hook: Node, function: Node) -> bool {
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     outside_nested_functions(body)
         .into_iter()
         .any(|node| (node.is("ReturnStatement") || node.is("ThrowStatement")) && node.end() <= hook.start())
@@ -95,7 +102,9 @@ fn exits_before(hook: Node, function: Node) -> bool {
 fn is_member_named<'v>(node: Node<'v>, property: &str) -> Option<Node<'v>> {
     let named = node.is("MemberExpression")
         && !node.flag("computed")
-        && node.node("property").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(property));
+        && node
+            .node("property")
+            .is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(property));
     named.then(|| node.node("object")).flatten()
 }
 
@@ -110,9 +119,13 @@ fn is_string(node: Node) -> bool {
 }
 
 fn is_build_guard(test: Node) -> bool {
-    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else { return false };
+    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else {
+        return false;
+    };
     test.is("BinaryExpression")
-        && test.text("operator").is_some_and(|operator| EQUALITY.contains(&operator.as_ref()))
+        && test
+            .text("operator")
+            .is_some_and(|operator| EQUALITY.contains(&operator.as_ref()))
         && ((is_node_env(left) && is_string(right)) || (is_string(left) && is_node_env(right)))
 }
 
@@ -131,7 +144,10 @@ fn is_story_function(hook: Node, function: Node, file: &str) -> bool {
 fn is_fixture_use(hook: Node, function: Node) -> bool {
     hook.is("Identifier")
         && hook.name().as_deref() == Some("use")
-        && function.nodes("params").iter().any(|param| param.is("Identifier") && param.name().as_deref() == Some("use"))
+        && function
+            .nodes("params")
+            .iter()
+            .any(|param| param.is("Identifier") && param.name().as_deref() == Some("use"))
 }
 
 fn is_static_hook_method(function: Node) -> bool {
@@ -146,7 +162,9 @@ fn is_static_hook_method(function: Node) -> bool {
 fn is_build_guarded(hook: Node, function: Node) -> bool {
     let tests = guards_up_to(hook, function);
     !tests.is_empty()
-        && tests.iter().all(|guard| matches!(guard, Guard::Test(test) if is_build_guard(*test)))
+        && tests
+            .iter()
+            .all(|guard| matches!(guard, Guard::Test(test) if is_build_guard(*test)))
         && !exits_before(hook, function)
 }
 

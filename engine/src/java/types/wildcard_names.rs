@@ -4,13 +4,20 @@
 //! type), an interface method that holds one (the interface's name: a lambda implements it without naming it), or a
 //! type the file writes itself. Members and classes whose declarations name such a class count too, to a fixed point.
 //! These are the sources' names; `ClassFileNames` holds the class files' (see `super_wildcards::class_file_names`).
+mod rounds;
+mod words;
+
+pub use words::has_word;
+
 use super::index::TypeIndex;
 use super::scope::{FileScope, TYPE_DECLARATIONS};
 use super::super_wildcards::{Indexed, harmless_escapes, unsafe_sites};
 use crate::engine::source::{SourceFile, children, parent, walk};
 use rayon::prelude::*;
+use rounds::settled;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
+use words::Sought;
 
 /// Where an unsafe source site reaches other files from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -40,9 +47,15 @@ impl ClassFileNames {
     /// The names that count in a file of that text.
     pub fn in_text(&self, text: &str) -> HashSet<String> {
         let spelled = |owner: &str| {
-            std::iter::once(owner).chain(owner.match_indices('$').map(|(at, _)| &owner[at + 1..])).any(|name| has_word(text, name))
+            std::iter::once(owner)
+                .chain(owner.match_indices('$').map(|(at, _)| &owner[at + 1..]))
+                .any(|name| has_word(text, name))
         };
-        let qualified = self.qualified.iter().filter(|(owner, _)| spelled(owner)).flat_map(|(_, members)| members.iter());
+        let qualified = self
+            .qualified
+            .iter()
+            .filter(|(owner, _)| spelled(owner))
+            .flat_map(|(_, members)| members.iter());
         self.names.iter().chain(qualified).cloned().collect()
     }
 }
@@ -61,7 +74,9 @@ fn text(file: &SourceFile, node: Option<Node>) -> Option<String> {
 
 /// The interface around a member, by its full name.
 fn interface_of(scope: &FileScope, member: Node) -> Option<String> {
-    let declaration = parent(member).and_then(parent).filter(|owner| owner.kind() == "interface_declaration")?;
+    let declaration = parent(member)
+        .and_then(parent)
+        .filter(|owner| owner.kind() == "interface_declaration")?;
     scope.names.get(&declaration.id()).cloned()
 }
 
@@ -71,7 +86,11 @@ fn class_simple_name(file: &SourceFile, member: Node) -> Option<String> {
 }
 
 fn declarator_names(file: &SourceFile, field: Node) -> Vec<String> {
-    children(field).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|part| text(file, part.child_by_field_name("name"))).collect()
+    children(field)
+        .into_iter()
+        .filter(|part| part.kind() == "variable_declarator")
+        .filter_map(|part| text(file, part.child_by_field_name("name")))
+        .collect()
 }
 
 /// The declaration a written node belongs to, as far as other files can see it.
@@ -81,20 +100,34 @@ fn owner(file: &SourceFile, scope: &FileScope, written: Node) -> Option<Owner> {
     let mut current = parent(written);
     while let Some(node) = current {
         match node.kind() {
-            "block" | "constructor_body" | "lambda_expression" | "enum_constant" | "annotation_argument_list" | "static_initializer" => return Some(Owner::Local),
+            "block"
+            | "constructor_body"
+            | "lambda_expression"
+            | "enum_constant"
+            | "annotation_argument_list"
+            | "static_initializer" => return Some(Owner::Local),
             "variable_declarator" if node.child_by_field_name("value") == Some(inner) => return Some(Owner::Local),
             "formal_parameter" => component = Some(node),
-            "field_declaration" | "constant_declaration" => return Some(Owner::Members(declarator_names(file, node), None)),
-            "method_declaration" | "annotation_type_element_declaration" => {
-                return Some(Owner::Members(vec![text(file, node.child_by_field_name("name"))?], interface_of(scope, node)));
+            "field_declaration" | "constant_declaration" => {
+                return Some(Owner::Members(declarator_names(file, node), None));
             }
-            "constructor_declaration" | "compact_constructor_declaration" => return Some(Owner::Members(vec![class_simple_name(file, node)?], None)),
+            "method_declaration" | "annotation_type_element_declaration" => {
+                return Some(Owner::Members(
+                    vec![text(file, node.child_by_field_name("name"))?],
+                    interface_of(scope, node),
+                ));
+            }
+            "constructor_declaration" | "compact_constructor_declaration" => {
+                return Some(Owner::Members(vec![class_simple_name(file, node)?], None));
+            }
             "record_declaration" if node.child_by_field_name("parameters") == Some(inner) => {
                 let record = text(file, node.child_by_field_name("name"))?;
                 let name = text(file, component?.child_by_field_name("name"))?;
                 return Some(Owner::Members(vec![name, record], None));
             }
-            kind if TYPE_DECLARATIONS.contains(&kind) => return Some(Owner::Class(scope.names.get(&node.id())?.clone())),
+            kind if TYPE_DECLARATIONS.contains(&kind) => {
+                return Some(Owner::Class(scope.names.get(&node.id())?.clone()));
+            }
             _ => {}
         }
         inner = node;
@@ -113,7 +146,13 @@ fn mentions(file: &SourceFile, node: Node, names: &HashSet<String>) -> bool {
         }
         for part in children(next) {
             match part.kind() {
-                "block" | "constructor_body" | "class_body" | "interface_body" | "enum_body" | "annotation_type_body" | "record_declaration_body" => {}
+                "block"
+                | "constructor_body"
+                | "class_body"
+                | "interface_body"
+                | "enum_body"
+                | "annotation_type_body"
+                | "record_declaration_body" => {}
                 "identifier" | "type_identifier" => found |= names.contains(file.text_of(part)),
                 _ => pending.push(part),
             }
@@ -122,24 +161,33 @@ fn mentions(file: &SourceFile, node: Node, names: &HashSet<String>) -> bool {
     found
 }
 
-/// Whether the text spells the word with no identifier character around it.
-pub fn has_word(text: &str, word: &str) -> bool {
-    let part = |character: Option<char>| character.is_some_and(|character| character.is_alphanumeric() || character == '_' || character == '$');
-    text.match_indices(word).any(|(at, _)| !part(text[..at].chars().next_back()) && !part(text[at + word.len()..].chars().next()))
-}
-
 /// One pass over a file: the classes whose headers, and the members whose declarations, spell a name of `dirty`.
-fn spelled(file: &SourceFile, scope: &FileScope, dirty: &HashSet<String>, names: &mut HashSet<String>, classes: &mut HashSet<String>) {
+fn spelled(
+    file: &SourceFile,
+    scope: &FileScope,
+    dirty: &HashSet<String>,
+    names: &mut HashSet<String>,
+    classes: &mut HashSet<String>,
+) {
     walk(file.tree.root_node(), |node| {
         let kind = node.kind();
-        if TYPE_DECLARATIONS.contains(&kind) && mentions(file, node, dirty) {
-            if let Some(name) = scope.names.get(&node.id()) {
-                classes.insert(name.clone());
-            }
+        if TYPE_DECLARATIONS.contains(&kind)
+            && mentions(file, node, dirty)
+            && let Some(name) = scope.names.get(&node.id())
+        {
+            classes.insert(name.clone());
         }
-        let member = matches!(kind, "field_declaration" | "constant_declaration" | "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration");
+        let member = matches!(
+            kind,
+            "field_declaration"
+                | "constant_declaration"
+                | "method_declaration"
+                | "constructor_declaration"
+                | "annotation_type_element_declaration"
+        );
         if member && mentions(file, node, dirty) {
-            let inside_body = crate::engine::source::ancestor(node, &["block", "constructor_body", "lambda_expression"]).is_some();
+            let inside_body =
+                crate::engine::source::ancestor(node, &["block", "constructor_body", "lambda_expression"]).is_some();
             match owner(file, scope, node.child(0).unwrap_or(node)) {
                 Some(Owner::Members(found, interface)) if !inside_body => {
                     names.extend(found);
@@ -163,7 +211,10 @@ pub fn decoded(text: &str) -> String {
         while bytes.get(digits) == Some(&b'u') {
             digits += 1;
         }
-        let code = text.get(digits..digits + 4).and_then(|hex| u32::from_str_radix(hex, 16).ok()).and_then(char::from_u32);
+        let code = text
+            .get(digits..digits + 4)
+            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+            .and_then(char::from_u32);
         match code {
             Some(character) if slashes % 2 == 0 => {
                 out.push_str(&text[at..start]);
@@ -204,7 +255,11 @@ fn escapes_matter(file: &SourceFile, words: &HashSet<String>) -> bool {
         return false;
     }
     let text = decoded(&file.text);
-    let count = |text: &str| text.match_indices("super").filter(|(at, _)| ends_wildcard(&text[..at + 5])).count();
+    let count = |text: &str| {
+        text.match_indices("super")
+            .filter(|(at, _)| ends_wildcard(&text[..at + 5]))
+            .count()
+    };
     if count(&text) != count(&file.text) || words.iter().any(|word| has_word(&text, word)) {
         return true;
     }
@@ -231,7 +286,10 @@ pub(super) fn collect(files: &[SourceFile], scopes: &[FileScope], index: &TypeIn
             if escapes_matter(file, &HashSet::new()) {
                 return None;
             }
-            unsafe_sites(file, scope, index, &sites).into_iter().map(|site| owner(file, scope, site)).collect()
+            unsafe_sites(file, scope, index, &sites)
+                .into_iter()
+                .map(|site| owner(file, scope, site))
+                .collect()
         })
         .collect();
     let mut found = WildcardNames::default();
@@ -249,22 +307,23 @@ pub(super) fn collect(files: &[SourceFile], scopes: &[FileScope], index: &TypeIn
             }
         }
     }
-    loop {
-        let dirty: HashSet<String> = found.classes.iter().map(|name| name.rsplit('.').next().unwrap_or(name).to_string()).collect();
-        let before = (found.names.len(), found.classes.len());
-        for (file, scope) in files.iter().zip(scopes) {
-            if escapes_matter(file, &dirty) {
-                return None;
-            }
-            if dirty.iter().any(|name| has_word(&file.text, name)) {
-                spelled(file, scope, &dirty, &mut found.names, &mut found.classes);
-            }
+    settled(found, |dirty| naming(files, scopes, dirty))
+}
+
+/// What each file declares with a name of `dirty`, or `None` for one whose unicode escapes can change what is read.
+fn naming(files: &[SourceFile], scopes: &[FileScope], dirty: &HashSet<String>) -> Vec<Option<WildcardNames>> {
+    let sought = Sought::of(dirty);
+    let one = |(file, scope): (&SourceFile, &FileScope)| {
+        let mut found = WildcardNames::default();
+        if escapes_matter(file, dirty) {
+            return None;
         }
-        if before == (found.names.len(), found.classes.len()) {
-            found.names.extend(dirty);
-            return Some(found);
+        if sought.any_in(&file.text) {
+            spelled(file, scope, dirty, &mut found.names, &mut found.classes);
         }
-    }
+        Some(found)
+    };
+    files.par_iter().zip(scopes).map(one).collect()
 }
 
 #[cfg(test)]

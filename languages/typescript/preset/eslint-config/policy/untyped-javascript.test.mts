@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
 import { pathToFileURL } from 'node:url';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
@@ -12,18 +12,13 @@ import {
   UNSAFE_ANY_RULES,
   UNTYPED_JAVASCRIPT_RULES,
   untypedJavascriptConfig,
+  loadTypeScript,
   type JavascriptLayout,
 } from './untyped-javascript.mts';
-import { resolveHeadPolicy as untypedResolveHeadPolicy } from '../../head-policy.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-
-const resolveLayout: () => JavascriptLayout = untypedResolveLayout;
-const resolveHeadPolicy: (
-  config: Readonly<Record<string, unknown>>,
-  projectRoot: string,
-) => unknown = untypedResolveHeadPolicy;
 
 function isConfigList(value: unknown): value is Linter.Config[] {
   return Array.isArray(value);
@@ -141,9 +136,14 @@ async function oxlintFiles(
 }
 
 describe('unsafe-any rules on JavaScript in a TypeScript project', () => {
-  it('skip an untyped .mjs file but keep checking TypeScript, without checkJs', async () => {
+  let untyped: [string[], string[]];
+  beforeAll(async () => {
     const root = project({ checkJs: false });
-    const [fromEslint, fromOxlint] = await Promise.all([eslintFiles(root), oxlintFiles(root)]);
+    untyped = await Promise.all([eslintFiles(root), oxlintFiles(root)]);
+  });
+
+  it('skip an untyped .mjs file but keep checking TypeScript, without checkJs', () => {
+    const [fromEslint, fromOxlint] = untyped;
 
     expect(new Set(fromEslint)).toEqual(new Set(['src/unsafe.ts']));
     expect(new Set(fromOxlint)).toEqual(new Set(['src/unsafe.ts']));
@@ -352,5 +352,11 @@ describe('untypedJavascriptConfig', () => {
     );
 
     expect(entry.ignores).toBeUndefined();
+  });
+});
+
+describe('the TypeScript API behind untyped JavaScript', () => {
+  it('fails loudly when the selected file is not the API', () => {
+    expect(() => loadTypeScript('node:path')).toThrow('The selected TypeScript API does not load.');
   });
 });

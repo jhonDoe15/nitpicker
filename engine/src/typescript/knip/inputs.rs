@@ -21,7 +21,10 @@ pub fn override_of(value: &Value) -> Option<Override> {
             config: fields.get("config").map(arrayify),
             entry: fields.get("entry").map(arrayify),
         }),
-        other => Some(Override { config: truthy(Some(other)).then(|| arrayify(other)), entry: None }),
+        other => Some(Override {
+            config: truthy(Some(other)).then(|| arrayify(other)),
+            entry: None,
+        }),
     }
 }
 
@@ -47,11 +50,18 @@ pub struct Answer {
 /// for it (workspace-relative), alone when `resolved` (knip's second pass). `seen` holds the plugin's config files
 /// already read.
 pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, given: Given) -> Answer {
-    let mut answer = Answer { inputs: Vec::new(), configs: Vec::new(), pending: Vec::new() };
+    let mut answer = Answer {
+        inputs: Vec::new(),
+        configs: Vec::new(),
+        pending: Vec::new(),
+    };
     let overridden = workspace.config.get(&plugin.name).and_then(override_of);
     let mut patterns = Vec::new();
     if !given.resolved {
-        let own = overridden.as_ref().and_then(|value| value.config.clone()).unwrap_or_else(|| plugin.config.clone());
+        let own = overridden
+            .as_ref()
+            .and_then(|value| value.config.clone())
+            .unwrap_or_else(|| plugin.config.clone());
         patterns.extend(own.into_iter().filter(|pattern| !pattern.is_empty()));
     }
     if patterns.iter().any(|pattern| pattern == FUNCTION) {
@@ -59,7 +69,9 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, give
         return answer;
     }
     if given.files.iter().any(|file| file.contains(GLOB_CHARACTERS)) {
-        answer.pending.push("stored config file with glob characters".to_string());
+        answer
+            .pending
+            .push("stored config file with glob characters".to_string());
         return answer;
     }
     patterns.extend(given.files.iter().cloned());
@@ -74,10 +86,16 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, give
     let reads_config = plugin.resolve_config || plugin.resolve_from_ast;
     if let Some(entry) = overridden.as_ref().and_then(|value| value.entry.as_ref()) {
         let as_production = production && !plugin.production.is_empty();
-        answer.inputs.extend(entry.iter().map(|id| entry_input(id, as_production, None)));
+        answer
+            .inputs
+            .extend(entry.iter().map(|id| entry_input(id, as_production, None)));
     } else if !reads_config || files.iter().all(|file| is_manifest(file)) {
-        answer.inputs.extend(plugin.entry.iter().map(|id| entry_input(id, false, None)));
-        answer.inputs.extend(plugin.production.iter().map(|id| entry_input(id, true, None)));
+        answer
+            .inputs
+            .extend(plugin.entry.iter().map(|id| entry_input(id, false, None)));
+        answer
+            .inputs
+            .extend(plugin.production.iter().map(|id| entry_input(id, true, None)));
     }
     for file in &files {
         if !seen.insert(file.clone()) {
@@ -98,7 +116,11 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, give
     if plugin.resolve {
         resolve(plugin, workspace, &mut answer);
     }
-    if answer.inputs.iter().any(|input| input["specifier"].as_str().is_some_and(|id| id.starts_with('!'))) {
+    if answer
+        .inputs
+        .iter()
+        .any(|input| input["specifier"].as_str().is_some_and(|id| id.starts_with('!')))
+    {
         for input in &mut answer.inputs {
             input["group"] = json!(plugin.name);
         }
@@ -143,10 +165,14 @@ fn manifest_config(plugin: &Plugin, workspace: &Workspace, production: bool, ans
     }
     let key = plugin.package_json_path.as_deref().unwrap_or(&plugin.name);
     if key == FUNCTION {
-        answer.pending.push("package.json config read by a function".to_string());
+        answer
+            .pending
+            .push("package.json config read by a function".to_string());
         return;
     }
-    let value = key.split('.').try_fold(workspace.manifest, |value, part| value.get(part));
+    let value = key
+        .split('.')
+        .try_fold(workspace.manifest, |value, part| value.get(part));
     if truthy(value) {
         match value.and_then(|config| configs::read_manifest(plugin, workspace, config, production)) {
             Some(found) => answer.add(found),
@@ -158,10 +184,17 @@ fn manifest_config(plugin: &Plugin, workspace: &Workspace, production: bool, ans
 fn resolve(plugin: &Plugin, workspace: &Workspace, answer: &mut Answer) {
     match plugin.name.as_str() {
         "node" if !scripts_mention(workspace.manifest, "--test") => {
-            answer.inputs.extend(plugin.entry.iter().map(|id| entry_input(id, true, Some("package.json"))));
+            answer.inputs.extend(
+                plugin
+                    .entry
+                    .iter()
+                    .map(|id| entry_input(id, true, Some("package.json"))),
+            );
         }
         "size-limit" => {
-            let names = ["dependencies", "devDependencies"].iter().filter_map(|field| workspace.manifest.get(field));
+            let names = ["dependencies", "devDependencies"]
+                .iter()
+                .filter_map(|field| workspace.manifest.get(field));
             let names = names.filter_map(Value::as_object).flat_map(|names| names.keys());
             for name in names.filter(|name| name.starts_with("@size-limit/")) {
                 let input = json!({ "type": "dependency", "specifier": name, "containingFile": "package.json" });

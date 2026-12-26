@@ -7,18 +7,34 @@ mod skeleton;
 #[cfg(test)]
 mod tests;
 
+use crate::typescript::strings::is_space;
+
 /// One element of a parsed message, with the fields the rules read.
 #[derive(Debug, PartialEq)]
 pub enum Element {
     Literal(String),
     Argument(String),
     /// `{name, number}`, `{name, date}` or `{name, time}`, and whether a style or skeleton follows the type.
-    Formatted { kind: Format, name: String, styled: bool },
-    Select { name: String, options: Vec<Choice> },
+    Formatted {
+        kind: Format,
+        name: String,
+        styled: bool,
+    },
+    Select {
+        name: String,
+        options: Vec<Choice>,
+    },
     /// `plural` or `selectordinal`.
-    Plural { name: String, options: Vec<Choice>, offset: f64 },
+    Plural {
+        name: String,
+        options: Vec<Choice>,
+        offset: f64,
+    },
     Pound,
-    Tag { name: String, children: Vec<Element> },
+    Tag {
+        name: String,
+        children: Vec<Element>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,35 +74,45 @@ fn in_key_order(options: &[Choice]) -> Vec<&Choice> {
 }
 
 fn array_index(key: &str) -> Option<u64> {
-    let canonical = key == "0" || (!key.starts_with('0') && !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()));
-    canonical.then(|| key.parse::<u64>().ok()).flatten().filter(|index| *index < u64::from(u32::MAX))
-}
-
-/// `\s` of a JavaScript regular expression, the characters `trim` removes.
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+    let canonical =
+        key == "0" || (!key.starts_with('0') && !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()));
+    canonical
+        .then(|| key.parse::<u64>().ok())
+        .flatten()
+        .filter(|index| *index < u64::from(u32::MAX))
 }
 
 /// Unicode `Pattern_White_Space`, which the parser skips between tokens and splits number skeletons on.
 fn is_pattern_white_space(character: char) -> bool {
-    matches!(character, '\t'..='\r' | ' ' | '\u{85}' | '\u{200e}' | '\u{200f}' | '\u{2028}' | '\u{2029}')
+    matches!(
+        character,
+        '\t'..='\r' | ' ' | '\u{85}' | '\u{200e}' | '\u{200f}' | '\u{2028}' | '\u{2029}'
+    )
 }
 
 /// Unicode `White_Space`, which ends an identifier.
 fn is_white_space(character: char) -> bool {
     matches!(character, '\t'..='\r' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
+        || matches!(
+            character,
+            '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+        )
 }
 
 /// Unicode `Pattern_Syntax`, which ends an identifier too; the set is fixed by the standard.
 fn is_pattern_syntax(character: char) -> bool {
     matches!(character, '!'..='/' | ':'..='@' | '['..='^' | '`' | '{'..='~' | '\u{a1}'..='\u{a7}' | '\u{a9}' | '\u{ab}')
-        || matches!(character, '\u{ac}' | '\u{ae}' | '\u{b0}' | '\u{b1}' | '\u{b6}' | '\u{bb}' | '\u{bf}' | '\u{d7}')
+        || matches!(
+            character,
+            '\u{ac}' | '\u{ae}' | '\u{b0}' | '\u{b1}' | '\u{b6}' | '\u{bb}' | '\u{bf}' | '\u{d7}'
+        )
         || matches!(character, '\u{f7}' | '\u{2010}'..='\u{2027}' | '\u{2030}'..='\u{203e}' | '\u{2041}'..='\u{2053}')
         || matches!(character, '\u{2055}'..='\u{205e}' | '\u{2190}'..='\u{245f}' | '\u{2500}'..='\u{2775}')
         || matches!(character, '\u{2794}'..='\u{2bff}' | '\u{2e00}'..='\u{2e7f}' | '\u{3001}'..='\u{3003}')
-        || matches!(character, '\u{3008}'..='\u{3020}' | '\u{3030}' | '\u{fd3e}' | '\u{fd3f}' | '\u{fe45}' | '\u{fe46}')
+        || matches!(
+            character,
+            '\u{3008}'..='\u{3020}' | '\u{3030}' | '\u{fd3e}' | '\u{fd3f}' | '\u{fe45}' | '\u{fe46}'
+        )
 }
 
 /// `_isPotentialElementNameChar`: a character of a tag name after its first letter.
@@ -119,7 +145,12 @@ fn failure<T>(kind: &str) -> Parsed<T> {
 
 /// Parses a message as `parse(message, { ignoreTag })` does, or answers the thrown error's message.
 pub fn parse(message: &str, ignore_tag: bool) -> Result<Vec<Element>, String> {
-    Parser { characters: message.chars().collect(), at: 0, ignore_tag }.message(0, Parent::Message, false)
+    Parser {
+        characters: message.chars().collect(),
+        at: 0,
+        ignore_tag,
+    }
+    .message(0, Parent::Message, false)
 }
 
 struct Parser {
@@ -148,7 +179,10 @@ impl Parser {
     }
 
     fn bump_if(&mut self, prefix: &str) -> bool {
-        let matches = prefix.chars().enumerate().all(|(index, wanted)| self.characters.get(self.at + index) == Some(&wanted));
+        let matches = prefix
+            .chars()
+            .enumerate()
+            .all(|(index, wanted)| self.characters.get(self.at + index) == Some(&wanted));
         if matches {
             self.at += prefix.chars().count();
         }
@@ -157,15 +191,15 @@ impl Parser {
 
     /// Moves onto the next `wanted`, or to the end when there is none.
     fn bump_until(&mut self, wanted: char) -> bool {
-        match self.characters[self.at..].iter().position(|character| *character == wanted) {
-            Some(offset) => {
-                self.at += offset;
-                true
-            }
-            None => {
-                self.at = self.characters.len();
-                false
-            }
+        if let Some(offset) = self.characters[self.at..]
+            .iter()
+            .position(|character| *character == wanted)
+        {
+            self.at += offset;
+            true
+        } else {
+            self.at = self.characters.len();
+            false
         }
     }
 
@@ -182,7 +216,10 @@ impl Parser {
     /// `parseIdentifierIfPossible`: the run of characters that are neither white space nor pattern syntax.
     fn identifier(&mut self) -> String {
         let start = self.at;
-        while self.current().is_some_and(|character| !is_white_space(character) && !is_pattern_syntax(character)) {
+        while self
+            .current()
+            .is_some_and(|character| !is_white_space(character) && !is_pattern_syntax(character))
+        {
             self.bump();
         }
         self.since(start)
@@ -301,7 +338,10 @@ impl Parser {
 
     fn unquoted(&mut self, nesting: u32, parent: Parent) -> Option<char> {
         let character = self.current()?;
-        let stops = character == '<' || character == '{' || (character == '#' && parent == Parent::Plural) || (character == '}' && nesting > 0);
+        let stops = character == '<'
+            || character == '{'
+            || (character == '#' && parent == Parent::Plural)
+            || (character == '}' && nesting > 0);
         if stops {
             return None;
         }
@@ -310,7 +350,9 @@ impl Parser {
     }
 
     fn left_angle(&mut self) -> Option<char> {
-        let opens = self.peek().is_some_and(|next| next.is_ascii_alphabetic() || next == '/');
+        let opens = self
+            .peek()
+            .is_some_and(|next| next.is_ascii_alphabetic() || next == '/');
         if self.current() == Some('<') && (self.ignore_tag || !opens) {
             self.bump();
             return Some('<');
@@ -371,7 +413,7 @@ impl Parser {
         if self.bump_if(",") {
             self.bump_space();
             let written = self.simple_style()?;
-            let trimmed = written.trim_end_matches(is_js_space);
+            let trimmed = written.trim_end_matches(is_space);
             if trimmed.is_empty() {
                 return failure("EXPECT_ARGUMENT_STYLE");
             }
@@ -379,7 +421,7 @@ impl Parser {
         }
         self.argument_close()?;
         if let Some(skeleton) = style.as_deref().and_then(|written| written.strip_prefix("::")) {
-            let skeleton = skeleton.trim_start_matches(is_js_space);
+            let skeleton = skeleton.trim_start_matches(is_space);
             if kind == Format::Number {
                 skeleton::number(skeleton)?;
             } else if skeleton.is_empty() {
@@ -388,7 +430,11 @@ impl Parser {
                 skeleton::date_time(skeleton)?;
             }
         }
-        Ok(Element::Formatted { kind, name, styled: style.is_some() })
+        Ok(Element::Formatted {
+            kind,
+            name,
+            styled: style.is_some(),
+        })
     }
 
     fn argument_close(&mut self) -> Parsed<()> {
@@ -465,11 +511,19 @@ impl Parser {
                 selector = self.since(start);
             }
             if options.iter().any(|(seen, _)| *seen == selector) {
-                return failure(if select { "DUPLICATE_SELECT_ARGUMENT_SELECTOR" } else { "DUPLICATE_PLURAL_ARGUMENT_SELECTOR" });
+                return failure(if select {
+                    "DUPLICATE_SELECT_ARGUMENT_SELECTOR"
+                } else {
+                    "DUPLICATE_PLURAL_ARGUMENT_SELECTOR"
+                });
             }
             self.bump_space();
             if !self.bump_if("{") {
-                return failure(if select { "EXPECT_SELECT_ARGUMENT_SELECTOR_FRAGMENT" } else { "EXPECT_PLURAL_ARGUMENT_SELECTOR_FRAGMENT" });
+                return failure(if select {
+                    "EXPECT_SELECT_ARGUMENT_SELECTOR_FRAGMENT"
+                } else {
+                    "EXPECT_PLURAL_ARGUMENT_SELECTOR_FRAGMENT"
+                });
             }
             let fragment = self.message(nesting + 1, parent, closing_tag)?;
             self.argument_close()?;
@@ -478,7 +532,11 @@ impl Parser {
             selector = self.identifier();
         }
         if options.is_empty() {
-            return failure(if select { "EXPECT_SELECT_ARGUMENT_SELECTOR" } else { "EXPECT_PLURAL_ARGUMENT_SELECTOR" });
+            return failure(if select {
+                "EXPECT_SELECT_ARGUMENT_SELECTOR"
+            } else {
+                "EXPECT_PLURAL_ARGUMENT_SELECTOR"
+            });
         }
         if !options.iter().any(|(selector, _)| selector == "other") {
             return failure("MISSING_OTHER_CLAUSE");
@@ -488,10 +546,17 @@ impl Parser {
 
     /// `tryParseDecimalInteger`, with the same double arithmetic and safe-integer check.
     fn decimal(&mut self, expect: &str, invalid: &str) -> Parsed<f64> {
-        let sign = if self.bump_if("+") || !self.bump_if("-") { 1.0 } else { -1.0 };
+        let sign = if self.bump_if("+") || !self.bump_if("-") {
+            1.0
+        } else {
+            -1.0
+        };
         let mut digits = false;
         let mut value = 0.0f64;
-        while let Some(digit) = self.current().and_then(|character| character.is_ascii_digit().then(|| character.to_digit(10)).flatten()) {
+        while let Some(digit) = self
+            .current()
+            .and_then(|character| character.is_ascii_digit().then(|| character.to_digit(10)).flatten())
+        {
             digits = true;
             value = value * 10.0 + f64::from(digit);
             self.bump();

@@ -92,6 +92,7 @@ ES_COMPARING_PARAMETER_STRING_WITH_EQ	spotbugs/ES_COMPARING_PARAMETER_STRING_WIT
 ES_COMPARING_STRINGS_WITH_EQ	spotbugs/ES_COMPARING_STRINGS_WITH_EQ	Comparison of string objects using or
 FE_FLOATING_POINT_EQUALITY	spotbugs/FE_FLOATING_POINT_EQUALITY	Test for floating point equality
 FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	spotbugs/FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	Doomed test for equality to nan
+FS_BAD_DATE_FORMAT_FLAG_COMBO	spotbugs/FS_BAD_DATE_FORMAT_FLAG_COMBO	Date format strings may lead to unexpected behavior
 HARD_CODE_KEY	own	A cryptographic key written as a constant in the code.
 HARD_CODE_PASSWORD	own	A password written as a constant in the code.
 HAZELCAST_SYMMETRIC_ENCRYPTION	own	Hazelcast's symmetric encryption, which neither authenticates nor protects the integrity of messages.
@@ -114,6 +115,7 @@ INT_BAD_COMPARISON_WITH_SIGNED_BYTE	spotbugs/INT_BAD_COMPARISON_WITH_SIGNED_BYTE
 INT_BAD_REM_BY_1	spotbugs/INT_BAD_REM_BY_1	Integer remainder modulo 1
 INT_VACUOUS_BIT_OPERATION	spotbugs/INT_VACUOUS_BIT_OPERATION	Vacuous bit mask operation on integer value
 INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of integer value
+IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	spotbugs/IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	Doomed attempt to append to an object output stream
 IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
 IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	Inconsistent synchronization
 IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
@@ -182,6 +184,9 @@ PA_PUBLIC_ARRAY_ATTRIBUTE	spotbugs/PA_PUBLIC_ARRAY_ATTRIBUTE	Array type field is
 PA_PUBLIC_PRIMITIVE_ATTRIBUTE	spotbugs/PA_PUBLIC_PRIMITIVE_ATTRIBUTE	Primitive field is public
 PREDICTABLE_RANDOM	own	java.util.Random or Math.random where the value may need to be unguessable.
 PREDICTABLE_RANDOM_SCALA	own	scala.util.Random where the value may need to be unguessable.
+PZLA_PREFER_ZERO_LENGTH_ARRAYS	spotbugs/PZLA_PREFER_ZERO_LENGTH_ARRAYS	Consider returning a zero length array rather than null
+QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	spotbugs/QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT	Method assigns boolean literal in boolean expression
+QF_QUESTIONABLE_FOR_LOOP	spotbugs/QF_QUESTIONABLE_FOR_LOOP	Complicated subtle or wrong increment in for loop
 RANGE_ARRAY_INDEX	spotbugs/RANGE_ARRAY_INDEX	Array index is out of bounds
 RANGE_ARRAY_LENGTH	spotbugs/RANGE_ARRAY_LENGTH	Array length is out of bounds
 RANGE_ARRAY_OFFSET	spotbugs/RANGE_ARRAY_OFFSET	Array offset is out of bounds
@@ -193,6 +198,7 @@ RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
 REDOS	own	A regular expression with nested or overlapping repetition whose matching time grows at least polynomially, and for some patterns exponentially, with the input length.
+RI_REDUNDANT_INTERFACES	spotbugs/RI_REDUNDANT_INTERFACES	Class implements same interface as superclass
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
@@ -229,12 +235,15 @@ SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH	spotbugs/SF_DEAD_STORE_DUE_TO_SWITCH_FAL
 SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW	spotbugs/SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW	Dead store due to switch statement fall through to throw
 SF_SWITCH_FALLTHROUGH	spotbugs/SF_SWITCH_FALLTHROUGH	Switch statement found where one case falls through to the next case
 SF_SWITCH_NO_DEFAULT	spotbugs/SF_SWITCH_NO_DEFAULT	Switch statement found where default case is missing
+SIC_INNER_SHOULD_BE_STATIC	spotbugs/SIC_INNER_SHOULD_BE_STATIC	Should be a static inner class
 SING_SINGLETON_GETTER_NOT_SYNCHRONIZED	spotbugs/SING_SINGLETON_GETTER_NOT_SYNCHRONIZED	Instance getter method of class using singleton design pattern is not synchronized
 SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR	spotbugs/SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR	Class using singleton design pattern has non private constructor
 SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE	Class using singleton design pattern directly implements cloneable interface
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
+SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
 SQL_INJECTION_HIBERNATE	own	A Hibernate HQL or SQL query built from a value the code does not control.
 SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.
@@ -253,6 +262,9 @@ STCAL_STATIC_CALENDAR_INSTANCE	spotbugs/STCAL_STATIC_CALENDAR_INSTANCE	Static ca
 STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	spotbugs/STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	Static dateformat
 SWL_SLEEP_WITH_LOCK_HELD	spotbugs/SWL_SLEEP_WITH_LOCK_HELD	Method calls thread sleep with a lock held
 SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	spotbugs/SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	Certain swing methods need to be invoked in swing thread
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	spotbugs/THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	Method lists exception in its throws clause but it could be more specific
+THROWS_METHOD_THROWS_CLAUSE_THROWABLE	spotbugs/THROWS_METHOD_THROWS_CLAUSE_THROWABLE	Method lists throwable in its throws clause but it could be more specific
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	Method intentionally throws runtimeexception
 TLW_TWO_LOCK_WAIT	spotbugs/TLW_TWO_LOCK_WAIT	Wait with two locks held
 UCF_USELESS_CONTROL_FLOW	spotbugs/UCF_USELESS_CONTROL_FLOW	Useless control flow
 UCF_USELESS_CONTROL_FLOW_NEXT_LINE	spotbugs/UCF_USELESS_CONTROL_FLOW_NEXT_LINE	Useless control flow to next line
@@ -274,14 +286,18 @@ URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a val
 URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
 UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
 VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use n rather than n
+VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	spotbugs/VA_PRIMITIVE_ARRAY_PASSED_TO_OBJECT_VARARG	Primitive array passed to function expecting a variable number of object arguments
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
+UW_UNCOND_WAIT	spotbugs/UW_UNCOND_WAIT	Unconditional wait
+RpC_REPEATED_CONDITIONAL_TEST	spotbugs/RpC_REPEATED_CONDITIONAL_TEST	Repeated conditional tests
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
 WA_NOT_IN_LOOP	spotbugs/WA_NOT_IN_LOOP	Wait not in loop
 WEAK_HOSTNAME_VERIFIER	own	A HostnameVerifier that accepts every host name.
 WEAK_MESSAGE_DIGEST_MD5	own	MD5 or another broken digest (MD2, MD4) used as a message digest.
 WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
 WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
+WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	spotbugs/WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	Synchronization on getclass rather than class literal
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
 XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.

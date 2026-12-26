@@ -3,7 +3,7 @@
 use super::{PATH_CALLS, PATH_OBJECTS};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, source, string_value};
@@ -31,15 +31,14 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     file_url_text: Regex::new(r"pathToFileURL|file://").expect("pattern"),
     file_url_start: Regex::new(r"^file:").expect("pattern"),
     test_file: Regex::new(r"__test__|playground").expect("pattern"),
-    node_signal: Regex::new(r#"node:(?:path|fs|url|module|os)|['"](?:path|fs|url)['"]|(?-u:\b)__dirname(?-u:\b)|process\.cwd"#).expect("pattern"),
+    node_signal: Regex::new(
+        r#"node:(?:path|fs|url|module|os)|['"](?:path|fs|url)['"]|(?-u:\b)__dirname(?-u:\b)|process\.cwd"#,
+    )
+    .expect("pattern"),
     url_text: Regex::new(r"(?i)pathToFileURL|\.href|new URL|\.toString\(|url").expect("pattern"),
     path_name: Regex::new(r"(?:Path|File|Dir|Filepath|Filename)$").expect("pattern"),
     path_module: Regex::new(r"^(?:node:)?path(?:/posix|/win32)?$").expect("pattern"),
 });
-
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name()).map(|name| name.into_owned()).unwrap_or_default()
-}
 
 struct Walk<'c, 'a, 's> {
     scopes: &'c Scopes<'a, 's>,
@@ -49,9 +48,9 @@ struct Walk<'c, 'a, 's> {
 
 fn is_current_directory(node: Node) -> bool {
     if node.is("Identifier") {
-        return CURRENT_DIRECTORY_NAMES.contains(&name(Some(node)).as_str());
+        return CURRENT_DIRECTORY_NAMES.contains(&name_or_empty(Some(node)).as_str());
     }
-    let property = name(node.node("property"));
+    let property = name_or_empty(node.node("property"));
     node.is("MemberExpression")
         && node.node("object").is_some_and(|object| object.is("MetaProperty"))
         && (property == "dirname" || property == "filename")
@@ -59,15 +58,26 @@ fn is_current_directory(node: Node) -> bool {
 
 fn imported_path_functions(program: Node) -> HashSet<String> {
     let mut names = HashSet::new();
-    for statement in program.nodes("body").into_iter().filter(|statement| statement.is("ImportDeclaration")) {
-        let module = statement.node("source").and_then(|source| source.text("value")).unwrap_or_default();
+    for statement in program
+        .nodes("body")
+        .into_iter()
+        .filter(|statement| statement.is("ImportDeclaration"))
+    {
+        let module = statement
+            .node("source")
+            .and_then(|source| source.text("value"))
+            .unwrap_or_default();
         if !PATTERNS.path_module.is_match(&module) {
             continue;
         }
-        for specifier in statement.nodes("specifiers").into_iter().filter(|specifier| specifier.is("ImportSpecifier")) {
+        for specifier in statement
+            .nodes("specifiers")
+            .into_iter()
+            .filter(|specifier| specifier.is("ImportSpecifier"))
+        {
             let imported = specifier.node("imported").and_then(|imported| imported.name());
             if imported.is_some_and(|imported| PATH_FUNCTIONS.contains(&&*imported)) {
-                names.insert(name(specifier.node("local")));
+                names.insert(name_or_empty(specifier.node("local")));
             }
         }
     }
@@ -76,17 +86,25 @@ fn imported_path_functions(program: Node) -> HashSet<String> {
 
 impl<'s> Walk<'_, '_, 's> {
     fn is_path_call(&self, node: Node) -> bool {
-        let Some(callee) = node.node("callee") else { return false };
+        let Some(callee) = node.node("callee") else {
+            return false;
+        };
         if callee.is("Identifier") {
-            let called = name(Some(callee));
+            let called = name_or_empty(Some(callee));
             return PATH_CALLS.contains(&called.as_str()) || called == "cwd" || self.imported.contains(&called);
         }
         if !callee.is("MemberExpression") || callee.flag("computed") {
             return false;
         }
-        let method = name(callee.node("property"));
+        let method = name_or_empty(callee.node("property"));
         let owner = callee.node("object");
-        let owner_name = owner.map(|owner| if owner.is("MemberExpression") { name(owner.node("property")) } else { name(Some(owner)) });
+        let owner_name = owner.map(|owner| {
+            if owner.is("MemberExpression") {
+                name_or_empty(owner.node("property"))
+            } else {
+                name_or_empty(Some(owner))
+            }
+        });
         let owner_name = owner_name.unwrap_or_default();
         (PATH_FUNCTIONS.contains(&method.as_str()) && PATH_OBJECTS.contains(&owner_name.as_str()))
             || (method == "resolve" && owner_name == "require")
@@ -104,8 +122,11 @@ impl<'s> Walk<'_, '_, 's> {
 
     fn outcome(&self, node: Node<'s>, depth: usize, pending: &mut Vec<(Node<'s>, usize)>) -> bool {
         let written = unwrap(node, ASSERTION_FORMS);
-        let value = unwrap(resolve_constant(self.scopes, Some(written)).unwrap_or(written), ASSERTION_FORMS);
-        if written.is("Identifier") && PATTERNS.path_name.is_match(&name(Some(written))) {
+        let value = unwrap(
+            resolve_constant(self.scopes, Some(written)).unwrap_or(written),
+            ASSERTION_FORMS,
+        );
+        if written.is("Identifier") && PATTERNS.path_name.is_match(&name_or_empty(Some(written))) {
             return self.is_named_path_value(value);
         }
         let deeper = |parts: Vec<Node<'s>>, pending: &mut Vec<(Node<'s>, usize)>| {
@@ -117,7 +138,10 @@ impl<'s> Walk<'_, '_, 's> {
             "CallExpression" => self.is_path_call(value),
             "BinaryExpression" => {
                 if value.text("operator").as_deref() == Some("+") {
-                    deeper(value.node("left").into_iter().chain(value.node("right")).collect(), pending);
+                    deeper(
+                        value.node("left").into_iter().chain(value.node("right")).collect(),
+                        pending,
+                    );
                 }
                 false
             }
@@ -125,7 +149,7 @@ impl<'s> Walk<'_, '_, 's> {
                 deeper(value.nodes("expressions"), pending);
                 false
             }
-            "Identifier" => CURRENT_DIRECTORY_NAMES.contains(&name(Some(value)).as_str()),
+            "Identifier" => CURRENT_DIRECTORY_NAMES.contains(&name_or_empty(Some(value)).as_str()),
             _ => value.is("MemberExpression") && is_current_directory(value),
         }
     }
@@ -153,7 +177,11 @@ pub fn check(context: &mut Context) {
     if PATTERNS.test_file.is_match(context.file.path) {
         return;
     }
-    let walk = Walk { scopes, text: context.file.text, imported: imported_path_functions(view.program()) };
+    let walk = Walk {
+        scopes,
+        text: context.file.text,
+        imported: imported_path_functions(view.program()),
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("ImportExpression")) {
         let Some(written) = node.node("source") else { continue };

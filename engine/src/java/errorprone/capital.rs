@@ -1,20 +1,32 @@
 //! InconsistentCapitalization: a parameter named like a field but for its capitalization.
-use super::fixes::Fix;
-use super::finals::{rename_variable, Local};
 use super::Context;
+use super::finals::{Local, rename_variable};
+use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Binding;
 use tree_sitter::Node;
 
-const CLASSES: [&str; 4] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration"];
+const CLASSES: [&str; 4] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+];
 
 fn is_class(node: Node) -> bool {
-    CLASSES.contains(&node.kind()) || node.kind() == "class_body" && parent(node).is_some_and(|up| matches!(up.kind(), "object_creation_expression" | "enum_constant"))
+    CLASSES.contains(&node.tag())
+        || node.tag() == "class_body"
+            && parent(node).is_some_and(|up| matches!(up.tag(), "object_creation_expression" | "enum_constant"))
 }
 
-fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
-    let body = if class.kind() == "class_body" { Some(class) } else { class.child_by_field_name("body") };
+fn members(class: Node<'_>) -> Vec<Node<'_>> {
+    let body = if class.kind() == "class_body" {
+        Some(class)
+    } else {
+        class.child_by_field_name("body")
+    };
     let Some(body) = body else { return Vec::new() };
     let mut out = Vec::new();
     for member in children(body) {
@@ -37,7 +49,7 @@ fn field_names(context: &Context, class: Node) -> Vec<String> {
         }
     };
     if class.kind() == "record_declaration" {
-        for parameter in class.child_by_field_name("parameters").map(named_children).unwrap_or_default() {
+        for parameter in class.child_by_field_name("parameters").map_or_default(named_children) {
             if let Some(name) = parameter.child_by_field_name("name") {
                 add(context.text(name), false);
             }
@@ -57,25 +69,42 @@ fn field_names(context: &Context, class: Node) -> Vec<String> {
     names
 }
 
-fn parameter_names<'t>(list: Node<'t>) -> Vec<Node<'t>> {
+fn parameter_names(list: Node<'_>) -> Vec<Node<'_>> {
     named_children(list)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
-        .filter_map(|part| part.child_by_field_name("name").or_else(|| children(part).into_iter().find(|inner| inner.kind() == "variable_declarator").and_then(|d| d.child_by_field_name("name"))))
+        .filter_map(|part| {
+            part.child_by_field_name("name").or_else(|| {
+                children(part)
+                    .into_iter()
+                    .find(|inner| inner.kind() == "variable_declarator")
+                    .and_then(|d| d.child_by_field_name("name"))
+            })
+        })
         .collect()
 }
 
 /// Each parameter of a method, constructor or lambda in the class, with the node that holds it.
-fn parameters<'t>(class: Node<'t>) -> Vec<(Node<'t>, Node<'t>)> {
+fn parameters(class: Node<'_>) -> Vec<(Node<'_>, Node<'_>)> {
     let mut found = Vec::new();
     walk(class, |node| {
-        if !matches!(node.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+        if !matches!(
+            node.tag(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression"
+        ) {
             return;
         }
-        let Some(list) = node.child_by_field_name("parameters") else { return };
+        let Some(list) = node.child_by_field_name("parameters") else {
+            return;
+        };
         match list.kind() {
             "formal_parameters" => found.extend(parameter_names(list).into_iter().map(|name| (name, node))),
-            "inferred_parameters" => found.extend(named_children(list).into_iter().filter(|name| name.kind() == "identifier").map(|name| (name, node))),
+            "inferred_parameters" => found.extend(
+                named_children(list)
+                    .into_iter()
+                    .filter(|name| name.kind() == "identifier")
+                    .map(|name| (name, node)),
+            ),
             "identifier" => found.push((list, node)),
             _ => {}
         }
@@ -104,23 +133,46 @@ fn qualification(context: &Context, parameter: Node, class: Node, own: &str, sim
 fn is_reference(node: Node) -> bool {
     let Some(above) = parent(node) else { return false };
     match above.kind() {
-        "method_invocation" => above.child_by_field_name("name").is_none_or(|written| written.id() != node.id()),
-        "field_access" => above.child_by_field_name("field").is_none_or(|written| written.id() != node.id()),
-        "variable_declarator" => above.child_by_field_name("value").is_some_and(|written| written.id() == node.id()),
-        "formal_parameter" | "method_declaration" | "constructor_declaration" | "scoped_identifier" | "labeled_statement" | "break_statement" | "continue_statement" | "annotation" | "marker_annotation" | "spread_parameter" => false,
+        "method_invocation" => above
+            .child_by_field_name("name")
+            .is_none_or(|written| written.id() != node.id()),
+        "field_access" => above
+            .child_by_field_name("field")
+            .is_none_or(|written| written.id() != node.id()),
+        "variable_declarator" => above
+            .child_by_field_name("value")
+            .is_some_and(|written| written.id() == node.id()),
+        "formal_parameter"
+        | "method_declaration"
+        | "constructor_declaration"
+        | "scoped_identifier"
+        | "labeled_statement"
+        | "break_statement"
+        | "continue_statement"
+        | "annotation"
+        | "marker_annotation"
+        | "spread_parameter" => false,
         _ => true,
     }
 }
 
 fn fix_for(context: &Context, class: Node, own: &str, simple: &str, name: Node, holder: Node, field: &str) -> Fix {
-    let local = Local { name, declaration: name, initialized: true, scope: holder };
+    let local = Local {
+        name,
+        declaration: name,
+        initialized: true,
+        scope: holder,
+    };
     let mut fix = rename_variable(context, &local, context.text(name), field, true);
     let qualified = format!("{}{field}", qualification(context, name, class, own, simple));
     walk(holder, |node| {
         if node.kind() != "identifier" || context.text(node) != field || !is_reference(node) {
             return;
         }
-        if matches!(context.resolver.binding(node, field), Some(Binding::Field(_, info, found)) if info.name == own && found.name == field) {
+        if matches!(
+            context.resolver.binding(node, field),
+            Some(Binding::Field(_, info, found)) if info.name == own && found.name == field
+        ) {
             fix = std::mem::take(&mut fix).and(node.start_byte(), node.end_byte(), &qualified);
         }
     });
@@ -135,17 +187,28 @@ pub fn inconsistent_capitalization(context: &Context, node: Node) {
     if fields.is_empty() {
         return;
     }
-    let Some(own) = members(node).first().and_then(|member| super::parts::enclosing_class(context, *member)) else { return };
-    let simple = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let Some(own) = members(node)
+        .first()
+        .and_then(|member| super::parts::enclosing_class(context, *member))
+    else {
+        return;
+    };
+    let simple = node
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
     for (name, holder) in parameters(node) {
         let written = context.text(name);
         let lower = written.to_ascii_lowercase();
-        let Some(field) = fields.iter().find(|field| field.to_ascii_lowercase() == lower) else { continue };
+        let Some(field) = fields.iter().find(|field| field.to_ascii_lowercase() == lower) else {
+            continue;
+        };
         if field == written {
             continue;
         }
         let fix = fix_for(context, node, &own, simple, name, holder, field);
-        let message = format!("Found the field '{field}' with the same name as the parameter '{written}' but with different capitalization.");
+        let message = format!(
+            "Found the field '{field}' with the same name as the parameter '{written}' but with different capitalization."
+        );
         context.report_fixed("InconsistentCapitalization", node, name.start_byte(), &message, &[fix]);
     }
 }

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-per-call-debounce.mts';
 
 const tester = typescriptRuleTester();
 const tsx = '/repo/src/ui/Form.tsx';
@@ -14,7 +13,7 @@ const ok = (filename: string, code: string) => ({ filename, code });
 const component = (body: string) =>
   `${LODASH}function ForgotPassword() { ${body} return <form onSubmit={submit} />; }`;
 
-tester.run('no-per-call-debounce', rule, {
+tester.run('no-per-call-debounce', {
   valid: [
     ok(
       ts,
@@ -64,6 +63,12 @@ tester.run('no-per-call-debounce', rule, {
     ok(ts, `${LODASH}function make() { const d = debounce(save, 100); return d; }`),
     ok(ts, `${LODASH}function init() { const d = debounce(save, 100); d(); }`),
     ok(ts, `${LODASH}function watch() { const d = debounce(save, 100); el.on('x', () => d()); }`),
+    ok(ts, 'const debounce = makeDebouncer(); export function onInput() { debounce(send)(); }'),
+    ok(
+      ts,
+      "import * as helpers from './helpers'; export function onInput() { helpers.debounce(send)(); }",
+    ),
+    ok(ts, `${LODASH}export function onInput() { _['debounce'](send)(); }`),
   ],
   invalid: [
     bad(
@@ -95,5 +100,10 @@ tester.run('no-per-call-debounce', rule, {
         'document.addEventListener("scroll", onScroll); return y;',
       ),
     ),
+    bad(
+      ts,
+      'const debounce = function (f: F) { return f; }; export function onInput() { debounce(send)(); }',
+    ),
+    bad(ts, 'const debounce = (f: F) => f; export function onInput() { debounce(send)(); }'),
   ],
 });

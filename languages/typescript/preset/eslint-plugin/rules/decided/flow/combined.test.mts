@@ -1,9 +1,8 @@
-import { rule } from '../no-decided-condition.mts';
 import { decidedTester } from '../test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
 
-tester.run('no-decided-condition assignments and arms with value models', rule, {
+tester.run('no-decided-condition assignments and arms with value models', {
   valid: [
     'export function f(items: number[], k: number) { switch (k) { case 1: items.push(1); return items.length > 1 ? 1 : 0; default: return 0; } }',
     'export function f(items: number[]) { let n = 0; n = items.length; return n > 5 ? 1 : 2; }',

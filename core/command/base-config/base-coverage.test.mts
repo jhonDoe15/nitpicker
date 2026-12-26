@@ -122,6 +122,21 @@ describe('baseConfigCoveringHead', () => {
     ).toEqual({ unitTestSeconds: 5 });
   });
 
+  it('takes the default of the preset for a structure limit that one side does not set', () => {
+    const classes = { classMethods: 3, classFields: 30, inheritanceDepth: 1, folderDepth: 2 };
+
+    expect(
+      baseConfigCoveringHead({ preset: 'java' }, { preset: 'java', thresholds: classes })
+        .thresholds,
+    ).toEqual({ classMethods: 3, classFields: 10, inheritanceDepth: 1, folderDepth: 2 });
+    expect(baseConfigCoveringHead({ thresholds: { folderDepth: 3 } }, {}).thresholds).toEqual({
+      folderDepth: 1,
+    });
+    expect(
+      baseConfigCoveringHead({ preset: 'kotlin', thresholds: { folderDepth: 7 } }, {}).thresholds,
+    ).toEqual({ folderDepth: 4 });
+  });
+
   it('ignores a threshold that is not a number, as if it were not set', () => {
     const covering = callUntyped(
       baseConfigCoveringHead,
@@ -162,6 +177,31 @@ describe('baseConfigCoveringHead', () => {
     ).toEqual({ tools: { typescript: { compiler: 'tsgo' } } });
   });
 
+  it.each([
+    [['log'], undefined, []],
+    [['log'], [], []],
+    [['log'], ['report'], ['report']],
+    [['report'], ['log'], ['report']],
+    [['log'], ['log'], ['log']],
+    [['report', 'log'], ['log'], ['report', 'log']],
+    [[], ['log'], []],
+  ])('measures the base with what both sides accept: %j and %j', (base, head, both) => {
+    const accepting = (accept: readonly string[]) => ({
+      rules: { 'failed-read-as-empty': { accept } },
+    });
+
+    expect(
+      baseConfigCoveringHead(accepting(base), head === undefined ? {} : accepting(head)),
+    ).toEqual(accepting(both));
+  });
+
+  it('leaves a base without settings of rules strict when the head accepts more', () => {
+    const rules = { 'failed-read-as-empty': { accept: ['log'] } };
+
+    expect(baseConfigCoveringHead({}, { rules })).toEqual({});
+    expect(baseConfigCoveringHead({ rules: {} }, { rules })).toEqual({ rules: {} });
+  });
+
   it('measures the base with the python entry points both sides declare', () => {
     expect(
       baseConfigCoveringHead(
@@ -169,5 +209,32 @@ describe('baseConfigCoveringHead', () => {
         { python: { entryPoints: ['src/b.py', 'src/c.py'] } },
       ).python,
     ).toEqual({ entryPoints: ['src/b.py'] });
+  });
+
+  it('keeps no python entry point when the head declares no python section', () => {
+    expect(baseConfigCoveringHead({ python: { entryPoints: ['src/a.py'] } }, {}).python).toEqual({
+      entryPoints: [],
+    });
+  });
+
+  it('keeps no excluded or disabled name that the head does not declare', () => {
+    expect(baseConfigCoveringHead({ exclude: ['vendor/**'], disable: ['knip'] }, {})).toEqual({
+      exclude: [],
+      disable: [],
+    });
+  });
+
+  it('keeps the python settings both sides declare, one key at a time', () => {
+    const skipped = { rule: 'F401', paths: ['src/a.py'], reason: 'r' };
+
+    expect(
+      baseConfigCoveringHead({ python: { exceptions: [skipped] } }, { python: {} }).python,
+    ).toEqual({ exceptions: [] });
+    expect(
+      baseConfigCoveringHead(
+        { python: { exceptions: [skipped], entryPoints: ['src/a.py'] } },
+        { python: { exceptions: [skipped], entryPoints: ['src/a.py'] } },
+      ).python,
+    ).toEqual({ exceptions: [skipped], entryPoints: ['src/a.py'] });
   });
 });

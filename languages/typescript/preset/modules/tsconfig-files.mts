@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
+import { writtenLibs } from '../../adapters/typecheck/removed-options/inherited-config.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { DEPENDENCY_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
 export const PROJECT_TSCONFIG = 'tsconfig.json';
 
@@ -23,41 +26,25 @@ export function readJsonc(file: string): unknown {
 
 export function parsedTsconfig(configFile: string): TypeScript.ParsedCommandLine {
   const typescript = typescriptCompiler();
-  return typescript.parseJsonConfigFileContent(
-    readJsonc(configFile),
-    { ...typescript.sys, readDirectory: () => [] },
-    path.dirname(configFile),
-    undefined,
-    configFile,
-  );
+  return parsedByOlderApi(typescript, readJsonc(configFile), {
+    directory: path.dirname(configFile),
+    configPath: configFile,
+    readDirectory: () => [],
+  });
 }
 
 export function projectRootFiles(projectDirectory: string, configName: string): string[] {
-  const typescript = typescriptCompiler();
   const configFile = path.join(projectDirectory, configName);
-  return typescript
-    .parseJsonConfigFileContent(
-      readJsonc(configFile),
-      typescript.sys,
-      projectDirectory,
-      undefined,
-      configFile,
-    )
-    .fileNames.map((file) => `./${path.relative(projectDirectory, file).split(path.sep).join('/')}`)
+  return configFileNames(configFile)
+    .map((file) => `./${path.relative(projectDirectory, file).split(path.sep).join('/')}`)
     .filter((file) => !file.startsWith('./..'));
 }
 
 export function configFileNames(configFile: string): string[] {
-  const typescript = typescriptCompiler();
-  return typescript
-    .parseJsonConfigFileContent(
-      readJsonc(configFile),
-      typescript.sys,
-      path.dirname(configFile),
-      undefined,
-      configFile,
-    )
-    .fileNames.map((file) => path.resolve(file));
+  return parsedByOlderApi(typescriptCompiler(), readJsonc(configFile), {
+    directory: path.dirname(configFile),
+    configPath: configFile,
+  }).fileNames.map((file) => path.resolve(file));
 }
 
 export function includedFileNames(
@@ -73,7 +60,7 @@ export function includedFileNames(
     .fileNames.map((file) => path.resolve(file));
 }
 
-function referencedConfigFile(projectDirectory: string, reference: unknown): string {
+export function referencedConfigFile(projectDirectory: string, reference: unknown): string {
   const target = path.resolve(projectDirectory, textOf(fieldOf(reference, 'path')));
   return path.extname(target) === '.json' ? target : path.join(target, PROJECT_TSCONFIG);
 }
@@ -97,7 +84,6 @@ export function isSolutionTsconfig(config: unknown): boolean {
 }
 
 const PROJECT_CONFIG = /(?:^|\/)tsconfig\.json$/u;
-const DEPENDENCY_FOLDER = /(?:^|\/)node_modules\//u;
 
 function referencedConfigs(projectRoot: string, config: string): string[] {
   return referencedTsconfigs(path.join(projectRoot, config)).map((file) =>
@@ -113,7 +99,7 @@ export function projectTsconfigs(
   const isHidden = hiddenFile ?? (() => false);
   const found = new Set(
     files.filter(
-      (file) => PROJECT_CONFIG.test(file) && !DEPENDENCY_FOLDER.test(file) && !isHidden(file),
+      (file) => PROJECT_CONFIG.test(file) && !DEPENDENCY_FOLDER_PATH.test(file) && !isHidden(file),
     ),
   );
   for (const config of found) {
@@ -128,11 +114,16 @@ export function checksJavascript(configFile: string): boolean {
   return parsedTsconfig(configFile).options.checkJs === true;
 }
 
+const NEWEST_LIB = 'esnext';
 const LIB_FILE = /^lib\.(.+)\.d\.ts$/u;
 
-export function projectLibs(projectDirectory: string, configName: string): string[] | undefined {
-  const { options } = parsedTsconfig(path.join(projectDirectory, configName));
-  return options.lib?.map((lib) => path.basename(lib).replace(LIB_FILE, '$1'));
+export function libNames(configFile: string): string[] | undefined {
+  const libs = parsedTsconfig(configFile).options.lib?.map((lib) =>
+    path.basename(lib).replace(LIB_FILE, '$1'),
+  );
+  return libs?.includes(NEWEST_LIB) === true
+    ? textsOf(writtenLibs(readJsonc(configFile), configFile)).map((lib) => lib.toLowerCase())
+    : libs;
 }
 
 const NO_INPUTS = 18003;

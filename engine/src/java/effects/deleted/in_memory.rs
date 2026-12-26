@@ -7,11 +7,12 @@ use crate::java::bytecode::code::opcodes::{CHECKCAST, GETFIELD, INVOKESTATIC};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::annotations::{Annotated, internal_name};
+use crate::java::effects::flow::lambdas::Use;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::walk::Walker;
 use crate::java::effects::jdk;
-use crate::java::effects::jpa::entities::{Entities, Relation};
+use crate::java::effects::jpa::entities::Entities;
 use crate::java::effects::kinds::summaries;
 use crate::java::effects::races::repositories::Repositories;
 use crate::java::effects::report::Report;
@@ -77,15 +78,16 @@ pub fn run(
     for read in QueryReads::new(program, soft).declared() {
         if soft.of(&read.entity).iter().any(|flag| flag.mentioned_in(&read.text)) {
             let declaring = read.declaring.as_deref().unwrap_or("");
-            rule.filtered_reads.insert(program::key(declaring, &read.name, &read.desc));
+            rule.filtered_reads
+                .insert(program::key(declaring, &read.name, &read.desc));
         }
     }
     let mut units: Vec<(String, Vec<Unit>)> = Vec::new();
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if !flow.analyzed() || flow.external || program.index.is_external(flow.owner_name()) {
             continue;
         }
-        for unit in rule.units(&flow) {
+        for unit in rule.units(flow) {
             match units.iter_mut().find(|(entity, _)| *entity == unit.entity) {
                 Some((_, known)) => known.push(unit),
                 None => units.push((unit.entity.clone(), vec![unit])),
@@ -109,85 +111,93 @@ fn includes_deleted(call: &Member) -> bool {
 
 impl InMemory<'_> {
     fn units(&self, flow: &Rc<MethodFlow>) -> Vec<Unit> {
-        let mut elements: Vec<String> = Vec::new();
-        let mut put = |entity: &str| {
-            if !elements.iter().any(|known| known == entity) {
-                elements.push(entity.to_string());
-            }
-        };
-        let loops = self.program.loops(flow);
-        for index in 0..flow.len() {
-            let Some(Operand::Type(cast)) =
-                flow.insn(index).filter(|_| flow.is(index, CHECKCAST)).map(|insn| &insn.operand)
-            else {
-                continue;
-            };
-            if self.soft.is_flagged(cast) && loops.iter().any(|found| found.contains(index)) {
-                put(cast);
-            }
+        let lambdas = self.program.lambdas(flow);
+        let bodies: Vec<Rc<MethodFlow>> = lambdas
+            .iter()
+            .flat_map(|lambda| lambda.bodies.iter().cloned())
+            .collect();
+        let mut elements = self.cast_in_loops(flow);
+        for lambda in lambdas.iter() {
+            elements.extend(self.elements_of(flow, lambda));
         }
-        let mut bodies: Vec<Rc<MethodFlow>> = Vec::new();
-        for lambda in self.program.lambdas(flow).iter() {
-            bodies.extend(lambda.bodies.iter().cloned());
-            let iterating =
-                lambda.consumer.and_then(|at| flow.call(at)).is_some_and(|call| self.walker.iterating(call));
-            if let Some(reference) = &lambda.reference {
-                let tag = match flow.dynamic(lambda.index).and_then(|made| made.arguments.get(1)) {
-                    Some(Const::Handle(made)) => made.tag,
-                    _ => 0,
-                };
-                if iterating && tag != H_INVOKESTATIC && lambda.captured == 0 && self.soft.is_flagged(&reference.owner)
-                {
-                    put(&reference.owner);
-                }
-            }
-            for body in &lambda.bodies {
-                let parameters = descriptor::arguments(&body.def().desc);
-                let last = parameters.last().map(|last| internal_name(last));
-                if let Some(last) = last.filter(|last| iterating && self.soft.is_flagged(last)) {
-                    put(last);
-                }
-            }
-        }
-        let mut units = Vec::new();
-        for entity in elements {
-            let (mut source, mut filtered_source) = (None, false);
-            let mut skipped = false;
-            for index in 0..flow.len() {
-                if source.is_some() || skipped {
-                    break;
-                }
-                let Some(call) = flow.call(index) else { continue };
-                let statical = flow.is(index, INVOKESTATIC);
-                let relation =
-                    if statical { None } else { self.entities.relation(&call.owner, &call.name, &call.desc) };
-                let targets =
-                    |relation: &&Relation| relation.collection && relation.target.as_deref() == Some(entity.as_str());
-                if relation.filter(targets).is_some() {
-                    if self.restricted(call) || includes_deleted(call) {
-                        skipped = true;
-                    } else {
-                        source = Some(index);
-                    }
-                } else if !statical
-                    && self.program.kinds.is_repository(&call.owner)
-                    && self.repositories.entity(&call.owner).as_deref() == Some(entity.as_str())
-                    && !includes_deleted(call)
-                    && !self.already_reported.contains(&format!("{}#{index}", self.key(flow)))
-                {
-                    source = Some(index);
-                    filtered_source = self.filtered_reads.contains(&program::key(&call.owner, &call.name, &call.desc));
-                }
-            }
-            if let Some(source) = source {
-                let guarded = filtered_source || self.checks(flow, &bodies, &entity);
-                units.push(Unit { flow: flow.clone(), entity, source, guarded });
-            }
-        }
-        units
+        let mut seen = HashSet::new();
+        elements.retain(|entity| seen.insert(entity.clone()));
+        let units = elements.into_iter().filter_map(|entity| {
+            let (source, is_filtered) = self.source(flow, &entity)?;
+            let guarded = is_filtered || self.checks(flow, &bodies, &entity);
+            Some(Unit {
+                flow: flow.clone(),
+                entity,
+                source,
+                guarded,
+            })
+        });
+        units.collect()
     }
 
-    fn key(&self, flow: &MethodFlow) -> String {
+    /// The soft-deleted entities a loop of the method casts to.
+    fn cast_in_loops(&self, flow: &MethodFlow) -> Vec<String> {
+        let loops = self.program.loops(flow);
+        let casts = (0..flow.len()).filter(|index| flow.is(*index, CHECKCAST));
+        casts
+            .filter_map(|index| match &flow.insn(index)?.operand {
+                Operand::Type(cast) => Some((index, cast)),
+                _ => None,
+            })
+            .filter(|(index, cast)| self.soft.is_flagged(cast) && loops.iter().any(|found| found.contains(*index)))
+            .map(|(_, cast)| cast.to_string())
+            .collect()
+    }
+
+    /// The soft-deleted entities a lambda or method reference is called with for each element.
+    fn elements_of(&self, flow: &MethodFlow, lambda: &Use) -> Vec<String> {
+        let consumer = lambda.consumer.and_then(|at| flow.call(at));
+        if !consumer.is_some_and(|call| self.walker.iterating(call)) {
+            return Vec::new();
+        }
+        let mut found = Vec::new();
+        if let Some(reference) = &lambda.reference {
+            let made = flow.dynamic(lambda.index).and_then(|made| made.arguments.get(1));
+            let is_static = matches!(made, Some(Const::Handle(made)) if made.tag == H_INVOKESTATIC);
+            if !is_static && lambda.captured == 0 {
+                found.push(reference.owner.to_string());
+            }
+        }
+        found.extend(lambda.bodies.iter().filter_map(|body| {
+            let last = descriptor::arguments(&body.def().desc)
+                .last()
+                .map(|last| internal_name(last))?;
+            Some(last.to_string())
+        }));
+        found.retain(|entity| self.soft.is_flagged(entity));
+        found
+    }
+
+    /// The first call that reads rows of the entity, and whether its query leaves the deleted ones out. Nothing when a
+    /// relation of the entity is restricted or meant to include them.
+    fn source(&self, flow: &MethodFlow, entity: &str) -> Option<(usize, bool)> {
+        for index in 0..flow.len() {
+            let Some(call) = flow.call(index).filter(|_| !flow.is(index, INVOKESTATIC)) else {
+                continue;
+            };
+            let relation = self.entities.relation(&call.owner, &call.name, &call.desc);
+            if relation.is_some_and(|relation| relation.collection && relation.target.as_deref() == Some(entity)) {
+                let is_left_out = self.restricted(call) || includes_deleted(call);
+                return (!is_left_out).then_some((index, false));
+            }
+            if self.program.kinds.is_repository(&call.owner)
+                && self.repositories.entity(&call.owner).as_deref() == Some(entity)
+                && !includes_deleted(call)
+                && !self.already_reported.contains(&format!("{}#{index}", Self::key(flow)))
+            {
+                let key = program::key(&call.owner, &call.name, &call.desc);
+                return Some((index, self.filtered_reads.contains(&key)));
+            }
+        }
+        None
+    }
+
+    fn key(flow: &MethodFlow) -> String {
         program::key(flow.owner_name(), &flow.def().name, &flow.def().desc)
     }
 
@@ -210,19 +220,30 @@ impl InMemory<'_> {
 
     fn passes_through_helper(&self, flow: &Rc<MethodFlow>, entity: &str) -> bool {
         for index in 0..flow.len() {
-            let Some(call) = flow.call(index).filter(|call| self.program.index.is_project(&call.owner)) else {
+            let Some(call) = flow
+                .call(index)
+                .filter(|call| self.program.index.is_project(&call.owner))
+            else {
                 continue;
             };
             let Some((declaring, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else {
                 continue;
             };
-            let Some(target) = self.program.body(&declaring, method) else { continue };
+            let Some(target) = self.program.body(&declaring, method) else {
+                continue;
+            };
             if Rc::ptr_eq(&target, flow) || !target.analyzed() {
                 continue;
             }
             let mut bodies = vec![target.clone()];
-            self.program.lambdas(&target).iter().for_each(|lambda| bodies.extend(lambda.bodies.iter().cloned()));
-            if bodies.iter().any(|body| (0..body.len()).any(|at| self.reads(body, at, entity))) {
+            self.program
+                .lambdas(&target)
+                .iter()
+                .for_each(|lambda| bodies.extend(lambda.bodies.iter().cloned()));
+            if bodies
+                .iter()
+                .any(|body| (0..body.len()).any(|at| self.reads(body, at, entity)))
+            {
                 return true;
             }
         }
@@ -232,7 +253,8 @@ impl InMemory<'_> {
     fn restricted(&self, getter: &Member) -> bool {
         let name = &*getter.name;
         let bare = ["get", "is"].iter().find_map(|prefix| {
-            name.strip_prefix(prefix).filter(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
+            name.strip_prefix(prefix)
+                .filter(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
         });
         let rest = bare.unwrap_or(name);
         let mut letters = rest.chars();
@@ -240,7 +262,9 @@ impl InMemory<'_> {
         let property: String = std::iter::once(jdk::lower(first)).chain(letters).collect();
         let ancestors = self.program.index.ancestors(&getter.owner);
         for kind in std::iter::once(&*getter.owner).chain(ancestors.order.iter().map(|it| &**it)) {
-            let Some(node) = self.program.index.node(kind) else { continue };
+            let Some(node) = self.program.index.node(kind) else {
+                continue;
+            };
             let fields = node
                 .class
                 .fields
@@ -262,7 +286,9 @@ impl InMemory<'_> {
         if let Some(call) = flow.call(index) {
             return self.named(entity, &call.owner, &call.name);
         }
-        let Some(field) = flow.field(index).filter(|_| flow.is(index, GETFIELD)) else { return false };
+        let Some(field) = flow.field(index).filter(|_| flow.is(index, GETFIELD)) else {
+            return false;
+        };
         self.program.index.is_subtype(entity, &field.owner)
             && self.soft.of(entity).iter().any(|flag| *flag.property == *field.name)
     }
@@ -280,7 +306,9 @@ impl InMemory<'_> {
     }
 
     fn add(&mut self, unit: &Unit, guarded: usize, total: usize) {
-        let Some(flag) = self.soft.of(&unit.entity).first() else { return };
+        let Some(flag) = self.soft.of(&unit.entity).first() else {
+            return;
+        };
         let entity = simple(&unit.entity);
         let call = unit.flow.call(unit.source).expect("a unit's source is a call");
         let extra = vec![
@@ -290,7 +318,7 @@ impl InMemory<'_> {
             ("guarded", guarded.into()),
             ("units", total.into()),
         ];
-        let detail = format!("{}|{entity}", unit.flow.name);
+        let detail = format!("{}|{entity}", unit.flow.name());
         self.report.add(RULE, &unit.flow, unit.source, detail, extra);
     }
 }

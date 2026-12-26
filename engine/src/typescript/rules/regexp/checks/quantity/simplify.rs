@@ -7,11 +7,14 @@ use crate::typescript::rules::regexp::analysis::{
 use crate::typescript::rules::regexp::ast::{Id, Kind};
 use crate::typescript::rules::regexp::automata::can_absorb;
 use crate::typescript::rules::regexp::automata::parser::Parser;
-use std::cell::RefCell;
 use crate::typescript::rules::regexp::checks::quantifiers::{Quant, quant_text};
+use std::cell::RefCell;
 
 fn contains_assertions(analysis: &Analysis, id: Id) -> bool {
-    analysis.pattern.descendants(id).any(|at| matches!(analysis.pattern.node(at).kind, Kind::Assertion(_)))
+    analysis
+        .pattern
+        .descendants(id)
+        .any(|at| matches!(analysis.pattern.node(at).kind, Kind::Assertion(_)))
 }
 
 /// `isNonFinite`: some quantifier outside lookarounds repeats a consuming element without bound.
@@ -42,7 +45,11 @@ fn every_maybe(items: &[Id], mut test: impl FnMut(Id) -> Option<bool>) -> Every 
             Some(true) => {}
         }
     }
-    if maybe.is_empty() { Every::Known(true) } else { Every::Maybe(maybe) }
+    if maybe.is_empty() {
+        Every::Known(true)
+    } else {
+        Every::Maybe(maybe)
+    }
 }
 
 struct Simplify<'a, 'p, 'q> {
@@ -120,7 +127,12 @@ impl Simplify<'_, '_, '_> {
         if is_potentially_zero_length(self.analysis.pattern, quantifier, self.analysis.flags) {
             return None;
         }
-        tails(self.analysis, self.analysis.pattern.node(quantifier).children[0], self.backward, 0)
+        tails(
+            self.analysis,
+            self.analysis.pattern.node(quantifier).children[0],
+            self.backward,
+            0,
+        )
     }
 
     /// `removeTargetQuantifier`.
@@ -175,7 +187,11 @@ fn tails(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Option<Ve
         Kind::Quantifier => Some(vec![id]),
         Kind::Group | Kind::CapturingGroup => {
             let alternatives = node.children.iter();
-            union(alternatives.map(|alternative| tails(analysis, *alternative, backward, depth + 1)).collect())
+            union(
+                alternatives
+                    .map(|alternative| tails(analysis, *alternative, backward, depth + 1))
+                    .collect(),
+            )
         }
         Kind::Alternative => {
             let mut elements = node.children.clone();
@@ -189,7 +205,7 @@ fn tails(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Option<Ve
                 return (pattern.node(element).kind == Kind::Quantifier).then(|| vec![element]);
             }
             let parent = pattern.parent(id)?;
-            if matches!(pattern.node(parent).kind, Kind::Pattern | Kind::Assertion(_)) {
+            if pattern.node(parent).kind.is_boundary() {
                 return None;
             }
             preceding(analysis, parent, backward, depth + 1)
@@ -221,8 +237,11 @@ fn preceding(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Optio
     }
     let elements = &held.children;
     let index = elements.iter().position(|at| *at == id).unwrap_or(0);
-    let before: Vec<Id> =
-        if backward { elements[index + 1..].to_vec() } else { elements[..index].iter().rev().copied().collect() };
+    let before: Vec<Id> = if backward {
+        elements[index + 1..].to_vec()
+    } else {
+        elements[..index].iter().rev().copied().collect()
+    };
     for element in before {
         if is_empty(pattern, element, analysis.flags) {
             continue;
@@ -249,7 +268,13 @@ pub fn can_simplify(analysis: &Analysis, parser: &RefCell<Parser>, quantifier: I
     }
     let backward = matches_backward(pattern, quantifier);
     let initial = preceding(analysis, quantifier, backward, 0)?;
-    Simplify { analysis, parser, quantifier, backward }.absorb(initial, 0)
+    Simplify {
+        analysis,
+        parser,
+        quantifier,
+        backward,
+    }
+    .absorb(initial, 0)
 }
 
 /// The replacement `fixSimplifyQuantifier` writes for the quantifier.
@@ -260,6 +285,13 @@ pub fn replacement(analysis: &Analysis, quantifier: Id) -> Option<String> {
     Some(match node.min {
         0.0 => String::new(),
         1.0 => element,
-        min => element + &quant_text(Quant { min, max: min, greedy: Some(true) }),
+        min => {
+            element
+                + &quant_text(Quant {
+                    min,
+                    max: min,
+                    greedy: Some(true),
+                })
+        }
     })
 }

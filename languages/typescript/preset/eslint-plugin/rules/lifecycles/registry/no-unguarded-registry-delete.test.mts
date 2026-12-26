@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-registry-delete.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/providers/registry.ts';
@@ -12,8 +11,13 @@ const ok = (code: string) => ({ filename, code });
 const inClass = (body: string) =>
   `class Registry { private readonly providers = new Map<string, P>(); ${body} }`;
 
-tester.run('no-unguarded-registry-delete', rule, {
+tester.run('no-unguarded-registry-delete', {
   valid: [
+    ok(
+      inClass(
+        `register(vendor: string, provider: P) { this.providers.set(vendor, provider); return () => { if (provider === this.providers.get(vendor)) { this.providers.delete(vendor); } }; }`,
+      ),
+    ),
     ok(
       inClass(
         `register(vendor: string, provider: P) { this.providers.set(vendor, provider); return toDisposable(() => { if (this.providers.get(vendor) !== provider) { return; } this.providers.delete(vendor); }); }`,
@@ -80,6 +84,7 @@ tester.run('no-unguarded-registry-delete', rule, {
     ok(
       `const m = new Map<string, H>(); export function put(key: string, h: H) { if (!m.get(key)) { m.set(key, h); } return () => { m.delete(key); }; }`,
     ),
+    ok(`const map = new Map<string, H>(); map.delete(name);`),
   ],
   invalid: [
     bad(
@@ -107,6 +112,14 @@ tester.run('no-unguarded-registry-delete', rule, {
       inClass(
         `register(vendor: string, provider: P) { this.providers.set(vendor, provider); return toDisposable(() => { if (this.providers.get(vendor)) { this.providers.delete(vendor); } }); }`,
       ),
+    ),
+    bad(
+      inClass(
+        `register(vendor: string = 'a', provider: P) { this.providers.set(vendor, provider); return () => { this.providers.delete(vendor); }; }`,
+      ),
+    ),
+    bad(
+      `const map = new Map<string, H>(); export function on(name: string, handler: H) { once(() => { map.set(name, handler); }); return () => { map.delete(name); }; }`,
     ),
   ],
 });

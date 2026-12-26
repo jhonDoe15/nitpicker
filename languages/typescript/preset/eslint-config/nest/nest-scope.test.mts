@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import tseslint from 'typescript-eslint';
+import { tseslint } from '../registry/policy-plugins.mts';
 import { ESLint } from 'eslint';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,11 +10,9 @@ import { nestClassMessage } from './nest-forms.mts';
 import { isNestProject, nestEntryPoints } from './nest-project.mts';
 import { fieldOf, listOf, objectOf, textOf } from '../../../../../shared/values/readers.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
 import { nestScopeConfigFor } from './nest-scope.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 
 const roots: string[] = [];
 

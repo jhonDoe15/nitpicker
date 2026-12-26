@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { designFiles } from './design-files.mts';
-import { textsOf } from '../../../../../shared/values/readers.mts';
 import { designDistributions } from './design-distributions.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-function designFilesOf(request: unknown, sources: readonly string[]): string[] {
-  return textsOf(Reflect.apply(designFiles, undefined, [request, sources]));
-}
 
 function project(files: Readonly<Record<string, string>>) {
   const root = temporaryRoot('nitpicker-python-design-');
@@ -34,7 +29,7 @@ describe('choosing the files the design facts cover', () => {
     const sources = Object.keys(files).sort();
 
     expect(
-      designFilesOf(
+      designFiles(
         { projectRoot, project: { sourceRoots: ['app'] }, exclude: ['app/skipped.py'] },
         sources,
       ),

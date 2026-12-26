@@ -1,19 +1,25 @@
 //! UnnecessarilyVisible, UnnecessaryTestMethodPrefix, DoNotClaimAnnotations and UnsafeFinalization.
-use super::consts::{constant, Const};
+use super::Context;
+use super::consts::{Const, constant};
 use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
+use super::gradle_managed::in_gradle_managed_type;
 use super::hierarchy::{declared_method, has_annotation, overrides};
 use super::lookup::field_of;
 use super::nodes::name_position;
 use super::parts::arguments;
 use super::positions::preferred;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
 use crate::java::helpers::has_modifier;
-use crate::java::types::model::Type;
+use crate::java::types::model::{Method, Type};
 use tree_sitter::Node;
 
-const INJECT: [&str; 3] = ["com.google.inject.Inject", "javax.inject.Inject", "jakarta.inject.Inject"];
+const INJECT: [&str; 3] = [
+    "com.google.inject.Inject",
+    "javax.inject.Inject",
+    "jakarta.inject.Inject",
+];
 const FRAMEWORK: [&str; 10] = [
     "com.google.inject.Inject",
     "javax.inject.Inject",
@@ -28,20 +34,32 @@ const FRAMEWORK: [&str; 10] = [
 ];
 
 pub fn unnecessarily_visible(context: &Context, method: Node) {
-    if !matches!(method.kind(), "method_declaration" | "constructor_declaration") {
+    if !matches!(method.tag(), "method_declaration" | "constructor_declaration") {
         return;
     }
     if !has_modifier(method, "public") && !has_modifier(method, "protected") {
         return;
     }
+    if in_gradle_managed_type(context, method) {
+        return;
+    }
     let present = context.resolver.annotation_names(method);
-    let found: Vec<&str> = FRAMEWORK.iter().copied().filter(|name| present.iter().any(|annotation| annotation == name)).collect();
-    if found.is_empty() || method.kind() == "method_declaration" && overrides(context, method) || has_annotation(context, method, "VisibleForTesting") {
+    let found: Vec<&str> = FRAMEWORK
+        .iter()
+        .copied()
+        .filter(|name| present.iter().any(|annotation| annotation == name))
+        .collect();
+    if found.is_empty()
+        || method.kind() == "method_declaration" && overrides(context, method)
+        || has_annotation(context, method, "VisibleForTesting")
+    {
         return;
     }
     let mut message = "Some methods (such as those annotated with @Inject or @Provides) are only intended to be called by a framework, and so should have default visibility.".to_string();
     if found.iter().any(|name| INJECT.contains(name)) {
-        message.push_str(" If this is only for testing purposes, consider annotating the element with @VisibleForTesting.");
+        message.push_str(
+            " If this is only for testing purposes, consider annotating the element with @VisibleForTesting.",
+        );
     }
     let fix = remove_modifiers(Fix::new(), method, &["public", "protected"]);
     context.report_fixed("UnnecessarilyVisible", method, name_position(method), &message, &[fix]);
@@ -50,18 +68,29 @@ pub fn unnecessarily_visible(context: &Context, method: Node) {
 pub fn unnecessary_test_method_prefix(context: &Context, root: Node) {
     let mut sites: Vec<Node> = Vec::new();
     walk(root, |node| {
-        if node.kind() != "method_declaration" || context.suppressed("UnnecessaryTestMethodPrefix", node) {
+        if node.tag() != "method_declaration" || context.suppressed("UnnecessaryTestMethodPrefix", node) {
             return;
         }
-        let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
-        if !name.starts_with("test") || name == "test" || !context.resolver.annotation_names(node).iter().any(|annotation| annotation == "org.junit.Test") {
+        let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
+            return;
+        };
+        if !name.starts_with("test")
+            || name == "test"
+            || !context
+                .resolver
+                .annotation_names(node)
+                .iter()
+                .any(|annotation| annotation == "org.junit.Test")
+        {
             return;
         }
         sites.push(node);
     });
     let mut fix = Fix::new();
     for site in &sites {
-        let Some(name) = site.child_by_field_name("name") else { return };
+        let Some(name) = site.child_by_field_name("name") else {
+            return;
+        };
         let text = context.text(name);
         let mut rest = text[4..].chars();
         let replacement = match rest.next() {
@@ -83,7 +112,12 @@ pub fn unnecessary_test_method_prefix(context: &Context, root: Node) {
 fn collect_returns<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
     for part in children(node) {
         match part.kind() {
-            "lambda_expression" | "class_declaration" | "class_body" | "enum_declaration" | "record_declaration" | "interface_declaration" => {}
+            "lambda_expression"
+            | "class_declaration"
+            | "class_body"
+            | "enum_declaration"
+            | "record_declaration"
+            | "interface_declaration" => {}
             "return_statement" => {
                 found.push(part);
                 collect_returns(part, found);
@@ -94,26 +128,44 @@ fn collect_returns<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
 }
 
 pub fn do_not_claim_annotations(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("name").is_none_or(|name| context.text(name) != "process") {
+    if method.tag() != "method_declaration"
+        || method
+            .child_by_field_name("name")
+            .is_none_or(|name| context.text(name) != "process")
+    {
         return;
     }
-    let Some((info, declared)) = declared_method(context, method) else { return };
+    let Some((info, declared)) = declared_method(context, method) else {
+        return;
+    };
     if declared.returns != Type::Primitive("boolean") || declared.parameters.len() != 2 {
         return;
     }
-    if declared.parameters[0].name() != "java.util.Set" || declared.parameters[1].name() != "javax.annotation.processing.RoundEnvironment" {
+    if declared.parameters[0].name() != "java.util.Set"
+        || declared.parameters[1].name() != "javax.annotation.processing.RoundEnvironment"
+    {
         return;
     }
-    if !context.resolver.index.is_subtype(&info.name, "javax.annotation.processing.Processor") {
+    if !context
+        .resolver
+        .index
+        .is_subtype(&info.name, "javax.annotation.processing.Processor")
+    {
         return;
     }
-    let Some(body) = method.child_by_field_name("body") else { return };
+    let Some(body) = method.child_by_field_name("body") else {
+        return;
+    };
     let mut returns = Vec::new();
     collect_returns(body, &mut returns);
-    let value = |statement: Node| statement.named_child(0).and_then(|expression| match constant(context, expression) {
-        Some(Const::Bool(flag)) => Some(flag),
-        _ => None,
-    });
+    let value = |statement: Node| {
+        statement
+            .named_child(0)
+            .and_then(|expression| match constant(context, expression) {
+                Some(Const::Bool(flag)) => Some(flag),
+                _ => None,
+            })
+    };
     returns.retain(|statement| value(*statement) != Some(false));
     let Some(first) = returns.first().copied() else { return };
     let mut fix = Fix::new();
@@ -122,7 +174,8 @@ pub fn do_not_claim_annotations(context: &Context, method: Node) {
             fix = fix.and(expression.start_byte(), expression.end_byte(), "false");
         }
     }
-    let message = "Don't 'claim' annotations in annotation processors; Processor#process should unconditionally return `false`";
+    let message =
+        "Don't 'claim' annotations in annotation processors; Processor#process should unconditionally return `false`";
     context.report_fixed("DoNotClaimAnnotations", first, first.start_byte(), message, &[fix]);
 }
 
@@ -133,7 +186,9 @@ fn enclosing_method_tree(call: Node) -> Option<Node> {
         match at.kind() {
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => return Some(at),
             "class_declaration" | "lambda_expression" => return None,
-            "class_body" if parent(at).is_some_and(|owner| owner.kind() == "object_creation_expression") => return None,
+            "class_body" if parent(at).is_some_and(|owner| owner.kind() == "object_creation_expression") => {
+                return None;
+            }
             _ => {}
         }
         current = parent(at);
@@ -142,50 +197,77 @@ fn enclosing_method_tree(call: Node) -> Option<Node> {
 }
 
 fn member_of(context: &Context, class: &str, owner: &str, private: bool) -> bool {
-    class == owner || !private && context.resolver.index.lineage(class).iter().any(|ancestor| ancestor == owner)
+    class == owner
+        || !private
+            && context
+                .resolver
+                .index
+                .lineage(class)
+                .iter()
+                .any(|ancestor| ancestor == owner)
 }
 
 pub fn unsafe_finalization(context: &Context, call: Node) {
-    if call.kind() != "method_invocation" {
+    if call.tag() != "method_invocation" {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(call) else { return };
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return;
+    };
     if !resolved.method.is_static || resolved.method.detail.access & 0x100 == 0 {
         return;
     }
-    let Some(method) = enclosing_method_tree(call) else { return };
+    let Some(method) = enclosing_method_tree(call) else {
+        return;
+    };
     if method.kind() != "method_declaration" || has_modifier(method, "static") {
         return;
     }
-    let Some(class) = super::parts::enclosing_class(context, call) else { return };
+    let Some(class) = super::parts::enclosing_class(context, call) else {
+        return;
+    };
     let list = arguments(call);
-    let mut instance_state = false;
-    for argument in &list {
-        let Some((owner, field)) = field_of(context, *argument) else { continue };
-        let integral = matches!(field.kind.clone().unboxed_or_same(), Type::Primitive("int" | "long"));
-        instance_state |= integral && member_of(context, &class, &owner.name, field.is_private);
-    }
-    if !instance_state || list.iter().any(|argument| argument.kind() == "this") {
+    let is_state = |argument: &Node| {
+        field_of(context, *argument).is_some_and(|(owner, field)| {
+            matches!(field.kind.clone().unboxed_or_same(), Type::Primitive("int" | "long"))
+                && member_of(context, &class, &owner.name, field.is_private)
+        })
+    };
+    if !list.iter().any(is_state)
+        || list.iter().any(|argument| argument.kind() == "this")
+        || !is_finalized(context, &class, method)
+        || has_fence(context)
+    {
         return;
     }
+    let message = "Finalizer may run before native code finishes execution";
+    context.report_fixed("UnsafeFinalization", call, preferred(context, call), message, &[]);
+}
+
+/// Whether the class has a finalizer that may run while `method`, which is not the finalizer itself, does.
+fn is_finalized(context: &Context, class: &str, method: Node) -> bool {
     let index = context.resolver.index;
-    let lineage = index.lineage(&class);
-    let finalizer_field = lineage.iter().filter_map(|name| index.get(name)).any(|info| info.fields.iter().any(|field| field.kind == Type::class("com.google.common.labs.base.Finalizer")));
-    if !finalizer_field {
-        let Some(owner) = lineage.iter().find(|name| index.get(name).is_some_and(|info| info.methods.iter().any(|candidate| candidate.name == "finalize" && candidate.parameters.is_empty() && (**name == class || !candidate.is_private)))) else { return };
-        let own = declared_method(context, method).is_some_and(|(_, declared)| declared.name == "finalize" && declared.parameters.is_empty());
-        if *owner == "java.lang.Object" || *owner == class && own {
-            return;
-        }
+    let lineage = index.lineage(class);
+    let infos = || lineage.iter().filter_map(|name| index.get(name));
+    let finalizer = Type::class("com.google.common.labs.base.Finalizer");
+    if infos().any(|info| info.fields.iter().any(|field| field.kind == finalizer)) {
+        return true;
     }
+    let is_finalize = |method: &Method| method.name == "finalize" && method.parameters.is_empty();
+    let owner = infos().find(|info| {
+        let mut methods = info.methods.iter();
+        methods.any(|candidate| is_finalize(candidate) && (info.name == class || !candidate.is_private))
+    });
+    let is_own = || declared_method(context, method).is_some_and(|(_, declared)| is_finalize(declared));
+    owner.is_some_and(|owner| owner.name != "java.lang.Object" && !(owner.name == class && is_own()))
+}
+
+fn has_fence(context: &Context) -> bool {
+    use super::call_match::static_on_class;
     let mut fenced = false;
     walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "method_invocation" && super::call_match::static_on_class(context, node, "java.lang.ref.Reference", &["reachabilityFence"]) {
-            fenced = true;
-        }
+        fenced |= node.kind() == "method_invocation"
+            && static_on_class(context, node, "java.lang.ref.Reference", &["reachabilityFence"]);
     });
-    if fenced {
-        return;
-    }
-    context.report_fixed("UnsafeFinalization", call, preferred(context, call), "Finalizer may run before native code finishes execution", &[]);
+    fenced
 }

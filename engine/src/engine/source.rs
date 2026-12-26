@@ -1,5 +1,6 @@
 use tree_sitter::{Node, Tree};
 
+#[derive(Clone)]
 pub struct SourceFile {
     pub path: String,
     pub text: String,
@@ -7,10 +8,51 @@ pub struct SourceFile {
     pub names: Names,
     /// Byte offsets in `text` of each `\n` that stands for a lone `\r` of the file as written.
     pub lone_returns: Vec<usize>,
+    pub above: AttributesAbove,
+    pub patterns: PatternSites,
 }
 
+/// For each node with attributes written right before it, comments between them skipped, their byte ranges, nearest
+/// first. Read for the whole tree at once: asking tree-sitter for the siblings of one node after another walks them
+/// again every time.
+#[derive(Default, Clone)]
+pub struct AttributesAbove(std::sync::OnceLock<std::collections::HashMap<usize, Vec<std::ops::Range<usize>>>>);
+
+impl AttributesAbove {
+    fn read(root: Node) -> std::collections::HashMap<usize, Vec<std::ops::Range<usize>>> {
+        let mut found = std::collections::HashMap::new();
+        let mut cursor = root.walk();
+        let mut run = Vec::new();
+        let mut outer = Vec::new();
+        loop {
+            let node = cursor.node();
+            if !run.is_empty() {
+                found.insert(node.id(), run.iter().rev().cloned().collect());
+            }
+            match node.kind() {
+                "attribute_item" => run.push(node.byte_range()),
+                "line_comment" | "block_comment" => {}
+                _ => run.clear(),
+            }
+            if cursor.goto_first_child() {
+                outer.push(std::mem::take(&mut run));
+                continue;
+            }
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    return found;
+                }
+                run = outer.pop().unwrap_or_default();
+            }
+        }
+    }
+}
+
+/// Where the pattern variables of a Java file are, by the scope that holds them, found on first use.
+pub type PatternSites = std::sync::OnceLock<std::collections::HashMap<usize, Vec<(usize, usize)>>>;
+
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Names(Vec<(usize, usize, String)>);
 
 impl Names {
@@ -19,7 +61,10 @@ impl Names {
         Names(names)
     }
     fn get(&self, start: usize, end: usize) -> Option<&str> {
-        let at = self.0.binary_search_by_key(&(start, end), |(from, to, _)| (*from, *to)).ok()?;
+        let at = self
+            .0
+            .binary_search_by_key(&(start, end), |(from, to, _)| (*from, *to))
+            .ok()?;
         Some(&self.0[at].2)
     }
 }
@@ -31,7 +76,8 @@ pub struct Token {
 }
 
 /// A source file's text as PMD and Checkstyle read it (both decode with the JDK, `super::encoding::decode_utf8`): no
-/// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts lines as if the mark were still there (#2164); the engine reports the true place.
+/// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts
+/// lines as if the mark were still there (#2164); the engine reports the true place.
 pub fn read_text(path: &std::path::Path) -> Option<String> {
     read_source(path, None).map(|(text, _)| text)
 }
@@ -73,11 +119,23 @@ pub fn normalize(text: &str) -> (String, Vec<usize>) {
 }
 
 impl SourceFile {
+    pub fn attributes_above(&self, node: Node) -> Vec<&str> {
+        let above = self
+            .above
+            .0
+            .get_or_init(|| AttributesAbove::read(self.tree.root_node()));
+        above
+            .get(&node.id())
+            .into_iter()
+            .flatten()
+            .map(|range| &self.text[range.clone()])
+            .collect()
+    }
     pub fn text_of(&self, node: Node) -> &str {
-        if !self.names.0.is_empty() {
-            if let Some(name) = self.names.get(node.start_byte(), node.end_byte()) {
-                return name;
-            }
+        if !self.names.0.is_empty()
+            && let Some(name) = self.names.get(node.start_byte(), node.end_byte())
+        {
+            return name;
         }
         &self.text[node.byte_range()]
     }
@@ -85,12 +143,17 @@ impl SourceFile {
     /// splits comment text on `\n` only, so a few of its checks see a lone `\r` as part of a line.
     pub fn as_written(&self, range: std::ops::Range<usize>) -> std::borrow::Cow<'_, str> {
         let from = self.lone_returns.partition_point(|&at| at < range.start);
-        let inside: Vec<usize> = self.lone_returns[from..].iter().copied().take_while(|&at| at < range.end).collect();
+        let inside: Vec<usize> = self.lone_returns[from..]
+            .iter()
+            .copied()
+            .take_while(|&at| at < range.end)
+            .collect();
         let mut text = std::borrow::Cow::Borrowed(&self.text[range.clone()]);
         if !inside.is_empty() {
             let mut owned = text.into_owned();
             for at in inside {
-                owned.replace_range(at - range.start..at - range.start + 1, "\r");
+                let at = at - range.start;
+                owned.replace_range(at..=at, "\r");
             }
             text = std::borrow::Cow::Owned(owned);
         }
@@ -104,8 +167,18 @@ impl SourceFile {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many walks over a whole file this thread started, so tests can see that none runs per member.
+    pub static FILE_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Depth-first walk over every node, named or not.
 pub fn walk<'t>(root: Node<'t>, mut visit: impl FnMut(Node<'t>)) {
+    #[cfg(test)]
+    if root.parent().is_none() {
+        FILE_WALKS.with(|walks| walks.set(walks.get() + 1));
+    }
     let mut cursor = root.walk();
     loop {
         visit(cursor.node());
@@ -123,12 +196,12 @@ pub fn walk<'t>(root: Node<'t>, mut visit: impl FnMut(Node<'t>)) {
     }
 }
 
-pub fn children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.children(&mut cursor).collect()
 }
 
-pub fn named_children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn named_children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor).collect()
 }
@@ -162,22 +235,21 @@ impl std::hash::Hasher for IdHasher {
     }
 }
 
-type Parents = std::collections::HashMap<usize, Node<'static>, std::hash::BuildHasherDefault<IdHasher>>;
+type Found = std::collections::HashMap<usize, Node<'static>, std::hash::BuildHasherDefault<IdHasher>>;
 
-/// The parents of one tree, and the inner expression of each of its parenthesized expressions found so far.
+/// The inner expression of each parenthesized expression of one tree found so far.
 struct Table {
     root: usize,
-    parents: Parents,
-    unwrapped: Parents,
+    unwrapped: Found,
 }
 
 thread_local! {
     static TABLE: std::cell::RefCell<Option<Table>> = const { std::cell::RefCell::new(None) };
 }
 
-/// While it lives, `parent` answers from a table of the tree it was made for. tree-sitter finds a parent by
-/// walking down from the root, which is slow for the many walks up that name and type lookups make. A table made
-/// for the tree that already has one reuses it; a table for another tree stands in for it until dropped.
+/// While it lives, `unparenthesized` remembers what it found in the tree it was made for, and `in_table_of` knows
+/// the tree. A table made for the tree that already has one reuses it; a table for another tree stands in for it
+/// until dropped.
 pub struct ParentTable {
     replaced: Option<Option<Table>>,
 }
@@ -188,31 +260,13 @@ impl ParentTable {
         if TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id())) {
             return ParentTable { replaced: None };
         }
-        let mut parents = Parents::default();
-        let mut cursor = root.walk();
-        let mut above: Vec<Node> = Vec::new();
-        'walk: loop {
-            let node = cursor.node();
-            if let Some(parent) = above.last() {
-                // SAFETY: the entry is only read while the table lives, and the table is dropped before the tree.
-                parents.insert(node.id(), unsafe { std::mem::transmute::<Node<'_>, Node<'static>>(*parent) });
-            }
-            if cursor.goto_first_child() {
-                above.push(node);
-                continue;
-            }
-            loop {
-                if cursor.goto_next_sibling() {
-                    break;
-                }
-                if !cursor.goto_parent() {
-                    break 'walk;
-                }
-                above.pop();
-            }
+        let made = Table {
+            root: root.id(),
+            unwrapped: Found::default(),
+        };
+        ParentTable {
+            replaced: Some(TABLE.with(|table| table.borrow_mut().replace(made))),
         }
-        let made = Table { root: root.id(), parents, unwrapped: Parents::default() };
-        ParentTable { replaced: Some(TABLE.with(|table| table.borrow_mut().replace(made))) }
     }
 }
 
@@ -224,7 +278,7 @@ impl Drop for ParentTable {
     }
 }
 
-/// `parent` as a method, in place of tree-sitter's `Node::parent`, which walks down from the root on every call.
+/// `parent` as a method.
 pub trait Up<'t> {
     fn up(&self) -> Option<Node<'t>>;
 }
@@ -237,7 +291,11 @@ impl<'t> Up<'t> for Node<'t> {
 
 /// Climbs from `state` with `next`, which gives the answer or the state one step up. Every state passed keeps the
 /// answer in `memo`, so a rule that climbs from every node of a deep tree passes each node once.
-pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collections::HashMap<K, T>, mut state: K, next: impl Fn(K) -> Result<T, K>) -> T {
+pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(
+    memo: &mut std::collections::HashMap<K, T>,
+    mut state: K,
+    next: impl Fn(K) -> Result<T, K>,
+) -> T {
     let mut passed = Vec::new();
     let answer = loop {
         if let Some(&known) = memo.get(&state) {
@@ -255,24 +313,19 @@ pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collection
     answer
 }
 
-/// The parent of a node, from the table of the current thread when there is one.
-#[allow(clippy::disallowed_methods)]
-pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    let known = TABLE.with(|table| table.borrow().as_ref().map(|table| table.parents.get(&node.id()).copied()));
-    match known {
-        Some(Some(parent)) => Some(parent),
-        _ => node.parent(),
-    }
+pub fn parent(node: Node<'_>) -> Option<Node<'_>> {
+    node.parent()
 }
 
-/// Whether `node` is a node of the tree under `root`, as far as the table of the current thread knows: false when
-/// no table of that tree is live.
+/// Whether `node` is a node of the tree under `root` and the current thread has the table of that tree.
 pub fn in_table_of(root: Node, node: Node) -> bool {
-    TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id() && (node.id() == root.id() || table.parents.contains_key(&node.id()))))
+    root.shares_tree(&node) && TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id()))
 }
 
 fn first_inner(node: Node) -> Option<Node> {
-    named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment"))
+    named_children(node)
+        .into_iter()
+        .find(|inner| !inner.kind().ends_with("comment"))
 }
 
 /// The expression inside any number of parentheses (the innermost parenthesized expression when it holds none).
@@ -282,8 +335,14 @@ pub fn unparenthesized(node: Node) -> Node {
         return node;
     }
     let known = |at: Node| {
-        let mine = |table: &&Table| table.parents.contains_key(&at.id());
-        TABLE.with(|table| table.borrow().as_ref().filter(mine).map(|table| table.unwrapped.get(&at.id()).copied()))
+        let mine = |table: &&Table| table.root == at.root().id();
+        TABLE.with(|table| {
+            table
+                .borrow()
+                .as_ref()
+                .filter(mine)
+                .map(|table| table.unwrapped.get(&at.id()).copied())
+        })
     };
     let Some(cached) = known(node) else {
         let mut current = node;
@@ -313,7 +372,7 @@ pub fn unparenthesized(node: Node) -> Node {
     }
     TABLE.with(|table| {
         if let Some(table) = table.borrow_mut().as_mut() {
-            // SAFETY: as for the parents, the entry is only read while the table of this tree lives.
+            // SAFETY: the entry is only read while the table lives, and the table is dropped before the tree.
             let found = unsafe { std::mem::transmute::<Node<'_>, Node<'static>>(current) };
             table.unwrapped.extend(passed.into_iter().map(|id| (id, found)));
         }

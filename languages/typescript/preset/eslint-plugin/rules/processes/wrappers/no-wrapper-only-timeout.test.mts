@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-wrapper-only-timeout.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -9,7 +8,7 @@ function invalid(code: string, wrapper: string) {
   return { code, errors: [{ messageId: 'wrapperOnlyTimeout', data: { wrapper } }] };
 }
 
-tester.run('no-wrapper-only-timeout', rule, {
+tester.run('no-wrapper-only-timeout', {
   valid: [
     `${CP} spawnSync('git', ['status'], { timeout: 60_000 });`,
     `${CP} execFileSync('java', ['-jar', 'tool.jar'], { timeout: 60_000 });`,
@@ -70,4 +69,15 @@ tester.run('no-wrapper-only-timeout', rule, {
       '`yarn`',
     ),
   ],
+});
+
+tester.run('no-wrapper-only-timeout unreadable commands', {
+  valid: [
+    `${CP} export const run = (command) => execSync(command, { timeout: 1000 });`,
+    `${CP} export const run = (command) => spawnSync(command, [], { shell: true, timeout: 1000 });`,
+    `${CP} spawnSync('bash', ['-c'], { timeout: 1000 });`,
+    `${CP} execSync('git status', { timeout: null });`,
+    "import spawn from 'cross-spawn'; spawn.sync('node', ['x.js'], { timeout: 1000 });",
+  ],
+  invalid: [],
 });

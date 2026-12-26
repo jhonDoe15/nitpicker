@@ -12,6 +12,7 @@ use crate::typescript::rules::test_runtime::runner_apis::{Apis, fake_timer_chang
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use direct_writes::WriteTracker;
 use restore_hook::restore_hook_fix;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use timers::restored_clock;
 
@@ -37,7 +38,10 @@ struct Tracked<'v> {
 fn clock_restore(kind: &str) -> Option<(&'static str, &'static str)> {
     match kind {
         "vitest" => Some(("`afterEach(() => { vi.useRealTimers(); });`", "vi.advanceTimersByTime")),
-        "jest" => Some(("`afterEach(() => { jest.useRealTimers(); });`", "jest.advanceTimersByTime")),
+        "jest" => Some((
+            "`afterEach(() => { jest.useRealTimers(); });`",
+            "jest.advanceTimersByTime",
+        )),
         "node" => Some((
             "`afterEach(() => { mock.timers.reset(); });`, or enable them on the test context (`t.mock.timers.enable()`), which resets when the test ends",
             "(ms) => mock.timers.tick(ms)",
@@ -59,18 +63,27 @@ fn stub_restore(stub: &str) -> Option<&'static str> {
 }
 
 fn is_restoring_hook(node: Node) -> bool {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("Identifier"));
-    callee.and_then(|callee| callee.name()).is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("Identifier"));
+    callee
+        .and_then(|callee| callee.name())
+        .is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
 }
 
 /// `isRestoreCallHook`: a hook, named alone or as a member (`t.after`, `test.beforeEach`), whose restore calls clean up
 /// before the next test runs; `beforeEach` counts, since it runs before each test that follows.
 fn is_restore_call_hook(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
     let name = if callee.is("Identifier") {
         callee.name()
     } else if callee.is("MemberExpression") && !callee.flag("computed") {
-        callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name())
+        callee
+            .node("property")
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| property.name())
     } else {
         None
     };
@@ -82,8 +95,11 @@ fn is_module_level(node: Node) -> bool {
 }
 
 fn is_root_hook_method(node: Node) -> bool {
-    let key = node.node("key").filter(|key| node.is("Property") && key.is("Identifier"));
-    key.and_then(|key| key.name()).is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
+    let key = node
+        .node("key")
+        .filter(|key| node.is("Property") && key.is("Identifier"));
+    key.and_then(|key| key.name())
+        .is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
         && node.parent().is_some_and(|parent| parent.is("ObjectExpression"))
 }
 
@@ -93,11 +109,13 @@ pub fn is_restored_by_hook_or_finally(call: Node) -> bool {
         is_restoring_hook(ancestor)
             || is_root_hook_method(ancestor)
             || (ancestor.is("TryStatement")
-                && ancestor.node("finalizer").is_some_and(|finalizer| finalizer.start() <= call.start()))
+                && ancestor
+                    .node("finalizer")
+                    .is_some_and(|finalizer| finalizer.start() <= call.start()))
     })
 }
 
-fn vitest_member<'a>(apis: &Apis, node: Option<Node<'a>>) -> Option<String> {
+fn vitest_member(apis: &Apis, node: Option<Node<'_>>) -> Option<String> {
     let node = node.filter(|node| node.is("MemberExpression"))?;
     let vitest = node.node("object").and_then(|object| apis.kind_of_object(object)) == Some("vitest");
     vitest.then(|| member_name(node)).flatten()
@@ -105,22 +123,38 @@ fn vitest_member<'a>(apis: &Apis, node: Option<Node<'a>>) -> Option<String> {
 
 fn is_test_context_clock(call: Node, test_modules: &HashSet<String>) -> bool {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
-    let timers = callee.and_then(|callee| callee.node("object")).filter(|timers| timers.is("MemberExpression"));
-    let Some(mock) = timers.and_then(|timers| timers.node("object")).filter(|mock| mock.is("MemberExpression")) else {
+    let timers = callee
+        .and_then(|callee| callee.node("object"))
+        .filter(|timers| timers.is("MemberExpression"));
+    let Some(mock) = timers
+        .and_then(|timers| timers.node("object"))
+        .filter(|mock| mock.is("MemberExpression"))
+    else {
         return false;
     };
-    let module = mock.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
+    let module = mock
+        .node("object")
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| object.name());
     !module.is_some_and(|name| test_modules.contains(name.as_ref()))
 }
 
 fn restore_of(apis: &Apis, callee: Node) -> Vec<String> {
     let clock = restored_clock(apis, callee).map(|kind| format!("clock:{kind}"));
-    clock.into_iter().chain(vitest_member(apis, Some(callee))).filter(|restore| !restore.is_empty()).collect()
+    clock
+        .into_iter()
+        .chain(vitest_member(apis, Some(callee)))
+        .filter(|restore| !restore.is_empty())
+        .collect()
 }
 
 fn restores_in(apis: &Apis, node: Node) -> Vec<String> {
     if is_restore_call_hook(node) {
-        return node.nodes("arguments").into_iter().flat_map(|argument| restore_of(apis, argument)).collect();
+        return node
+            .nodes("arguments")
+            .into_iter()
+            .flat_map(|argument| restore_of(apis, argument))
+            .collect();
     }
     let restore_call = is_restored_by_hook_or_finally(node) || node.ancestors().any(is_restore_call_hook);
     match node.node("callee") {
@@ -135,17 +169,27 @@ fn tracked_call<'v>(
     checked_stubs: &HashSet<&str>,
     test_modules: &HashSet<String>,
 ) -> Option<Tracked<'v>> {
-    if let Some(change) = fake_timer_change(apis, node).filter(|change| change.fake) {
-        if !is_test_context_clock(node, test_modules) {
-            if FILE_ISOLATED_CLOCKS.contains(&change.kind) && is_module_level(node) {
-                return None;
-            }
-            return Some(Tracked { node, kind: Some(change.kind), restored_by: format!("clock:{}", change.kind), stub: None });
+    if let Some(change) = fake_timer_change(apis, node).filter(|change| change.fake)
+        && !is_test_context_clock(node, test_modules)
+    {
+        if FILE_ISOLATED_CLOCKS.contains(&change.kind) && is_module_level(node) {
+            return None;
         }
+        return Some(Tracked {
+            node,
+            kind: Some(change.kind),
+            restored_by: format!("clock:{}", change.kind),
+            stub: None,
+        });
     }
     let stub = vitest_member(apis, node.node("callee")).filter(|stub| checked_stubs.contains(stub.as_str()))?;
     let restored_by = stub_restore(&stub)?.to_string();
-    Some(Tracked { node, kind: None, restored_by, stub: Some(stub) })
+    Some(Tracked {
+        node,
+        kind: None,
+        restored_by,
+        stub: Some(stub),
+    })
 }
 
 fn message_of(tracked: &Tracked, uses_user_event: bool) -> String {
@@ -154,7 +198,11 @@ fn message_of(tracked: &Tracked, uses_user_event: bool) -> String {
         Some(_) => return UNRESTORED_GLOBAL.to_string(),
         None => {}
     }
-    let template = if uses_user_event { UNRESTORED_WITH_USER_EVENT } else { UNRESTORED };
+    let template = if uses_user_event {
+        UNRESTORED_WITH_USER_EVENT
+    } else {
+        UNRESTORED
+    };
     match tracked.kind.and_then(clock_restore) {
         Some((restore, advance)) => template.replace("{{restore}}", restore).replace("{{advance}}", advance),
         None => template.to_string(),
@@ -162,7 +210,10 @@ fn message_of(tracked: &Tracked, uses_user_event: bool) -> String {
 }
 
 fn fixed_method(tracked: &Tracked) -> Option<String> {
-    let callee = tracked.node.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+    let callee = tracked
+        .node
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression"))?;
     if tracked.stub.is_some() {
         return tracked.stub.clone();
     }
@@ -173,7 +224,9 @@ fn report_unrestored(context: &mut Context, scopes: &Scopes, unrestored: &[Track
     let mut planned: HashSet<String> = HashSet::new();
     for tracked in unrestored {
         let method = fixed_method(tracked).filter(|method| !planned.contains(method));
-        let plan = method.as_ref().and_then(|method| restore_hook_fix(context, scopes, tracked.node, method));
+        let plan = method
+            .as_ref()
+            .and_then(|method| restore_hook_fix(context, scopes, tracked.node, method));
         if let (Some(method), Some(_)) = (method, &plan) {
             planned.insert(method);
         }
@@ -204,7 +257,12 @@ pub fn check(context: &mut Context) {
                 uses_user_event |= source.as_deref() == Some(USER_EVENT_PACKAGE);
                 if source.as_deref() == Some(NODE_TEST_MODULE) {
                     for specifier in node.nodes("specifiers") {
-                        test_modules.extend(specifier.node("local").and_then(|local| local.name()).map(|name| name.into_owned()));
+                        test_modules.extend(
+                            specifier
+                                .node("local")
+                                .and_then(|local| local.name())
+                                .map(Cow::into_owned),
+                        );
                     }
                 }
             }
@@ -217,7 +275,10 @@ pub fn check(context: &mut Context) {
             _ => {}
         }
     }
-    let unrestored: Vec<Tracked> = calls.into_iter().filter(|call| !restored.contains(&call.restored_by)).collect();
+    let unrestored: Vec<Tracked> = calls
+        .into_iter()
+        .filter(|call| !restored.contains(&call.restored_by))
+        .collect();
     report_unrestored(context, scopes, &unrestored, uses_user_event);
     for (node, message) in tracker.unrestored() {
         context.report_range(RULE, node.start(), Some(node.end()), message.to_string());

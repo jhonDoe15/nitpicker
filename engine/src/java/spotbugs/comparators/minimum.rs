@@ -21,20 +21,29 @@ pub(super) struct Walk<'c, 'a, 't> {
 }
 
 pub fn first_return<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
-    let mut walk = Walk { context, body, breaks: Vec::new(), continues: Vec::new(), found: None };
+    let mut walk = Walk {
+        context,
+        body,
+        breaks: Vec::new(),
+        continues: Vec::new(),
+        found: None,
+    };
     walk.statement(body, true);
     walk.found
 }
 
 impl<'t> Walk<'_, '_, 't> {
     fn statements(&mut self, list: &[Node<'t>], state: bool) -> bool {
-        list.iter().fold(state, |state, statement| self.statement(*statement, state))
+        list.iter()
+            .fold(state, |state, statement| self.statement(*statement, state))
     }
 
     fn statement(&mut self, node: Node<'t>, state: bool) -> bool {
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => self.statements(&named_children(node), state),
+            "block" | "constructor_body" | "switch_block_statement_group" => {
+                self.statements(&named_children(node), state)
+            }
             "return_statement" => {
                 let value = named_children(node).into_iter().next();
                 if state && self.found.is_none() && value.is_some_and(|value| self.minimum(value)) {
@@ -64,11 +73,13 @@ impl<'t> Walk<'_, '_, 't> {
             "while_statement" | "for_statement" => self.repeat(node, state, false),
             "do_statement" => self.repeat(node, state, true),
             "enhanced_for_statement" => {
-                let array = field("value").and_then(|value| self.context.resolver.type_of(value)).is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
+                let array = field("value")
+                    .and_then(|value| self.context.resolver.type_of(value))
+                    .is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
                 self.enter();
                 let mut head = state;
                 for _ in 0..2 {
-                    let out = field("body").map_or(false, |body| self.statement(body, head && !array));
+                    let out = field("body").is_some_and(|body| self.statement(body, head && !array));
                     head = state || out || *self.continues.last().unwrap_or(&false);
                 }
                 let broken = self.leave();
@@ -79,7 +90,11 @@ impl<'t> Walk<'_, '_, 't> {
                 let mut out = field("body").map_or(state, |body| self.statement(body, state));
                 for part in children(node) {
                     match part.kind() {
-                        "catch_clause" => out |= part.child_by_field_name("body").map_or(state, |body| self.statement(body, state)),
+                        "catch_clause" => {
+                            out |= part
+                                .child_by_field_name("body")
+                                .map_or(state, |body| self.statement(body, state));
+                        }
                         "finally_clause" => {
                             let block = named_children(part).into_iter().find(|block| block.kind() == "block");
                             out = block.map_or(out, |block| self.statement(block, out || state) && out);
@@ -89,7 +104,10 @@ impl<'t> Walk<'_, '_, 't> {
                 }
                 out
             }
-            "labeled_statement" | "synchronized_statement" => named_children(node).into_iter().filter(|part| part.kind() != "identifier").fold(state, |state, part| self.statement(part, state)),
+            "labeled_statement" | "synchronized_statement" => named_children(node)
+                .into_iter()
+                .filter(|part| part.kind() != "identifier")
+                .fold(state, |state, part| self.statement(part, state)),
             _ => state,
         }
     }
@@ -106,7 +124,10 @@ impl<'t> Walk<'_, '_, 't> {
 
     /// A `while`, `for` or `do` loop: the state at its head joins the way in and the way round.
     fn repeat(&mut self, node: Node<'t>, state: bool, body_first: bool) -> bool {
-        if let Some(init) = node.child_by_field_name("init").filter(|init| init.kind() == "local_variable_declaration") {
+        if let Some(init) = node
+            .child_by_field_name("init")
+            .filter(|init| init.kind() == "local_variable_declaration")
+        {
             self.statement(init, state);
         }
         self.enter();
@@ -115,14 +136,19 @@ impl<'t> Walk<'_, '_, 't> {
         let mut exit = false;
         for _ in 0..2 {
             if body_first {
-                let out = node.child_by_field_name("body").map_or(head, |body| self.statement(body, head)) || *self.continues.last().unwrap_or(&false);
+                let out = node
+                    .child_by_field_name("body")
+                    .map_or(head, |body| self.statement(body, head))
+                    || *self.continues.last().unwrap_or(&false);
                 let (yes, no) = condition.map_or((out, false), |condition| self.condition(condition, out));
                 exit = no;
                 head = state || yes;
             } else {
                 let (yes, no) = condition.map_or((head, false), |condition| self.condition(condition, head));
                 exit = no;
-                let out = node.child_by_field_name("body").map_or(yes, |body| self.statement(body, yes));
+                let out = node
+                    .child_by_field_name("body")
+                    .map_or(yes, |body| self.statement(body, yes));
                 head = state || out || *self.continues.last().unwrap_or(&false);
             }
         }
@@ -132,7 +158,9 @@ impl<'t> Walk<'_, '_, 't> {
 
     /// `switch` jumps by table, which keeps the state for every label.
     fn switch(&mut self, node: Node<'t>, state: bool) -> bool {
-        let Some(body) = node.child_by_field_name("body") else { return state };
+        let Some(body) = node.child_by_field_name("body") else {
+            return state;
+        };
         self.breaks.push(false);
         let mut out = state;
         let mut fallen = false;
@@ -145,15 +173,27 @@ impl<'t> Walk<'_, '_, 't> {
                 "switch_block_statement_group" => fallen = self.statement(part, state || fallen),
                 "switch_rule" => {
                     arrows = true;
-                    let branch = named_children(part).into_iter().find(|branch| branch.kind() != "switch_label");
-                    out |= branch.map_or(state, |branch| if branch.kind() == "expression_statement" { state } else { self.statement(branch, state) });
+                    let branch = named_children(part)
+                        .into_iter()
+                        .find(|branch| branch.kind() != "switch_label");
+                    out |= branch.map_or(state, |branch| {
+                        if branch.kind() == "expression_statement" {
+                            state
+                        } else {
+                            self.statement(branch, state)
+                        }
+                    });
                 }
                 _ => {}
             }
         }
         let broken = self.breaks.pop().unwrap_or(false);
         let missing = !defaulted && state;
-        if arrows { out || broken || missing } else { fallen || broken || missing }
+        if arrows {
+            out || broken || missing
+        } else {
+            fallen || broken || missing
+        }
     }
 
     /// The clean states after a condition when it holds and when it fails.
@@ -162,10 +202,14 @@ impl<'t> Walk<'_, '_, 't> {
         if let Some(fixed) = folds::fixed(self.context, Some(node)) {
             return if fixed { (state, false) } else { (false, state) };
         }
-        let operator = node.child_by_field_name("operator").map(|operator| self.context.text(operator));
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| self.context.text(operator));
         match (node.kind(), operator) {
             ("unary_expression", Some("!")) => {
-                let (yes, no) = node.child_by_field_name("operand").map_or((state, state), |operand| self.condition(operand, state));
+                let (yes, no) = node
+                    .child_by_field_name("operand")
+                    .map_or((state, state), |operand| self.condition(operand, state));
                 (no, yes)
             }
             ("binary_expression", Some("&&")) => {
@@ -187,6 +231,7 @@ impl<'t> Walk<'_, '_, 't> {
     }
 
     fn side(&self, node: Node, name: &str, state: bool) -> (bool, bool) {
-        node.child_by_field_name(name).map_or((state, state), |side| self.condition(side, state))
+        node.child_by_field_name(name)
+            .map_or((state, state), |side| self.condition(side, state))
     }
 }

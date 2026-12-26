@@ -1,5 +1,9 @@
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
-import { cleanupAfterAll, dependencyProjects, kept, typedProject } from './typed-project.mts';
+import {
+  cleanupAfterAll,
+  dependencyProjects,
+  kept,
+  typedProject,
+} from './test-support/typed-project.mts';
 
 const IMPORT = "import pMap from 'p-map';\n";
 const { esm, missing, devOnly, commonjs, oldCommonjs } = dependencyProjects('p-map', {
@@ -13,7 +17,7 @@ cleanupAfterAll([unknownVersion]);
 const CALL =
   'declare const ids: string[];\nexport async function f() { return Promise.all(ids.map((id) => fetch(id))); }';
 
-esm.tester.run('pMap suggestion declines on the call shape', rule, {
+esm.tester.run('unbounded-fan-out: pMap suggestion declines on the call shape', {
   valid: [],
   invalid: [
     kept(
@@ -91,7 +95,7 @@ esm.tester.run('pMap suggestion declines on the call shape', rule, {
   ],
 });
 
-esm.tester.run('pMap suggestion declines under a deadline', rule, {
+esm.tester.run('unbounded-fan-out: pMap suggestion declines under a deadline', {
   valid: [],
   invalid: [
     kept(
@@ -116,27 +120,26 @@ esm.tester.run('pMap suggestion declines under a deadline', rule, {
   ],
 });
 
-missing.tester.run('pMap suggestion needs the dependency', rule, {
+missing.tester.run('unbounded-fan-out: pMap suggestion needs the dependency', {
   valid: [],
   invalid: [kept(missing, CALL)],
 });
-devOnly.tester.run('pMap suggestion needs a runtime dependency', rule, {
+devOnly.tester.run('unbounded-fan-out: pMap suggestion needs a runtime dependency', {
   valid: [],
   invalid: [kept(devOnly, CALL)],
 });
-commonjs.tester.run('pMap suggestion needs an ES module for p-map 5 and later', rule, {
+commonjs.tester.run('unbounded-fan-out: p-map 5 needs an ES module', {
   valid: [],
   invalid: [kept(commonjs, CALL)],
 });
 unknownVersion.tester.run(
-  'pMap suggestion declines an unknown version in a CommonJS project',
-  rule,
+  'unbounded-fan-out: pMap suggestion declines an unknown version in a CommonJS project',
   {
     valid: [],
     invalid: [kept(unknownVersion, CALL)],
   },
 );
-oldCommonjs.tester.run('pMap suggestion keeps p-map 4 in a CommonJS project', rule, {
+oldCommonjs.tester.run('unbounded-fan-out: p-map 4 in a CommonJS project', {
   valid: [],
   invalid: [
     oldCommonjs.typed(CALL, [

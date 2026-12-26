@@ -1,7 +1,5 @@
 # Kotlin preset
 
-Status: slices KT1 (ticket #176), KT2 (ticket #177), KT3 (ticket #178) and KT4 (ticket #179) implemented.
-
 The Kotlin preset gates a Gradle project with Kotlin JVM modules (`org.jetbrains.kotlin.jvm`), Kotlin
 Multiplatform or Android modules (their sources only, see [Known limits](kotlin-preset/known-limits.md)), or a
 Maven project that applies `kotlin-maven-plugin`, including modules that mix Java and Kotlin, with the same differential gate as the
@@ -41,13 +39,12 @@ Each topic has its own page, so two changes to different topics never edit the s
 - [Duplicates](kotlin-preset/duplicates.md)
 - [Coupling](kotlin-preset/coupling.md)
 - [Maven](kotlin-preset/maven.md)
-- [Multi-module builds: affected modules and a project in a module](kotlin-preset/multi-module-scope.md)
+- [Multi-module builds: affected modules and a project in a module](java-preset/multi-module-scope.md)
 - [Failure policy](kotlin-preset/failure-policy.md)
 - [Config keys](kotlin-preset/config-keys.md)
 - [Slow tests](kotlin-preset/slow-tests.md)
 - [File limits](kotlin-preset/file-limits.md)
 - [Tests](kotlin-preset/tests.md)
-- [Remaining slices](kotlin-preset/remaining-slices.md)
 - [Tools evaluated and not integrated](kotlin-preset/tools-evaluated-and-not-integrated.md)
 - [Known limits](kotlin-preset/known-limits.md)
 - [Troubleshooting](kotlin-preset/troubleshooting.md)

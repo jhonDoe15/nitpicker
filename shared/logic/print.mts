@@ -1,5 +1,6 @@
 import { foldTerm, isStatement } from './terms.mts';
 import type { Term } from './typed/term-types.mts';
+import { required } from './typed/term-parts.mts';
 
 const BINARY_PRECEDENCE = new Map<string | undefined, number>([
   ['|', 5],
@@ -38,6 +39,14 @@ const LEAF = 18;
 const ASSIGNMENT = 1;
 const SIGNS = new Set<string | undefined>(['-', '+']);
 const WORD_OPERATORS = new Set<string | undefined>(['typeof', 'void', 'delete']);
+const FIXED_PRECEDENCE = new Map<Term['kind'], number>([
+  ['conditional', 1],
+  ['unary', UNARY],
+  ['member', POSTFIX],
+  ['index', POSTFIX],
+  ['call', POSTFIX],
+]);
+const POSTFIX_KINDS = new Set<Term['kind']>(['member', 'index', 'call']);
 
 function looseness(node: Term): number {
   if (node.loose !== true) {
@@ -48,28 +57,17 @@ function looseness(node: Term): number {
 
 function precedence(node: Term): number {
   switch (node.kind) {
-    case 'conditional': {
-      return 1;
-    }
     case 'logical': {
-      return LOGICAL_PRECEDENCE.get(node.value) ?? Number.NaN;
+      return required(LOGICAL_PRECEDENCE.get(node.value), 'logical precedence');
     }
     case 'binary': {
       return BINARY_PRECEDENCE.get(node.value) ?? 0;
-    }
-    case 'unary': {
-      return UNARY;
-    }
-    case 'member':
-    case 'index':
-    case 'call': {
-      return POSTFIX;
     }
     case 'opaque': {
       return looseness(node);
     }
     default: {
-      return LEAF;
+      return FIXED_PRECEDENCE.get(node.kind) ?? LEAF;
     }
   }
 }
@@ -104,20 +102,32 @@ function grouped(parent: Term, index: number, texts: readonly string[]): string 
   return group ? `(${text})` : text;
 }
 
-function operandPrecedence(parent: Term, index: number): number {
-  if (parent.kind === 'conditional') {
-    return index === 0 ? 2 : 1;
-  }
+function infixOperandPrecedence(parent: Term, index: number): number {
   if (parent.kind === 'binary' && parent.value === '**') {
     return index === 0 ? UNARY + 1 : POWER;
   }
-  if (parent.kind === 'binary' || parent.kind === 'logical') {
-    return precedence(parent) + index;
+  return precedence(parent) + index;
+}
+
+function operandPrecedence(parent: Term, index: number): number {
+  switch (parent.kind) {
+    case 'conditional': {
+      return index === 0 ? 2 : 1;
+    }
+    case 'binary':
+    case 'logical': {
+      return infixOperandPrecedence(parent, index);
+    }
+    case 'call': {
+      return index > 0 ? ARGUMENT : POSTFIX;
+    }
+    case 'unary': {
+      return UNARY;
+    }
+    default: {
+      return POSTFIX;
+    }
   }
-  if (parent.kind === 'call' && index > 0) {
-    return ARGUMENT;
-  }
-  return parent.kind === 'unary' ? UNARY : POSTFIX;
 }
 
 function printUnary(node: Term, texts: readonly string[]): string {
@@ -130,7 +140,22 @@ function printUnary(node: Term, texts: readonly string[]): string {
   return doubled ? `${operator}(${inner})` : `${operator}${inner}`;
 }
 
+function printPostfix(node: Term, texts: readonly string[]): string {
+  const receiver = grouped(node, 0, texts);
+  if (node.kind === 'member') {
+    return `${receiver}.${String(node.value)}`;
+  }
+  if (node.kind === 'index') {
+    return `${receiver}[${String(texts[1])}]`;
+  }
+  const args = texts.slice(1).map((_text, index) => grouped(node, index + 1, texts));
+  return `${receiver}(${args.join(', ')})`;
+}
+
 function printExpression(node: Term, texts: readonly string[]): string {
+  if (POSTFIX_KINDS.has(node.kind)) {
+    return printPostfix(node, texts);
+  }
   switch (node.kind) {
     case 'binary':
     case 'logical': {
@@ -142,16 +167,6 @@ function printExpression(node: Term, texts: readonly string[]): string {
     case 'conditional': {
       return `${grouped(node, 0, texts)} ? ${grouped(node, 1, texts)} : ${grouped(node, 2, texts)}`;
     }
-    case 'member': {
-      return `${grouped(node, 0, texts)}.${String(node.value)}`;
-    }
-    case 'index': {
-      return `${grouped(node, 0, texts)}[${String(texts[1])}]`;
-    }
-    case 'call': {
-      const args = texts.slice(1).map((_text, index) => grouped(node, index + 1, texts));
-      return `${grouped(node, 0, texts)}(${args.join(', ')})`;
-    }
     case 'this': {
       return 'this';
     }
@@ -161,22 +176,38 @@ function printExpression(node: Term, texts: readonly string[]): string {
   }
 }
 
+function printBlock(texts: readonly string[]): string {
+  return texts.length === 0 ? '{}' : `{ ${texts.join(' ')} }`;
+}
+
+function printIf(texts: readonly string[]): string {
+  const head = `if (${String(texts[0])}) ${String(texts[1])}`;
+  return texts[2] === undefined ? head : `${head} else ${texts[2]}`;
+}
+
+function printExit(node: Term, texts: readonly string[]): string {
+  return texts.length === 0 ? `${node.kind};` : `${node.kind} ${String(texts[0])};`;
+}
+
+function printLoopJump(node: Term): string {
+  return node.value === undefined ? `${node.kind};` : `${node.kind} ${node.value};`;
+}
+
 function printStatement(node: Term, texts: readonly string[]): string {
   switch (node.kind) {
     case 'block': {
-      return texts.length === 0 ? '{}' : `{ ${texts.join(' ')} }`;
+      return printBlock(texts);
     }
     case 'if': {
-      const head = `if (${String(texts[0])}) ${String(texts[1])}`;
-      return texts[2] === undefined ? head : `${head} else ${texts[2]}`;
+      return printIf(texts);
     }
     case 'return':
     case 'throw': {
-      return texts.length === 0 ? `${node.kind};` : `${node.kind} ${String(texts[0])};`;
+      return printExit(node, texts);
     }
     case 'break':
     case 'continue': {
-      return node.value === undefined ? `${node.kind};` : `${node.kind} ${node.value};`;
+      return printLoopJump(node);
     }
     case 'expression': {
       return `${String(texts[0])};`;
@@ -187,15 +218,8 @@ function printStatement(node: Term, texts: readonly string[]): string {
   }
 }
 
-export function printWith(root: Term, textOf: (node: Term) => string | undefined): string {
-  return foldTerm<string>(
-    root,
-    (node, texts) =>
-      textOf(node) ??
-      (isStatement(node) ? printStatement(node, texts) : printExpression(node, texts)),
-  );
-}
-
 export function print(root: Term): string {
-  return printWith(root, () => undefined);
+  return foldTerm<string>(root, (node, texts) =>
+    isStatement(node) ? printStatement(node, texts) : printExpression(node, texts),
+  );
 }

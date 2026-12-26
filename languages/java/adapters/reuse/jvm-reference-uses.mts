@@ -11,10 +11,12 @@ import {
 import {
   CALL_SEPARATORS,
   MEMBER_SEPARATORS,
+  memberKey,
   named,
   typeFile,
   visibleTargets,
 } from './jvm-references.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type ImportFact = { from: string; to: string; names: { name: string; alias?: string }[] };
 type Use = { file: string; name: string; alias?: string | undefined };
@@ -33,7 +35,7 @@ function chainAt(tokens: readonly Token[], index: number): string[] {
       positions.push(position + 2);
     }
   }
-  return positions.map((position) => tokens[position]?.text ?? '');
+  return positions.map((position) => present(tokens[position]).text);
 }
 
 function typeUses(
@@ -46,7 +48,7 @@ function typeUses(
   }: { fqn: string; name: string; member: string | undefined; module: string },
 ): Use[] {
   const file = typeFile(index, fqn, module);
-  const usesMember = member !== undefined && index.members.has(`${file}\0${name}.${member}`);
+  const usesMember = member !== undefined && index.members.has(memberKey(file, name, member));
   return [
     { file, name, alias: fqn },
     ...(usesMember ? [{ file, name: `${name}.${member}`, alias: `${fqn}.${member}` }] : []),
@@ -58,7 +60,7 @@ function prefixUses(
   { chain, length, module }: { chain: string[]; length: number; module: string },
 ): Use[] {
   const fqn = chain.slice(0, length).join('.');
-  const name = chain[length - 1] ?? '';
+  const name = present(chain[length - 1]);
   if (index.types.has(fqn)) {
     return typeUses(index, { fqn, name, member: chain[length], module });
   }
@@ -92,7 +94,7 @@ function boundUses(
     const usesMember =
       target.type === true &&
       member !== undefined &&
-      index.members.has(`${target.file}\0${memberName}`);
+      index.members.has(memberKey(target.file, target.name, member));
     return usesMember
       ? [own, { file: target.file, ...named(memberName, `${local}.${member}`) }]
       : [own];
@@ -101,7 +103,7 @@ function boundUses(
 
 function identifierUses(context: UseContext, index: number): Use[] {
   const { tokens, bindings, projectIndex: project, module } = context;
-  const local = tokens[index]?.text ?? '';
+  const local = present(tokens[index]).text;
   const targets = bindings.get(local) ?? [];
   if (CALL_SEPARATORS.has(tokens[index - 1]?.text)) {
     return boundUses(project, { local, targets: targets.filter(({ type }) => !type) });
@@ -112,11 +114,7 @@ function identifierUses(context: UseContext, index: number): Use[] {
     : boundUses(project, { local, targets, member: chain[1] });
 }
 
-function usesAt(context: UseContext, index: number): Use[] {
-  const token = context.tokens[index];
-  if (token === undefined) {
-    return [];
-  }
+function usesAt(context: UseContext, token: Token, index: number): Use[] {
   if (token.kind === 'identifier') {
     return identifierUses(context, index);
   }
@@ -149,8 +147,8 @@ export function importFacts(
   { file, parsed, bindings, module }: Entry & { bindings: Bindings },
 ): ImportFact[] {
   const context = { tokens: parsed.tokens, bindings, projectIndex: index, module };
-  const uses = [...parsed.tokens.keys()]
-    .filter((position) => position >= parsed.headerEnd)
-    .flatMap((position) => usesAt(context, position));
+  const uses = [...parsed.tokens.entries()]
+    .filter(([position]) => position >= parsed.headerEnd)
+    .flatMap(([position, token]) => usesAt(context, token, position));
   return groupedByTarget(file, [...starImports(index, { parsed, module }), ...uses]);
 }

@@ -1,10 +1,9 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import { typeormCases } from '../../../../test-support/queries/batch-cases.mts';
 
 const { project, declines } = typeormCases(ormProject('typeorm-declines'));
 
-project.tester.run('typeorm lookups that stay as they are', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups that stay as they are', {
   valid: [],
   invalid: [
     declines(`export async function run() {
@@ -34,6 +33,13 @@ project.tester.run('typeorm lookups that stay as they are', ioInLoop, {
   let unique = [...new Set(ids)];
   for (const id of unique) {
     const user = await repo.findOneBy({ id });
+    out.push(user);
+  }
+}
+`),
+    declines(`export async function run() {
+  for (const id of ids) {
+    const user = await repo.findOneBy({ ...base, id });
     out.push(user);
   }
 }

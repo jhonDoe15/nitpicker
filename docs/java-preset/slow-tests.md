@@ -37,7 +37,10 @@ Part of the [Java preset guide](../java-preset.md).
   method is found in the source by that name (also `name()[n]` and JUnit 4's `name[n]`) or its
   `@DisplayName`, with its annotations, inside the class the report names: a `@Nested` test
   (`CalcTest$WhenFull`) is looked up in that nested class, and named `CalcTest.WhenFull` in the
-  message. `void` and `fun` methods count, and `@TestFactory` methods that return dynamic tests. A
+  message. A class whose file has another name (`CartSpec` in `Specs.kt`, a second class of a Java
+  file) is found by its declaration in the test roots, in the base as well as in the change. A superclass or annotation type is still looked up
+  only in a file named after it.
+  `void` and `fun` methods count, and `@TestFactory` methods that return dynamic tests. A
   test is counted when its method text differs from the base, or the file is new. A file the base
   does not have at that path is first looked up by its file name under the base test roots, among
   the base files the change removed or renamed, so a test file moved to another package with the
@@ -47,13 +50,16 @@ Part of the [Java preset guide](../java-preset.md).
   that method differs from the base, or the class is new or extends another class. A name that maps
   to no method (a default `[1] 1` or custom parameterized name, a dynamic test) is counted when the
   file is new or one of its class's `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or
-  `@TestTemplate` methods changed. Slow tests the change does not touch stay baselined, and the base
+  `@TestTemplate` methods changed. A test that names no method in a class without such methods (a
+  Kotest spec) is counted when its file changed, or only its class when the file has another name.
+  Slow tests the change does not touch stay baselined, and the base
   snapshot reports none.
 - **Module paths.** The reader works in one module's folder, so a Maven submodule's test file is
   found there and compared with the base file under the module path (`core/src/test/java/...`),
-  and the exception hint in the message names the project-relative path. `readModuleFindings`
+  and the exception hint in the message names the project-relative path. `readModuleReport`
   passes each module's path (`modulePath`, `builds/module-path.mjs`), empty for a single module at the
   project root; a Gradle build reads from the project root and passes none.
-- **Tests.** `adapters/test-times/slow-tests.test.mts` (sample Gradle, Surefire and Failsafe XML,
+- **Tests.** `adapters/test-times/slow-tests.test.mts`,
+  `adapters/test-times/sources/*.test.mts` (sample Gradle, Surefire and Failsafe XML,
   module-path baseline), `builds/java-modules.test.mjs`, `maven/results/maven-test-results.test.mjs`
   and the multi-module and `failsafe` Maven e2e fixtures.

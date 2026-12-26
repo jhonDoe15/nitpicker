@@ -1,0 +1,10 @@
+{
+  "c89e658890ef": {
+    "verdict": "true",
+    "reason": "Only `layout` of the wide value is read, so passing it keeps the signature as narrow."
+  },
+  "c59a933ffb66": {
+    "verdict": "true",
+    "reason": "Only `testResults` of the wide value is read, so passing it keeps the signature as narrow."
+  }
+}

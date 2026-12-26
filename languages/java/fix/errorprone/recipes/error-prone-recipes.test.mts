@@ -10,6 +10,7 @@ import { ruleOf, SAFE_CHECKS } from '../checks/error-prone-checks.mts';
 import { twinsOf } from '../checks/twin-rules.mts';
 import { errorProneRecipes } from './error-prone-recipes.mts';
 import { labeledHunk } from '../patch/test-support/labeled-hunks.mts';
+import { directWriter } from '../../../../../core/fix/engine/writer.mts';
 
 const roots: string[] = [];
 const NAME = 'src/A.java';
@@ -41,6 +42,7 @@ function run(
 ): RunOutcome {
   return runRecipes({
     projectRoot: root,
+    writer: directWriter(root),
     files: [{ path: NAME }],
     recipes: defineRecipes(errorProneRecipes(new Map([[NAME, entries]]))),
     preset: 'java',
@@ -126,6 +128,7 @@ describe('the Error Prone recipes', () => {
 
     const result = runRecipes({
       projectRoot: root,
+      writer: directWriter(root),
       files: [{ path: NAME }],
       recipes: defineRecipes(errorProneRecipes(new Map())),
       preset: 'java',
@@ -136,6 +139,24 @@ describe('the Error Prone recipes', () => {
 
     expect(result.fixedFindings).toEqual([]);
     expect(readFileSync(path.join(root, NAME), 'utf8')).toBe(SOURCE);
+  });
+
+  it('plan nothing for patched files that the run does not fix', () => {
+    const root = project();
+
+    const result = runRecipes({
+      projectRoot: root,
+      writer: directWriter(root),
+      files: [{ path: NAME }],
+      recipes: defineRecipes(errorProneRecipes(new Map([['src/Other.java', [OVERRIDE]]]))),
+      preset: 'java',
+      inputs: {},
+      selectedRules: [],
+      accepts: () => true,
+    });
+
+    expect(result.fixedFindings).toEqual([]);
+    expect(result.toolErrors).toEqual([]);
   });
 
   it('map a hunk of an own check to the finding of the rule it fixes', () => {

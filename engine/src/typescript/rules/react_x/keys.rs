@@ -29,8 +29,13 @@ fn same_value(a: Node, b: Node) -> bool {
 }
 
 fn is_map_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").map(unwrap).filter(|_| node.is("CallExpression")) else { return false };
-    callee.is("MemberExpression") && callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("map"))
+    let Some(callee) = node.node("callee").map(unwrap).filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
+    callee.is("MemberExpression")
+        && callee
+            .node("property")
+            .is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("map"))
 }
 
 /// `Traverse.findParent(node, Check.isFunction, (n) => n === stop)`.
@@ -63,29 +68,46 @@ pub fn check(context: &mut Context) {
     }
     let mut entries: Vec<Keyed> = Vec::new();
     for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
-        if !attribute.node("name").is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("key")) {
+        if !attribute
+            .node("name")
+            .is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("key"))
+        {
             continue;
         }
-        let Some(element) = attribute.parent().and_then(|opening| opening.parent()) else { continue };
+        let Some(element) = attribute.parent().and_then(|opening| opening.parent()) else {
+            continue;
+        };
         let Some(parent) = element.parent() else { continue };
         if matches!(parent.kind(), "ArrayExpression" | "JSXElement" | "JSXFragment") {
             record(&mut entries, parent, |previous| {
-                let keys: Vec<Node> = previous.map(|keyed| keyed.keys.clone()).unwrap_or_default();
+                let keys: Vec<Node> = previous.map_or_default(|keyed| keyed.keys.clone());
                 let value = attribute.node("value");
-                let duplicate = keys.iter().any(|key| key.node("value").zip(value).is_some_and(|(a, b)| same_value(a, b)));
+                let duplicate = keys
+                    .iter()
+                    .any(|key| key.node("value").zip(value).is_some_and(|(a, b)| same_value(a, b)));
                 let keys = keys.into_iter().chain([attribute]).collect();
-                Keyed { root: parent, duplicate, keys }
+                Keyed {
+                    root: parent,
+                    duplicate,
+                    keys,
+                }
             });
             continue;
         }
         let call = find_parent(element, is_map_call);
-        let Some(callback) = function_before(element, call) else { continue };
+        let Some(callback) = function_before(element, call) else {
+            continue;
+        };
         let Some(call) = call else { continue };
         if call.nodes("arguments").first().map(|first| unwrap(*first)) != Some(callback) {
             continue;
         }
         let duplicate = attribute.node("value").is_some_and(|value| value.is("Literal"));
-        record(&mut entries, call, |_| Keyed { root: call, duplicate, keys: vec![attribute] });
+        record(&mut entries, call, |_| Keyed {
+            root: call,
+            duplicate,
+            keys: vec![attribute],
+        });
     }
     for keyed in entries.into_iter().filter(|keyed| keyed.duplicate) {
         for key in keyed.keys {

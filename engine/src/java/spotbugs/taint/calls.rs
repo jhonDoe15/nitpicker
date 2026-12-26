@@ -2,7 +2,8 @@
 //! methods, the body of a method of the run, or nothing known.
 use super::flow::{Flow, Mode, Shared, State};
 use super::{CRLF, Value, jdk};
-use crate::engine::source::{ancestor, children, named_children};
+use crate::engine::source::{ancestor, children};
+use crate::java::helpers::arguments;
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Call;
 use std::cell::{Cell, RefCell};
@@ -22,7 +23,10 @@ pub struct Summary {
 }
 
 impl Summary {
-    const UNKNOWN: Summary = Summary { result: Value::UNKNOWN, mutated: Vec::new() };
+    const UNKNOWN: Summary = Summary {
+        result: Value::UNKNOWN,
+        mutated: Vec::new(),
+    };
 }
 
 /// Summaries of the methods of the run, worked out once for the whole run.
@@ -34,7 +38,6 @@ pub struct Summaries {
 /// A call of a method of the run found while looking for sinks: what it hands over.
 pub struct Site {
     pub callee: Key,
-    pub this: Value,
     pub arguments: Vec<Value>,
 }
 
@@ -56,19 +59,16 @@ pub fn key(call: &Call) -> Key {
     (call.declaring.clone(), call.method.name.clone(), parameters.join(","))
 }
 
-fn arguments<'a>(call: Node<'a>) -> Vec<Node<'a>> {
-    let listed = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    listed.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// The values handed over, a variable number of trailing arguments merged into the array they become.
 fn handed(flow: &Flow, call: &Call, given: &[Node], copy: usize) -> Vec<Value> {
     let mut values: Vec<Value> = given.iter().map(|argument| flow.get(*argument, copy)).collect();
     let count = call.method.parameters.len();
-    let packed = call.method.varargs && count > 0 && (values.len() != count || {
-        let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
-        !last.is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_) | crate::java::types::model::Type::Null))
-    });
+    let packed = call.method.varargs
+        && count > 0
+        && (values.len() != count || {
+            let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
+            !last.is_some_and(|kind| kind.fills_varargs())
+        });
     if packed {
         let rest = values.split_off((count - 1).min(values.len()));
         values.push(rest.into_iter().fold(Value::SAFE, Value::merge));
@@ -86,7 +86,9 @@ fn start(flow: &Flow, call: &Call, object: Option<Node>) -> String {
 
 /// Whether a call is one the table says changes the local it is made on.
 pub fn mutates(flow: &Flow, node: Node) -> bool {
-    let Some(call) = flow.context().resolver.resolve_call(node) else { return false };
+    let Some(call) = flow.context().resolver.resolve_call(node) else {
+        return false;
+    };
     let (_, name, parameters) = key(&call);
     let owner = start(flow, &call, node.child_by_field_name("object"));
     jdk::row(flow.context().resolver.index, &owner, &name, &parameters).is_some_and(|row| row.mutates)
@@ -104,11 +106,17 @@ fn takes_out_line_breaks(flow: &Flow, call: &Call, given: &[Node]) -> bool {
     let text = match crate::java::spotbugs::crypto::values::held(context, *target) {
         crate::java::spotbugs::crypto::values::Held::Text(text) => text,
         _ => match context.resolver.constant_number(*target) {
-            Some(crate::java::types::constant::Constant::Char(code)) => char::from_u32(u32::from(code)).map(String::from).unwrap_or_default(),
+            Some(crate::java::types::constant::Constant::Char(code)) => {
+                char::from_u32(u32::from(code)).map_or_default(String::from)
+            }
             _ => return false,
         },
     };
-    if call.method.name == "replace" { text == "\r" || text == "\n" } else { text.contains(['\r', '\n']) }
+    if call.method.name == "replace" {
+        text == "\r" || text == "\n"
+    } else {
+        text.contains(['\r', '\n'])
+    }
 }
 
 fn in_run(context: &Context, declaring: &str) -> bool {
@@ -140,7 +148,11 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
             }
         }
         let result = row.result.at(this, &values);
-        let result = if takes_out_line_breaks(flow, &call, &given) { result.tagged(CRLF) } else { result };
+        let result = if takes_out_line_breaks(flow, &call, &given) {
+            result.tagged(CRLF)
+        } else {
+            result
+        };
         if row.mutates
             && let Some(target) = object.and_then(|object| flow.target(object))
         {
@@ -149,8 +161,15 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
         }
         return result;
     }
-    let interface = context.resolver.index.get(&call.declaring).is_some_and(|info| info.is_interface) && !call.method.is_static;
-    if in_run(context, &call.declaring) && !interface && !call.method.is_abstract
+    let interface = context
+        .resolver
+        .index
+        .get(&call.declaring)
+        .is_some_and(|info| info.is_interface)
+        && !call.method.is_static;
+    if in_run(context, &call.declaring)
+        && !interface
+        && !call.method.is_abstract
         && let Some(summary) = summary(flow.shared, &call)
     {
         let values = handed(flow, &call, &given, copy);
@@ -161,7 +180,10 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
             }
         }
         if flow.mode == Mode::Report {
-            flow.sites.push(Site { callee: key(&call), this, arguments: values.clone() });
+            flow.sites.push(Site {
+                callee: key(&call),
+                arguments: values.clone(),
+            });
         }
         return summary.result.at(this, &values);
     }
@@ -173,7 +195,11 @@ pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
     let context = flow.context();
     let given = arguments(node);
     if children(node).iter().any(|part| part.kind() == "class_body") {
-        if let Some(call) = context.resolver.resolve_constructor(node).filter(|call| in_run(context, &call.declaring)) {
+        if let Some(call) = context
+            .resolver
+            .resolve_constructor(node)
+            .filter(|call| in_run(context, &call.declaring))
+        {
             constructed(flow, &call, &given, copy);
         }
         return Value::SAFE;
@@ -201,7 +227,10 @@ pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
 fn constructed(flow: &mut Flow, call: &Call, given: &[Node], copy: usize) {
     if flow.mode == Mode::Report {
         let arguments = handed(flow, call, given, copy);
-        flow.sites.push(Site { callee: constructor(call), this: Value::SAFE, arguments });
+        flow.sites.push(Site {
+            callee: constructor(call),
+            arguments,
+        });
     }
 }
 
@@ -235,7 +264,10 @@ pub fn summary(shared: &Shared, call: &Call) -> Option<Arc<Summary>> {
     }
     let cut = RUNNING.with(|running| {
         let running = running.borrow();
-        running.iter().position(|key| *key == wanted).or(if running.len() >= DEEPEST { Some(0) } else { None })
+        running
+            .iter()
+            .position(|key| *key == wanted)
+            .or(if running.len() >= DEEPEST { Some(0) } else { None })
     });
     if let Some(place) = cut {
         CUT.with(|cut| cut.set(cut.get().min(place)));
@@ -248,7 +280,12 @@ pub fn summary(shared: &Shared, call: &Call) -> Option<Arc<Summary>> {
     let found = if context.classes.contains_key(&call.declaring) {
         work(shared, call)
     } else {
-        context.elsewhere.within(context.project, &call.declaring, |other| work(&Shared::new(other), call)).flatten()
+        context
+            .elsewhere
+            .within(context.project, &call.declaring, |other| {
+                work(&Shared::new(other), call)
+            })
+            .flatten()
     };
     RUNNING.with(|running| running.borrow_mut().pop());
     let found = found.map(Arc::new);
@@ -276,18 +313,41 @@ fn work(shared: &Shared, call: &Call) -> Option<Summary> {
     let declaration = declaration(context, *class, call)?;
     let body = declaration.child_by_field_name("body")?;
     let parameters = declaration.child_by_field_name("parameters");
-    let flow = Flow::new(shared, context.classes.get_key_value(&call.declaring)?.0, body, parameters, Mode::Summary).run();
-    let result = if call.method.name == "<init>" { Value::SAFE } else { flow.returned };
-    Some(Summary { result, mutated: flow.mutated })
+    let flow = Flow::new(
+        shared,
+        context.classes.get_key_value(&call.declaring)?.0,
+        body,
+        parameters,
+        Mode::Summary,
+    )
+    .run();
+    let result = if call.method.name == "<init>" {
+        Value::SAFE
+    } else {
+        flow.returned
+    };
+    Some(Summary {
+        result,
+        mutated: flow.mutated,
+    })
 }
 
 pub(super) fn declaration<'a>(context: &Context<'a>, class: Node<'a>, call: &Call) -> Option<Node<'a>> {
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))?;
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))?;
     let mut members = children(body);
-    members.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    members.extend(
+        children(body)
+            .into_iter()
+            .filter(|part| part.kind() == "enum_body_declarations")
+            .flat_map(children),
+    );
     members.into_iter().find(|member| {
         let named = match member.kind() {
-            "method_declaration" => member.child_by_field_name("name").is_some_and(|name| context.text(name) == call.method.name),
+            "method_declaration" => member
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == call.method.name),
             "constructor_declaration" => call.method.name == "<init>",
             _ => false,
         };
@@ -299,10 +359,22 @@ pub(super) fn declaration<'a>(context: &Context<'a>, class: Node<'a>, call: &Cal
 pub fn declared(context: &Context, own: &str, declaration: Node) -> Key {
     let name = match declaration.kind() {
         "constructor_declaration" | "compact_constructor_declaration" => "<init>".to_string(),
-        _ => declaration.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default(),
+        _ => declaration
+            .child_by_field_name("name")
+            .map_or_default(|name| context.text(name).to_string()),
     };
-    let listed = if declaration.kind() == "compact_constructor_declaration" { ancestor(declaration, &["record_declaration"]) } else { Some(declaration) };
+    let listed = if declaration.kind() == "compact_constructor_declaration" {
+        ancestor(declaration, &["record_declaration"])
+    } else {
+        Some(declaration)
+    };
     let parameters = listed.and_then(|listed| listed.child_by_field_name("parameters"));
-    let parameters: Vec<String> = context.resolver.parameters(parameters).0.iter().map(|kind| kind.erased().name()).collect();
+    let parameters: Vec<String> = context
+        .resolver
+        .parameters(parameters)
+        .0
+        .iter()
+        .map(|kind| kind.erased().name())
+        .collect();
     (own.to_string(), name, parameters.join(","))
 }

@@ -2,13 +2,16 @@
 //! the other options that stay as they are, and the column that key matches.
 use crate::typescript::rules::io_loops::batch::Ask;
 use crate::typescript::rules::io_loops::batch::loops::LoopCall;
-use crate::typescript::rules::io_loops::batch::loops::invariants::{Repeated, is_invariant, mentions, plain_chain_root};
+use crate::typescript::rules::io_loops::batch::loops::invariants::{
+    Repeated, is_invariant, mentions, plain_chain_root,
+};
 use crate::typescript::rules::io_loops::batch::loops::result_uses::ResultKind;
 use crate::typescript::rules::io_loops::batch::orm::OrmCall;
 use crate::typescript::rules::io_loops::batch::orm::columns::Scalar;
 use crate::typescript::rules::io_loops::batch::text::spliced;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::types::tables::type_flags;
+use std::borrow::Cow;
 
 pub struct Site<'s, 'v> {
     pub call: Node<'v>,
@@ -36,7 +39,10 @@ impl Lookup<'_> {
         let (property, rename) = self.rename;
         let edits = [
             ((property.start(), property.end()), rename.to_string()),
-            ((self.key_property.start(), self.key_property.end()), (self.key_text)(&self.key_name, part)),
+            (
+                (self.key_property.start(), self.key_property.end()),
+                (self.key_text)(&self.key_name, part),
+            ),
         ];
         spliced(text, (self.call.start(), self.call.end()), &edits)
     }
@@ -66,21 +72,33 @@ pub fn plain_property(node: Node) -> bool {
         && !node.flag("computed")
         && !node.flag("method")
         && node.node("key").is_some_and(|key| key.is("Identifier"))
-        && node.node("value").is_some_and(|value| !value.is("AssignmentPattern") && !value.is("TSEmptyBodyFunctionExpression"))
+        && node
+            .node("value")
+            .is_some_and(|value| !value.is("AssignmentPattern") && !value.is("TSEmptyBodyFunctionExpression"))
 }
 
 pub fn key_of(property: Node) -> String {
-    property.node("key").and_then(|key| key.name()).map(|name| name.into_owned()).unwrap_or_default()
+    property
+        .node("key")
+        .and_then(|key| key.name())
+        .map_or_default(Cow::into_owned)
 }
 
 fn properties_of(object: Node) -> Option<Vec<Node>> {
     let properties = object.nodes("properties");
-    properties.iter().all(|property| plain_property(*property)).then_some(properties)
+    properties
+        .iter()
+        .all(|property| plain_property(*property))
+        .then_some(properties)
 }
 
 /// `valueOf`: the value of the object's first plain property of this name.
 pub fn value_of<'v>(object: Node<'v>, name: &str) -> Option<Node<'v>> {
-    object.nodes("properties").into_iter().find(|property| plain_property(*property) && key_of(*property) == name)?.node("value")
+    object
+        .nodes("properties")
+        .into_iter()
+        .find(|property| plain_property(*property) && key_of(*property) == name)?
+        .node("value")
 }
 
 /// `isItemChain`: a plain member chain from the loop item.
@@ -96,13 +114,19 @@ fn is_text_literal(node: Node, text: &str) -> bool {
 pub fn select_includes(select: Option<Node>, key: &str) -> bool {
     let Some(select) = select else { return true };
     if select.is("ArrayExpression") {
-        return select.list("elements").into_iter().flatten().any(|element| is_text_literal(element, key));
+        return select
+            .list("elements")
+            .into_iter()
+            .flatten()
+            .any(|element| is_text_literal(element, key));
     }
     select.is("ObjectExpression")
         && select.nodes("properties").into_iter().any(|property| {
             plain_property(property)
                 && key_of(property) == key
-                && property.node("value").is_some_and(|value| value.is("Literal") && value.get("value") == Value::Bool(true))
+                && property
+                    .node("value")
+                    .is_some_and(|value| value.is("Literal") && value.get("value") == Value::Bool(true))
         })
 }
 
@@ -118,16 +142,34 @@ impl<'v> Ask<'_, '_, 'v> {
 
     /// `keyedWhere`: a `where` object of plain properties where exactly one names the item, by a plain chain from
     /// it, and the others stay as they are.
-    pub fn keyed_where(&self, found: &LoopCall<'v>, repeated: &Repeated<'v>, condition: Option<Node<'v>>) -> Option<KeyedWhere<'v>> {
+    pub fn keyed_where(
+        &self,
+        found: &LoopCall<'v>,
+        repeated: &Repeated<'v>,
+        condition: Option<Node<'v>>,
+    ) -> Option<KeyedWhere<'v>> {
         let properties = properties_of(condition.filter(|condition| condition.is("ObjectExpression"))?)?;
         let item = found.item.as_str();
-        let keyed: Vec<Node> = properties.iter().copied().filter(|property| property.node("value").is_some_and(|value| mentions(value, item))).collect();
+        let keyed: Vec<Node> = properties
+            .iter()
+            .copied()
+            .filter(|property| property.node("value").is_some_and(|value| mentions(value, item)))
+            .collect();
         let key_property = keyed.first().copied().filter(|_| keyed.len() == 1)?;
         let key_expression = key_property.node("value").filter(|value| is_item_chain(*value, item))?;
-        let others_stay = properties.iter().filter(|property| **property != key_property).all(|property| {
-            property.node("value").is_some_and(|value| is_invariant(self.scopes, value, repeated))
-        });
-        others_stay.then(|| KeyedWhere { key_property, key_name: key_of(key_property), key_expression })
+        let others_stay = properties
+            .iter()
+            .filter(|property| **property != key_property)
+            .all(|property| {
+                property
+                    .node("value")
+                    .is_some_and(|value| is_invariant(self.scopes, value, repeated))
+            });
+        others_stay.then(|| KeyedWhere {
+            key_property,
+            key_name: key_of(key_property),
+            key_expression,
+        })
     }
 
     /// `optionsAllowed`: every option is plain and allowed, and every one but `where` stays as it is.
@@ -135,13 +177,22 @@ impl<'v> Ask<'_, '_, 'v> {
         properties_of(options).is_some_and(|properties| {
             properties.iter().all(|property| {
                 let key = key_of(*property);
-                allowed.contains(&key.as_str()) && (key == "where" || property.node("value").is_some_and(|value| is_invariant(self.scopes, value, repeated)))
+                allowed.contains(&key.as_str())
+                    && (key == "where"
+                        || property
+                            .node("value")
+                            .is_some_and(|value| is_invariant(self.scopes, value, repeated)))
             })
         })
     }
 
     /// `resolvedLookup`.
-    pub fn resolved_lookup(&self, site: &Site<'_, 'v>, plan: LookupPlan<'v>, value_type: impl FnOnce(&Self) -> Option<String>) -> Option<Lookup<'v>> {
+    pub fn resolved_lookup(
+        &self,
+        site: &Site<'_, 'v>,
+        plan: LookupPlan<'v>,
+        value_type: impl FnOnce(&Self) -> Option<String>,
+    ) -> Option<Lookup<'v>> {
         let keyed = plan.keyed?;
         let column = self.key_column(site.orm, &keyed.key_name)?;
         let unique = column.primary || column.unique;

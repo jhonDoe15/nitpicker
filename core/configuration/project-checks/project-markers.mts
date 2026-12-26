@@ -1,17 +1,7 @@
 import { existsSync } from 'node:fs';
-import { configError as untypedConfigError } from '../../../shared/config.mts';
-import {
-  filesUnder as untypedFilesUnder,
-  pathInside as untypedPathInside,
-} from '../../../shared/filesystem.mts';
+import { configError } from '../../../shared/config.mts';
+import { filesUnder, pathInside } from '../../../shared/filesystem.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-
-const configError: (message: string) => Error = untypedConfigError;
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const filesUnder: (
-  root: string,
-  options: { skipDirectory: (directory: unknown, entry: { name: string }) => boolean },
-) => Iterable<string> = untypedFilesUnder;
 
 type Markers = {
   readonly preset: string;
@@ -60,6 +50,10 @@ const SKIPPED_PYTHON_FOLDERS = new Set([
 
 export function markerFilesIn(projectRoot: string, files: readonly string[]): string[] {
   return files.filter((file) => existsSync(pathInside(projectRoot, file) ?? ''));
+}
+
+export function hasMarkerOf(preset: string, projectRoot: string): boolean {
+  return markerFilesIn(projectRoot, PRESET_MARKERS.get(preset)?.files ?? []).length > 0;
 }
 
 function firstPythonFile(projectRoot: string): string | undefined {

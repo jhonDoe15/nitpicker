@@ -1,19 +1,18 @@
-//! `no-buffered-growing-output`: output that grows with the project read through a fixed-size buffer. Ported from
-//! `no-buffered-growing-output.mts`.
+//! `no-buffered-growing-output`: output that grows with the project read through a fixed-size buffer.
 use super::growing_commands::growing_command;
-use super::limits::{limit_of, Limit};
-use super::output_uses::{output_reads, text_parsed_whole, OutputShape, Reads};
-use crate::typescript::rules::fan_out::resolve::{is_function_node, Env};
+use super::limits::{Limit, limit_of};
+use super::output_uses::{OutputShape, Reads, output_reads, text_parsed_whole};
+use crate::typescript::rules::Context;
+use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
+use crate::typescript::rules::runtime::processes::callees::callee_method;
 use crate::typescript::rules::runtime::processes::calls::awaited::is_awaited;
 use crate::typescript::rules::runtime::processes::calls::option_lookup::{literal_option, output_ignored};
 use crate::typescript::rules::runtime::processes::calls::options_argument::options_argument;
-use crate::typescript::rules::runtime::processes::calls::tracked::{tracked, Tracking};
-use crate::typescript::rules::runtime::processes::callees::callee_method;
+use crate::typescript::rules::runtime::processes::calls::tracked::{Tracking, tracked};
 use crate::typescript::rules::runtime::processes::resolve::{references_of, symbol_references};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::ModuleBindings;
 use crate::typescript::rules::test_runtime::per_test::subprocess::describe_subprocess;
-use crate::typescript::rules::Context;
 
 const RULE: &str = "no-buffered-growing-output";
 const TEXT_CALLS: [&str; 2] = ["execSync", "execFileSync"];
@@ -31,7 +30,10 @@ enum Shape {
 }
 
 fn last_callback(call: Node) -> Option<Node> {
-    call.nodes("arguments").last().copied().filter(|last| is_function_node(*last))
+    call.nodes("arguments")
+        .last()
+        .copied()
+        .filter(|last| is_function_node(*last))
 }
 
 fn shape_of<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Shape> {
@@ -44,45 +46,85 @@ fn shape_of<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Sh
         }
         return is_awaited(env, call).then_some(Shape::Output(OutputShape::Result));
     }
-    RESULT_CALLS.contains(&method).then_some(Shape::Output(OutputShape::Result))
+    RESULT_CALLS
+        .contains(&method)
+        .then_some(Shape::Output(OutputShape::Result))
 }
 
 fn callback_reads<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Reads {
-    let none = Reads { read: false, parsed: false };
-    let Some(callback) = last_callback(call) else { return none };
-    let Some(output) = callback.list("params").get(1).copied().flatten().filter(|output| output.is("Identifier")) else { return none };
-    let own_name = callback.node("id").filter(|id| callback.is("FunctionExpression") && id.name() == output.name());
+    let none = Reads {
+        read: false,
+        parsed: false,
+    };
+    let Some(callback) = last_callback(call) else {
+        return none;
+    };
+    let Some(output) = callback
+        .list("params")
+        .get(1)
+        .copied()
+        .flatten()
+        .filter(|output| output.is("Identifier"))
+    else {
+        return none;
+    };
+    let own_name = callback
+        .node("id")
+        .filter(|id| callback.is("FunctionExpression") && id.name() == output.name());
     let Some(name) = output.name() else { return none };
     let references = match own_name {
-        Some(id) => env.scopes.variable_named(id).map(|symbol| symbol_references(env, id, symbol)).unwrap_or_default(),
+        Some(id) => env
+            .scopes
+            .variable_named(id)
+            .map_or_default(|symbol| symbol_references(env, id, symbol)),
         None => references_of(env, output, &name),
     };
     let uses: Vec<Node> = references
-    .into_iter()
-    .filter(|reference| reference.read || reference.as_type)
-    .map(|reference| reference.identifier)
-    .collect();
-    Reads { read: !uses.is_empty(), parsed: uses.into_iter().any(|identifier| text_parsed_whole(env, identifier)) }
+        .into_iter()
+        .filter(|reference| reference.read || reference.as_type)
+        .map(|reference| reference.identifier)
+        .collect();
+    Reads {
+        read: !uses.is_empty(),
+        parsed: uses.into_iter().any(|identifier| text_parsed_whole(env, identifier)),
+    }
 }
 
 fn unbuffered<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>) -> bool {
-    output_ignored(env, options) || literal_option(env, options, "buffer").is_some_and(|value| value.get("value") == Value::Bool(false))
+    output_ignored(env, options)
+        || literal_option(env, options, "buffer").is_some_and(|value| value.get("value") == Value::Bool(false))
 }
 
 fn buffer_limit<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Limit {
     let options = options_argument(env, call, COMMAND_ONLY.contains(&method));
-    if unbuffered(env, options) { Limit::Unknown } else { limit_of(env, options) }
+    if unbuffered(env, options) {
+        Limit::Unknown
+    } else {
+        limit_of(env, options)
+    }
 }
 
 fn has_spread_arguments<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> bool {
     let list = env.resolve_constant(node);
-    list.is_some_and(|list| list.is("ArrayExpression") && list.list("elements").into_iter().flatten().any(|element| element.is("SpreadElement")))
+    list.is_some_and(|list| {
+        list.is("ArrayExpression")
+            && list
+                .list("elements")
+                .into_iter()
+                .flatten()
+                .any(|element| element.is("SpreadElement"))
+    })
 }
 
 fn output_grows<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str, bindings: &ModuleBindings) -> bool {
-    let Some(subprocess) = describe_subprocess(env.scopes, call, bindings) else { return false };
+    let Some(subprocess) = describe_subprocess(env.scopes, call, bindings) else {
+        return false;
+    };
     let command = call.nodes("arguments").first().copied();
-    let shell_text = command.filter(|_| COMMAND_ONLY.contains(&method)).and_then(|command| env.resolve_constant(Some(command))).map(|node| env.text(node));
+    let shell_text = command
+        .filter(|_| COMMAND_ONLY.contains(&method))
+        .and_then(|command| env.resolve_constant(Some(command)))
+        .map(|node| env.text(node));
     !has_spread_arguments(env, subprocess.args_node) && growing_command(&subprocess, shell_text)
 }
 
@@ -117,15 +159,22 @@ fn check_call<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, bindings: &ModuleBinding
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, source: context.file.text };
+    let env = Env {
+        scopes,
+        source: context.file.text,
+    };
     let mut found = Vec::new();
-    tracked(view.program(), Tracking::PromisifiedImportsAndAliases, |node, bindings| {
-        if node.is("CallExpression")
-            && let Some(message) = check_call(env, node, bindings)
-        {
-            found.push((node.start(), node.end(), message));
-        }
-    });
+    tracked(
+        view.program(),
+        Tracking::PromisifiedImportsAndAliases,
+        |node, bindings| {
+            if node.is("CallExpression")
+                && let Some(message) = check_call(env, node, bindings)
+            {
+                found.push((node.start(), node.end(), message));
+            }
+        },
+    );
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message);
     }

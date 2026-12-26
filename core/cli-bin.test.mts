@@ -2,13 +2,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectUsageText } from './command/information/printed-information.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../shared/paths/checkout-module.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { parseJson, textOf } from '../shared/values/readers.mts';
+import { loadLanguages, DEFAULT_PRESET } from './languages/language-table.mts';
 
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+await loadLanguages([DEFAULT_PRESET]);
 const temporaryRoots: string[] = [];
 const binEntry = checkoutModulePath(path.join(import.meta.dirname, 'bin.mjs'));
 const manifest = parseJson(readFileSync(path.join(import.meta.dirname, '../package.json'), 'utf8'));
@@ -98,5 +99,57 @@ describe('nitpicker bin', () => {
     );
 
     expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});
+
+type Entry = { readonly script: string; readonly load: () => Promise<unknown> };
+
+const BIN: Entry = { script: process.execPath, load: () => import('./bin.mts') };
+
+async function launched(
+  commandArguments: readonly string[],
+  { script, load }: Entry = BIN,
+): Promise<string> {
+  const chunks: string[] = [];
+  const argv = process.argv;
+  const exitCode = process.exitCode;
+  const spies = [process.stdout, process.stderr].map((stream) =>
+    vi.spyOn(stream, 'write').mockImplementation((chunk) => {
+      chunks.push(String(chunk));
+      return true;
+    }),
+  );
+  process.argv = [process.execPath, script, ...commandArguments];
+  try {
+    vi.resetModules();
+    await load();
+    return chunks.join('');
+  } finally {
+    process.argv = argv;
+    process.exitCode = exitCode;
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  }
+}
+
+describe('the command line module in process', () => {
+  it('runs when it is the script that was started', async () => {
+    const script = path.join(import.meta.dirname, 'cli.mts');
+
+    await expect(launched(['--help'], { script, load: () => import('./cli.mts') })).resolves.toBe(
+      projectUsageText(),
+    );
+  });
+});
+
+describe('the bin in process', () => {
+  it('hands a check command to the checks and any other to the command line', async () => {
+    const [check, usage] = [await launched(['hygiene', '--help']), await launched(['--help'])];
+
+    expect([check.startsWith('Hygiene check failed: Invalid hygiene argument'), usage]).toEqual([
+      true,
+      projectUsageText(),
+    ]);
   });
 });

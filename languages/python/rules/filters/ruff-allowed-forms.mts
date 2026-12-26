@@ -1,4 +1,5 @@
-import { isSupportSecurityFinding } from './test-support.mts';
+import { derivesStableKey } from './stable/stable-key.mts';
+import { isSupportSecurityFinding } from './test-code-security.mts';
 import type {
   FormContext,
   FormFinding,
@@ -16,6 +17,7 @@ const FIXED_COMMAND = 'seems safe, but may be changed in the future';
 const TEST_FILE_NOISE = /^(?:ARG|DTZ|PLR2004|S\d|ASYNC251)/u;
 const COMMENT_LABEL = /^\s*#+\s*(?:[A-Z][A-Za-z]*(?: [A-Za-z]+){0,2}:\s+\S|e\.g\.|i\.e\.)/u;
 const COMMENTED_CODE_RULE = 'ERA001';
+const WEAK_HASH_RULE = 'S324';
 const CALENDAR_PARSE_RULE = 'DTZ007';
 const CALENDAR_PARSE = /strptime\(.*\)\s*\.(?:date|time)\(\s*\)/u;
 const SAME_LINE_OVERLAPS: Readonly<Record<string, RegExp>> = {
@@ -31,18 +33,15 @@ function isAllowedNumber(message: string): boolean {
   return text !== undefined && ALLOWED_NUMBERS.has(Number(text.replaceAll('_', '')));
 }
 
-function isLabelComment({ rule, path, location }: FormFinding, lineOf: LineOf): boolean {
-  if (rule !== COMMENTED_CODE_RULE || location?.line === undefined) {
+function lineMatches(
+  { rule, path, location }: FormFinding,
+  lineOf: LineOf,
+  wanted: { readonly rule: string; readonly pattern: RegExp },
+): boolean {
+  if (rule !== wanted.rule || location?.line === undefined) {
     return false;
   }
-  return COMMENT_LABEL.test(lineOf(path ?? '', location.line) ?? '');
-}
-
-function isCalendarParse({ rule, path, location }: FormFinding, lineOf: LineOf): boolean {
-  if (rule !== CALENDAR_PARSE_RULE || location?.line === undefined) {
-    return false;
-  }
-  return CALENDAR_PARSE.test(lineOf(path ?? '', location.line) ?? '');
+  return wanted.pattern.test(lineOf(path ?? '', location.line) ?? '');
 }
 
 function siteKey({
@@ -87,27 +86,45 @@ function isAllowedSite({ rule, path, location }: FormFinding, sites: ReadonlySet
   return location?.line !== undefined && sites.has(siteKey({ rule, path, line: location.line }));
 }
 
-function isAllowedForm(
+function isAllowedByPlace(
   finding: FormFinding,
-  { testFiles, supportFiles, sites, owners, lineOf }: FormContext,
+  { testFiles, supportFiles, sites, owners }: FormContext,
 ): boolean {
-  const { rule, message = '', path = '' } = finding;
+  const { rule, path = '' } = finding;
   if (testFiles.has(path) && TEST_FILE_NOISE.test(rule)) {
     return true;
   }
   if (isSupportSecurityFinding(finding, supportFiles) || isAllowedSite(finding, sites)) {
     return true;
   }
-  if (isOwnedOnItsLine(finding, owners)) {
-    return true;
+  return isOwnedOnItsLine(finding, owners);
+}
+
+function isStableKeyHash({ rule, path = '', location }: FormFinding, lineOf: LineOf): boolean {
+  if (rule !== WEAK_HASH_RULE || location?.line === undefined) {
+    return false;
   }
-  if (isLabelComment(finding, lineOf) || isCalendarParse(finding, lineOf)) {
+  const { line, column } = location;
+  return derivesStableKey((each) => lineOf(path, each), { line, column });
+}
+
+function isAllowedByCode(finding: FormFinding, lineOf: LineOf): boolean {
+  const { rule, message = '' } = finding;
+  if (
+    lineMatches(finding, lineOf, { rule: COMMENTED_CODE_RULE, pattern: COMMENT_LABEL }) ||
+    lineMatches(finding, lineOf, { rule: CALENDAR_PARSE_RULE, pattern: CALENDAR_PARSE }) ||
+    isStableKeyHash(finding, lineOf)
+  ) {
     return true;
   }
   if (rule === MAGIC_VALUE_RULE) {
     return isAllowedNumber(message);
   }
   return SHELL_RULES.has(rule) && message.includes(FIXED_COMMAND);
+}
+
+function isAllowedForm(finding: FormFinding, context: FormContext): boolean {
+  return isAllowedByPlace(finding, context) || isAllowedByCode(finding, context.lineOf);
 }
 
 export function withoutAllowedForms<T extends FormFinding>(

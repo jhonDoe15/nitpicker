@@ -2,6 +2,7 @@
 //! Prone 2.50.0 reports a field read written as a member select, only in a compile for Android.
 use super::Context;
 use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
@@ -26,14 +27,19 @@ fn qualifier_class(context: &Context, object: Node) -> Option<String> {
         };
     }
     let written: String = context.text(object).split_whitespace().collect();
-    context.resolver.class_name(object, &written).filter(|name| context.resolver.index.has(name))
+    context
+        .resolver
+        .class_name(object, &written)
+        .filter(|name| context.resolver.index.has(name))
 }
 
 pub fn mislabeled_android_string(context: &Context, node: Node) {
-    if node.kind() != "field_access" || !context.resolver.index.android_compatible {
+    if node.tag() != "field_access" || !context.resolver.index.android_compatible {
         return;
     }
-    let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return };
+    let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else {
+        return;
+    };
     let misleading = context.text(field);
     let preferred = match misleading {
         "yes" => "ok",
@@ -44,7 +50,9 @@ pub fn mislabeled_android_string(context: &Context, node: Node) {
         context.hand_back(CHECK, node);
         return;
     };
-    let Some((owner, found)) = context.resolver.index.field(&class, misleading) else { return };
+    let Some((owner, found)) = context.resolver.index.field(&class, misleading) else {
+        return;
+    };
     if owner.name != R_STRING || found.flags & flag::STATIC == 0 {
         return;
     }
@@ -53,7 +61,14 @@ pub fn mislabeled_android_string(context: &Context, node: Node) {
         meaning(misleading),
         meaning(preferred)
     );
-    let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("{}.{preferred}", context.text(object)));
-    let dot = crate::engine::source::children(node).into_iter().find(|part| part.kind() == ".").map_or(field.start_byte(), |dot| dot.start_byte());
+    let fix = Fix::replace(
+        node.start_byte(),
+        node.end_byte(),
+        format!("{}.{preferred}", context.text(object)),
+    );
+    let dot = crate::engine::source::children(node)
+        .into_iter()
+        .find(|part| part.kind() == ".")
+        .map_or(field.start_byte(), |dot| dot.start_byte());
     context.report_fixed(CHECK, node, dot, &message, &[fix]);
 }

@@ -18,14 +18,7 @@ export function mergedEffects(parts: readonly Effects[]): Effects {
   };
 }
 
-function survives(
-  known: Known,
-  effects: Effects,
-  {
-    mutable,
-    memberWritesReachNames,
-  }: { mutable: ReadonlySet<string>; memberWritesReachNames: boolean },
-): boolean {
+function survives(known: Known, effects: Effects, mutable: ReadonlySet<string>): boolean {
   if (effects.opaque || [...known.names].some((name) => effects.writes.has(name))) {
     return false;
   }
@@ -33,25 +26,13 @@ function survives(
   if (reaches && known.readsMembers) {
     return false;
   }
-  const changesNames = memberWritesReachNames ? reaches : effects.call;
-  return !(changesNames && [...known.names].some((name) => mutable.has(name)));
+  return !(reaches && [...known.names].some((name) => mutable.has(name)));
 }
 
-function survivingFacts<Fact extends Known>(
-  facts: readonly Fact[],
-  effects: Effects,
-  options: { mutable: ReadonlySet<string>; memberWritesReachNames: boolean },
-): Fact[] {
-  return facts.filter((known) => survives(known, effects, options));
-}
-
-export type AfterEffects = <Fact extends Known>(
+export function afterEffects<Fact extends Known>(
   facts: readonly Fact[],
   effects: Effects,
   mutable: ReadonlySet<string>,
-) => Fact[];
-
-export function afterEffectsWith(memberWritesReachNames: boolean): AfterEffects {
-  return (facts, effects, mutable) =>
-    survivingFacts(facts, effects, { mutable, memberWritesReachNames });
+): Fact[] {
+  return facts.filter((known) => survives(known, effects, mutable));
 }

@@ -1,0 +1,532 @@
+{
+  "id": "skipped-request-validation",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 42,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "authoriza-user-data",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "817fb7cab519",
+          "rule": "skipped-request-validation",
+          "file": "src/natural-person-data/natural-person-data.controller.ts",
+          "line": 20,
+          "message": "The rules of `CreateNaturalPersonDataDto` never run here: the written type is no class, so nothing of it is left in the compiled code and validation does not know what to check. Take a class that extends `PartialType(CreateNaturalPersonDataDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "b7244c2147a9",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 31,
+          "message": "The rules of `UpdateBasicDataDto` never run for `basicData`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => UpdateBasicDataDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "fbf78635b84d",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 34,
+          "message": "The rules of `UpdateNaturalPersonDataDto` never run for `naturalPersonData`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => UpdateNaturalPersonDataDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f3f350eed461",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 37,
+          "message": "The rules of `UpdateLegalEntityDataDto` never run for `legalEntityData`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => UpdateLegalEntityDataDto)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "chopnow-push-keys",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fe6a5344c584",
+          "rule": "skipped-request-validation",
+          "file": "src/modules/notifications/dto/subscribe-push.dto.ts",
+          "line": 26,
+          "message": "The rules of `PushKeysDto` never run for `keys`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => PushKeysDto)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "orivex-doctor-portfolio",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "bb45d94ef943",
+          "rule": "skipped-request-validation",
+          "file": "apps/backend/src/modules/doctor/presentation/dto/register-doctor-profile-request.dto.ts",
+          "line": 65,
+          "message": "The rules of `PortfolioPublicationDto` never run for `publications`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => PortfolioPublicationDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6f6407287089",
+          "rule": "skipped-request-validation",
+          "file": "apps/backend/src/modules/doctor/presentation/dto/register-doctor-profile-request.dto.ts",
+          "line": 69,
+          "message": "The rules of `PortfolioAwardDto` never run for `awards`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => PortfolioAwardDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "912129b0d34f",
+          "rule": "skipped-request-validation",
+          "file": "apps/backend/src/modules/doctor/presentation/dto/update-doctor-profile-request.dto.ts",
+          "line": 50,
+          "message": "The rules of `PortfolioPublicationDto` never run for `publications`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => PortfolioPublicationDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "06cd0cb6700e",
+          "rule": "skipped-request-validation",
+          "file": "apps/backend/src/modules/doctor/presentation/dto/update-doctor-profile-request.dto.ts",
+          "line": 54,
+          "message": "The rules of `PortfolioAwardDto` never run for `awards`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => PortfolioAwardDto)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "elevator-bom-items",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "514682d85047",
+          "rule": "skipped-request-validation",
+          "file": "backend/src/projects/dto/create-bom-pattern.dto.ts",
+          "line": 125,
+          "message": "The rules of `CreateBomPatternItemDto` never run for `items`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => CreateBomPatternItemDto)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "blog-stat-boxes",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d0ae71715e7b",
+          "rule": "skipped-request-validation",
+          "file": "backend/src/projects/dto/create-project.dto.ts",
+          "line": 61,
+          "message": "The rules of `StatBoxDto` never run for `statBoxes`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => StatBoxDto)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "ecommerce-variants",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c4caa82a665c",
+          "rule": "skipped-request-validation",
+          "file": "admin_ecommere/backend/src/products/dtos/create-product.dto.ts",
+          "line": 78,
+          "message": "The rules of `CreateVariantDto` never run for `variants`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "02e3c4160c72",
+          "rule": "typescript-typecheck/TS2564",
+          "file": "admin_ecommere/backend/src/products/dtos/create-product.dto.ts",
+          "line": 78,
+          "message": "Property 'variants' has no initializer and is not definitely assigned in the constructor.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "brocoders-boilerplate",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "5a346c5d3349",
+          "rule": "skipped-request-validation",
+          "file": "src/auth/dto/auth-update.dto.ts",
+          "line": 10,
+          "message": "The rules of `FileDto` never run for `photo`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => FileDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dff777f1cc5b",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/create-user.dto.ts",
+          "line": 44,
+          "message": "The rules of `FileDto` never run for `photo`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => FileDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f8fb9a50c58",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/create-user.dto.ts",
+          "line": 49,
+          "message": "The rules of `RoleDto` never run for `role`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "806194652356",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/create-user.dto.ts",
+          "line": 54,
+          "message": "The rules of `StatusDto` never run for `status`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2271d2172afb",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 37,
+          "message": "The rules of `FileDto` never run for `photo`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => FileDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "41822aa8e880",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 42,
+          "message": "The rules of `RoleDto` never run for `role`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8ff575ce6c15",
+          "rule": "skipped-request-validation",
+          "file": "src/users/dto/update-user.dto.ts",
+          "line": 47,
+          "message": "The rules of `StatusDto` never run for `status`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ghostfolio-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d77191639527",
+          "rule": "skipped-request-validation",
+          "file": "libs/common/src/lib/dtos/update-bulk-market-data.dto.ts",
+          "line": 10,
+          "message": "The rules of `UpdateMarketDataDto` never run for `marketData`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "line-feedback-api",
+      "kind": "sample",
+      "total": 14,
+      "findings": [
+        {
+          "key": "e0c3abb6affb",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/feedback/dtos/requests/find-feedbacks-by-channel-id-request-v2.dto.ts",
+          "line": 65,
+          "message": "The rules of `QueryV2` never run for `queries`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => QueryV2)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2d47b1306dbf",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/feedback/dtos/requests/find-feedbacks-by-channel-id-request-v2.dto.ts",
+          "line": 74,
+          "message": "The rules of `QueryV2` never run for `defaultQueries`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => QueryV2)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3d00bb28f312",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/ai/dtos/requests/get-ai-issue-playground-result-request.dto.ts",
+          "line": 60,
+          "message": "The rules of `TemporaryField` never run for `temporaryFields`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => TemporaryField)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "915b809c1631",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/ai/dtos/requests/get-ai-playground-result-request.dto.ts",
+          "line": 48,
+          "message": "The rules of `TemporaryField` never run for `temporaryFields`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => TemporaryField)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "68cfdb3887c3",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/issue/dtos/requests/find-issues-by-project-id-request-v2.dto.ts",
+          "line": 46,
+          "message": "The rules of `QueryV2` never run for `queries`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => QueryV2)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f7f46dc4735f",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/issue/dtos/requests/find-issues-by-project-id-request-v2.dto.ts",
+          "line": 56,
+          "message": "The rules of `QueryV2` never run for `defaultQueries`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => QueryV2)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "cdfcb64c0c0f",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/member/dtos/requests/get-all-member-request.dto.ts",
+          "line": 43,
+          "message": "The rules of `MemberSearchQuery` never run for `queries`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => MemberSearchQuery)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4da1f7221380",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/project/dtos/requests/create-project-request.dto.ts",
+          "line": 95,
+          "message": "The rules of `TimezoneDto` never run for `timezone`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => TimezoneDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "43ff2ed519e0",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/project/dtos/requests/create-project-request.dto.ts",
+          "line": 100,
+          "message": "The rules of `CreateRoleRequestDto` never run for `roles`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => CreateRoleRequestDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6f8e61f8dd3a",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/project/dtos/requests/create-project-request.dto.ts",
+          "line": 105,
+          "message": "The rules of `CreateMemberByNameDto` never run for `members`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => CreateMemberByNameDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "18c0aa0ec170",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/project/dtos/requests/create-project-request.dto.ts",
+          "line": 110,
+          "message": "The rules of `CreateApiKeyByValueDto` never run for `apiKeys`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => CreateApiKeyByValueDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "9e422dbab04f",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/project/dtos/requests/create-project-request.dto.ts",
+          "line": 114,
+          "message": "The rules of `CreateIssueTrackerRequestDto` never run for `issueTracker`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => CreateIssueTrackerRequestDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dc016688d8d6",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/project/webhook/dtos/requests/create-webhook-request.dto.ts",
+          "line": 42,
+          "message": "The rules of `EventDto` never run for `events`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => EventDto)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "af2ebfc71604",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/domains/admin/user/dtos/requests/get-all-users-request.dto.ts",
+          "line": 61,
+          "message": "The rules of `UserOrder` never run for `order`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested()` and `@Type(() => UserOrder)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "staart-api",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "1544c9a212d2",
+          "rule": "skipped-request-validation",
+          "file": "src/modules/stripe/stripe.dto.ts",
+          "line": 58,
+          "message": "The rules of `Address` never run for `address`: without `@Type`, the value stays a plain object, on which `@ValidateNested` finds no rules, so a request with wrong values in it gets through. Add `@Type(() => Address)` from class-transformer.",
+          "verdict": "true"
+        },
+        {
+          "key": "8759371c543f",
+          "rule": "skipped-request-validation",
+          "file": "src/modules/stripe/stripe.dto.ts",
+          "line": 85,
+          "message": "The rules of `Address` never run for `address`: without `@Type`, the value stays a plain object, on which `@ValidateNested` finds no rules, so a request with wrong values in it gets through. Add `@Type(() => Address)` from class-transformer.",
+          "verdict": "true"
+        },
+        {
+          "key": "8af4ae610b86",
+          "rule": "skipped-request-validation",
+          "file": "src/modules/stripe/stripe.dto.ts",
+          "line": 103,
+          "message": "The rules of `Address` never run for `address`: without `@Type`, the value stays a plain object, on which `@ValidateNested` finds no rules, so a request with wrong values in it gets through. Add `@Type(() => Address)` from class-transformer.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "keyshade-api",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "59ec89986d4d",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/integration/integration.controller.ts",
+          "line": 37,
+          "message": "The rules of `CreateIntegration` and `UpdateIntegration` never run here: the written type is no class, so nothing of it is left in the compiled code and validation does not know what to check. Take one class, or a pipe on the parameter that picks the class.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b10a41f45c0",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/project/dto/create.project/create.project.ts",
+          "line": 27,
+          "message": "The rules of `CreateEnvironment` never run for `environments`: validation goes into a nested object only where `@ValidateNested` is written, so a request with wrong values in it gets through. Add `@ValidateNested({ each: true })` and `@Type(() => CreateEnvironment)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "da1a8a86166f",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/workspace-membership/workspace-membership.controller.ts",
+          "line": 43,
+          "message": "The rules of `CreateWorkspaceMember` never run here: the type of a list is lost when the code is compiled, so validation does not know what the items are. Read it with `new ParseArrayPipe({ items: CreateWorkspaceMember })`, or take a class whose field holds the list.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ddd-architecture",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "adc1f2fb9091",
+          "rule": "skipped-request-validation",
+          "file": "src/main.ts",
+          "line": 6,
+          "message": "The rules of `AddOrderToCurierDto` and 14 other request classes never run: class-validator decorators check nothing by themselves, and this application registers no pipe. Add `app.useGlobalPipes(new ValidationPipe())` after creating the application.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "asaas-payment-service",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5f76665c86dc",
+          "rule": "skipped-request-validation",
+          "file": "src/main.ts",
+          "line": 8,
+          "message": "The rules of `CreateAccessTokenDto` and 1 other request class never run: class-validator decorators check nothing by themselves, and this application registers no pipe. Add `app.useGlobalPipes(new ValidationPipe())` after creating the application.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { useTemporaryProjects } from '../../../../test-support/temporary-projects.mts';
-import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-uncached-use-promise.mts';
+import { createReactRuleTester, filename as unpackagedFile } from '../test-support/tester.mts';
 
 const projects = useTemporaryProjects('nitpicker-use-promise-', { keepForFile: true });
 const root = projects.projectWith({
@@ -50,7 +49,7 @@ function invalid(body: string, source: string, filename = spa, head = '') {
 const tester = createReactRuleTester();
 const asyncSource = (name: string) => `\`${name}\` is an async function and returns`;
 
-tester.run('react-no-uncached-use-promise', rule, {
+tester.run('react-no-uncached-use-promise', {
   valid: [
     'const user = use(userPromise);',
     'const user = use(UserContext);',
@@ -88,6 +87,7 @@ export function Profile({ id }) { const user = use(loadLocal(id)); return <h1>{u
       },
     ]),
   invalid: [
+    invalid('const user = use(loadLocal(id));', asyncSource('loadLocal'), unpackagedFile),
     invalid('const user = use(loadLocal(id));', asyncSource('loadLocal')),
     invalid('const user = use(loadArrow(id));', asyncSource('loadArrow')),
     invalid('const user = use(loadUser(id));', asyncSource('loadUser')),
@@ -143,4 +143,30 @@ export function Profile({ id }) { const user = React.use(loadLocal(id)); return 
       errors: [{ messageId: 'uncached', data: { source: asyncSource('loadLocal') } }],
     },
   ],
+});
+
+tester.run('react-no-uncached-use-promise with promises it cannot trace', {
+  valid: [
+    'const user = use((() => cached)());',
+    'const user = use(loaders[0](id));',
+    'const user = use(new Resource(id));',
+    'const user = use(api(id));',
+  ].map((body) => ({ filename: spa, code: profile(body, "import * as api from './api';\n") })),
+  invalid: [],
+});
+
+const shapes = useTemporaryProjects('nitpicker-use-promise-shapes-', { keepForFile: true });
+const shapesRoot = shapes.projectWith({
+  'spa/package.json': '{"name":"spa","dependencies":{"react":"19.0.0"}}',
+  'spa/src/shapes.ts': 'export class Loader {}\nexport function plain() { return cache; }',
+});
+
+tester.run('react-no-uncached-use-promise on exports that are not async', {
+  valid: [
+    {
+      filename: path.join(shapesRoot, 'spa/src/profile.tsx'),
+      code: "import { use } from 'react'; import { plain } from './shapes'; export function P() { use(plain()); return <p />; }",
+    },
+  ],
+  invalid: [],
 });

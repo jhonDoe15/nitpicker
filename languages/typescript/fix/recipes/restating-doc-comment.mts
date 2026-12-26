@@ -1,14 +1,12 @@
 import { createRequire } from 'node:module';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, moduleExporting } from '../../../../shared/values/readers.mts';
 import type { TSESTree } from '@typescript-eslint/utils';
 import type { DeletionFix, PlanContext } from './typed/doc-comment-types.mts';
-import type { CommentSource } from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
+import { isRestatingComment } from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
 import {
   deletionFix,
-  docCommentContentReports,
   isCovered,
-  publicApiNode,
-} from './typed/doc-comment-views.mts';
+} from '../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
 
 const require = createRequire(import.meta.url);
 
@@ -21,10 +19,6 @@ type ParsedProgram = TSESTree.Program & {
 type Parser = {
   readonly parseForESLint: (text: string, options: object) => { readonly ast: ParsedProgram };
 };
-
-function isParser(value: unknown): value is Parser {
-  return typeof fieldOf(value, 'parseForESLint') === 'function';
-}
 
 function isAstNode(value: unknown): value is TSESTree.Node {
   return (
@@ -61,21 +55,23 @@ function chainAt(program: ParsedProgram, index: number): TSESTree.Node[] {
   return chain;
 }
 
-function sourceCodeFor(program: ParsedProgram): CommentSource {
-  return {
-    getTokenAfter: (comment) => program.tokens.find(({ range }) => range[0] >= comment.range[1]),
-    getNodeByRangeIndex: (index) => chainAt(program, index).at(-1),
-    getAncestors: (node) => chainAt(program, node.range[0]).slice(0, -1),
-  };
+function declarationAfter(
+  program: ParsedProgram,
+  comment: TSESTree.Comment,
+): TSESTree.Node | undefined {
+  const start = program.tokens.find(({ range }) => range[0] >= comment.range[1])?.range[0];
+  return start === undefined
+    ? undefined
+    : chainAt(program, start).find((node) => node !== program && node.range[0] === start);
 }
 
 function parsed(name: string, text: string): ParsedProgram | { readonly failure: unknown } {
   try {
-    const loaded: unknown = require('typescript-eslint');
-    const parser = fieldOf(loaded, 'parser');
-    if (!isParser(parser)) {
-      throw new TypeError('typescript-eslint does not export a parser');
-    }
+    const parser = moduleExporting<Parser>(
+      fieldOf(require('typescript-eslint'), 'parser'),
+      'parseForESLint',
+      'typescript-eslint does not export a parser',
+    );
     return parser.parseForESLint(text, {
       range: true,
       loc: true,
@@ -94,17 +90,11 @@ function blockKind(comment: TSESTree.Comment): boolean {
 }
 
 function restatingComments(program: ParsedProgram): TSESTree.Comment[] {
-  const sourceCode = sourceCodeFor(program);
   return program.comments
     .filter((comment) => blockKind(comment) && comment.value.startsWith('*'))
-    .flatMap((comment) => {
-      const node = publicApiNode(sourceCode, comment);
-      const restating =
-        node !== undefined &&
-        docCommentContentReports(comment, node).some(
-          ({ messageId }) => messageId === 'restatingDocComment',
-        );
-      return restating ? [comment] : [];
+    .filter((comment) => {
+      const node = declarationAfter(program, comment);
+      return node !== undefined && isRestatingComment(comment, node);
     });
 }
 

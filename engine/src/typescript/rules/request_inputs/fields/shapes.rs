@@ -1,6 +1,6 @@
-//! `schema-shapes.mts`: the fields of a zod or valibot object schema, through `pick`, `omit`, `extend` and `merge`.
+//! The fields of a zod or valibot object schema, through `pick`, `omit`, `extend` and `merge`.
 use super::super::bindings::resolved_expression;
-use super::super::tree::{key_name, member_text, name_of, Tree, T};
+use super::super::tree::{T, Tree, key_name, member_text, name_of};
 use super::libraries::{library_call, listed, method_call};
 use crate::typescript::rules::support::view::Node;
 
@@ -27,14 +27,18 @@ struct ShapeStep<'v> {
 }
 
 /// An object literal's entries, as the compiler sees them: a destructuring target is an object literal too.
-pub fn object_entries<'v>(literal: Node<'v>) -> Option<Vec<Node<'v>>> {
-    let object = literal.is("ObjectExpression") || (literal.is("ObjectPattern") && super::super::order::is_assignment_pattern(literal));
+pub fn object_entries(literal: Node<'_>) -> Option<Vec<Node<'_>>> {
+    let object = literal.is("ObjectExpression")
+        || (literal.is("ObjectPattern") && super::super::order::is_assignment_pattern(literal));
     object.then(|| literal.nodes("properties"))
 }
 
 /// A `PropertyAssignment`: `key: value`, not a method, accessor or shorthand.
 pub fn is_property_assignment(property: Node) -> bool {
-    property.is("Property") && !property.flag("shorthand") && !property.flag("method") && property.text("kind").as_deref() == Some("init")
+    property.is("Property")
+        && !property.flag("shorthand")
+        && !property.flag("method")
+        && property.text("kind").as_deref() == Some("init")
 }
 
 /// The initializer of a property assignment; in a destructuring target `a = b` is a binary expression there.
@@ -44,23 +48,41 @@ pub fn initializer<'v>(tree: &Tree<'v>, property: Node<'v>) -> Option<T<'v>> {
 
 fn literal_fields<'v>(tree: &Tree<'v>, literal: Option<T<'v>>) -> Option<Vec<Field<'v>>> {
     let entries = object_entries(literal?.bare()?)?;
-    Some(entries.into_iter().filter_map(|property| {
-        if is_property_assignment(property) {
-            let name = key_name(tree, property)?;
-            return Some(Field { name, value: initializer(tree, property)? });
-        }
-        if property.is("Property") && property.flag("shorthand") {
-            let key = property.node("key")?;
-            return Some(Field { name: key.name()?.into_owned(), value: T { node: shorthand_name(property)?, level: 0 } });
-        }
-        None
-    }).collect())
+    Some(
+        entries
+            .into_iter()
+            .filter_map(|property| {
+                if is_property_assignment(property) {
+                    let name = key_name(tree, property)?;
+                    return Some(Field {
+                        name,
+                        value: initializer(tree, property)?,
+                    });
+                }
+                if property.is("Property") && property.flag("shorthand") {
+                    let key = property.node("key")?;
+                    return Some(Field {
+                        name: key.name()?.into_owned(),
+                        value: T {
+                            node: shorthand_name(property)?,
+                            level: 0,
+                        },
+                    });
+                }
+                None
+            })
+            .collect(),
+    )
 }
 
 /// The identifier of a shorthand property: its value, before any default.
 pub fn shorthand_name(property: Node) -> Option<Node> {
     let value = property.node("value")?;
-    if value.is("AssignmentPattern") { value.node("left") } else { Some(value) }
+    if value.is("AssignmentPattern") {
+        value.node("left")
+    } else {
+        Some(value)
+    }
 }
 
 fn key_names(tree: &Tree, expression: Option<T>) -> Option<Vec<Option<String>>> {
@@ -69,17 +91,27 @@ fn key_names(tree: &Tree, expression: Option<T>) -> Option<Vec<Option<String>>> 
         return Some(fields.into_iter().map(|field| Some(field.name)).collect());
     }
     let array = argument?.bare().filter(|array| array.is("ArrayExpression"))?;
-    Some(tree.fields(array, "elements").into_iter().map(|element| name_of(element)).collect())
+    Some(tree.fields(array, "elements").into_iter().map(name_of).collect())
 }
 
 fn applied<'v>(tree: &Tree<'v>, fields: Vec<Field<'v>>, operation: &Operation<'v>) -> Option<Vec<Field<'v>>> {
     if PICKERS.contains(&operation.method.as_str()) {
-        let Some(keys) = key_names(tree, operation.argument) else { return Some(fields) };
+        let Some(keys) = key_names(tree, operation.argument) else {
+            return Some(fields);
+        };
         let pick = operation.method == "pick";
-        return Some(fields.into_iter().filter(|field| keys.iter().any(|key| key.as_deref() == Some(field.name.as_str())) == pick).collect());
+        return Some(
+            fields
+                .into_iter()
+                .filter(|field| keys.iter().any(|key| key.as_deref() == Some(field.name.as_str())) == pick)
+                .collect(),
+        );
     }
     let added = added_fields(tree, operation.argument)?;
-    let mut kept: Vec<Field> = fields.into_iter().filter(|field| !added.iter().any(|other| other.name == field.name)).collect();
+    let mut kept: Vec<Field> = fields
+        .into_iter()
+        .filter(|field| !added.iter().any(|other| other.name == field.name))
+        .collect();
     kept.extend(added);
     Some(kept)
 }
@@ -90,20 +122,36 @@ fn shape_step<'v>(tree: &Tree<'v>, node: T<'v>) -> ShapeStep<'v> {
         let shaping = PICKERS.contains(&method.as_str()) || MERGERS.contains(&method.as_str());
         let argument = tree.fields(node.node, "arguments").first().copied().flatten();
         let operation = shaping.then_some(Operation { method, argument });
-        return ShapeStep { next: tree.field(callee, "object"), operation, shape: None };
+        return ShapeStep {
+            next: tree.field(callee, "object"),
+            operation,
+            shape: None,
+        };
     }
     if !node.is("CallExpression") {
         return ShapeStep::default();
     }
-    let Some(found) = library_call(tree, node) else { return ShapeStep::default() };
+    let Some(found) = library_call(tree, node) else {
+        return ShapeStep::default();
+    };
     if found.coerce {
         return ShapeStep::default();
     }
     let first = tree.fields(node.node, "arguments").first().copied().flatten();
     if listed(found.library.objects, found.name.as_deref()) {
-        return ShapeStep { shape: first, ..ShapeStep::default() };
+        return ShapeStep {
+            shape: first,
+            ..ShapeStep::default()
+        };
     }
-    if listed(found.library.wrappers, found.name.as_deref()) { ShapeStep { next: first, ..ShapeStep::default() } } else { ShapeStep::default() }
+    if listed(found.library.wrappers, found.name.as_deref()) {
+        ShapeStep {
+            next: first,
+            ..ShapeStep::default()
+        }
+    } else {
+        ShapeStep::default()
+    }
 }
 
 fn shape_root<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<(Option<T<'v>>, Vec<Operation<'v>>)> {
@@ -118,11 +166,13 @@ fn shape_root<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<(Option<
             _ => ShapeStep::default(),
         };
         if let Some(operation) = step.operation {
-            operations.insert(0, operation);
+            operations.push(operation);
         }
-        match step.next {
-            Some(next) => pending.push(Some(next)),
-            None => return step.shape.map(|shape| (Some(shape), operations)),
+        if let Some(next) = step.next {
+            pending.push(Some(next));
+        } else {
+            operations.reverse();
+            return step.shape.map(|shape| (Some(shape), operations));
         }
     }
     None
@@ -134,13 +184,19 @@ fn added_fields<'v>(tree: &Tree<'v>, argument: Option<T<'v>>) -> Option<Vec<Fiel
         return direct;
     }
     let argument = argument?;
-    let shape = argument.bare().filter(|node| super::super::tree::is_pa(*node) && member_text(*node).as_deref() == Some("shape"));
+    let shape = argument
+        .bare()
+        .filter(|node| super::super::tree::is_pa(*node) && member_text(*node).as_deref() == Some("shape"));
     let start = match shape {
         Some(node) => tree.field(node, "object"),
         None => Some(argument),
     };
     let (shape, operations) = shape_root(tree, start)?;
-    if operations.is_empty() { literal_fields(tree, resolved_expression(tree, shape)) } else { None }
+    if operations.is_empty() {
+        literal_fields(tree, resolved_expression(tree, shape))
+    } else {
+        None
+    }
 }
 
 pub fn shape_fields<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<Vec<Field<'v>>> {
@@ -149,7 +205,7 @@ pub fn shape_fields<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<Ve
         Some((shape, _)) => literal_fields(tree, resolved_expression(tree, *shape)),
         None => None,
     };
-    for operation in root.map(|(_, operations)| operations).unwrap_or_default() {
+    for operation in root.map_or_default(|(_, operations)| operations) {
         fields = applied(tree, fields?, &operation);
     }
     fields

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goFacts } from '../go-facts.mts';
-import { MODULE, fn, goReport, owner } from './support.mts';
+import { MODULE, goReport } from './test-support/support.mts';
+import { fn, owner } from '../../../../../shared/rules/design/test-support/design-facts.mts';
 
 const cart = owner('orders/cart.go', 'Cart');
 const pay = owner('checkout/pay.go');

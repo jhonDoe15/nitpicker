@@ -1,12 +1,12 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-collected-stream-rows.mts';
+import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/thumbnails/adapters/thumbnail-jobs.ts';
 
 const collected = (name: string) => ({ messageId: 'collectedStream', data: { name } });
 
-tester.run('no-collected-stream-rows', rule, {
+tester.run('no-collected-stream-rows', {
   valid: [
     'async function f(cursor) { let paths = []; for await (const row of cursor) { paths = [...paths, row.path]; } return paths; }',
     'async function f(repo) { const page = []; for await (const a of repo.streamAssets()) { page.push(a); if (page.length >= 10) break; } return page; }',
@@ -39,4 +39,45 @@ tester.run('no-collected-stream-rows', rule, {
       errors: [collected('files')],
     },
   ].map((test) => ({ filename, ...test })),
+});
+
+const loop = (before: string, body: string, after: string, source = 'repo.streamAssets()') =>
+  `async function f(repo) { ${before} for await (const a of ${source}) { ${body} } ${after} }`;
+
+tester.run('no-collected-stream-rows with arrays it cannot prove are collected', {
+  valid: [
+    loop('let all;', 'all.push(a);', 'return all;'),
+    loop('const all = [];', 'all.push(a); [all] = next(a);', 'return all;'),
+    loop('let all = [];', 'all.push(a); all = [a];', 'return all;'),
+    loop('let all = [];', 'all.push(a); all = [...other, a];', 'return all;'),
+    loop('const all = [];', 'all.push(a);', 'return all;', 'repo.ids[0].map(load)'),
+    loop('const all = []; const ids = [1];', 'all.push(a);', 'return all;', '(ids as number[])'),
+    loop('const all = []; let ids = [1];', 'all.push(a);', 'return all;', '(await ids)'),
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    loop('const all = [];', 'all.push(a); all[0]();', 'return all;'),
+    loop('const all = [];', 'all.push(a);', 'all[method](); return all;'),
+    loop('const all = []; let x = y; let y = x;', 'all.push(a);', 'return all;', 'x'),
+    loop('const all = []; let source;', 'all.push(a);', 'return all;', 'source'),
+    loop('const all = [];', 'all.push(a);', 'return all;', 'repo[kind](10)'),
+    loop('const all = [];', 'all.push(a);', 'all[0](); return all;'),
+  ].map((code) => ({ filename, code, errors: [collected('all')] })),
+});
+
+const project = typedTsProject('nitpicker-collected-rows-');
+const typedCode = (parameter: string) =>
+  `export async function f(rows: ${parameter}) { const all: number[] = []; for await (const a of rows) { all.push(a); } return all; }`;
+
+project.tester.run('no-collected-stream-rows with types', {
+  valid: ['number[]', '[number, number]'].map((type) => ({
+    filename: project.write(typedCode(type), 'ts'),
+    code: typedCode(type),
+  })),
+  invalid: [
+    {
+      filename: project.write(typedCode('AsyncIterable<number>'), 'ts'),
+      code: typedCode('AsyncIterable<number>'),
+      errors: [collected('all')],
+    },
+  ],
 });

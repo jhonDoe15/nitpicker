@@ -40,10 +40,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   each folder of a cycle between folders, such as `orders/a.ts` importing `billing/b.ts` while
   `billing/c.ts` imports `orders/d.ts`, where no module is in a cycle. A folder is the directory of a
   production module, a type-only import is not an edge, and neither is an import between a folder and its own
-  subfolder (a barrel next to its subfolders is fine). A cycle that a reported `feature-cycle`
-  fully explains (its folders lie in two or more features of that cycle, and removing the edges of
-  that cycle leaves none) is left to `feature-cycle`. The rule takes `exceptions` on the path of the
-  folder's first module.
+  subfolder (a barrel next to its subfolders is fine). A cycle between folders of two or more
+  features is left out only when cycles between files explain all of it: remove the imports that are
+  part of a file cycle (`no-production-cycles` reports those) and the ones from stories, mocks and
+  fixtures, and no folder cycle is left. The rule takes `exceptions` on the path of the folder's
+  first module.
 - A feature's `index.ts` is its contract, so it does not hand out a persistence handle or a web
   request or response object (`nitpicker/contract-infrastructure-type`, type-aware): an exported
   variable that holds one (`export const db = new PrismaClient()`), an exported function, a public
@@ -120,7 +121,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   or `Emitter`, on `Redis`, `Stripe`, `Octokit`, `OpenAI`, `Socket` and `WebSocket`, and the factory
   calls `createServer`, `createClient`, `createPool`, `createConnection`, `createWorker` and
   `axios.create`. Value types (`Map`, `Set`, `URL`, `Date`, `Error`, `RegExp`, `*Request`,
-  `*Response`, `*Command`) are fine anywhere.
+  `*Response`, `*Command`) are fine anywhere. So is the default of a parameter
+  (`client: PaymentsClient = new PaymentsClient()`): a caller can pass another one.
 - `nitpicker/no-service-locator` (type-aware): a dependency is received as a parameter, not looked
   up in a dependency-injection container. It reports a call that resolves a service from the
   container APIs it models, wherever the code is not composition: inversify `Container`

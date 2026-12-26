@@ -5,15 +5,19 @@ use super::sites::{Bindings, Site, resolver_site};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::enclosing_loop;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::loop_repeats::chains::outer_calls;
+use crate::typescript::rules::support::nodes::chained_call;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::writes::imports::imported_bindings;
 use regex::Regex;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::LazyLock;
 
@@ -31,7 +35,9 @@ struct IoEffect {
     path: Vec<String>,
 }
 
-struct Check<'c, 'v> {
+struct Check<'c, 'a, 'v> {
+    program: Node<'v>,
+    scopes: &'c Scopes<'a, 'v>,
     types: &'c RefCell<Types>,
     bindings: Bindings,
     state: State,
@@ -42,17 +48,30 @@ struct Check<'c, 'v> {
 /// another expression counts as an empty name.
 fn names_of(call: Node) -> Vec<String> {
     let mut names = Vec::new();
-    let mut pending = if call.is("CallExpression") { call.node("callee") } else { call.node("tag") };
+    let mut pending = if call.is("CallExpression") {
+        call.node("callee")
+    } else {
+        call.node("tag")
+    };
     while let Some(current) = pending {
         match current.kind() {
             "MemberExpression" => {
-                let name = if current.flag("computed") { None } else { current.node("property").and_then(|property| property.name()) };
-                names.push(name.map(|name| name.into_owned()).unwrap_or_default());
+                let name = if current.flag("computed") {
+                    None
+                } else {
+                    current.node("property").and_then(|property| property.name())
+                };
+                names.push(name.map_or_default(Cow::into_owned));
                 pending = current.node("object");
             }
             "CallExpression" => pending = current.node("callee"),
             _ => {
-                names.push(current.name().filter(|_| current.is("Identifier")).map(|name| name.into_owned()).unwrap_or_default());
+                names.push(
+                    current
+                        .name()
+                        .filter(|_| current.is("Identifier"))
+                        .map_or_default(Cow::into_owned),
+                );
                 pending = None;
             }
         }
@@ -62,38 +81,47 @@ fn names_of(call: Node) -> Vec<String> {
 
 fn is_batched(call: Node) -> bool {
     let names = names_of(call);
-    let method = names.first().map(String::as_str).unwrap_or_default();
+    let method = names.first().map_or_default(String::as_str);
     LOADER_METHODS.contains(&method) || names.iter().skip(1).any(|name| LOADER_WORDS.is_match(name))
 }
 
-/// `chainOuterCall`: the call made on a member of this call's result.
-fn chain_outer_call(call: Node) -> Option<Node> {
-    let member = call.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(call))?;
-    member.parent().filter(|outer| outer.is("CallExpression") && outer.node("callee") == Some(member))
-}
-
-impl<'v> Check<'_, 'v> {
+impl<'v> Check<'_, '_, 'v> {
     /// `ioEffect`; `None` when the compiler refused.
     fn io_effect(&mut self, call: Node<'v>) -> Option<Option<IoEffect>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        let effects = self.state.call_effects(&mut types, &compiler);
-        let Some(kind) = KINDS.into_iter().find(|kind| has(&effects, kind)) else { return Some(None) };
+        let effects = effects_of(&mut types, &mut self.state, self.scopes, call)?;
+        let Some(kind) = KINDS.into_iter().find(|kind| has(&effects, kind)) else {
+            return Some(None);
+        };
         Some(get(&effects, kind).cloned().map(|path| IoEffect { kind, path }))
     }
 
     fn is_prisma_batched(&self, call: Node) -> bool {
         let names = names_of(call);
-        let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name)) || self.bindings.values().any(|binding| binding.module.ends_with("prisma/client"));
+        let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name))
+            || self
+                .bindings
+                .values()
+                .any(|binding| binding.module.ends_with("prisma/client"));
         prisma && names.iter().any(|name| PRISMA_BATCHED.contains(&name.as_str()))
     }
 
     fn reported(&mut self, call: Node<'v>) -> Option<Option<IoEffect>> {
-        let Some(effect) = self.io_effect(call)? else { return Some(None) };
-        if effect.kind == "message" || is_batched(call) || self.is_prisma_batched(call) || enclosing_loop(call, self.types)?.is_some() {
+        let Some(effect) = self.io_effect(call)? else {
+            return Some(None);
+        };
+        if effect.kind == "message"
+            || is_batched(call)
+            || self.is_prisma_batched(call)
+            || enclosing_loop(call, self.types)?.is_some()
+        {
             return Some(None);
         }
-        if let Some(outer) = chain_outer_call(call) {
+        let direct = chained_call(call);
+        for outer in outer_calls(call)
+            .into_iter()
+            .filter(|outer| direct == Some(*outer) || !is_batched(*outer))
+        {
             if self.io_effect(outer)?.is_some_and(|outer| outer.kind == effect.kind) {
                 return Some(None);
             }
@@ -102,11 +130,23 @@ impl<'v> Check<'_, 'v> {
     }
 
     fn check(&mut self, site: &Site<'v>) -> Option<()> {
-        let listed = self.types.borrow_mut().list_parents()?.contains(&site.parent);
-        let Some(body) = site.function.node("body").filter(|_| listed) else { return Some(()) };
+        let listed = self
+            .types
+            .borrow_mut()
+            .list_parents(self.program)?
+            .contains(&site.parent);
+        let Some(body) = site.function.node("body").filter(|_| listed) else {
+            return Some(());
+        };
         for call in calls_within(body) {
             if let Some(effect) = self.reported(call)? {
-                self.found.push((call, interpolate(MESSAGE, &[("callee", &describe_path(&effect.path)), ("parent", &site.parent)])));
+                self.found.push((
+                    call,
+                    interpolate(
+                        MESSAGE,
+                        &[("callee", &describe_path(&effect.path)), ("parent", &site.parent)],
+                    ),
+                ));
             }
         }
         Some(())
@@ -114,7 +154,9 @@ impl<'v> Check<'_, 'v> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let bindings = imported_bindings(view.program());
     let sites: Vec<Site> = view.nodes().filter_map(|node| resolver_site(&bindings, node)).collect();
     if sites.is_empty() {
@@ -129,10 +171,19 @@ pub fn check(context: &mut Context) {
         borrowed.take_store()
     };
     state.with_tests(setting.as_deref());
-    let mut check = Check { types, bindings, state, found: Vec::new() };
+    let mut check = Check {
+        program: view.program(),
+        scopes,
+        types,
+        bindings,
+        state,
+        found: Vec::new(),
+    };
     for site in &sites {
         if check.check(site).is_none() {
-            types.borrow_mut().refuse("a question of the per-parent query check had no answer");
+            types
+                .borrow_mut()
+                .refuse("a question of the per-parent query check had no answer");
         }
         if types.borrow().refused.is_some() {
             break;
@@ -140,7 +191,9 @@ pub fn check(context: &mut Context) {
     }
     let refused = types.borrow().refused.is_some();
     let Check { state, found, .. } = check;
-    types.borrow_mut().put_store(if refused { state.after_refusal() } else { state });
+    types
+        .borrow_mut()
+        .put_store(if refused { state.after_refusal() } else { state });
     if refused {
         return;
     }

@@ -1,4 +1,4 @@
-import { annotationIn, argumentOf, isTrue, typeName } from '../spring-names.mts';
+import { annotationIn, argumentOf, isTrue, resolvesAmong, typeName } from '../spring-names.mts';
 import { acceptsArguments, entriesOf, isSelfCall, ownerOf, symbolOf } from '../spring-scopes.mts';
 import { PERSISTENCE_EXCEPTIONS } from '../spring-types.mts';
 import { transactionOf } from '../transactions/scope.mts';
@@ -43,7 +43,8 @@ const CHECKED = new Set<string | undefined>([
   'MessagingException',
 ]);
 const UNCHECKED = new Set<string | undefined>(['RuntimeException', 'Error']);
-const CLASS_LITERAL = /([\w.]+)::class/gu;
+const CLASS_LITERAL = /[\w.]+(?=::class)/gu;
+const BOUNDARIES = new Set(['fun', 'lambda', 'object']);
 const DEPTH = 8;
 
 function transactionalFunctions(view: SpringView): Set<FunctionFact | undefined> {
@@ -69,23 +70,7 @@ function transactionalFunctions(view: SpringView): Set<FunctionFact | undefined>
 }
 
 function directlyIn(view: SpringView, scopeId: number | undefined): boolean {
-  for (const scope of view.chain(scopeId)) {
-    if (scope.k === 'fun') {
-      return true;
-    }
-    if (scope.k === 'lambda' || scope.k === 'object') {
-      return false;
-    }
-  }
-  return false;
-}
-
-function broadCatch(view: SpringView, type: string): boolean {
-  return view
-    .resolve(typeName(type))
-    .some(
-      (name) => BROAD.has(name) || PERSISTENCE_EXCEPTIONS.some((pattern) => pattern.test(name)),
-    );
+  return view.chain(scopeId).find(({ k }) => BOUNDARIES.has(k))?.k === 'fun';
 }
 
 function rethrows(invocation: InvocationFact): boolean {
@@ -119,7 +104,13 @@ function swallowed(view: SpringView): Reported[] {
   }
   const catches = view.file.catches
     .filter(
-      (clause) => !clause.throws && inTransaction(clause.scope) && broadCatch(view, clause.type),
+      (clause) =>
+        !clause.throws &&
+        inTransaction(clause.scope) &&
+        resolvesAmong(view.resolve, clause.type, {
+          names: BROAD,
+          patterns: PERSISTENCE_EXCEPTIONS,
+        }),
     )
     .map((clause) => ({ line: clause.line, symbol: symbolOf(view, clause.scope, clause.name) }));
   const results = view.file.invocations
@@ -183,8 +174,8 @@ function thrownTypes(view: SpringView, fn: FunctionFact): (string | undefined)[]
     new Set(['kotlin.jvm.Throws', 'kotlin.Throws']),
   );
   return [
-    ...[...(thrown?.arguments ?? []).flatMap(({ text }) => [...text.matchAll(CLASS_LITERAL)])].map(
-      (match) => match[1] ?? '',
+    ...(thrown?.arguments ?? []).flatMap(({ text }) =>
+      [...text.matchAll(CLASS_LITERAL)].map(([name]) => name),
     ),
     ...(view.file.throws ?? [])
       .filter(({ scope, caught }) => caught !== true && view.functionAt(scope) === fn)

@@ -6,6 +6,7 @@ import {
   normalizeFunctionName,
   toolPrefixError,
 } from './rule-names.mts';
+import { STATED_RULE_IDS } from '../project-rules/families/stated-rules.mts';
 
 describe('canonicalRule', () => {
   it.each([
@@ -24,6 +25,7 @@ describe('canonicalRule', () => {
     ['pmd/UnusedPrivateField', 'pmd/UnusedPrivateField'],
     ['pmd/function-lines-limit', 'pmd/function-lines-limit'],
     ['react-hooks/exhaustive-deps', 'react-hooks/exhaustive-deps'],
+    ['rust-rules/failed-read-as-empty', 'rust-rules/failed-read-as-empty'],
     ['T201', 'T201'],
   ])('%s names %s', (rule, expected) => {
     expect(canonicalRule(rule)).toBe(expected);
@@ -43,6 +45,13 @@ describe('isAddedRule', () => {
   });
 });
 
+describe('the rules over stated values', () => {
+  it.each(Object.values(STATED_RULE_IDS))('%s takes exceptions with its tool prefix', (rule) => {
+    expect(isAddedRule(rule)).toBe(true);
+    expect(canonicalRule(`structure/${rule}`)).toBe(rule);
+  });
+});
+
 describe('toolPrefixError', () => {
   it.each([
     ['structure/function-lines-limit', 'java', undefined],
@@ -59,6 +68,8 @@ describe('toolPrefixError', () => {
     ['facts/decided-condition', 'go', undefined],
     ['facts/duplicate-branch', 'go', undefined],
     ['structure/result-slip', 'java', undefined],
+    ['rust-rules/failed-read-as-empty', 'rust', undefined],
+    ['structure/failed-read-as-empty', 'typescript', undefined],
     ['structure/integer-slip', 'kotlin', undefined],
     [
       'facts/doc-comment-content',

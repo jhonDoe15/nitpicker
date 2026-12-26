@@ -2,17 +2,22 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { EntryLayout, PackageEntry } from './workspace-types.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import { depthFirst } from './entry-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import { codeExtensionNames, toPosix } from '../../layout.mts';
 import { literalPrefix } from '../../../../../shared/paths/glob.mts';
+import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';
 
 const MANIFEST_ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const FALLBACK_ROOTS = ['src', '.'];
 
 function exportChildren(value: unknown, includeSubpaths: boolean): unknown[] {
-  if (value === null || typeof value !== 'object') return [];
+  if (value === null || typeof value !== 'object') {
+    return [];
+  }
   const root = !includeSubpaths && Object.hasOwn(value, '.') ? fieldOf(value, '.') : value;
-  if (typeof root === 'string') return [root];
+  if (typeof root === 'string') {
+    return [root];
+  }
   return Object.entries(fieldsOf(root))
     .filter(([key]) => includeSubpaths || !key.startsWith('.'))
     .map(([, target]) => target);
@@ -33,7 +38,7 @@ function isSourceEntry(file: string, layout: EntryLayout): boolean {
   return (
     codeExtensionNames.includes(extension) &&
     !file.endsWith('.d.ts') &&
-    !layout.excludedGlobs.some((glob) => path.posix.matchesGlob(file, glob)) &&
+    !layout.excludedGlobs.some((glob) => matchesPathGlob(file, glob)) &&
     existsSync(file)
   );
 }

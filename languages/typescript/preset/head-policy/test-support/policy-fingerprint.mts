@@ -7,6 +7,7 @@ import { testControlFlowSelectors } from '../../eslint-config/strict/strict-cont
 import { escapeHatchSelectors } from '../../eslint-config/strict/strict-escape-hatches.mts';
 import { testingLibraryPlugin } from '../../eslint-config/react/react-plugins.mts';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const PRODUCTION_FILE = 'src/main/features/orders/cast.ts';
 const TEST_FILE = 'src/main/features/orders/orders.test.tsx';
@@ -25,8 +26,8 @@ function lintMessages(): string[] {
       },
     },
   ];
-  const production = linter.verify(
-    [
+  const production = verifyOnEngine(linter, {
+    code: [
       'const a = /** @type {Order} */ (b);',
       'export function isOrder(value: unknown): value is Order {',
       '  return value !== undefined;',
@@ -34,13 +35,13 @@ function lintMessages(): string[] {
       '',
     ].join('\n'),
     config,
-    PRODUCTION_FILE,
-  );
-  const test = linter.verify(
-    "import { screen } from '@testing-library/react';\nscreen.debug();\n",
+    filename: PRODUCTION_FILE,
+  });
+  const test = verifyOnEngine(linter, {
+    code: "import { screen } from '@testing-library/react';\nscreen.debug();\n",
     config,
-    TEST_FILE,
-  );
+    filename: TEST_FILE,
+  });
   return [...production, ...test].map(({ ruleId, message }) => `${String(ruleId)}: ${message}`);
 }
 

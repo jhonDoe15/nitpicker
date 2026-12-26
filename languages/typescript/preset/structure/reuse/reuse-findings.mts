@@ -1,20 +1,23 @@
 import path from 'node:path';
 import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { resolveModuleSpecifier } from '../../modules/module-resolution.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { importSourceText, neutralReuseFacts } from './definition-facts.mts';
 import { baselineFileReader, productionFacts, svgFiles } from './project-files.mts';
 import { projectPathOf } from './reuse-paths.mts';
-import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
+import { typescriptFeatureLayout } from '../../coupling/features/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
+import { scriptCheckFindings } from '../../../../../shared/engine-checks/project-checks/script-checks.mts';
+import { serverActionFindings } from '../../../../../shared/engine-checks/project-checks/server-actions/server-actions.mts';
+import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
 import {
-  exceptionMatcher,
   hasScopePackage,
   readDependencyNames,
   scopePackage,
-  uniqueFindings,
-} from './typed/reuse-views.mts';
+} from '../../eslint-config/scope-support.mts';
+import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
+import { uniqueFindings } from '../../../../../shared/rules/reuse/reuse-finding.mts';
 import type { HeadPolicy } from '../../typed/head-policy-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
@@ -26,17 +29,6 @@ import type {
   ReuseLayout,
 } from './typed/reuse-types.mts';
 
-const sharedFactFindings: (
-  facts: NeutralFacts,
-  options: {
-    readonly language: string;
-    readonly analyzerName: string;
-    readonly rules: readonly string[];
-    readonly policy: unknown;
-    readonly baseline?: unknown;
-  },
-) => Finding[] = untypedSharedFactFindings;
-
 const IGNORED: ModuleResolution = { kind: 'ignored' };
 
 const REUSE_RULES = [
@@ -46,6 +38,8 @@ const REUSE_RULES = [
   'near-duplicate',
   'duplicate-branch',
   'result-slip',
+  'parallel-modules',
+  'repeated-key-table',
 ];
 const FEATURE_RULES = ['foreign-feature-persistence'];
 
@@ -63,10 +57,8 @@ function projectTarget(target: ModuleResolution, source: string | undefined): Mo
   if (target.kind !== 'package') {
     return target;
   }
-  return (
-    located ??
-    (target.name === undefined ? { kind: 'package' } : { kind: 'package', name: target.name })
-  );
+  const { path: _outside, ...unlocated } = target;
+  return located ?? unlocated;
 }
 
 function projectResolver(projectRoot: string): Resolve {
@@ -124,6 +116,26 @@ function isReactInScope(projectRoot: string, enabled: unknown): boolean {
     : Boolean(enabled);
 }
 
+function reuseFactFindings(
+  facts: NeutralFacts,
+  {
+    analyzerName,
+    policy,
+    baseline,
+  }: { readonly analyzerName: string; readonly policy: unknown; readonly baseline: unknown },
+): Finding[] {
+  const shared = { language: 'typescript', analyzerName, policy };
+  return [
+    ...sharedFactFindings(facts, {
+      ...shared,
+      rules: REUSE_RULES,
+      baseline,
+      withoutEngine: 'notice',
+    }),
+    ...sharedFactFindings(facts, { ...shared, rules: FEATURE_RULES }),
+  ];
+}
+
 export function reuseFindings(
   {
     projectRoot,
@@ -138,7 +150,7 @@ export function reuseFindings(
   },
   environment: NodeJS.ProcessEnv,
 ): Finding[] {
-  const { exceptions, react, layout: configured } = readHeadPolicy(environment);
+  const { exceptions, react, rules, layout: configured } = readHeadPolicy(environment);
   const layout = readLayout(environment);
   const resolve = projectResolver(projectRoot);
   const facts = productionFacts(projectRoot, {
@@ -153,20 +165,14 @@ export function reuseFindings(
       : { readFile: baselineFileReader({ projectRoot, baselineRoot, baselinePaths }) };
   const neutral = neutralReuseFacts(facts, resolve);
   const featureLayout = typescriptFeatureLayout(configured, layout.sourceRoots);
+  const policy = { exceptions, layout: featureLayout };
+  const files = facts.map((fact) => fact.path);
+  const sources = { projectRoot, files, environment, analyzerName, exceptions, rules };
   return uniqueFindings([
-    ...sharedFactFindings(neutral, {
-      language: 'typescript',
-      analyzerName,
-      rules: REUSE_RULES,
-      policy: { exceptions, layout: featureLayout },
-      baseline,
-    }),
-    ...sharedFactFindings(neutral, {
-      language: 'typescript',
-      analyzerName,
-      rules: FEATURE_RULES,
-      policy: { exceptions, layout: featureLayout },
-    }),
+    ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
+    ...statedValueFindings(sources),
+    ...scriptCheckFindings(sources),
+    ...serverActionFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),

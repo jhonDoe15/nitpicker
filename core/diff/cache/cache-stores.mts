@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   accessSync,
   constants,
@@ -9,15 +8,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
+import { chainOf } from '../../../shared/traversal.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
 import { runGit } from '../git/repository/command.mts';
-import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { NO_CACHE_WARNING, checkedCacheFolder } from './entries/cache-folder.mts';
+import { DEFAULT_TIMEOUT_MS, createHttpStore } from './remote/http-store.mts';
 
 export type CacheStore = {
   readonly get: (key: string) => string | undefined;
@@ -36,23 +35,10 @@ type StoredFile =
 
 type CacheLocation = {
   readonly projectRoot: string;
-  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly environment: NodeJS.ProcessEnv;
 };
 
-const gitOutput: (repositoryRoot: string, args: readonly string[]) => string = runGit;
-
-const WORKER = fileURLToPath(
-  checkoutModuleUrl(new URL('./http-cache-worker.mjs', import.meta.url)),
-);
-const DEFAULT_TIMEOUT_MS = 5000;
-const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
-const NO_CACHE_WARNING =
-  'no writable findings cache, so the base side runs on every comparison; ' +
-  'set NITPICKER_CACHE_DIR to a writable folder to reuse it.';
-
 const CACHE_FOLDER = 'node_modules/.cache/nitpicker';
-
-const chainOf: <T>(start: T, next: (current: T) => T | undefined) => T[] = untypedChainOf;
 
 function dependenciesIn(directory: string): boolean {
   const full = path.resolve(directory, 'node_modules');
@@ -83,7 +69,7 @@ function workspaceCacheDirectory(projectRoot: string): string | undefined {
 
 export function resolveCacheDirectory({
   projectRoot,
-  environment = process.env,
+  environment,
 }: CacheLocation): string | undefined {
   const configured = environment['NITPICKER_CACHE_DIR'];
   if (typeof configured === 'string' && configured.length > 0) {
@@ -104,7 +90,7 @@ function gitCacheDirectory(projectRoot: string): string | undefined {
 function locateGitCommonDirectory(projectRoot: string): Located {
   try {
     const query = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
-    const directory = gitOutput(projectRoot, query).trim();
+    const directory = runGit(projectRoot, query).trim();
     accessSync(directory, constants.W_OK);
     return { kind: 'writable', directory };
   } catch (error) {
@@ -155,52 +141,6 @@ export function createDirectoryStore(directory: string): CacheStore {
   };
 }
 
-export function createHttpStore({
-  baseUrl,
-  authHeader,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-}: {
-  readonly baseUrl: string;
-  readonly authHeader?: string | undefined;
-  readonly timeoutMs?: number;
-}): CacheStore {
-  const root = baseUrl.replace(/\/+$/u, '');
-  let broken = false;
-  function request(
-    method: string,
-    key: string,
-    input?: string,
-  ): { readonly status: number; readonly stdout?: Buffer } {
-    if (broken) {
-      return { status: 1 };
-    }
-    const result = spawnSync(
-      process.execPath,
-      [WORKER, method, `${root}/${key}.json`, String(timeoutMs)],
-      {
-        input,
-        env: { ...process.env, NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader ?? '' },
-        maxBuffer: MAX_ENTRY_BYTES,
-        timeout: timeoutMs + 3000,
-      },
-    );
-    const status = result.error === undefined && result.status !== null ? result.status : 1;
-    if (status !== 0 && status !== 3) {
-      broken = true;
-    }
-    return { status, stdout: result.stdout };
-  }
-  return {
-    get(key: string): string | undefined {
-      const { status, stdout } = request('GET', key);
-      return status === 0 ? stdout?.toString('utf8') : undefined;
-    },
-    put(key: string, text: string): boolean {
-      return request('PUT', key, text).status === 0;
-    },
-  };
-}
-
 export function createLayeredStore({
   local,
   remote,
@@ -225,7 +165,7 @@ export function createLayeredStore({
     },
     put(key: string, text: string): boolean {
       const stored = local?.put(key, text) ?? false;
-      const published = writeRemote && remote !== undefined ? remote.put(key, text) : false;
+      const published = writeRemote && remote !== undefined && remote.put(key, text);
       return stored || published;
     },
   };
@@ -242,15 +182,17 @@ export function resolveCacheStore({
   readonly remote: CacheStore | undefined;
   readonly warnings: string[];
 } {
-  const warnings: string[] = [];
-  const directory = resolveCacheDirectory({ projectRoot, environment });
-  const local = directory === undefined ? undefined : createDirectoryStore(directory);
+  const { usable, warnings } = checkedCacheFolder(
+    resolveCacheDirectory({ projectRoot, environment }),
+  );
+  const folderWarned = warnings.length > 0;
+  const local = usable === undefined ? undefined : createDirectoryStore(usable);
   const remote = resolveRemoteStore(environment, warnings);
   if (local === undefined && remote === undefined) {
-    warnings.push(NO_CACHE_WARNING);
+    warnings.push(...(folderWarned ? [] : [NO_CACHE_WARNING]));
     return { store: undefined, remote, warnings };
   }
-  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory };
+  const store = { ...createLayeredStore({ local, remote, writeRemote: false }), directory: usable };
   return { store, remote, warnings };
 }
 
@@ -258,6 +200,19 @@ function resolveRemoteStore(
   environment: NodeJS.ProcessEnv,
   warnings: string[],
 ): CacheStore | undefined {
+  const url = cacheUrl(environment, warnings);
+  if (url === undefined) {
+    return undefined;
+  }
+  return createHttpStore({
+    baseUrl: url,
+    environment,
+    authHeader: authHeader(environment, warnings),
+    timeoutMs: cacheTimeoutMs(environment),
+  });
+}
+
+function cacheUrl(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const url = environment['NITPICKER_CACHE_URL'];
   if (typeof url !== 'string' || url.length === 0) {
     return undefined;
@@ -273,10 +228,15 @@ function resolveRemoteStore(
     );
     return undefined;
   }
-  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return url;
+}
+
+function authHeader(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const header = environment['NITPICKER_CACHE_AUTH_HEADER'];
-  const validHeader = typeof header === 'string' && header.includes(':');
-  if (header !== undefined && header !== '' && !validHeader) {
+  if (typeof header === 'string' && header.includes(':')) {
+    return header;
+  }
+  if (header !== undefined && header !== '') {
     warnings.push(
       textOf(
         withTroubleshooting(
@@ -286,9 +246,10 @@ function resolveRemoteStore(
       ),
     );
   }
-  return createHttpStore({
-    baseUrl: url,
-    authHeader: validHeader ? header : undefined,
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
-  });
+  return undefined;
+}
+
+function cacheTimeoutMs(environment: NodeJS.ProcessEnv): number {
+  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS;
 }

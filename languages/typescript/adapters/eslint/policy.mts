@@ -1,9 +1,15 @@
 import path from 'node:path';
 import type { Stats } from 'node:fs';
-import { lstatIfExists, removeOwnedLink } from '../../../../core/tooling/policy-links.mts';
-import { type LinkedPolicyFile, linkPolicyFile } from '../typed/tooling.mts';
+import {
+  lstatIfExists,
+  removeOwnedLink,
+  linkPolicyFile,
+} from '../../../../core/tooling/policy-links.mts';
+import type { LinkedPolicyFile } from '../typed/tooling.mts';
 import { realpathSync, symlinkSync } from 'node:fs';
-import { layoutTransformFor, readLayout } from '../typed/head-policy.mts';
+import { layoutTransformFor } from '../typed/head-policy.mts';
+import { readLayout } from '../../preset/head-policy.mts';
+import { forOlderCompilers } from '../typecheck/removed-options/inherited-config.mts';
 import { validatedContainedFile } from './paths.mts';
 
 export type DependencyLink = { readonly linkPath: string; readonly dependencyRoot: string };
@@ -48,7 +54,7 @@ function assertReplaceableDependencies(
   const isPreparedDirectory = existingEntry.isDirectory() && !existingEntry.isSymbolicLink();
   const isExpectedLink =
     existingEntry.isSymbolicLink() && realpathSync(linkPath) === dependencyRoot;
-  if (!isPreparedDirectory && !isExpectedLink) {
+  if (!(isPreparedDirectory || isExpectedLink)) {
     throw new Error(`Refusing to replace existing dependencies at ${linkPath}`);
   }
 }
@@ -74,11 +80,12 @@ export function installPolicyFiles({
         '--policy-file',
       ).canonicalPath;
       const extension = path.extname(relativePath);
+      const transform = layoutTransformFor(relativePath, layout);
       installedFiles.push(
         linkPolicyFile(
           sourcePath,
           path.join(projectRoot, `.nitpicker-diff-policy-${String(index)}${extension}`),
-          layoutTransformFor(relativePath, layout),
+          transform === undefined ? undefined : forOlderCompilers(transform),
         ),
       );
     }

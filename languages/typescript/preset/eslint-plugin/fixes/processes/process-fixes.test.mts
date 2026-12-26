@@ -1,9 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as boundedContainerTeardown } from '../../rules/test-runtime/lifecycle/bounded-container-teardown.mts';
-import { rule as containerPause } from '../../rules/test-runtime/lifecycle/container-pause-requires-finally-unpause.mts';
-import { rule as hermeticGit } from '../../rules/test-runtime/processes/hermetic-git-in-tests.mts';
-import { rule as processTimeout } from '../../rules/test-runtime/processes/timeouts/require-test-process-timeout.mts';
-import { rule as noShellStringCommand } from '../../rules/guards/no-shell-string-command.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/tests/integration/cleanup.test.ts';
@@ -12,7 +7,7 @@ const lines = (...parts: string[]) => parts.join('\n');
 const teardownImport = "import { teardownContainer } from './containers';";
 const unbounded = [{ messageId: 'unboundedStop' }];
 
-tester.run('bounded-container-teardown fixes', boundedContainerTeardown, {
+tester.run('bounded-container-teardown fixes', {
   valid: [],
   invalid: [
     {
@@ -61,7 +56,7 @@ const pausedImport = "import { withPausedContainer } from './containers';";
 const unguarded = [{ messageId: 'unguardedPause' }];
 const pausedFile = '/repo/tests/integration/paused.test.ts';
 
-tester.run('container-pause-requires-finally-unpause fixes', containerPause, {
+tester.run('container-pause-requires-finally-unpause fixes', {
   valid: [],
   invalid: [
     {
@@ -151,10 +146,49 @@ const childProcess = "import { execFileSync, execSync, spawnSync } from 'node:ch
 const nonHermetic = [{ messageId: 'nonHermeticGit' }];
 const gitFile = '/repo/tests/integration/repository.test.ts';
 const hermetic = "GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'";
+const dropped =
+  '...Object.fromEntries(Object.keys(process.env)' +
+  ".filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]))";
 
-tester.run('hermetic-git-in-tests fixes', hermeticGit, {
+tester.run('hermetic-git-in-tests fixes', {
   valid: [],
   invalid: [
+    {
+      filename: gitFile,
+      code: lines(
+        childProcess,
+        "execSync('git status', { env: { GIT_DIR: dir, ...process.env } });",
+      ),
+      errors: nonHermetic,
+      output: null,
+    },
+    {
+      filename: gitFile,
+      code: lines(childProcess, "execSync('git status', { env: { ...base, ...process.env } });"),
+      errors: nonHermetic,
+      output: null,
+    },
+    {
+      filename: gitFile,
+      code: lines("import { execa } from 'execa';", "execa('git', ['status'], { env: {} });"),
+      errors: nonHermetic,
+      output: lines(
+        "import { execa } from 'execa';",
+        `execa('git', ['status'], { env: { ${dropped}, ${hermetic} } });`,
+      ),
+    },
+    {
+      filename: gitFile,
+      code: lines(
+        "import { execa } from 'execa';",
+        "execa('git', ['status'], { env: { HOME: home } });",
+      ),
+      errors: nonHermetic,
+      output: lines(
+        "import { execa } from 'execa';",
+        `execa('git', ['status'], { env: { ${dropped}, HOME: home, ${hermetic} } });`,
+      ),
+    },
     {
       filename: gitFile,
       code: lines(
@@ -185,7 +219,7 @@ tester.run('hermetic-git-in-tests fixes', hermeticGit, {
       errors: nonHermetic,
       output: lines(
         childProcess,
-        `execFileSync('git', ['status'], { cwd: root, env: { ...process.env, ${hermetic} } });`,
+        `execFileSync('git', ['status'], { cwd: root, env: { ...process.env, ${dropped}, ${hermetic} } });`,
       ),
     },
     {
@@ -194,7 +228,19 @@ tester.run('hermetic-git-in-tests fixes', hermeticGit, {
       errors: nonHermetic,
       output: lines(
         childProcess,
-        `execSync('git status', { env: { ...process.env, ${hermetic} } });`,
+        `execSync('git status', { env: { ...process.env, ${dropped}, ${hermetic} } });`,
+      ),
+    },
+    {
+      filename: gitFile,
+      code: lines(
+        childProcess,
+        "execSync('git status', { env: { ...process.env, GIT_DIR: dir, HOME: home } });",
+      ),
+      errors: nonHermetic,
+      output: lines(
+        childProcess,
+        `execSync('git status', { env: { ...process.env, ${dropped}, GIT_DIR: dir, HOME: home, ${hermetic} } });`,
       ),
     },
     {
@@ -240,7 +286,7 @@ const added = (method: string, output: string) => [
 ];
 const missing = (method: string) => [{ messageId: 'missingTimeout', data: { method } }];
 
-tester.run('require-test-process-timeout suggestions', processTimeout, {
+tester.run('require-test-process-timeout suggestions', {
   valid: [],
   invalid: [
     {
@@ -283,7 +329,7 @@ const suggested = (messageId: string, output: string) => [
 const imports =
   "import { exec, execFile, execSync, execFileSync, spawn } from 'node:child_process';";
 
-tester.run('no-shell-string-command suggestions', noShellStringCommand, {
+tester.run('no-shell-string-command suggestions', {
   valid: [],
   invalid: [
     {

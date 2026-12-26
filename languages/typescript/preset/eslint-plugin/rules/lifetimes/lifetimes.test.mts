@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as noTaskOutlivingResource } from './no-task-outliving-resource.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -32,7 +31,7 @@ const texts = {
   returned: `This returns the promise without awaiting it, so the finally block disposes db before the task finishes. Write return await ..., or ${AWAIT}.${ROUTE}`,
 };
 
-tester.run('no-task-outliving-resource', noTaskOutlivingResource, {
+tester.run('no-task-outliving-resource', {
   valid: [
     using('await db.query();'),
     using('await Promise.all([run(db), run(db)]);'),
@@ -65,6 +64,17 @@ tester.run('no-task-outliving-resource', noTaskOutlivingResource, {
       code: 'async function f(db) { const alias = db; try { void run(alias); } finally { await db.close(); } }',
     },
     closed('void audit();'),
+    { filename, code: 'async function f(db) { try { void run(db); } catch {} }' },
+    { filename, code: 'async function f(db) { try { void run(db); } finally { log(); } }' },
+    {
+      filename,
+      code: 'async function f(db) { try { void run(db); } finally { shared.close(); } }',
+    },
+    { filename, code: 'let run; async function f() { using db = open(); run(db); }' },
+    {
+      filename,
+      code: 'class A { async f() { using db = open(); self.#schedule(() => db.query(), 10); } }',
+    },
     { filename, code: 'async function f() { const db = open(); void run(db); }' },
     { filename, code: 'async function f(db) { try { void run(db); } finally { db.flush(); } }' },
     {

@@ -1,5 +1,5 @@
-//! `growing-commands.mts`: which commands print output that grows with the project.
-use crate::typescript::rules::test_runtime::per_test::subprocess::{git_subcommand, Subprocess};
+//! Which commands print output that grows with the project.
+use crate::typescript::rules::test_runtime::per_test::subprocess::{Subprocess, git_subcommand};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -22,25 +22,35 @@ pub fn base_name(command: &str) -> &str {
 
 /// `/^-[a-zA-Z]+$/u`.
 fn is_short_flag(token: &str) -> bool {
-    token.strip_prefix('-').is_some_and(|rest| !rest.is_empty() && rest.chars().all(|character| character.is_ascii_alphabetic()))
+    token
+        .strip_prefix('-')
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|character| character.is_ascii_alphabetic()))
 }
 
 fn bounded(name: &str, tokens: &[String]) -> bool {
     if tokens.iter().any(|token| INFO_FLAGS.contains(&token.as_str())) {
         return true;
     }
-    if let Some(pathspec) = tokens.iter().position(|token| token == "--").filter(|pathspec| tokens.len() > pathspec + 1) {
+    if let Some(pathspec) = tokens
+        .iter()
+        .position(|token| token == "--")
+        .filter(|pathspec| tokens.len() > pathspec + 1)
+    {
         return tokens[pathspec + 1..].iter().all(|token| ONE_FILE.is_match(token));
     }
     if name == "du" {
-        return tokens.iter().any(|token| token == "--summarize" || (is_short_flag(token) && token.contains('s')));
+        return tokens
+            .iter()
+            .any(|token| token == "--summarize" || (is_short_flag(token) && token.contains('s')));
     }
     let depth = tokens.iter().position(|token| token == "-maxdepth");
     name == "find" && depth.is_some_and(|depth| tokens.get(depth + 1).is_some_and(|next| next == "0"))
 }
 
 fn git_grows(tokens: &[String]) -> bool {
-    let Some(subcommand) = git_subcommand(tokens).filter(|subcommand| GIT_GROWING.contains(subcommand)) else { return false };
+    let Some(subcommand) = git_subcommand(tokens).filter(|subcommand| GIT_GROWING.contains(subcommand)) else {
+        return false;
+    };
     if tokens.iter().any(|token| GIT_QUIET.contains(&token.as_str())) {
         return false;
     }
@@ -59,14 +69,18 @@ fn command_grows(name: &str, tokens: &[String]) -> bool {
         return !tokens.iter().any(|token| token == "-q" || token == "--quiet");
     }
     if name == "ls" || name == "grep" {
-        return tokens.iter().any(|token| token == "--recursive" || (is_short_flag(token) && token.contains(['r', 'R'])));
+        return tokens
+            .iter()
+            .any(|token| token == "--recursive" || (is_short_flag(token) && token.contains(['r', 'R'])));
     }
     name == "npm" && tokens.first().is_some_and(|first| first == "ls" || first == "list")
 }
 
 /// `growingCommand`.
 pub fn growing_command(subprocess: &Subprocess, shell_text: Option<&str>) -> bool {
-    let Some(command) = subprocess.command.as_deref() else { return false };
+    let Some(command) = subprocess.command.as_deref() else {
+        return false;
+    };
     if shell_text.is_some_and(|text| SHELL_OPERATORS.is_match(text)) {
         return false;
     }

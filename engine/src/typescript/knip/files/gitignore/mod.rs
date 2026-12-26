@@ -99,7 +99,12 @@ impl Gitignores {
         } else {
             None
         };
-        Some(Gitignores { unignores: reader.unignores, per_dir: reader.per_dir, matcher, unmatcher })
+        Some(Gitignores {
+            unignores: reader.unignores,
+            per_dir: reader.per_dir,
+            matcher,
+            unmatcher,
+        })
     }
 
     /// knip's `isGitIgnored` for an absolute path.
@@ -120,7 +125,7 @@ impl Gitignores {
 
     /// The globs a glob in `dir` ignores, after knip's `**/node_modules` and `.git/!(hooks)`.
     pub fn glob_ignores(&self, dir: &str) -> Vec<String> {
-        let mut out: Vec<String> = GLOBAL_IGNORES.iter().map(|pattern| pattern.to_string()).collect();
+        let mut out: Vec<String> = GLOBAL_IGNORES.iter().map(ToString::to_string).collect();
         let mut current = dir.to_string();
         loop {
             if let Some((_, ignores, _)) = self.per_dir.iter().find(|(key, _, _)| *key == current) {
@@ -168,7 +173,7 @@ fn git_dir(cwd: &str) -> Option<String> {
         return Some(git);
     }
     if is_file(&git) {
-        let text = std::fs::read_to_string(&git).ok()?;
+        let text = crate::engine::encoding::read_typescript(&git).ok()?;
         let target = js_trim(&text).strip_prefix("gitdir:")?.trim_start_matches(is_js_space);
         if target.is_empty() || target.contains(['\n', '\r', '\u{2028}', '\u{2029}']) {
             return None;

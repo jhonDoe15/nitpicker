@@ -1,6 +1,5 @@
 import type { RuleTester } from 'eslint';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-error-listener.mts';
 
 type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 
@@ -73,6 +72,10 @@ const leaks: CaseRow[] = [
     missing('socket'),
   ],
   [
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server, socket) { socket.write("hi"); }); }',
+    missing('socket'),
+  ],
+  [
     'import net from "node:net"; const CONNECTION = "connection"; export function serve() { const server = net.createServer(); server.on(CONNECTION, (socket) => socket.write("hi")); return server; }',
     missing('socket'),
   ],
@@ -128,9 +131,25 @@ const leaks: CaseRow[] = [
     'import tls from "node:tls"; export function serve(options) { return tls.createServer(options, (socket) => { socket.end("bye"); }); }',
     missing('socket'),
   ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path, cached) { const stream = cached || createReadStream(path); stream.resume(); }',
+    missing('stream'),
+  ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path) { const stream = createReadStream(path); use(stream.path); }',
+    missing('stream'),
+  ],
+  [
+    'import { createReadStream } from "node:fs"; export function read(path, helpers, key) { const stream = createReadStream(path); helpers[key](stream); factory()(stream); globalUse(stream); }',
+    missing('stream'),
+  ],
+  [
+    'import net from "node:net"; export function serve() { net.createServer().on("connection", (socket) => socket.write("hi")); }',
+    missing('socket'),
+  ],
 ];
 
-tester.run('require-error-listener', rule, {
+tester.run('require-error-listener', {
   valid: [
     'import { createReadStream } from "node:fs"; export function read(path) { const stream = createReadStream(path); stream.on("error", (error) => log(error)); return 1; }',
     'import fs from "fs"; export function read(path) { const stream = fs.createReadStream(path); stream.once("error", fail); }',
@@ -161,6 +180,8 @@ tester.run('require-error-listener', rule, {
     'import { createClient } from "redis"; export class Cache { #client = createClient(); start() { this.#client.on("error", fail); } }',
     'import { createServer } from "node:net"; export function serve() { return createServer((socket) => { socket.on("error", fail); socket.pipe(socket); }); }',
     'import net from "node:net"; export function serve() { const server = net.createServer(); server.on("connection", (socket) => { socket.on("error", fail); }); return server; }',
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server, socket) { socket.on("error", fail); }); }',
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server) { this.close(); }); }',
     'import http from "node:http"; export function serve(app) { const server = http.createServer(app); server.listen(3000); }',
     'import { PassThrough } from "node:stream"; export function tee(out) { const copy = new PassThrough(); copy.pipe(out); copy.end("x"); }',
     'import { connect } from "node:net"; export function open(port) { const socket = connect(port).setTimeout(5).on("error", fail); socket.write("x"); }',
@@ -171,6 +192,27 @@ tester.run('require-error-listener', rule, {
     'import { createReadStream } from "node:fs"; function watch(stream) { stream.on("error", fail); } export function open(path) { const stream = createReadStream(path); watch(stream); stream.resume(); }',
     'import { spawn } from "node:child_process"; import { supervise } from "./supervise.js"; export function run() { const child = spawn("ls"); supervise(child); }',
     'import { WebSocketServer } from "ws"; export function serve() { const server = new WebSocketServer({ port: 1 }); server.on("connection", (socket) => socket.send("hi")); }',
+    'import { createReadStream } from "node:fs"; export function open(path) { stream = createReadStream(path); }',
+    'import { createReadStream } from "node:fs"; export function open(path) { this.stream = createReadStream(path); }',
+    'import { createReadStream } from "node:fs"; export function open(path, cache) { cache.stream = createReadStream(path); }',
+    'export function serve() { let server; server.on("connection", (socket) => socket.write("hi")); }',
   ],
   invalid: leaks.map(([code, errors]) => ({ code, errors })),
+});
+
+tester.run('require-error-listener on a callback named like its socket parameter', {
+  valid: [
+    'import net from "net"; net.createServer(function s(s) { s.on("error", f); }).on("error", f).listen(1);',
+    'import net from "net"; function s(s) { s.on("error", f); } net.createServer(s).on("error", f).listen(1);',
+  ],
+  invalid: [
+    {
+      code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f).listen(1);',
+      errors: missing('s'),
+    },
+    {
+      code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f); s.on("error", f);',
+      errors: missing('s'),
+    },
+  ],
 });

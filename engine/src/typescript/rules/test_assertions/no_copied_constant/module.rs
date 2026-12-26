@@ -1,7 +1,7 @@
 //! The exported constants, the exported names and the re-exports of one module, read once per run.
+use super::extract::read;
 use crate::typescript::EXTENSIONS;
 use crate::typescript::resolve::with_side_parsed;
-use super::extract::read;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -42,7 +42,9 @@ pub struct Reexport {
 impl Reexport {
     pub fn target(&self, containing: &Path) -> Option<PathBuf> {
         let modules = crate::typescript::resolve::Modules::shared();
-        self.target.get_or_init(|| modules.project_file(&self.specifier, containing)).clone()
+        self.target
+            .get_or_init(|| modules.project_file(&self.specifier, containing))
+            .clone()
     }
 }
 
@@ -51,8 +53,6 @@ pub struct Module {
     pub constants: Vec<(String, Value)>,
     pub reexports: Vec<Reexport>,
     pub defined: HashSet<String>,
-    /// The parser reported errors: the compiler may read this file another way.
-    pub unparsed: bool,
 }
 
 pub fn is_constant_name(name: &str) -> bool {
@@ -90,7 +90,9 @@ pub fn renamed_head(name: &str, rename: impl Fn(&str) -> Option<String>) -> Opti
 
 fn is_javascript(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
-    let Some((_, extension)) = name.rsplit_once('.') else { return false };
+    let Some((_, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
     let extension = extension.strip_prefix(['c', 'm']).unwrap_or(extension);
     matches!(extension, "js" | "jsx")
 }
@@ -99,14 +101,22 @@ fn load(file: &Path) -> Module {
     let path = file.to_string_lossy();
     let extension = file.extension().and_then(|extension| extension.to_str());
     let known = extension.is_some_and(|extension| EXTENSIONS.contains(&extension));
-    let Some(text) = known.then(|| std::fs::read_to_string(file).ok()).flatten() else { return Module::default() };
+    let Some(text) = known
+        .then(|| crate::engine::encoding::read_typescript(file).ok())
+        .flatten()
+    else {
+        return Module::default();
+    };
     let read = with_side_parsed(&path, &text, |parsed| read(parsed.program, is_javascript(&path)));
-    read.unwrap_or(Module { unparsed: true, ..Module::default() })
+    read.unwrap_or_default()
 }
 
 fn weight(module: &Module) -> usize {
     let text_length = |value: &Value| if let Value::Text(text) = value { text.len() } else { 0 };
-    let names = module.constants.iter().map(|(name, value)| name.len() + 48 + text_length(value));
+    let names = module
+        .constants
+        .iter()
+        .map(|(name, value)| name.len() + 48 + text_length(value));
     let reexports = module.reexports.iter().map(|reexport| reexport.specifier.len() + 96);
     names.chain(reexports).sum::<usize>() + module.defined.iter().map(|name| name.len() + 48).sum::<usize>() + 128
 }
@@ -177,13 +187,19 @@ pub fn closure(target: &Path) -> Closure {
         found.push((file, module));
     }
     let found = Arc::new(found);
-    closures().lock().expect("lock").insert(target.to_path_buf(), found.clone());
+    closures()
+        .lock()
+        .expect("lock")
+        .insert(target.to_path_buf(), found.clone());
     found
 }
 
 /// Every value some module the target reaches exports.
 pub fn reachable_keys(target: &Path) -> HashSet<Key> {
-    closure(target).iter().flat_map(|(_, module)| module.constants.iter().map(|(_, value)| value.key())).collect()
+    closure(target)
+        .iter()
+        .flat_map(|(_, module)| module.constants.iter().map(|(_, value)| value.key()))
+        .collect()
 }
 
 /// The names each module's constants are exported under from the target, along every re-export path that reaches
@@ -240,8 +256,11 @@ pub fn relevant_files(targets: &[&Path], key: &Key) -> HashSet<PathBuf> {
             .filter(|(_, value)| value == key)
             .map(|(name, _)| name.as_str())
             .collect();
-        let mut marked: HashSet<PathBuf> =
-            files.iter().filter(|(_, module)| module.unparsed || holds(module)).map(|(file, _)| file.clone()).collect();
+        let mut marked: HashSet<PathBuf> = files
+            .iter()
+            .filter(|(_, module)| holds(module))
+            .map(|(file, _)| file.clone())
+            .collect();
         for (file, names) in &exported {
             if names.iter().any(|(name, _)| held.contains(name.as_str())) {
                 marked.insert(file.clone());

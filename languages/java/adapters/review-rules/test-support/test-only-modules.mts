@@ -29,15 +29,19 @@ export function module(
     readonly tests?: readonly Pair[];
     readonly traits?: readonly ('published' | 'kotlin')[];
     readonly resourceRoots?: readonly string[];
+    readonly classpath?: readonly string[];
   },
 ): ModuleProject {
   const { classes, main = [], tests = [], traits = [] } = options;
-  const reportRoot = path.join(root, '.reports', qualifier || 'root');
+  const reportRoot = path.join(root, '.nitpicker', 'reports', qualifier || 'root');
   writeFiles(reportRoot, {
     'jdeps-classes.txt': classes.map((name) => `${name}\n`).join(''),
     'jdeps.txt': main.map(edge).join(''),
     'jdeps-test.txt': tests.map(edge).join(''),
-    'manifest.json': JSON.stringify({ published: traits.includes('published') }),
+    'manifest.json': JSON.stringify({
+      published: traits.includes('published'),
+      springClasspath: options.classpath ?? [],
+    }),
   });
   const prefix = qualifier === '' ? '' : `${qualifier}/`;
   return {

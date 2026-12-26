@@ -47,7 +47,7 @@ pub struct Layout<'a> {
     pub hidden: HashMap<usize, Vec<u16>>,
 }
 
-pub fn wide(ty: &Option<Type>) -> bool {
+pub fn wide(ty: Option<&Type>) -> bool {
     matches!(ty, Some(Type::Primitive("long" | "double")))
 }
 
@@ -59,32 +59,57 @@ pub(super) struct Walker<'c, 'a> {
     pub(super) times: u32,
 }
 
-/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters (the enclosing
-/// instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's `@Synchronized`.
-pub fn layout<'a>(context: &Context<'a>, bodies: &[Node<'a>], parameters: &[Node<'a>], fixed: bool, hidden: u16, locked: bool) -> Layout<'a> {
-    let mut walker = Walker { context, layout: Layout::default(), next: if fixed { 0 } else { 1 } + hidden, scope: Vec::new(), times: 1 };
+/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters
+/// (the enclosing instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's
+/// `@Synchronized`.
+pub fn layout<'a>(
+    context: &Context<'a>,
+    bodies: &[Node<'a>],
+    parameters: &[Node<'a>],
+    fixed: bool,
+    hidden: u16,
+    locked: bool,
+) -> Layout<'a> {
+    let mut walker = Walker {
+        context,
+        layout: Layout::default(),
+        next: u16::from(!fixed) + hidden,
+        scope: Vec::new(),
+        times: 1,
+    };
     for parameter in parameters {
         let (name, written) = match parameter.kind() {
             "spread_parameter" => {
-                let declarator = children(*parameter).into_iter().find(|part| part.kind() == "variable_declarator");
+                let declarator = children(*parameter)
+                    .into_iter()
+                    .find(|part| part.kind() == "variable_declarator");
                 (declarator.and_then(|part| part.child_by_field_name("name")), None)
             }
-            _ => (parameter.child_by_field_name("name"), parameter.child_by_field_name("type")),
+            _ => (
+                parameter.child_by_field_name("name"),
+                parameter.child_by_field_name("type"),
+            ),
         };
         let Some(name) = name else { continue };
         let ty = match written {
-            Some(written) => context.resolver.type_node(written).map(|kind| with_dimensions(context, *parameter, kind)),
+            Some(written) => context
+                .resolver
+                .type_node(written)
+                .map(|kind| with_dimensions(context, *parameter, kind)),
             None => Some(Type::Array(Box::new(Type::class("java.lang.Object")))),
         };
         let var = walker.declare(*parameter, name, ty, Kind::Parameter);
-        walker.layout.vars[var].late = walker.layout.vars[var].slot >= (!fixed) as u16 + hidden + parameters.len() as u16;
+        walker.layout.vars[var].late =
+            walker.layout.vars[var].slot >= u16::from(!fixed) + hidden + parameters.len() as u16;
         walker.count(walker.layout.vars[var].slot, false);
     }
     if locked {
         let lock = walker.hide(1);
         walker.count(lock[0], false);
     }
-    bodies.iter().for_each(|body| walker.statement(*body));
+    for body in bodies {
+        walker.statement(*body);
+    }
     walker.layout
 }
 
@@ -107,9 +132,13 @@ fn bindings<'a>(node: Node<'a>, out: &mut Vec<(Node<'a>, Node<'a>, Option<Node<'
             }
         }
         "type_pattern" | "record_pattern_component" => {
-            let name = children(node).into_iter().filter(|part| part.kind() == "identifier").last();
+            let name = children(node).into_iter().rfind(|part| part.kind() == "identifier");
             if let Some(name) = name {
-                out.push((node, name, node.named_child(0).filter(|written| written.kind() != "identifier")));
+                out.push((
+                    node,
+                    name,
+                    node.named_child(0).filter(|written| written.kind() != "identifier"),
+                ));
             }
         }
         _ => {}
@@ -123,9 +152,17 @@ impl<'a> Walker<'_, 'a> {
     pub(super) fn declare(&mut self, decl: Node<'a>, name: Node<'a>, ty: Option<Type>, kind: Kind) -> usize {
         let index = self.layout.vars.len();
         let slot = self.next;
-        self.next += if wide(&ty) { 2 } else { 1 };
+        self.next += if wide(ty.as_ref()) { 2 } else { 1 };
         let name = self.context.text(name).to_string();
-        self.layout.vars.push(Var { decl, name: name.clone(), slot, kind, ty, constant: false, late: false });
+        self.layout.vars.push(Var {
+            decl,
+            name: name.clone(),
+            slot,
+            kind,
+            ty,
+            constant: false,
+            late: false,
+        });
         self.layout.decls.insert(decl.id(), index);
         self.scope.push((name, Some(index)));
         index
@@ -166,7 +203,9 @@ impl<'a> Walker<'_, 'a> {
         match node.kind() {
             "block" | "constructor_body" => {
                 let (next, depth) = (self.next, self.scope.len());
-                named_children(node).into_iter().for_each(|child| self.statement(child));
+                for child in named_children(node) {
+                    self.statement(child);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
@@ -174,7 +213,9 @@ impl<'a> Walker<'_, 'a> {
                 self.hoist(node);
                 let fixed = has_modifier(node, "final");
                 for declarator in declarators(node) {
-                    let Some(name) = declarator.child_by_field_name("name") else { continue };
+                    let Some(name) = declarator.child_by_field_name("name") else {
+                        continue;
+                    };
                     let value = declarator.child_by_field_name("value");
                     let written = node.child_by_field_name("type");
                     let inferred = written.is_some_and(|written| self.context.text(written) == "var");
@@ -190,7 +231,8 @@ impl<'a> Walker<'_, 'a> {
                         let slot = self.layout.vars[index].slot;
                         self.count(slot, false);
                     }
-                    self.layout.vars[index].constant = fixed && super::value::constant_local(self.context, &self.layout, declarator);
+                    self.layout.vars[index].constant =
+                        fixed && super::value::constant_local(self.context, &self.layout, declarator);
                 }
             }
             "if_statement" | "while_statement" => {
@@ -200,7 +242,10 @@ impl<'a> Walker<'_, 'a> {
                     self.hoist(condition);
                     self.expression(condition);
                 }
-                for arm in [field("consequence"), field("body"), field("alternative")].into_iter().flatten() {
+                for arm in [field("consequence"), field("body"), field("alternative")]
+                    .into_iter()
+                    .flatten()
+                {
                     self.scoped(arm);
                 }
                 if !escapes(self.context, node) {
@@ -213,47 +258,75 @@ impl<'a> Walker<'_, 'a> {
                 let mut cursor = node.walk();
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for start in starts {
-                    if start.kind() == "local_variable_declaration" { self.statement(start) } else { self.expression(start) }
+                    if start.kind() == "local_variable_declaration" {
+                        self.statement(start);
+                    } else {
+                        self.expression(start);
+                    }
                 }
-                field("condition").into_iter().for_each(|condition| self.expression(condition));
-                field("body").into_iter().for_each(|body| self.scoped(body));
+                if let Some(condition) = field("condition") {
+                    self.expression(condition);
+                }
+                if let Some(body) = field("body") {
+                    self.scoped(body);
+                }
                 let mut cursor = node.walk();
                 let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                updates.into_iter().for_each(|update| self.expression(update));
+                for update in updates {
+                    self.expression(update);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
             "enhanced_for_statement" => self.each(node),
             "do_statement" => {
-                field("body").into_iter().for_each(|body| self.scoped(body));
-                field("condition").into_iter().for_each(|condition| self.expression(condition));
+                if let Some(body) = field("body") {
+                    self.scoped(body);
+                }
+                if let Some(condition) = field("condition") {
+                    self.expression(condition);
+                }
             }
-            "labeled_statement" => named_children(node).into_iter().filter(|part| part.kind() != "identifier").for_each(|part| self.statement(part)),
+            "labeled_statement" => named_children(node)
+                .into_iter()
+                .filter(|part| part.kind() != "identifier")
+                .for_each(|part| self.statement(part)),
             "try_statement" | "try_with_resources_statement" => self.guarded(node),
             "switch_expression" => self.switch(node),
             "synchronized_statement" => {
                 let (next, depth) = (self.next, self.scope.len());
-                named_children(node).into_iter().filter(|part| part.kind() != "block").for_each(|part| self.expression(part));
+                named_children(node)
+                    .into_iter()
+                    .filter(|part| part.kind() != "block")
+                    .for_each(|part| self.expression(part));
                 let lock = self.hide(1);
                 self.count(lock[0], false);
-                if let Some(held) = named_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression") {
+                if let Some(held) = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "parenthesized_expression")
+                {
                     self.layout.hidden.insert(held.id(), lock);
                 }
-                field("body").into_iter().for_each(|body| self.statement(body));
+                if let Some(body) = field("body") {
+                    self.statement(body);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
-            "class_declaration" | "record_declaration" | "enum_declaration" | "interface_declaration" => self.foreign(node),
+            "class_declaration" | "record_declaration" | "enum_declaration" | "interface_declaration" => {
+                self.foreign(node);
+            }
             _ => {
                 let (next, depth) = (self.next, self.scope.len());
                 self.hoist(node);
-                named_children(node).into_iter().for_each(|part| self.expression(part));
+                for part in named_children(node) {
+                    self.expression(part);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
         }
     }
-
 }
 
 /// Whether the pattern variables of an `if` stay in scope after it: `if (!(o instanceof T t)) return;`.
@@ -261,12 +334,22 @@ fn escapes(context: &Context, node: Node) -> bool {
     if node.kind() != "if_statement" || node.child_by_field_name("alternative").is_some() {
         return false;
     }
-    let negated = node.child_by_field_name("condition").is_some_and(|condition| context.text(condition).trim_start_matches('(').trim_start().starts_with('!'));
+    let negated = node.child_by_field_name("condition").is_some_and(|condition| {
+        context
+            .text(condition)
+            .trim_start_matches('(')
+            .trim_start()
+            .starts_with('!')
+    });
     let mut found = Vec::new();
     if let Some(condition) = node.child_by_field_name("condition") {
         bindings(condition, &mut found);
     }
-    negated && !found.is_empty() && node.child_by_field_name("consequence").is_some_and(|arm| !completes(arm))
+    negated
+        && !found.is_empty()
+        && node
+            .child_by_field_name("consequence")
+            .is_some_and(|arm| !completes(arm))
 }
 
 /// Whether a statement can finish and let the code after it run.
@@ -274,8 +357,14 @@ pub(in crate::java::spotbugs) fn completes(node: Node) -> bool {
     match node.kind() {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => false,
         "synchronized_statement" => node.child_by_field_name("body").is_none_or(completes),
-        "block" => named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).last().is_none_or(completes),
-        "if_statement" => match (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) {
+        "block" => named_children(node)
+            .into_iter()
+            .rfind(|part| !part.kind().ends_with("comment"))
+            .is_none_or(completes),
+        "if_statement" => match (
+            node.child_by_field_name("consequence"),
+            node.child_by_field_name("alternative"),
+        ) {
             (Some(then), Some(other)) => completes(then) || completes(other),
             _ => true,
         },

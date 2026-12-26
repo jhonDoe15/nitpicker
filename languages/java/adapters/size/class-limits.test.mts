@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readClassLimitFindings } from './class-limits.mts';
+import { forwarderCounts } from './forwarders/forwarder-counts.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import {
@@ -182,17 +184,21 @@ describe('StructureMetrics.java classes report', () => {
 describe('readClassLimitFindings', () => {
   const find = (
     measured: { readonly reportRoot: string },
-    thresholds: unknown,
+    thresholds: Readonly<Record<string, number>>,
     exceptions: unknown[] = [],
   ) =>
-    findingsOf(readClassLimitFindings(measured.reportRoot, { thresholds, exceptions })).map(
-      ({ rule, path: file, identity, message }) => ({
-        rule,
-        file,
-        symbol: textOf(identity).split(':')[1] ?? '',
-        message,
+    findingsOf(
+      readClassLimitFindings(measured.reportRoot, {
+        projectRoot: sample.root,
+        thresholds,
+        exceptions,
       }),
-    );
+    ).map(({ rule, path: file, identity, message }) => ({
+      rule,
+      file,
+      symbol: textOf(identity).split(':')[1] ?? '',
+      message,
+    }));
 
   it('reports a class over each limit by the superclasses it has in the project', () => {
     const found = find(sample, { inheritanceDepth: 3 });
@@ -230,8 +236,49 @@ describe('readClassLimitFindings', () => {
 
   it('fails loudly, naming the step, without a report', () => {
     const missing = path.join(sample.root, 'missing');
-    expect(() => readClassLimitFindings(missing, { thresholds: {} })).toThrow(
+    expect(() => readClassLimitFindings(missing, { projectRoot: missing, thresholds: {} })).toThrow(
       `The classes.json report is missing from ${missing}: the structure step (StructureMetrics.java) did not write it, so the class limits cannot be checked`,
     );
+  });
+});
+
+const FORWARDER_FILE = 'src/main/java/shop/Carts.java';
+const FORWARDER_SOURCE = `package shop;
+
+class Carts implements Store {
+  private Store delegate;
+
+  @Override
+  public void save(Cart cart) {
+    delegate.save(cart);
+  }
+
+  @Override
+  public void clear() {
+    delegate.clear();
+    audit();
+  }
+}
+`;
+const forwardingProject = useTempProjects('nitpicker-forwarder-counts-');
+
+describe('forwarderCounts', () => {
+  it('does not count a method that only forwards to a delegate', () => {
+    const root = forwardingProject({ [FORWARDER_FILE]: FORWARDER_SOURCE });
+
+    expect(forwarderCounts()({ file: FORWARDER_FILE, methods: 2, start: 3 }, root)).toEqual({
+      methods: 1,
+    });
+  });
+
+  it('keeps the reported count without a source to read', () => {
+    const root = forwardingProject({ [FORWARDER_FILE]: FORWARDER_SOURCE });
+    const counts = forwarderCounts();
+
+    expect([
+      counts({ file: 'src/main/java/shop/Gone.java', methods: 2, start: 3 }, root),
+      counts({ file: FORWARDER_FILE, methods: 2, start: 3 }, undefined),
+      counts({ file: 'Carts.kt', methods: 2, start: 3 }, root),
+    ]).toEqual([{}, {}, {}]);
   });
 });

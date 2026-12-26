@@ -32,27 +32,51 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    for member in body.map(place::members).unwrap_or_default() {
-        let Some(code) = member.child_by_field_name("body").or_else(|| named_children(member).into_iter().find(|part| part.kind() == "block")) else { continue };
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    for member in body.map_or_default(place::members) {
+        let Some(code) = member
+            .child_by_field_name("body")
+            .or_else(|| named_children(member).into_iter().find(|part| part.kind() == "block"))
+        else {
+            continue;
+        };
         let label = match member.kind() {
             "method_declaration" | "constructor_declaration" => names::around(context, code),
             "compact_constructor_declaration" => Some(names::method(context, own, class, None)),
             "static_initializer" => {
                 let owner = names::binary(context, own);
-                Some(format!("{owner}.<static initializer for {}>()", owner.rsplit(['.', '$']).next().unwrap_or_default()))
+                Some(format!(
+                    "{owner}.<static initializer for {}>()",
+                    owner.rsplit(['.', '$']).next().unwrap_or_default()
+                ))
             }
             _ => None,
         };
         let Some(label) = label else { continue };
         let graph = cfg::build_with(context.file, code, &|_| Vec::new(), true);
         let (verdicts, _) = flow::verdicts(context, &graph);
-        let dead: HashSet<(usize, usize)> = verdicts.iter().filter_map(|verdict| dead_edge(&graph, verdict)).collect();
+        let dead: HashSet<(usize, usize)> = verdicts
+            .iter()
+            .filter_map(|verdict| dead_edge(&graph, verdict))
+            .collect();
         let mut kept: Vec<Found> = Vec::new();
-        for found in verdicts.iter().filter_map(|verdict| judged(context, &graph, verdict, &dead)) {
-            let later = |other: &Found| (found.priority, std::cmp::Reverse(found.test.start_byte())) < (other.priority, std::cmp::Reverse(other.test.start_byte()));
-            match kept.iter_mut().find(|other| other.pattern == found.pattern && other.arguments == found.arguments) {
+        for found in verdicts
+            .iter()
+            .filter_map(|verdict| judged(context, &graph, verdict, &dead))
+        {
+            let later = |other: &Found| {
+                (found.priority, std::cmp::Reverse(found.test.start_byte()))
+                    < (other.priority, std::cmp::Reverse(other.test.start_byte()))
+            };
+            match kept
+                .iter_mut()
+                .find(|other| other.pattern == found.pattern && other.arguments == found.arguments)
+            {
                 Some(other) if later(other) => *other = found,
                 Some(_) => {}
                 None => kept.push(found),
@@ -60,7 +84,15 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
         }
         for found in kept {
             let line = super::super::compare::lines::line(context, found.test);
-            context.report_listed(found.pattern, found.test, line, found.message, place::function(&label), found.priority, found.arguments);
+            context.report_listed(
+                found.pattern,
+                found.test,
+                line,
+                found.message,
+                place::function(&label),
+                found.priority,
+                found.arguments,
+            );
         }
     }
 }
@@ -68,7 +100,9 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
 /// The ids of the tests of one method or constructor body whose value the tests before them left nonnegative; the
 /// DumbMethods comparison rules read them as comparisons of a nonnegative value.
 pub fn nonnegative_tests(context: &Context, body: Node) -> HashSet<usize> {
-    let code = body.child_by_field_name("body").filter(|_| matches!(body.kind(), "method_declaration" | "constructor_declaration"));
+    let code = body
+        .child_by_field_name("body")
+        .filter(|_| matches!(body.kind(), "method_declaration" | "constructor_declaration"));
     let Some(code) = code else { return HashSet::new() };
     let graph = cfg::build_with(context.file, code, &|_| Vec::new(), true);
     flow::verdicts(context, &graph).1
@@ -96,11 +130,18 @@ fn typed_reported(kind: Kind, verdict: &Verdict) -> bool {
 /// The way out of a test's block that its known result never takes.
 fn dead_edge(graph: &Cfg, verdict: &Verdict) -> Option<(usize, usize)> {
     let block = verdict.block?;
-    let Exit::Branch(_, holds, fails) = &graph.blocks[block].exit else { return None };
+    let Exit::Branch(_, holds, fails) = &graph.blocks[block].exit else {
+        return None;
+    };
     Some((block, if verdict.always { *fails } else { *holds }))
 }
 
-fn judged<'t>(context: &Context, graph: &Cfg, verdict: &Verdict<'t>, dead: &HashSet<(usize, usize)>) -> Option<Found<'t>> {
+fn judged<'t>(
+    context: &Context,
+    graph: &Cfg,
+    verdict: &Verdict<'t>,
+    dead: &HashSet<(usize, usize)>,
+) -> Option<Found<'t>> {
     let kind = verdict.key.kind;
     if verdict.typed && !typed_reported(kind, verdict) {
         return None;
@@ -110,9 +151,9 @@ fn judged<'t>(context: &Context, graph: &Cfg, verdict: &Verdict<'t>, dead: &Hash
         return None;
     }
     let control = holder.is_some_and(|holder| match holder.kind() {
-        "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression" => {
-            holder.child_by_field_name("condition").is_some_and(|condition| condition.id() == top.id())
-        }
+        "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression" => holder
+            .child_by_field_name("condition")
+            .is_some_and(|condition| condition.id() == top.id()),
         _ => false,
     });
     let priority = match (verdict.block, &verdict.block.map(|block| &graph.blocks[block].exit)) {
@@ -121,7 +162,11 @@ fn judged<'t>(context: &Context, graph: &Cfg, verdict: &Verdict<'t>, dead: &Hash
                 return None;
             }
             let ruled = if verdict.always { *fails } else { *holds };
-            if !idiom(context, graph, ruled) && unreached(graph, ruled, dead) { 1 } else { 2 }
+            if !idiom(context, graph, ruled) && unreached(graph, ruled, dead) {
+                1
+            } else {
+                2
+            }
         }
         _ => 2,
     };
@@ -131,15 +176,32 @@ fn judged<'t>(context: &Context, graph: &Cfg, verdict: &Verdict<'t>, dead: &Hash
             return None;
         }
     }
-    let op = if verdict.always { verdict.op } else { verdict.op.negated() };
+    let op = if verdict.always {
+        verdict.op
+    } else {
+        verdict.op.negated()
+    };
     let fact = ranges::fact(&verdict.key.name, kind, op, verdict.value);
     let (pattern, message, arguments) = if verdict.typed {
-        let message = format!("Useless condition: it's always {fact} because variable type is {}", kind.name());
+        let message = format!(
+            "Useless condition: it's always {fact} because variable type is {}",
+            kind.name()
+        );
         (TYPE, message, vec![fact, kind.name().to_string()])
     } else {
-        (USELESS, format!("Useless condition: it's known that {fact} at this point"), vec![fact])
+        (
+            USELESS,
+            format!("Useless condition: it's known that {fact} at this point"),
+            vec![fact],
+        )
     };
-    Some(Found { pattern, test: verdict.test, message, priority, arguments })
+    Some(Found {
+        pattern,
+        test: verdict.test,
+        message,
+        priority,
+        arguments,
+    })
 }
 
 /// The test with the `&&`, `||`, `!` and parentheses around it, and the node that uses its result.
@@ -148,8 +210,12 @@ fn outermost(test: Node) -> (Node, Option<Node>) {
     while let Some(holder) = parent(top) {
         let logic = match holder.kind() {
             "parenthesized_expression" => true,
-            "binary_expression" => holder.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "&&" | "||")),
-            "unary_expression" => holder.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "!"),
+            "binary_expression" => holder
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(operator.kind(), "&&" | "||")),
+            "unary_expression" => holder
+                .child_by_field_name("operator")
+                .is_some_and(|operator| operator.kind() == "!"),
             _ => false,
         };
         if !logic {
@@ -204,8 +270,14 @@ fn unreached(graph: &Cfg, ruled: usize, dead: &HashSet<(usize, usize)>) -> bool 
 /// code of its own.
 fn idiom(context: &Context, graph: &Cfg, dead: usize) -> bool {
     let target = first_doing(graph, dead);
-    let Some(first) = graph.blocks[target].steps.first() else { return false };
+    let Some(first) = graph.blocks[target].steps.first() else {
+        return false;
+    };
     let bit = |node: Option<Node>| node.is_some_and(|node| matches!(context.text(node), "0" | "1" | "true" | "false"));
-    let Some(ternary) = parent(*first).filter(|holder| holder.kind() == "ternary_expression") else { return false };
-    bit(Some(*first)) && bit(ternary.child_by_field_name("consequence")) && bit(ternary.child_by_field_name("alternative"))
+    let Some(ternary) = parent(*first).filter(|holder| holder.kind() == "ternary_expression") else {
+        return false;
+    };
+    bit(Some(*first))
+        && bit(ternary.child_by_field_name("consequence"))
+        && bit(ternary.child_by_field_name("alternative"))
 }

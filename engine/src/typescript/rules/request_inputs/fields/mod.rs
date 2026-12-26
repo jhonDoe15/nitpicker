@@ -1,12 +1,12 @@
-//! `schema-fields.mts` and `problem-types.mts`: the fields of a schema whose leaf rejects or misreads request text.
+//! The fields of a schema whose leaf rejects or misreads request text.
 pub mod dto;
 pub mod libraries;
 pub mod shapes;
 
-use self::libraries::{library_call, listed, method_call, LibraryCall};
-use self::shapes::{shape_fields, Field};
+use self::libraries::{LibraryCall, library_call, listed, method_call};
+use self::shapes::{Field, shape_fields};
 use super::bindings::resolved_expression;
-use super::tree::{is_bigint, is_boolean, is_number, member_text, Tree, T};
+use super::tree::{T, Tree, is_bigint, is_boolean, is_number, member_text};
 
 const MAX_DEPTH: usize = 4;
 const MAX_LEAF_STEPS: usize = 16;
@@ -20,8 +20,6 @@ pub enum Kind {
     Bigint,
     Boolean,
     Date,
-    /// What a plain object lookup gives for a name it inherits: no kind the rule names.
-    Other(String),
 }
 
 #[derive(Clone)]
@@ -54,13 +52,38 @@ fn literal_kind(argument: Option<T>) -> Option<Kind> {
 fn call_problem(tree: &Tree, call: T, found: &LibraryCall) -> Option<Problem> {
     if found.coerce {
         let display = found.display.clone().unwrap_or_default();
-        return (found.name.as_deref() == Some("boolean")).then_some(Problem { kind: Kind::Boolean, cast: true, form: display, library: found.library.id, fix: None });
+        return (found.name.as_deref() == Some("boolean")).then_some(Problem {
+            kind: Kind::Boolean,
+            cast: true,
+            form: display,
+            library: found.library.id,
+            fix: None,
+        });
     }
     let first = tree.fields(call.node, "arguments").first().copied().flatten();
-    let kind = found.name.as_deref().and_then(|name| found.library.kind(name)).or_else(|| if found.name.as_deref() == Some("literal") { literal_kind(first) } else { None })?;
-    let form = found.display.clone().unwrap_or_else(|| format!("{}()", found.name.as_deref().unwrap_or_default()));
+    let kind = found
+        .name
+        .as_deref()
+        .and_then(|name| found.library.kind(name))
+        .or_else(|| {
+            if found.name.as_deref() == Some("literal") {
+                literal_kind(first)
+            } else {
+                None
+            }
+        })?;
+    let form = found
+        .display
+        .clone()
+        .unwrap_or_else(|| format!("{}()", found.name.as_deref().unwrap_or_default()));
     let integer = found.library.id == "zod" && listed(&INTEGERS, found.name.as_deref());
-    Some(Problem { kind: if integer { Kind::Integer } else { kind }, cast: false, form, library: found.library.id, fix: None })
+    Some(Problem {
+        kind: if integer { Kind::Integer } else { kind },
+        cast: false,
+        form,
+        library: found.library.id,
+        fix: None,
+    })
 }
 
 enum LeafStep<'v> {
@@ -71,12 +94,18 @@ enum LeafStep<'v> {
 fn leaf_step<'v>(tree: &Tree<'v>, node: T<'v>) -> LeafStep<'v> {
     if let Some(callee) = method_call(tree, node) {
         let method = member_text(callee).unwrap_or_default();
-        return if OPEN_METHODS.contains(&method.as_str()) { LeafStep::Done(None) } else { LeafStep::Next(tree.field(callee, "object")) };
+        return if OPEN_METHODS.contains(&method.as_str()) {
+            LeafStep::Done(None)
+        } else {
+            LeafStep::Next(tree.field(callee, "object"))
+        };
     }
     if !node.is("CallExpression") {
         return LeafStep::Done(None);
     }
-    let Some(found) = library_call(tree, node) else { return LeafStep::Done(None) };
+    let Some(found) = library_call(tree, node) else {
+        return LeafStep::Done(None);
+    };
     if !found.coerce && listed(found.library.wrappers, found.name.as_deref()) {
         return LeafStep::Next(tree.fields(node.node, "arguments").first().copied().flatten());
     }
@@ -110,7 +139,11 @@ struct Level<'v> {
 
 pub fn schema_problems<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<Vec<Finding<'v>>> {
     let fields = shape_fields(tree, expression)?;
-    let mut pending = vec![Level { fields, prefix: String::new(), depth: 0 }];
+    let mut pending = vec![Level {
+        fields,
+        prefix: String::new(),
+        depth: 0,
+    }];
     let mut problems = Vec::new();
     let mut index = 0;
     while index < pending.len() {
@@ -119,12 +152,24 @@ pub fn schema_problems<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option
         for Field { name, value } in &level.fields {
             let field = format!("{}{name}", level.prefix);
             let problem = leaf_problem(tree, Some(*value));
-            let inner = if problem.is_none() && level.depth < MAX_DEPTH { shape_fields(tree, Some(*value)) } else { None };
+            let inner = if problem.is_none() && level.depth < MAX_DEPTH {
+                shape_fields(tree, Some(*value))
+            } else {
+                None
+            };
             if let Some(problem) = problem {
-                problems.push(Finding { field: field.clone(), node: *value, problem });
+                problems.push(Finding {
+                    field: field.clone(),
+                    node: *value,
+                    problem,
+                });
             }
             if let Some(inner) = inner {
-                nested.push(Level { fields: inner, prefix: format!("{field}."), depth: level.depth + 1 });
+                nested.push(Level {
+                    fields: inner,
+                    prefix: format!("{field}."),
+                    depth: level.depth + 1,
+                });
             }
         }
         pending.extend(nested);

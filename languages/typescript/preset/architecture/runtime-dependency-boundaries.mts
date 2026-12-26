@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-import { chainOf, typescriptApi } from '../../adapters/typed/typescript-program.mts';
+import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import type {
   BoundaryFinding,
   Configuration,
@@ -8,25 +8,20 @@ import type {
   Layout,
   Role,
 } from './typed/boundary-types.mts';
-import {
-  depthFirst,
-  isNode,
-  parseDiagnosticsOf,
-  projectFilesUnder,
-  syntaxChildren,
-} from './typed/syntax-views.mts';
+import { depthFirst, parseDiagnosticsOf } from './typed/syntax-views.mts';
 import { format as formatOutput } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { moduleRoleBoundaries } from './runtime-dependency-boundaries.config.mts';
-import { defaultResolvedLayout as untypedDefaultLayout } from '../layout.mts';
+import { defaultResolvedLayout } from '../layout.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
+import { REQUIRE, moduleDependencyOf, staticCallName } from './typed/module-syntax.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 
 const ts = typescriptApi();
-
-const defaultResolvedLayout: Layout = untypedDefaultLayout;
 
 function requireStringList(value: unknown, label: string): asserts value is string[] {
   if (
@@ -54,52 +49,12 @@ function matches(value: string, patterns: readonly string[]): boolean {
   return patterns.some((pattern) => path.posix.matchesGlob(value, pattern));
 }
 
-function hasRuntimeImport(node: TypeScript.ImportDeclaration): boolean {
-  const clause = node.importClause;
-  if (clause === undefined) return true;
-  if (ts.isTypeOnlyImportDeclaration(clause)) return false;
-  if (clause.name !== undefined || clause.namedBindings === undefined) return true;
-  return (
-    !ts.isNamedImports(clause.namedBindings) ||
-    clause.namedBindings.elements.length === 0 ||
-    clause.namedBindings.elements.some((binding) => !binding.isTypeOnly)
-  );
-}
-
-function hasRuntimeExport(node: TypeScript.ExportDeclaration): boolean {
-  if (node.isTypeOnly) return false;
-  return (
-    node.exportClause === undefined ||
-    !ts.isNamedExports(node.exportClause) ||
-    node.exportClause.elements.length === 0 ||
-    node.exportClause.elements.some((binding) => !binding.isTypeOnly)
-  );
-}
-
-function staticCallName(expression: TypeScript.Expression): string | undefined {
-  const parts: string[] = [];
-  for (const node of chainOf<TypeScript.Node>(expression, (current) =>
-    'expression' in current && isNode(current.expression) ? current.expression : undefined,
-  )) {
-    if (ts.isIdentifier(node)) return [node.text, ...parts.toReversed()].join('.');
-    if (ts.isParenthesizedExpression(node)) continue;
-    if (ts.isPropertyAccessExpression(node)) {
-      parts.push(node.name.text);
-      continue;
-    }
-    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
-      parts.push(node.argumentExpression.text);
-      continue;
-    }
-    return undefined;
-  }
-  return undefined;
-}
-
 function parseSource(source: string, filename: string): TypeScript.SourceFile {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
   const diagnostics = blockingParseDiagnostics(filename, parseDiagnosticsOf(file));
-  if (diagnostics.length === 0) return file;
+  if (diagnostics.length === 0) {
+    return file;
+  }
   const messages = diagnostics.map((diagnostic) =>
     ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
   );
@@ -123,7 +78,9 @@ function report(
 }
 
 function normalizedSpecifier(filename: string, text: string): string {
-  if (!text.startsWith('.')) return text;
+  if (!text.startsWith('.')) {
+    return text;
+  }
   return path.posix
     .normalize(path.posix.join(path.posix.dirname(filename), text))
     .replace(/^(\.\.\/)+/, '');
@@ -148,37 +105,14 @@ function recordDependency(
   }
 }
 
-function moduleDependencyOf(
-  node: TypeScript.Node,
-): { readonly specifier: TypeScript.Node | undefined; readonly form: string } | undefined {
-  if (ts.isImportDeclaration(node) && hasRuntimeImport(node)) {
-    return { specifier: node.moduleSpecifier, form: 'import' };
-  }
-  if (
-    ts.isExportDeclaration(node) &&
-    node.moduleSpecifier !== undefined &&
-    hasRuntimeExport(node)
-  ) {
-    return { specifier: node.moduleSpecifier, form: 'export' };
-  }
-  if (
-    ts.isImportEqualsDeclaration(node) &&
-    !node.isTypeOnly &&
-    ts.isExternalModuleReference(node.moduleReference)
-  ) {
-    return { specifier: node.moduleReference.expression, form: 'require' };
-  }
-  return undefined;
-}
-
 function recordCall(context: Context, node: TypeScript.CallExpression): void {
   if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
     recordDependency(context, node, { specifier: node.arguments[0], form: 'import' });
     return;
   }
   const name = staticCallName(node.expression);
-  if (name === 'require') {
-    recordDependency(context, node, { specifier: node.arguments[0], form: 'require' });
+  if (name === REQUIRE) {
+    recordDependency(context, node, { specifier: node.arguments[0], form: REQUIRE });
     return;
   }
   if (name !== undefined && matches(name, context.role.forbiddenCalls)) {
@@ -192,7 +126,9 @@ function inspectNode(context: Context, node: TypeScript.Node): void {
     recordDependency(context, node, dependency);
     return;
   }
-  if (ts.isCallExpression(node)) recordCall(context, node);
+  if (ts.isCallExpression(node)) {
+    recordCall(context, node);
+  }
 }
 
 export function inspectModuleBoundary(
@@ -202,7 +138,9 @@ export function inspectModuleBoundary(
 ): BoundaryFinding[] {
   validateRole(role);
   const context: Context = { file: parseSource(source, filename), filename, role, findings: [] };
-  for (const node of depthFirst(context.file, syntaxChildren)) inspectNode(context, node);
+  for (const node of depthFirst(context.file, syntaxChildren)) {
+    inspectNode(context, node);
+  }
   return context.findings;
 }
 
@@ -230,14 +168,17 @@ function sourceFiles(
 
 function validateConfiguration(configuration: unknown): asserts configuration is Configuration {
   const roles = fieldOf(configuration, 'roles');
-  if (!Array.isArray(roles)) throw new TypeError('roles must be an array');
+  if (!Array.isArray(roles)) {
+    throw new TypeError('roles must be an array');
+  }
   requireStringList(fieldOf(configuration, 'exclude'), 'exclude');
   for (const role of listOf(roles)) {
     validateRole(role);
   }
   const roleNames = listOf(roles).map((role) => fieldOf(role, 'name'));
-  if (new Set(roleNames).size !== roleNames.length)
+  if (new Set(roleNames).size !== roleNames.length) {
     throw new TypeError('Module role names must be unique');
+  }
 }
 
 type BoundaryAnalysis = {
@@ -266,10 +207,14 @@ export function analyzeRuntimeBoundaries(
   const findings: BoundaryFinding[] = [];
   for (const source of sources) {
     const roles = configuration.roles.filter((role) => matches(source, role.modules));
-    if (roles.length === 0) continue;
+    if (roles.length === 0) {
+      continue;
+    }
     modules.push({ source, roles: roles.map((role) => role.name) });
     const content = readFileSync(path.join(root, source), 'utf8');
-    for (const role of roles) appendAll(findings, inspectModuleBoundary(content, source, role));
+    for (const role of roles) {
+      appendAll(findings, inspectModuleBoundary(content, source, role));
+    }
   }
   return {
     summary: {
@@ -282,6 +227,10 @@ export function analyzeRuntimeBoundaries(
   };
 }
 
+export function boundaryExitCode(findings: readonly unknown[]): number {
+  return findings.length === 0 ? 0 : 1;
+}
+
 if (
   process.argv[1] !== undefined &&
   pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
@@ -291,7 +240,7 @@ if (
       path.resolve(process.argv[2] ?? defaultResolvedLayout.sourceRoot),
     );
     process.stdout.write(formatOutput(JSON.stringify(report, null, 2)) + '\n');
-    process.exitCode = report.findings.length === 0 ? 0 : 1;
+    process.exitCode = boundaryExitCode(report.findings);
   } catch (error) {
     process.stderr.write(formatOutput(error) + '\n');
     process.exitCode = 2;

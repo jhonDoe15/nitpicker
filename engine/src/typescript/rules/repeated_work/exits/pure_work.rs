@@ -1,22 +1,81 @@
-//! `pure-work.mts`: expressions built only from steps without effects, and the steps that cost something.
+//! Expressions built only from steps without effects, and the steps that cost something.
 use crate::typescript::rules::repeated_runs::{is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::calls::is_fs_call;
 use crate::typescript::rules::repeated_work::{is_global, plain};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
-const FS_READS: &[&str] = &["readFile", "readFileSync", "readdir", "readdirSync", "readJson", "readJsonSync"];
-const PURE_STEPS: &[&str] = &[
-    "concat", "every", "filter", "find", "findIndex", "findLast", "flat", "flatMap", "includes", "indexOf", "join", "map", "reduce",
-    "slice", "some", "split", "toLowerCase", "toReversed", "toSorted", "toUpperCase", "trim",
+const FS_READS: &[&str] = &[
+    "readFile",
+    "readFileSync",
+    "readdir",
+    "readdirSync",
+    "readJson",
+    "readJsonSync",
 ];
-const CALLBACK_STEPS: &[&str] = &["every", "filter", "find", "findIndex", "findLast", "flatMap", "map", "reduce", "some"];
-const PURE_GLOBAL_CALLS: &[&str] = &["Array.from", "Object.entries", "Object.fromEntries", "Object.keys", "Object.values"];
+const PURE_STEPS: &[&str] = &[
+    "concat",
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "flat",
+    "flatMap",
+    "includes",
+    "indexOf",
+    "join",
+    "map",
+    "reduce",
+    "slice",
+    "some",
+    "split",
+    "toLowerCase",
+    "toReversed",
+    "toSorted",
+    "toUpperCase",
+    "trim",
+];
+const CALLBACK_STEPS: &[&str] = &[
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "flatMap",
+    "map",
+    "reduce",
+    "some",
+];
+const PURE_GLOBAL_CALLS: &[&str] = &[
+    "Array.from",
+    "Object.entries",
+    "Object.fromEntries",
+    "Object.keys",
+    "Object.values",
+];
 const PURE_CONSTRUCTORS: &[&str] = &["Map", "Set"];
 const PLAIN: &[&str] = &[
-    "Identifier", "Literal", "MemberExpression", "TemplateLiteral", "BinaryExpression", "LogicalExpression", "ConditionalExpression",
-    "UnaryExpression", "ArrayExpression", "ObjectExpression", "Property", "SpreadElement", "ChainExpression", "TSAsExpression",
-    "TSNonNullExpression", "TSSatisfiesExpression", "PrivateIdentifier", "ThisExpression", "TemplateElement",
+    "Identifier",
+    "Literal",
+    "MemberExpression",
+    "TemplateLiteral",
+    "BinaryExpression",
+    "LogicalExpression",
+    "ConditionalExpression",
+    "UnaryExpression",
+    "ArrayExpression",
+    "ObjectExpression",
+    "Property",
+    "SpreadElement",
+    "ChainExpression",
+    "TSAsExpression",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "PrivateIdentifier",
+    "ThisExpression",
+    "TemplateElement",
 ];
 
 fn is_global_name(scopes: &Scopes, node: Node) -> bool {
@@ -24,7 +83,11 @@ fn is_global_name(scopes: &Scopes, node: Node) -> bool {
 }
 
 fn name_of(callee: Node) -> String {
-    let name = if callee.is("Identifier") { callee.name().map(|name| name.into_owned()) } else { member_name(callee) };
+    let name = if callee.is("Identifier") {
+        callee.name().map(Cow::into_owned)
+    } else {
+        member_name(callee)
+    };
     name.unwrap_or_default()
 }
 
@@ -35,7 +98,11 @@ pub fn is_fs_read(scopes: &Scopes, callee: Node) -> bool {
 
 fn global_call_name(scopes: &Scopes, callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return if is_global_name(scopes, callee) { callee.name().map(|name| name.into_owned()) } else { None };
+        return if is_global_name(scopes, callee) {
+            callee.name().map(Cow::into_owned)
+        } else {
+            None
+        };
     }
     if !callee.is("MemberExpression") {
         return None;
@@ -44,7 +111,11 @@ fn global_call_name(scopes: &Scopes, callee: Node) -> Option<String> {
     if !is_global_name(scopes, owner) {
         return None;
     }
-    Some(format!("{}.{}", owner.name().unwrap_or_default(), member_name(callee).unwrap_or_default()))
+    Some(format!(
+        "{}.{}",
+        owner.name().unwrap_or_default(),
+        member_name(callee).unwrap_or_default()
+    ))
 }
 
 fn callback_body(function: Node) -> Option<Node> {
@@ -58,7 +129,11 @@ fn argument_parts(call: Node) -> Option<Vec<Node>> {
     let mut parts = Vec::new();
     for argument in call.list("arguments") {
         let argument = argument?;
-        parts.push(if is_function(argument) { callback_body(argument)? } else { argument });
+        parts.push(if is_function(argument) {
+            callback_body(argument)?
+        } else {
+            argument
+        });
     }
     Some(parts)
 }
@@ -93,8 +168,14 @@ fn pure_parts<'v>(scopes: &Scopes, node: Node<'v>) -> Option<Vec<Node<'v>>> {
         "CallExpression" => call_parts(scopes, value),
         "NewExpression" => {
             let callee = value.node("callee")?;
-            let pure = callee.is("Identifier") && PURE_CONSTRUCTORS.contains(&callee.name().unwrap_or_default().as_ref()) && is_global(scopes, callee);
-            if pure { value.list("arguments").into_iter().collect() } else { None }
+            let pure = callee.is("Identifier")
+                && PURE_CONSTRUCTORS.contains(&callee.name().unwrap_or_default().as_ref())
+                && is_global(scopes, callee);
+            if pure {
+                value.list("arguments").into_iter().collect()
+            } else {
+                None
+            }
         }
         kind if PLAIN.contains(&kind) => Some(value.children()),
         _ => None,
@@ -106,7 +187,9 @@ pub fn is_pure_work(scopes: &Scopes, node: Node) -> bool {
     let mut pending = vec![node];
     let mut index = 0;
     while index < pending.len() {
-        let Some(next) = pure_parts(scopes, pending[index]) else { return false };
+        let Some(next) = pure_parts(scopes, pending[index]) else {
+            return false;
+        };
         pending.extend(next);
         index += 1;
     }
@@ -117,7 +200,9 @@ fn is_costly_step(scopes: &Scopes, node: Node) -> bool {
     if node.is("NewExpression") {
         return !node.list("arguments").is_empty();
     }
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")).map(plain) else { return false };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")).map(plain) else {
+        return false;
+    };
     is_pure_global_call(scopes, callee) || CALLBACK_STEPS.contains(&member_name(callee).unwrap_or_default().as_str())
 }
 

@@ -1,14 +1,16 @@
 //! What `Pattern.compile` throws for a regular expression, written from the `java.util.regex.Pattern`
 //! documentation and observed JDK behaviour, and checked against the JDK by `cases.rs`.
+use std::fmt::Write as _;
+
 mod canonical;
-mod class;
-mod escape;
-mod parse;
-mod group;
-mod names;
-mod study;
 #[cfg(test)]
 pub mod cases;
+mod class;
+mod escape;
+mod group;
+mod names;
+mod parse;
+mod study;
 
 pub const UNIX_LINES: u32 = 1;
 pub const COMMENTS: u32 = 4;
@@ -60,8 +62,14 @@ fn unquote(pattern: &[u32]) -> Vec<u32> {
             let quoted = pattern[at];
             at += 1;
             match char::from_u32(quoted) {
-                Some(c) if c.is_ascii_alphanumeric() && (at > first + 1 || c.is_ascii_alphabetic()) || !c.is_ascii() => out.push(quoted),
-                Some(c) if c.is_ascii_digit() && at == first + 1 => out.extend("\\x3".chars().map(u32::from).chain([quoted])),
+                Some(c)
+                    if c.is_ascii_alphanumeric() && (at > first + 1 || c.is_ascii_alphabetic()) || !c.is_ascii() =>
+                {
+                    out.push(quoted);
+                }
+                Some(c) if c.is_ascii_digit() && at == first + 1 => {
+                    out.extend("\\x3".chars().map(u32::from).chain([quoted]));
+                }
                 _ => out.extend([u32::from('\\'), quoted]),
             }
         }
@@ -91,14 +99,18 @@ pub fn syntax_error(pattern: &str, flags: u32, jdk: u32) -> Option<String> {
 fn message(description: &str, index: i64, pattern: &str) -> String {
     let mut text = description.to_string();
     if index >= 0 {
-        text.push_str(&format!(" near index {index}"));
+        let _ = write!(text, " near index {index}");
     }
     text.push('\n');
     text.push_str(pattern);
     if index >= 0 && (index as usize) < pattern.encode_utf16().count() {
         text.push('\n');
         let units: Vec<u16> = pattern.encode_utf16().collect();
-        text.extend(units[..index as usize].iter().map(|unit| if *unit == 9 { '\t' } else { ' ' }));
+        text.extend(
+            units[..index as usize]
+                .iter()
+                .map(|unit| if *unit == 9 { '\t' } else { ' ' }),
+        );
         text.push('^');
     }
     text

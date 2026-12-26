@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, FactoryGroup, NamedTypeHole } from '../../../extract-types.mts';
-import { chainOf } from '../../../jvm-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { descendants, field, parentOf, present, required, squashed } from '../../syntax.mts';
 
 type Target =
@@ -15,7 +15,7 @@ const TARGET =
   'a constructor of a differing type is returned or stored as a type the shared code cannot name';
 
 function enclosingMethod(node: Node): Node | undefined {
-  const ancestors = chainOf(node.parent ?? undefined, (current) => current.parent ?? undefined);
+  const ancestors = chainOf(parentOf(node), (current) => current.parent ?? undefined);
   const stop = ancestors.find(({ type }) => BLOCKERS.has(type));
   return stop?.type === 'method_declaration' ? stop : undefined;
 }
@@ -32,6 +32,12 @@ function declaredTypeNode(method: Node, name: string): Node | undefined {
   return found.length === 1 && !hasDimensions && owner !== undefined
     ? field(owner, 'type')
     : undefined;
+}
+
+function assignedTarget(assignment: Node, method: Node): Target | undefined {
+  const left = field(assignment, 'left');
+  const node = left?.type === 'identifier' ? declaredTypeNode(method, left.text) : undefined;
+  return node === undefined ? undefined : { node };
 }
 
 function targetOf(creation: Node): Target | undefined {
@@ -51,9 +57,14 @@ function targetOf(creation: Node): Target | undefined {
       ? { node: field(parentOf(parent), 'type') }
       : undefined;
   }
-  const left = field(parent, 'left');
-  const node = left?.type === 'identifier' ? declaredTypeNode(method, left.text) : undefined;
-  return node === undefined ? undefined : { node };
+  return assignedTarget(parent, method);
+}
+
+function namedBound(text: string, other: string): Bound {
+  if (text !== other || GENERIC.test(text)) {
+    return { declined: TARGET };
+  }
+  return OBJECT.has(text) ? {} : { bound: text };
 }
 
 function sideBound(
@@ -72,11 +83,7 @@ function sideBound(
   if (hole !== undefined) {
     return hole === group.hole ? {} : { declined: TARGET };
   }
-  const text = squashed(present(here.node));
-  if (text !== squashed(present(there.node)) || GENERIC.test(text)) {
-    return { declined: TARGET };
-  }
-  return OBJECT.has(text) ? {} : { bound: text };
+  return namedBound(squashed(present(here.node)), squashed(present(there.node)));
 }
 
 function groupBound(group: FactoryGroup, typeHoles: readonly NamedTypeHole[]): Bound {

@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { createFixService } from '../../code-fixes/language-service.mts';
-import {
-  globMatcher as untypedGlobMatcher,
-  resolveLayoutFor as untypedResolveLayoutFor,
-  toPosix as untypedToPosix,
-} from '../../../preset/layout.mts';
-import { configFileGlobsFor as untypedConfigFileGlobsFor } from '../../../preset/eslint-config/policy/production-policy.mts';
+import { globMatcher, resolveLayoutFor, toPosix } from '../../../preset/layout.mts';
+import { configFileGlobsFor } from '../../../preset/eslint-config/policy/production-policy.mts';
 import type { FixContext, FixInputs, FixLayout, Project } from '../typed/project-types.mts';
+import {
+  CODE_FILE,
+  DEPENDENCY_FOLDER_PATH,
+} from '../../../../../shared/patterns/file-patterns.mts';
 
 type ProjectSettings = {
   readonly projectRoot: string;
@@ -17,10 +17,6 @@ type ProjectSettings = {
 };
 
 const ts = typescriptApi();
-const globMatcher: (glob: string) => { test(name: string): boolean } = untypedGlobMatcher;
-const resolveLayoutFor: () => FixLayout = untypedResolveLayoutFor;
-const toPosix: (file: string) => string = untypedToPosix;
-const configFileGlobsFor: (layout: FixLayout) => readonly string[] = untypedConfigFileGlobsFor;
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 const SKIPPED_DIRECTORIES = ['node_modules', 'dist', 'build', 'coverage', '.git'];
@@ -60,7 +56,7 @@ export function createProject({ projectRoot, files, read, javascript }: ProjectS
 
   function nameOf(file: string): string | undefined {
     const relative = toPosix(path.relative(projectRoot, file));
-    return isInside(relative) && !/(?:^|\/)node_modules\//u.test(relative) ? relative : undefined;
+    return isInside(relative) && !DEPENDENCY_FOLDER_PATH.test(relative) ? relative : undefined;
   }
 
   return {
@@ -105,8 +101,6 @@ export function withProject<T>(context: FixContext, work: (project: Project) => 
 export function layoutOf(inputs: FixInputs = {}): FixLayout {
   return inputs.layout ?? resolveLayoutFor();
 }
-
-const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 
 export function isCodeFile(name: string): boolean {
   return CODE_FILE.test(name);

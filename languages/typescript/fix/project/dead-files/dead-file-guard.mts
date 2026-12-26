@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { Project } from '../typed/project-types.mts';
 
 type PlannedDeletion = { readonly name: string; readonly deleted: boolean };
@@ -14,11 +14,6 @@ type ProjectSettings = {
 };
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-
-function modulePath(module: string): string {
-  return checkoutModulePath(fileURLToPath(new URL(module, import.meta.url)));
-}
 
 type ProjectModel = {
   readonly withProject: <T>(settings: ProjectSettings, work: (project: Project) => T) => T;
@@ -27,28 +22,22 @@ type Declines = {
   readonly fileReferenceProblem: (project: Project, target: string) => string | undefined;
 };
 
-function isProjectModel(value: unknown): value is ProjectModel {
-  return typeof fieldOf(value, 'withProject') === 'function';
-}
-
-function isDeclines(value: unknown): value is Declines {
-  return typeof fieldOf(value, 'fileReferenceProblem') === 'function';
-}
-
 function loadedModel(): ProjectModel {
-  const loaded: unknown = require(modulePath('../model/project-model.mjs'));
-  if (!isProjectModel(loaded)) {
-    throw new TypeError('The project model does not load');
-  }
-  return loaded;
+  return moduleExporting<ProjectModel>(
+    require(
+      fileURLToPath(checkoutModuleUrl(new URL('../model/project-model.mjs', import.meta.url))),
+    ),
+    'withProject',
+    'The project model does not load',
+  );
 }
 
 function loadedDeclines(): Declines {
-  const loaded: unknown = require(modulePath('../edits/declines.mjs'));
-  if (!isDeclines(loaded)) {
-    throw new TypeError('The edit declines do not load');
-  }
-  return loaded;
+  return moduleExporting<Declines>(
+    require(fileURLToPath(checkoutModuleUrl(new URL('../edits/declines.mjs', import.meta.url)))),
+    'fileReferenceProblem',
+    'The edit declines do not load',
+  );
 }
 
 function readFromDisk(projectRoot: string): (name: string) => string | undefined {

@@ -12,7 +12,7 @@ import {
   DEPENDENCY_PATH_PATTERN,
 } from './layout/code-files/project-code-files.mts';
 export { existingRoots, DEPENDENCY_PATH_PATTERN } from './layout/code-files/project-code-files.mts';
-import { escapeRegExp as untypedEscapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
+import { escapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
 import { excludePatternOf } from './layout/exclude/exclude-pattern.mts';
 import { FIXTURE_PATH, lintIgnoredGlobs } from './layout/tool-inputs/lint-ignores.mts';
 import type {
@@ -46,9 +46,6 @@ import {
 
 export { globMatcher };
 export { toPosix };
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
-const globTest: (glob: string) => { test(file: string): boolean } = globMatcher;
 
 const defaultSourceRoots = ['src'] as const;
 export { END_TO_END_ROOT } from './layout/end-to-end.mts';
@@ -107,7 +104,7 @@ function createClassifiers({
   generatedFiles,
   testFiles,
 }: ClassifierInput): LayoutClassifiers {
-  const excludeMatchers = exclude.map(globTest);
+  const excludeMatchers = exclude.map(globMatcher);
   const isRunnerTest = testFileMatcher(testFiles);
   const generated = new Set(generatedFiles);
   const testInput = testInputPattern(testRoots);

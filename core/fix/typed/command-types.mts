@@ -5,20 +5,18 @@ import type { FixFile, FixRecipe, FixWriter, RecipeFix } from './fix-types.mts';
 export type Bytes = ReadonlyMap<string, Buffer>;
 
 export type FixCommandResult = Pick<SpawnSyncReturns<string>, 'status' | 'stdout' | 'stderr'> & {
-  readonly error?: { readonly code?: string; readonly message?: string } | undefined;
+  readonly error?: (Error & { readonly code?: string }) | undefined;
 };
 
 export type FixSpawn = (
   command: string,
   args: readonly string[],
   options?: {
-    readonly cwd?: string;
-    readonly shell?: true;
-    readonly env?: Readonly<Record<string, string | undefined>>;
-    readonly encoding?: 'utf8';
-    readonly maxBuffer?: number;
-    readonly timeout?: number;
-    readonly input?: string;
+    readonly cwd?: string | undefined;
+    readonly shell?: boolean | string | undefined;
+    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly timeout?: number | undefined;
+    readonly input?: string | undefined;
   },
 ) => FixCommandResult;
 

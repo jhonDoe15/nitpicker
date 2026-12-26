@@ -2,16 +2,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vitest from '@vitest/eslint-plugin';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { regexpPlugin } from '../../../preset/eslint-config/regexp/regexp-plugin.mts';
 import { browserTestPlugins } from '../../../preset/eslint-config/test-honesty/browser-tests/browser-test-rules.mts';
 import { nitpickerRules } from '../../../preset/eslint-plugin/index.mts';
-import { ENGINE_PLUGIN_RULES } from '../../../preset/eslint-plugin/engine/engine-rules.mts';
+import { policyPlugin } from '../../../preset/eslint-config/registry/policy-plugins.mts';
 import type { Translation } from '../plan/oxlint-shapes.mts';
 import { bridgedPlugin } from '../oxlint-bridge.mts';
-import { writeStageConfigs } from './oxlint-stage.mts';
+import { STAGE_DIRECTORY, writeStageConfigs } from './oxlint-stage.mts';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
 const SHIPPED_POLICIES = [
@@ -25,10 +24,10 @@ const DIRECT_PLUGINS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ['regexp', regexpPlugin],
   ['cypress', browserTestPlugins.cypress],
   ['playwright', browserTestPlugins.playwright],
-  ['vitest', vitest],
+  ['vitest', policyPlugin('@vitest/eslint-plugin')],
 ]);
 const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-shipped-bridge-'));
-mkdirSync(path.join(stage, '.nitpicker-oxlint'));
+mkdirSync(path.join(stage, STAGE_DIRECTORY));
 
 afterAll(() => {
   rmSync(stage, { recursive: true, force: true });
@@ -69,15 +68,10 @@ describe('plugins the bridge loads without the lint policy', () => {
     );
   });
 
-  it('hands over only the requested nitpicker rules, the same modules the plugin holds', async () => {
-    const names = Object.keys(nitpickerRules.rules).slice(0, 12);
-    const bridged = fieldsOf(
-      (await bridgedPlugin({ namespace: 'nitpicker', alias: 'n', ruleNames: names })).rules,
-    );
+  it('hands over the nitpicker rules the plugin holds', async () => {
+    const bridged = await bridgedPlugin({ namespace: 'nitpicker', alias: 'n', ruleNames: [] });
 
-    expect(Object.keys(bridged)).toEqual(names);
-    const plain = names.filter((name) => !ENGINE_PLUGIN_RULES.has(name));
-    expect(plain.filter((name) => bridged[name] !== nitpickerRules.rules[name])).toEqual([]);
+    expect(bridged.rules).toBe(nitpickerRules.rules);
   });
 
   it('imports the policy for a copy of the shipped policy kept elsewhere in the package', async () => {
@@ -127,13 +121,13 @@ describe('plugins the bridge loads without the lint policy', () => {
 });
 
 describe('JavaScript plugins in the stage configs', () => {
-  it('are listed only in a pass that turns on one of their rules', () => {
+  function configFor(rule: string) {
     const translation: Translation = {
       partitions: [
         {
           settings: {},
           files: ['a.ts'],
-          overrides: [{ files: ['a.ts'], globals: {}, rules: { 'js-used/rule': 'error' } }],
+          overrides: [{ files: ['a.ts'], globals: {}, rules: { [rule]: 'error' } }],
         },
       ],
       residual: [],
@@ -145,11 +139,22 @@ describe('JavaScript plugins in the stage configs', () => {
       ],
       typeAwareRules: new Set(),
     };
-
     const [config] = writeStageConfigs({ stage, translation });
+    const text = readFileSync(config?.configPath ?? '', 'utf8');
+    return {
+      plugins: listOf(fieldOf(JSON.parse(text), 'jsPlugins')),
+      loadsPlugins: config?.loadsPlugins,
+    };
+  }
 
-    expect(
-      listOf(fieldOf(JSON.parse(readFileSync(config?.configPath ?? '', 'utf8')), 'jsPlugins')),
-    ).toEqual(['./.nitpicker-oxlint/js-used.mjs']);
+  it('are listed only in a pass that turns on one of their rules', () => {
+    expect(configFor('js-used/rule')).toEqual({
+      plugins: ['./.nitpicker-oxlint/js-used.mjs'],
+      loadsPlugins: true,
+    });
+  });
+
+  it('are not loaded by a pass with only built-in rules', () => {
+    expect(configFor('no-debugger')).toEqual({ plugins: [], loadsPlugins: false });
   });
 });

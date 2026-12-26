@@ -1,10 +1,19 @@
-//! `stores/fresh-values.mts`: which expressions are a new value on every evaluation.
-use crate::typescript::rules::react::own_nodes;
-use crate::typescript::rules::signatures::unwrap;
+//! Which expressions are a new value on every evaluation.
+use crate::typescript::rules::react::{const_function_of, own_nodes};
+use crate::typescript::rules::security_values::{defs, variable_of};
+use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
+const TYPE_WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
 const LIST_METHODS: [&str; 5] = ["filter", "map", "flatMap", "toSorted", "toReversed"];
+const ORDERINGS: [&str; 2] = ["sort", "reverse"];
 const OBJECT_LISTINGS: [&str; 4] = ["keys", "values", "entries", "fromEntries"];
 
 /// `plainExpression`.
@@ -20,11 +29,15 @@ fn fresh_call(call: Node) -> Option<String> {
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     let method = property.name()?;
     let object = callee.node("object");
-    if object.is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Object")) && OBJECT_LISTINGS.contains(&method.as_ref()) {
+    if object.is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Object"))
+        && OBJECT_LISTINGS.contains(&method.as_ref())
+    {
         let shape = if method == "fromEntries" { "object" } else { "array" };
         return Some(format!("the new {shape} from `Object.{method}(...)`"));
     }
-    LIST_METHODS.contains(&method.as_ref()).then(|| format!("the new array from `.{method}(...)`"))
+    let reordered_copy = ORDERINGS.contains(&method.as_ref())
+        && object.is_some_and(|object| plain_expression(object).is("ArrayExpression"));
+    (reordered_copy || LIST_METHODS.contains(&method.as_ref())).then(|| format!("the new array from `.{method}(...)`"))
 }
 
 /// `freshValue`.
@@ -38,15 +51,38 @@ pub fn fresh_value(node: Node) -> Option<String> {
     }
 }
 
-fn returned_expressions(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+pub fn returned_expressions(function: Node) -> Vec<Node> {
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![body];
     }
-    own_nodes(body).into_iter().filter(|node| node.is("ReturnStatement")).filter_map(|node| node.node("argument")).collect()
+    own_nodes(body)
+        .into_iter()
+        .filter(|node| node.is("ReturnStatement"))
+        .filter_map(|node| node.node("argument"))
+        .collect()
 }
 
 /// `freshReturn`: the description of the first returned value the function describes as new.
 pub fn fresh_return(function: Node, describe: impl Fn(Node) -> Option<String>) -> Option<String> {
     returned_expressions(function).into_iter().find_map(describe)
+}
+
+/// `functionOf`: an inline function, or the one a name of this file is declared as.
+pub fn function_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
+    let plain = plain_expression(node);
+    if plain.is("ArrowFunctionExpression") || plain.is("FunctionExpression") {
+        return Some(plain);
+    }
+    if !plain.is("Identifier") {
+        return None;
+    }
+    variable_of(scopes, plain)?;
+    let definitions = defs(scopes, plain);
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
+    const_function_of(definition)
 }

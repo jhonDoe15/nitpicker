@@ -1,9 +1,9 @@
 //! What ArchUnit knows about any class the rules reach: the run's own classes, and the classes of the class path
 //! read from their class files when a rule first asks (ArchUnit resolves them from its class path the same way).
 //! A class the class path lacks has only its name, like ArchUnit's stub classes.
-use super::signature::{self, JType, Parameter};
 use super::Classes;
-use crate::java::types::compiled::{self, CompiledClass, CompiledField, CompiledMethod};
+use super::signature::{self, JType, Parameter};
+use crate::java::types::compiled::{self, Annotation, CompiledClass, CompiledField, CompiledMethod, Value};
 use std::collections::HashSet;
 
 pub const ACC_STATIC: u16 = 0x0008;
@@ -17,22 +17,39 @@ impl Classes {
         if let Some(found) = self.main.get(name) {
             return Some(found);
         }
-        if let Some(loaded) = self.library.borrow().get(name) {
-            return *loaded;
-        }
-        let read = self.index.class_bytes(&name.replace('$', ".")).and_then(|bytes| compiled::parse(&bytes)).filter(|(read, _)| read == name);
-        let leaked: Option<&'static CompiledClass> = read.map(|(_, class)| &*Box::leak(Box::new(class)));
-        self.library.borrow_mut().insert(name.to_string(), leaked);
-        leaked
+        let loaded = self
+            .library
+            .borrow()
+            .get(name)
+            .map(|class| class.as_deref().map(std::ptr::from_ref));
+        let class = loaded.unwrap_or_else(|| self.load(name));
+        // SAFETY: a loaded class is boxed, never replaced or removed, and so lives and stays put as long as `self`.
+        class.map(|class| unsafe { &*class })
+    }
+
+    fn load(&self, name: &str) -> Option<*const CompiledClass> {
+        let read = self
+            .index
+            .class_bytes(&name.replace('$', "."))
+            .and_then(|bytes| compiled::parse(&bytes))
+            .filter(|(read, _)| read == name);
+        let mut library = self.library.borrow_mut();
+        library
+            .entry(name.to_string())
+            .or_insert_with(|| read.map(|(_, class)| Box::new(class)))
+            .as_deref()
+            .map(std::ptr::from_ref)
     }
 
     pub fn annotated(&self, name: &str, annotation: &str) -> bool {
-        self.class(name).is_some_and(|class| class.annotations.iter().any(|found| found == annotation))
+        self.class(name)
+            .is_some_and(|class| class.annotations.iter().any(|found| found == annotation))
     }
 
     /// ArchUnit's `isMetaAnnotatedWith` for a class of the run or of the class path.
     pub fn meta_annotated(&self, name: &str, annotation: &str) -> bool {
-        self.class(name).is_some_and(|class| self.meta_in(&class.annotations, annotation))
+        self.class(name)
+            .is_some_and(|class| self.meta_in(&class.annotations, annotation))
     }
 
     /// Whether one of the annotations is the one asked for, or is (transitively) annotated with it.
@@ -48,7 +65,8 @@ impl Classes {
         if !seen.insert(name.to_string()) {
             return false;
         }
-        self.class(name).is_some_and(|class| class.annotations.iter().any(|next| self.meta_step(next, target, seen)))
+        self.class(name)
+            .is_some_and(|class| class.annotations.iter().any(|next| self.meta_step(next, target, seen)))
     }
 
     /// ArchUnit's `isAssignableTo` by name: the class itself or one of its resolved supertypes.
@@ -84,7 +102,10 @@ impl Classes {
 
     /// The type parameters of a class with their bounds.
     pub fn type_parameters(&self, name: &str) -> Vec<Parameter> {
-        self.class(name).and_then(|class| class.signature.as_deref()).and_then(signature::class).map(|found| found.parameters).unwrap_or_default()
+        self.class(name)
+            .and_then(|class| class.signature.as_deref())
+            .and_then(signature::class)
+            .map_or_default(|found| found.parameters)
     }
 
     /// ArchUnit's `getSuperclass` with its type arguments; an interface has none.
@@ -93,15 +114,38 @@ impl Classes {
         if class.access & 0x0200 != 0 {
             return None;
         }
-        let written = class.signature.as_deref().and_then(signature::class).and_then(|found| found.superclass);
-        written.or_else(|| class.superclass.as_ref().map(|raw| JType::Class(raw.clone(), Vec::new())))
+        let written = class
+            .signature
+            .as_deref()
+            .and_then(signature::class)
+            .and_then(|found| found.superclass);
+        written.or_else(|| {
+            class
+                .superclass
+                .as_ref()
+                .map(|raw| JType::Class(raw.clone(), Vec::new()))
+        })
     }
 
     /// ArchUnit's `getInterfaces` with their type arguments.
     pub fn generic_interfaces(&self, name: &str) -> Vec<JType> {
-        let Some(class) = self.class(name) else { return Vec::new() };
-        let written = class.signature.as_deref().and_then(signature::class).map(|found| found.interfaces);
-        written.filter(|found| found.len() == class.interfaces.len()).unwrap_or_else(|| class.interfaces.iter().map(|raw| JType::Class(raw.clone(), Vec::new())).collect())
+        let Some(class) = self.class(name) else {
+            return Vec::new();
+        };
+        let written = class
+            .signature
+            .as_deref()
+            .and_then(signature::class)
+            .map(|found| found.interfaces);
+        written
+            .filter(|found| found.len() == class.interfaces.len())
+            .unwrap_or_else(|| {
+                class
+                    .interfaces
+                    .iter()
+                    .map(|raw| JType::Class(raw.clone(), Vec::new()))
+                    .collect()
+            })
     }
 
     /// The upper bounds of a type variable a member of the class uses: the method's own, else the class's, else the
@@ -113,7 +157,11 @@ impl Classes {
         let mut current = Some(class.to_string());
         let mut seen = HashSet::new();
         while let Some(name) = current.filter(|name| seen.insert(name.clone())) {
-            if let Some((_, bounds)) = self.type_parameters(&name).into_iter().find(|(found, _)| found == variable) {
+            if let Some((_, bounds)) = self
+                .type_parameters(&name)
+                .into_iter()
+                .find(|(found, _)| found == variable)
+            {
                 return bounds;
             }
             current = self.class(&name).and_then(|found| found.outer.clone());
@@ -124,7 +172,12 @@ impl Classes {
 
 /// A field's type with its type arguments.
 pub fn field_type(field: &CompiledField) -> JType {
-    field.signature.as_deref().and_then(signature::field).or_else(|| signature::field(&field.descriptor)).unwrap_or(JType::Primitive('V'))
+    field
+        .signature
+        .as_deref()
+        .and_then(signature::field)
+        .or_else(|| signature::field(&field.descriptor))
+        .unwrap_or(JType::Primitive('V'))
 }
 
 /// A method's or constructor's own type parameters, parameter types and return type, generic where the signature
@@ -133,7 +186,9 @@ pub fn method_types(method: &CompiledMethod) -> (Vec<Parameter>, Vec<JType>, JTy
     let raw = signature::method(&method.descriptor);
     let written = method.signature.as_deref().and_then(signature::method);
     match (raw, written) {
-        (Some(raw), Some(written)) if written.arguments.len() == raw.arguments.len() => (written.parameters, written.arguments, written.returns),
+        (Some(raw), Some(written)) if written.arguments.len() == raw.arguments.len() => {
+            (written.parameters, written.arguments, written.returns)
+        }
         (Some(raw), Some(written)) => (written.parameters, raw.arguments, written.returns),
         (Some(raw), None) => (Vec::new(), raw.arguments, raw.returns),
         (None, _) => (Vec::new(), Vec::new(), JType::Primitive('V')),
@@ -150,28 +205,58 @@ pub fn methods(class: &CompiledClass) -> impl Iterator<Item = &CompiledMethod> {
     class.methods.iter().filter(|method| !method.name.starts_with('<'))
 }
 
+/// Where a type is written: the class, and the type parameters of the method it is in.
+pub struct Place<'a> {
+    pub classes: &'a Classes,
+    pub owner: &'a str,
+    pub parameters: &'a [Parameter],
+}
+
 /// ArchUnit's `getAllInvolvedRawTypes`: the class of a type, its type arguments and bounds, and an array's base class.
-pub fn involved(classes: &Classes, owner: &str, method: &[Parameter], kind: &JType, out: &mut Vec<String>, seen: &mut HashSet<String>) {
+pub fn involved(place: &Place, kind: &JType) -> Vec<String> {
+    let mut into = Involved::default();
+    involve(place, kind, &mut into);
+    into.found
+}
+
+#[derive(Default)]
+struct Involved {
+    found: Vec<String>,
+    seen: HashSet<String>,
+}
+
+fn involve(place: &Place, kind: &JType, into: &mut Involved) {
     match kind {
-        JType::Primitive(_) => {}
         JType::Class(name, arguments) => {
-            out.push(name.clone());
+            into.found.push(name.clone());
             for argument in arguments {
-                involved(classes, owner, method, argument, out, seen);
+                involve(place, argument, into);
             }
         }
-        JType::Array(component) => involved(classes, owner, method, component, out, seen),
+        JType::Array(component) => involve(place, component, into),
         JType::Wildcard(upper, lower) => {
             for bound in upper.iter().chain(lower) {
-                involved(classes, owner, method, bound, out, seen);
+                involve(place, bound, into);
             }
         }
-        JType::Variable(name) => {
-            if seen.insert(name.clone()) {
-                for bound in classes.bounds(owner, method, name) {
-                    involved(classes, owner, method, &bound, out, seen);
-                }
+        JType::Variable(name) if into.seen.insert(name.clone()) => {
+            for bound in place.classes.bounds(place.owner, place.parameters, name) {
+                involve(place, &bound, into);
             }
         }
+        JType::Primitive(_) | JType::Variable(_) => {}
     }
+}
+
+/// The classes an annotation lists as its `value`.
+pub fn listed_classes(annotation: &Annotation) -> impl Iterator<Item = &String> {
+    let listed = annotation.elements.iter().find(|(name, _)| name == "value");
+    let values = match listed {
+        Some((_, Value::Array(values))) => values.as_slice(),
+        _ => &[],
+    };
+    values.iter().filter_map(|value| match value {
+        Value::Class(name) => Some(name),
+        _ => None,
+    })
 }

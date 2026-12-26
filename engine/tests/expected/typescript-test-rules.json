@@ -1963,7 +1963,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   62,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   71
  ],
@@ -1981,7 +1981,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   27
  ],
@@ -1990,7 +1990,7 @@
   "nitpicker/no-partial-output-assertion",
   5,
   18,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   5,
   25
  ],
@@ -2017,7 +2017,7 @@
   "nitpicker/no-partial-output-assertion",
   3,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   3,
   10
  ],
@@ -2026,7 +2026,7 @@
   "nitpicker/no-partial-output-assertion",
   4,
   1,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   4,
   7
  ],
@@ -2044,7 +2044,7 @@
   "nitpicker/no-partial-output-assertion",
   6,
   8,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   6,
   13
  ],
@@ -2053,7 +2053,7 @@
   "nitpicker/no-partial-output-assertion",
   8,
   19,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   8,
   26
  ],
@@ -2062,10 +2062,81 @@
   "nitpicker/no-partial-output-assertion",
   9,
   22,
-  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   9,
   29
  ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  15,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  15,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  16,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  16,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  5,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  5,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  6,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  6,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  7,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  7,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  8,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  8,
+  25
+ ],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",20,15,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",20,24],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",21,30,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",21,39],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",22,23,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",22,30],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",23,10,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",23,12],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",36,18,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",36,27],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",37,46,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",37,55],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",39,34,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",39,43],
+ ["no-partial-output-assertion/04.test.ts","nitpicker/no-partial-output-assertion",40,34,"Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",40,43],
  [
   "no-float-equality-in-tests/01.ts",
   "nitpicker/no-float-equality-in-tests",
@@ -2629,14 +2700,14 @@
   "nitpicker/hermetic-git-in-tests",
   10,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   10,
   34,
   null,
   [
    450,
    452,
-   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+   "{ env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
   ]
  ],
  [
@@ -2644,14 +2715,14 @@
   "nitpicker/hermetic-git-in-tests",
   11,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   11,
   44,
   null,
   [
    495,
    495,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -2659,7 +2730,7 @@
   "nitpicker/hermetic-git-in-tests",
   12,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   12,
   53,
   null,
@@ -2674,7 +2745,7 @@
   "nitpicker/hermetic-git-in-tests",
   15,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   15,
   48
  ],
@@ -2683,7 +2754,7 @@
   "nitpicker/hermetic-git-in-tests",
   16,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   16,
   55,
   null,
@@ -2698,7 +2769,7 @@
   "nitpicker/hermetic-git-in-tests",
   17,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   17,
   65,
   null,
@@ -2713,14 +2784,14 @@
   "nitpicker/hermetic-git-in-tests",
   18,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   18,
   85,
   null,
   [
+   863,
    889,
-   889,
-   ", GIT_CONFIG_GLOBAL: '/dev/null'"
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null'"
   ]
  ],
  [
@@ -2728,14 +2799,14 @@
   "nitpicker/hermetic-git-in-tests",
   19,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   19,
   59,
   null,
   [
    949,
    949,
-   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
   ]
  ],
  [
@@ -2743,7 +2814,7 @@
   "nitpicker/hermetic-git-in-tests",
   23,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   23,
   52
  ],
@@ -2752,7 +2823,7 @@
   "nitpicker/hermetic-git-in-tests",
   24,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   24,
   49
  ],
@@ -2761,7 +2832,7 @@
   "nitpicker/hermetic-git-in-tests",
   25,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   25,
   44
  ],
@@ -2770,7 +2841,7 @@
   "nitpicker/hermetic-git-in-tests",
   26,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   26,
   60
  ],
@@ -2779,7 +2850,7 @@
   "nitpicker/hermetic-git-in-tests",
   27,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   27,
   44
  ],
@@ -2788,7 +2859,7 @@
   "nitpicker/hermetic-git-in-tests",
   28,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   28,
   43
  ],
@@ -2797,7 +2868,7 @@
   "nitpicker/hermetic-git-in-tests",
   29,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   29,
   36
  ],
@@ -2806,7 +2877,7 @@
   "nitpicker/hermetic-git-in-tests",
   30,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   30,
   82
  ],
@@ -2815,7 +2886,7 @@
   "nitpicker/hermetic-git-in-tests",
   31,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   31,
   50,
   null,
@@ -2830,7 +2901,7 @@
   "nitpicker/hermetic-git-in-tests",
   32,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   32,
   50,
   null,
@@ -2845,7 +2916,7 @@
   "nitpicker/hermetic-git-in-tests",
   33,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   33,
   43
  ],
@@ -2854,7 +2925,7 @@
   "nitpicker/hermetic-git-in-tests",
   34,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   34,
   52
  ],
@@ -2863,7 +2934,7 @@
   "nitpicker/hermetic-git-in-tests",
   35,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   35,
   43,
   null,
@@ -2878,14 +2949,14 @@
   "nitpicker/hermetic-git-in-tests",
   36,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   36,
   48,
   null,
   [
    1908,
    1908,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -2893,14 +2964,14 @@
   "nitpicker/hermetic-git-in-tests",
   37,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   37,
   36,
   null,
   [
    1945,
    1945,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -2908,14 +2979,14 @@
   "nitpicker/hermetic-git-in-tests",
   39,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   39,
   29,
   null,
   [
    2002,
    2002,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -2923,7 +2994,7 @@
   "nitpicker/hermetic-git-in-tests",
   40,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   40,
   35
  ],
@@ -2932,7 +3003,7 @@
   "nitpicker/hermetic-git-in-tests",
   41,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   41,
   17
  ],
@@ -2941,7 +3012,7 @@
   "nitpicker/hermetic-git-in-tests",
   42,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   42,
   23
  ],
@@ -2950,14 +3021,14 @@
   "nitpicker/hermetic-git-in-tests",
   43,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   43,
   37,
   null,
   [
    2118,
    2118,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -2965,7 +3036,7 @@
   "nitpicker/hermetic-git-in-tests",
   44,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   44,
   27
  ],
@@ -2974,7 +3045,7 @@
   "nitpicker/hermetic-git-in-tests",
   45,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   45,
   29,
   null,
@@ -2989,7 +3060,7 @@
   "nitpicker/hermetic-git-in-tests",
   46,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   46,
   21
  ],
@@ -2998,7 +3069,7 @@
   "nitpicker/hermetic-git-in-tests",
   48,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   48,
   26
  ],
@@ -3007,14 +3078,14 @@
   "nitpicker/hermetic-git-in-tests",
   49,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   49,
   38,
   null,
   [
    2269,
    2269,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3022,14 +3093,14 @@
   "nitpicker/hermetic-git-in-tests",
   50,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   50,
   39,
   null,
   [
    2319,
    2319,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3037,7 +3108,7 @@
   "nitpicker/hermetic-git-in-tests",
   52,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   52,
   21
  ],
@@ -3046,14 +3117,14 @@
   "nitpicker/hermetic-git-in-tests",
   53,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   53,
   35,
   null,
   [
    2461,
    2461,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3061,7 +3132,7 @@
   "nitpicker/hermetic-git-in-tests",
   54,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   54,
   30
  ],
@@ -3070,7 +3141,7 @@
   "nitpicker/hermetic-git-in-tests",
   55,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   55,
   20
  ],
@@ -3079,14 +3150,14 @@
   "nitpicker/hermetic-git-in-tests",
   58,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   58,
   94,
   null,
   [
+   2610,
    2642,
-   2642,
-   ", GIT_CONFIG_NOSYSTEM: '1'"
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
   ]
  ],
  [
@@ -3094,7 +3165,7 @@
   "nitpicker/hermetic-git-in-tests",
   60,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   60,
   28
  ],
@@ -3103,14 +3174,14 @@
   "nitpicker/hermetic-git-in-tests",
   62,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   62,
   41,
   null,
   [
    2767,
    2767,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3118,7 +3189,7 @@
   "nitpicker/hermetic-git-in-tests",
   63,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   63,
   49
  ],
@@ -3127,7 +3198,7 @@
   "nitpicker/hermetic-git-in-tests",
   64,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   64,
   29
  ],
@@ -3136,7 +3207,7 @@
   "nitpicker/hermetic-git-in-tests",
   66,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   66,
   33
  ],
@@ -3145,7 +3216,7 @@
   "nitpicker/hermetic-git-in-tests",
   68,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   68,
   33
  ],
@@ -3154,7 +3225,7 @@
   "nitpicker/hermetic-git-in-tests",
   72,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   72,
   33
  ],
@@ -3163,7 +3234,7 @@
   "nitpicker/hermetic-git-in-tests",
   74,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   74,
   33
  ],
@@ -3172,7 +3243,7 @@
   "nitpicker/hermetic-git-in-tests",
   76,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   76,
   47
  ],
@@ -3181,7 +3252,7 @@
   "nitpicker/hermetic-git-in-tests",
   77,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   77,
   61
  ],
@@ -3190,7 +3261,7 @@
   "nitpicker/hermetic-git-in-tests",
   9,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   9,
   30
  ],
@@ -3199,7 +3270,7 @@
   "nitpicker/hermetic-git-in-tests",
   21,
   34,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   21,
   53
  ],
@@ -3208,7 +3279,7 @@
   "nitpicker/hermetic-git-in-tests",
   23,
   52,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   23,
   68
  ],
@@ -3217,7 +3288,7 @@
   "nitpicker/hermetic-git-in-tests",
   27,
   44,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   27,
   66
  ],
@@ -3226,14 +3297,14 @@
   "nitpicker/hermetic-git-in-tests",
   3,
   42,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   3,
   81,
   null,
   [
    178,
    178,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3241,7 +3312,7 @@
   "nitpicker/hermetic-git-in-tests",
   30,
   34,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   30,
   46
  ],
@@ -3250,7 +3321,7 @@
   "nitpicker/hermetic-git-in-tests",
   34,
   35,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   34,
   52
  ],
@@ -3259,14 +3330,14 @@
   "nitpicker/hermetic-git-in-tests",
   36,
   35,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   36,
   70,
   null,
   [
    1462,
    1462,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3274,7 +3345,7 @@
   "nitpicker/hermetic-git-in-tests",
   4,
   55,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   4,
   75
  ],
@@ -3283,14 +3354,14 @@
   "nitpicker/hermetic-git-in-tests",
   40,
   30,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   40,
   60,
   null,
   [
    1673,
    1675,
-   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+   "{ env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
   ]
  ],
  [
@@ -3298,7 +3369,7 @@
   "nitpicker/hermetic-git-in-tests",
   5,
   65,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   5,
   94
  ],
@@ -3307,7 +3378,7 @@
   "nitpicker/hermetic-git-in-tests",
   6,
   27,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   6,
   42
  ],
@@ -3316,7 +3387,7 @@
   "nitpicker/hermetic-git-in-tests",
   7,
   27,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   7,
   49
  ],
@@ -3325,7 +3396,7 @@
   "nitpicker/hermetic-git-in-tests",
   8,
   28,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   8,
   121,
   null,
@@ -3340,7 +3411,7 @@
   "nitpicker/hermetic-git-in-tests",
   9,
   19,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   9,
   61,
   null,
@@ -3355,7 +3426,7 @@
   "nitpicker/hermetic-git-in-tests",
   11,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   16,
   3,
   null,
@@ -3370,14 +3441,14 @@
   "nitpicker/hermetic-git-in-tests",
   17,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   17,
   64,
   null,
   [
    454,
    454,
-   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
   ]
  ],
  [
@@ -3385,14 +3456,14 @@
   "nitpicker/hermetic-git-in-tests",
   18,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   18,
   86,
   null,
   [
+   508,
    541,
-   541,
-   ", GIT_CONFIG_NOSYSTEM: '1'"
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), PATH: 'p', GIT_CONFIG_GLOBAL: 1, GIT_CONFIG_NOSYSTEM: '1'"
   ]
  ],
  [
@@ -3400,7 +3471,7 @@
   "nitpicker/hermetic-git-in-tests",
   19,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   19,
   43,
   null,
@@ -3415,7 +3486,7 @@
   "nitpicker/hermetic-git-in-tests",
   20,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   20,
   45,
   null,
@@ -3430,7 +3501,7 @@
   "nitpicker/hermetic-git-in-tests",
   21,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   21,
   58,
   null,
@@ -3445,7 +3516,7 @@
   "nitpicker/hermetic-git-in-tests",
   22,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   22,
   44
  ],
@@ -3454,7 +3525,7 @@
   "nitpicker/hermetic-git-in-tests",
   23,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   23,
   39
  ],
@@ -3463,7 +3534,7 @@
   "nitpicker/hermetic-git-in-tests",
   24,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   24,
   51,
   null,
@@ -3478,14 +3549,14 @@
   "nitpicker/hermetic-git-in-tests",
   25,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   25,
   28,
   null,
   [
    858,
    860,
-   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+   "{ env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
   ]
  ],
  [
@@ -3493,7 +3564,7 @@
   "nitpicker/hermetic-git-in-tests",
   26,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   26,
   37
  ],
@@ -3502,14 +3573,14 @@
   "nitpicker/hermetic-git-in-tests",
   27,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   28,
   3,
   null,
   [
    925,
    928,
-   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+   "{ env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
   ]
  ],
  [
@@ -3517,7 +3588,7 @@
   "nitpicker/hermetic-git-in-tests",
   29,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   29,
   41
  ],
@@ -3526,7 +3597,7 @@
   "nitpicker/hermetic-git-in-tests",
   3,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   3,
   78
  ],
@@ -3535,7 +3606,7 @@
   "nitpicker/hermetic-git-in-tests",
   30,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   30,
   45
  ],
@@ -3544,7 +3615,7 @@
   "nitpicker/hermetic-git-in-tests",
   31,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   31,
   31
  ],
@@ -3553,7 +3624,7 @@
   "nitpicker/hermetic-git-in-tests",
   32,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   32,
   29
  ],
@@ -3562,7 +3633,7 @@
   "nitpicker/hermetic-git-in-tests",
   34,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   34,
   21
  ],
@@ -3571,14 +3642,14 @@
   "nitpicker/hermetic-git-in-tests",
   35,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   35,
   36,
   null,
   [
    1150,
    1152,
-   "{ env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
+   "{ env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }"
   ]
  ],
  [
@@ -3586,7 +3657,7 @@
   "nitpicker/hermetic-git-in-tests",
   36,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   36,
   50
  ],
@@ -3595,7 +3666,7 @@
   "nitpicker/hermetic-git-in-tests",
   37,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   37,
   60
  ],
@@ -3604,7 +3675,7 @@
   "nitpicker/hermetic-git-in-tests",
   38,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   38,
   48
  ],
@@ -3613,7 +3684,7 @@
   "nitpicker/hermetic-git-in-tests",
   39,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   39,
   72,
   null,
@@ -3628,7 +3699,7 @@
   "nitpicker/hermetic-git-in-tests",
   5,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   10,
   3,
   null,
@@ -3643,7 +3714,7 @@
   "nitpicker/hermetic-git-in-tests",
   4,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   4,
   30
  ],
@@ -3652,14 +3723,14 @@
   "nitpicker/hermetic-git-in-tests",
   5,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   5,
   45,
   null,
   [
    212,
    212,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3667,7 +3738,7 @@
   "nitpicker/hermetic-git-in-tests",
   6,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   6,
   46,
   null,
@@ -3682,7 +3753,7 @@
   "nitpicker/hermetic-git-in-tests",
   7,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   7,
   23
  ],
@@ -3691,7 +3762,7 @@
   "nitpicker/hermetic-git-in-tests",
   10,
   51,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   10,
   60
  ],
@@ -3700,7 +3771,7 @@
   "nitpicker/hermetic-git-in-tests",
   11,
   49,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   11,
   65
  ],
@@ -3709,7 +3780,7 @@
   "nitpicker/hermetic-git-in-tests",
   12,
   36,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   12,
   53
  ],
@@ -3718,14 +3789,14 @@
   "nitpicker/hermetic-git-in-tests",
   13,
   36,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   13,
   60,
   null,
   [
    620,
    620,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3733,7 +3804,7 @@
   "nitpicker/hermetic-git-in-tests",
   22,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   22,
   17
  ],
@@ -3742,7 +3813,7 @@
   "nitpicker/hermetic-git-in-tests",
   23,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   23,
   27
  ],
@@ -3751,7 +3822,7 @@
   "nitpicker/hermetic-git-in-tests",
   24,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   24,
   19
  ],
@@ -3760,7 +3831,7 @@
   "nitpicker/hermetic-git-in-tests",
   28,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   28,
   25
  ],
@@ -3769,7 +3840,7 @@
   "nitpicker/hermetic-git-in-tests",
   30,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   30,
   27
  ],
@@ -3778,14 +3849,14 @@
   "nitpicker/hermetic-git-in-tests",
   31,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   31,
   40,
   null,
   [
    1088,
    1088,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -3793,7 +3864,7 @@
   "nitpicker/hermetic-git-in-tests",
   32,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   32,
   47
  ],
@@ -3802,7 +3873,7 @@
   "nitpicker/hermetic-git-in-tests",
   34,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   34,
   21
  ],
@@ -3811,7 +3882,7 @@
   "nitpicker/hermetic-git-in-tests",
   36,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   36,
   20
  ],
@@ -3820,7 +3891,7 @@
   "nitpicker/hermetic-git-in-tests",
   37,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   37,
   13
  ],
@@ -3829,7 +3900,7 @@
   "nitpicker/hermetic-git-in-tests",
   38,
   1,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   38,
   28
  ],
@@ -3838,7 +3909,7 @@
   "nitpicker/hermetic-git-in-tests",
   39,
   45,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   39,
   73
  ],
@@ -3847,7 +3918,7 @@
   "nitpicker/hermetic-git-in-tests",
   41,
   55,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   41,
   67
  ],
@@ -3856,7 +3927,7 @@
   "nitpicker/hermetic-git-in-tests",
   45,
   9,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   45,
   19
  ],
@@ -3865,7 +3936,7 @@
   "nitpicker/hermetic-git-in-tests",
   48,
   26,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   48,
   36
  ],
@@ -6106,7 +6177,7 @@
   "nitpicker/hermetic-git-in-tests",
   3,
   19,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   3,
   64
  ],
@@ -6115,14 +6186,14 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   29,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   83,
   null,
   [
    157,
    157,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6130,14 +6201,14 @@
   "nitpicker/hermetic-git-in-tests",
   4,
   28,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   4,
   74,
   null,
   [
    261,
    261,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6145,7 +6216,7 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   19,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   54
  ],
@@ -6154,14 +6225,14 @@
   "nitpicker/hermetic-git-in-tests",
   11,
   41,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   11,
   105,
   null,
   [
    623,
    623,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6169,14 +6240,14 @@
   "nitpicker/hermetic-git-in-tests",
   3,
   28,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   3,
   112,
   null,
   [
    222,
    222,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6184,14 +6255,14 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   31,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   141,
   null,
   [
    215,
    215,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6199,14 +6270,14 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   48,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   108,
   null,
   [
    182,
    182,
-   ", env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+   ", env: { ...process.env, ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
   ]
  ],
  [
@@ -6214,7 +6285,7 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   21,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   49
  ],
@@ -6223,7 +6294,7 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   36,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   86
  ],
@@ -6232,7 +6303,7 @@
   "nitpicker/hermetic-git-in-tests",
   2,
   23,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   2,
   52
  ],
@@ -6241,7 +6312,7 @@
   "nitpicker/hermetic-git-in-tests",
   3,
   29,
-  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
   3,
   60
  ],
@@ -6946,5 +7017,371 @@
   "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
   7,
   28
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  13,
+  44,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  13,
+  55
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  14,
+  52,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  14,
+  63
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  15,
+  67,
+  "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `updateMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  15,
+  78
+ ],
+ [
+  "no-undefined-orm-filter/01.ts",
+  "nitpicker/no-undefined-orm-filter",
+  16,
+  54,
+  "`user` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  16,
+  58
+ ],
+ [
+  "no-undefined-orm-filter/02.ts",
+  "nitpicker/no-undefined-orm-filter",
+  17,
+  21,
+  "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  17,
+  28
+ ],
+ [
+  "no-undefined-orm-filter/02.ts",
+  "nitpicker/no-undefined-orm-filter",
+  19,
+  67,
+  "`created` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  19,
+  74
+ ],
+ [
+  "no-undefined-orm-filter/03.ts",
+  "nitpicker/no-undefined-orm-filter",
+  12,
+  66,
+  "`slug` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  12,
+  70
+ ],
+ [
+  "no-undefined-orm-filter/04.ts",
+  "nitpicker/no-shared-test-state",
+  6,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `seeded` inside the test, or declare it without a value and set it in `beforeEach`.",
+  6,
+  16
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  10,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `f` inside the test, or declare it without a value and set it in `beforeEach`.",
+  10,
+  13
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-shared-test-state",
+  9,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
+  9,
+  38
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  42,
+  63,
+  "`d` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  42,
+  64
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  43,
+  40,
+  "`e` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  43,
+  41
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-undefined-orm-filter",
+  46,
+  40,
+  "`row` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  46,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/06.ts",
+  "nitpicker/no-unpinned-assertion",
+  35,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  35,
+  15
+ ],
+ [
+  "no-unhandled-request-passthrough/01.ts",
+  "nitpicker/no-unhandled-request-passthrough",
+  4,
+  17,
+  "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+  4,
+  32
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  17,
+  38,
+  "`eachId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  17,
+  44
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  18,
+  38,
+  "`ownId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  18,
+  43
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  23,
+  40,
+  "`outerId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  23,
+  47
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  35,
+  40,
+  "`helped` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  35,
+  46
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  48,
+  38,
+  "`caught` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  48,
+  44
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  7,
+  46,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  7,
+  53
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  8,
+  49,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  8,
+  66
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  9,
+  43,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  9,
+  48
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  10,
+  46,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  10,
+  53
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  14,
+  11,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  14,
+  21
+ ],
+ [
+  "no-moving-image-in-tests/01.ts",
+  "nitpicker/no-moving-image-in-tests",
+  20,
+  44,
+  "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
+  20,
+  49
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  10,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  10,
+  85
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  11,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  11,
+  68
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  12,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  12,
+  60,
+  null,
+  [
+   802,
+   822,
+   "...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), HOME: home, ...extra, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  13,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  13,
+  40,
+  null,
+  [
+   863,
+   865,
+   "{ ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  4,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  4,
+  93,
+  null,
+  [
+   163,
+   195,
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_DIR: directory, HOME: home, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  5,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  5,
+  73,
+  null,
+  [
+   269,
+   269,
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  6,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  6,
+  113
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  7,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  7,
+  85,
+  null,
+  [
+   445,
+   468,
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), /* kept */ HOME: home, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  8,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  8,
+  72,
+  null,
+  [
+   530,
+   542,
+   ", ...Object.fromEntries(Object.keys(process.env).filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined])), PATH: path, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
+ ],
+ [
+  "hermetic-git-in-tests/06.ts",
+  "nitpicker/hermetic-git-in-tests",
+  9,
+  1,
+  "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
+  9,
+  63,
+  null,
+  [
+   606,
+   606,
+   ", GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'"
+  ]
  ]
 ]

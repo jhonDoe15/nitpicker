@@ -1,6 +1,44 @@
 # Contributing
 
-Before adding, loosening or removing a rule, read [docs/mindset.md](docs/mindset.md).
+Thank you for wanting to help! You don't need to write code: if nitpicker complained about code that is
+correct, telling us is one of the most useful things you can do. If you do want to change something, open an
+issue first, so we can agree on the idea before you spend time on it.
+
+## Report a problem
+
+[Open an issue](https://github.com/jhonDoe15/nitpicker/issues/new) with:
+
+- the shortest piece of code that shows the problem, without anything private from your work;
+- the message nitpicker printed, or the one you expected;
+- your nitpicker version and the language.
+
+A mistake that nitpicker missed is worth reporting too.
+
+## Make your first change
+
+You need [Node.js](https://nodejs.org) 22.19 or newer, and Git.
+
+1. Fork the repository, and untick "Copy the `main` branch only" when GitHub asks. Clone your fork, and start a
+   branch from `integration`, which holds the newest work.
+2. Install what the project needs, and check that a small test passes:
+
+   ```sh
+   npm ci
+   npx vitest run --config vitest.config.mts scripts/docs-examples
+   ```
+
+3. Make your change, and run the tests that belong to it in the same way. For documentation, put `docs` at the
+   end of the command instead of `scripts/docs-examples`. For code, build the engine first, as
+   [Running the checks](#running-the-checks) shows, because many tests need it.
+4. Commit with your [GitHub noreply address](https://github.com/settings/emails), so your own address stays
+   private.
+5. Open a pull request, and change its base branch from `main` to `integration`. Name the issue it fixes, such
+   as `Fixes #123`, and say how you checked it.
+
+Fixing a sentence in the documentation is a good way to start, and needs nothing more than this. If you
+want to add, loosen or remove a rule, read [how we choose the rules](docs/mindset.md) first.
+
+The rest of this page is for looking things up. You don't have to read it all before you start.
 
 ## Repository layout
 
@@ -8,8 +46,9 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
 
 - `core/`: the engine (base/head comparison, fingerprinting, scheduling, reports, the CLI) and the
   tool helpers every language shares (`core/tooling/`: jscpd, the git base diff, the runner
-  arguments).
-- `shared/`: language-neutral policy and custom rules (`rules/`), the finding policy that applies
+  arguments, the tree-sitter grammars and the runner-language kit in `runner-language/`, which
+  hands the config to a language's runner analyzers).
+- `shared/`: language-neutral policy and custom rules (`rules/`), the table of oldest supported versions (`support/`), the finding policy that applies
   `exclude`, exceptions and the legacy inventory (`findings/`) and the report readers every
   language shares (`ingest/`: SARIF, format checks, lizard CRAP, structure reports). It imports
   neither `core/` nor `languages/`.
@@ -22,13 +61,26 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   with Kotlin tools added (`kotlin-*.mjs`).
 - `languages/python/`: the nitpicker-owned ruff config (`ruff/`), the Python analyzer (`adapters/`),
   the coverage.py report ingester (`ingest/`) and the `ast`-based structure and complexity script
-  (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
+  (`metrics/`); it reuses the generic ingesters in `shared/ingest/` and
+  `shared/function-reports/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
-- `engine/`: a prototype of nitpicker's own analysis engine, a Rust program with its own
-  [README](engine/README.md) and its own conventions. Nothing calls it yet. Not shipped.
+- `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.
+- `core/languages/`: the only way `core/` and `shared/` reach `languages/`. Each language exports a
+  cheap `descriptor.mts` (validation, conventions, labels and the settings core reads), a lazy
+  `entry.mts` (analyzers, fixer, notices, recipes) that `language-table.mts` loads with `import()`
+  only when a project of its presets runs, and a `reference-source.mts` for the reference
+  generator. `core/languages/typescript-runtime.mts` holds the TypeScript services core still
+  calls for every preset. `core/languages/language-imports.test.mts` enforces the boundary.
+- A language folder imports its own folder, `shared/` and `core/`, never another language folder:
+  code two languages use moves to `shared/` or `core/tooling/`. The TypeScript and JavaScript
+  folders may import each other, because the JavaScript preset is a dialect of the TypeScript one.
+  The `no-cross-language-imports` rules in `.dependency-cruiser.json` fail the self-gate on any
+  other such import outside test files.
+- `engine/`: nitpicker's own analysis engine, a Rust program with its own
+  [README](engine/README.md) and its own conventions. The npm package ships one binary per platform.
 - `spec/`, `docs/`, `evals/` and `scripts/`: the language-neutral contract, documentation,
-  agent evaluations and maintenance scripts. Not shipped.
+  agent evaluations, [rule proofs](evals/rule-proof/README.md) and maintenance scripts. Not shipped.
 
 Source files carry no comments; formats and protocols that names cannot express are in
 [docs/internals.md](docs/internals.md).
@@ -57,16 +109,179 @@ plain JavaScript.
 - `npm pack` and the container build run on Node.js 22.14, which cannot strip types: they emit the
   `.mjs` files first (`node scripts/typescript/emit.mjs`, cleaned with `--clean`). Their own
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
-  `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
+  `scripts/reference/` modules it imports, `shared/entry/when-invoked.mjs` and
+  `shared/lists/items.mjs`, stay JavaScript.
+- `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
+  (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
+  [docs/internals/presets/typescript.md](docs/internals/presets/typescript.md).
+
+## Adding a language
+
+A **language** is a folder under `languages/` with one pipeline. A **preset** is what a user names in the config, and
+one language can serve several: `javascript` is a preset of `typescript`, `kotlin` of `java`. The steps below add a
+language; a new preset of an existing language needs the preset, its per-preset tables, its skill and its tests.
+`languages/rust/` is the smallest complete example. The engine part is in
+[engine/README.md](engine/README.md#adding-a-language-to-the-engine).
+
+### 1. Name the preset
+
+Add the preset to `shared/languages/presets.mts`: `PRESET_IDS`, `LanguageId` and `PRESET_DESCRIPTORS` (title, the
+file pattern, and the presets whose files it checks). `npm run typecheck` then fails on the
+tables typed by preset or language: the descriptor and reference-source registries, the markers in
+`core/projects/plan/preset-languages.mts`, `PRESET_TOOLS` in `shared/exceptions/rule-tools.mts`,
+`shared/rules/slow-tests/slow-test-fixes.mts` and the CI selector (`scripts/ci/selector/areas.mts` and the tests that
+build its per-language objects). Other lists of presets and file extensions are not type-checked, such as
+`THRESHOLD_PRESETS` in `shared/config.mts` and the file patterns in `shared/hygiene/`, so search the code for how
+`rust` and `.rs` are named.
+
+### 2. Plug the language into core
+
+`core/` and `shared/` reach a language only through `core/languages/`. The types are in
+`core/languages/language-entry.mts`.
+
+| File in `languages/<language>/`                 | Exports                          | Register it in                                   |
+| ----------------------------------------------- | -------------------------------- | ------------------------------------------------ |
+| `descriptor.mts`, loaded with core              | `descriptor: LanguageDescriptor` | `core/languages/descriptors.mts`                 |
+| `entry.mts`, loaded when its preset runs        | `entry: LanguageEntry`           | `LOADERS` in `core/languages/language-table.mts` |
+| `reference-source.mts`, loaded by the generator | `reference: ReferenceSource`     | `core/languages/reference-sources.mts`           |
+
+The descriptor holds static data and cheap functions. `spanCommands` (the engine command, or the reader, that lists the
+functions of the language's files) is required. The other fields are optional: `validate` (checks of the config),
+`conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
+`fixers` and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
+
+The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
+`commands`, `recipes`, `describeProject`, `headFacts` and `doctor` are for languages that need them. A command also needs its
+preset in `core/command/checks/check-names.mts`. `nitpicker init` does not find `describeProject` by itself:
+`core/init/detection/detect-project.mts` names the languages it describes.
+
+Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
+`core/languages/test-support/language-closure.mts`, so that a test fails when core starts to import the rest of it
+eagerly. `LOADERS` is a partial table and that pattern is a list, so neither the type check nor a test notices when
+you leave the language out.
+
+A language folder never imports another language folder. Move code that two languages need to `shared/` or
+`core/tooling/`.
+
+### 3. Run the analyzers
+
+A language that runs its checks in its own subprocess uses the runner kit in `core/tooling/runner-language/`, as Go,
+Python and Rust do:
+
+- `analyzers/runner-analyzer.mts`: the `RunnerLanguageAnalyzer` shape, the timeouts and `mutationRun` for a mutation
+  analyzer that runs after the tests.
+- `analyzers/language-files.mts`: `configurationHash` (over the language folder and everything the runner imports),
+  `probeVersion` and `PACKAGE_ENTRY`.
+- `configured-analyzer.mts`: `configuredRunnerAnalyzer` passes the config to the runner as arguments and hash inputs.
+  Call it from `configureAnalyzer`.
+- `runner/runner-parts.mts`: tool-error rows, temporary report folders and the runner's own options.
+- `precedence-tools.mts`: add the project tools the language can follow to `STYLE_TOOLS`.
+
+The runner reads its arguments with `core/tooling/runner-arguments.mts` and applies `exclude`, exceptions and the
+legacy inventory with `applyFindingPolicy` from `shared/findings/finding-policy.mts`. A tool that is missing or fails
+is a tool error of its own part, so the other parts still report. Static checks belong on the engine.
+
+### 4. Extend the tables the compiler does not check
+
+- **Shared rules.** Say for each rule whether the preset enforces it: `enforcedBy` in `shared/policy.mts` and the
+  columns in `shared/project-rules/`. Add the preset to `OWN_COLUMN_LANGUAGES` in
+  `shared/project-rules/fact-rules.mts` first: a preset that is not listed there copies the TypeScript column, and so
+  claims rules it does not run. Add its folder to `LANGUAGE_SOURCES` in
+  `shared/test-support/rules/rule-emitters.mts`, where `enforced-by.test.mts` looks for the adapters that emit each
+  claimed rule.
+- **Configuration.**
+  - `core/configuration/project-checks/project-markers.mts`: the files that show a project of the language.
+  - `toolSettingKeysOf` in `core/configuration/tool-settings.mts`: which `"tools"` entries the preset takes. A preset
+    it does not name takes TypeScript's.
+  - Exceptions: a restriction in `core/configuration/schema/exception-schema.mts`, mapped in `RULE_RESTRICTIONS` of
+    `config-schema.mts`. It reads `settings.exceptionRules` and `settings.lintTools` of the descriptor, so follow
+    that until #4827.
+  - Precedence: a precedence or an exemption reason for every tool, in
+    `core/configuration/precedence/test-support/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
+    of `precedence-coverage.test.mts`, and name every exempt tool in `docs/usage.md`.
+  - Then run `npm run gen:schema`.
+- **Reports.** New formatter, type and lint tool names go into
+  `core/diff/reporting/format/rule-groups/finding-areas.mts`.
+- **Labels.** Every rule needs labels. Findings of outside tools get them from the descriptor's `labels`. Reference
+  entries get them from `core/reference/labels/tables/<language>/*.json` or
+  `core/reference/labels/upstream-labels.mts`.
+- **Reference.** The rule entries come from `reference-source.mts`. Add the preset to `REFERENCE_PRESETS` in
+  `shared/reference/entry.mts`, a page to `shared/reference/pages.mts`, and, for rules that other languages have too,
+  the page key to `shared/reference/counterparts.mts` and the rule to `shared/reference/groups/`.
+- **Agents and docs.** Add the preset to `SLOTS` in `core/skills/fix-loop-slots.mts`, write
+  `skills/nitpicker-<preset>/SKILL.md` with its generated block, run `npm run gen:checks`, and write
+  `docs/<preset>-preset.md`.
+
+### 5. Test it and wire CI
+
+Unit tests sit next to the code. End-to-end tests are `*.e2e.test.mts` files gated by `NITPICKER_<LANGUAGE>_E2E`,
+with:
+
+- a `test:<language>` script in `package.json`;
+- the language in `SUITES` (`scripts/test-shards/e2e-gates.mts`) and in the list of
+  `scripts/test-shards/duration-profile.mts`, and a `scripts/test-shards/<language>-e2e.json` timing file;
+- a `.github/workflows/<language>-e2e.yml` workflow, listed in `SUITE_SHARDS` of `scripts/ci/affected-jobs.test.mts`;
+- a `languageGates` entry in `scripts/ci/test-areas.json`, so that only that suite follows the lazy import of the
+  entry.
+
+### What fails when something is missing
+
+| Missing                                                                                                       | What fails                                       |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Descriptor, reference source, `preset-languages.mts` markers, preset tools, slow-test fix, CI selector column | `npm run typecheck`                              |
+| `OWN_COLUMN_LANGUAGES` or `LANGUAGE_SOURCES` entry                                                            | `shared/test-support/rules/enforced-by.test.mts` |
+| Fix-loop slot or skill                                                                                        | `core/skills/` tests                             |
+| Precedence or exemption reason for a listed tool                                                              | `core/configuration/precedence/` tests           |
+| Stale `spec/config.schema.json`                                                                               | `core/configuration/schema/` tests               |
+| Stale generated block                                                                                         | `npm run gen:checks -- --check` and its test     |
+| Labels for a reference entry                                                                                  | `npm run gen:rules`                              |
+| An import of another language folder                                                                          | the self-gate's `no-cross-language-imports`      |
+| A `languages/` import in `core/` or `shared/` outside `core/languages/`                                       | `core/languages/language-imports.test.mts`       |
+
+Nothing fails for a missing `LOADERS` entry or `LAZY_LANGUAGE` name, so check those two by hand.
 
 ## Batching issues into pull requests
 
 CI time, not review size, limits how fast changes land, so related issues ship together: fewer pull
 requests start fewer CI runs, and every change still passes the same checks.
 
-- **Coordinator issues.** A bigger feature or refactor gets a coordinator issue with the `batch`
-  label, such as #147 for the move to TypeScript. It lists each child issue as a checklist item with
-  the order to do them in, what each one depends on, and the pull request it ships in.
+- **Facet labels.** Every issue has one `lang:` label (java, typescript, rust, go, kotlin, python or
+  any), at least one `tool:` label (the outside tool, `tool: own` for nitpicker's own rules and code,
+  `tool: engine` for the engine core) and one `kind:` label (false-positive, parity, port, no-start,
+  new-rule, speed, memory, bug, feature, ci, design, docs or tracking). `status: on-hold` and
+  `status: waiting` mark issues not to start, and `framework: spring` or `framework: react` narrows
+  rule issues further. The label descriptions say what each value means.
+- **Score labels.** Each open issue's `score:` label orders the work. The buckets step by about
+  the square root of two (`0.4+`, `0.28+`, `0.2+`, `0.14+`, `0.1+`, `0.07+`, `0.05+`, `0.035+`,
+  `0.025+`, `0.0175+` and `under 0.0175`, each a lower bound), so no bucket mixes scores more than
+  about 1.4 times apart. An issue's own score is impact x confidence /
+  effective size, with impact high 1, medium 0.4, small 0.1, negligible 0.025; confidence measured 1, estimated 0.7,
+  guess 0.4; size XS 1, S 2, M 4, L 8, XL 16. Effective size is size x (1 + log2(1 + open
+  blockers)), so an issue that waits on others sinks until they close. Each open issue then hands
+  half of its value (impact x confidence / size before that penalty, plus what it received) to its
+  open blockers in this repository, split evenly and settled over chains and cycles, so
+  the only blocker of an issue gets half of it and each of three blockers gets a sixth. Half is the
+  share that puts a sole blocker level with the issue it blocks, since one open blocker halves that
+  issue's score. The score label is the own score plus the shares received. Impact labels never
+  carry what an issue unblocks; the share does. `scripts/issues/score.mts` and
+  `scripts/issues/share.mts` hold the weights, the share and the buckets, and
+  `scripts/issues/score-labels-cli.mts` sweeps every open issue: it prints the changes, and applies
+  them with `--apply`. The `issue-score` workflow runs it when an impact, size, confidence or score
+  label changes, when an issue opens, closes or reopens, and every six hours, since a blocked-by link
+  change fires no workflow event. Like every issue workflow it runs the copy on the default branch,
+  `main`.
+- **Batches are filters.** A batch is the set of open issues that share a `lang:`, `tool:` and `kind:`
+  value, such as `lang: java` + `tool: error-prone` + `kind: false-positive`, taken in score order.
+  An issue with several `tool:` labels belongs to each of those filters.
+  One filter touches one tool's files, so two batches from different filters rarely collide. When a
+  filter holds more than 10 issues, take the first 10 by score, or narrow it with `framework:` or by
+  rule. A pull request can carry several batches of the same direction (see below); it lists the
+  issues it ships, and no label marks them.
+- **Coordinator issues.** A bigger feature or refactor that crosses filters gets a coordinator issue
+  with `kind: tracking`, such as #147 for the move to TypeScript. It lists each child issue as a
+  checklist item with the order to do them in, what each one depends on, and the pull request it
+  ships in.
 - **Nesting.** A coordinator issue can list other coordinator issues, so small batches join into
   bigger ones. Each connected group of issues becomes one pull request, with one commit per child
   issue whose message names that issue. The pull request closes the child issues it completes, and
@@ -76,7 +291,25 @@ requests start fewer CI runs, and every change still passes the same checks.
   same feature or of closely related features into one pull request, and split a feature that needs
   more into nested batches that land one after another, each its own pull request.
 - **New work.** Before starting an issue, check whether it belongs to an open coordinator issue, and
-  add a new issue to the coordinator issue it fits. An issue that fits no batch can still ship alone.
+  add a new issue to the coordinator issue it fits. An issue that fits no filter or coordinator issue
+  can still ship alone.
+- **Fixed on integration.** Closing keywords close an issue only when its fix reaches `main`, so
+  until the next main merge a fixed issue still looks open. The `fixed-on-integration` workflow
+  runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
+  `integration` it gives each open issue that a merged pull request names with a closing keyword
+  the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`: their merge
+  commit is there, or, where the history was rewritten, a merge of their branch or a commit with
+  their title and number. A run writes at most 400 times, a second apart, and stops at a rate
+  limit; the next run does the rest, so on `main` the workflow also runs every hour. What `label`
+  leaves open waits for the next push to `integration`. An issue stays open while a pull request
+  that is not on `main` yet also names it. It reads
+  commits from the clone and everything else from GitHub in whole lists. Only a pull request that
+  the clone can't answer (not a merge commit of its head, or a commit no longer in the history)
+  costs a call of its own. A run by hand needs a full clone and an up-to-date `origin/main`. Without
+  `--apply` the script only prints what it would do. Name every issue a fix covers with its own
+  keyword, and label by hand any that a merged pull request fixed without naming. Batches and picks
+  skip labelled issues.
 - **CI.** Run the focused local checks for each commit, then push the batch. A pull request into
   `integration` merges without a CI run of its own; the run on `integration` after the merge checks
   it, and what it reports is fixed forward there in one more push rather than one push per failure.
@@ -88,19 +321,39 @@ before it is merged:
 
 ```sh
 npm ci
+(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)
 git fetch origin main
 npm run check
 ```
 
-`npm run check` runs the full test suite with coverage, recording its results in
+The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
+path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
+above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
+their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
+`NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `engine` workflow
+fails on any compiler warning, such as unused code, and on a file that `cargo fmt` would change: run `cargo fmt` in
+`engine/` before you commit (`engine/rustfmt.toml` sets the 120 characters). To leave the commit that first formatted
+the engine out of `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. The `typescript`
+workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
+`.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
+builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
+list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
+shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
+because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
+recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
+
+`npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
+then runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
 default branch), which reads coverage and CRAP from those results instead of running the suite
 again ([Test results recorded by your test jobs](docs/usage.md#test-results-recorded-by-your-test-jobs)).
-It fails if either fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
-only what one CI test shard runs; the self-gate then runs with `--quick`, without coverage and CRAP.
+It fails if any of them fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
+only what one CI test shard runs, without the engine check; the self-gate then runs with `--quick`, without coverage and CRAP.
 A plain `node core/cli.mts` without recorded results runs the whole suite on both the base and the
 head for coverage; use `npm run check`, or `--quick` for the fast checks alone. It needs Node.js 22.18 or newer (CI
-uses 24) and Java 21 for the structure-metrics test. It checks your working tree, uncommitted and
+uses 24), Java 21 for the structure-metrics test, and for `npm run check` the Rust toolchain named above. It checks your working tree, uncommitted and
 untracked files included, while CI checks the pull request merged into its target branch, so commit
 everything and merge or rebase on the latest `main` before the final run. A change to a language's
 end-to-end behaviour also needs that language's suite (`npm run test:java`, `test:kotlin` or
@@ -117,16 +370,23 @@ passes; when the files cannot be listed, all jobs run. Changing a shared path su
 The `typescript` workflow (the required `test` and `self-gate` checks) always runs in full, because
 its tests read the whole repository, documentation included. Keep a workflow's `paths` complete:
 on pull requests they now decide what runs, not only which pushes to `main` start a run.
-The Java and Kotlin suites add Maven resolver retry options to `MAVEN_OPTS`, so a Maven Central
-HTTP 429 (rate limit) is retried up to six times, ten seconds apart, instead of failing the build
-under test. CI keeps `~/.m2` and `~/.gradle` between runs; locally they are your own caches.
+The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
+(`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
+resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
+limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
+the server takes precedence), instead of failing the build. The
+oldest-Gradle run of the `platforms` workflow fetches Maven Central through the mirror of
+`.github/maven-central-mirror.gradle` instead: it starts with a cold cache, and Gradle has no such retry. The Java, Kotlin and `platforms` workflows keep
+`~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
+workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is
 not in CI: run it after changing `core/diff/comparison/base-red/`, a test runner's failure report or how
 the Stryker report is read.
 
 The `platforms` workflow runs the CLI on the sample projects in `scripts/platforms/samples.mts` on Linux,
 macOS and Windows, and the TypeScript sample under Deno. It fails when a run's findings differ from the
-Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`.
+Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`. Its `floors`
+job compares the oldest supported Node.js and Gradle with newer ones on Linux.
 Reproduce one sample with `node scripts/platforms/smoke.mts typescript --output reports/platforms/local`
 (add `--runtime deno` for Deno), then compare two such directories with
 `node scripts/platforms/compare-runs.mts <reference> <other>`. After changing a workflow's versions or the
@@ -150,6 +410,21 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
+The Rust engine (`engine`), the Go programs (`languages/go/inspect`, `languages/go/lint`), the
+Python rules and fixers (`languages/python`) and the Java helpers (`languages/java`, the sources
+under `gradle/`) are projects of their own, each with its preset in a `nitpicker.config.json`. The
+`self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
+changed code, with mutation testing off, and the required `self-gate` check needs them. A folder is
+checked once the base of the run has its config. A changed line in a Python rule needs a `unittest`
+test under `languages/python/tests`, and one in a Java helper a JUnit test under
+`languages/java/helper-tests`: the end-to-end tests do not count as coverage. The engine's run
+leaves its tests out, because the `engine` workflow runs them; their coverage is not measured
+(#4561).
+To run one locally:
+`cd languages/python && node ../../core/cli.mts --base origin/integration`.
+`languages/java/build.gradle` compiles the helpers against the tool versions pinned in
+`gradle/nitpicker.init.gradle`.
+
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
 
@@ -157,11 +432,42 @@ The self-gate runs as three parallel `self-gate shard` jobs, each with its share
 ([Sharding in CI](docs/usage.md#sharding-in-ci)); the required `self-gate` check combines their
 reports with `nitpicker aggregate` and lists the findings of all shards. A shard fails on its own
 findings too.
+The `self-gate` job also runs `npm run typecheck`, which covers the `.mts` files outside the source
+roots that the gate's own type check does not read.
 Coverage and CRAP are not in the shards: each test shard records its results and coverage in a
 Vitest blob report, and the `self-gate-tests` job merges them and runs those two analyzers on the
 merged results, so the suite runs once per run. The base tests are not run, so a coverage or CRAP
-finding fails only on a line the change adds or edits. The required `self-gate` check also fails
+finding fails only on a line the change adds or edits. The job first waits, at most an hour, for the
+end-to-end suites of the same commit and adds what they reached to the merged coverage
+([scripts/test-coverage](scripts/test-coverage/README.md#end-to-end-suites)). A suite that did not run
+or finish adds nothing, and a local `npm run check` has none of these counts, so it can report
+branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
+
+Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
+and CRAP locally. It first fails when a file that `npm run gen:rules` or `npm run gen:checks` writes
+is out of date, so merge `integration` before you run it, and run it for a rule or workflow change in
+any file type. When the change touches Rust code or a cargo file of the engine, it next fails on any compiler
+warning there, as the `engine` workflow does. It then runs the tests in the folders of the changed source files, plus the changed tests, and
+judges what the change adds or edits, which takes a minute or two on four cores. As in
+CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
+uncovered: test it beside the code, in the cheapest layer that works, or name those test files after
+the base: `npm run check:coverage -- origin/integration <test files>`. Coverage is for TypeScript and
+JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
+for `npm run check`.
+
+The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
+checks the whole checkout with `--all` and fails on a finding outside the folders that
+[`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
+Its lists only shrink: remove an entry in the change that clears it (`dir/` is a folder with its
+subfolders, `dir/*` its own files). The report is kept as the `keep-clean-report` artifact.
+It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
+and then takes the newest push. It has no test results, so coverage and CRAP are off there. The
+`keep-covered` workflow, which a newer push does not cancel either, runs the test suite on
+`integration` and fails on a coverage or CRAP finding in a file that `coverageNotYetClean` does not
+name. It leaves out what the end-to-end suites reach, so a file is clean only when the test suite itself
+covers it. Its `keep-covered-report` artifact lists what is left. A failing test fails its own shard;
+coverage is still judged, so fix the test first: code it did not reach reads as uncovered.
 
 ### Which tests a pull request runs
 
@@ -184,7 +490,7 @@ Everything runs, with no selection, in these cases:
 - the changed files cannot be listed completely;
 - a changed file configures how every test runs (`package.json`, `package-lock.json`,
   `tsconfig.json`, `.npmrc`, `nitpicker.config.json`, `.github/workflows/**`, `scripts/ci/**`,
-  `scripts/test-shards/**`, or anything the Vitest configuration, its global setup or its
+  `scripts/test-shards/**`, `scripts/test-coverage/e2e/**`, or anything the Vitest configuration, its global setup or its
   coverage provider imports);
 - a changed file is read by no test and matches no rule in `test-areas.json`, or a deleted file is
   not named by any import or path literal;
@@ -249,6 +555,8 @@ arguments pass through) and rewrites the times of the files it ran.
 node scripts/test-shards/record-durations.mts --maxWorkers=100%
 ```
 
+`scripts/test-shards/README.md` says how to take the times from a CI run instead.
+
 Java end-to-end CI uses 4 isolated runner shards and Kotlin uses 3, with files run serially in
 each shard. Independent behavior groups have separate fixture trees; the full 233 Java and 261
 Kotlin cases remain selected. The final `java` or `kotlin` check passes only when all its shards
@@ -302,13 +610,6 @@ needs `cargo` on the `PATH` with the `clippy` and `rustfmt` components
 `python3` 3.10 or newer on the `PATH` (that test file is skipped, with its reason in the name,
 without one). The Python end-to-end suite (`npm run test:python`) needs more tools and the
 network; see [docs/python-preset.md](docs/python-preset.md).
-
-A pull request that adds or changes a rule of the ESLint plugin runs `npm run rules:cost` as well. It
-lints a sample of this repository with every rule of the plugin and lists the time each rule takes. It
-fails when a rule takes fifteen times the mean of all the rules or more and is not one of the known
-costly rules in `scripts/rule-cost/rule-cost.mts`: make the rule cheaper, or add it there with the
-reason. `npm run rules:cost -- 800` samples more files than the default 400. It first builds and type-checks the sample and reports that time on its own line, so the rule times
-show rule logic and not type resolution. It needs about 6 GB of memory.
 
 ## Licenses
 

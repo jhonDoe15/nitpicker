@@ -1,4 +1,4 @@
-import { tmpdir } from 'node:os';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import {
   closeSync,
   cpSync,
@@ -13,35 +13,48 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { removeQuietly } from '../cleanup/remove-quietly.mts';
-import { hostedToolSpawn } from '../host/client/host-tools.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
+import { classEdgesOnEngine } from './class-edges-engine.mts';
+import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
+import { hostedToolSpawn, type ToolOptions } from '../host/client/host-tools.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
-type Classes = { readonly mainClasses: readonly string[]; readonly testClasses: readonly string[] };
+const MODULE_INFO = 'module-info.class';
+
+type Classes = {
+  readonly mainClasses: ReadonlySet<string>;
+  readonly testClasses: ReadonlySet<string>;
+};
 type Edges = { readonly main: string; readonly test: string };
+type ToolSpawn = (command: string, args: readonly string[], options: ToolOptions) => SpawnResult;
 type JdepsRun = {
   readonly command: string;
-  readonly cwd: unknown;
+  readonly cwd: string | undefined;
   readonly directories: readonly string[];
-  readonly spawn: unknown;
+  readonly spawn: ToolSpawn;
 };
 type JdepsCommand = JdepsRun & { readonly outputFile: string };
-type JdepsWrite = JdepsRun & { readonly reportDir: string };
+type JdepsWrite = JdepsRun & {
+  readonly reportDir: string;
+  readonly environment: EngineEnvironment;
+};
 type Targets = { readonly main: number; readonly test: number };
 type JdepsReports = {
   readonly command: string;
-  readonly cwd: unknown;
+  readonly cwd: string | undefined;
   readonly mainDirectory: unknown;
   readonly testDirectory: unknown;
   readonly reportDir: string;
-  readonly spawn?: unknown;
+  readonly spawn?: ToolSpawn | undefined;
+  readonly environment?: EngineEnvironment;
 };
 
 const CHUNK_BYTES = 1024 * 1024;
 const JDEPS_OUTPUT = 'jdeps-output.txt';
 const EDGE = /^\s+(\S+)\s+->\s+\S+/u;
-const SKIPPED_CLASSES = new Set(['module-info.class', 'package-info.class']);
+const SKIPPED_CLASSES = new Set([MODULE_INFO, 'package-info.class']);
 
 export function classNamesIn(directory: unknown): string[] {
   return typeof directory === 'string' && existsSync(directory)
@@ -60,7 +73,7 @@ export function classNamesIn(directory: unknown): string[] {
 }
 
 function sourceOf(line: string): string {
-  return EDGE.exec(line)?.[1] ?? '';
+  return textOf(EDGE.exec(line)?.[1]);
 }
 
 function linesOf(selected: readonly string[]): string {
@@ -68,19 +81,19 @@ function linesOf(selected: readonly string[]): string {
 }
 
 export function splitJdepsEdges(text: string, { mainClasses, testClasses }: Classes): Edges {
-  const main = new Set(mainClasses);
-  const test = new Set(testClasses);
   const edges = text.split(/\r?\n/u).filter((line) => EDGE.test(line));
   return {
-    main: linesOf(edges.filter((line) => main.has(sourceOf(line)))),
-    test: linesOf(edges.filter((line) => !main.has(sourceOf(line)) && test.has(sourceOf(line)))),
+    main: linesOf(edges.filter((line) => mainClasses.has(sourceOf(line)))),
+    test: linesOf(
+      edges.filter((line) => !mainClasses.has(sourceOf(line)) && testClasses.has(sourceOf(line))),
+    ),
   };
 }
 
 function runJdepsCommand({ command, cwd, directories, outputFile, spawn }: JdepsCommand): void {
   const output = openSync(outputFile, 'w');
   try {
-    const result = callUntyped(spawn, command, ['-verbose:class', '-filter:none', ...directories], {
+    const result = spawn(command, ['-verbose:class', '-filter:none', ...directories], {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', output, 'pipe'],
@@ -98,23 +111,17 @@ function runJdepsCommand({ command, cwd, directories, outputFile, spawn }: Jdeps
 }
 
 function runJdeps(context: JdepsCommand): void {
-  if (
-    !context.directories.some((directory) => existsSync(path.join(directory, 'module-info.class')))
-  ) {
+  if (!context.directories.some((directory) => existsSync(path.join(directory, MODULE_INFO)))) {
     runJdepsCommand(context);
     return;
   }
-  const staged = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+  const staged = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-jdeps-'));
   try {
     const directories = context.directories.map((directory, index) => {
-      const base = path.resolve(staged);
-      const target = path.resolve(base, String(index));
-      if (!target.startsWith(base + path.sep)) {
-        throw new Error('Class staging target is outside its directory');
-      }
+      const target = insideFolder(staged, String(index), 'Staged classes');
       cpSync(directory, target, {
         recursive: true,
-        filter: (file) => path.basename(file) !== 'module-info.class',
+        filter: (file) => path.basename(file) !== MODULE_INFO,
       });
       return target;
     });
@@ -144,7 +151,7 @@ function splitFile(file: string, classes: Classes, targets: Targets): void {
       const lines = (
         rest + decoder.write(buffer.subarray(0, readSync(input, buffer, 0, CHUNK_BYTES, position)))
       ).split('\n');
-      rest = lines.pop() ?? '';
+      rest = textOf(lines.pop());
       write(lines.join('\n'));
     }
     write(rest + decoder.end());
@@ -154,7 +161,7 @@ function splitFile(file: string, classes: Classes, targets: Targets): void {
 }
 
 function writeEdges(
-  { command, cwd, directories, reportDir, spawn }: JdepsWrite,
+  { command, cwd, directories, reportDir, spawn, environment }: JdepsWrite,
   classes: Classes,
 ): void {
   const targets = {
@@ -164,7 +171,11 @@ function writeEdges(
   const outputFile = path.join(reportDir, JDEPS_OUTPUT);
   try {
     if (directories.length > 0) {
-      runJdeps({ command, cwd, directories, outputFile, spawn });
+      if (
+        !classEdgesOnEngine({ directories, out: outputFile }, environment, { log: process.stderr })
+      ) {
+        runJdeps({ command, cwd, directories, outputFile, spawn });
+      }
       splitFile(outputFile, classes, targets);
     }
   } finally {
@@ -181,6 +192,7 @@ export function writeJdepsReports({
   testDirectory,
   reportDir,
   spawn = hostedToolSpawn,
+  environment = process.env,
 }: JdepsReports): void {
   const mainClasses = classNamesIn(mainDirectory);
   const testClasses = classNamesIn(testDirectory);
@@ -188,7 +200,10 @@ export function writeJdepsReports({
     ...(mainClasses.length > 0 ? [textOf(mainDirectory)] : []),
     ...(testClasses.length > 0 ? [textOf(testDirectory)] : []),
   ];
-  writeEdges({ command, cwd, directories, reportDir, spawn }, { mainClasses, testClasses });
+  writeEdges(
+    { command, cwd, directories, reportDir, spawn, environment },
+    { mainClasses: new Set(mainClasses), testClasses: new Set(testClasses) },
+  );
   writeFileSync(
     path.join(reportDir, 'jdeps-classes.txt'),
     mainClasses.map((name) => `${name}\n`).join(''),

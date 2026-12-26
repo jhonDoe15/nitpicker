@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
-import tseslint from 'typescript-eslint';
 import { isScriptSource, isSloppyModeMessage } from './legacy-scripts.mts';
+import { tseslint } from '../../eslint-config/registry/policy-plugins.mts';
 
 type ParseOptions = Readonly<Record<string, unknown>>;
 type ParseResult = { readonly ast: unknown; readonly scopeManager?: unknown };
@@ -16,8 +16,7 @@ function isEspree(value: unknown): value is Espree {
   );
 }
 
-function espree(): Espree {
-  const loaded: unknown = fromEslint('espree');
+export function espreeFrom(loaded: unknown): Espree {
   if (!isEspree(loaded)) {
     throw new TypeError('espree, the parser ESLint ships, has no parse function');
   }
@@ -25,7 +24,7 @@ function espree(): Espree {
 }
 
 function scriptAst(code: string, filePath: string): unknown {
-  return espree().parse(code, {
+  return espreeFrom(fromEslint('espree')).parse(code, {
     ecmaVersion: 'latest',
     sourceType: 'script',
     range: true,

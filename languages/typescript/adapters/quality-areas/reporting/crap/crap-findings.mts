@@ -1,13 +1,13 @@
 import type { Finding } from '../../../static-checks/shared.mts';
 import { DEFAULT_CRAP_SCORE_LIMIT, MESSAGES } from '../../../../../../shared/policy.mts';
-import { hash } from '../../typed/repository.mts';
 import type * as Report from '../../typed/reporting.mts';
+import { metricFindings } from '../../typed/reporting.mts';
 import {
-  crapFindings,
-  metricFindings,
+  hash,
   occurrenceCounter,
   summaryMetrics,
-} from '../../typed/reporting.mts';
+} from '../../../../../../shared/rules/finding-parts.mts';
+import { crapFindings } from '../../../../../../shared/rules/test-quality/crap.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const COMPOSITION_ROOT_FILE = /(?:^|\/)(?:main|server|composition-root)\.[cm]?[jt]sx?$/u;
@@ -52,10 +52,14 @@ function crapSourceHash(entry: Report.CrapEntry): string {
 function compareCrapSites(left: Report.CrapEntry, right: Report.CrapEntry): number {
   return (
     left.source.localeCompare(right.source) ||
-    (left.lines?.start ?? 0) - (right.lines?.start ?? 0) ||
-    (left.lines?.end ?? 0) - (right.lines?.end ?? 0) ||
+    lineOf(left, 'start') - lineOf(right, 'start') ||
+    lineOf(left, 'end') - lineOf(right, 'end') ||
     left.function.localeCompare(right.function)
   );
+}
+
+function lineOf(entry: Report.CrapEntry, side: 'start' | 'end'): number {
+  return entry.lines?.[side] ?? 0;
 }
 
 function addCrapFunction(

@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { readLayout } from '../../../typed/head-policy.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
 import {
   customRuleFiles,
@@ -125,7 +125,7 @@ function passFindings(
   },
 ): Finding[] {
   const { binary, sources, rules, facts, types } = run;
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-custom-rules-'));
   try {
     const pass = {
       binary,

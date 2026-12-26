@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { expandsFully } from '../../../../shared/traversal.mts';
 
 type Edit = { readonly start: number; readonly end: number };
@@ -38,17 +38,29 @@ function propertyValues(
   return values;
 }
 
+function isKeywordValue(ts: Api, node: TypeScript.Expression): boolean {
+  return (
+    node.kind === ts.SyntaxKind.TrueKeyword ||
+    node.kind === ts.SyntaxKind.FalseKeyword ||
+    node.kind === ts.SyntaxKind.NullKeyword
+  );
+}
+
+function isSignedNumber(ts: Api, node: TypeScript.Expression): boolean {
+  return (
+    ts.isPrefixUnaryExpression(node) &&
+    (ts.isNumericLiteral(node.operand) || ts.isBigIntLiteral(node.operand))
+  );
+}
+
 function isPlainLeaf(ts: Api, node: TypeScript.Expression): boolean {
   return (
     ts.isLiteralExpression(node) ||
     (ts.isIdentifier(node) && PLAIN_NAMES.has(node.text)) ||
     ts.isArrowFunction(node) ||
     ts.isFunctionExpression(node) ||
-    node.kind === ts.SyntaxKind.TrueKeyword ||
-    node.kind === ts.SyntaxKind.FalseKeyword ||
-    node.kind === ts.SyntaxKind.NullKeyword ||
-    (ts.isPrefixUnaryExpression(node) &&
-      (ts.isNumericLiteral(node.operand) || ts.isBigIntLiteral(node.operand)))
+    isKeywordValue(ts, node) ||
+    isSignedNumber(ts, node)
   );
 }
 

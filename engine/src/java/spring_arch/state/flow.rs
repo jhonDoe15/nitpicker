@@ -1,9 +1,14 @@
-//! `state/flow/Flow.java`, `MethodFlow.java` and `Aliases.java`: the value the frame analysis tracks for each slot
+//! `state/flow/Flow.java`, and `MethodFlow.java`: the value the frame analysis tracks for each slot
 //! (what request data it carries, `taint`, and what object it is, `alias`), and what one method does with them.
+pub mod aliases;
+
 use super::super::super::bytecode::analysis::Value;
+use super::super::super::bytecode::class::{ACC_STATIC, Method};
+use super::super::super::bytecode::pool::Member;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 pub const SELF: &str = "self";
 pub const ARG: &str = "arg:";
@@ -14,6 +19,9 @@ pub const LAMBDA: &str = "lambda:";
 pub const SOURCE: &str = "source:";
 pub const OUTER: &str = "outer:";
 pub const HELD: &str = "held:";
+/// An object reached through a static field (a field or a getter of a static singleton): a keyed store into it is
+/// reported, any other write to it is the singleton's own business.
+pub const SINGLETON: &str = "singleton:";
 
 pub type Id = Rc<str>;
 pub type Ids = BTreeSet<Id>;
@@ -49,7 +57,10 @@ impl Value for Flow {
 
 impl Flow {
     pub fn new(size: u8, taint: Ids, alias: Ids) -> Flow {
-        Flow { size, sets: Rc::new(Sets { taint, alias }) }
+        Flow {
+            size,
+            sets: Rc::new(Sets { taint, alias }),
+        }
     }
 
     pub fn of(size: u8) -> Flow {
@@ -81,29 +92,52 @@ impl Flow {
     }
 }
 
-/// `MethodFlow.Store`: a write of `values` into `targets`; `op` names it in the finding.
+/// `MethodFlow.Store`: a write of `values` into `targets`; `op` names it in the finding. `keys` is what the key of a
+/// keyed map write (`put`, `compute`, ...) carries.
 #[derive(Debug)]
 pub struct Store {
     pub targets: Ids,
     pub values: Ids,
+    pub keys: Ids,
     pub op: String,
+}
+
+/// The method a call names, and whether a subclass's own version can run instead.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Target {
+    pub owner: Arc<str>,
+    pub name: Arc<str>,
+    pub desc: Arc<str>,
+    pub dispatch: bool,
+}
+
+impl Target {
+    pub fn new(member: &Member, dispatch: bool) -> Target {
+        Target {
+            owner: member.owner.clone(),
+            name: member.name.clone(),
+            desc: member.desc.clone(),
+            dispatch,
+        }
+    }
 }
 
 /// `MethodFlow.Call`: a call into a project method (or a lambda made from one), with the taint and the aliases of
 /// each argument over every pass of the analysis.
 #[derive(Debug)]
 pub struct Call {
-    pub owner: String,
-    pub name: String,
-    pub desc: String,
-    pub dispatch: bool,
+    pub target: Target,
     pub taint: Vec<Ids>,
     pub alias: Vec<Ids>,
 }
 
 impl Call {
-    pub fn new(owner: &str, name: &str, desc: &str, dispatch: bool) -> Call {
-        Call { owner: owner.to_string(), name: name.to_string(), desc: desc.to_string(), dispatch, taint: Vec::new(), alias: Vec::new() }
+    pub fn new(target: Target) -> Call {
+        Call {
+            target,
+            taint: Vec::new(),
+            alias: Vec::new(),
+        }
     }
 
     fn add(&mut self, arguments: &[Flow]) {
@@ -145,12 +179,12 @@ pub struct MethodFlow {
 }
 
 impl MethodFlow {
-    pub fn new(owner: &str, name: &str, desc: &str, instance: bool, argument_names: Vec<String>) -> MethodFlow {
+    pub fn new(owner: &str, method: &Method, argument_names: Vec<String>) -> MethodFlow {
         MethodFlow {
             owner: owner.to_string(),
-            name: name.to_string(),
-            desc: desc.to_string(),
-            instance,
+            name: method.name.to_string(),
+            desc: method.desc.to_string(),
+            instance: method.access & ACC_STATIC == 0,
             arguments: argument_names.len(),
             argument_names,
             stores: BTreeMap::new(),
@@ -170,9 +204,20 @@ impl MethodFlow {
     }
 
     pub fn store(&mut self, key: String, op: &str, targets: &Ids, values: &Ids) {
-        let store = self.stores.entry(key).or_insert_with(|| Store { targets: Ids::new(), values: Ids::new(), op: op.to_string() });
+        let store = self.stores.entry(key).or_insert_with(|| Store {
+            targets: Ids::new(),
+            values: Ids::new(),
+            keys: Ids::new(),
+            op: op.to_string(),
+        });
         store.targets.extend(targets.iter().cloned());
         store.values.extend(values.iter().cloned());
+    }
+
+    pub fn keyed_by(&mut self, key: &str, keys: Ids) {
+        if let Some(store) = self.stores.get_mut(key) {
+            store.keys.extend(keys);
+        }
     }
 
     pub fn call(&mut self, index: usize, call: Call, arguments: &[Flow]) {
@@ -192,86 +237,5 @@ impl MethodFlow {
     /// `Summaries.calls`: the calls, then the lambdas.
     pub fn all_calls(&self) -> impl Iterator<Item = &Call> {
         self.calls.values().chain(self.lambdas.values())
-    }
-}
-
-/// `Aliases.fieldOf`: what a field read or write through a value with these aliases reaches.
-pub fn field_of(alias: &Ids, owner: &str, name: &str, stateful: &dyn Fn(&str) -> bool) -> Ids {
-    let mut fields = Ids::new();
-    let own = alias.contains(SELF);
-    if own {
-        fields.insert(id(format!("{FIELD}{name}")));
-    }
-    for found in alias {
-        if let Some(outer) = found.strip_prefix(OUTER) {
-            fields.insert(id(format!("{HELD}{outer}#{name}")));
-        } else if !own && !found.starts_with(NEW) && !found.starts_with(LAMBDA) && stateful(owner) {
-            fields.insert(id(format!("{HELD}{owner}#{name}")));
-        } else if !own {
-            fields.insert(found.clone());
-        }
-    }
-    fields
-}
-
-/// `Aliases.held`: what a call returns, from what its callee returns.
-pub fn held(returns: &Ids, values: &[Flow], instance: bool, owner: &str, stateful: &dyn Fn(&str) -> bool) -> Ids {
-    let mut held = Ids::new();
-    for found in returns {
-        if found.starts_with(STATIC) || found.starts_with(HELD) {
-            held.insert(found.clone());
-        } else if let Some(index) = found.strip_prefix(ARG) {
-            if let Some(value) = index.parse::<usize>().ok().and_then(|index| values.get(index)) {
-                held.extend(value.alias().iter().cloned());
-            }
-        } else if let Some(field) = found.strip_prefix(FIELD).filter(|_| instance && !values.is_empty()) {
-            held.extend(field_of(values[0].alias(), owner, field, stateful));
-        }
-    }
-    held
-}
-
-pub fn returnable(found: &str) -> bool {
-    [STATIC, FIELD, HELD, ARG].iter().any(|prefix| found.starts_with(prefix))
-}
-
-pub fn taint_of(values: &[Flow], from: usize) -> Ids {
-    values.iter().skip(from).flat_map(|value| value.taint().iter().cloned()).collect()
-}
-
-/// `Aliases.dataOf`: the taint of the values that are no lambdas.
-pub fn data_of(values: &[Flow]) -> Ids {
-    let data = values.iter().filter(|value| !value.alias().iter().any(|found| found.starts_with(LAMBDA)));
-    data.flat_map(|value| value.taint().iter().cloned()).collect()
-}
-
-pub fn created(values: &[Flow]) -> Ids {
-    values.iter().flat_map(|value| value.alias().iter().filter(|found| found.starts_with(NEW)).cloned()).collect()
-}
-
-/// `Aliases.staticField`: the class's simple binary name (after the last `/`) and the field.
-pub fn static_field(owner: &str, name: &str) -> Id {
-    id(format!("{STATIC}{}.{name}", owner.rsplit('/').next().unwrap_or(owner)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Flow, Ids, field_of, held, id};
-
-    fn ids(found: &[&str]) -> Ids {
-        found.iter().map(|one| id(*one)).collect()
-    }
-
-    /// #4049: the map a static singleton's method hands out of its own state is reachable from the static, so request
-    /// data put into it (`Locator.shared.rows().put(userId, details)`) still reaches it; nothing in the bytecode tells
-    /// a constant key meant to be shared from a request-derived one.
-    #[test]
-    fn a_field_handed_out_by_a_method_of_a_static_singleton_stays_the_static() {
-        let receiver = Flow::new(1, Ids::new(), ids(&["static:Locator.shared"]));
-        let plain = |_: &str| false;
-        assert_eq!(held(&ids(&["field:rows"]), std::slice::from_ref(&receiver), true, "Store", &plain), ids(&["static:Locator.shared"]));
-        assert_eq!(field_of(receiver.alias(), "Cell", "value", &plain), ids(&["static:Locator.shared"]));
-        let own = Flow::new(1, Ids::new(), ids(&["new:4"]));
-        assert_eq!(held(&ids(&["field:rows"]), &[own], true, "Store", &plain), ids(&["new:4"]));
     }
 }

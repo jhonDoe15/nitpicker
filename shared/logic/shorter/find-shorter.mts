@@ -28,6 +28,7 @@ type Why = { readonly why: (subject: string) => string; readonly dropped?: strin
 type FindOptions = GuardOptions & {
   readonly style?: Style | undefined;
   readonly solver?: SolverBudget | undefined;
+  readonly rounds?: number | undefined;
 };
 
 const MAX_ROUNDS = 8;
@@ -135,7 +136,7 @@ function isStep(link: Link): link is Candidate & { readonly round: number } {
 
 export function findShorter(
   skeleton: Skeleton,
-  { style = C_STYLE, solver = solverBudget(), ...options }: FindOptions,
+  { style = C_STYLE, solver = solverBudget(), rounds = MAX_ROUNDS, ...options }: FindOptions,
 ): { readonly form: string; readonly reasons: string[]; readonly skeleton: Skeleton } | undefined {
   const guard = guardedLeaves(skeleton, options);
   if (guard === undefined) {
@@ -145,7 +146,7 @@ export function findShorter(
   const first: Link = { result: skeleton, round: 0 };
   const found = chainOf(first, (previous: Link): Link | undefined => {
     const step =
-      previous.round < MAX_ROUNDS ? firstEquivalent(previous.result, guard, budget) : undefined;
+      previous.round < rounds ? firstEquivalent(previous.result, guard, budget) : undefined;
     return step === undefined ? undefined : { ...step, round: previous.round + 1 };
   }).filter(isStep);
   const current = found.at(-1)?.result;

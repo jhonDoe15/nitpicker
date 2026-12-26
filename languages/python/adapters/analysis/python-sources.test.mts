@@ -6,8 +6,8 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { createScratch } from '../test-support/scratch.mts';
-import { NON_PRODUCTION_GLOBS } from './python-sources.mts';
 import {
+  NON_PRODUCTION_GLOBS,
   existingSourceRoots,
   functionText,
   listOtherModules,
@@ -15,8 +15,9 @@ import {
   nonProductionGlobs,
   pythonSourceFiles,
   writeSourceListing,
-} from './typed/sources-views.mts';
+} from './python-sources.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -358,7 +359,7 @@ describe('writeSourceListing', () => {
     });
 
     expect(files).toEqual(['src/a.py', 'src/b.py']);
-    expect(readFileSync(listing, 'utf8')).toBe('src/a.py\nsrc/b.py');
+    expect(readFileSync(listing, 'utf8')).toBe('src/a.py\nsrc/b.py\n');
     expect(path.dirname(listing)).toBe(reportRoot);
   });
 });
@@ -426,6 +427,17 @@ describe('listing the Python files of a Git checkout', () => {
     ]);
     expect(listOtherModules(root, ['src'], production).map(({ file }) => file)).toEqual([
       'tools/build.py',
+    ]);
+  });
+});
+
+describe('naming a file outside the source roots', () => {
+  it('names a package by its folder and leaves out an __init__.py at the project root', () => {
+    const root = temporaryRoot('nitpicker-python-outside-');
+    writeFiles(root, { '__init__.py': '', 'scripts/__init__.py': '' });
+
+    expect(listOtherModules(root, ['src'], [])).toEqual([
+      { file: 'scripts/__init__.py', module: 'scripts', kind: 'other', inRoots: false },
     ]);
   });
 });

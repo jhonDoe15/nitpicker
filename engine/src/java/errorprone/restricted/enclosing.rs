@@ -4,13 +4,20 @@
 use super::super::Context;
 use super::super::keep::annotations;
 use crate::engine::source::parent;
+use crate::java::errorprone::owners::is_annotated_class;
 use tree_sitter::Node;
 
-const CLASSES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+const CLASSES: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 const INHERITED: &str = "java.lang.annotation.Inherited";
 
-fn inherited(context: &Context, annotation: &str) -> bool {
-    context.resolver.index.get(annotation).is_some_and(|info| info.class_annotations.iter().any(|name| name == INHERITED))
+fn inherited(context: &Context, class: &str) -> bool {
+    is_annotated_class(context, class, INHERITED)
 }
 
 /// Whether a superclass of the class, read from the index, carries one of the `@Inherited` annotations.
@@ -33,9 +40,18 @@ fn superclass_has(context: &Context, class: &str, wanted: &[&String]) -> bool {
 fn declared(context: &Context, node: Node) -> Option<Vec<String>> {
     match node.kind() {
         "variable_declarator" => parent(node)
-            .filter(|holder| matches!(holder.kind(), "local_variable_declaration" | "field_declaration" | "constant_declaration"))
+            .filter(|holder| {
+                matches!(
+                    holder.kind(),
+                    "local_variable_declaration" | "field_declaration" | "constant_declaration"
+                )
+            })
             .map(|holder| annotations(context, holder)),
-        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "enum_constant" | "resource" => Some(annotations(context, node)),
+        "method_declaration"
+        | "constructor_declaration"
+        | "compact_constructor_declaration"
+        | "enum_constant"
+        | "resource" => Some(annotations(context, node)),
         kind if CLASSES.contains(&kind) => Some(annotations(context, node)),
         _ => None,
     }
@@ -48,7 +64,9 @@ fn class_name(context: &Context, node: Node) -> Option<String> {
     if CLASSES.contains(&node.kind()) {
         return names.get(&node.id()).cloned();
     }
-    let holder = parent(node).filter(|holder| node.kind() == "class_body" && matches!(holder.kind(), "object_creation_expression" | "enum_constant"))?;
+    let holder = parent(node).filter(|holder| {
+        node.kind() == "class_body" && matches!(holder.kind(), "object_creation_expression" | "enum_constant")
+    })?;
     names.get(&holder.id()).cloned()
 }
 
@@ -63,7 +81,8 @@ pub fn enclosing_has(context: &Context, used: Node, wanted: &[String]) -> bool {
         if declared(context, node).is_some_and(|found| found.iter().any(|name| wanted.contains(name))) {
             return true;
         }
-        if !passed.is_empty() && class_name(context, node).is_some_and(|class| superclass_has(context, &class, &passed)) {
+        if !passed.is_empty() && class_name(context, node).is_some_and(|class| superclass_has(context, &class, &passed))
+        {
             return true;
         }
         current = parent(node);

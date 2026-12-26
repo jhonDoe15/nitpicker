@@ -11,7 +11,7 @@ export type DeclarationUnit = {
   readonly end: number;
 };
 type Frame = MemberFrame & { name: string | undefined };
-type Skip = { depth: number; header: string; from: number };
+type Skip = { depth: number; header: string; from: number; frame: Frame };
 type State = {
   readonly text: string;
   readonly starts: readonly number[];
@@ -20,6 +20,7 @@ type State = {
   readonly frames: Frame[];
   skip: Skip | undefined;
 };
+type SkippedToken = { readonly token: string; readonly offset: number };
 type Range = { readonly from: number; readonly to: number };
 type Handler = (state: State, frame: Frame, offset: number) => void;
 
@@ -45,7 +46,7 @@ function blank(text: string): string {
 function firstCode(text: string, from: number): number {
   const pattern = /\S/gu;
   pattern.lastIndex = from;
-  return pattern.exec(text)?.index ?? from;
+  return Number(pattern.exec(text)?.index);
 }
 
 function fieldName(declaration: string): string | undefined {
@@ -87,7 +88,7 @@ function onOpenBrace(state: State, frame: Frame, offset: number): void {
   const declared = CLASS_HEADER.exec(header)?.[1];
   if (declared === undefined) {
     const from = firstCode(state.text, frame.memberStart);
-    state.skip = { depth: 1, header, from };
+    state.skip = { depth: 1, header, from, frame };
     return;
   }
   const name = frame.name === undefined ? declared : `${frame.name}.${declared}`;
@@ -98,20 +99,13 @@ function onCloseBrace(state: State, frame: Frame, offset: number): void {
   leaveBrace(state.frames, frame, offset);
 }
 
-function skipToken(state: State, token: string, offset: number): void {
-  const { skip } = state;
-  if (skip === undefined) {
-    return;
-  }
+function skipToken(state: State, skip: Skip, { token, offset }: SkippedToken): void {
   skip.depth += BRACE_DEPTH.get(token) ?? 0;
   if (skip.depth > 0) {
     return;
   }
   state.skip = undefined;
-  const frame = state.frames.at(-1);
-  if (frame === undefined) {
-    return;
-  }
+  const { frame } = skip;
   const initializer = INITIALIZERS.get(skip.header);
   if (initializer !== undefined && frame.name !== undefined) {
     addUnit(state, `${frame.name}.${initializer}`, { from: skip.from, to: offset });
@@ -127,7 +121,7 @@ const HANDLERS = new Map<string, Handler>([
 
 function step(state: State, token: string, offset: number): void {
   if (state.skip !== undefined) {
-    skipToken(state, token, offset);
+    skipToken(state, state.skip, { token, offset });
     return;
   }
   dispatchToken({ state, frame: state.frames.at(-1), handler: HANDLERS.get(token), token, offset });

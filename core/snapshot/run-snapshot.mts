@@ -2,7 +2,6 @@ import {
   analyzerMetadata as metadataOf,
   analyzerName as nameOf,
 } from '../diff/reporting/report-model.mts';
-import { withHeadPolicyFile } from '../../languages/typescript/preset/head-policy.mts';
 import type { MetadataMap } from '../diff/execution/report/analyzer-metadata.mts';
 import { resumedAnalyzerRun } from '../diff/cache/resume/snapshot-resume.mts';
 import { type Scope as ScopeValue, scopeSummary } from '../scope/scope-findings.mts';
@@ -11,9 +10,12 @@ import { type ReportEntry, entriesOf } from '../../shared/values/findings.mts';
 import { inFocus, isEnforceable, labelSummary } from './snapshot-labels.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
 import { withoutCrossToolOverlaps } from '../../shared/findings/overlaps/cross-tool.mts';
-import { withSharedUnusedDirectives } from '../../languages/typescript/adapters/eslint/merge/unused-directives.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
 import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
+import { withEnclosingFunctions } from '../diff/reporting/enclosing/enclosing-functions.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
+
+const TOOL_ERROR = 'tool-error';
 
 type Finding = ReportEntry;
 
@@ -64,8 +66,10 @@ export type QualitySnapshot = {
   readonly notes: Finding[];
 };
 
-const withPolicyFile: <Run>(headPolicy: object, run: (headPolicyFile: unknown) => Run) => Run =
-  withHeadPolicyFile;
+const withPolicyFile: <Run>(
+  headPolicy: object,
+  run: (headPolicyFile: unknown) => Promise<Run>,
+) => Promise<Run> = typescriptRuntime.withHeadPolicyFileAsync;
 
 function sortKey(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -82,10 +86,10 @@ type HeadRunRequest = {
   readonly execution: Readonly<Record<string, unknown>>;
 };
 
-function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunRequest) {
+async function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunRequest) {
   return withoutCrossToolOverlaps(
-    withSharedUnusedDirectives(
-      withPolicyFile(headPolicy, (headPolicyFile) =>
+    typescriptRuntime.withSharedUnusedDirectives(
+      await withPolicyFile(headPolicy, (headPolicyFile) =>
         resumedAnalyzerRun(execution['resume'], {
           analyzers,
           ...roots,
@@ -104,7 +108,7 @@ function headRun({ analyzers, headPolicy, scope, execution, ...roots }: HeadRunR
   );
 }
 
-export function runQualitySnapshot({
+export async function runQualitySnapshot({
   analyzers,
   projectRoot,
   policyRoot = projectRoot,
@@ -116,12 +120,12 @@ export function runQualitySnapshot({
   setupErrors = [],
   labels,
   ...execution
-}: SnapshotRequest): QualitySnapshot {
+}: SnapshotRequest): Promise<QualitySnapshot> {
   const {
     reports,
     toolErrors: runErrors,
     metadata,
-  } = headRun({
+  } = await headRun({
     analyzers,
     projectRoot,
     policyRoot,
@@ -144,7 +148,7 @@ export function runQualitySnapshot({
 
   return {
     summary: snapshotSummary({ ...collected, scope, analyzers, toolErrors, startedAt, labels }),
-    findings: sortFindings(collected.findings),
+    findings: withEnclosingFunctions(sortFindings(collected.findings), projectRoot),
     toolErrors: sortFindings(toolErrors.map((error) => ({ ...error, path: error.path ?? '' }))),
     notes: runNoteEntries(reports, 'head'),
   };
@@ -195,7 +199,7 @@ function overallStatusFor({
   readonly enforceableFindings: number;
 }): string {
   if (toolErrors.length > 0) {
-    return 'tool-error';
+    return TOOL_ERROR;
   }
   return enforceableFindings > 0 ? 'violations' : 'clean';
 }
@@ -268,10 +272,10 @@ function collectSnapshotFindings({
     appendAll(
       toolErrors,
       reported
-        .filter((finding) => finding.classification === 'tool-error')
+        .filter((finding) => finding.classification === TOOL_ERROR)
         .map((finding) => toSnapshotToolError(finding)),
     );
-    const analyzed = reported.filter((finding) => finding.classification !== 'tool-error');
+    const analyzed = reported.filter((finding) => finding.classification !== TOOL_ERROR);
     const focused = inFocus(analyzed, scope, labels);
     outside += focused.outside;
     hidden += focused.hidden;

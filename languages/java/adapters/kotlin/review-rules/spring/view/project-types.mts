@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   javaConverted,
   javaSource,
@@ -5,9 +6,9 @@ import {
   javaSupers,
   isJavaEnum,
   readConverted,
-  readJavaSource,
+  javaSourceReader,
 } from '../typed/java-source.mts';
-import { memoized, once } from '../typed/memoized.mts';
+import { memoized, once } from '../../../../../../../shared/values/caching/memoized.mts';
 import { nameResolver, resolvesTo, typeName } from '../spring-names.mts';
 import { ADVICE, ASPECT, DATA_REPOSITORIES } from '../spring-types.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';
@@ -116,7 +117,7 @@ export function projectContext({
     declared,
     projectRoot,
     javaRoots,
-    javaSource: memoized((qualified: string) => readJavaSource(roots, qualified)),
+    javaSource: memoized(javaSourceReader(roots)),
     converted: once(() => readConverted(roots)),
     advised: once(() => adviceSet(context)),
     reachCache: memoized(() => new Map<string, boolean>()),
@@ -251,7 +252,7 @@ function pointcutTargets(resolve: Resolve, fn: FunctionFact): string[] {
   return (fn.annotationEntries ?? [])
     .filter((entry) => resolvesTo(resolve, entry.type ?? entry.name, ADVICE))
     .flatMap((entry) => entry.arguments.map(({ text }) => text))
-    .flatMap((text) => [...text.matchAll(ANNOTATION_POINTCUT)].map((match) => match[1] ?? ''))
+    .flatMap((text) => [...text.matchAll(ANNOTATION_POINTCUT)].map((match) => present(match[1])))
     .map(
       (target) =>
         fn.parameters.find(({ name }) => BINDING.test(target) && name === target)?.type ?? target,

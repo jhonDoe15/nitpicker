@@ -1,3 +1,4 @@
+import type { SourceProject } from '../review-rules/review-types.mts';
 import type { JavaFinding, JavaPolicy } from '../typed/java-values.mts';
 
 export type Token = {
@@ -103,7 +104,7 @@ export type ReusePart = {
   };
 };
 
-export type ReuseProject = {
+export type ReuseProject = SourceProject & {
   readonly qualifier?: string | undefined;
   readonly reportRoot?: string | undefined;
 };
@@ -112,7 +113,6 @@ export type ReuseOptions = {
   readonly projects: readonly ReuseProject[];
   readonly kotlin?: true | false;
   readonly policy?: JavaPolicy;
-  readonly decisionWorkers?: number;
 };
 
 export type ReuseFactsOptions = {

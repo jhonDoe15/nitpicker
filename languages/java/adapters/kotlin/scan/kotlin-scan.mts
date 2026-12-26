@@ -1,22 +1,25 @@
+import type { JavaManifest } from '../../../builds/typed/java-manifest.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import {
-  hash as untypedHash,
+  hash,
   type OccurrenceCounter,
   occurrenceCounter,
 } from '../../../../../shared/rules/finding-parts.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { lineOf, lineText, scanKotlinSource } from './kotlin-source.mts';
 import { kotlinDeclarations } from './security/sql-values.mts';
 import { generatedFile } from './rules/markers.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { directoryRules as generatedRules } from './rules/source-rules.generated.mts';
 import type { Reported, RuleSet, SourceRule } from './typed/rule-shapes.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type ScannedFile = { file: string; scanned: Scanned };
 type SourceFile = { file: string; absolute: string };
-type Manifest = { kotlinSourceRoots?: string[]; kotlinTestSourceRoots?: string[] };
+type Manifest = Pick<JavaManifest, 'kotlinSourceRoots' | 'kotlinTestSourceRoots'>;
 type FindingState = ScannedFile & { nextOccurrence: OccurrenceCounter };
 
 export type SourceFinding = {
@@ -28,10 +31,6 @@ export type SourceFinding = {
   classification: string;
   location: { line: number };
 };
-
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const hash: (value: string) => string = untypedHash;
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 const directoryRules: readonly RuleSet[] = generatedRules;
 
 const KOTLIN_SOURCE_TOOL = 'kotlin-source';
@@ -43,7 +42,7 @@ export const KOTLIN_SOURCE_MESSAGES: Record<string, string> = Object.fromEntries
 const MAIN_RULES: SourceRule[] = directoryRules.flatMap(({ main = [] }) => main);
 const TEST_RULES: SourceRule[] = directoryRules.flatMap(({ test = [] }) => test);
 
-function kotlinFiles(projectRoot: string, sourceRoots: string[]): SourceFile[] {
+function kotlinFiles(projectRoot: string, sourceRoots: readonly string[]): SourceFile[] {
   const files = sourceRoots.flatMap((sourceRoot) => {
     const directory = pathInside(projectRoot, sourceRoot);
     if (directory === undefined) {
@@ -57,7 +56,7 @@ function kotlinFiles(projectRoot: string, sourceRoots: string[]): SourceFile[] {
       }));
   });
   const byFile = new Map(files.map((entry): [string, SourceFile] => [entry.file, entry]));
-  return [...byFile.values()].toSorted((left, right) => (left.file < right.file ? -1 : 1));
+  return [...byFile.values()].toSorted((left, right) => byText(left.file, right.file));
 }
 
 function finding(
@@ -73,17 +72,21 @@ function finding(
     rule: reported.rule,
     path: file,
     identity: `${reported.rule}:${hash(subject)}${occurrence === 1 ? '' : `#${String(occurrence)}`}`,
-    message: reported.message ?? KOTLIN_SOURCE_MESSAGES[reported.rule] ?? '',
+    message: present(reported.message ?? KOTLIN_SOURCE_MESSAGES[reported.rule]),
     classification: 'enforceable',
     location: { line },
   };
 }
 
-function scannedFiles(projectRoot: string, sourceRoots: string[]): ScannedFile[] {
+function withTemplateCode(scanned: Scanned): Scanned {
+  return { ...scanned, code: scanned.contextCode };
+}
+
+function scannedFiles(projectRoot: string, sourceRoots: readonly string[]): ScannedFile[] {
   return kotlinFiles(projectRoot, sourceRoots)
     .map(({ file, absolute }) => ({
       file,
-      scanned: scanKotlinSource(readFileSync(absolute, 'utf8')),
+      scanned: withTemplateCode(scanKotlinSource(readFileSync(absolute, 'utf8'))),
     }))
     .filter(({ scanned }) => !generatedFile(scanned));
 }

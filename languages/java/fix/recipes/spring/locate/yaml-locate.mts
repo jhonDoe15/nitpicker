@@ -1,8 +1,6 @@
-import { unquote as untypedUnquote } from '../../../../adapters/spring/spring-config-parser.mts';
+import { unquote } from '../../../../adapters/spring/spring-config-parser.mts';
 import { lineAt } from './lines.mts';
 import type { Line, LineTable, LocateEntry, Range, Span } from './locate-types.mts';
-
-const unquote: (text: string) => string = untypedUnquote;
 
 type Parts = {
   readonly indent: number;
@@ -40,6 +38,11 @@ function keyEndOf(text: string, from: number): number | undefined {
   return colon === null ? undefined : (close < 0 ? from : close) + colon.index;
 }
 
+function quotedSpan(raw: string, from: number, quote: '"' | "'"): Span | undefined {
+  const closed = quote === '"' ? DOUBLE_QUOTED.test(raw) : SINGLE_QUOTED.test(raw);
+  return closed ? { start: from, end: from + raw.length, quote } : undefined;
+}
+
 function valueSpan(text: string, from: number, to: number): Span | undefined {
   const raw = text.slice(from, to).trimEnd();
   const end = from + raw.length;
@@ -50,11 +53,9 @@ function valueSpan(text: string, from: number, to: number): Span | undefined {
   if (head === '[') {
     return raw.endsWith(']') ? { start: from, end, quote: '', flow: true } : undefined;
   }
-  if (head === '"' || head === "'") {
-    const closed = head === '"' ? DOUBLE_QUOTED.test(raw) : SINGLE_QUOTED.test(raw);
-    return closed ? { start: from, end, quote: head } : undefined;
-  }
-  return { start: from, end, quote: '' };
+  return head === '"' || head === "'"
+    ? quotedSpan(raw, from, head)
+    : { start: from, end, quote: '' };
 }
 
 function skipSpaces(text: string, from: number): number {
@@ -97,6 +98,10 @@ function pairParts(text: string, indent: number, end: number): Parts | undefined
   return { indent, key, name, value: valueSpan(text, skipSpaces(text, colon + 1), end) };
 }
 
+function valueFits(entry: LocateEntry, raw: string, flow: boolean): boolean {
+  return flow ? entry.list : !entry.list && unquote(raw) === entry.value;
+}
+
 function consistent(
   parts: Parts | undefined,
   entry: LocateEntry,
@@ -110,7 +115,7 @@ function consistent(
     return entry.list && unquote(raw) === entry.value;
   }
   const named = entry.key === parts.name || entry.key.endsWith(`.${parts.name}`);
-  return named && (parts.value.flow ? entry.list : !entry.list && unquote(raw) === entry.value);
+  return named && valueFits(entry, raw, parts.value.flow === true);
 }
 
 export function yamlAt(

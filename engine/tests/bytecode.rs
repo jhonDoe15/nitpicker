@@ -18,16 +18,32 @@ fn dump(arguments: &[&str], classes: &str) -> (String, String) {
         .output()
         .expect("engine runs");
     assert!(run.status.success());
-    (String::from_utf8(run.stdout).expect("text"), String::from_utf8(run.stderr).expect("text"))
+    (
+        String::from_utf8(run.stdout).expect("text"),
+        String::from_utf8(run.stderr).expect("text"),
+    )
 }
 
 fn assert_same(expected_file: &str, found: &str) {
-    let expected = std::fs::read_to_string(root().join("tests/expected/bytecode").join(expected_file)).expect("expected file");
-    let different = expected.lines().zip(found.lines()).position(|(expected, found)| expected != found);
+    let expected =
+        std::fs::read_to_string(root().join("tests/expected/bytecode").join(expected_file)).expect("expected file");
+    let different = expected
+        .lines()
+        .zip(found.lines())
+        .position(|(expected, found)| expected != found);
     if let Some(line) = different {
-        panic!("{expected_file} line {}:\n asm:    {}\n engine: {}", line + 1, expected.lines().nth(line).unwrap(), found.lines().nth(line).unwrap());
+        panic!(
+            "{expected_file} line {}:\n asm:    {}\n engine: {}",
+            line + 1,
+            expected.lines().nth(line).unwrap(),
+            found.lines().nth(line).unwrap()
+        );
     }
-    assert_eq!(expected.lines().count(), found.lines().count(), "{expected_file}: number of lines");
+    assert_eq!(
+        expected.lines().count(),
+        found.lines().count(),
+        "{expected_file}: number of lines"
+    );
 }
 
 #[test]
@@ -39,12 +55,18 @@ fn nodes_and_source_frames_equal_asm() {
 
 #[test]
 fn basic_frames_equal_asm() {
-    assert_same("classes-basic.digest", &dump(&["--digest", "--interpreter", "basic"], "bytecode/classes").0);
+    assert_same(
+        "classes-basic.digest",
+        &dump(&["--digest", "--interpreter", "basic"], "bytecode/classes").0,
+    );
 }
 
 #[test]
 fn nodes_without_stack_map_frames_equal_asm() {
-    assert_same("classes-skip-frames.digest", &dump(&["--digest", "--skip-frames"], "bytecode/classes").0);
+    assert_same(
+        "classes-skip-frames.digest",
+        &dump(&["--digest", "--skip-frames"], "bytecode/classes").0,
+    );
 }
 
 /// The spring-arch fixture classes belong to other tests and change with them, so no ASM output is kept for them:
@@ -52,6 +74,9 @@ fn nodes_without_stack_map_frames_equal_asm() {
 #[test]
 fn spring_architecture_fixture_classes_are_read_and_analysed() {
     let (text, notes) = dump(&["--stats"], "spring-arch-classes");
-    assert!(text.contains(" unreadable 0 ") && text.ends_with(" unanalyzable 0\n"), "{text}");
+    assert!(
+        text.contains(" unreadable 0 ") && text.ends_with(" unanalyzable 0\n"),
+        "{text}"
+    );
     assert_eq!(notes, "");
 }

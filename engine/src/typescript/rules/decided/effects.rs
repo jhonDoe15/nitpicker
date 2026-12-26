@@ -1,9 +1,10 @@
 //! `effects.mts` and `effect-merge.mts`: what running some syntax may change (names it assigns, any member
 //! write, any call that is not pure), and which facts survive it.
 use super::facts::Fact;
-use super::scan::{inside, is_function, pattern_names, Scan};
+use super::scan::{Scan, inside, pattern_names};
 use crate::typescript::rules::logic_terms::estree::to_term;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -15,7 +16,12 @@ pub struct Effects {
     pub call: bool,
 }
 
-const EFFECTS: [&str; 4] = ["AwaitExpression", "YieldExpression", "NewExpression", "ImportExpression"];
+const EFFECTS: [&str; 4] = [
+    "AwaitExpression",
+    "YieldExpression",
+    "NewExpression",
+    "ImportExpression",
+];
 
 pub fn merged(parts: &[Rc<Effects>]) -> Effects {
     Effects {
@@ -46,7 +52,8 @@ impl<'s> Scan<'s, '_> {
     fn add_effect(&self, effects: &mut Effects, node: Node<'s>) {
         if let Some(target) = written(node) {
             effects.writes.extend(pattern_names(target));
-            effects.member_write = effects.member_write || inside(target).iter().any(|inner| inner.is("MemberExpression"));
+            effects.member_write =
+                effects.member_write || inside(target).iter().any(|inner| inner.is("MemberExpression"));
         }
         let is_call = node.is("CallExpression") || node.is("TaggedTemplateExpression");
         effects.call = effects.call
@@ -62,7 +69,11 @@ impl<'s> Scan<'s, '_> {
         if is_function(node) && !is_root {
             return Rc::new(Effects::default());
         }
-        let below: Vec<Rc<Effects>> = node.children().into_iter().map(|child| self.effect_tree(child, false)).collect();
+        let below: Vec<Rc<Effects>> = node
+            .children()
+            .into_iter()
+            .map(|child| self.effect_tree(child, false))
+            .collect();
         let mut own = merged(&below);
         self.add_effect(&mut own, node);
         let own = Rc::new(own);
@@ -72,7 +83,11 @@ impl<'s> Scan<'s, '_> {
 
     /// `effectsOf`: kept for every node below, so nested statements are not walked again.
     pub fn effects_of(&self, nodes: &[Option<Node<'s>>]) -> Rc<Effects> {
-        let parts: Vec<Rc<Effects>> = nodes.iter().flatten().map(|root| self.effect_tree(*root, true)).collect();
+        let parts: Vec<Rc<Effects>> = nodes
+            .iter()
+            .flatten()
+            .map(|root| self.effect_tree(*root, true))
+            .collect();
         Rc::new(merged(&parts))
     }
 
@@ -88,6 +103,10 @@ impl<'s> Scan<'s, '_> {
 
     /// `afterEffects`: the facts that still hold after the effects.
     pub fn after_effects(&self, facts: &[Fact], effects: &Effects) -> Vec<Fact> {
-        facts.iter().filter(|known| self.survives(known, effects)).cloned().collect()
+        facts
+            .iter()
+            .filter(|known| self.survives(known, effects))
+            .cloned()
+            .collect()
     }
 }

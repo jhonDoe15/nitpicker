@@ -4,11 +4,12 @@
 mod shapes;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::strings::is_space;
 use oxc_ast::Comment;
 use regex::Regex;
-use shapes::{Shape, is_function, stand_in_shape};
+use shapes::{Shape, stand_in_shape};
 use std::sync::LazyLock;
 
 const RULE: &str = "no-placeholder-implementation";
@@ -58,7 +59,9 @@ fn is_gap(character: char) -> bool {
 fn token_after(text: &str, comments: &[Comment], end: u32) -> Option<u32> {
     let mut at = end as usize;
     loop {
-        at = text[at..].find(|character: char| !is_gap(character)).map_or(text.len(), |offset| at + offset);
+        at = text[at..]
+            .find(|character: char| !is_gap(character))
+            .map_or(text.len(), |offset| at + offset);
         match comments.iter().find(|comment| comment.span.start as usize == at) {
             Some(comment) => at = comment.span.end as usize,
             None => break,
@@ -82,12 +85,17 @@ fn token_end_before(text: &str, comments: &[Comment], start: u32, first_token: u
 
 /// `getNodeByRangeIndex`: the deepest node whose range holds the offset.
 fn node_at(view: &View, index: u32) -> Option<Node<'_>> {
-    view.nodes().filter(|node| node.start() <= index && index < node.end()).last()
+    view.nodes()
+        .filter(|node| node.start() <= index && index < node.end())
+        .last()
 }
 
 fn statement_at(view: &View, index: u32) -> Option<Node<'_>> {
     let inner = node_at(view, index)?;
-    std::iter::once(inner).chain(inner.ancestors()).find(|node| node.parent().is_some_and(|parent| STATEMENT_HOLDERS.contains(&parent.kind())))
+    std::iter::once(inner).chain(inner.ancestors()).find(|node| {
+        node.parent()
+            .is_some_and(|parent| STATEMENT_HOLDERS.contains(&parent.kind()))
+    })
 }
 
 struct Tokens<'f> {
@@ -123,12 +131,12 @@ fn punctuator(view: &View, tokens: &Tokens, start: u32) -> Option<char> {
 }
 
 /// `standInAt`: the stand-in statement around the token at `inside` that starts (or ends) where the token does.
-fn stand_in_at(view: &View, inside: u32, edge: Edge) -> Option<Found<'_>> {
+fn stand_in_at<'v>(view: &'v View, inside: u32, edge: &Edge) -> Option<Found<'v>> {
     let statement = statement_at(view, inside)?;
     let shape = stand_in_shape(statement)?;
     let edge_matches = match edge {
-        Edge::Start(start) => statement.start() == start,
-        Edge::End(end) => statement.end() == end,
+        Edge::Start(start) => statement.start() == *start,
+        Edge::End(end) => statement.end() == *end,
     };
     edge_matches.then_some(Found { node: statement, shape })
 }
@@ -144,18 +152,29 @@ fn empty_function<'v>(view: &'v View, tokens: &Tokens, before_start: Option<u32>
         return None;
     }
     let block = node_at(view, before_start)?;
-    let function = block.parent().filter(|parent| block.is("BlockStatement") && is_function(*parent))?;
-    Some(Found { node: function, shape: Shape::Empty })
+    let function = block
+        .parent()
+        .filter(|parent| block.is("BlockStatement") && is_function(*parent))?;
+    Some(Found {
+        node: function,
+        shape: Shape::Empty,
+    })
 }
 
 fn last_of_run<'c>(context: &Context, tokens: &Tokens, comments: &'c [Comment], first: usize) -> &'c Comment {
     let mut index = first;
     loop {
         let comment = &comments[index];
-        let next_start = tokens.text[comment.span.end as usize..].find(|character: char| !is_gap(character)).map(|offset| comment.span.end as usize + offset);
-        let next = comments.get(index + 1).filter(|next| Some(next.span.start as usize) == next_start);
+        let next_start = tokens.text[comment.span.end as usize..]
+            .find(|character: char| !is_gap(character))
+            .map(|offset| comment.span.end as usize + offset);
+        let next = comments
+            .get(index + 1)
+            .filter(|next| Some(next.span.start as usize) == next_start);
         match next {
-            Some(next) if tokens.line(context, next.span.start) <= tokens.line(context, comment.span.end) + 1 => index += 1,
+            Some(next) if tokens.line(context, next.span.start) <= tokens.line(context, comment.span.end) + 1 => {
+                index += 1;
+            }
             _ => return comment,
         }
     }
@@ -169,14 +188,14 @@ fn stand_in_under<'v>(context: &Context, view: &'v View, tokens: &Tokens, index:
         && tokens.line(context, end) == tokens.line(context, comment.span.start)
         && punctuator(view, tokens, start) != Some('{')
     {
-        return stand_in_at(view, start, Edge::End(end));
+        return stand_in_at(view, start, &Edge::End(end));
     }
     let last = last_of_run(context, tokens, tokens.comments, index);
     let after = token_after(tokens.text, tokens.comments, last.span.end)?;
     if tokens.line(context, after) > tokens.line(context, last.span.end) + 1 {
         return None;
     }
-    empty_function(view, tokens, before_start, after).or_else(|| stand_in_at(view, after, Edge::Start(after)))
+    empty_function(view, tokens, before_start, after).or_else(|| stand_in_at(view, after, &Edge::Start(after)))
 }
 
 pub fn check(context: &mut Context) {
@@ -186,14 +205,22 @@ pub fn check(context: &mut Context) {
     }
     let file = context.file;
     let comments: &[Comment] = &file.program.comments;
-    let first_token = if file.text.starts_with("#!") { file.text.find(['\n', '\r', '\u{2028}', '\u{2029}']).map_or(file.text.len(), |end| end) as u32 } else { 0 };
-    let tokens = Tokens { text: file.text, comments, first_token };
+    let first_token = crate::typescript::hashbang(file.text).map_or(0, |line| line.end as u32);
+    let tokens = Tokens {
+        text: file.text,
+        comments,
+        first_token,
+    };
     let mut reported: Vec<u32> = Vec::new();
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     for (index, comment) in comments.iter().enumerate() {
         let span = comment.content_span();
-        let Some(phrase) = placeholder_phrase(file.slice(span.start, span.end)) else { continue };
-        let Some(stand_in) = stand_in_under(context, view, &tokens, index) else { continue };
+        let Some(phrase) = placeholder_phrase(file.slice(span.start, span.end)) else {
+            continue;
+        };
+        let Some(stand_in) = stand_in_under(context, view, &tokens, index) else {
+            continue;
+        };
         if reported.contains(&stand_in.node.index) {
             continue;
         }

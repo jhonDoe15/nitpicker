@@ -3,9 +3,9 @@ import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { createBaseSetupResolver } from './base-setup.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
-import { loadLanguages } from '../../languages/language-table.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 
@@ -133,5 +133,50 @@ describe('createBaseSetupResolver', () => {
       ['other', undefined],
     ]);
     expect(fieldOf(listOf(fieldOf(setup, 'analyzers'))[0], 'configuredTimeout')).toBe(true);
+  });
+
+  it('warns why it analyses a base with an unusable config with the head config', () => {
+    const { root } = createGitRepository({ 'nitpicker.config.json': '{ "preset": "cobol" }\n' });
+    const warnings: string[] = [];
+    const resolve = createBaseSetupResolver({
+      environment: {},
+      headConfig: {},
+      warn: (message) => warnings.push(message),
+    });
+
+    expect(fieldOf(resolve(snapshotOf(root, [])), 'analyzers')).toBeUndefined();
+    expect(warnings).toEqual([
+      'The base\'s nitpicker.config.json cannot be applied (nitpicker.config.json: "preset" must be ' +
+        'one of: typescript, javascript, java, kotlin, python, go, rust); ' +
+        'the base is analysed with the head config.',
+    ]);
+  });
+
+  it('measures a base with an unusable config even when nobody listens for warnings', () => {
+    const { root } = createGitRepository({ 'nitpicker.config.json': '{ "preset": "cobol" }\n' });
+    const resolve = createBaseSetupResolver({ environment: {}, headConfig: {} });
+
+    expect(fieldOf(resolve(snapshotOf(root, [])), 'analyzers')).toBeUndefined();
+  });
+
+  it('runs a base analyzer in quick mode when the head runs it in quick mode', () => {
+    const { root } = createGitRepository({ 'nitpicker.config.json': '{ "disable": [] }\n' });
+    const analyzer: Analyzer = {
+      name: 'java',
+      version: '1',
+      configurationHash: 'h',
+      exclusions: [],
+      createInvocation: () => ({ command: 'node', args: ['check'], env: {} }),
+    };
+    const resolve = createBaseSetupResolver({
+      environment: {},
+      headConfig: {},
+      injectedAnalyzers: [analyzer],
+    });
+
+    const setup = resolve(snapshotOf(root, [{ ...analyzer, quick: true }]));
+    const [base] = listOf(fieldOf(setup, 'analyzers'));
+
+    expect(fieldOf(base, 'quick')).toBe(true);
   });
 });

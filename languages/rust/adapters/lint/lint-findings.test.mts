@@ -28,7 +28,11 @@ const sources = new Map<string, RustSource>([
     { path: 'src/report.rs', text: 'println!("hi");\n', test: false, testLines: [] },
   ],
 ]);
-const scope = { projectRoot: '/work', sources };
+const scope = {
+  projectRoot: '/work',
+  sources,
+  certain: new Set(['src/report.rs:1:5', 'src/lib.rs:9:9']),
+};
 const binary = { kinds: ['bin'], srcPath: '/work/src/main.rs' };
 
 function lint(
@@ -47,6 +51,62 @@ function kept(diagnostics: readonly Diagnostic[]): string[] {
 }
 
 describe('lintFindings', () => {
+  it('reports unreachable_pub in library targets only, and says why', () => {
+    const rustc = (file: string, line: number, kinds: string[]) =>
+      lint('unreachable_pub', file, line, {
+        tool: 'rustc',
+        target: { kinds, srcPath: `/work/${file}` },
+      });
+    const diagnostics = [
+      rustc('src/lib.rs', 1, ['lib']),
+      rustc('src/report.rs', 1, ['bin']),
+      lint('unreachable_pub', 'src/main.rs', 1, { tool: 'rustc' }),
+    ];
+
+    expect(kept(diagnostics)).toEqual(['unreachable_pub src/lib.rs:1']);
+    expect(lintFindings(diagnostics, scope)[0]?.message).toBe(
+      'lint unreachable_pub (unreachable_pub). The preset turns this on: nothing outside the library can reach this item, so write `pub(crate)` or `pub(super)` and `pub` keeps meaning public API. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
+    );
+  });
+
+  it('reports a lint the project denies wherever it is, since it fails the build', () => {
+    const denied = { error: true, level: 'lint' as const };
+
+    expect(
+      kept([
+        lint('unwrap_used', 'tests/api.rs', 1, denied),
+        lint('unwrap_used', 'src/lib.rs', 9, { error: true }),
+        lint('expect_used', 'src/lib.rs', 9),
+        lint('print_stdout', 'src/main.rs', 1, { ...denied, target: binary }),
+      ]),
+    ).toEqual([
+      'unwrap_used tests/api.rs:1',
+      'unwrap_used src/lib.rs:9',
+      'print_stdout src/main.rs:1',
+    ]);
+  });
+
+  it('keeps apart one lint denied by name in one module and by `deny(warnings)` elsewhere', () => {
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 2, { error: true, level: 'lint' }),
+        lint('unwrap_used', 'src/lib.rs', 9, { error: true, level: 'warnings' }),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
+  it('leaves out of scope what only `deny(warnings)` turned into an error', () => {
+    const raised = { error: true, level: 'warnings' as const };
+
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 9, raised),
+        lint('unwrap_used', 'src/lib.rs', 10, { error: true }),
+        lint('unwrap_used', 'src/lib.rs', 2, { error: true }),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
   it('reports unwrap and expect outside tests only', () => {
     expect(
       kept([
@@ -55,6 +115,22 @@ describe('lintFindings', () => {
         lint('expect_used', 'tests/api.rs', 1),
       ]),
     ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
+  it('leaves out a result with no failure to answer, unless the project denies the lint', () => {
+    const denied = { target: { kinds: ['lib'], srcPath: '/work/src/lib.rs' }, error: true };
+
+    expect(
+      kept([
+        lint('expect_used', 'src/report.rs', 1, { column: 5 }),
+        lint('expect_used', 'src/report.rs', 1, { column: 9 }),
+        lint('let_underscore_must_use', 'src/lib.rs', 9, { column: 9 }),
+        lint('let_underscore_must_use', 'src/lib.rs', 9, { column: 7 }),
+      ]),
+    ).toEqual(['expect_used src/report.rs:1', 'let_underscore_must_use src/lib.rs:9']);
+    expect(kept([lint('expect_used', 'src/report.rs', 1, { column: 5, ...denied })])).toEqual([
+      'expect_used src/report.rs:1',
+    ]);
   });
 
   it("reports printing outside a binary's root file only", () => {
@@ -128,7 +204,7 @@ describe('lintFindings', () => {
     ]);
     const findings = lintFindings(
       [lint('todo', 'src/a.rs', 1), lint('todo', 'src/a.rs', 2), lint('todo', 'src/gone.rs', 1)],
-      { projectRoot: '/work', sources: comments },
+      { ...scope, sources: comments },
     );
 
     expect(new Set(findings.map(({ identity }) => identity)).size).toBe(3);

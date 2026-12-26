@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { isTestLine, readRustSources, testSpans } from './rust-sources.mts';
 
 const roots: string[] = [];
@@ -119,5 +121,43 @@ describe('readRustSources', () => {
       'tests/api.rs true',
     ]);
     expect(isTestLine(sources[1] ?? { test: false, testLines: [] }, 1)).toBe(false);
+  });
+});
+
+describe.skipIf(findEngine({}) === undefined)('test modules declared in another file', () => {
+  it('marks the files another file declares as #[cfg(test)] modules', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'rust-sources-'));
+    roots.push(root);
+    mkdirSync(path.join(root, 'src/fixtures'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'src/lib.rs'),
+      '#[cfg(test)]\nmod fixtures;\nmod used;\n#[cfg(not(test))]\nmod real;\n',
+    );
+    for (const file of ['fixtures/mod.rs', 'fixtures/rows.rs', 'used.rs', 'real.rs']) {
+      writeFileSync(path.join(root, 'src', file), 'pub fn a() {}\n');
+    }
+
+    const sources = readRustSources(root);
+
+    expect(sources.filter(({ test }) => test).map(({ path: file }) => file)).toEqual([
+      'src/fixtures/mod.rs',
+      'src/fixtures/rows.rs',
+    ]);
+  });
+});
+
+describe('the search for test modules declared in other files', () => {
+  it('says so when the engine does not run it', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'rust-sources-'));
+    roots.push(root);
+    writeFileSync(path.join(root, 'lib.rs'), 'pub fn a() {}\n');
+
+    const { runNotes } = await withEngineNotices(() =>
+      Promise.resolve(readRustSources(root, { NITPICKER_STRUCTURE_ENGINE: 'off' })),
+    );
+
+    expect(runNotes.map(({ message }) => message.split(' did not run')[0])).toEqual([
+      'The search for Rust test modules declared in other files',
+    ]);
   });
 });

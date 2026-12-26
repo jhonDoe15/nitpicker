@@ -1,21 +1,17 @@
 //! The text of a finding and the JavaScript spellings of the values it shows.
 use super::graph::Entry;
 use super::module::Value;
+use crate::typescript::strings::is_space;
 use std::cmp::Ordering;
+use std::fmt::Write as _;
 
 const MINIMUM_STRING_LENGTH: usize = 3;
-const TRIVIAL_NUMBERS: [f64; 4] = [-1.0, 0.0, 1.0, 2.0];
-
-/// `\s` of a JavaScript regular expression.
-fn is_blank_char(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
+const SMALL_COUNT: f64 = 10.0;
 
 pub fn is_trivial(value: &Value) -> bool {
     match value {
-        Value::Number(number) => !number.is_finite() || TRIVIAL_NUMBERS.contains(number),
-        Value::Text(text) => text.encode_utf16().count() < MINIMUM_STRING_LENGTH || text.chars().all(is_blank_char),
+        Value::Number(number) => !number.is_finite() || (number.fract() == 0.0 && number.abs() <= SMALL_COUNT),
+        Value::Text(text) => text.encode_utf16().count() < MINIMUM_STRING_LENGTH || text.chars().all(is_space),
     }
 }
 
@@ -45,7 +41,11 @@ pub fn js_number(number: f64) -> String {
     } else {
         let power = point - 1;
         let exponent = format!("e{}{}", if power < 0 { '-' } else { '+' }, power.abs());
-        if count == 1 { format!("{digits}{exponent}") } else { format!("{}.{}{exponent}", &digits[..1], &digits[1..]) }
+        if count == 1 {
+            format!("{digits}{exponent}")
+        } else {
+            format!("{}.{}{exponent}", &digits[..1], &digits[1..])
+        }
     };
     format!("{sign}{body}")
 }
@@ -63,7 +63,9 @@ pub fn json_string(text: &str) -> String {
             '\n' => quoted.push_str("\\n"),
             '\r' => quoted.push_str("\\r"),
             '\t' => quoted.push_str("\\t"),
-            control if (control as u32) < 0x20 => quoted.push_str(&format!("\\u{:04x}", control as u32)),
+            control if (control as u32) < 0x20 => {
+                let _ = write!(quoted, "\\u{:04x}", control as u32);
+            }
             other => quoted.push(other),
         }
     }

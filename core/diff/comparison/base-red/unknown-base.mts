@@ -8,7 +8,8 @@ import {
   TOOL_SKIPPED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
-import type { ChangedLines, TouchedCode } from '../model/finding-types.mts';
+import type { ChangedLines, TouchedCode, TouchedEntry } from '../model/finding-types.mts';
+import { overlapsRanges } from '../ratchet/line-spans.mts';
 
 type Run = {
   readonly reports: ReadonlyMap<string, { readonly findings: readonly Finding[] }>;
@@ -19,9 +20,6 @@ type Run = {
 type Report = { readonly findings: readonly Finding[] } | undefined;
 
 type FindingTest = (finding: Finding) => boolean;
-
-const testsFailedRules: readonly unknown[] = TESTS_FAILED_RULES;
-const testsUnmeasuredRules: readonly unknown[] = TESTS_UNMEASURED_RULES;
 
 const TEST_RESULT_RULES = [
   RULE_IDS.crapScoreLimit,
@@ -94,19 +92,20 @@ export function changedByDiff(finding: Finding, touchedCode: ChangedLines | unde
     return false;
   }
   const line = finding.location?.line;
-  const endLine = finding.location?.endLine ?? line;
-  if (changed.added) {
-    return true;
-  }
-  if (line === undefined) {
-    return false;
-  }
-  const edited =
-    endLine !== undefined && changed.ranges.some(([start, end]) => start <= endLine && line <= end);
-  const trimmed =
-    endLine !== undefined &&
-    (changed.deletions ?? []).some((after) => line <= after && after < endLine);
-  return edited || trimmed;
+  return (
+    changed.added ||
+    (line !== undefined && editsSpan(changed, [line, finding.location?.endLine ?? line]))
+  );
+}
+
+function editsSpan(
+  { ranges, deletions = [] }: TouchedEntry,
+  [line, endLine]: readonly [number, number],
+): boolean {
+  return (
+    overlapsRanges(ranges, [line, endLine]) ||
+    deletions.some((after) => line <= after && after < endLine)
+  );
 }
 
 function isToolError(finding: Finding): boolean {
@@ -115,14 +114,15 @@ function isToolError(finding: Finding): boolean {
 
 export function testFailuresOf(report: Report): Finding[] {
   const errors = (report?.findings ?? []).filter(isToolError);
-  const redBase = errors.length > 0 && errors.every(({ rule }) => testsFailedRules.includes(rule));
+  const redBase =
+    errors.length > 0 && errors.every(({ rule }) => TESTS_FAILED_RULES.includes(rule));
   return redBase ? errors : [];
 }
 
 function isScopedHeadTestFailure(finding: Finding, name: string): boolean {
   return (
     isToolError(finding) &&
-    testsUnmeasuredRules.includes(finding.rule) &&
+    TESTS_UNMEASURED_RULES.includes(finding.rule) &&
     finding.tool !== name &&
     finding.symbol !== undefined
   );
@@ -164,7 +164,7 @@ export function redBaseAnalyzers({
     }
   }
   const anyTestFailed = [...red.values()].some((failures) =>
-    failures.some(({ rule }) => testsUnmeasuredRules.includes(rule)),
+    failures.some(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule)),
   );
   return anyTestFailed ? red : new Map<string, Finding[]>();
 }

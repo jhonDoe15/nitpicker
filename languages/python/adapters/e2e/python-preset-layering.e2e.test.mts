@@ -80,16 +80,16 @@ describe.skipIf(!pythonE2eEnabled)(
       });
     });
     afterAll(removeRepositories);
-    it('passes a change that keeps the layering and adds no copy', () => {
-      const result = gate(project, 'clean');
+    it('passes a change that keeps the layering and adds no copy', async () => {
+      const result = await gate(project, 'clean');
 
       expect(result.exitCode, result.text).toBe(0);
       expect(result.json('summary.json').tools[0].version).toMatch(
-        /;jscpd@[\d.]+;import-linter@[\d.]+$/,
+        /^ruff@[\d.]+;mypy@[\d.]+;coverage@[\d.]+;pytest@[\d.]+;jscpd@[\d.]+;import-linter@[\d.]+$/,
       );
     });
-    it('fails a copied function as a duplicate against the original', () => {
-      const result = gate(project, 'copy');
+    it('fails a copied async function as a duplicate against the original', async () => {
+      const result = await gate(project, 'copy');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(
@@ -116,8 +116,8 @@ describe.skipIf(!pythonE2eEnabled)(
         },
       ]);
     });
-    it('fails a stable package importing an unstable one, the cycle it closes and the contract it breaks', () => {
-      const result = gate(project, 'upward-import');
+    it('fails a stable package importing an unstable one, the cycle it closes and the contract it breaks', async () => {
+      const result = await gate(project, 'upward-import');
 
       expect(result.exitCode, result.text).toBe(1);
       expect(
@@ -146,8 +146,8 @@ describe.skipIf(!pythonE2eEnabled)(
         },
       ]);
     });
-    it('fails internal feature imports, shared code importing a feature and a feature cycle', () => {
-      const result = gate(project, 'features');
+    it('fails internal feature imports, shared code importing a feature and a feature cycle', async () => {
+      const result = await gate(project, 'features');
       const features = 'src/shop/features';
       const found = enforceable(result).filter(({ rule }) => FEATURE_RULES.includes(rule));
 
@@ -166,8 +166,8 @@ describe.skipIf(!pythonE2eEnabled)(
         /^Import feature billing only through .* to "exceptions" in nitpicker\.config\.json\.$/u,
       );
     });
-    it('keeps the feature findings a base already had as unchanged', () => {
-      const result = gate(project, 'features-later', { base: 'features' });
+    it('keeps the feature findings a base already had as unchanged', async () => {
+      const result = await gate(project, 'features-later', { base: 'features' });
 
       expect(result.exitCode, result.text).toBe(0);
       expect(
@@ -176,8 +176,8 @@ describe.skipIf(!pythonE2eEnabled)(
         ),
       ).toEqual([]);
     });
-    it('drops the findings a top-level exception covers, and then reports the package cycle', () => {
-      const result = gate(project, 'features-excepted');
+    it('drops the findings a top-level exception covers, and then reports the package cycle', async () => {
+      const result = await gate(project, 'features-excepted');
       const found = enforceable(result).filter(({ rule }) => FEATURE_RULES.includes(rule));
 
       expect(found.map(({ rule, path: file }) => [rule, file])).toEqual([
@@ -185,8 +185,8 @@ describe.skipIf(!pythonE2eEnabled)(
         ['package-cycle', 'src/shop/features/shipping/__init__.py'],
       ]);
     });
-    it('does not run the contracts when the config turns import-linter off', () => {
-      const result = gate(project, 'contracts-off', { environment: { CI: 'true' } });
+    it('does not run the contracts when the config turns import-linter off', async () => {
+      const result = await gate(project, 'contracts-off', { environment: { CI: 'true' } });
 
       expect(newRules(result)).toEqual([
         'coupling package-cycle',

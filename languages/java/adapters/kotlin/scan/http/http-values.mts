@@ -7,6 +7,7 @@ import { afterKept, httpSources, isStructuredHeader, isValueHeader } from './htt
 import type { HttpSource } from './http-sources.mts';
 import { cookiePrefixes, extensionLookups } from './cookie-and-extension.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const PARSERS = [
   'MediaType.parseMediaType(value)',
@@ -38,6 +39,7 @@ const LOOKUP_BEFORE =
 const LOOKUP_AFTER = /^\s*(?:[)\]]|in\s+\w+)/;
 const IGNORE_CASE = /,\s*(?:ignoreCase\s*=\s*)?true\b/;
 const SEPARATORS = /^[\s,;]+$/;
+const LIST_MARK = /[,;]/;
 
 function literalWithLetters(scanned: Scanned, index: number): boolean {
   const literal = literalAt(scanned, index);
@@ -83,7 +85,7 @@ function usedAsKey(scanned: Scanned, source: HttpSource, position: number): bool
   const before = LOOKUP_BEFORE.exec(scanned.code.slice(0, source.from));
   return (
     before !== null &&
-    !/headers?$/i.test(before.groups?.['owner'] ?? '') &&
+    !/headers?$/i.test(present(before.groups?.['owner'])) &&
     LOOKUP_AFTER.test(scanned.code.slice(position))
   );
 }
@@ -99,16 +101,15 @@ function splitsByHand(scanned: Scanned, position: number, header: string | undef
   }
   const { open, close } = callArguments(code, position);
   const text = scanned.source.slice(open + 1, close);
-  const separator = /^\s*["'](?<body>[^"']*)["']/.exec(text);
-  const pattern = /Regex\s*\(\s*"(?<body>[^"]*)"/.exec(text);
-  const separatorBody = separator?.groups?.['body'] ?? '';
-  const patternBody = pattern?.groups?.['body'] ?? '';
   const mediaType =
     header === 'content-type' && /^\s*"\s*;\s*"\s*$/.test(text) && readsFirstPart(scanned, close);
-  const splitting =
-    (separator !== null && SEPARATORS.test(separatorBody) && /[,;]/.test(separatorBody)) ||
-    (pattern !== null && /[,;]/.test(patternBody));
-  return splitting && !mediaType;
+  return splitsOnList(text) && !mediaType;
+}
+
+function splitsOnList(text: string): boolean {
+  const [, separator = ''] = /^\s*["']([^"']*)["']/.exec(text) ?? [];
+  const [, pattern = ''] = /Regex\s*\(\s*"([^"]*)"/.exec(text) ?? [];
+  return (SEPARATORS.test(separator) && LIST_MARK.test(separator)) || LIST_MARK.test(pattern);
 }
 
 function useOf(scanned: Scanned, source: HttpSource): string | undefined {

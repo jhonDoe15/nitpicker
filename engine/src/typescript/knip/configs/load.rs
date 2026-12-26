@@ -9,7 +9,7 @@ use std::path::Path;
 pub fn load(path: &Path) -> Option<Value> {
     let name = path.file_name()?.to_str()?;
     let extension = name.rfind('.').filter(|&dot| dot > 0).map(|dot| &name[dot..]);
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = crate::engine::encoding::read_typescript(path).ok()?;
     if name.ends_with("rc") {
         return rc(&text);
     }
@@ -138,7 +138,11 @@ pub fn strip_json_comments(text: &str) -> String {
         }
         index += 1;
     }
-    let remaining = if comment == Comment::Single { String::new() } else { slice(offset, chars.len()) };
+    let remaining = if comment == Comment::Single {
+        String::new()
+    } else {
+        slice(offset, chars.len())
+    };
     result + &buffer + &remaining
 }
 

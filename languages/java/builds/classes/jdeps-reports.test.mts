@@ -34,8 +34,8 @@ describe('splitJdepsEdges', () => {
   it('splits the output of one jdeps run by the side that declares the source class', () => {
     expect(
       splitJdepsEdges(JDEPS, {
-        mainClasses: ['shop.Cart', 'shop.Cart$Line'],
-        testClasses: ['shop.CartTest'],
+        mainClasses: new Set(['shop.Cart', 'shop.Cart$Line']),
+        testClasses: new Set(['shop.CartTest']),
       }),
     ).toEqual({
       main: [JDEPS.split('\n')[2], JDEPS.split('\n')[3], ''].join('\n'),
@@ -45,8 +45,8 @@ describe('splitJdepsEdges', () => {
 
   it('keeps a class both sides declare on the main side', () => {
     const { main, test } = splitJdepsEdges(JDEPS, {
-      mainClasses: ['shop.CartTest'],
-      testClasses: ['shop.CartTest'],
+      mainClasses: new Set(['shop.CartTest']),
+      testClasses: new Set(['shop.CartTest']),
     });
 
     expect(main.split('\n').filter(Boolean)).toHaveLength(2);
@@ -95,6 +95,7 @@ describe('writeJdepsReports', () => {
       mainDirectory: path.join(root, 'main'),
       testDirectory: path.join(root, 'test'),
       reportDir,
+      environment: { NITPICKER_ENGINE: 'off' },
     });
 
     const report = (name: string): string => readFileSync(path.join(reportDir, name), 'utf8');
@@ -106,5 +107,102 @@ describe('writeJdepsReports', () => {
       'jdeps-test.txt',
       'jdeps.txt',
     ]);
+  });
+  it('splits the edges the engine wrote and never starts jdeps', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+    roots.push(root);
+    for (const name of ['main/shop/Cart.class', 'test/shop/CartTest.class']) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), '');
+    }
+    const engine = path.join(root, 'engine');
+    writeFileSync(
+      engine,
+      '#!/bin/sh\nprintf "   shop.Cart -> java.lang.Object   classes\\n   shop.CartTest -> shop.Cart   classes\\n" > "$3"\n',
+    );
+    chmodSync(engine, 0o755);
+    const reportDir = path.join(root, 'reports');
+    mkdirSync(reportDir);
+
+    writeJdepsReports({
+      command: path.join(root, 'no-jdeps'),
+      cwd: root,
+      mainDirectory: path.join(root, 'main'),
+      testDirectory: path.join(root, 'test'),
+      reportDir,
+      environment: { NITPICKER_ENGINE: engine },
+    });
+
+    const report = (name: string): string => readFileSync(path.join(reportDir, name), 'utf8');
+    expect(report('jdeps.txt')).toBe('   shop.Cart -> java.lang.Object   classes\n');
+    expect(report('jdeps-test.txt')).toBe('   shop.CartTest -> shop.Cart   classes\n');
+    expect(readdirSync(reportDir).toSorted()).toEqual([
+      'jdeps-classes.txt',
+      'jdeps-test.txt',
+      'jdeps.txt',
+    ]);
+  });
+});
+
+describe('writeJdepsReports with a jdeps that fails', () => {
+  const run = (
+    answer: (args: readonly string[]) => {
+      readonly status?: number;
+      readonly stderr?: string;
+      readonly error?: Error;
+    },
+    files: readonly string[] = ['main/shop/Cart.class'],
+  ) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+    roots.push(root);
+    for (const name of [...files, 'reports/.keep']) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), '');
+    }
+    writeJdepsReports({
+      command: 'jdeps',
+      cwd: root,
+      mainDirectory: path.join(root, 'main'),
+      testDirectory: path.join(root, 'test'),
+      reportDir: path.join(root, 'reports'),
+      spawn: (_command, args) => ({
+        pid: 0,
+        output: [],
+        stdout: '',
+        stderr: '',
+        signal: null,
+        status: null,
+        ...answer(args),
+      }),
+      environment: { NITPICKER_ENGINE: 'off' },
+    });
+    return path.join(root, 'reports');
+  };
+
+  it.each([
+    ['exits with a failure', { status: 2, stderr: 'bad class' }, 'exit code 2: bad class'],
+    ['cannot start', { error: new Error('spawn jdeps ENOENT') }, 'spawn jdeps ENOENT'],
+  ])('fails when jdeps %s', (_name, result, message) => {
+    expect(() => run(() => result)).toThrow(message);
+  });
+
+  it('hands jdeps copies of the class folders without their module descriptor', () => {
+    const listed: string[][] = [];
+    const answer = (args: readonly string[]) => {
+      listed.push(args.slice(2).flatMap((folder) => readdirSync(folder)));
+      return { status: 0 };
+    };
+
+    run(answer, ['main/module-info.class', 'main/Cart.class', 'test/CartTest.class']);
+
+    expect(listed).toEqual([['Cart.class', 'CartTest.class']]);
+  });
+
+  it('starts no jdeps and writes empty reports when no class was compiled', () => {
+    const reports = run(() => {
+      throw new Error('jdeps must not start');
+    }, []);
+
+    expect(readFileSync(path.join(reports, 'jdeps.txt'), 'utf8')).toBe('');
   });
 });

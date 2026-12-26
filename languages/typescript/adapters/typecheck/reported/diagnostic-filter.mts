@@ -1,8 +1,7 @@
 import type TypeScript from 'typescript';
 import type { Layout } from '../../typed/head-policy.mts';
 import { isProjectFile, projectFile } from '../../static-checks/project-files/project-file.mts';
-
-const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
+import { JAVASCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 export type DiagnosticFilter = {
   readonly layout: Pick<Layout, 'isExcluded' | 'isTestFile' | 'isGeneratedPath' | 'isFixturePath'>;

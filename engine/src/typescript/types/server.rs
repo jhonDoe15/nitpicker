@@ -5,7 +5,6 @@ use super::nodes::NodeTable;
 use super::protocol::References;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -29,7 +28,12 @@ fn plain_name<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Strin
 }
 
 pub fn unescaped(mut name: String) -> String {
-    if let Some(private) = name.strip_prefix("__#").and_then(|rest| rest.split_once('@')).map(|(_, private)| private).filter(|private| private.starts_with('#')) {
+    if let Some(private) = name
+        .strip_prefix("__#")
+        .and_then(|rest| rest.split_once('@'))
+        .map(|(_, private)| private)
+        .filter(|private| private.starts_with('#'))
+    {
         return private.to_string();
     }
     if name.starts_with("___") {
@@ -77,12 +81,6 @@ pub struct Project {
 pub struct Server {
     pub channel: Channel,
     snapshot: u64,
-    /// The tsconfig of the project loaded last, closed when the next one is loaded.
-    opened: Option<String>,
-    /// Files the server has read, with what they looked like then: a file changed since is read again.
-    read: HashMap<String, Option<Stamp>>,
-    /// When the last project began to load: a file written after that may have been read before the write.
-    loading_since: std::time::SystemTime,
     /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
     /// answers the calls of a whole run would hold every symbol of every project it loaded if they were kept.
     pub(crate) references: References,
@@ -92,17 +90,27 @@ pub struct Server {
 
 impl Server {
     pub fn start(executable: &Path, directory: &Path) -> Result<Server, String> {
-        let mut channel = Channel::start(executable, directory).map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
+        Server::started(Channel::start(executable, directory), executable)
+    }
+
+    fn started(channel: std::io::Result<Channel>, executable: &Path) -> Result<Server, String> {
+        let mut channel = channel.map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
         channel.request("initialize", b"null")?;
-        Ok(Server {
+        Ok(Server::over(channel))
+    }
+
+    /// No server at all: every question fails.
+    pub fn absent() -> Server {
+        Server::over(Channel::absent())
+    }
+
+    fn over(channel: Channel) -> Server {
+        Server {
             channel,
             snapshot: 0,
-            opened: None,
-            read: HashMap::new(),
-            loading_since: std::time::SystemTime::now(),
             references: References::default(),
             project: 0,
-        })
+        }
     }
 
     fn ask(&mut self, method: &str, mut parameters: Value) -> Result<Value, String> {
@@ -124,25 +132,16 @@ impl Server {
         serde_json::from_value(self.ask(method, parameters)?).map_err(|error| format!("{method}: {error}"))
     }
 
-    /// A new snapshot of the server's projects, made from the one before, which is released: the server keeps
-    /// a snapshot's programs and types until then. An update that changes nothing answers with the same
-    /// snapshot, held once more.
-    fn update(&mut self, changes: Value) -> Result<Value, String> {
-        let answer = if self.snapshot == 0 {
-            self.ask("createSnapshot", changes)?
-        } else {
-            self.ask("updateSnapshot", json!({ "snapshot": self.snapshot, "changes": changes }))?
-        };
-        let snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
-        if self.snapshot != 0 {
-            self.ask("release", json!({ "snapshot": self.snapshot }))?;
+    fn release(&mut self, snapshot: u64) -> Result<(), String> {
+        if snapshot != 0 {
+            self.ask("release", json!({ "snapshot": snapshot }))?;
         }
-        self.snapshot = snapshot;
-        Ok(answer)
+        Ok(())
     }
 
-    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked.
-    /// The project loaded before is closed in the same step, so the files both programs hold are parsed once.
+    /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. Each project
+    /// gets a new snapshot, so the compiler reads the file system again: one made from the last would keep its folder
+    /// listings and file lists. The last one is released only then, so the files both programs hold stay parsed.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
         let opened = self.load(tsconfig);
         if opened.is_err() {
@@ -152,109 +151,159 @@ impl Server {
     }
 
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
-        self.loading_since = std::time::SystemTime::now();
         self.references.forget();
-        if self.opened.as_deref() == Some(tsconfig) {
-            self.update(json!({ "closeProjects": [tsconfig] }))?;
-            self.opened = None;
-        }
-        let closed: Vec<String> = self.opened.take().into_iter().collect();
-        let (changed, deleted) = self.changed_files();
-        let changes = json!({ "changed": changed, "deleted": deleted });
-        let answer = self.update(json!({ "openProjects": [tsconfig], "closeProjects": closed, "fileNotifications": changes }))?;
-        self.opened = Some(tsconfig.to_string());
+        let before = std::mem::take(&mut self.snapshot);
+        let answer = self.ask("createSnapshot", json!({ "openProjects": [tsconfig] }))?;
+        self.snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        self.release(before)?;
         let project = answer["projects"]
             .as_array()
             .and_then(|projects| projects.iter().find(|project| project["configFileName"] == tsconfig))
             .ok_or_else(|| format!("{tsconfig} is not among the opened projects"))?;
         let options = &project["parsedCommandLine"]["options"];
-        let id = project["handle"].as_u64().ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
+        let id = project["handle"]
+            .as_u64()
+            .ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
         self.project = id;
         let root_files = project["parsedCommandLine"]["fileNames"].as_array().map(Vec::len);
-        Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone(), root_files })
+        Ok(Project {
+            id,
+            root_dir: options["rootDir"].as_str().map(String::from),
+            options: options.clone(),
+            root_files,
+        })
     }
 
-    /// Closes the project loaded last and releases its snapshot, so the server holds no program or types until
-    /// the next project is loaded.
+    /// Releases the snapshot, so the server holds no program or types until the next project is loaded.
     pub fn close(&mut self) -> Result<(), String> {
-        let Some(tsconfig) = self.opened.take() else {
-            return Ok(());
-        };
         self.references.forget();
-        let closed = self.update(json!({ "closeProjects": [tsconfig] }));
-        if closed.is_err() {
+        let snapshot = std::mem::take(&mut self.snapshot);
+        let released = self.release(snapshot);
+        if released.is_err() {
             self.channel.mark_broken();
         }
-        closed.map(|_| ())
+        released
+    }
+
+    /// The files of the program.
+    pub fn source_file_names(&mut self, project: &Project) -> Result<Vec<String>, String> {
+        self.read(
+            "getSourceFileNames",
+            json!({ "snapshot": self.snapshot, "project": project.id }),
+        )
     }
 
     pub fn node_table(&mut self, project: &Project, file: &str) -> Result<NodeTable, String> {
         let parameters = json!({ "snapshot": self.snapshot, "project": project.id, "file": file });
-        NodeTable::read(self.channel.request("getSourceFile", parameters.to_string().as_bytes())?).map_err(|error| format!("{file}: {error}"))
+        NodeTable::read(
+            self.channel
+                .request("getSourceFile", parameters.to_string().as_bytes())?,
+        )
+        .map_err(|error| format!("{file}: {error}"))
     }
 
     pub fn symbols_at(&mut self, project: &Project, locations: &[String]) -> Result<Vec<Option<Symbol>>, String> {
         if locations.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getSymbolsAtLocations", json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }))
+        self.read(
+            "getSymbolsAtLocations",
+            json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }),
+        )
     }
 
     /// Symbols of the tokens that start at these offsets of one file: no node table needed.
-    pub fn symbols_at_positions(&mut self, project: &Project, file: &str, positions: &[u32]) -> Result<Vec<Option<Symbol>>, String> {
+    #[cfg(test)]
+    pub fn symbols_at_positions(
+        &mut self,
+        project: &Project,
+        file: &str,
+        positions: &[u32],
+    ) -> Result<Vec<Option<Symbol>>, String> {
         if positions.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getSymbolsAtPositions", json!({ "snapshot": self.snapshot, "project": project.id, "file": file, "positions": positions }))
+        self.read(
+            "getSymbolsAtPositions",
+            json!({ "snapshot": self.snapshot, "project": project.id, "file": file, "positions": positions }),
+        )
     }
 
     pub fn types_at(&mut self, project: &Project, locations: &[String]) -> Result<Vec<Option<Type>>, String> {
         if locations.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getTypeAtLocations", json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }))
+        self.read(
+            "getTypeAtLocations",
+            json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }),
+        )
     }
 
     pub fn symbol_of_type(&mut self, project: &Project, kind: &Type) -> Result<Option<Symbol>, String> {
         if kind.symbol.is_none() {
             return Ok(None);
         }
-        self.read("getSymbolOfType", json!({ "snapshot": self.snapshot, "project": project.id, "objectId": kind.id }))
+        self.read(
+            "getSymbolOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "objectId": kind.id }),
+        )
     }
 
     pub fn properties_of(&mut self, project: &Project, kind: u64) -> Result<Vec<Symbol>, String> {
-        let found: Option<Vec<Symbol>> = self.read("getPropertiesOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }))?;
+        let found: Option<Vec<Symbol>> = self.read(
+            "getPropertiesOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }),
+        )?;
         Ok(found.unwrap_or_default())
     }
 
     pub fn property_of(&mut self, project: &Project, kind: u64, name: &str) -> Result<Option<Symbol>, String> {
-        self.read("getPropertyOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "name": name }))
+        self.read(
+            "getPropertyOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "name": name }),
+        )
     }
 
-    pub fn type_of_symbol_at(&mut self, project: &Project, symbol: u64, location: &str) -> Result<Option<Type>, String> {
-        self.read("getTypeOfSymbolAtLocation", json!({ "snapshot": self.snapshot, "project": project.id, "symbol": symbol, "location": location }))
+    pub fn type_of_symbol_at(
+        &mut self,
+        project: &Project,
+        symbol: u64,
+        location: &str,
+    ) -> Result<Option<Type>, String> {
+        self.read(
+            "getTypeOfSymbolAtLocation",
+            json!({ "snapshot": self.snapshot, "project": project.id, "symbol": symbol, "location": location }),
+        )
     }
 
     /// `construct` false asks for call signatures.
     pub fn signatures_of(&mut self, project: &Project, kind: u64, construct: bool) -> Result<Vec<Signature>, String> {
-        let found: Option<Vec<Signature>> =
-            self.read("getSignaturesOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }))?;
+        let found: Option<Vec<Signature>> = self.read(
+            "getSignaturesOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }),
+        )?;
         Ok(found.unwrap_or_default())
     }
 
-    pub fn type_text(&mut self, project: &Project, kind: u64) -> Result<String, String> {
-        self.read("typeToString", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }))
-    }
-
     /// Any other question, decoded: `parameters` without the snapshot and the project.
-    pub fn answer<T: for<'de> Deserialize<'de>>(&mut self, project: &Project, method: &str, mut parameters: Value) -> Result<T, String> {
+    pub fn answer<T: for<'de> Deserialize<'de>>(
+        &mut self,
+        project: &Project,
+        method: &str,
+        mut parameters: Value,
+    ) -> Result<T, String> {
         parameters["snapshot"] = json!(self.snapshot);
         parameters["project"] = json!(project.id);
         self.read(method, parameters)
     }
 
     /// Many questions of one method in one exchange, answers in the order of the questions.
-    pub fn answer_many<T: for<'de> Deserialize<'de>>(&mut self, project: &Project, method: &str, parameters: Vec<Value>) -> Result<Vec<T>, String> {
+    pub fn answer_many<T: for<'de> Deserialize<'de>>(
+        &mut self,
+        project: &Project,
+        method: &str,
+        parameters: Vec<Value>,
+    ) -> Result<Vec<T>, String> {
         let mut payloads = Vec::with_capacity(parameters.len());
         for mut parameters in parameters {
             parameters["snapshot"] = json!(self.snapshot);
@@ -265,7 +314,10 @@ impl Server {
         let bodies = self.channel.request_many(method, &payloads)?;
         bodies
             .iter()
-            .map(|body| self.decoded(method, body).and_then(|answer| serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))))
+            .map(|body| {
+                self.decoded(method, body)
+                    .and_then(|answer| serde_json::from_value(answer).map_err(|error| format!("{method}: {error}")))
+            })
             .collect()
     }
 
@@ -276,7 +328,3 @@ impl Server {
         self.ask(method, parameters)
     }
 }
-
-#[path = "server_files.rs"]
-mod files;
-use files::Stamp;

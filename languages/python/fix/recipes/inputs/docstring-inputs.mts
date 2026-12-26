@@ -1,10 +1,10 @@
-import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listProductionModules } from '../../../adapters/analysis/python-sources.mts';
 import type { ToolContext } from '../../../adapters/typed/context/tool-context-types.mts';
 import type { DocComment, NamedFile } from '../../typed/fix-types.mts';
-import { run } from '../../../adapters/execution/python-process.mts';
+import { run } from '../../../adapters/execution/processes/python-process.mts';
+import { writeLines } from '../../../../../shared/filesystem.mts';
 
 const SCAN_SCRIPT = path.join(
   fileURLToPath(new URL('../../../adapters/', import.meta.url)),
@@ -30,7 +30,9 @@ export function docstringInputs(
     return {};
   }
   const request = path.join(reportRoot, SCAN_REQUEST);
-  writeFileSync(request, JSON.stringify({ root: projectRoot, files: targets, facts: true }));
+  writeLines(request, [{ root: projectRoot, facts: true }, ...targets], (entry) =>
+    JSON.stringify(entry),
+  );
   const scanned = parseScan(
     run(context, ['python', '-I', SCAN_SCRIPT, request], { rule: 'docstrings-failed' }).stdout,
   );

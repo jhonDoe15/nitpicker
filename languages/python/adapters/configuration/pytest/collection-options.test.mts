@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { collectionOptions, isTestFile, matchesGlob } from './collection-options.mts';
-import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import { readPytestConfig } from './pytest-config.mts';
 
 type Settings = { pythonFiles: string[]; django?: boolean; testpaths?: string[] };
@@ -47,14 +46,33 @@ describe('telling a test file from a source file', () => {
     ['src/app/service.py', defaults, false],
     ['src/app/testsuite.py', defaults, false],
   ])('%s with %j is %s', (file: string, settings: Settings, expected: boolean) => {
-    const result: unknown = Reflect.apply(isTestFile, undefined, [file, settings]);
-    expect(result).toBe(expected);
+    expect(isTestFile(file, { django: false, ...settings })).toBe(expected);
   });
 });
 
 describe('the collection options for the rules script', () => {
+  it.each([['--deselect'], ['--ignore'], ['-k'], ['-m']])(
+    'ignore a trailing %s that names no value',
+    (flag) => {
+      const config = { ...readPytestConfig('/nonexistent'), addopts: ['-q', flag] };
+
+      expect(collectionOptions(config)).toEqual({
+        pythonFiles: config.pythonFiles,
+        pythonClasses: config.pythonClasses,
+        pythonFunctions: config.pythonFunctions,
+        norecursedirs: config.norecursedirs,
+        testpaths: [],
+        deselected: [],
+        ignored: [],
+        ignoredGlobs: [],
+        keywords: [],
+        marks: [],
+      });
+    },
+  );
+
   it('lift the deselecting options out of addopts', () => {
-    const base = fieldsOf(readPytestConfig('/nonexistent'));
+    const base = readPytestConfig('/nonexistent');
     const config = {
       ...base,
       addopts: [
@@ -73,11 +91,11 @@ describe('the collection options for the rules script', () => {
       ],
     };
 
-    expect(Reflect.apply(collectionOptions, undefined, [config])).toEqual({
-      pythonFiles: base['pythonFiles'],
-      pythonClasses: base['pythonClasses'],
-      pythonFunctions: base['pythonFunctions'],
-      norecursedirs: base['norecursedirs'],
+    expect(collectionOptions(config)).toEqual({
+      pythonFiles: base.pythonFiles,
+      pythonClasses: base.pythonClasses,
+      pythonFunctions: base.pythonFunctions,
+      norecursedirs: base.norecursedirs,
       testpaths: base['testpaths'],
       deselected: ['tests/a.py::test_x', 'tests/b.py'],
       ignored: ['tests/old'],

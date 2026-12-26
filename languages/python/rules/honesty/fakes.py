@@ -8,7 +8,6 @@ from honesty.fake_names import (
     MARK_KINDS,
     MODULE_KINDS,
     NETWORK,
-    NETWORK_FAKES,
     NETWORK_NAMES,
     PATCH_CALLS,
     PATCH_OWNERS,
@@ -18,7 +17,6 @@ from honesty.fake_names import (
     SETUP_METHODS,
     SLEEP,
     SLEEP_NAMES,
-    TIME_FAKES,
 )
 
 
@@ -89,7 +87,7 @@ def fixture_names(call):
 def expression_kinds(node, aliases):
     target = node.func if isinstance(node, ast.Call) else node
     name = dotted_name(target, aliases)
-    kinds = mark_kinds(name)
+    kinds = set(mark_kinds(name))
     if is_imported(target, aliases):
         kinds |= module_kinds(name)
     if isinstance(node, ast.Call):

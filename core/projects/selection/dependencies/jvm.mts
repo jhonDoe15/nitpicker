@@ -1,22 +1,16 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { firstGroups } from '../../../../shared/lists/match-pairs.mts';
 import { readTextInside } from '../../discovery/repository-files.mts';
-import { includedBuilds } from '../../../../languages/java/catalog/discovery/included-builds.mts';
 import type { DependencyUnit } from '../../project-types.mts';
-import { projectFiles } from '../../../../languages/java/catalog/discovery/kotlin-plugin.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+
+const { includedBuilds, projectFiles } = DESCRIPTORS.java.discovery;
 
 type Coordinates = { readonly names: string[]; readonly needs: string[] };
 type Resolve = (value: string | undefined) => string | undefined;
-
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (folder: string) => string },
-) => string = untypedContainedPath;
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const MAVEN_PATHS = /<(?:module|relativePath)>\s*([^<\s]+)\s*<\/(?:module|relativePath)>/gu;
 const BUILD_FILE = /^(?:pom\.xml|build\.gradle(?:\.kts)?)$/u;
@@ -32,10 +26,6 @@ const CATALOG_PARTS =
   /^\s*([\w-]+)\s*=\s*\{[^}\n]*group\s*=\s*["']([\w.-]+)["'][^}\n]*name\s*=\s*["']([\w.-]+)["']/gmu;
 const OWN_BLOCKS =
   /<(parent|dependencies|dependencyManagement|build|profiles|reporting)>[\s\S]*?<\/\1>/gu;
-
-function matches(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
-}
 
 function tagOf(text: string, tag: string): string | undefined {
   return new RegExp(`<${escapeRegExp(tag)}>\\s*([^<\\s]+)\\s*</${escapeRegExp(tag)}>`, 'u').exec(
@@ -149,7 +139,7 @@ function coordinatesOf(directory: string): Coordinates {
 
 export function jvmUnit(directory: string): DependencyUnit {
   const gradle = includedBuilds(directory);
-  const maven = matches(readTextInside(directory, POM), MAVEN_PATHS).map(mavenFolder);
+  const maven = firstGroups(readTextInside(directory, POM), MAVEN_PATHS).map(mavenFolder);
   const { names, needs } = coordinatesOf(directory);
   return {
     names,

@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { RecordedCall } from './typed/fake-call.mts';
 import type { ContextExtras, Files } from './typed/project-types.mts';
 import { parseCall } from './typed/json-views.mts';
-import { createToolContext, type ToolContext } from './typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
+import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { spawnFakeToolsAsText } from './fake-toolchain.mts';
 import {
   project as toolsProject,
@@ -46,7 +47,7 @@ export function callsLog(): () => RecordedCall[] {
   setEnvironment('FAKE_PYTHON_LOG', log);
   return () =>
     readFileSync(log, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .filter(Boolean)
       .map((line) => parseCall(line));
 }

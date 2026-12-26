@@ -1,12 +1,14 @@
 //! `no-scan-per-call-over-fixed-collection`: a function that scans an unchanging collection for its parameter and runs
 //! from a loop or many call sites.
 use super::call_sites::called_repeatedly;
-use super::fixed_sources::{fixed_source, name_of};
+use super::fixed_sources::fixed_source;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::innermost_repeat;
 use crate::typescript::rules::repeated_runs::is_function;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "no-scan-per-call-over-fixed-collection";
@@ -18,14 +20,17 @@ type Names = HashSet<String>;
 fn is_property_name(node: Node) -> bool {
     let Some(parent) = node.parent() else { return false };
     (parent.is("MemberExpression") && parent.node("property") == Some(node) && !parent.flag("computed"))
-        || (parent.is("Property") && parent.node("key") == Some(node) && !parent.flag("computed") && !parent.flag("shorthand"))
+        || (parent.is("Property")
+            && parent.node("key") == Some(node)
+            && !parent.flag("computed")
+            && !parent.flag("shorthand"))
 }
 
 fn names_in(node: Node) -> Names {
     std::iter::once(node)
         .chain(node.subtree())
         .filter(|inner| inner.is("Identifier") && !is_property_name(*inner))
-        .filter_map(|inner| inner.name().map(|name| name.into_owned()))
+        .filter_map(|inner| inner.name().map(Cow::into_owned))
         .collect()
 }
 
@@ -34,7 +39,9 @@ fn reads(node: Node, names: &Names) -> bool {
 }
 
 fn compares_parameter(test: Option<Node>, element: &Names, parameters: &Names) -> bool {
-    let Some(test) = test.filter(|test| test.is("BinaryExpression")) else { return false };
+    let Some(test) = test.filter(|test| test.is("BinaryExpression")) else {
+        return false;
+    };
     if !matches!(test.text("operator").as_deref(), Some("===" | "==")) {
         return false;
     }
@@ -46,7 +53,10 @@ fn compares_parameter(test: Option<Node>, element: &Names, parameters: &Names) -
 }
 
 fn callback_test(callback: Option<Node>) -> Option<Node> {
-    let callback = callback.filter(|callback| (callback.is("ArrowFunctionExpression") || callback.is("FunctionExpression")) && callback.nodes("params").len() == 1)?;
+    let callback = callback.filter(|callback| {
+        (callback.is("ArrowFunctionExpression") || callback.is("FunctionExpression"))
+            && callback.nodes("params").len() == 1
+    })?;
     let body = callback.node("body")?;
     if !body.is("BlockStatement") {
         return Some(body);
@@ -68,34 +78,53 @@ fn scanned_by_call<'v>(call: Node<'v>, parameters: &Names) -> Option<Node<'v>> {
         return None;
     }
     let callback = call.list("arguments").first().copied().flatten();
-    let element = callback.filter(|callback| is_function(*callback)).map(parameter_names).unwrap_or_default();
-    compares_parameter(callback_test(callback), &element, parameters).then(|| callee.node("object")).flatten()
+    let element = callback
+        .filter(|callback| is_function(*callback))
+        .map_or_default(parameter_names);
+    compares_parameter(callback_test(callback), &element, parameters)
+        .then(|| callee.node("object"))
+        .flatten()
 }
 
 fn scanned_by_loop<'v>(node: Node<'v>, parameters: &Names) -> Option<Node<'v>> {
-    let element = node.node("left").map(names_in).unwrap_or_default();
+    let element = node.node("left").map_or_default(names_in);
     let body = node.node("body")?;
     let returns = std::iter::once(body).chain(body.subtree()).any(|inner| {
         inner.is("IfStatement")
             && compares_parameter(inner.node("test"), &element, parameters)
-            && inner.node("consequent").is_some_and(|consequent| std::iter::once(consequent).chain(consequent.subtree()).any(|exit| exit.is("ReturnStatement")))
+            && inner.node("consequent").is_some_and(|consequent| {
+                std::iter::once(consequent)
+                    .chain(consequent.subtree())
+                    .any(|exit| exit.is("ReturnStatement"))
+            })
     });
     if returns { node.node("right") } else { None }
 }
 
 fn check_node(scopes: &Scopes, node: Node) -> bool {
-    let Some(function) = node.ancestors().find(|ancestor| is_function(*ancestor)) else { return false };
+    let Some(function) = node.ancestors().find(|ancestor| is_function(*ancestor)) else {
+        return false;
+    };
     if innermost_repeat(node).is_some() {
         return false;
     }
     let parameters = parameter_names(function);
-    let scanned = if node.is("CallExpression") { scanned_by_call(node, &parameters) } else { scanned_by_loop(node, &parameters) };
-    scanned.is_some_and(|scanned| !reads(scanned, &parameters) && fixed_source(scopes, scanned) && called_repeatedly(scopes, function))
+    let scanned = if node.is("CallExpression") {
+        scanned_by_call(node, &parameters)
+    } else {
+        scanned_by_loop(node, &parameters)
+    };
+    scanned.is_some_and(|scanned| {
+        !reads(scanned, &parameters) && fixed_source(scopes, scanned) && called_repeatedly(scopes, function)
+    })
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let found: Vec<Node> = view.nodes().filter(|node| (node.is("CallExpression") || node.is("ForOfStatement")) && check_node(scopes, *node)).collect();
+    let found: Vec<Node> = view
+        .nodes()
+        .filter(|node| (node.is("CallExpression") || node.is("ForOfStatement")) && check_node(scopes, *node))
+        .collect();
     for node in found {
         context.report_range(RULE, node.start(), Some(node.end()), MESSAGE.to_string());
     }

@@ -1,9 +1,9 @@
 //! The injection points of a bean (`Lifetimes.componentInjections` and `injectedParameters`) and the bean types an
 //! injected type asks for (`capturedTypes`).
+use super::super::Classes;
 use super::super::signature::{JType, Parameter};
 use super::super::web::declared_methods;
 use super::super::world::{self, ACC_SYNTHETIC};
-use super::super::Classes;
 use super::scope::Scopes;
 use crate::java::types::compiled::{Annotation, CompiledClass, CompiledMethod, Value};
 
@@ -40,7 +40,11 @@ pub fn component(scopes: &Scopes, owner: &str, class: &CompiledClass) -> Vec<Inj
     }
     for field in &class.fields {
         if is_injection_point(&field.annotation_values) && !is_lazy(scopes, &field.annotation_values) {
-            found.push(Injected { kind: world::field_type(field), owner: owner.to_string(), method: Vec::new() });
+            found.push(Injected {
+                kind: world::field_type(field),
+                owner: owner.to_string(),
+                method: Vec::new(),
+            });
         }
     }
     for method in declared_methods(class) {
@@ -58,11 +62,15 @@ fn injected_constructor(class: &CompiledClass) -> Option<&CompiledMethod> {
     if declared.len() == 1 {
         return declared.first().copied();
     }
-    declared.into_iter().find(|constructor| is_injection_point(&constructor.annotation_values))
+    declared
+        .into_iter()
+        .find(|constructor| is_injection_point(&constructor.annotation_values))
 }
 
 fn is_injection_point(annotations: &[Annotation]) -> bool {
-    annotations.iter().any(|annotation| INJECTION_MARKERS.contains(&annotation.name.as_str()))
+    annotations
+        .iter()
+        .any(|annotation| INJECTION_MARKERS.contains(&annotation.name.as_str()))
 }
 
 /// `injectedParameters`: none when a lazy constructor or `void` method resolves them all lazily, else the
@@ -77,13 +85,23 @@ pub fn parameters(scopes: &Scopes, owner: &str, unit: &CompiledMethod) -> Vec<In
         .into_iter()
         .enumerate()
         .filter(|(index, _)| !is_lazy(scopes, &parameter_annotations(unit, *index)))
-        .map(|(_, kind)| Injected { kind, owner: owner.to_string(), method: method.clone() })
+        .map(|(_, kind)| Injected {
+            kind,
+            owner: owner.to_string(),
+            method: method.clone(),
+        })
         .collect()
 }
 
 /// The annotations of one parameter, over the visible and invisible attributes, by the attribute's own index.
 fn parameter_annotations(method: &CompiledMethod, index: usize) -> Vec<Annotation> {
-    method.parameter_attributes.iter().filter_map(|attribute| attribute.get(index)).flatten().cloned().collect()
+    method
+        .parameter_attributes
+        .iter()
+        .filter_map(|attribute| attribute.get(index))
+        .flatten()
+        .cloned()
+        .collect()
 }
 
 /// `isLazy`: `@Lazy`, or an annotation carrying `@Lazy`, that is not `@Lazy(false)`.
@@ -92,10 +110,15 @@ fn is_lazy(scopes: &Scopes, annotations: &[Annotation]) -> bool {
         let lazies: Vec<Annotation> = if annotation.name == LAZY {
             vec![annotation.clone()]
         } else {
-            let carried = scopes.classes.class(&annotation.name).map(|class| class.annotation_values.as_slice()).unwrap_or_default();
+            let carried = scopes
+                .classes
+                .class(&annotation.name)
+                .map_or_default(|class| class.annotation_values.as_slice());
             carried.iter().filter(|meta| meta.name == LAZY).cloned().collect()
         };
-        lazies.iter().any(|lazy| scopes.get(lazy, "value") != Some(Value::Boolean(false)))
+        lazies
+            .iter()
+            .any(|lazy| scopes.get(lazy, "value") != Some(Value::Boolean(false)))
     })
 }
 
@@ -122,7 +145,7 @@ fn captured(classes: &Classes, found: &Injected, kind: &JType, depth: usize) -> 
     }
     match kind {
         JType::Class(_, arguments) if !arguments.is_empty() => {
-            let last = arguments.last().map(unwildcard).unwrap_or_else(|| kind.clone());
+            let last = arguments.last().map_or_else(|| kind.clone(), unwildcard);
             captured(classes, found, &last, depth + 1)
         }
         _ => Vec::new(),
@@ -142,7 +165,11 @@ fn erasure(classes: &Classes, found: &Injected, kind: &JType, depth: usize) -> S
         JType::Primitive(letter) => descriptor_name(&letter.to_string()),
         JType::Class(name, _) => name.clone(),
         JType::Array(component) => {
-            let inner = if depth < 32 { erasure(classes, found, component, depth + 1) } else { OBJECT.to_string() };
+            let inner = if depth < 32 {
+                erasure(classes, found, component, depth + 1)
+            } else {
+                OBJECT.to_string()
+            };
             if inner.starts_with('[') {
                 format!("[{inner}")
             } else if let Some(letter) = primitive_letter(&inner) {
@@ -151,21 +178,37 @@ fn erasure(classes: &Classes, found: &Injected, kind: &JType, depth: usize) -> S
                 format!("[L{inner};")
             }
         }
-        JType::Wildcard(upper, _) => {
-            upper.first().filter(|_| depth < 32).map_or_else(|| OBJECT.to_string(), |bound| erasure(classes, found, bound, depth + 1))
-        }
+        JType::Wildcard(upper, _) => upper
+            .first()
+            .filter(|_| depth < 32)
+            .map_or_else(|| OBJECT.to_string(), |bound| erasure(classes, found, bound, depth + 1)),
         JType::Variable(name) => {
             let bounds = classes.bounds(&found.owner, &found.method, name);
-            bounds.first().filter(|_| depth < 32).map_or_else(|| OBJECT.to_string(), |bound| erasure(classes, found, bound, depth + 1))
+            bounds
+                .first()
+                .filter(|_| depth < 32)
+                .map_or_else(|| OBJECT.to_string(), |bound| erasure(classes, found, bound, depth + 1))
         }
     }
 }
 
-const PRIMITIVES: [(char, &str); 9] =
-    [('Z', "boolean"), ('B', "byte"), ('C', "char"), ('S', "short"), ('I', "int"), ('J', "long"), ('F', "float"), ('D', "double"), ('V', "void")];
+const PRIMITIVES: [(char, &str); 9] = [
+    ('Z', "boolean"),
+    ('B', "byte"),
+    ('C', "char"),
+    ('S', "short"),
+    ('I', "int"),
+    ('J', "long"),
+    ('F', "float"),
+    ('D', "double"),
+    ('V', "void"),
+];
 
 fn primitive_letter(name: &str) -> Option<char> {
-    PRIMITIVES.iter().find(|(_, written)| *written == name).map(|(letter, _)| *letter)
+    PRIMITIVES
+        .iter()
+        .find(|(_, written)| *written == name)
+        .map(|(letter, _)| *letter)
 }
 
 /// ArchUnit's class name for a field descriptor: `p.Outer$Inner`, `int`, `[Lp.Name;`, `[I`.
@@ -177,5 +220,8 @@ pub fn descriptor_name(descriptor: &str) -> String {
         return name.replace('/', ".");
     }
     let letter = descriptor.chars().next().unwrap_or('V');
-    PRIMITIVES.iter().find(|(found, _)| *found == letter).map_or_else(|| descriptor.to_string(), |(_, name)| name.to_string())
+    PRIMITIVES
+        .iter()
+        .find(|(found, _)| *found == letter)
+        .map_or_else(|| descriptor.to_string(), |(_, name)| name.to_string())
 }

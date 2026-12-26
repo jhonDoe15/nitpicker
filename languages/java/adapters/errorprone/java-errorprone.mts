@@ -7,23 +7,37 @@ import { isFormatterOwned } from './layout/formatter-owned.mts';
 import { isIntegrationTestName } from './exemptions/test-class-names.mts';
 import { isLombokGenerated } from './lombok/lombok-generated.mts';
 import { isClosedByUsing } from './reactive/closed-supplier.mts';
-import { compiledSources, sourceReader } from './lombok/source-text.mts';
-import { withoutFluentCalls } from './fluent/fluent-returns.mts';
+import { projectSources, type SourceLists, sourceReader } from './lombok/source-text.mts';
+import { withoutFluentCalls, type DeclarationCache } from './fluent/fluent-returns.mts';
 import { withGroupedTestCalls } from './floods/ignored-result-floods.mts';
 import { errorProneChecks } from './checks/checks-docs.mts';
 import type { ErrorProneChecks } from './checks/checks-shape.mts';
-import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
+import {
+  fieldOf,
+  listOf,
+  messageOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
-import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
+import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
+import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
-type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
+type ReportContext = Readonly<Record<string, unknown>> & {
+  readonly reportRoot: string;
+  readonly declarations?: DeclarationCache;
+  readonly sourceLists?: SourceLists;
+};
 type Placement = {
   readonly roots: readonly string[];
   readonly lintedRoots: readonly string[];
   readonly outside: Set<string>;
+  readonly skipped: (file: string) => boolean;
 };
 
 const ERROR_PRONE_REPORT = 'errorprone.json';
@@ -34,49 +48,61 @@ function guavaRead(manifest: unknown, testRoots: readonly string[]): (file: stri
   return (file) => fieldOf(manifest, inRoots(file, testRoots) ? 'testGuava' : 'guava') !== false;
 }
 
-export function readErrorProneFindings(context: ReportContext): Finding[] {
-  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
-  if (!existsSync(reportPath)) {
-    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
-  }
+function placementOf(context: ReportContext): Placement {
   const roots = textsOf(context['roots']);
-  const placement = {
+  const manifest = context['manifest'];
+  const moduleDir = textOf(fieldOf(context['module'], 'moduleDir') ?? '');
+  return {
     roots,
     lintedRoots: textsOf(context['lintedRoots']),
     outside: new Set<string>(),
+    skipped: (file: string) => isInOutsideRoot(file, { roots, moduleDir, manifest }),
   };
+}
+
+function reportedFindings(
+  written: unknown,
+  context: ReportContext,
+  placement: Placement,
+): JavaFinding[] {
   const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
-  const report = withEngineDiagnostics(
-    JSON.parse(readFileSync(reportPath, 'utf8')),
-    context.reportRoot,
-  );
+  const report = withEngineDiagnostics(written, context.reportRoot);
   const readSource = sourceReader(context.reportRoot);
   const { diagnostics, crashes, enumsReported } = splitCrashes(report, readSource);
   const checks = errorProneChecks();
   const exempted = withoutExemptCode(diagnostics, readSource, checks);
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
-  const ingested = callUntyped(
-    ingestErrorProne,
-    withoutFluentReturns(exempted, reportRoots, readSource),
-    {
-      resolvePath: (file: string) => lintedPath(file, placement),
-      guava: guavaRead(manifest, testRoots),
-    },
-  );
+  const ingested = ingestErrorProne(withoutFluentReturns(exempted, reportRoots, context), {
+    resolvePath: (file: string) => lintedPath(file, placement),
+    guava: guavaRead(manifest, testRoots),
+  });
   return [
     ...withGroupedTestCalls(
-      listOf(fieldOf(ingested, 'findings'))
-        .filter((finding) => !isFormatterOwned(finding, context['javaStyle']))
-        .map((finding) => fieldsOf(finding)),
+      findingsOf(fieldOf(ingested, 'findings')).filter(
+        (finding) => !isFormatterOwned(finding, context['javaStyle']),
+      ),
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
-    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, roots)]),
-    ...crashNotes(crashes, roots, enumsReported),
+    ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, placement.roots)]),
+    ...crashNotes(crashes, placement.roots, enumsReported),
   ];
 }
 
-function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): Finding {
+export function readErrorProneFindings(context: ReportContext): JavaFinding[] {
+  const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
+  if (!existsSync(reportPath)) {
+    return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
+  }
+  const written = attempt(() => parseJson(readFileSync(reportPath, 'utf8')));
+  if (!written.ok) {
+    const reason = messageOf(written.error);
+    return [toolError('unreadable-report', `Cannot read ${reportPath}: ${reason}`)];
+  }
+  return reportedFindings(written.value, context, placementOf(context));
+}
+
+function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): JavaFinding {
   const files = [...outside].toSorted();
   return toolError(
     'unmapped-path',
@@ -87,7 +113,7 @@ function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): 
 
 function withoutExemptCode(
   diagnostics: unknown,
-  readSource: unknown,
+  readSource: (file: string) => string | undefined,
   checks: ErrorProneChecks,
 ): string {
   if (!Array.isArray(diagnostics)) {
@@ -96,7 +122,7 @@ function withoutExemptCode(
   const texts = new Map<string, unknown>();
   function sourceOf(file: string): unknown {
     if (!texts.has(file)) {
-      texts.set(file, callUntyped(readSource, file));
+      texts.set(file, readSource(file));
     }
     return texts.get(file);
   }
@@ -123,21 +149,21 @@ function projectReportRoots(reportRoot: string, modules: unknown): string[] {
 function withoutFluentReturns(
   json: string,
   reportRoots: readonly string[],
-  readSource: unknown,
+  { declarations = new Map(), sourceLists }: ReportContext,
 ): string {
   const diagnostics: unknown = JSON.parse(json);
   if (!Array.isArray(diagnostics)) {
     return json;
   }
-  const sources = [...new Set(reportRoots.flatMap((root) => textsOf(compiledSources(root))))];
-  return JSON.stringify(callUntyped(withoutFluentCalls, diagnostics, { sources, readSource }));
+  const project = projectSources(reportRoots, sourceLists);
+  return JSON.stringify(withoutFluentCalls(diagnostics, { ...project, cache: declarations }));
 }
 
 function withExceptionRoute(
-  finding: Finding,
+  finding: JavaFinding,
   testRoots: readonly string[],
   checks: ErrorProneChecks,
-): Finding {
+): JavaFinding {
   const findingPath = textOf(finding['path']);
   if (checks.certainBugs.includes(textOf(finding['rule'])) && !inRoots(findingPath, testRoots)) {
     return finding;
@@ -149,16 +175,19 @@ function withExceptionRoute(
 }
 
 function inRoots(file: string, roots: readonly string[]): boolean {
-  return roots.some((root) => file.startsWith(`${root}/`));
+  return roots.some((root) => liesUnderRoot(root, file));
 }
 
-function lintedPath(file: string, { roots, lintedRoots, outside }: Placement): string | undefined {
+function lintedPath(file: string, placement: Placement): string | undefined {
+  const { roots, lintedRoots, outside, skipped } = placement;
   const relatives = projectRelative(file, roots);
   if (relatives.length === 0) {
-    outside.add(file);
+    if (!skipped(file)) {
+      outside.add(file);
+    }
     return undefined;
   }
   return relatives.find((relative) =>
-    lintedRoots.some((sourceRoot) => relative.startsWith(`${sourceRoot}/`)),
+    lintedRoots.some((sourceRoot) => liesUnderRoot(sourceRoot, relative)),
   );
 }

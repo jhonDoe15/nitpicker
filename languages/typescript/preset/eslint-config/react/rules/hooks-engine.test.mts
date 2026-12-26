@@ -1,9 +1,11 @@
 import type { Rule } from 'eslint';
-import hooks from 'eslint-plugin-react-hooks';
+import { policyPlugin } from '../../registry/policy-plugins.mts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayDecorationOf } from '../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 import { ruleNamed } from '../../typed/rule-views.mts';
 import { hooksRule } from './hooks-engine.mts';
+
+const hooks = policyPlugin('eslint-plugin-react-hooks');
 
 const ENGINE_RULE = 'exhaustive-deps';
 const upstream = ruleNamed(hooks.rules, ENGINE_RULE);

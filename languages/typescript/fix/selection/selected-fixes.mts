@@ -1,9 +1,6 @@
-import { singleSuggestionEdit, type SuggestionEdit } from '../suggestions/apply-suggestions.mts';
-import {
-  isListedSuggestion,
-  suggestionName,
-  type LintMessage,
-} from '../suggestions/typed/suggestion-views.mts';
+import { singleSuggestionEdit, textEditOf } from '../suggestions/apply-suggestions.mts';
+import type { LintMessage } from '../suggestions/typed/suggestion-views.mts';
+import { isListedSuggestion, suggestionName } from '../suggestions/suggestion-rules.mts';
 
 type Edit = {
   readonly start: number;
@@ -23,18 +20,6 @@ export function selectedEslintRules(selectedRules: readonly string[]): string[] 
   });
 }
 
-function fixEdit({ fix }: LintMessage): Pick<SuggestionEdit, 'start' | 'end' | 'text'> | undefined {
-  const [start, end] = fix?.range ?? [];
-  return typeof start === 'number' &&
-    typeof end === 'number' &&
-    Number.isInteger(start) &&
-    Number.isInteger(end) &&
-    start <= end &&
-    typeof fix?.text === 'string'
-    ? { start, end, text: fix.text }
-    : undefined;
-}
-
 function editsOf(
   body: string,
   messages: readonly LintMessage[],
@@ -43,7 +28,7 @@ function editsOf(
   return messages
     .filter(({ ruleId }) => ruleId !== undefined && ruleIds.includes(ruleId))
     .flatMap((message): Edit[] => {
-      const fix = fixEdit(message);
+      const fix = textEditOf(message.fix);
       const suggestion =
         fix === undefined && isListedSuggestion(message.ruleId, message.suggestions?.[0]?.messageId)
           ? singleSuggestionEdit(message, body)

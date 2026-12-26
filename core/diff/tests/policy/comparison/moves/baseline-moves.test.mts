@@ -13,8 +13,6 @@ import { renameFile, writeFiles } from '../../../../git/test-support/fixture-fil
 
 const { createRepository } = useQualityDiffRepositories();
 
-const movesOf: (movesFile: unknown) => Map<string, string> = readMovesFile;
-
 function recordingAnalyzer(seen: unknown[]) {
   const analyzer = fakeAnalyzer();
   return {
@@ -22,7 +20,7 @@ function recordingAnalyzer(seen: unknown[]) {
     createInvocation(context: unknown) {
       seen.push([
         fieldOf(context, 'snapshot'),
-        [...movesOf(fieldOf(context, 'baselineMovesFile'))],
+        [...readMovesFile(fieldOf(context, 'baselineMovesFile'))],
       ]);
       return analyzer.createInvocation(context);
     },
@@ -30,7 +28,7 @@ function recordingAnalyzer(seen: unknown[]) {
 }
 
 describe('quality diff moves handed to the head analyzers', () => {
-  it('gives the head run the renamed paths and the base run none', () => {
+  it('gives the head run the renamed paths and the base run none', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/old-name.ts': 'export const source = true;\n',
@@ -39,7 +37,10 @@ describe('quality diff moves handed to the head analyzers', () => {
     commit(repository.root, 'rename source');
     const seen: unknown[] = [];
 
-    runQualityDiff({ ...comparisonOptions(repository), analyzers: [recordingAnalyzer(seen)] });
+    await runQualityDiff({
+      ...comparisonOptions(repository),
+      analyzers: [recordingAnalyzer(seen)],
+    });
 
     expect(seen.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
       ['base', []],
@@ -47,7 +48,7 @@ describe('quality diff moves handed to the head analyzers', () => {
     ]);
   });
 
-  it('gives the head run no moves file when nothing was renamed', () => {
+  it('gives the head run no moves file when nothing was renamed', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -56,7 +57,10 @@ describe('quality diff moves handed to the head analyzers', () => {
     commit(repository.root, 'edit source');
     const seen: unknown[] = [];
 
-    runQualityDiff({ ...comparisonOptions(repository), analyzers: [recordingAnalyzer(seen)] });
+    await runQualityDiff({
+      ...comparisonOptions(repository),
+      analyzers: [recordingAnalyzer(seen)],
+    });
 
     expect(seen.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
       ['base', []],

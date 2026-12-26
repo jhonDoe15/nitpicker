@@ -1,23 +1,27 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { rootIdentifier } from '../lifecycles/scope/close-owners.mts';
 import { importedBindings } from '../security/imported-names.mts';
 import { nameOf, type VisitorKeys } from '../typed/node-views.mts';
-import { isCallback } from '../typed/syntax-views.mts';
+import { isCallback, unwrapOf } from '../typed/syntax-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 import { middlewareIn } from './middleware-names.mts';
-import { type MemberCall } from '../events/emitter-creations.mts';
-import { walk, type Bindings, type Facts, type MaybeNode } from './nest-facts.mts';
+import { walk, type Bindings, type Facts, type MaybeNode, type MemberCall } from './nest-facts.mts';
 import { isAuthName } from './shapes.mts';
 
 export { nestFacts } from './nest-facts.mts';
-export type Route = Facts & { readonly node: TSESTree.CallExpression };
-
 type RouteState = {
   readonly receivers: Set<string>;
   readonly scoped: Map<string, string[]>;
 };
 
+const ROOT_WRAPPERS = [
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.ChainExpression,
+];
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'all', 'options', 'head']);
 const ROUTER_MODULES = ['express', 'fastify', 'koa-router', '@koa/router', 'restify', 'hono'];
+const SCOPE_METHODS = new Set(['use', 'addHook']);
 const FACTORIES = new Set(['express', 'Router', 'fastify', 'Fastify', 'Hono', 'createServer']);
 const FRAMEWORK_TYPES = new Set([
   'Express',
@@ -61,40 +65,42 @@ function isFrameworkModule(module: string): boolean {
   return ROUTER_MODULES.includes(module) || module.startsWith('@fastify/');
 }
 
-function unwrapped(node: MaybeNode): MaybeNode {
-  const pending = [node];
-  for (const current of pending) {
-    if (current?.type === AST_NODE_TYPES.TSAsExpression) {
-      pending.push(current.expression);
-    }
-  }
-  return pending.at(-1);
-}
-
 function calleeLeaf(callee: TSESTree.Node): string | undefined {
   return callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : nameOf(callee);
 }
 
+function isFrameworkCallee(callee: TSESTree.Node, bindings: Bindings): boolean {
+  const root = chainEnd(unwrapOf(callee, ROOT_WRAPPERS), (current) =>
+    current.type === AST_NODE_TYPES.MemberExpression
+      ? unwrapOf(current.object, ROOT_WRAPPERS)
+      : undefined,
+  );
+  const module = bindings.get(nameOf(root) ?? '')?.module;
+  return module !== undefined && isFrameworkModule(module);
+}
+
 function isRouterFactory(init: MaybeNode, bindings: Bindings): boolean {
-  const call = unwrapped(init);
+  const call = unwrapOf(init, [AST_NODE_TYPES.TSAsExpression]);
   if (call?.type !== AST_NODE_TYPES.CallExpression && call?.type !== AST_NODE_TYPES.NewExpression) {
     return false;
   }
-  const root = rootIdentifier(call.callee);
-  const module = root === undefined ? undefined : bindings.get(root.name)?.module;
-  return (
-    module !== undefined &&
-    isFrameworkModule(module) &&
-    FACTORIES.has(calleeLeaf(call.callee) ?? '')
-  );
+  return isFrameworkCallee(call.callee, bindings) && FACTORIES.has(String(calleeLeaf(call.callee)));
 }
 
-function isTypedReceiver(node: TSESTree.Node): node is TSESTree.Identifier {
+function frameworkTypeName(name: TSESTree.EntityName, bindings: Bindings): string | undefined {
+  if (name.type !== AST_NODE_TYPES.TSQualifiedName) {
+    return nameOf(name);
+  }
+  const module = bindings.get(nameOf(name.left) ?? '')?.module;
+  return module !== undefined && isFrameworkModule(module) ? name.right.name : undefined;
+}
+
+function isTypedReceiver(node: TSESTree.Node, bindings: Bindings): node is TSESTree.Identifier {
   const reference =
     node.type === AST_NODE_TYPES.Identifier ? node.typeAnnotation?.typeAnnotation : undefined;
   return (
     reference?.type === AST_NODE_TYPES.TSTypeReference &&
-    FRAMEWORK_TYPES.has(nameOf(reference.typeName) ?? '')
+    FRAMEWORK_TYPES.has(frameworkTypeName(reference.typeName, bindings) ?? '')
   );
 }
 
@@ -113,7 +119,7 @@ function collectSyntax(
     ) {
       receivers.add(node.id.name);
     }
-    if (isTypedReceiver(node)) {
+    if (isTypedReceiver(node, bindings)) {
       receivers.add(node.name);
     }
     if (node.type === AST_NODE_TYPES.CallExpression) {
@@ -135,27 +141,28 @@ function registersPlugin(call: MemberCall, receivers: ReadonlySet<string>): stri
 }
 
 function isRouteHandler(node: MaybeNode): boolean {
-  return (
-    node !== undefined &&
-    node.type !== AST_NODE_TYPES.Literal &&
-    node.type !== AST_NODE_TYPES.ObjectExpression
-  );
+  return node?.type !== AST_NODE_TYPES.Literal && node?.type !== AST_NODE_TYPES.ObjectExpression;
 }
 
 function isOpenPath(node: MaybeNode): boolean {
   return node?.type === AST_NODE_TYPES.Literal && OPEN_PATH.test(String(node.value).toLowerCase());
 }
 
-function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | undefined {
-  const { callee } = node;
-  const receiver = receiverName(callee);
-  const method = nameOf(callee.property) ?? '';
-  const isScope = method === 'use' || method === 'addHook';
-  const isRoute =
+function isRegistration(node: MemberCall, method: string): boolean {
+  return (
     HTTP_METHODS.has(method) &&
     node.arguments.length >= 2 &&
     isPath(node.arguments[0]) &&
-    isRouteHandler(node.arguments.at(-1));
+    isRouteHandler(node.arguments.at(-1))
+  );
+}
+
+function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Facts | undefined {
+  const { callee } = node;
+  const receiver = receiverName(callee);
+  const method = String(nameOf(callee.property));
+  const isScope = SCOPE_METHODS.has(method);
+  const isRoute = isRegistration(node, method);
   if (receiver === undefined || !receivers.has(receiver) || !(isScope || isRoute)) {
     return undefined;
   }
@@ -163,13 +170,12 @@ function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | u
   const names = candidates
     .flatMap((arg) => (isPath(arg) ? [] : middlewareIn(arg)))
     .filter(isAuthName);
+  const shared = scoped.get(receiver) ?? [];
   if (isScope) {
-    scoped.set(receiver, [...(scoped.get(receiver) ?? []), ...names]);
+    scoped.set(receiver, [...shared, ...names]);
     return undefined;
   }
-  const shared = scoped.get(receiver) ?? [];
   return {
-    node,
     shapes: new Set([...names, ...shared]),
     isAuth: names.length + shared.length > 0,
     isPublic: isOpenPath(node.arguments[0]),
@@ -179,7 +185,7 @@ function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | u
 export function routeFacts(
   program: TSESTree.Program,
   visitorKeys: VisitorKeys,
-): { readonly routes: Route[] } {
+): { readonly routes: Facts[] } {
   const bindings = importedBindings(program);
   if (![...bindings.values()].some(({ module }) => isFrameworkModule(module))) {
     return { routes: [] };
@@ -190,7 +196,7 @@ export function routeFacts(
     (node): node is MemberCall =>
       node.callee.type === AST_NODE_TYPES.MemberExpression && !node.callee.computed,
   );
-  const routes: (Route | undefined)[] = [];
+  const routes: (Facts | undefined)[] = [];
   for (const node of members) {
     const plugin = registersPlugin(node, receivers);
     if (plugin !== undefined) {

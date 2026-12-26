@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
+import { capacityOf } from './capacity.mts';
+import { monorepoCli } from '../test-support/monorepo-cli.mts';
+import type { ProjectRow } from '../../project-types.mts';
+
+const git = useGitFixtures();
+const CPUS = 16;
+
+function row(absolute: string, selected = true): ProjectRow {
+  return {
+    project: {
+      path: absolute,
+      folder: absolute,
+      absolute,
+      repoPath: absolute,
+      overlay: undefined,
+      preset: 'typescript',
+      sharedFiles: [],
+    },
+    selection: { path: absolute, selected },
+  };
+}
+
+function project(files: number): ProjectRow {
+  const names = Array.from({ length: files }, (_, index) => `src/f${String(index)}.ts`);
+  return row(git.createGitRepository(Object.fromEntries(names.map((name) => [name, '']))).root);
+}
+
+describe('how many projects run at once', () => {
+  it('runs one at a time when only one is selected', () => {
+    const rows = [row('a'), row('b', false)];
+    const capacity = capacityOf(rows, monorepoCli(), CPUS);
+
+    expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([1, [1, 1]]);
+  });
+
+  it('runs one at a time when the analyzers run in this process', () => {
+    const cli = { ...monorepoCli({ jobs: 2 }), analyzers: [] };
+
+    expect([
+      capacityOf([row('a'), row('b')], cli, CPUS).slots,
+      capacityOf([row('a'), row('b')], { ...cli, projectWorker: 'w.mjs' }, CPUS).slots,
+    ]).toEqual([1, 2]);
+  });
+
+  it('takes the requested jobs, at most one per selected project', () => {
+    const rows = [row('a'), row('b'), row('c')];
+
+    expect([2, 9, 0].map((jobs) => capacityOf(rows, monorepoCli({ jobs }), CPUS).slots)).toEqual([
+      2, 3, 1,
+    ]);
+  });
+
+  it('gives a project more CPUs the more files it has', () => {
+    const rows = [project(1), project(101), project(501)];
+    const capacity = capacityOf(rows, monorepoCli(), CPUS);
+
+    expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([
+      CPUS,
+      [1, 2, 4],
+    ]);
+    expect(capacity.weightOf(row('unknown'))).toBe(CPUS);
+  });
+
+  it('runs one at a time when no two projects fit on the CPUs together', () => {
+    const rows = [project(101), project(101)];
+    const capacity = capacityOf(rows, monorepoCli(), 3);
+
+    expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([1, [1, 1]]);
+  });
+});

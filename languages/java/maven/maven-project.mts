@@ -1,5 +1,5 @@
 import { isPublished, isTrue } from './configuration/publishing.mts';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   type XmlElement,
@@ -10,22 +10,23 @@ import {
 } from '../../../shared/ingest/report-records.mts';
 import { messageOf } from '../../../shared/values/readers.mts';
 import {
-  type JacocoSettings,
-  type ModuleLayout,
   DIRECTORY,
   configured,
   jacocoSettings,
   layoutOf,
   resolvedText,
 } from './configuration/module-layout.mts';
-import type { KotlinRoots } from './typed/kotlin-types.mts';
+import type { CompilerSettings } from './compile-sets/compiler-types.mts';
+import type { MavenModule } from './typed/maven-values.mts';
 import { executionsWithGoal, pluginsOf, textAt } from './configuration/pom-elements.mts';
 import { compilerSettings } from './errorprone/maven-compiler.mts';
 import { kotlinRoots } from './kotlin/kotlin-roots.mts';
 import { testJvmArguments } from './configuration/surefire-jvm.mts';
-import { isStrictlyInside } from '../../../shared/filesystem.mts';
+import { isStrictlyInside, isFile } from '../../../shared/filesystem.mts';
 import { coordinates, requiredCoordinates } from './reactor/required-coordinates.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+
+const INTEGRATION_TEST = 'integration-test';
 
 const JACOCO = 'org.jacoco:jacoco-maven-plugin';
 const SUREFIRE = 'org.apache.maven.plugins:maven-surefire-plugin';
@@ -33,24 +34,7 @@ const FAILSAFE = 'org.apache.maven.plugins:maven-failsafe-plugin';
 
 const FAILSAFE_SKIPS = ['skip', 'skipITs', 'skipTests'];
 const SKIP_PROPERTIES = ['skipITs', 'skipTests'];
-type MavenModule = ModuleLayout &
-  JacocoSettings & {
-    readonly basedir: string;
-    readonly pomFile: string;
-    readonly coordinates: string;
-    readonly packaging: string;
-    readonly buildDirectory: string;
-    readonly surefireReports: string;
-    readonly failsafeReports: string;
-    readonly runsFailsafe: boolean;
-    readonly testJvmArgs: string[];
-    readonly integrationTestJvmArgs: string[];
-    readonly published: boolean;
-    readonly archunitIncludes: string | undefined;
-    readonly compiler: unknown;
-    readonly requires: string[];
-  };
-export type ReactorModule = MavenModule & { readonly kotlin: KotlinRoots | undefined };
+type JvmModule = Omit<MavenModule, 'kotlin'>;
 type ModuleFiles = { readonly basedir: string; readonly pomFile: string };
 
 const VERIFY_BUILD = [
@@ -76,7 +60,7 @@ function runsFailsafe(project: XmlElement, plugin: XmlElement | undefined): bool
   ) {
     return false;
   }
-  return executionsWithGoal(plugin, 'integration-test').some(
+  return executionsWithGoal(plugin, INTEGRATION_TEST).some(
     (execution) =>
       textAt(execution, 'phase') !== 'none' &&
       !FAILSAFE_SKIPS.some((name) => isTrue(configured(execution, plugin, name))),
@@ -98,7 +82,7 @@ function packagingOf(project: XmlElement): string {
   return textAt(project, 'packaging') ?? 'jar';
 }
 
-function moduleCompiler(project: XmlElement): unknown {
+function moduleCompiler(project: XmlElement): CompilerSettings | undefined {
   if (packagingOf(project) === 'pom') {
     return undefined;
   }
@@ -109,15 +93,15 @@ function moduleCompiler(project: XmlElement): unknown {
   }
 }
 
-function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles): MavenModule {
+function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles): JvmModule {
   const build = childAt(project, 'build');
   const plugins = pluginsOf(project);
   const buildDirectory = resolvedText(build, basedir, DIRECTORY) ?? path.join(basedir, 'target');
   const surefire = plugins.get(SUREFIRE);
   const failsafe = plugins.get(FAILSAFE);
   const reports = setting(surefire, 'test', 'reportsDirectory');
-  const failsafeReports = setting(failsafe, 'integration-test', 'reportsDirectory');
-  const integrationTests = defaultExecution(failsafe, 'integration-test');
+  const failsafeReports = setting(failsafe, INTEGRATION_TEST, 'reportsDirectory');
+  const integrationTests = defaultExecution(failsafe, INTEGRATION_TEST);
   return {
     basedir,
     pomFile,
@@ -144,12 +128,12 @@ function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles):
   };
 }
 
-function withKotlin(project: XmlElement, module: MavenModule): ReactorModule {
+function withKotlin(project: XmlElement, module: JvmModule): MavenModule {
   return { ...module, kotlin: kotlinRoots(project, module) };
 }
 
 function rawCoordinates(pomFile: string): string | undefined {
-  return existsSync(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
+  return isFile(pomFile) ? coordinates(parseXml(readFileSync(pomFile, 'utf8'))) : undefined;
 }
 
 function pomFileOf(directory: string, module: string): string {
@@ -168,15 +152,16 @@ function matchProject(pomFile: string, candidates: readonly XmlElement[]): XmlEl
     return exact;
   }
   const basedir = path.dirname(pomFile);
-  const [nearest] = candidates
-    .flatMap((project) => {
-      const build = textAt(project, 'build', DIRECTORY);
-      return build !== undefined && isStrictlyInside(basedir, build) ? [{ project, build }] : [];
-    })
-    .sort(
-      (left, right) =>
-        depth(path.relative(basedir, left.build)) - depth(path.relative(basedir, right.build)),
-    );
+  const enclosing = candidates.flatMap((project) => {
+    const build = textAt(project, 'build', DIRECTORY);
+    return build !== undefined && isStrictlyInside(basedir, build)
+      ? [{ project, depth: depth(path.relative(basedir, build)) }]
+      : [];
+  });
+  const nearest =
+    enclosing.length === 0
+      ? undefined
+      : enclosing.reduce((best, found) => (found.depth < best.depth ? found : best));
   if (nearest === undefined) {
     throw new Error(
       `Maven module ${pomFile} is not in the effective POM; nitpicker cannot read it`,
@@ -204,10 +189,10 @@ function moduleDirectory(
   return basedir;
 }
 
-export function readReactor(projectRoot: string, effectivePom: string): ReactorModule[] {
+export function readReactor(projectRoot: string, effectivePom: string): MavenModule[] {
   const document = parseXml(effectivePom);
   const candidates = document.name === 'projects' ? childrenNamed(document, 'project') : [document];
-  const modules: ReactorModule[] = [];
+  const modules: MavenModule[] = [];
   const pending = [path.join(projectRoot, 'pom.xml')];
   for (const pomFile of pending) {
     const basedir = moduleDirectory(projectRoot, pomFile, modules);

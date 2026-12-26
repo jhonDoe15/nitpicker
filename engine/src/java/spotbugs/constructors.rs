@@ -1,7 +1,7 @@
 //! CT_CONSTRUCTOR_THROW: an exception can leave a constructor of a class that can be subclassed, which leaves a
 //! half-built object a finalizer could get hold of. An anonymous class counts too: its field initializers and
 //! initializer blocks run in the constructor the compiler writes for it.
-use super::handlers::{caught, catch_types, closing, declares, Guard, UNKNOWN};
+use super::handlers::{Guard, UNKNOWN, catch_types, caught, closing, declares};
 use super::{Context, lombok, names, place};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::has_modifier;
@@ -34,11 +34,30 @@ struct Scan<'c, 'a, 't> {
 impl<'t> Scan<'_, '_, 't> {
     /// A `switch` used as a value without a `default`: the compiler adds a throw for the case nothing matches.
     fn may_not_match(&self, switch: Node) -> bool {
-        let as_value = parent(switch).is_some_and(|around| !matches!(around.kind(), "block" | "switch_block_statement_group" | "switch_rule" | "expression_statement" | "labeled_statement" | "if_statement" | "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement" | "constructor_body" | "program"));
+        let as_value = parent(switch).is_some_and(|around| {
+            !matches!(
+                around.kind(),
+                "block"
+                    | "switch_block_statement_group"
+                    | "switch_rule"
+                    | "expression_statement"
+                    | "labeled_statement"
+                    | "if_statement"
+                    | "for_statement"
+                    | "enhanced_for_statement"
+                    | "while_statement"
+                    | "do_statement"
+                    | "constructor_body"
+                    | "program"
+            )
+        });
         let mut has_default = false;
         if let Some(body) = switch.child_by_field_name("body") {
             for group in children(body) {
-                has_default |= children(group).into_iter().filter(|part| part.kind() == "switch_label").any(|label| self.context.text(label).contains("default"));
+                has_default |= children(group)
+                    .into_iter()
+                    .filter(|part| part.kind() == "switch_label")
+                    .any(|label| self.context.text(label).contains("default"));
             }
         }
         as_value && !has_default
@@ -46,32 +65,60 @@ impl<'t> Scan<'_, '_, 't> {
 
     /// `clone()` of an array declares no exception, unlike `Object.clone()`.
     fn array_clone(&self, call: Node) -> bool {
-        call.child_by_field_name("name").is_some_and(|name| self.context.text(name) == "clone")
-            && call.child_by_field_name("object").and_then(|object| self.context.resolver.type_of(object)).is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)))
+        call.child_by_field_name("name")
+            .is_some_and(|name| self.context.text(name) == "clone")
+            && call
+                .child_by_field_name("object")
+                .and_then(|object| self.context.resolver.type_of(object))
+                .is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)))
     }
 
     /// What a call can throw as far as SpotBugs looks: the declared exceptions, or what leaves the body of a
     /// method of the same class.
     fn call(&self, call: Node<'t>) -> Vec<String> {
-        let Some(found) = self.context.resolver.resolve_call(call) else { return Vec::new() };
+        let Some(found) = self.context.resolver.resolve_call(call) else {
+            return Vec::new();
+        };
         if found.declaring != self.own {
             return declares(&found.method);
         }
-        let name = call.child_by_field_name("name").map(|name| self.context.text(name)).unwrap_or_default();
+        let name = call
+            .child_by_field_name("name")
+            .map_or_default(|name| self.context.text(name));
         let signatures = self.signatures.get_or_init(|| {
-            let named = |method: &Node| method.child_by_field_name("name").map(|declared| self.context.text(declared).to_string()).unwrap_or_default();
-            self.methods.iter().map(|method| (named(method), self.context.resolver.parameters(method.child_by_field_name("parameters")).0)).collect()
+            let named = |method: &Node| {
+                method
+                    .child_by_field_name("name")
+                    .map_or_default(|declared| self.context.text(declared).to_string())
+            };
+            self.methods
+                .iter()
+                .map(|method| {
+                    (
+                        named(method),
+                        self.context
+                            .resolver
+                            .parameters(method.child_by_field_name("parameters"))
+                            .0,
+                    )
+                })
+                .collect()
         });
-        let target = signatures.iter().position(|(declared, formals)| declared == name && *formals == found.method.parameters).map(|at| &self.methods[at]);
+        let target = signatures
+            .iter()
+            .position(|(declared, formals)| declared == name && *formals == found.method.parameters)
+            .map(|at| &self.methods[at]);
         let mut thrown = declares(&found.method);
-        thrown.extend(target.map(|target| self.leaving(*target)).unwrap_or_default());
+        thrown.extend(target.map_or_default(|target| self.leaving(*target)));
         thrown
     }
 
     /// `this(...)`: what leaves the constructor of the same class it names, not counting what that one gets from
     /// a further `this(...)`.
     fn delegated(&self, invocation: Node<'t>) -> Vec<String> {
-        let mut arguments = invocation.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let mut arguments = invocation
+            .child_by_field_name("arguments")
+            .map_or_default(named_children);
         arguments.retain(|argument| !argument.kind().ends_with("comment"));
         let resolver = self.context.resolver;
         let current = crate::engine::source::ancestor(invocation, &["constructor_declaration"]);
@@ -79,14 +126,32 @@ impl<'t> Scan<'_, '_, 't> {
             .constructors
             .iter()
             .filter(|constructor| Some(**constructor) != current)
-            .map(|constructor| (*constructor, resolver.parameters(constructor.child_by_field_name("parameters")).0))
+            .map(|constructor| {
+                (
+                    *constructor,
+                    resolver.parameters(constructor.child_by_field_name("parameters")).0,
+                )
+            })
             .filter(|(_, formals)| formals.len() == arguments.len())
             .collect();
         // Types are only asked for when the number of arguments leaves a choice, and then once per argument.
         let chosen = if others.len() > 1 {
-            let actual: Vec<Option<crate::java::types::model::Type>> = arguments.iter().map(|argument| resolver.type_of(*argument)).collect();
-            let exact = others.iter().find(|(_, formals)| formals.iter().zip(&actual).all(|(formal, actual)| actual.as_ref().is_some_and(|actual| actual.erased().name() == formal.name())));
-            let fits = others.iter().find(|(_, formals)| formals.iter().zip(&actual).all(|(formal, actual)| actual.as_ref().is_none_or(|actual| resolver.assignable(actual, formal, false))));
+            let actual: Vec<Option<crate::java::types::model::Type>> =
+                arguments.iter().map(|argument| resolver.type_of(*argument)).collect();
+            let exact = others.iter().find(|(_, formals)| {
+                formals.iter().zip(&actual).all(|(formal, actual)| {
+                    actual
+                        .as_ref()
+                        .is_some_and(|actual| actual.erased().name() == formal.name())
+                })
+            });
+            let fits = others.iter().find(|(_, formals)| {
+                formals.iter().zip(&actual).all(|(formal, actual)| {
+                    actual
+                        .as_ref()
+                        .is_none_or(|actual| resolver.assignable(actual, formal, false))
+                })
+            });
             exact.or(fits).or(others.first())
         } else {
             others.first()
@@ -97,7 +162,11 @@ impl<'t> Scan<'_, '_, 't> {
         }
         let found = self.sites(*target);
         self.delegating.set(false);
-        let mut types: Vec<String> = found.into_iter().filter(|(at, _, _)| at.kind() != "explicit_constructor_invocation").map(|(_, thrown, _)| thrown).collect();
+        let mut types: Vec<String> = found
+            .into_iter()
+            .filter(|(at, _, _)| at.kind() != "explicit_constructor_invocation")
+            .map(|(_, thrown, _)| thrown)
+            .collect();
         types.sort();
         types.dedup();
         types
@@ -119,7 +188,9 @@ impl<'t> Scan<'_, '_, 't> {
     /// The places where an exception leaves a method or constructor of the class, first one first.
     fn sites(&self, target: Node<'t>) -> Vec<Site<'t>> {
         let mut sites = Vec::new();
-        let Some(body) = target.child_by_field_name("body") else { return sites };
+        let Some(body) = target.child_by_field_name("body") else {
+            return sites;
+        };
         if target.kind() == "constructor_declaration" && delegation(body).is_none_or(|called| called != "this") {
             for member in &self.shared {
                 self.walk(*member, &Guard::Open, false, &mut sites);
@@ -129,14 +200,20 @@ impl<'t> Scan<'_, '_, 't> {
             self.walk(body, &Guard::Open, true, &mut sites);
             return sites;
         }
-        sites.extend(lombok::checked_parameter(self.context, target).map(|checked| (checked, "java.lang.NullPointerException".to_string(), false)));
+        sites.extend(
+            lombok::checked_parameter(self.context, target)
+                .map(|checked| (checked, "java.lang.NullPointerException".to_string(), false)),
+        );
         let mut inside = Vec::new();
         self.walk(body, &Guard::Open, false, &mut inside);
-        let delegated = named_children(body).into_iter().find(|part| part.kind() == "explicit_constructor_invocation");
+        let delegated = named_children(body)
+            .into_iter()
+            .find(|part| part.kind() == "explicit_constructor_invocation");
         if lombok::annotated(self.context, target, "SneakyThrows") {
             inside.retain(|site| within(delegated, site.0));
         }
-        let (early, late): (Vec<Site<'t>>, Vec<Site<'t>>) = inside.into_iter().partition(|site| site.2 || within(delegated, site.0));
+        let (early, late): (Vec<Site<'t>>, Vec<Site<'t>>) =
+            inside.into_iter().partition(|site| site.2 || within(delegated, site.0));
         early.into_iter().chain(sites).chain(late).collect()
     }
 
@@ -149,9 +226,18 @@ impl<'t> Scan<'_, '_, 't> {
         }
         if kind == "try_statement" || kind == "try_with_resources_statement" {
             let catches = catch_types(self.context, node);
-            let cleanup = children(node).into_iter().filter(|part| part.kind() == "finally_clause").flat_map(named_children).flat_map(named_children).any(|part| !part.kind().ends_with("comment"));
+            let cleanup = children(node)
+                .into_iter()
+                .filter(|part| part.kind() == "finally_clause")
+                .flat_map(named_children)
+                .flat_map(named_children)
+                .any(|part| !part.kind().ends_with("comment"));
             let passes = if cleanup { Guard::Passes } else { guard.clone() };
-            let around = if catches.is_empty() { passes.clone() } else { Guard::Takes(catches) };
+            let around = if catches.is_empty() {
+                passes.clone()
+            } else {
+                Guard::Takes(catches)
+            };
             let resources = kind == "try_with_resources_statement";
             for part in children(node) {
                 match part.kind() {
@@ -160,9 +246,17 @@ impl<'t> Scan<'_, '_, 't> {
                     "block" if resources => {
                         self.walk(part, &Guard::Closes, method, sites);
                         // Without a way out of the body at its end the compiler leaves the closing call out.
-                        let ends = named_children(part).into_iter().rfind(|last| !last.kind().ends_with("comment")).is_some_and(|last| last.kind() == "throw_statement");
+                        let ends = named_children(part)
+                            .into_iter()
+                            .rfind(|last| !last.kind().ends_with("comment"))
+                            .is_some_and(|last| last.kind() == "throw_statement");
                         let closing = if ends { Vec::new() } else { closing(self.context, node) };
-                        sites.extend(closing.into_iter().filter(|thrown| !caught(self.context, thrown, &around, method)).map(|thrown| (part, thrown, false)));
+                        sites.extend(
+                            closing
+                                .into_iter()
+                                .filter(|thrown| !caught(self.context, thrown, &around, method))
+                                .map(|thrown| (part, thrown, false)),
+                        );
                     }
                     _ => self.walk(part, &around, method, sites),
                 }
@@ -171,7 +265,12 @@ impl<'t> Scan<'_, '_, 't> {
         }
         if kind == "synchronized_statement" {
             for part in children(node) {
-                self.walk(part, if part.kind() == "block" { &Guard::Passes } else { guard }, method, sites);
+                self.walk(
+                    part,
+                    if part.kind() == "block" { &Guard::Passes } else { guard },
+                    method,
+                    sites,
+                );
             }
             return;
         }
@@ -184,15 +283,28 @@ impl<'t> Scan<'_, '_, 't> {
             // arguments ends the early part.
             let mut created = Vec::new();
             crate::engine::source::walk(node, |inner| {
-                let hidden = crate::engine::source::ancestor(inner, &["lambda_expression", "class_body"]).is_some_and(|around| around.start_byte() > node.start_byte());
+                let hidden = crate::engine::source::ancestor(inner, &["lambda_expression", "class_body"])
+                    .is_some_and(|around| around.start_byte() > node.start_byte());
                 if inner.kind() == "object_creation_expression" && !hidden {
                     created.push((inner.start_byte(), inner.end_byte()));
                 }
             });
-            let late = |at: Node| created.iter().any(|(start, end)| *end <= at.end_byte() && !(*start <= at.start_byte() && at.end_byte() <= *end));
+            let late = |at: Node| {
+                created
+                    .iter()
+                    .any(|(start, end)| *end <= at.end_byte() && !(*start <= at.start_byte() && at.end_byte() <= *end))
+            };
             sites.extend(early.into_iter().map(|(at, thrown, _)| (at, thrown, !late(at))));
-            if node.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this") {
-                sites.extend(self.delegated(node).into_iter().filter(|thrown| !caught(self.context, thrown, guard, false)).map(|thrown| (node, thrown, false)));
+            if node
+                .child_by_field_name("constructor")
+                .is_some_and(|called| called.kind() == "this")
+            {
+                sites.extend(
+                    self.delegated(node)
+                        .into_iter()
+                        .filter(|thrown| !caught(self.context, thrown, guard, false))
+                        .map(|thrown| (node, thrown, false)),
+                );
             }
             return;
         }
@@ -202,11 +314,17 @@ impl<'t> Scan<'_, '_, 't> {
         let thrown = match kind {
             "throw_statement" => {
                 // A value typed `Throwable` is one a `catch (Throwable t)` passes on: SpotBugs does not count it.
-                let value = node.named_child(0).and_then(|value| self.context.resolver.type_of(value));
+                let value = node
+                    .named_child(0)
+                    .and_then(|value| self.context.resolver.type_of(value));
                 let thrown = value.map_or_else(|| UNKNOWN.to_string(), |kind| kind.erased().name());
                 // An exception class missing from the class path is one SpotBugs cannot follow: it does not count.
                 let missing = thrown != UNKNOWN && self.context.resolver.index.get(&thrown).is_none();
-                if thrown == "java.lang.Throwable" || missing { Vec::new() } else { vec![thrown] }
+                if thrown == "java.lang.Throwable" || missing {
+                    Vec::new()
+                } else {
+                    vec![thrown]
+                }
             }
             "switch_expression" if self.may_not_match(node) => vec!["java.lang.MatchException".to_string()],
             "assert_statement" => vec!["java.lang.AssertionError".to_string()],
@@ -215,16 +333,27 @@ impl<'t> Scan<'_, '_, 't> {
             _ => Vec::new(),
         };
         let every = method && kind == "method_invocation";
-        sites.extend(thrown.into_iter().filter(|thrown| !caught(self.context, thrown, guard, every)).map(|thrown| (node, thrown, false)));
+        sites.extend(
+            thrown
+                .into_iter()
+                .filter(|thrown| !caught(self.context, thrown, guard, every))
+                .map(|thrown| (node, thrown, false)),
+        );
     }
 }
 
 /// A class whose `finalize()` is final, its own or inherited, cannot be attacked this way.
 fn sealed_finalizer(context: &Context, own: &str) -> bool {
     let index = context.resolver.index;
-    index.lineage(own).iter().filter_map(|class| index.get(class)).any(|class| {
-        class.methods.iter().any(|method| method.name == "finalize" && method.parameters.is_empty() && method.flags & flag::FINAL != 0)
-    })
+    index
+        .lineage(own)
+        .iter()
+        .filter_map(|class| index.get(class))
+        .any(|class| {
+            class.methods.iter().any(|method| {
+                method.name == "finalize" && method.parameters.is_empty() && method.flags & flag::FINAL != 0
+            })
+        })
 }
 
 pub fn constructor_throw(context: &Context, class: Node) {
@@ -232,13 +361,23 @@ pub fn constructor_throw(context: &Context, class: Node) {
     if !anonymous && (class.kind() != "class_declaration" || has_modifier(class, "final")) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
-    let Some(body) = children(class).into_iter().find(|part| part.kind() == "class_body") else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
+    let Some(body) = children(class).into_iter().find(|part| part.kind() == "class_body") else {
+        return;
+    };
     if sealed_finalizer(context, &own) {
         return;
     }
     let members = children(body);
-    let of_kind = |kind: &str| members.iter().filter(|member| member.kind() == kind).copied().collect::<Vec<Node>>();
+    let of_kind = |kind: &str| {
+        members
+            .iter()
+            .filter(|member| member.kind() == kind)
+            .copied()
+            .collect::<Vec<Node>>()
+    };
     let shared: Vec<Node> = members
         .iter()
         .filter(|member| match member.kind() {
@@ -249,19 +388,49 @@ pub fn constructor_throw(context: &Context, class: Node) {
         .copied()
         .collect();
     let constructors = of_kind("constructor_declaration");
-    if super::hardened() && !anonymous && !constructors.is_empty() && constructors.iter().all(|constructor| has_modifier(*constructor, "private"))
+    if super::hardened()
+        && !anonymous
+        && !constructors.is_empty()
+        && constructors
+            .iter()
+            .all(|constructor| has_modifier(*constructor, "private"))
         && !super::lombok::writes_constructors(context, class)
         && !extended_in_file(context, &own)
     {
         return;
     }
-    let scan = Scan { context, own: &own, methods: of_kind("method_declaration"), signatures: std::cell::OnceCell::new(), constructors: constructors.clone(), shared, leaves: RefCell::new(HashMap::new()), delegating: std::cell::Cell::new(false) };
-    let outer = if anonymous { None } else { crate::java::javac::instance_around(context.resolver, class) };
+    let scan = Scan {
+        context,
+        own: &own,
+        methods: of_kind("method_declaration"),
+        signatures: std::cell::OnceCell::new(),
+        constructors: constructors.clone(),
+        shared,
+        leaves: RefCell::new(HashMap::new()),
+        delegating: std::cell::Cell::new(false),
+    };
+    let outer = if anonymous {
+        None
+    } else {
+        crate::java::javac::instance_around(context.resolver, class)
+    };
     let report = |declaration: Node, site: Node| {
-        let label = if anonymous { names::anonymous(context, &own, class) } else { names::method(context, &own, declaration, outer.as_deref()) };
+        let label = if anonymous {
+            names::anonymous(context, &own, class)
+        } else {
+            names::method(context, &own, declaration, outer.as_deref())
+        };
         let class = names::binary(context, &own);
         let message = format!("Exception thrown in class {class} at {label} {TAIL}");
-        context.report_listed("CT_CONSTRUCTOR_THROW", declaration, site_line(context, site), message, place::function(&label), 2, vec![class, label]);
+        context.report_listed(
+            "CT_CONSTRUCTOR_THROW",
+            declaration,
+            site_line(context, site),
+            message,
+            place::function(&label),
+            2,
+            vec![class, label],
+        );
     };
     if constructors.is_empty() && (anonymous || !lombok::writes_constructors(context, class)) {
         let mut sites = Vec::new();
@@ -287,15 +456,27 @@ pub fn constructor_throw(context: &Context, class: Node) {
 fn extended_in_file(context: &Context, own: &str) -> bool {
     let simple = own.rsplit(['.', '$']).next().unwrap_or(own);
     let names = |written: &str| {
-        let bare: String = written.split('<').next().unwrap_or_default().chars().filter(|letter| !letter.is_whitespace()).collect();
+        let bare: String = written
+            .split('<')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .filter(|letter| !letter.is_whitespace())
+            .collect();
         bare.rsplit('.').next() == Some(simple)
     };
     let mut found = false;
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
         found |= match node.kind() {
-            "class_declaration" => node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0)).is_some_and(|written| names(context.text(written))),
+            "class_declaration" => node
+                .child_by_field_name("superclass")
+                .and_then(|clause| clause.named_child(0))
+                .is_some_and(|written| names(context.text(written))),
             "object_creation_expression" => {
-                children(node).iter().any(|part| part.kind() == "class_body") && node.child_by_field_name("type").is_some_and(|written| names(context.text(written)))
+                children(node).iter().any(|part| part.kind() == "class_body")
+                    && node
+                        .child_by_field_name("type")
+                        .is_some_and(|written| names(context.text(written)))
             }
             _ => false,
         };
@@ -307,10 +488,24 @@ fn extended_in_file(context: &Context, own: &str) -> bool {
 /// from the class file, so it is reported at the line of the check's `new NullPointerException`.
 fn report_written(context: &Context, class: Node, own: &str) {
     for method in lombok::written(context, own).filter(|method| method.name == "<init>") {
-        let Some(check) = method.calls.iter().find(|call| call.name == "<init>" && call.owner == "java.lang.NullPointerException") else { continue };
+        let Some(check) = method
+            .calls
+            .iter()
+            .find(|call| call.name == "<init>" && call.owner == "java.lang.NullPointerException")
+        else {
+            continue;
+        };
         let (class_name, label) = (names::binary(context, own), lombok::label(context, own, method));
         let message = format!("Exception thrown in class {class_name} at {label} {TAIL}");
-        context.report_listed("CT_CONSTRUCTOR_THROW", class, check.line, message, place::function(&label), 2, vec![class_name, label]);
+        context.report_listed(
+            "CT_CONSTRUCTOR_THROW",
+            class,
+            check.line,
+            message,
+            place::function(&label),
+            2,
+            vec![class_name, label],
+        );
     }
 }
 
@@ -319,8 +514,11 @@ fn within(outer: Option<Node>, node: Node) -> bool {
 }
 
 /// `this` or `super` when a constructor body starts by calling another constructor.
-fn delegation<'s>(body: Node<'s>) -> Option<&'static str> {
-    let first = named_children(body).into_iter().find(|part| !part.kind().ends_with("comment")).filter(|first| first.kind() == "explicit_constructor_invocation")?;
+fn delegation(body: Node<'_>) -> Option<&'static str> {
+    let first = named_children(body)
+        .into_iter()
+        .find(|part| !part.kind().ends_with("comment"))
+        .filter(|first| first.kind() == "explicit_constructor_invocation")?;
     match first.child_by_field_name("constructor")?.kind() {
         "this" => Some("this"),
         _ => Some("super"),
@@ -328,17 +526,22 @@ fn delegation<'s>(body: Node<'s>) -> Option<&'static str> {
 }
 
 /// The call under `node` that runs last.
-fn last_call<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn last_call(node: Node<'_>) -> Option<Node<'_>> {
     if matches!(node.kind(), "lambda_expression" | "class_body") {
         return None;
     }
-    let inner = children(node).into_iter().filter_map(last_call).last();
-    if node.kind() == "method_invocation" { Some(node) } else { inner }
+    let inner = children(node).into_iter().filter_map(last_call).next_back();
+    if node.kind() == "method_invocation" {
+        Some(node)
+    } else {
+        inner
+    }
 }
 
 /// The line of the opening parenthesis of a call, where the compiler puts it.
 fn call_line(context: &Context, call: Node) -> usize {
-    call.child_by_field_name("arguments").map_or(context.line(call), |list| context.line(list))
+    call.child_by_field_name("arguments")
+        .map_or(context.line(call), |list| context.line(list))
 }
 
 /// The line SpotBugs gives a site, which is the line of the last call that runs before the exception leaves:
@@ -346,9 +549,11 @@ fn call_line(context: &Context, call: Node) -> usize {
 fn site_line(context: &Context, site: Node) -> usize {
     match site.kind() {
         "method_invocation" => call_line(context, site),
-        "throw_statement" | "assert_statement" => {
-            children(site).into_iter().filter_map(last_call).last().map_or(context.line(site), |call| call_line(context, call))
-        }
+        "throw_statement" | "assert_statement" => children(site)
+            .into_iter()
+            .filter_map(last_call)
+            .next_back()
+            .map_or(context.line(site), |call| call_line(context, call)),
         // The closing of the resources of a `try`, which the compiler puts at the end of its body.
         "block" => site.end_position().row + 1,
         _ => context.line(site),

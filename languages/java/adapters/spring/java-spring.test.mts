@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as parseUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
 import { configurationFiles, createJavaAnalyzer } from '../java-analyzer.mts';
 import { applyFindingPolicy } from '../../../../shared/findings/finding-policy.mts';
@@ -9,7 +9,6 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { usesJpa } from './spring-config-files.mts';
 import {
   MAIN_PROPERTIES,
@@ -26,11 +25,6 @@ import {
   readSpringConfigFindings,
 } from './__tests__/spring-config-projects.mts';
 import { read } from './__tests__/read-config.mts';
-
-const parseAnalyzerReport: (
-  report: object,
-  language: string,
-) => { findings: Record<string, unknown>[] } = parseUntyped;
 
 afterEach(removeProjects);
 
@@ -59,7 +53,7 @@ describe('readSpringConfigFindings', () => {
     const findings = read({ [resource('application.properties')]: 'spring.jpa.open-in-view=true' });
 
     expect(
-      callUntyped(applyFindingPolicy, findings, {
+      applyFindingPolicy(findings, {
         exceptions: [{ rule: 'spring/open-in-view', paths: ['src/main/resources/**'] }],
       }),
     ).toEqual([]);

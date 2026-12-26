@@ -1467,6 +1467,735 @@
   49
  ],
  [
+  "no-nested-client-retry/046.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  139,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  190
+ ],
+ [
+  "no-nested-client-retry/047.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  139,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  190
+ ],
+ [
+  "no-nested-client-retry/048.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  277,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  328
+ ],
+ [
+  "no-nested-client-retry/049.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  125,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `retry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  176
+ ],
+ [
+  "no-nested-client-retry/050.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  141,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `backOff` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  192
+ ],
+ [
+  "no-nested-client-retry/051.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  139,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  190
+ ],
+ [
+  "no-nested-client-retry/052.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  139,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  190
+ ],
+ [
+  "no-nested-client-retry/053.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  240,
+  "`claude.messages.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  273
+ ],
+ [
+  "no-nested-client-retry/054.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  223,
+  "`getClient().embeddings.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  263
+ ],
+ [
+  "no-nested-client-retry/055.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  194,
+  "`this.client.responses.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  233
+ ],
+ [
+  "no-nested-client-retry/056.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  180,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  231
+ ],
+ [
+  "no-nested-client-retry/057.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  180,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  231
+ ],
+ [
+  "no-nested-client-retry/058.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  180,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  231
+ ],
+ [
+  "no-nested-client-retry/059.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  188,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  239
+ ],
+ [
+  "no-nested-client-retry/060.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  180,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  231
+ ],
+ [
+  "no-nested-client-retry/061.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  150,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  201
+ ],
+ [
+  "no-nested-client-retry/062.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  180,
+  "`sns.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+  1,
+  225
+ ],
+ [
+  "no-nested-client-retry/063.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  274,
+  "`sns.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+  1,
+  291
+ ],
+ [
+  "no-nested-client-retry/064.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  221,
+  "`sns.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+  1,
+  268
+ ],
+ [
+  "no-nested-client-retry/082.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/083.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/084.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/085.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/086.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/087.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/088.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/089.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/090.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/091.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/092.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  231,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  282
+ ],
+ [
+  "no-nested-client-retry/093.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  237,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  288
+ ],
+ [
+  "no-nested-client-retry/094.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  151,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  202
+ ],
+ [
+  "no-nested-client-retry/095.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  215,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `backOff` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  266
+ ],
+ [
+  "no-nested-client-retry/128.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  132,
+  "`client.images.generate` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  166
+ ],
+ [
+  "no-nested-client-retry/129.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  182,
+  "`get().responses.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  215
+ ],
+ [
+  "no-nested-client-retry/130.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  98,
+  "`(this.client ?? new OpenAI()).responses.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  155
+ ],
+ [
+  "no-nested-client-retry/131.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  193,
+  "`bedrock.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+  1,
+  239
+ ],
+ [
+  "no-nested-client-retry/132.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/133.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/134.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  163,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  214
+ ],
+ [
+  "no-nested-client-retry/135.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  166,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  217
+ ],
+ [
+  "no-nested-client-retry/166.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/167.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/168.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  181,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  232
+ ],
+ [
+  "no-nested-client-retry/169.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/170.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  239,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  290
+ ],
+ [
+  "no-nested-client-retry/171.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  169,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  220
+ ],
+ [
+  "no-nested-client-retry/172.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  233,
+  "`sns.send` already retries rate limits, server errors and lost connections by default (at least three attempts), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxAttempts` on the client, which also honours the wait the service asks for, or build the client with `maxAttempts: 1` when the outer retry has to stay.",
+  1,
+  274
+ ],
+ [
+  "no-nested-client-retry/178.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  179,
+  "`this.client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  247
+ ],
+ [
+  "no-nested-client-retry/187.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/188.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/189.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/191.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/192.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/193.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/194.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/196.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/199.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/201.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/203.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  216,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  267
+ ],
+ [
+  "no-nested-client-retry/207.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/210.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/211.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/213.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/214.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/215.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/217.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/219.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/220.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/221.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/225.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/226.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/227.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
+  "no-nested-client-retry/230.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  151,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  202
+ ],
+ [
+  "no-nested-client-retry/231.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  151,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  202
+ ],
+ [
+  "no-nested-client-retry/234.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  238,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  289
+ ],
+ [
+  "no-nested-client-retry/237.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  195,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  246
+ ],
+ [
+  "no-nested-client-retry/239.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  204,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  255
+ ],
+ [
+  "no-nested-client-retry/241.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  211,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and `pRetry` repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  262
+ ],
+ [
+  "no-nested-client-retry/242.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  183,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  234
+ ],
+ [
+  "no-nested-client-retry/244.ts",
+  "nitpicker/no-nested-client-retry",
+  1,
+  230,
+  "`client.chat.completions.create` already retries rate limits, server errors and lost connections by default (two retries), and this retry loop repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `maxRetries` on the client, which also honours the wait the service asks for, or build the client with `maxRetries: 0` when the outer retry has to stay.",
+  1,
+  281
+ ],
+ [
   "no-overflowing-backoff/14.ts",
   "nitpicker/no-overflowing-backoff",
   1,
@@ -2625,7 +3354,20 @@
   98,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  127
+  127,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     126,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function load(path) { return await readFile(\"a.txt\", \"utf8\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/28.ts",
@@ -2634,7 +3376,20 @@
   71,
   "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
   1,
-  102
+  102,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     70,
+     101,
+     "await fs.promises.writeFile(\"a.txt\", data)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/29.ts",
@@ -2643,7 +3398,20 @@
   69,
   "`statSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await stat()` from \"node:fs/promises\".",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     68,
+     85,
+     "await fs.promises.stat(path)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/30.ts",
@@ -2652,7 +3420,20 @@
   91,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  104
+  104,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     47,
+     103,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function load(path) { return await readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/31.ts",
@@ -2661,7 +3442,20 @@
   73,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     72,
+     96,
+     "await fs.promises.readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/32.ts",
@@ -2688,7 +3482,20 @@
   63,
   "`copySync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await copy()` from \"fs-extra\".",
   1,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     62,
+     79,
+     "await fs.copy(a, b)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/35.ts",
@@ -2814,7 +3621,20 @@
   92,
   "`readdirSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readdir()` from \"node:fs/promises\".",
   1,
-  109
+  109,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     48,
+     108,
+     "\nimport { readdir } from \"node:fs/promises\"; export async function dirs(root) { return (await readdir(root))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/45.ts",
@@ -2832,7 +3652,20 @@
   107,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  131
+  131,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     106,
+     130,
+     "await fs.promises.readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/46.ts",
@@ -2850,7 +3683,20 @@
   103,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  124
+  124,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     123,
+     "\nimport { readFile } from \"node:fs/promises\"; export class Store { async load(path) { return await readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/48.ts",
@@ -2859,7 +3705,20 @@
   80,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     96,
+     "\nimport { readFile } from \"node:fs/promises\"; async function main() { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/49.ts",
@@ -2868,7 +3727,20 @@
   87,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  104
+  104,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     103,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function main() { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/50.ts",
@@ -2877,7 +3749,20 @@
   164,
   "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
   1,
-  190
+  190,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     189,
+     "\nimport { writeFile } from \"node:fs/promises\"; export async function load(path) { const read = () => readFileSync(path); return await Promise.all([read(), await writeFile(\"a.txt\", \"\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/51.ts",
@@ -2931,7 +3816,20 @@
   102,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     118,
+     "\nimport { readFile } from \"node:fs/promises\"; export function start() { return (async () => await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/57.ts",
@@ -2958,7 +3856,20 @@
   77,
   "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `access` or `stat` from \"node:fs/promises\" (`await access(path)` rejects when the path is missing).",
   1,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "awaitAccess",
+    [
+     37,
+     89,
+     "\nimport { access } from \"node:fs/promises\"; export async function has(p) { return await access(p).then(() => true, () => false)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/60.ts",
@@ -2976,7 +3887,20 @@
   66,
   "`pathExistsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     65,
+     85,
+     "await fs.pathExists(p)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/61.ts",
@@ -2985,7 +3909,20 @@
   90,
   "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
   1,
-  106
+  106,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     89,
+     105,
+     "await fs.pathExists(p)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/62.ts",
@@ -3003,7 +3940,20 @@
   158,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  175
+  175,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     106,
+     174,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function run() { if (isMainThread) { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/64.ts",
@@ -5658,7 +6608,20 @@
   33,
   "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "addConcurrency",
+    [
+     62,
+     62,
+     ", { concurrency: 8 }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "unbounded-fan-out/108.ts",
@@ -5667,7 +6630,20 @@
   33,
   "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "addConcurrency",
+    [
+     85,
+     93,
+     "8"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "unbounded-fan-out/109.ts",
@@ -5695,6 +6671,15 @@
   "Promise.all starts fetch() for every element of `pages` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
   94
+ ],
+ [
+  "unbounded-fan-out/113.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  45,
+  "Promise.all starts fetch() for every element of `Array.from(spec)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  96
  ],
  [
   "unbounded-fan-out/60.ts",
@@ -6057,13 +7042,658 @@
   54
  ],
  [
+  "unbounded-fan-out/311.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `group` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/312.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `batch` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  54
+ ],
+ [
+  "unbounded-fan-out/313.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  52
+ ],
+ [
+  "unbounded-fan-out/314.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/315.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `orders` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/316.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `orders` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/317.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.keys(files)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  74
+ ],
+ [
+  "unbounded-fan-out/433.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `others` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/434.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/435.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  105
+ ],
+ [
+  "unbounded-fan-out/436.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/437.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/438.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/439.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/440.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/441.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/442.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  39,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-fan-out/443.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  39,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-fan-out/444.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/445.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/446.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/446.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/447.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/448.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/449.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/449.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/450.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/450.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/451.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/451.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/452.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/452.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/453.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await store.find({ take: undefined })` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  86
+ ],
+ [
+  "unbounded-fan-out/454.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await store.find({ where: { limit: 5 } })` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  90
+ ],
+ [
+  "unbounded-fan-out/455.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `the collection` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  106
+ ],
+ [
+  "unbounded-fan-out/456.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `lodash.take(urls, count)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  71
+ ],
+ [
+  "unbounded-fan-out/457.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await config.repository.findAll()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  82
+ ],
+ [
+  "unbounded-fan-out/458.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `process.argv` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  59
+ ],
+ [
+  "unbounded-fan-out/459.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Array.from()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  59
+ ],
+ [
+  "unbounded-fan-out/460.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `config.getConfig(\"a\")[name](\"b\")` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  79
+ ],
+ [
+  "unbounded-fan-out/461.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `the collection` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  100
+ ],
+ [
+  "unbounded-fan-out/462.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `rows` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/463.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `config.hosts ?? hosts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  70
+ ],
+ [
+  "unbounded-fan-out/464.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/465.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/466.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/467.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/468.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/469.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  68
+ ],
+ [
+  "unbounded-fan-out/470.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  68
+ ],
+ [
+  "unbounded-fan-out/471.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/472.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `rows` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/515.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/516.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/517.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/518.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/519.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/520.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/521.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/522.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/524.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/525.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/526.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/527.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/528.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/535.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/536.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/537.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/538.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/539.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
   "unbounded-reactive-fan-out/38.ts",
   "nitpicker/unbounded-reactive-fan-out",
   2,
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     191,
+     191,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/39.ts",
@@ -6072,7 +7702,22 @@
   16,
   "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     197,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/40.ts",
@@ -6081,7 +7726,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  59
+  59,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     193,
+     201,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/41.ts",
@@ -6090,7 +7750,22 @@
   41,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  74
+  74,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     216,
+     216,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/42.ts",
@@ -6099,7 +7774,22 @@
   35,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  68
+  68,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     210,
+     210,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/43.ts",
@@ -6108,7 +7798,22 @@
   45,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     197,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/44.ts",
@@ -6117,7 +7822,22 @@
   108,
   "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   3,
-  143
+  143,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     336,
+     336,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/45.ts",
@@ -6126,7 +7846,22 @@
   50,
   "`mergeMap` without a concurrency argument subscribes to ajax.getJSON() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     226,
+     226,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/46.ts",
@@ -6135,7 +7870,22 @@
   54,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  68
+  68,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     210,
+     210,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/47.ts",
@@ -6144,7 +7894,22 @@
   47,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     228,
+     228,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/48.ts",
@@ -6153,7 +7918,22 @@
   63,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  96
+  96,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     238,
+     238,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/49.ts",
@@ -6162,7 +7942,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  56
+  56,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     198,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/50.ts",
@@ -6171,7 +7966,22 @@
   142,
   "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   3,
-  177
+  177,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     370,
+     370,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/51.ts",
@@ -6207,7 +8017,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  60
+  60,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     193,
+     202,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/55.ts",
@@ -6216,7 +8041,22 @@
   55,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  94
+  94,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     232,
+     236,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/56.ts",
@@ -6225,7 +8065,22 @@
   45,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  63
+  63,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     205,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/57.ts",
@@ -6234,7 +8089,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     222,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/58.ts",
@@ -6243,7 +8113,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  65
+  65,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     207,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/59.ts",
@@ -6288,7 +8173,22 @@
   1,
   "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
   2,
-  43
+  43,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     185,
+     185,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/64.ts",
@@ -6306,7 +8206,22 @@
   22,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `batch.ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     92,
+     92,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/66.ts",
@@ -6315,7 +8230,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  59
+  59,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     88,
+     96,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/67.ts",
@@ -6324,6 +8254,1420 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
+  60,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     88,
+     97,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  44
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  61
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  7,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  8,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  8,
+  89
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  44
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  61
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/01.test.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  89
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  36,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  75
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  51
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  36,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  75
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  51
+ ],
+ [
+  "no-inherited-git-environment/03.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  4,
+  7,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  4,
+  38
+ ],
+ [
+  "no-inherited-git-environment/03.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  7,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  63
+ ],
+ [
+  "no-inherited-git-environment/03.test.ts",
+  "nitpicker/require-process-timeout",
+  4,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  4,
+  38
+ ],
+ [
+  "no-inherited-git-environment/03.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  63
+ ],
+ [
+  "no-inherited-git-environment/03.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  10,
+  54
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  46
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  68
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  55
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  56
+ ],
+ [
+  "no-inherited-git-environment/05.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  44
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  15,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  15,
+  76
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  17,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  17,
+  65
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  18,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  18,
+  75
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  19,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  19,
+  54
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  20,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  20,
+  65
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  21,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  21,
+  63
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  25,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  25,
+  49
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  3,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  3,
+  55
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  4,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  4,
+  75
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  82
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  7,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  7,
+  86
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  9,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  9,
+  83
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  10,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  10,
+  57
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  11,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  11,
+  71
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  4,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  4,
+  54
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  9,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  9,
+  66
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  12,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  12,
+  53
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  13,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  13,
+  74
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  18,
+  1,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  18,
+  75
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  19,
+  1,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  19,
+  54
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/no-wrapper-only-timeout",
+  24,
+  1,
+  "The deadline of this call stops only the process it started, and that process is a shell: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows).",
+  24,
+  65
+ ],
+ [
+  "no-inherited-git-environment/06.test.ts",
+  "nitpicker/require-process-timeout",
+  25,
+  1,
+  "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  25,
+  49
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  10,
+  57
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  11,
+  71
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  12,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  12,
+  53
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  13,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  13,
+  74
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  14,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  14,
+  63
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  3,
+  45
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  4,
+  54
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  69
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  52
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  9,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  9,
+  66
+ ],
+ [
+  "no-inherited-git-environment/08.test.ts",
+  "nitpicker/require-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  3,
+  44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  10,
+  89,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  10,
+  106
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  11,
+  73,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  11,
+  90
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  12,
+  97,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  12,
+  115
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  13,
+  110,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  13,
+  128
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  14,
+  78,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  14,
+  95
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  15,
+  95,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  15,
+  112
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  16,
+  56,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  16,
+  73
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  17,
+  163,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  17,
+  180
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  17,
+  82,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  17,
+  99
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  22,
+  70,
+  "`compareSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await compare()` from \"bcrypt\".",
+  22,
+  104
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  23,
+  67,
+  "`hashSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await hash()` from \"bcryptjs\".",
+  23,
+  102
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  23,
+  86,
+  "`genSaltSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await genSalt()` from \"bcryptjs\".",
+  23,
+  101
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  26,
+  38,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  26,
+  63
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  36,
+  61,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `await readFile()` from \"node:fs/promises\".",
+  36,
+  79
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  47,
+  3,
+  "`writeFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
+  47,
+  28
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  9,
+  90,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  9,
+  107
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  39,
+  27,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  39,
+  44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  51,
+  26,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  51,
+  44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  54,
+  29,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  54,
+  47
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  55,
+  31,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  55,
+  49
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  69,
+  46,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  69,
+  72,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     444,
+     4450,
+     "\nimport { readFile } from 'node:fs/promises';\n\nexport function a(_request: Req, response: Response, next: NextFunction) { response.send(readFileSync('a')); }\nexport function b(request: express.Request, response: express.Response) { response.send(readFileSync('b')); }\nexport const c: RequestHandler = (request, response) => { response.send(readFileSync('c')); };\nexport function d(path: string): RequestHandler { return (request, response) => { response.send(readFileSync(path)); }; }\nexport const d2 = (path: string): ErrorRequestHandler => (error, request, response, next) => { response.send(readFileSync(path)); };\nexport function e(request: FastifyRequest, reply: FastifyReply) { reply.send(readFileSync('e')); }\nexport default function f(request: NextApiRequest, response: NextApiResponse) { response.send(readFileSync('f')); }\nexport const g = ((request, response) => response.send(readFileSync('g'))) satisfies NextApiHandler;\nexport class H { handle: RequestHandler = (request, response) => { response.send(readFileSync('h')); }; page(request: Req & { user: Mail }, response: Response) { readFileSync('i'); } }\nexport function only(request: Req) { return readFileSync('j'); }\nexport function made(path: string): RequestHandler { const text = readFileSync(path); return (request, response) => { response.send(text); }; }\nexport function web(request: Request, response: globalThis.Response) { return readFileSync('k'); }\n\nexport async function check(password: string, hash: string) { return bcrypt.compareSync(password, hash); }\nexport class Accounts { async register(password: string) { return hashSync(password, genSaltSync(12)); } }\nconst FALLBACK = bcrypt.hashSync('none', 10);\n\nfunction template(): string { return readFileSync('t', 'utf8'); }\nconst TEXT = template();\nlet cached: string | undefined;\nlet raw: string;\nconst store = new Map<string, string>();\nfunction kept() { return (cached ??= readFileSync('u', 'utf8')); }\nfunction assigned() { if (!raw) raw = readFileSync('v', 'utf8'); return raw; }\nfunction mapped(key: string) { store.set(key, readFileSync(key, 'utf8')); }\nfunction handed() { return readFileSync('w'); }\nconst settings = () => readFileSync('x', 'utf8');\nfunction mapsIt(list: string[]) { return list.map((item) => readFileSync(item)); }\nfunction lazy() { return readFileSync('y'); }\nfunction twice() { return inner(); }\nfunction inner() { return readFileSync('z'); }\nexport function use(request: Req, response: Response) {\n  response.send(template() + kept() + assigned());\n  mapped('a');\n  response.locals.read = handed;\n  cached ??= lazy();\n  mapsIt([]);\n  twice();\n  writeFileSync('log', 'x');\n}\nexport async function load(id: string) { const local = () => readFileSync(id); return [settings(), local()]; }\nexport const start = (state: object) => setInterval(() => writeFileSync('state.json', JSON.stringify(state)), 1000);\nfunction deep() { return readFileSync('aa'); }\nconst shallow = () => deep();\nasync function awaited() { return inAsync(); }\nfunction inAsync() { return readFileSync('bb'); }\nfunction fromRoute() { return readFileSync('cc'); }\nlet page: Buffer | undefined;\nfunction behindCache() { return readFileSync('dd'); }\nfunction cache() { if (!page) page = behindCache(); return page; }\nfunction never() { return readFileSync('ee'); }\nexport async function send() { return never(); }\nfunction round(n: number): unknown { return n > 0 ? square(n - 1) : readFileSync('ff'); }\nfunction square(n: number): unknown { return round(n); }\nconst app = express();\napp.get('/', async (request, response) => { response.send(fromRoute()); });\nexport async function chain(request: Req, response: Response) { response.send([shallow(), await awaited(), cache()]); }\nlet kept: string | undefined;\nexport function keeps(request: Req, response: Response) { kept ??= readFileSync('gg', 'utf8'); response.send(kept); }\nexport async function asyncKeeps(request: Req, response: Response) { kept ||= readFileSync('hh', 'utf8'); response.send(kept); }\nexport async function elsewhere() { kept ??= await readFile('ii', 'utf8')"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "no-per-call-registration/10-x.ts",
+  "nitpicker/no-add-only-collection",
+  1,
+  16,
+  "this.items only grows: onChange() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.items.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  1,
+  59
+ ],
+ [
+  "no-per-call-registration/11-x.ts",
+  "nitpicker/no-add-only-collection",
+  1,
+  16,
+  "this.seen only grows: onChange() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.seen.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  1,
+  58
+ ],
+ [
+  "no-add-only-collection/14.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  57
+ ],
+ [
+  "no-add-only-collection/15.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  74
+ ],
+ [
+  "no-add-only-collection/open-array-of-words.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.length` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  55
+ ],
+ [
+  "no-add-only-collection/open-callbacks.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  50
+ ],
+ [
+  "no-add-only-collection/open-class-or-text.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
+ ],
+ [
+  "no-add-only-collection/open-index-signature.ts",
+  "nitpicker/no-add-only-collection",
+  6,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  6,
+  59
+ ],
+ [
+  "no-add-only-collection/open-settings-method.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: settleSession() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  54
+ ],
+ [
+  "no-add-only-collection/open-unread-import.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  52
+ ],
+ [
+  "no-add-only-collection/open-lists-as-keys.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
+ ],
+ [
+  "no-add-only-collection/open-field.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  51
+ ],
+ [
+  "no-add-only-collection/open-keys-of-a-stated-record.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
   60
+ ],
+ [
+  "no-add-only-collection/open-keys-of-an-asserted-record.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-own-class-name.ts",
+  "nitpicker/no-add-only-collection",
+  7,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  7,
+  46
+ ],
+ [
+  "no-add-only-collection/open-own-type-name.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  45
+ ],
+ [
+  "no-add-only-collection/open-template.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-type-of-a-text.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-type-of-a-variable.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-checked-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-plain-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-stated-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-field-of-any-name.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-missing-field.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-elements-of-a-type.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  54
+ ],
+ [
+  "no-add-only-collection/open-keys-of-a-library-constant.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-class-beside-an-interface.ts",
+  "nitpicker/no-add-only-collection",
+  7,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  7,
+  52
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-made-object.ts",
+  "nitpicker/no-add-only-collection",
+  5,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  5,
+  52
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-plain-object.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  82
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-spread-object.ts",
+  "nitpicker/no-add-only-collection",
+  6,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  6,
+  82
+ ],
+ [
+  "unbounded-fan-out/short-19.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  54,
+  "Promise.all starts fetch() for every element of `pair` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  96
+ ],
+ [
+  "unbounded-fan-out/short-20.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  41,
+  "Promise.all starts fetch() for every element of `pair` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-fan-out/short-21.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-22.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-23.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-24.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-25.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-26.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-27.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-28.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-29.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-30.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-31.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-32.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-33.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-34.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  49
+ ],
+ [
+  "unbounded-fan-out/short-35.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  56
+ ],
+ [
+  "unbounded-fan-out/short-36.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-37.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `options.items` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  62
+ ],
+ [
+  "unbounded-fan-out/short-38.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  30,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  50
+ ],
+ [
+  "unbounded-fan-out/short-38.ts",
+  "nitpicker/unbounded-fan-out",
+  7,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  7,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-39.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  36,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  56
+ ],
+ [
+  "unbounded-fan-out/short-39.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-40.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-40.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-41.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  32,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  52
+ ],
+ [
+  "unbounded-fan-out/short-41.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-42.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  1,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  21
+ ],
+ [
+  "unbounded-fan-out/short-42.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-43.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-43.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-44.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-44.ts",
+  "nitpicker/unbounded-fan-out",
+  7,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  7,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-45.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  31,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  51
+ ],
+ [
+  "unbounded-fan-out/short-45.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-46.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-46.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/short-47.ts",
+  "nitpicker/unbounded-fan-out",
+  7,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  7,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-capped-fixed.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-capped-many.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  54
+ ],
+ [
+  "unbounded-fan-out/short-imported-4.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `found` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  56
+ ],
+ [
+  "unbounded-fan-out/short-imported-5.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `grown` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  56
+ ],
+ [
+  "unbounded-fan-out/short-imported-6.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `keys` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  55
+ ],
+ [
+  "unbounded-fan-out/short-imported-7.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `spread` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  57
  ]
 ]

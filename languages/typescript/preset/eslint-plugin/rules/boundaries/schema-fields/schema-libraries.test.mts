@@ -2,30 +2,26 @@ import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
 import { VALIDATION_LIBRARIES } from '../../../../libraries/validation-libraries.mts';
-import { rule } from '../no-unvalidated-schema-field.mts';
-import { SCHEMA_FORMS } from './schema-forms.mts';
+import { SCHEMA_FORM_TEXTS } from './test-support/schema-form-texts.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
-const forms: Readonly<Record<keyof typeof SCHEMA_FORMS, { allowed?: string; example: string }>> =
-  SCHEMA_FORMS;
-
-const fieldError = (id: keyof typeof SCHEMA_FORMS, factory: string) => ({
+const fieldError = (id: keyof typeof SCHEMA_FORM_TEXTS, factory: string) => ({
   messageId: 'unvalidatedField',
-  data: { factory, example: forms[id].example },
+  data: { factory, example: SCHEMA_FORM_TEXTS[id].example },
 });
 const loose = { messageId: 'looseObject' };
 
 describe('the library catalog', () => {
   it('has schema forms for every validation library except the decorator and type ones', () => {
     const ids = VALIDATION_LIBRARIES.map(({ id }: { id: string }) => id);
-    expect(ids.filter((id) => !(id in SCHEMA_FORMS))).toEqual(['class-validator', 'typia']);
+    expect(ids.filter((id) => !(id in SCHEMA_FORM_TEXTS))).toEqual(['class-validator', 'typia']);
   });
 });
 
-tester.run('no-unvalidated-schema-field valibot', rule, {
+tester.run('no-unvalidated-schema-field valibot', {
   valid: [
     "import * as v from 'valibot'; const s = v.object({ name: v.pipe(v.string(), v.minLength(1)) });",
     "import * as v from 'valibot'; const s = v.array(v.unknown());",
@@ -59,7 +55,7 @@ tester.run('no-unvalidated-schema-field valibot', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field yup', rule, {
+tester.run('no-unvalidated-schema-field yup', {
   valid: [
     "import * as yup from 'yup'; const s = yup.object({ a: yup.mixed().oneOf(['x', 'y']) });",
     "import * as yup from 'yup'; const s = yup.object({ a: yup.mixed().test('price', 'bad', isPrice) });",
@@ -79,7 +75,7 @@ tester.run('no-unvalidated-schema-field yup', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field joi', rule, {
+tester.run('no-unvalidated-schema-field joi', {
   valid: [
     "import Joi from 'joi'; const s = Joi.object({ a: Joi.any().valid('x', 'y') });",
     "import Joi from 'joi'; const s = Joi.object({ a: Joi.any().custom(checkPrice) });",
@@ -115,7 +111,7 @@ tester.run('no-unvalidated-schema-field joi', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field typebox', rule, {
+tester.run('no-unvalidated-schema-field typebox', {
   valid: [
     "import { Type } from '@sinclair/typebox'; const s = Type.Object({ a: Type.String({ minLength: 1 }) });",
     "import { Type } from '@sinclair/typebox'; const s = Type.Object({ a: Type.String() }, { additionalProperties: false });",
@@ -137,7 +133,7 @@ tester.run('no-unvalidated-schema-field typebox', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field io-ts, superstruct, runtypes', rule, {
+tester.run('no-unvalidated-schema-field io-ts, superstruct, runtypes', {
   valid: [
     "import * as t from 'io-ts'; const s = t.type({ a: t.string });",
     "import * as t from 'io-ts'; const s = t.array(t.unknown);",
@@ -168,7 +164,7 @@ tester.run('no-unvalidated-schema-field io-ts, superstruct, runtypes', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field effect and valita', rule, {
+tester.run('no-unvalidated-schema-field effect and valita', {
   valid: [
     "import { Schema } from 'effect'; const s = Schema.Struct({ a: Schema.NonEmptyTrimmedString });",
     "import { Schema } from 'effect'; const s = Schema.Struct({ a: Schema.Unknown.pipe(Schema.filter(isPrice)) });",
@@ -205,7 +201,7 @@ tester.run('no-unvalidated-schema-field effect and valita', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field arktype', rule, {
+tester.run('no-unvalidated-schema-field arktype', {
   valid: [
     "import { type } from 'arktype'; const s = type({ name: 'string > 0', email: 'string.email' });",
     "import { type } from 'arktype'; const s = type('unknown[]');",

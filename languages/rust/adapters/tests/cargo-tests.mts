@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { execute, failure } from '../execution/cargo-process.mts';
+import { execute, failure, run } from '../execution/cargo-process.mts';
+import { workspaceArguments } from '../execution/cargo-scope.mts';
+import { forgetLastBuild } from '../execution/build-folders/last-build.mts';
 import { parseLibtestOutput, parseNextestJunit, type TestResult } from './test-results.mts';
 import type { CargoWorkspace, ProcessResult, RustContext } from '../rust-types.mts';
 
@@ -15,12 +17,17 @@ export type TestRun = {
 
 const CARGO = 'cargo';
 const NEXTEST = 'nextest';
+const BUILD_FOLDER = 'llvm-cov-target';
 const TEST_RULE = 'cargo-llvm-cov-failed';
+const LLVM_COV = 'llvm-cov';
+const CLEAN_COMMAND = [CARGO, LLVM_COV, 'clean', '--workspace'];
 const PROFILE = 'default-nitpicker';
 const JUNIT_FILE = 'nextest-junit.xml';
 const TOOL_CONFIG_FILE = 'nitpicker-nextest.toml';
 const COVERAGE_FILE = 'coverage.json';
 const COMPILE_FAILED = /error: could not compile/u;
+const NO_FUNCTIONS = /failed to load coverage: .*: no coverage data found/u;
+const NOT_INCREMENTAL = { CARGO_INCREMENTAL: '0' };
 const NIGHTLY = /-nightly\b|\bnightly\b/u;
 
 function succeeded(result: ProcessResult): boolean {
@@ -61,14 +68,12 @@ function testCommand(
   context: RustContext,
   { workspace, nextest, branch }: { workspace: CargoWorkspace; nextest: boolean; branch: boolean },
 ): string[] {
-  const wholeWorkspace =
-    path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
   return [
     CARGO,
-    'llvm-cov',
+    LLVM_COV,
     nextest ? NEXTEST : 'test',
     '--no-report',
-    ...(wholeWorkspace ? ['--workspace'] : []),
+    ...workspaceArguments(context, workspace),
     ...(branch ? ['--branch'] : []),
     '--no-fail-fast',
     ...(nextest ? nextestArguments(context) : []),
@@ -87,12 +92,15 @@ function testsOf(
   return existsSync(report) ? parseNextestJunit(readFileSync(report, 'utf8')) : undefined;
 }
 
-function coverageReport(context: RustContext, branch: boolean): string {
+function coverageReport(context: RustContext, branch: boolean): string | undefined {
   const file = path.join(context.targetDirectory, COVERAGE_FILE);
   rmSync(file, { force: true });
-  const base = [CARGO, 'llvm-cov', 'report', '--json', '--output-path', file];
+  const base = [CARGO, LLVM_COV, 'report', '--json', '--output-path', file];
   const command = branch ? [...base, '--branch'] : base;
   const result = execute(context, command);
+  if (!succeeded(result) && NO_FUNCTIONS.test(result.stderr)) {
+    return undefined;
+  }
   if (!(succeeded(result) && existsSync(file))) {
     throw failure(context, { command, result, rule: TEST_RULE });
   }
@@ -109,12 +117,17 @@ function unexplained(result: ProcessResult, tests: readonly TestResult[]): boole
 /**
  * Runs the tests once, under coverage: with cargo-nextest when it is installed (its JUnit report
  * gives each test's time), else with `cargo test`. A test build that does not compile is left to
- * the build check of the main Rust analyzer, which reports the compile error.
+ * the build check of the main Rust analyzer, which reports the compile error. The build folder is
+ * reused, so what an earlier run left of the workspace members and its coverage counts goes first;
+ * the built dependencies stay.
  */
-export function runTests(context: RustContext, workspace: CargoWorkspace): TestRun {
+export function runTests(given: RustContext, workspace: CargoWorkspace): TestRun {
+  const context = { ...given, environment: { ...given.environment, ...NOT_INCREMENTAL } };
   const nextest = hasNextest(context);
   const branch = hasBranchCoverage(context);
   rmSync(junitFile(context), { force: true });
+  forgetLastBuild(path.join(context.targetDirectory, BUILD_FOLDER), workspace);
+  run(context, CLEAN_COMMAND, { rule: TEST_RULE });
   const command = testCommand(context, { workspace, nextest, branch });
   const result = execute(context, command);
   const tests = testsOf(context, result, nextest);

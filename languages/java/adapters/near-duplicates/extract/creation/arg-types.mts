@@ -11,21 +11,24 @@ import {
 } from '../syntax.mts';
 
 const STRING = 'String';
-const DATE_LIKE = { getTime: 'long' };
-const RETURNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'java.util.Date': DATE_LIKE,
-  'java.sql.Date': DATE_LIKE,
-  'java.sql.Time': DATE_LIKE,
-  'java.sql.Timestamp': DATE_LIKE,
-  'java.lang.String': {
-    length: 'int',
-    isEmpty: 'boolean',
-    trim: STRING,
-    strip: STRING,
-    toLowerCase: STRING,
-    toUpperCase: STRING,
-  },
-};
+const DATE_LIKE: ReadonlyMap<string, string> = new Map([['getTime', 'long']]);
+const RETURNS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
+  ['java.util.Date', DATE_LIKE],
+  ['java.sql.Date', DATE_LIKE],
+  ['java.sql.Time', DATE_LIKE],
+  ['java.sql.Timestamp', DATE_LIKE],
+  [
+    'java.lang.String',
+    new Map([
+      ['length', 'int'],
+      ['isEmpty', 'boolean'],
+      ['trim', STRING],
+      ['strip', STRING],
+      ['toLowerCase', STRING],
+      ['toUpperCase', STRING],
+    ]),
+  ],
+]);
 const IMPORT = /^import\s+([\w.]+)\s*;/u;
 
 export function importsOf(root: Node): Map<string, string> {
@@ -72,6 +75,16 @@ export function qualified(type: string, imports: ReadonlyMap<string, string>): s
   return type === STRING ? 'java.lang.String' : imports.get(type);
 }
 
+function resultType(call: Node, env: ArgEnv): string | undefined {
+  const object = field(call, 'object');
+  const declared = object?.type === 'identifier' ? env.declared.get(object.text) : undefined;
+  const owner = declared === undefined ? undefined : qualified(declared, env.imports);
+  const noArguments = namedChildren(required(call, 'arguments')).length === 0;
+  return noArguments && owner !== undefined
+    ? RETURNS.get(owner)?.get(required(call, 'name').text)
+    : undefined;
+}
+
 function typeOf(node: Node, env: ArgEnv): string | undefined {
   if (isLiteral(node)) {
     return javaTypeOf(node);
@@ -79,16 +92,7 @@ function typeOf(node: Node, env: ArgEnv): string | undefined {
   if (node.type === 'identifier') {
     return env.declared.get(node.text) ?? undefined;
   }
-  if (node.type === 'method_invocation') {
-    const object = field(node, 'object');
-    const declared = object?.type === 'identifier' ? env.declared.get(object.text) : undefined;
-    const owner = declared === undefined ? undefined : qualified(declared, env.imports);
-    const noArguments = namedChildren(required(node, 'arguments')).length === 0;
-    return noArguments && owner !== undefined
-      ? RETURNS[owner]?.[required(node, 'name').text]
-      : undefined;
-  }
-  return undefined;
+  return node.type === 'method_invocation' ? resultType(node, env) : undefined;
 }
 
 export function argumentTypes(creation: Node, env: ArgEnv): string[] | undefined {

@@ -4,7 +4,7 @@ import { defaultResolvedLayout } from '../../layout.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { i18nPlugin } from './i18n-plugin.mts';
 import { i18nScopeConfigFor } from './i18n-scope.mts';
 
@@ -184,7 +184,9 @@ describe('the plugin wrapper', () => {
     expect(rules.map(({ name, texts }) => [name, texts.length > 0])).toEqual(
       rules.map(({ name }) => [name, true]),
     );
-    expect(messages).not.toHaveLength(0);
+    expect(messages.map(({ name }) => name).filter((name) => name === 'no-offset')).toEqual([
+      'no-offset',
+    ]);
     expect(messages.filter(({ text, hint }) => !text.endsWith(hint))).toEqual([]);
     expect(
       messages.filter(({ text, hint }) => !/[^\s.]\.?$/u.test(text.slice(0, -hint.length))),
@@ -194,7 +196,9 @@ describe('the plugin wrapper', () => {
 
   it('keeps each hint to one sentence and one example', () => {
     const hints = Object.entries(i18nRules);
-    expect(hints).not.toHaveLength(0);
+    expect(hints.map(([name]) => name).filter((name) => name === 'no-offset')).toEqual([
+      'no-offset',
+    ]);
     expect(hints.filter(([, { hint }]) => hint.length >= 200).map(([name]) => name)).toEqual([]);
   });
 });

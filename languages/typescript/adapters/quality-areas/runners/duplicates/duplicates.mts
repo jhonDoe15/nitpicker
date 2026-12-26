@@ -1,23 +1,29 @@
+import { spawnJscpd } from '../../../../../../core/tooling/native-binary/spawn-jscpd.mts';
 import path from 'node:path';
+import { jscpdBinary } from '../../../../../../core/tooling/native-binary/jscpd-binary.mts';
 import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../../typed/static-checks.mts';
-import { readLayout } from '../../../typed/head-policy.mts';
-import { trackTemporaryPath } from '../../../typed/tooling.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { jscpdIgnoreGlobs } from '../../../../preset/layout/source-root/root-paths.mts';
 import { jscpdConfigOf } from '../../../../preset/typed/tool-config/tool-config-guards.mts';
-import { parseReportJson, runNodeTool } from '../../typed/tooling.mts';
+import { parseReportJson } from '../../typed/tooling.mts';
 import {
   type JscpdConfig,
   type JscpdRun,
   type RenamedReport,
   layeredJscpdConfig,
   layoutJscpdConfig,
-  normalizeDuplicates,
-  renamedDuplicatesReport,
-  rootsPattern,
 } from '../../typed/repository.mts';
+import { existingRoots } from '../../../../preset/layout.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
+import { trackTemporaryPath } from '../../../../../../core/tooling/temporary-files.mts';
+import { normalizeDuplicates } from '../../../../preset/duplicates/normalize.mts';
+import { renamedDuplicatesReport } from '../../../../preset/duplicates/renamed.mts';
+import { rootsPattern } from '../../../../../../core/tooling/jscpd/skipped-folders.mts';
+
+import { requireSourcesRead } from './read-nothing.mts';
+import { jsonFile } from '../../../../../../shared/values/json/json-file.mts';
 
 function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
   const config = layoutJscpdConfig(
@@ -36,13 +42,12 @@ function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
 }
 
 function jscpdRunner(options: QualityAreaOptions): JscpdRun {
-  return function runJscpd({ configPath, cwd = options.projectRoot }): unknown {
-    return runNodeTool({
-      options,
-      relativeToolPath: 'jscpd/run-jscpd.js',
-      arguments_: ['--config', configPath],
+  return function runJscpd({ configPath, cwd = options.projectRoot }): void {
+    spawnJscpd({
+      binary: jscpdBinary(options.environment),
+      args: ['--config', configPath],
       cwd,
-      acceptedStatuses: [0],
+      name: options.kind,
     });
   };
 }
@@ -70,23 +75,25 @@ function runDuplicatesReport(
   trackTemporaryPath(configPath);
   const settings = {
     ...config,
+    ignore: jscpdIgnoreGlobs(config.path, listOf(config['ignore']).map(textOf)),
     path: ['.'],
     pattern: rootsPattern(config.path),
     absolute: false,
     reporters: ['json'],
     output: outputDirectory,
   };
-  writeFileSync(configPath, `${JSON.stringify(settings)}\n`);
-  try {
+  function scan(limits: object): unknown {
+    writeFileSync(configPath, `${JSON.stringify({ ...settings, ...limits })}\n`);
     runJscpd({ configPath: configName });
-    const report: unknown = JSON.parse(
-      readFileSync(path.join(outputDirectory, 'jscpd-report.json'), 'utf8'),
-    );
+    return jsonFile(path.join(outputDirectory, 'jscpd-report.json'));
+  }
+  try {
+    const report = scan({});
+    requireSourcesRead({ projectRoot: options.projectRoot, config, report, scanEveryFile: scan });
     const renamed = renamedDuplicatesReport({
       projectRoot: options.projectRoot,
       config,
       runJscpd,
-      scratchRoot: outputDirectory,
     });
     return { report, renamed };
   } finally {

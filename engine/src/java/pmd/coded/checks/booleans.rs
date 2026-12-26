@@ -1,7 +1,7 @@
 //! An `if` whose branches return boolean values the condition already gives.
 use crate::java::errorprone::tokens::{Tok, tokens};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use crate::java::pmd::coded::hit_with;
+use crate::java::pmd::coded::{hit_with, next_sibling};
 use crate::java::types::model::Type;
 
 const NEGATABLE: &[&str] = &["==", "!=", ">", "<", ">=", "<="];
@@ -26,7 +26,26 @@ const PRIMARY: &[&str] = &[
     "MethodReference",
 ];
 const OPERATORS_IN_ORDER: &[&str] = &[
-    "||", "&&", "|", "^", "&", "==", "!=", "<=", ">=", ">", "<", "instanceof", "<<", ">>", ">>>", "+", "-", "*", "/", "%",
+    "||",
+    "&&",
+    "|",
+    "^",
+    "&",
+    "==",
+    "!=",
+    "<=",
+    ">=",
+    ">",
+    "<",
+    "instanceof",
+    "<<",
+    ">>",
+    ">>>",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
 ];
 
 fn infix_with(ctx: &Ctx, id: u32, operators: &[&str]) -> bool {
@@ -57,7 +76,10 @@ fn needs_parens_negated(ctx: &Ctx, id: u32) -> bool {
 }
 
 fn fine_under(ctx: &Ctx, id: u32, operator: &str) -> bool {
-    let from = OPERATORS_IN_ORDER.iter().position(|known| *known == operator).unwrap_or(0);
+    let from = OPERATORS_IN_ORDER
+        .iter()
+        .position(|known| *known == operator)
+        .unwrap_or(0);
     PRIMARY.contains(&ctx.name(id))
         || matches!(ctx.name(id), "CastExpression" | "UnaryExpression")
         || ctx.flag(id, "Parenthesized")
@@ -119,12 +141,6 @@ fn return_value(ctx: &Ctx, node: Option<u32>) -> Option<u32> {
     }
 }
 
-fn next_sibling(ctx: &Ctx, node: u32) -> Option<u32> {
-    let siblings = ctx.kids(ctx.parent(node)?);
-    let at = siblings.iter().position(|sibling| *sibling == node)?;
-    siblings.get(at + 1).copied()
-}
-
 fn fix(ctx: &Ctx, condition: u32, then: u32, otherwise: u32) -> Option<&'static str> {
     let then_false = literal(ctx, then, Some(false));
     let then_true = literal(ctx, then, Some(true));
@@ -180,13 +196,19 @@ fn boolean_typed(ctx: &Ctx, expression: u32) -> bool {
         None => match ctx.name(expression) {
             "UnaryExpression" => ctx.text(expression, "Operator") == "!",
             "InfixExpression" => {
-                matches!(ctx.text(expression, "Operator").as_str(), "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||")
+                matches!(
+                    ctx.text(expression, "Operator").as_str(),
+                    "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||"
+                )
             }
             "VariableAccess" | "FieldAccess" | "AmbiguousName" | "ArrayAccess" => {
                 let owner = ctx.enclosing(expression, &["MethodDeclaration", "LambdaExpression"]);
-                owner.filter(|owner| ctx.is(*owner, "MethodDeclaration")).is_some_and(|method| {
-                    ctx.kid(method, "PrimitiveType").is_some_and(|kind| ctx.text(kind, "Kind") == "boolean")
-                })
+                owner
+                    .filter(|owner| ctx.is(*owner, "MethodDeclaration"))
+                    .is_some_and(|method| {
+                        ctx.kid(method, "PrimitiveType")
+                            .is_some_and(|kind| ctx.text(kind, "Kind") == "boolean")
+                    })
             }
             _ => false,
         },
@@ -199,13 +221,17 @@ pub fn simplify_boolean_returns(ctx: &Ctx, out: &mut Vec<Hit>) {
         if !boolean_typed(ctx, then) {
             continue;
         }
-        let Some(found) = then_branch_if(ctx, statement) else { continue };
+        let Some(found) = then_branch_if(ctx, statement) else {
+            continue;
+        };
         let otherwise = if ctx.flag(found, "Else") {
             return_value(ctx, ctx.nth(found, 2))
         } else {
             return_value(ctx, next_sibling(ctx, found))
         };
-        let (Some(otherwise), Some(condition)) = (otherwise, ctx.nth(found, 0)) else { continue };
+        let (Some(otherwise), Some(condition)) = (otherwise, ctx.nth(found, 0)) else {
+            continue;
+        };
         if literal(ctx, then, None) || literal(ctx, otherwise, None) {
             if let Some(fix) = fix(ctx, condition, then, otherwise) {
                 out.push(hit_with(found, &[fix]));

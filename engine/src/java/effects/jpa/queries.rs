@@ -41,7 +41,9 @@ const QUERY: &str = "Lorg/springframework/data/jpa/repository/Query;";
 /// `QUERY_METHOD`: `(find|read|get|query|search|stream)[A-Z]?\w*`, the whole name.
 fn query_method(name: &str) -> bool {
     let word = |rest: &str| rest.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
-    QUERY_PREFIXES.iter().any(|prefix| name.strip_prefix(prefix).is_some_and(word))
+    QUERY_PREFIXES
+        .iter()
+        .any(|prefix| name.strip_prefix(prefix).is_some_and(word))
 }
 
 fn add(fetched: &mut Vec<String>, name: String) {
@@ -60,10 +62,13 @@ fn join_fetched(text: &str) -> Vec<String> {
 
 fn constant(flow: &MethodFlow, origins: &Origins, call: usize) -> Option<String> {
     let terminals = origins.identity(flow.argument(call, 0)).terminals;
-    terminals.items().iter().find_map(|source| match &flow.insn(*source as usize)?.operand {
-        Operand::Ldc(Const::Text(text)) => Some(text.to_string()),
-        _ => None,
-    })
+    terminals
+        .items()
+        .iter()
+        .find_map(|source| match &flow.insn(*source as usize)?.operand {
+            Operand::Ldc(Const::Text(text)) => Some(text.to_string()),
+            _ => None,
+        })
 }
 
 pub struct Queries<'a> {
@@ -85,7 +90,10 @@ impl<'a> Queries<'a> {
         }
         if self.program.kinds.is_repository(&call.owner) && query_method(&call.name) {
             let label = summaries::label(&call.owner, &call.name, &call.desc);
-            return Some(Origin { label, fetched: self.repository_plan(call) });
+            return Some(Origin {
+                label,
+                fetched: self.repository_plan(call),
+            });
         }
         let results = &*call.name == "getResultList" || &*call.name == "getResultStream";
         if results && index_of.is_subtype_of_any(&call.owner, JPA_QUERIES) {
@@ -100,7 +108,9 @@ impl<'a> Queries<'a> {
         let ancestors = index.ancestors(&call.owner);
         let arguments = &call.desc[..call.desc.find(')').map_or(0, |close| close + 1)];
         for kind in std::iter::once(&*call.owner).chain(ancestors.order.iter().map(|name| &**name)) {
-            let Some(node) = index.node(kind).filter(|_| index.is_project(kind)) else { continue };
+            let Some(node) = index.node(kind).filter(|_| index.is_project(kind)) else {
+                continue;
+            };
             for method in &node.class.methods {
                 if method.name == call.name && method.desc.starts_with(arguments) {
                     self.plan(method, &mut fetched);
@@ -116,10 +126,15 @@ impl<'a> Queries<'a> {
             add(fetched, path.split('.').next().unwrap_or("").to_string());
         }
         for name in annotations::strings(graph, "value") {
-            self.entities.graph(&name).iter().for_each(|node| add(fetched, node.clone()));
+            self.entities
+                .graph(&name)
+                .iter()
+                .for_each(|node| add(fetched, node.clone()));
         }
         for text in annotations::strings(method.annotation(QUERY), "value") {
-            join_fetched(&text).into_iter().for_each(|name| add(fetched, name));
+            for name in join_fetched(&text) {
+                add(fetched, name);
+            }
         }
     }
 
@@ -141,13 +156,26 @@ impl<'a> Queries<'a> {
             let text = constant(flow, &origins, source);
             let label = || summaries::label(&results.owner, &results.name, &results.desc);
             match (&*call.name, &text) {
-                ("createQuery", Some(text)) => return Some(Origin { label: label(), fetched: join_fetched(text) }),
+                ("createQuery", Some(text)) => {
+                    return Some(Origin {
+                        label: label(),
+                        fetched: join_fetched(text),
+                    });
+                }
                 ("createNamedQuery", Some(text)) => {
                     if let Some(query) = self.entities.named_query(text) {
-                        return Some(Origin { label: label(), fetched: join_fetched(query) });
+                        return Some(Origin {
+                            label: label(),
+                            fetched: join_fetched(query),
+                        });
                     }
                 }
-                ("createNativeQuery", _) => return Some(Origin { label: label(), fetched: Vec::new() }),
+                ("createNativeQuery", _) => {
+                    return Some(Origin {
+                        label: label(),
+                        fetched: Vec::new(),
+                    });
+                }
                 _ => {}
             }
         }

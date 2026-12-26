@@ -3,7 +3,8 @@ use crate::typescript::rules::escaping::is_valid_regex;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 pub struct StateCall {
     pub key: String,
@@ -36,10 +37,14 @@ fn literal_text(key: Node) -> Option<String> {
     if let Value::Node(at) = key.get("regex") {
         let regex = key.view.at(at);
         let (pattern, flags) = (regex.text("pattern")?, regex.text("flags")?);
-        return Some(if is_valid_regex(&pattern, &flags) { format!("/{pattern}/{flags}") } else { "null".to_string() });
+        return Some(if is_valid_regex(&pattern, &flags) {
+            format!("/{pattern}/{flags}")
+        } else {
+            "null".to_string()
+        });
     }
     if key.get("bigint") != Value::Null {
-        return key.text("bigint").map(|text| text.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
     match key.get("value") {
         Value::Text(..) => string_value(Some(key)),
@@ -56,7 +61,7 @@ pub fn member_key_of(member: Node, fallback: &str) -> String {
 
 pub fn property_key(property: Option<Node>, computed: bool, fallback: &str) -> String {
     if !computed && let Some(name) = property.filter(|property| property.is("Identifier")) {
-        return name.name().map(|name| name.into_owned()).unwrap_or_default();
+        return name.name().map_or_default(Cow::into_owned);
     }
     property
         .filter(|property| property.is("Literal"))
@@ -66,14 +71,20 @@ pub fn property_key(property: Option<Node>, computed: bool, fallback: &str) -> S
 
 pub fn is_unshadowed(scopes: &Scopes, identifier: Node) -> bool {
     let Some(name) = identifier.name() else { return true };
-    scopes.find_by_name(&name, identifier).is_none_or(|symbol| scopes.defs(symbol).is_empty())
+    scopes
+        .find_by_name(&name, identifier)
+        .is_none_or(|symbol| scopes.defs(symbol).is_empty())
 }
 
 fn global_name(scopes: &Scopes, node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return is_unshadowed(scopes, node).then(|| node.name().map(|name| name.into_owned())).flatten();
+        return is_unshadowed(scopes, node)
+            .then(|| node.name().map(Cow::into_owned))
+            .flatten();
     }
-    let object = node.node("object").filter(|object| node.is("MemberExpression") && object.is("Identifier"))?;
+    let object = node
+        .node("object")
+        .filter(|object| node.is("MemberExpression") && object.is("Identifier"))?;
     let held = GLOBAL_HOLDERS.contains(&object.name()?.as_ref()) && is_unshadowed(scopes, object);
     held.then(|| member_key_of(node, ""))
 }
@@ -87,19 +98,32 @@ pub fn state_call(scopes: &Scopes, call: Node) -> Option<StateCall> {
     let method = member_key_of(member, "");
     let owner = global_name(scopes, member.node("object")?);
     if owner.as_deref() == Some("process") && method == "chdir" {
-        return Some(StateCall { key: DIRECTORY_KEY.to_string(), writes: true });
+        return Some(StateCall {
+            key: DIRECTORY_KEY.to_string(),
+            writes: true,
+        });
     }
     let owner = owner.filter(|owner| STORAGE_KEYS.contains(&owner.as_str()))?;
     if method == "setItem" {
-        return Some(StateCall { key: owner, writes: true });
+        return Some(StateCall {
+            key: owner,
+            writes: true,
+        });
     }
-    STORAGE_RESTORES.contains(&method.as_str()).then_some(StateCall { key: owner, writes: false })
+    STORAGE_RESTORES.contains(&method.as_str()).then_some(StateCall {
+        key: owner,
+        writes: false,
+    })
 }
 
 pub fn cookie_key(scopes: &Scopes, target: Node) -> Option<String> {
     let is_cookie = target.is("MemberExpression")
         && member_key_of(target, "") == "cookie"
-        && target.node("object").and_then(|object| global_name(scopes, object)).as_deref() == Some("document");
+        && target
+            .node("object")
+            .and_then(|object| global_name(scopes, object))
+            .as_deref()
+            == Some("document");
     is_cookie.then(|| COOKIE_KEY.to_string())
 }
 
@@ -110,7 +134,10 @@ pub fn saved_value_key(scopes: &Scopes, value: Node, key_of: &dyn Fn(Node) -> Op
     }
     let symbol = scopes.find_by_name(&value.name()?, value)?;
     let definition = scopes.defs(symbol).into_iter().next()?;
-    let init = definition.node.node("init").filter(|_| definition.node.is("VariableDeclarator"))?;
+    let init = definition
+        .node
+        .node("init")
+        .filter(|_| definition.node.is("VariableDeclarator"))?;
     key_of(init)
 }
 
@@ -119,7 +146,9 @@ pub fn runs_in_page(node: Node) -> bool {
 }
 
 pub fn is_page_call(node: Option<Node>) -> bool {
-    let Some(node) = node.filter(|node| node.is("CallExpression")) else { return false };
+    let Some(node) = node.filter(|node| node.is("CallExpression")) else {
+        return false;
+    };
     called_member(node).is_some_and(|callee| PAGE_CALLBACKS.contains(&member_key_of(callee, "").as_str()))
 }
 
@@ -140,7 +169,12 @@ fn is_empty_match(call: Node, matcher: &str) -> bool {
     if EMPTY_MATCHERS.contains(&matcher) {
         return true;
     }
-    let Some(value) = call.nodes("arguments").first().copied().filter(|value| value.is("Literal")) else {
+    let Some(value) = call
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|value| value.is("Literal"))
+    else {
         return false;
     };
     let empty = value.get("value") == Value::Number(0.0) || value.is_null_value();

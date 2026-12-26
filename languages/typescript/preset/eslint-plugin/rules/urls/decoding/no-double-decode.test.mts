@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-double-decode.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'decoded' as const }] };
 }
 
-tester.run('no-double-decode', rule, {
+tester.run('no-double-decode', {
   valid: [
     'const text = decodeURIComponent(location.search.slice(1));',
     'const hash = decodeURIComponent(location.hash);',
@@ -27,6 +26,16 @@ tester.run('no-double-decode', rule, {
     'const search = location.search; const value = decodeURIComponent(search);',
     'const value = decodeURIComponent(req.url.split("?")[1]);',
     'const value = other.decodeURIComponent(router.query.error);',
+    'let q; const value = decodeURIComponent(q);',
+    'const [data, other] = useSearchParams(); const value = decodeURIComponent(other.get("q"));',
+    'const { first } = options; const value = decodeURIComponent(first.get("q"));',
+    'const value = decodeURIComponent((cache ?? other).get("q"));',
+    'const first = second; const second = first; const value = decodeURIComponent(first.get("q"));',
+    'const value = decodeURIComponent(String());',
+    'const value = decodeURIComponent(load());',
+    'const [part] = parts; const value = decodeURIComponent(part);',
+    'const value = decodeURIComponent("%41");',
+    'const a = b; const b = a; const value = decodeURIComponent(a);',
   ],
   invalid: [
     flagged(

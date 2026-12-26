@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { PROJECT_RECIPES as UNTYPED_RECIPES } from './project-recipes.mts';
+import { eslintRule, lazyRecipe } from './lazy-recipe.mts';
+import { PROJECT_RECIPES } from './project-recipes.mts';
 
 type ProjectRecipe = {
   readonly id: string;
@@ -14,8 +15,6 @@ type ProjectRecipe = {
 };
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-const PROJECT_RECIPES: readonly ProjectRecipe[] = UNTYPED_RECIPES;
 const MODULES: Readonly<Record<string, readonly [string, string]>> = {
   'typescript-no-default-export': [
     './default-export/no-default-export.mjs',
@@ -110,5 +109,21 @@ describe('PROJECT_RECIPES', () => {
 
   it('describes each recipe as the recipe module it loads on demand does', () => {
     expect(PROJECT_RECIPES.map(loaded).map(traits)).toEqual(PROJECT_RECIPES.map(traits));
+  });
+});
+
+describe('lazyRecipe', () => {
+  it('fails to plan when its module lacks the recipe', () => {
+    const recipe = lazyRecipe({
+      id: 'typescript-sample',
+      rule: eslintRule('sample'),
+      module: './moves/file-name-casing.mjs',
+      exportName: 'missingRecipe',
+    });
+    const context = { projectRoot: '.', files: [], read: () => undefined, accepts: () => true };
+
+    expect(() => recipe.plan(context)).toThrow(
+      new TypeError('./moves/file-name-casing.mjs does not export missingRecipe'),
+    );
   });
 });

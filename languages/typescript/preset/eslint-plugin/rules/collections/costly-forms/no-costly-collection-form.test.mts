@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/routing/adapters/routes.ts';
@@ -13,7 +12,7 @@ const MAP = (name: string, method: string, key: string) =>
   error('lookupInLoop', { name, method, key });
 const SORT = (method: string) => error('sortForExtreme', { method });
 
-tester.run('no-costly-collection-form', rule, {
+tester.run('no-costly-collection-form', {
   valid: [
     'const seen = new Set(); for (const x of xs) { if (!seen.has(x)) seen.add(x); }',
     'const parts = []; if (!parts.includes(a)) parts.push(a);',
@@ -35,6 +34,7 @@ tester.run('no-costly-collection-form', rule, {
     'const rows = load(); node.addEventListener("x", (e) => rows.find((r) => r.id === e.id));',
     'const rows = load(); bus.prependListener("x", (e) => rows.some((r) => r.id === e.id));',
     'const known = load(); emitter.on("message", (m) => { if (known.some((k) => k.id === m.id)) handle(m); });',
+    'const rows = load(); queue.enqueue((e) => rows.find((r) => r.id === e.id));',
     'class Bus { private handlers = load(); listen(source) { source.subscribe((event) => this.handlers.find((h) => h.message === event)); } }',
     'const rows = load(); const alias = rows; for (const e of events) { rows.find((r) => r.id === e.id); alias.push(e); }',
     'const rows = load(); register(rows); for (const e of events) { rows.find((r) => r.id === e.id); }',

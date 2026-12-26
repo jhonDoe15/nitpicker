@@ -17,14 +17,43 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   design, so the reasoning outlives the change.
 - A problem or idea you notice while working on something else becomes a new issue with its
   evidence. Don't investigate or fix it in the change you are working on.
-- Every issue belongs to a batch: put an unlabelled issue into an existing `batch:<name>` label or a
-  new one (see [Batching issues](CONTRIBUTING.md#batching-issues-into-pull-requests)). A batch whose
-  issues can all start now is started.
-- Impact labels rank the work:
-  - `impact: high`: a large measured saving on its own. Do these first.
-  - `impact: unblocks high`: small alone, but a high-impact issue needs it. Link that issue.
+- Every issue carries one `lang:` label, one `kind:` label and one or more `tool:` labels, plus
+  `status:` when it is on hold or waiting and `framework:` where one applies. Don't create `batch:`
+  labels; the old ones stay on work in progress until it merges, then they are deleted. A batch is a
+  filter over facets, such as `lang: java` + `tool: error-prone` + `kind: false-positive` (see
+  [Batching issues](CONTRIBUTING.md#batching-issues-into-pull-requests)), at most 10 issues at a
+  time. A batch whose issues can all start now is started.
+- Impact labels say what an issue is worth on its own, never what it unblocks:
+  - `impact: high`: a large measured saving on its own.
   - `impact: medium`: saves some real time.
-  - `impact: small`: on hold and kept open. Don't start these.
+  - `impact: small`: a modest saving or a real but uncommon false positive.
+  - `impact: negligible`: an edge case no real build hits, or a saving too small to notice.
+- Every issue also carries one `size:` and one `confidence:` label, and work that needs another
+  issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
+  `score:` label: impact x confidence / size, with size growing for each open blocker, plus a share
+  of the score of every open issue it blocks (see
+  [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
+  keeps every score label current; nobody sets one by hand.
+- Pick the next issue by its `score:` label, highest first. An `impact: small` issue starts only when
+  no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue
+  starts when its score puts it first, like any other: one that blocks open work, or one so small and
+  clear (`size: XS`, `scope: clear`, about one line) that its score is high enough. Most negligible
+  issues are too big for their worth and stay on hold (#4472, #4574, #4585). A tiny, clear issue can go to a
+  small, cheap model, one issue per unit, so trying it costs little.
+- Fixed on `integration` is not fixed on `main`: closing keywords only close issues once the fix
+  reaches `main`. So:
+  - A pull request names every issue it fixes, each with its own closing keyword (`Fixes #1`,
+    `Fixes #2`), including the ones its fix covers without being about them.
+  - When it merges into `integration`, each of those issues gets the `status: fixed-on-integration`
+    label and a comment ``Fixed on `integration` by #<PR>.`` The `fixed-on-integration` workflow
+    does this on every push to `integration`. Add both by hand for an issue the pull request fixes
+    but doesn't name.
+  - Picking work skips issues with that label. Before starting an issue, check the label and
+    `git log origin/integration --grep='#<N>\b'`.
+  - When `integration` merges into `main`, the workflow closes the labelled issues and drops the
+    label, a few hundred per hourly run when there are many, so a large backlog takes several. To do it by hand, run
+    `git fetch origin` in a full clone, then
+    `node scripts/release/fixed-on-integration/cli.mts close --apply`.
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.
 - Don't link issues in other projects' trackers from text in this repository.
 
@@ -42,6 +71,8 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   fits (Gradle and Maven, each language, each test runner and package manager). Say in the pull
   request where it doesn't apply and why.
 - Every new rule needs its labels in `core/reference/labels/tables/<language>/*.json`.
+- A new rule or engine fact is shown to help on pinned real code before it is on by default:
+  [rule proofs](evals/rule-proof/README.md).
 - Custom rules: simple ones are YAML or JSON, with no logic or loops in the format. Complex ones are
   WASM plugins.
 - Don't split work into several programs or processes to save memory. It adds run time. Avoid it
@@ -53,7 +84,9 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 - Layout: `core/`, `shared/`, `languages/<language>/` and `engine/`, as
   [CONTRIBUTING.md](CONTRIBUTING.md#repository-layout) describes.
 - Source files carry no comments. Formats and protocols that names cannot express go in
-  [docs/internals.md](docs/internals.md).
+  [docs/internals.md](docs/internals.md), an index of one file per area and language. The notes for a new
+  rule go in the file of the code that runs it, such as `docs/internals/engine/<language>.md` for a rule of the Rust
+  engine or `docs/internals/presets/<language>.md` for a rule of a preset's own tools; the index says where else.
 - Size limits, which the self-gate enforces in the code and test folders: 300 lines per source
   file, 500 per test file, 120 characters per line and 6 files per folder. Put new code in a new
   file or subfolder instead of growing a full one.
@@ -77,13 +110,23 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   [Batching issues into pull requests](CONTRIBUTING.md#batching-issues-into-pull-requests).
 - Pull requests never edit `CHANGELOG.md`. Its entry is written when a release is cut.
 - CI always runs on pushes to `main`, and once per push to `integration` (a newer push cancels the
-  older run). For now, the only pull request that runs CI is the one from `integration` into `main`.
+  older run). The `keep-clean` and `keep-covered` workflows are the exception: they finish a started
+  run. For now, the only pull request that runs CI is the one from `integration` into `main`.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
-  before it merges, and fix forward what the `integration` run finds.
+  and, for a code, rule or workflow change, `npm run check:coverage` before it merges, and fix forward what the
+  `integration` run finds.
+- A change to the Rust engine builds without compiler warnings before it merges: the `engine` workflow fails on any,
+  such as an unused import. `npm run check:coverage` and `npm run check` look for them. To run that check alone:
+  `npm run check:engine`.
 - Review before merging. A pull request that changes rule or other program logic gets two
   independent adversarial reviews: one tries to break it with real reproductions, the other checks
   it against these rules, compares the docs with the code, and looks at maintainability. A
   documentation or configuration change gets one. Fix the real findings before it merges.
+- When a review catches a real bug, the change's owner asks whether a static rule could catch
+  that class of mistake, in any codebase or in nitpicker's own self-gate. If one could, they file a
+  rule issue with the finding as evidence before the pull request merges, and don't build the rule
+  in that change. If not, they say why in the pull request (for example: a missed process step, or
+  a choice only the change's purpose explains).
 - Don't add a stop-gap patch for a problem that a bigger planned fix will solve before the next
   release.
 
@@ -93,6 +136,16 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   costly. Run one only when the maintainers ask for it, or when the task cannot be finished
   without it (for example, a parity check with no other way to run it), and then on the smallest
   sample that answers the question.
+- Every speed result also says what it means for a big project. A small-sample number ("4 s
+  instead of 6.5 s") does not show what is at stake on its own. Next to it, give the projected
+  saving on the reference runs, Spring Boot for Java and Backstage for TypeScript:
+  - in seconds of wall time, and as a share of the whole run's wall time and CPU;
+  - with how sure the projection is (measured, estimated or guess) and what it rests on: which
+    part of the reference breakdown it scales, and by how much;
+  - as "none" for a reference run the change does not touch, with the reason. A Rust, Kotlin, Go
+    or Python change with no reference run of its own says so.
+  - projected from the per-tool breakdown of the latest release benchmark round, without a new
+    big benchmark run. Issues, pull requests and reports all follow this.
 
 ## Writing in this repository
 

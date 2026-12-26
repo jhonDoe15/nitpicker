@@ -1,277 +1,240 @@
 package nitpicker.kotlinpsi.metrics;
 
-import java.util.*;
-import nitpicker.kotlinpsi.common.Json;
-import nitpicker.kotlinpsi.common.Lines;
-import org.jetbrains.kotlin.com.intellij.lang.ASTNode;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.significantRange;
+
+import java.util.ArrayList;
+import java.util.List;
+import nitpicker.kotlinpsi.input.ParsedSource;
+import nitpicker.kotlinpsi.syntax.Lines;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import org.jetbrains.kotlin.com.intellij.openapi.util.TextRange;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtClassInitializer;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtDeclarationWithBody;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFunction;
+import org.jetbrains.kotlin.psi.KtFunctionLiteral;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtParameter;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
+import org.jetbrains.kotlin.psi.KtTypeReference;
 
 /** Walks the declarations and reports each unit with the name of its enclosing classes. */
 public final class MetricsCollector {
-  private final KtFile file;
-  private final String relative;
-  private final List<String> entries;
-  private final Lines lines;
-
-  public MetricsCollector(KtFile file, String text, String relative, List<String> entries) {
-    this.file = file;
-    this.relative = relative;
-    this.entries = entries;
-    this.lines = new Lines(text);
+  private enum Kind {
+    DECLARATION,
+    INITIALIZER,
+    LAMBDA
   }
 
-  public void collect() {
-    for (KtDeclaration declaration : file.getDeclarations()) {
-      declare(declaration, "");
+  private record Unit(KtExpression body, int parameters, boolean inline, Kind kind) {
+    private static Unit declared(KtDeclarationWithBody declaration) {
+      int parameters = declaration.getValueParameters().size();
+      return new Unit(
+          declaration.getBodyExpression(), parameters, isInline(declaration), Kind.DECLARATION);
     }
+
+    private static Unit initializer(KtExpression body) {
+      return new Unit(body, 0, false, Kind.INITIALIZER);
+    }
+
+    private static Unit lambda(KtFunction function, boolean inline) {
+      int parameters = function.getValueParameters().size();
+      return new Unit(function.getBodyExpression(), parameters, inline, Kind.LAMBDA);
+    }
+  }
+
+  private record Place(String owner, String scope, boolean inline, @Nullable KtFunction held) {
+    private static Place member(String owner, String scope) {
+      return new Place(owner, scope, false, null);
+    }
+
+    private Place named(String name) {
+      return new Place(owner, name, inline, null);
+    }
+
+    private Place holding(@Nullable KtFunction function) {
+      return new Place(owner, scope, inline, function);
+    }
+  }
+
+  private final ParsedSource source;
+  private final Lines lines;
+  private final List<Object> entries = new ArrayList<>();
+
+  private MetricsCollector(ParsedSource source) {
+    this.source = source;
+    this.lines = new Lines(source.text());
+  }
+
+  public static List<Object> of(ParsedSource source) {
+    MetricsCollector collector = new MetricsCollector(source);
+    for (KtDeclaration declaration : source.file().getDeclarations()) {
+      collector.declare(declaration, "");
+    }
+    return collector.entries;
   }
 
   private void declare(KtDeclaration declaration, String owner) {
-    if (declaration instanceof KtClassOrObject) {
-      klass((KtClassOrObject) declaration, owner);
-    } else if (declaration instanceof KtNamedFunction) {
-      KtNamedFunction function = (KtNamedFunction) declaration;
-      if (function.hasBody()) {
-        KtTypeReference receiver = function.getReceiverTypeReference();
-        String name = (receiver == null ? "" : receiver.getText() + ".") + function.getName();
-        report(function, join(owner, name), function.getBodyExpression());
-        nested(function.getBodyExpression(), owner, join(owner, name), inline(function));
-        defaults(function, owner, join(owner, name));
-      }
-    } else if (declaration instanceof KtSecondaryConstructor) {
-      KtSecondaryConstructor constructor = (KtSecondaryConstructor) declaration;
-      if (constructor.getBodyExpression() instanceof KtBlockExpression) {
-        String className = owner.substring(owner.lastIndexOf('.') + 1);
-        report(constructor, join(owner, className), constructor.getBodyExpression());
-        nested(constructor.getBodyExpression(), owner, join(owner, className), false);
-        defaults(constructor, owner, join(owner, className));
-      }
-    } else if (declaration instanceof KtProperty) {
-      property((KtProperty) declaration, owner);
+    if (declaration instanceof KtClassOrObject type) {
+      type(type, owner);
+    } else if (declaration instanceof KtProperty property) {
+      property(property, owner);
+    } else if (declaration instanceof KtNamedFunction function && function.hasBody()) {
+      KtTypeReference receiver = function.getReceiverTypeReference();
+      String prefix = receiver == null ? "" : receiver.getText() + ".";
+      callable(function, owner, prefix + function.getName());
+    } else if (declaration instanceof KtSecondaryConstructor constructor
+        && constructor.getBodyExpression() != null) {
+      callable(constructor, owner, owner.substring(owner.lastIndexOf('.') + 1));
     }
   }
 
-  private void defaults(KtDeclarationWithBody declaration, String owner, String scope) {
+  private void callable(KtDeclarationWithBody declaration, String owner, String name) {
+    String scope = join(owner, name);
+    report(declaration, scope, Unit.declared(declaration));
+    nested(declaration.getBodyExpression(), new Place(owner, scope, isInline(declaration), null));
     for (KtParameter parameter : declaration.getValueParameters()) {
-      nested(parameter.getDefaultValue(), owner, scope, false);
+      nested(parameter.getDefaultValue(), Place.member(owner, scope));
     }
   }
 
   private void initializer(KtClassInitializer initializer, String owner) {
-    KtExpression body = initializer.getBody();
-    if (body instanceof KtBlockExpression && !((KtBlockExpression) body).getStatements().isEmpty()) {
-      report(initializer, join(owner, "<init>"), body, 0, false, true);
+    KtBlockExpression body = (KtBlockExpression) initializer.getBody();
+    String scope = join(owner, "<init>");
+    if (!body.getStatements().isEmpty()) {
+      report(initializer, scope, Unit.initializer(body));
     }
-    nested(body, owner, join(owner, "<init>"), false);
+    nested(body, Place.member(owner, scope));
   }
 
   private void property(KtProperty property, String owner) {
     for (KtPropertyAccessor accessor : property.getAccessors()) {
       if (accessor.hasBody()) {
-        String kind = accessor.isGetter() ? "get" : "set";
-        String name = join(owner, property.getName() + "." + kind);
-        report(accessor, name, accessor.getBodyExpression());
-        nested(accessor.getBodyExpression(), owner, name, inline(accessor));
+        callable(accessor, owner, property.getName() + (accessor.isGetter() ? ".get" : ".set"));
       }
     }
     String name = join(owner, property.getName());
-    KtFunction unit = unitOf(property);
-    if (unit != null && unit.getBodyExpression() != null) {
-      report(property, name, unit.getBodyExpression(), unit.getValueParameters().size(), false, false, true);
-    } else if (unit == null && property.getInitializer() != null && measuredInitializer(property.getInitializer())) {
-      report(property, name, property.getInitializer(), 0, false, true);
+    KtExpression initializer = property.getInitializer();
+    if (initializer != null
+        && HeldFunction.of(property) == null
+        && new Body(initializer).hasControlFlow()) {
+      report(property, name, Unit.initializer(initializer));
     }
-    nested(property.getInitializer(), owner, name, unit, false);
-    nested(property.getDelegateExpression(), owner, name, unit, false);
+    value(property, Place.member(owner, name));
   }
 
-  private static boolean measuredInitializer(KtExpression initializer) {
-    Body metrics = new Body();
-    metrics.visit(initializer, 0);
-    return metrics.complexity > 1 || metrics.maxNesting > 0 || metrics.blocks > 0;
+  private void value(KtProperty property, Place place) {
+    KtFunction held = HeldFunction.of(property);
+    if (held != null && held.getBodyExpression() != null) {
+      report(property, place.scope(), Unit.lambda(held, place.inline()));
+    }
+    nested(property.getInitializer(), place.holding(held));
+    nested(property.getDelegateExpression(), place.holding(held));
   }
 
-  private static KtFunction unitOf(KtProperty property) {
-    KtExpression initializer =
-        property.getInitializer() == null ? null : KtPsiUtil.safeDeparenthesize(property.getInitializer());
-    if (initializer instanceof KtLambdaExpression) {
-      return ((KtLambdaExpression) initializer).getFunctionLiteral();
+  private void type(KtClassOrObject type, String owner) {
+    String qualified = join(owner, type.getName() == null ? "<anonymous>" : type.getName());
+    Place place = Place.member(qualified, qualified);
+    for (KtSuperTypeListEntry entry : type.getSuperTypeListEntries()) {
+      nested(entry, place);
     }
-    if (initializer instanceof KtNamedFunction && ((KtNamedFunction) initializer).getName() == null) {
-      return (KtNamedFunction) initializer;
-    }
-    if (initializer != null && measuredInitializer(initializer)) {
-      return null;
-    }
-    return lambdaArgument(initializer == null ? property.getDelegateExpression() : initializer);
-  }
-
-  private static KtFunction lambdaArgument(KtExpression holder) {
-    KtExpression call = holder;
-    if (call instanceof KtQualifiedExpression) {
-      call = ((KtQualifiedExpression) call).getSelectorExpression();
-    }
-    if (!(call instanceof KtCallExpression)) {
-      return null;
-    }
-    KtLambdaExpression lambda = null;
-    for (KtValueArgument argument : ((KtCallExpression) call).getValueArguments()) {
-      KtExpression expression = argument.getArgumentExpression();
-      lambda = expression instanceof KtLambdaExpression ? (KtLambdaExpression) expression : lambda;
-    }
-    return lambda == null ? null : lambda.getFunctionLiteral();
-  }
-
-  private void klass(KtClassOrObject klass, String owner) {
-    String simple = klass.getName();
-    if (simple == null) {
-      simple = klass instanceof KtObjectDeclaration && ((KtObjectDeclaration) klass).isCompanion()
-          ? "Companion" : "<anonymous>";
-    }
-    String qualified = join(owner, simple);
-    for (KtSuperTypeListEntry entry : klass.getSuperTypeListEntries()) {
-      nested(entry, qualified, qualified, false);
-    }
-    for (KtDeclaration member : klass.getDeclarations()) {
-      if (member instanceof KtClassInitializer) {
-        initializer((KtClassInitializer) member, qualified);
+    for (KtDeclaration member : type.getDeclarations()) {
+      if (member instanceof KtClassInitializer initializer) {
+        initializer(initializer, qualified);
       } else {
         declare(member, qualified);
       }
     }
-    for (KtParameter parameter : klass.getPrimaryConstructorParameters()) {
-      nested(parameter.getDefaultValue(), qualified, qualified, false);
+    for (KtParameter parameter : type.getPrimaryConstructorParameters()) {
+      nested(parameter.getDefaultValue(), place);
     }
   }
 
-  private void nested(PsiElement root, String owner, String scope, boolean inline) {
-    nested(root, owner, scope, null, inline);
-  }
-
-  private void nested(PsiElement root, String owner, String scope, KtFunction held, boolean inline) {
-    if (root == null) {
-      return;
-    }
-    if (root instanceof KtClassOrObject) {
-      klass((KtClassOrObject) root, owner);
-    } else if (root instanceof KtLambdaExpression) {
-      lambda((KtLambdaExpression) root, owner, scope, held, inline);
-    } else if (root instanceof KtNamedFunction) {
-      localFunction((KtNamedFunction) root, owner, scope, held, inline);
-    } else if (root instanceof KtProperty && ((KtProperty) root).isLocal()) {
-      localProperty((KtProperty) root, owner, scope, inline);
-    } else {
-      for (PsiElement child : root.getChildren()) {
-        nested(child, owner, scope, held, inline);
-      }
+  private void nested(@Nullable PsiElement root, Place place) {
+    if (root instanceof KtClassOrObject type) {
+      type(type, place.owner());
+    } else if (root instanceof KtLambdaExpression lambda) {
+      function(lambda.getFunctionLiteral(), place);
+    } else if (root instanceof KtNamedFunction function) {
+      function(function, place);
+    } else if (root instanceof KtProperty property) {
+      value(property, place.named(join(place.scope(), property.getName())));
+    } else if (root != null) {
+      nestedIn(root, place);
     }
   }
 
-  private void lambda(KtLambdaExpression lambda, String owner, String scope, KtFunction held, boolean inline) {
-    KtFunctionLiteral literal = lambda.getFunctionLiteral();
-    String name = literal == held ? scope : join(scope, "<lambda>");
-    if (literal != held && literal.getBodyExpression() != null) {
-      report(lambda, name, literal.getBodyExpression(), literal.getValueParameters().size(), inline, false, true);
+  private void nestedIn(PsiElement parent, Place place) {
+    for (PsiElement child : parent.getChildren()) {
+      nested(child, place);
     }
-    nested(literal.getBodyExpression(), owner, name, inline);
   }
 
-  private void localFunction(KtNamedFunction function, String owner, String scope, KtFunction held, boolean inline) {
+  private void function(KtFunction function, Place place) {
     if (function.getBodyExpression() == null) {
       return;
     }
-    String name =
-        function == held ? scope : join(scope, function.getName() == null ? "<lambda>" : function.getName());
-    if (function != held) {
-      report(function, name, function.getBodyExpression(), function.getValueParameters().size(), inline, false, true);
+    String name = place.scope();
+    if (function != place.held()) {
+      boolean literal = function instanceof KtFunctionLiteral;
+      name = join(name, literal || function.getName() == null ? "<lambda>" : function.getName());
+      PsiElement declaration = literal ? function.getParent() : function;
+      report(declaration, name, Unit.lambda(function, place.inline()));
     }
-    nested(function.getBodyExpression(), owner, name, inline);
-  }
-
-  private void localProperty(KtProperty property, String owner, String scope, boolean inline) {
-    String name = join(scope, property.getName());
-    KtFunction unit = unitOf(property);
-    if (unit != null && unit.getBodyExpression() != null) {
-      report(property, name, unit.getBodyExpression(), unit.getValueParameters().size(), inline, false, true);
-    }
-    nested(property.getInitializer(), owner, name, unit, inline);
-    nested(property.getDelegateExpression(), owner, name, unit, inline);
+    nested(function.getBodyExpression(), place.named(name));
   }
 
   private static String join(String owner, String name) {
     return owner.isEmpty() ? name : owner + "." + name;
   }
 
-  private void report(KtDeclarationWithBody declaration, String name, KtExpression body) {
-    report(declaration, name, body, declaration.getValueParameters().size(), inline(declaration));
-  }
-
-  private void report(PsiElement declaration, String name, KtExpression body, int parameters, boolean inline) {
-    report(declaration, name, body, parameters, inline, false);
-  }
-
-  private void report(
-      PsiElement declaration, String name, KtExpression body, int parameters, boolean inline, boolean initializer) {
-    report(declaration, name, body, parameters, inline, initializer, false);
-  }
-
-  private void report(
-      PsiElement declaration,
-      String name,
-      KtExpression body,
-      int parameters,
-      boolean inline,
-      boolean initializer,
-      boolean lambda) {
-    int start = significant(declaration.getNode(), true);
-    int end = significant(declaration.getNode(), false);
-    int startLine = lineOf(start);
-    int endLine = lineOf(Math.max(start, end - 1));
-    Body metrics = new Body();
-    boolean block = body instanceof KtBlockExpression;
-    if (!block) {
-      metrics.statements += 1;
-    }
-    metrics.visit(body, 0);
+  private void report(PsiElement declaration, String name, Unit unit) {
+    TextRange range = significantRange(declaration);
+    int start = lines.index(range.getStartOffset());
+    int end = lines.index(Math.max(range.getStartOffset(), range.getEndOffset() - 1));
+    Body body = new Body(unit.body());
+    int single = unit.body() instanceof KtBlockExpression ? 0 : 1;
     entries.add(
-        "{\"file\":" + Json.quote(relative)
-            + ",\"name\":" + Json.quote(name)
-            + ",\"start\":" + (startLine + 1)
-            + ",\"end\":" + (endLine + 1)
-            + ",\"lines\":" + (endLine - startLine + 1)
-            + ",\"statements\":" + metrics.statements
-            + ",\"maxControlNesting\":" + metrics.maxNesting
-            + ",\"parameters\":" + parameters
-            + ",\"complexity\":" + metrics.complexity
-            + ",\"inline\":" + inline
-            + ",\"initializer\":" + initializer
-            + ",\"lambda\":" + lambda
-            + "}");
+        m(
+            "file",
+            source.relative(),
+            "name",
+            name,
+            "start",
+            start + 1,
+            "end",
+            end + 1,
+            "lines",
+            end - start + 1,
+            "statements",
+            body.statements() + single,
+            "maxControlNesting",
+            body.maxNesting(),
+            "parameters",
+            unit.parameters(),
+            "complexity",
+            body.complexity(),
+            "inline",
+            unit.inline(),
+            "initializer",
+            unit.kind() == Kind.INITIALIZER,
+            "lambda",
+            unit.kind() == Kind.LAMBDA));
   }
 
-  private static boolean inline(KtDeclarationWithBody declaration) {
-    PsiElement owner = declaration instanceof KtPropertyAccessor ? declaration.getParent() : declaration;
+  private static boolean isInline(KtDeclarationWithBody declaration) {
     return declaration.hasModifier(KtTokens.INLINE_KEYWORD)
-        || (owner instanceof KtModifierListOwner
-            && ((KtModifierListOwner) owner).hasModifier(KtTokens.INLINE_KEYWORD));
-  }
-
-  private int lineOf(int offset) {
-    return lines.index(offset);
-  }
-
-  /** First or last offset of a declaration that is not whitespace, a comment or KDoc. */
-  private static int significant(ASTNode node, boolean first) {
-    ASTNode current = first ? node.getFirstChildNode() : node.getLastChildNode();
-    while (current != null
-        && (KtTokens.WHITESPACES.contains(current.getElementType())
-            || KtTokens.COMMENTS.contains(current.getElementType()))) {
-      current = first ? current.getTreeNext() : current.getTreePrev();
-    }
-    return first
-        ? (current == null ? node.getStartOffset() : current.getStartOffset())
-        : (current == null ? node.getTextRange().getEndOffset() : current.getTextRange().getEndOffset());
+        || (declaration instanceof KtPropertyAccessor accessor
+            && accessor.getProperty().hasModifier(KtTokens.INLINE_KEYWORD));
   }
 }

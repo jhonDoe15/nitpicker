@@ -18,6 +18,7 @@ import {
   withoutConfigLocation,
   withoutRootConfigLocation,
 } from '../native-api.mts';
+import { type AmbientRequest, withAmbientRequest } from './ambient-request.mts';
 
 export const TYPECHECK_COMMAND = 'typescript-typecheck';
 
@@ -26,6 +27,7 @@ export type ServedRequest = {
   readonly scopedConfigPath: string | undefined;
   readonly compiler: TypeScriptCompiler;
   readonly environment: Environment;
+  readonly reportedRoot?: string | undefined;
   readonly limitMs?: number;
 };
 
@@ -110,9 +112,23 @@ function firstAnswerLine(
   });
 }
 
-function jobLine(compiler: string, { configPath, scopedConfigPath }: ServedRequest): string {
+function jobLine(
+  compiler: string,
+  request: ServedRequest,
+  ambient: AmbientRequest | undefined,
+): string {
+  const { configPath, scopedConfigPath, reportedRoot } = request;
   const scoped = scopedConfigPath === undefined ? [] : ['--scoped', path.resolve(scopedConfigPath)];
-  const args = ['--compiler', compiler, '--project', path.resolve(configPath), ...scoped];
+  const reported = reportedRoot === undefined ? [] : ['--reported', path.resolve(reportedRoot)];
+  const args = [
+    '--compiler',
+    compiler,
+    '--project',
+    path.resolve(configPath),
+    ...scoped,
+    ...reported,
+    ...(ambient === undefined ? [] : ['--ambient', JSON.stringify(ambient)]),
+  ];
   return JSON.stringify({ command: TYPECHECK_COMMAND, args });
 }
 
@@ -128,11 +144,13 @@ export async function servedCollected(request: ServedRequest): Promise<Collected
   if (address === undefined || compiler === undefined) {
     return undefined;
   }
-  const line = jobLine(compiler, request);
-  const [exchange] = await Promise.allSettled([
-    firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
-  ]);
-  const answer = exchange.status === 'fulfilled' ? exchange.value : undefined;
+  const answer = await withAmbientRequest(request, async (ambient) => {
+    const line = jobLine(compiler, request, ambient);
+    const [exchange] = await Promise.allSettled([
+      firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
+    ]);
+    return exchange.status === 'fulfilled' ? exchange.value : undefined;
+  });
   return answer === undefined
     ? undefined
     : collectedFrom(

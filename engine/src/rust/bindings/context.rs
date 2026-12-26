@@ -1,52 +1,20 @@
-//! Which body runs a node, async or sync, its `.await` points, and the loop around a node with
+//! The function, closure or async block around a node, and the loop around it with
 //! whether the branch holding the node leaves it.
-use super::hints::written_path;
-use crate::rust::rules::support::{LOOPS, View, callee, receiver};
+use crate::rust::rules::support::{LOOPS, View};
 use crate::rust::tree::ROOT;
 use std::collections::{HashMap, HashSet};
 
 /// The kinds that open a body of code: functions, closures and async blocks.
 pub(super) const BODIES: &[&str] = &["function_item", "closure_expression", "async_block"];
 
-/// Calls that run the closure they are given where blocking is allowed, by the name they call.
-const BLOCKING_CALLS: &[&str] = &["spawn_blocking", "block_in_place"];
-
-/// Calls that run the closure they are given on a thread of their own, by how their path ends.
-const THREAD_CALLS: &[&str] = &["thread::spawn", "thread::scope"];
-
-/// What a receiver's text holds when the closures of its methods run on other threads: a rayon
-/// parallel iterator or a `thread::Builder`.
-const THREAD_RECEIVERS: &[&str] = &[".par_", ".into_par_", "thread::Builder"];
-
-const RAYON: &str = "rayon::";
-
-/// The kind of body that runs a node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BodyKind {
-    AsyncFn,
-    AsyncBlock,
-    AsyncClosure,
-    /// A function that is not `async`.
-    Fn,
-    /// A closure that is not `async`: it runs where it is called, mostly in the body around it.
-    Closure,
-    /// A sync closure handed to `spawn_blocking`, `block_in_place`, `std::thread::spawn` or
-    /// rayon: sync even inside an async body.
-    Blocking,
-}
-
-impl BodyKind {
-    /// Whether the body is async, so `.await` may suspend it.
-    pub fn is_async(self) -> bool {
-        matches!(self, BodyKind::AsyncFn | BodyKind::AsyncBlock | BodyKind::AsyncClosure)
-    }
-}
-
-/// A function, closure or async block, with its kind.
+/// A function, closure or async block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Body {
     pub node: u32,
-    pub kind: BodyKind,
+    /// Whether it is async, so `.await` may suspend it.
+    pub is_async: bool,
+    /// Whether it is an `async fn`.
+    pub is_async_function: bool,
 }
 
 /// The innermost loop around a node, and whether the branch holding the node, or a branch around
@@ -57,14 +25,13 @@ pub struct LoopContext {
     pub leaves: bool,
 }
 
-/// Per node, its innermost body, loop and branch; per body, its kind and `.await` points. A branch
-/// is an `if` or `else` block, a `match` arm or a loop body.
+/// Per node, its innermost body, loop and branch, and every body with its flags. A branch is an `if` or `else` block, a
+/// `match` arm or a loop body.
 pub struct Context {
     owner: Vec<u32>,
     loops: Vec<u32>,
     branch: Vec<u32>,
-    kinds: HashMap<u32, BodyKind>,
-    awaits: HashMap<u32, Vec<u32>>,
+    bodies: HashMap<u32, Body>,
     leaving: HashSet<u32>,
 }
 
@@ -76,8 +43,7 @@ impl Context {
             owner: vec![ROOT; count],
             loops: vec![ROOT; count],
             branch: vec![ROOT; count],
-            kinds: HashMap::new(),
-            awaits: HashMap::new(),
+            bodies: HashMap::new(),
             leaving: HashSet::new(),
         };
         for node in view.all() {
@@ -86,11 +52,7 @@ impl Context {
             }
             match view.kind(node) {
                 kind if BODIES.contains(&kind) => {
-                    context.kinds.insert(node, kind_of(view, node));
-                }
-                "await_expression" => {
-                    let owner = context.owner[node as usize];
-                    context.awaits.entry(owner).or_default().push(node);
+                    context.bodies.insert(node, body_at(view, node));
                 }
                 "return_expression" | "try_expression" | "break_expression" => {
                     context.exit(view, node);
@@ -145,7 +107,9 @@ impl Context {
         let mut chained = HashSet::new();
         for node in view.all() {
             let branch = self.branch[node as usize] == node;
-            let Some(parent) = view.parent(node).filter(|_| branch) else { continue };
+            let Some(parent) = view.parent(node).filter(|_| branch) else {
+                continue;
+            };
             let outer = self.branch[parent as usize];
             let body = LOOPS.contains(&view.kind(parent));
             if self.leaving.contains(&node) || (!body && chained.contains(&outer)) {
@@ -158,21 +122,7 @@ impl Context {
     /// The innermost body around a node.
     pub fn body(&self, node: u32) -> Option<Body> {
         let owner = self.owner[node as usize];
-        self.kinds.get(&owner).map(|kind| Body { node: owner, kind: *kind })
-    }
-
-    /// The body whose thread runs a node: plain closures are passed over.
-    pub fn runs_in(&self, node: u32) -> Option<Body> {
-        let mut body = self.body(node)?;
-        while body.kind == BodyKind::Closure {
-            body = self.body(body.node)?;
-        }
-        Some(body)
-    }
-
-    /// The `.await` points of a body, not those of the bodies nested in it.
-    pub fn awaits(&self, body: u32) -> &[u32] {
-        self.awaits.get(&body).map(Vec::as_slice).unwrap_or_default()
+        self.bodies.get(&owner).copied()
     }
 
     /// The innermost loop around a node in its body, and whether the node's branch leaves it.
@@ -221,15 +171,13 @@ fn label_of<'f>(view: &View<'f>, node: u32) -> Option<&'f str> {
     label.map(|label| view.text(*label))
 }
 
-fn kind_of(view: &View, node: u32) -> BodyKind {
-    let asynchronous = is_async(view, node);
-    match view.kind(node) {
-        "function_item" if asynchronous => BodyKind::AsyncFn,
-        "function_item" => BodyKind::Fn,
-        "async_block" => BodyKind::AsyncBlock,
-        _ if asynchronous => BodyKind::AsyncClosure,
-        _ if handed_off(view, node) => BodyKind::Blocking,
-        _ => BodyKind::Closure,
+fn body_at(view: &View, node: u32) -> Body {
+    let kind = view.kind(node);
+    let is_async = kind == "async_block" || is_async(view, node);
+    Body {
+        node,
+        is_async,
+        is_async_function: is_async && kind == "function_item",
     }
 }
 
@@ -238,19 +186,4 @@ pub fn is_async(view: &View, node: u32) -> bool {
     let marked = |id: u32| view.marks(id).split(' ').any(|mark| mark == "async");
     let modifiers = |id: &u32| view.kind(*id) == "function_modifiers" && marked(*id);
     marked(node) || view.children(node).iter().any(modifiers)
-}
-
-/// Whether a closure is an argument of a call that runs it on another thread or where blocking is
-/// allowed. SEAM for the crate model (#3986, PR #4031): the call's path is read as written, so an
-/// imported bare `spawn(..)` is not known to be `std::thread::spawn`.
-fn handed_off(view: &View, closure: u32) -> bool {
-    let list = view.parent(closure).filter(|list| view.kind(*list) == "arguments");
-    let Some(call) = list.and_then(|list| view.parent(list)) else { return false };
-    let Some(function) = view.field(call, "function") else { return false };
-    let path = written_path(view.text(function));
-    let threaded = |on: u32| THREAD_RECEIVERS.iter().any(|held| view.text(on).contains(held));
-    callee(view, call).is_some_and(|name| BLOCKING_CALLS.contains(&name))
-        || THREAD_CALLS.iter().any(|ending| path.ends_with(ending))
-        || path.starts_with(RAYON)
-        || receiver(view, call).is_some_and(threaded)
 }

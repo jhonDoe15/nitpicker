@@ -3,9 +3,12 @@
 //! signature holds a raw type, or an override of a generic method by one that is not. The gate looks at every place
 //! of the file that can bring one in and hands the file back to javac at the first it finds, or at the first whose
 //! type the engine does not know.
+use super::super::cast::captured;
 use super::Unchecked;
+use super::casts::inferred_result;
 use super::varargs::in_scope;
 use crate::engine::source::{named_children, parent};
+use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 
 pub fn check(unchecked: &Unchecked) {
@@ -40,7 +43,8 @@ pub fn nodes(root: Node) -> Vec<Node> {
 
 /// Raw types written where no value carries them on: in the bounds of a type parameter (a variable bounded by a raw
 /// type makes calls on it unchecked), as explicit type arguments of a call, or as the result of a method that
-/// overrides another. Written types the engine does not know count too.
+/// overrides another. Written types the engine does not know count too, and a `var` whose type javac infers in a way
+/// the engine does not follow.
 fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &'static str)> {
     let lint = unchecked.lint;
     for node in nodes(root) {
@@ -48,7 +52,16 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
             continue;
         }
         let text: String = lint.file.text_of(node).split_whitespace().collect();
-        let class = unchecked.resolver.class_name(node, &text).filter(|class| lint.index.get(class).is_some());
+        if text == "var" {
+            if inferred_local(unchecked, node) {
+                return Some((node, "a `var` whose type javac infers"));
+            }
+            continue;
+        }
+        let class = unchecked
+            .resolver
+            .class_name(node, &text)
+            .filter(|class| lint.index.get(class).is_some());
         if class.is_none() && !(node.kind() == "type_identifier" && in_scope(unchecked, node).contains(&text)) {
             return Some((node, "a type the engine does not know"));
         }
@@ -62,21 +75,69 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
     None
 }
 
+/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers, or the variable
+/// it captures a wildcard to, which it widens to the bound. The parameter of a lambda is as one without `var`.
+fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
+    let Some(declaration) = parent(written) else {
+        return true;
+    };
+    let value_of = |holder: Node<'_>| {
+        holder
+            .child_by_field_name("value")
+            .map(unwrap)
+            .map(|value| (inferred_value(unchecked, value), unchecked.resolver.type_of(value)))
+    };
+    match declaration.kind() {
+        "formal_parameter" => false,
+        "enhanced_for_statement" => {
+            value_of(declaration).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| kind.has_wildcard()))
+        }
+        "resource" => {
+            value_of(declaration).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| captured(&kind)))
+        }
+        "local_variable_declaration" => declaration
+            .children_by_field_name("declarator", &mut declaration.walk())
+            .any(|declarator| {
+                value_of(declarator).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| captured(&kind)))
+            }),
+        _ => true,
+    }
+}
+
+fn inferred_value(unchecked: &Unchecked, value: Node) -> bool {
+    inferred_result(unchecked, value)
+        || (value.kind() == "object_creation_expression"
+            && crate::java::javac::classes::diamond(unchecked.lint.file, value))
+}
+
 /// Why a raw type written at a node needs javac, if it does.
 fn raw_place(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     let mut current = parent(node);
     while let Some(at) = current {
         match at.kind() {
             "type_parameters" => return Some("a type parameter bounded by a raw type"),
-            "type_arguments" if parent(at).is_some_and(|holder| matches!(holder.kind(), "method_invocation" | "explicit_constructor_invocation")) => {
+            "type_arguments"
+                if parent(at).is_some_and(|holder| {
+                    matches!(holder.kind(), "method_invocation" | "explicit_constructor_invocation")
+                }) =>
+            {
                 return Some("a raw type given as a type argument of a call");
             }
             "method_declaration" => {
                 let result = at.child_by_field_name("type");
-                let in_result = result.is_some_and(|kind| kind.start_byte() <= node.start_byte() && node.end_byte() <= kind.end_byte());
-                return (in_result && overrides(unchecked, at)).then_some("a raw result type of a method that overrides another");
+                let in_result = result
+                    .is_some_and(|kind| kind.start_byte() <= node.start_byte() && node.end_byte() <= kind.end_byte());
+                return (in_result && overrides(unchecked, at))
+                    .then_some("a raw result type of a method that overrides another");
             }
-            "class_body" | "block" | "formal_parameters" | "field_declaration" | "local_variable_declaration" | "superclass" | "super_interfaces" | "extends_interfaces" => return None,
+            "class_body"
+            | "block"
+            | "formal_parameters"
+            | "field_declaration"
+            | "local_variable_declaration"
+            | "superclass"
+            | "super_interfaces"
+            | "extends_interfaces" => return None,
             _ => current = parent(at),
         }
     }
@@ -85,14 +146,29 @@ fn raw_place(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
 
 fn overrides(unchecked: &Unchecked, method: Node) -> bool {
     let lint = unchecked.lint;
-    let Some(owner) = crate::java::types::scope::enclosing_types(lint.scope, method).into_iter().next() else { return true };
-    let Some(name) = method.child_by_field_name("name").map(|name| lint.file.text_of(name)) else { return true };
+    let Some(owner) = crate::java::types::scope::enclosing_types(lint.scope, method)
+        .into_iter()
+        .next()
+    else {
+        return true;
+    };
+    let Some(name) = method.child_by_field_name("name").map(|name| lint.file.text_of(name)) else {
+        return true;
+    };
     let arity = parameter_count(method);
-    lint.index.methods(&owner, name).into_iter().any(|(info, found)| info.name != owner && found.parameters.len() == arity)
+    lint.index
+        .methods(&owner, name)
+        .into_iter()
+        .any(|(info, found)| info.name != owner && found.parameters.len() == arity)
 }
 
 fn parameter_count(method: Node) -> usize {
-    method.child_by_field_name("parameters").map_or(0, |list| named_children(list).iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count())
+    method.child_by_field_name("parameters").map_or(0, |list| {
+        named_children(list)
+            .iter()
+            .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+            .count()
+    })
 }
 
 /// A whole written type: not the name inside `List<String>`, a part of a qualified name, a type parameter's own name,
@@ -102,13 +178,24 @@ fn counted(node: Node) -> bool {
     match holder.kind() {
         "generic_type" => holder.named_child(0) != Some(node),
         "scoped_type_identifier" | "type_parameter" | "import_declaration" | "package_declaration" => false,
-        "instanceof_expression" => holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some(),
+        "instanceof_expression" => {
+            holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some()
+        }
         _ => true,
     }
 }
 
 fn declared_classes<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &'static str)> {
-    unchecked.lint.scope.names.values().any(|class| unchecked.inherits_raw(class)).then_some((root, "a class that inherits from a raw type, or from a type the engine does not know"))
+    unchecked
+        .lint
+        .scope
+        .names
+        .values()
+        .any(|class| unchecked.inherits_raw(class))
+        .then_some((
+            root,
+            "a class that inherits from a raw type, or from a type the engine does not know",
+        ))
 }
 
 /// A method with no type parameters of its own that overrides one with type parameters: javac checks its result
@@ -119,10 +206,17 @@ fn generic_overrides<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<
         if node.kind() != "method_declaration" || node.child_by_field_name("type_parameters").is_some() {
             continue;
         }
-        let Some(owner) = crate::java::types::scope::enclosing_types(lint.scope, node).into_iter().next() else { return Some((node, "a method of a class the engine does not name")) };
+        let Some(owner) = crate::java::types::scope::enclosing_types(lint.scope, node)
+            .into_iter()
+            .next()
+        else {
+            return Some((node, "a method of a class the engine does not name"));
+        };
         let name = lint.file.text_of(node.child_by_field_name("name")?);
         let arity = parameter_count(node);
-        let generic = lint.index.methods(&owner, name).into_iter().any(|(info, method)| info.name != owner && method.parameters.len() == arity && !method.type_parameters.is_empty());
+        let generic = lint.index.methods(&owner, name).into_iter().any(|(info, method)| {
+            info.name != owner && method.parameters.len() == arity && !method.type_parameters.is_empty()
+        });
         if generic {
             return Some((node, "a method that overrides a generic method"));
         }
@@ -131,5 +225,7 @@ fn generic_overrides<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<
 }
 
 fn values<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &'static str)> {
-    nodes(root).into_iter().find_map(|node| super::values::value(unchecked, node).map(|why| (node, why)))
+    nodes(root)
+        .into_iter()
+        .find_map(|node| super::values::value(unchecked, node).map(|why| (node, why)))
 }

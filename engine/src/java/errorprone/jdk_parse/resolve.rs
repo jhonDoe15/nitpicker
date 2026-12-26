@@ -2,9 +2,22 @@
 //! requested type, with the JDK's messages.
 use super::format::{Field, Parsed, Zone};
 use super::instant::month_length;
+use std::fmt::Write as _;
 
-const MONTHS: [&str; 12] =
-    ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+const MONTHS: [&str; 12] = [
+    "JANUARY",
+    "FEBRUARY",
+    "MARCH",
+    "APRIL",
+    "MAY",
+    "JUNE",
+    "JULY",
+    "AUGUST",
+    "SEPTEMBER",
+    "OCTOBER",
+    "NOVEMBER",
+    "DECEMBER",
+];
 
 fn name(field: Field) -> &'static str {
     match field {
@@ -36,7 +49,10 @@ fn range(field: Field) -> (i64, i64, &'static str) {
 pub fn check(field: Field, value: i64) -> Result<i64, String> {
     let (low, high, text) = range(field);
     if value < low || value > high {
-        return Err(format!("Invalid value for {} (valid values {text}): {value}", name(field)));
+        return Err(format!(
+            "Invalid value for {} (valid values {text}): {value}",
+            name(field)
+        ));
     }
     Ok(value)
 }
@@ -56,22 +72,25 @@ pub fn date(year: i64, month: i64, day: i64) -> Result<(), String> {
 pub fn shown(parsed: &Parsed, order: &[Field], resolved: Option<String>) -> String {
     let mut fields: Vec<&(Field, i64)> = parsed.fields.iter().collect();
     fields.sort_by_key(|(field, _)| order.iter().position(|known| known == field).unwrap_or(order.len()));
-    let listed: Vec<String> = fields.iter().map(|(field, value)| format!("{}={value}", name(*field))).collect();
-    let tail = resolved.map(|text| format!(" resolved to {text}")).unwrap_or_default();
+    let listed: Vec<String> = fields
+        .iter()
+        .map(|(field, value)| format!("{}={value}", name(*field)))
+        .collect();
+    let tail = resolved.map_or_default(|text| format!(" resolved to {text}"));
     format!("{{{}}},ISO{tail}", listed.join(", "))
 }
 
 fn time_text(hour: i64, minute: i64, second: i64, nano: i64) -> String {
     let mut text = format!("{hour:02}:{minute:02}");
     if second > 0 || nano > 0 {
-        text += &format!(":{second:02}");
+        let _ = write!(text, ":{second:02}");
         if nano > 0 {
             if nano % 1_000_000 == 0 {
-                text += &format!(".{:03}", nano / 1_000_000);
+                let _ = write!(text, ".{:03}", nano / 1_000_000);
             } else if nano % 1000 == 0 {
-                text += &format!(".{:06}", nano / 1000);
+                let _ = write!(text, ".{:06}", nano / 1000);
             } else {
-                text += &format!(".{nano:09}");
+                let _ = write!(text, ".{nano:09}");
             }
         }
     }
@@ -85,14 +104,23 @@ pub fn strict(mut parsed: Parsed) -> Result<(Parsed, Option<String>), String> {
     let has_date = date_fields.iter().all(|field| parsed.get(*field).is_some());
     if has_date {
         let [year, month, day] = date_fields.map(|field| parsed.remove(field).unwrap_or(0));
-        date(check(Field::Year, year)?, check(Field::Month, month)?, check(Field::Day, day)?)?;
+        date(
+            check(Field::Year, year)?,
+            check(Field::Month, month)?,
+            check(Field::Day, day)?,
+        )?;
     }
     let mut time = None;
     if parsed.get(Field::Hour).is_some() {
         let [hour, minute, second, nano] =
             [Field::Hour, Field::Minute, Field::Second, Field::Nano].map(|field| parsed.remove(field).unwrap_or(0));
         let (minute, nano) = (check(Field::Minute, minute)?, check(Field::Nano, nano)?);
-        time = Some(time_text(check(Field::Hour, hour)?, minute, check(Field::Second, second)?, nano));
+        time = Some(time_text(
+            check(Field::Hour, hour)?,
+            minute,
+            check(Field::Second, second)?,
+            nano,
+        ));
     }
     if let (true, Some(offset)) = (has_date && time.is_some(), parsed.get(Field::Offset)) {
         offset_check(offset)?;

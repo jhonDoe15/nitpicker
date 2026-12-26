@@ -9,16 +9,16 @@ import { goCoverageFindings } from './branch-coverage/go-coverage.mts';
 import { raceCheckFindings, withoutRaceOnlyFailures } from './race/race-findings.mts';
 import { goTestRuntimeFindings } from './test-runtime/go-test-runtime.mts';
 import { goEntryPointFindings } from './entry-points/go-entry-points.mts';
-import { readInspect, readTestRun, readVetFindings, testRunFindings } from './typed/go-readers.mts';
-import {
-  formatFindings,
-  lintFindings,
-  readDeadcodeFindings,
-  readFormatReport,
-  readGoDuplicateFindings,
-  readTidyFindings,
-  sharedRouteRule,
-} from './typed/go-run-readers.mts';
+import { readInspect } from './structure/go-inspect.mts';
+import { readTestRun, testRunFindings } from './tests/go-test.mts';
+import { readVetFindings } from './build/go-vet.mts';
+import { formatFindings } from './formatting/go-format.mts';
+import { lintFindings } from './lint/go-lint.mts';
+import { readDeadcodeFindings } from './dead-code/go-deadcode.mts';
+import { readFormatReport } from './go-steps.mts';
+import { readGoDuplicateFindings } from './duplicates/go-duplicates.mts';
+import { readTidyFindings } from './dead-code/go-mod-tidy.mts';
+import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import type { FindingRow, GoContext, GoFacts, GoPolicy } from './go-types.mts';
 
 const UNUSED_LINT_RULE = 'U1000';

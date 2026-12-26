@@ -1,4 +1,4 @@
-//! `text-base.mts`: the value a piece of text is made from, through `String(...)`, `toString()` and `trim()`.
+//! The value a piece of text is made from, through `String(...)`, `toString()` and `trim()`.
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
@@ -23,7 +23,8 @@ fn inner_text(node: Node) -> Option<Node> {
     if name_of(Some(callee)).as_deref() == Some("String") {
         return plain.list("arguments").first().copied().flatten();
     }
-    let step = callee.is("MemberExpression") && name_of(callee.node("property")).is_some_and(|name| TEXT_STEPS.contains(&name.as_str()));
+    let step = callee.is("MemberExpression")
+        && name_of(callee.node("property")).is_some_and(|name| TEXT_STEPS.contains(&name.as_str()));
     if step { callee.node("object") } else { None }
 }
 

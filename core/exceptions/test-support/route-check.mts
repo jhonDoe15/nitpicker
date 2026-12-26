@@ -1,11 +1,8 @@
-import {
-  applyFindingExceptions,
-  applyPythonExceptions,
-  canonicalExceptions,
-  routeFields,
-} from '../route-views.mts';
+import { applyFindingExceptions, canonicalExceptions, routable } from './route-views.mts';
+import { routeFields } from '../../../shared/messages/exception-sentence.mts';
+import { applyPythonExceptions } from '../../../languages/python/adapters/configuration/python-exceptions.mts';
 import type { OpenFinding } from '../../../shared/values/findings.mts';
-import type { Route } from '../route-views.mts';
+import type { Route } from './route-views.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
 import { validateConfig } from '../../configuration/validate.mts';
 
@@ -21,7 +18,7 @@ function configFor(preset: string, { entry, key }: Route) {
 function remaining(finding: OpenFinding, config: object, key: string | undefined) {
   const exceptions = canonicalExceptions(config, key);
   return key === 'python.exceptions'
-    ? applyPythonExceptions([finding], exceptions)
+    ? applyPythonExceptions([routable(finding)], exceptions)
     : applyFindingExceptions([finding], exceptions);
 }
 

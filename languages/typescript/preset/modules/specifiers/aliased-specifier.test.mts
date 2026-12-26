@@ -40,3 +40,12 @@ describe('aliasedSpecifier', () => {
     );
   });
 });
+
+describe('references to groups that captured nothing', () => {
+  it.each([
+    { name: 'an optional group that did not match', find: /^(a)?x$/u, replacement: '[$1]' },
+    { name: 'a two-digit reference with no first group', find: /^x$/u, replacement: '$90' },
+  ])('expands $name as String.replace does', ({ find, replacement }) => {
+    expect(aliasedSpecifier([{ find, replacement }], 'x')).toBe('x'.replace(find, replacement));
+  });
+});

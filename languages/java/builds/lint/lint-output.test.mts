@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
+import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from './lint-output.mts';
 
 const trees = temporaryTrees('nitpicker-lint-output-');
 
@@ -259,5 +259,51 @@ describe('hasUnreadWarnings', () => {
     ],
   ])('tells %s', (_, lines, expected) => {
     expect(hasUnreadWarnings(`${lines.join('\n')}\n`)).toBe(expected);
+  });
+});
+
+describe('withoutWarnings', () => {
+  const CAST = 'src/A.java:4: warning: [cast] redundant cast to List';
+  const LOG = [
+    ...[CAST, '  f((List) a, (List) b);', '    ^'],
+    ...[CAST, '  f((List) a, (List) b);', '              ^'],
+    ...['src/A.java:5: warning: [cast] redundant cast to List', '  g((List) a);', '    ^'],
+    '3 warnings',
+    '',
+  ];
+
+  it('drops one warning with its source lines for each header it is given', () => {
+    expect(withoutWarnings(LOG.join('\n'), [CAST])).toBe(LOG.slice(3).join('\n'));
+    expect(withoutWarnings(LOG.join('\n'), [CAST, CAST])).toBe(LOG.slice(6).join('\n'));
+  });
+
+  it('leaves the log alone for no header and for one that is not in it', () => {
+    expect(withoutWarnings(LOG.join('\n'), [])).toBe(LOG.join('\n'));
+    expect(withoutWarnings(LOG.join('\n'), [CAST.replace('A', 'B')])).toBe(LOG.join('\n'));
+  });
+});
+
+describe('lintedWarnings without enough to judge a Lombok annotation', () => {
+  it('keeps a warning without a caret, and one whose source file is gone', () => {
+    const staged = stagedTree({ 'src/A.java': 'import lombok.Builder;\n' });
+    const noCaret = `${path.join(staged, 'src/A.java')}:3: warning: [rawtypes] text\n`;
+    const gone = [
+      `${path.join(staged, 'src/Gone.java')}:4: warning: [unchecked] text`,
+      '@Builder class Gone {',
+      '^',
+      '',
+    ].join('\n');
+
+    expect(lintedWarnings(`${noCaret}${gone}`, { staged, from: '', to: '' })).toBe(
+      'src/A.java:3: warning: [rawtypes] text\nsrc/Gone.java:4: warning: [unchecked] text\n@Builder class Gone {\n^\n',
+    );
+  });
+
+  it('leaves a path outside the staged folder as javac wrote it', () => {
+    const staged = path.join(tmpdir(), 'staged');
+
+    expect(relocated('/elsewhere/B.java:3: error: boom\n', { staged, from: 'app', to: '' })).toBe(
+      '/elsewhere/B.java:3: error: boom\n',
+    );
   });
 });

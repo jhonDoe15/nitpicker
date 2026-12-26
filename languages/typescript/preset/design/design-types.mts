@@ -92,6 +92,7 @@ export type TypeFact = {
   fields?: readonly { name: string }[];
   supertypes?: readonly string[];
   cases?: readonly string[];
+  adorned?: true;
   references?: readonly string[];
   published?: true;
 };
@@ -102,6 +103,11 @@ export type DesignFacts = {
   modules: ModuleFact[];
   types: TypeFact[];
   callables: CallableFact[];
+  depth?: readonly unknown[];
+  unused?: readonly unknown[];
+  needless?: readonly unknown[];
+  steps?: readonly unknown[];
+  unread?: readonly unknown[];
 };
 
 export type CallableFact = {
@@ -113,11 +119,12 @@ export type CallableFact = {
   owner?: string;
   exported: boolean;
   entry?: true;
+  refuses?: true;
   published?: true;
   params?: readonly unknown[];
   returns?: string;
   forward?: unknown;
-  calls?: readonly { cleanup?: true }[];
+  calls?: readonly { target: string; cleanup?: true; statement?: string }[];
   references?: unknown;
   paramUses?: unknown;
   ownFields?: unknown;

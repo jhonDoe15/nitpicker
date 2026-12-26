@@ -11,7 +11,9 @@ import type {
   SourcePatterns,
 } from '../compile-sets/compiler-types.mts';
 import { executionsWithGoal, textAt } from '../configuration/pom-elements.mts';
-import { escapeXml } from '../../builds/typed/xml-views.mts';
+import { escapeXml } from '../../../../shared/xml/xml-write.mts';
+
+const ARTIFACT_ID = 'artifactId';
 
 const COMPILER = 'maven-compiler-plugin';
 const CENTRAL = 'central';
@@ -27,7 +29,7 @@ type GuardCompiler = CompilerLevel & {
 
 function compilerPlugin(project: XmlElement): XmlElement | undefined {
   return childrenAt(project, 'build', 'plugins', 'plugin').find(
-    (candidate) => textAt(candidate, 'artifactId') === COMPILER,
+    (candidate) => textAt(candidate, ARTIFACT_ID) === COMPILER,
   );
 }
 
@@ -40,9 +42,13 @@ function compilerConfigurations(plugin: XmlElement | undefined, executionId: str
   );
 }
 
+const UNSTATED_PLUGIN_MAJOR = '3';
+const NO_DEFAULT_LEVEL_MAJOR = 4;
+const DEFAULT_SOURCE_LEVEL = '8';
+
 function defaultLevel(pluginVersion: string | undefined): string | undefined {
-  const major = Number((pluginVersion ?? '3').split('.')[0]);
-  return major >= 4 ? undefined : '8';
+  const major = Number((pluginVersion ?? UNSTATED_PLUGIN_MAJOR).split('.')[0]);
+  return major >= NO_DEFAULT_LEVEL_MAJOR ? undefined : DEFAULT_SOURCE_LEVEL;
 }
 
 function managedVersion(
@@ -52,14 +58,14 @@ function managedVersion(
 ): string | undefined {
   const declared = childrenAt(project, 'dependencyManagement', 'dependencies', 'dependency').find(
     (dependency) =>
-      textAt(dependency, 'groupId') === groupId && textAt(dependency, 'artifactId') === artifactId,
+      textAt(dependency, 'groupId') === groupId && textAt(dependency, ARTIFACT_ID) === artifactId,
   );
   return declared === undefined ? undefined : textAt(declared, 'version');
 }
 
 function processorCoordinates(project: XmlElement, entry: XmlElement): string {
   const groupId = textAt(entry, 'groupId');
-  const artifactId = textAt(entry, 'artifactId');
+  const artifactId = textAt(entry, ARTIFACT_ID);
   const version = textAt(entry, 'version') ?? managedVersion(project, groupId, artifactId);
   if (version === undefined || version === '' || version.includes(PLACEHOLDER_OPEN)) {
     const found = version === undefined ? 'no <version> and none in dependencyManagement' : version;

@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-known-value-widening.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -8,11 +7,12 @@ function nameIn(code: string | undefined): string {
   return /const (\w+)/u.exec(code ?? '')?.[1] ?? '';
 }
 
-ruleTester.run('no-known-value-widening without types', rule, {
+ruleTester.run('no-known-value-widening without types', {
   valid: cases([
     'const handlers = { start: startHandler };',
     'const handlers = { start: startHandler } satisfies Record<string, Handler>;',
     'const counts: Record<string, number> = {};',
+    'const { port } = { port: 80 };',
     "const labels: Record<'a' | 'b', string> = { a: 'A', b: 'B' };",
     'const labels: Record<Kind, string> = { a: 1 };',
     'let handlers: Record<string, Handler> = { start: startHandler };',
@@ -42,6 +42,10 @@ ruleTester.run('no-known-value-widening without types', rule, {
         'const handlers: Record<string, Handler> = { start: startHandler }; handlers["start"](); handlers.start();',
         'Record<string, Handler>',
       ],
+      [
+        'const handlers: Record<string, Handler> = { start: startHandler }; const other = handlers ? 1 : 2; other[command];',
+        'Record<string, Handler>',
+      ],
       ['const byKey: Record<PropertyKey, number> = { a: 1, b: 2 };', 'Record<PropertyKey, number>'],
       ['const byKey: { [key: string]: number } = { a: 1 };', '{ [key: string]: number }'],
     ].map(([code, annotation]) => ({
@@ -65,7 +69,7 @@ ruleTester.run('no-known-value-widening without types', rule, {
 
 const { tester, typed } = typedIoProject('known-value-widening', 'export const none = 0;');
 
-tester.run('no-known-value-widening with types', rule, {
+tester.run('no-known-value-widening with types', {
   valid: [
     'export function a(text: string) { const value: unknown = JSON.parse(text); return value; }',
     'export function b(input: unknown) { const value: unknown = input; return value; }',
@@ -142,6 +146,39 @@ tester.run('no-known-value-widening with types', rule, {
           messageId: 'knownPredicate',
           data: { predicate: 'isShaped', argument: 'user', type: 'User' },
         },
+      ],
+    },
+  ],
+});
+
+tester.run('no-known-value-widening where the annotation is needed', {
+  valid: [
+    [
+      "type Row = { readonly severity: 'error' | 'warn' };",
+      'declare function cruise(set: { rows: Row[] }): void;',
+      "export function a() { const set: object = { rows: [{ severity: 'error' }] }; cruise(set as never); cruise(set); }",
+    ].join('\n'),
+    [
+      'export function b(key: string, given?: Record<string, string>) {',
+      "  const HOSTS: Record<string, string> = { a: 'a' };",
+      '  const hosts = given ?? HOSTS;',
+      '  return hosts[key];',
+      '}',
+    ].join('\n'),
+  ].map((code) => typed(code)),
+  invalid: [
+    {
+      ...typed(
+        'declare function log(value: object): void; export function c(port: number) { const config: object = { port }; log(config); }',
+      ),
+      errors: [{ messageId: 'opaque', data: { name: 'config', annotation: 'object' } }],
+    },
+    {
+      ...typed(
+        "export function d() { const HOSTS: Record<string, string> = { a: 'a' }; const hosts = HOSTS; return hosts.a; }",
+      ),
+      errors: [
+        { messageId: 'dictionary', data: { name: 'HOSTS', annotation: 'Record<string, string>' } },
       ],
     },
   ],

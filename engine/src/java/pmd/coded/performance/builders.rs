@@ -1,6 +1,7 @@
 //! Performance rules about string builders and number instantiation.
 use crate::java::pmd::coded::constants::{Const, const_value, folded_value, written};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::design::arrays::literal_int;
 use crate::java::pmd::coded::hit;
 
 const BUILDERS: [&str; 2] = ["java.lang.StringBuilder", "java.lang.StringBuffer"];
@@ -53,13 +54,14 @@ pub fn inefficient_string_buffering(ctx: &Ctx, out: &mut Vec<Hit>) {
 }
 
 pub fn inefficient_empty_string_check(ctx: &Ctx, out: &mut Vec<Hit>) {
-    use crate::java::pmd::coded::bestpractices::calls::zero_checked;
     for &call in ctx.all("MethodCall") {
         let trimmed = ctx.qualifier(call).is_some_and(|on| {
             ctx.is(on, "MethodCall")
                 && ctx.method_name(on) == "trim"
                 && ctx.arguments(on).is_empty()
-                && ctx.qualifier(on).is_some_and(|text| ctx.type_is(text, "java.lang.String"))
+                && ctx
+                    .qualifier(on)
+                    .is_some_and(|text| ctx.type_is(text, "java.lang.String"))
         });
         if !trimmed || !ctx.arguments(call).is_empty() {
             continue;
@@ -88,4 +90,24 @@ pub fn big_integer_instantiation(ctx: &Ctx, out: &mut Vec<Hit>) {
             out.push(hit(call));
         }
     }
+}
+
+/// PMD's `JavaRuleUtil.isZeroChecked`.
+pub fn zero_checked(ctx: &Ctx, expression: u32) -> bool {
+    let Some(parent) = ctx
+        .parent(expression)
+        .filter(|parent| ctx.is(*parent, "InfixExpression"))
+    else {
+        return false;
+    };
+    let at = ctx.kids(parent).iter().position(|kid| *kid == expression).unwrap_or(0) as i64;
+    let other = 1 - at;
+    let expected = match ctx.text(parent, "Operator").as_str() {
+        "==" | "!=" => 0,
+        "<" | ">=" => other,
+        ">" | "<=" => 1 - other,
+        _ => return false,
+    };
+    ctx.nth(parent, other as usize)
+        .is_some_and(|comparand| literal_int(ctx, comparand, expected))
 }

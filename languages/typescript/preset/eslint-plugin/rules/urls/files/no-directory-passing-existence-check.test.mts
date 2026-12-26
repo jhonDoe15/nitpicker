@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-directory-passing-existence-check.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import fs from 'node:fs';\n";
@@ -8,7 +7,7 @@ function flagged(code: string) {
   return { code: `${FS}${code}`, errors: [{ messageId: 'directory' as const }] };
 }
 
-tester.run('no-directory-passing-existence-check', rule, {
+tester.run('no-directory-passing-existence-check', {
   valid: [
     'const st = fs.statSync(p, { throwIfNoEntry: false }); if (st?.isFile()) { fs.readFileSync(p, "utf8"); }',
     'if (fs.existsSync(options.file) && fs.statSync(options.file).isFile()) { fs.readFileSync(options.file, "utf8"); }',
@@ -25,11 +24,24 @@ tester.run('no-directory-passing-existence-check', rule, {
     'fs.existsSync(options.file);',
     'function f() { if (other.existsSync(options.file)) { fs.readFileSync(options.file); } }',
     'async function f() { await fsp.access(options.file, fs.constants.X_OK); return fsp.readFile(options.file); }',
+    'async function f() { await fsp.access(options.file, X_OK); return fsp.readFile(options.file); }',
     'const files = paths.filter((p) => fs.existsSync(p)).map((p) => p.length);',
     "const p = join(root, 'nx.json'); const text = existsSync(p) ? readFileSync(p, 'utf8') : '';",
     'const files = paths.filter((p) => isReadable(p)).map((p) => fs.readFileSync(p));',
+    'const files = paths.filter(guards.exists).map((p) => fs.readFileSync(p));',
+    'if (fs["existsSync"](options.file)) { fs.readFileSync(options.file); }',
+    'if (fs.existsSync(target)) { fs.readFileSync(target); }',
+    'if (fs.existsSync(options.file) || fs.readFileSync(options.file)) { done(); }',
+    'async function f() { if (flag) await fsp.access(options.file); return fsp.readFile(options.file); }',
   ],
   invalid: [
+    flagged('if (fs.existsSync(options.files[0])) { fs.readFileSync(options.files[0]); }'),
+    flagged(
+      'function f() { if (!fs.existsSync(options.file)) return; fs.readFileSync(options.file); }',
+    ),
+    flagged(
+      'async function f() { await fs.promises.access(options.fullPath); return fs.promises.readFile(options.fullPath, "utf8"); }',
+    ),
     flagged(
       'function load(filePath) { if (fs.existsSync(filePath)) { return fs.readFileSync(filePath, "utf8"); } }',
     ),

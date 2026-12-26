@@ -4,7 +4,10 @@ import { importClosure } from '../import-closure.mts';
 import { byText } from '../text-order/by-text.mts';
 import { REPOSITORY_HYGIENE_TOOL } from './files/repository-files.mts';
 import { REPOSITORY_INPUTS } from '../input-sets/inputs.mts';
+import { layerReportsDigest, layersFolder, TEST_LAYERS_VARIABLE } from './layers/layer-reports.mts';
+import type { Environment } from '../processes/environment.mts';
 import type { CheckAnalyzer, CheckAnalyzerOptions, InvocationContext } from './check-types.mts';
+import { engineEnvironment } from '../engine/engine-environment.config.mts';
 
 const sharedRoot = path.resolve(import.meta.dirname, '..');
 const HYGIENE_RUNNER = 'hygiene/runner.mjs';
@@ -45,7 +48,7 @@ export function createCheckAnalyzer({
   command,
   runner,
   entryPath,
-  extraArguments = () => [],
+  extraArguments,
   environmentToken,
 }: CheckAnalyzerOptions): CheckAnalyzer {
   const sourceHash = hashConfiguration(runner);
@@ -74,19 +77,38 @@ export function createCheckAnalyzer({
   };
 }
 
+function testLayersToken(policyRoot: string, environment: Environment): string {
+  const folder = layersFolder(policyRoot, environment[TEST_LAYERS_VARIABLE]);
+  return folder === undefined ? '' : layerReportsDigest(folder);
+}
+
 function comparedBase({ snapshot, baselineRoot }: InvocationContext): string[] {
   return snapshot === 'head' && baselineRoot !== undefined ? ['--baseline-root', baselineRoot] : [];
 }
 
-export function createHygieneAnalyzers(entryPath: string): CheckAnalyzer[] {
+function hygieneArguments(context: InvocationContext, environment: Environment): string[] {
+  const { snapshot, projectRoot, liveProjectRoot = projectRoot } = context;
+  return [
+    ...comparedBase(context),
+    ...(snapshot === 'base' || !environment[TEST_LAYERS_VARIABLE]
+      ? []
+      : ['--live-root', liveProjectRoot]),
+  ];
+}
+
+export function createHygieneAnalyzers(
+  entryPath: string,
+  environment: Environment = engineEnvironment(),
+): CheckAnalyzer[] {
   return [
     createCheckAnalyzer({
       name: REPOSITORY_HYGIENE_TOOL,
       command: 'hygiene',
       runner: HYGIENE_RUNNER,
       entryPath,
-      extraArguments: comparedBase,
+      extraArguments: (context) => hygieneArguments(context, environment),
       inputs: REPOSITORY_INPUTS,
+      environmentToken: (policyRoot) => testLayersToken(policyRoot, environment),
     }),
   ];
 }

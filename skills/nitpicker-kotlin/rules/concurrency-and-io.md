@@ -61,6 +61,10 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
 - Async methods: do not return `immediateFuture`/`completedFuture` of a database or HTTP call made on the calling thread
   (submit it to an executor or make the method synchronous), and do not wait with `.get()`/`.join()` on `fooAsync()` when
   `foo()` exists (`effects/AsyncMethodDoesBlockingWork`, `effects/WaitOnAsyncTwin`).
+- Work after a save: inside a transaction, never hand a new row's id or entity to an `@Async` method, an `@Async`
+  `@EventListener` or an executor that looks the row up: it can run before the commit and find nothing. Publish an event
+  for a `@TransactionalEventListener`, or start the work in `TransactionSynchronization.afterCommit`
+  (`effects/AsyncReadBeforeCommit`).
 - Jobs: in a `@Scheduled` function, a batch `@KafkaListener`, a `@SqsListener` or a Quartz `execute`, catch the failure
   of each item inside the loop (`try`/`catch` or `runCatching`) or enqueue one job per item, so one failing item does
   not skip the rest (`effects/JobLoopWithoutItemIsolation`).
@@ -72,6 +76,17 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
   (`effects/DeletedItemInMemory`).
 - Auth: a route handler function carries the authorization annotation the project's other handlers carry, on the
   function or the controller (`effects/HandlerWithoutAuth`).
+- An `override` that hands the work to another object keeps the base class's state right: it also calls `super`, or
+  overrides the functions that read that state (`effects/OverrideDropsBaseState`).
+- After a `@Modifying` query changes the row of an entity the transaction already loaded, loading it again gives the
+  old values. Put `clearAutomatically = true, flushAutomatically = true` on the query or call
+  `entityManager.refresh(entity)` (`effects/EntityReloadedAfterBulkUpdate`).
+- A stored balance, stock or counter: change it in one statement (`set a.balance = a.balance + :amount`), or read the
+  row with `@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or give the entity a `@Version`. Reading it,
+  adding in the code and saving loses one of two changes made at once, also inside `@Transactional`
+  (`effects/LostUpdate`, report-only).
+- Inject what does I/O into a component through its constructor, rather than reaching it through a top-level function,
+  a `getInstance()` singleton or an `object` (`effects/StaticIoAccess`).
 - Build shareable objects once: an `ObjectMapper`, `jacksonObjectMapper()`, `Json { }`, `Gson`, a
   `Regex("...")` or `DateTimeFormatter.ofPattern("...")` goes in a property, a companion or `by lazy`, not inside
   a function that runs per call (`pmd/ReusableObjectPerCall`).

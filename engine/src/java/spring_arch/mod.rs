@@ -1,17 +1,19 @@
 //! `spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] [--classpath <file>]`: the Spring
-//! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
+//! architecture rules of `engine/parity/spring-arch/archunit` (`ArchRules.java`) on the class files, without a JVM per
 //! module. It takes ArchRules' arguments (directory lists joined with the platform's path separator) and writes its
 //! `{root, violations}` JSON. The class path file lists one entry (or a separator-joined list) per line.
 //!
 //! Every ArchRules rule is here: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers
 //! of `--roles`), the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules
 //! (`web/`), the bean scope rule (`beans/`), the request-state rule (`state/`) and the test rules (`tests.rs`, on the
-//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and fall back to
-//! ArchRules on ArchUnit when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
+//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and write
+//! an empty report with a notice when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
 //! class path (the Gradle step puts the test classes on it).
+use std::fmt::Write as _;
+
 mod beans;
 mod contracts;
 mod ddd;
@@ -40,12 +42,14 @@ pub(crate) struct Classes {
     pub main: HashMap<String, CompiledClass>,
     index: TypeIndex,
     main_dirs: Vec<PathBuf>,
-    library: RefCell<HashMap<String, Option<&'static CompiledClass>>>,
+    library: RefCell<HashMap<String, Option<Box<CompiledClass>>>>,
 }
 
 impl Classes {
     pub fn is_annotated_with(&self, class: &str, annotation: &str) -> bool {
-        self.main.get(class).is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
+        self.main
+            .get(class)
+            .is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
     }
 
     pub fn is_assignable_to(&self, class: &str, of: &str) -> bool {
@@ -66,18 +70,26 @@ impl Classes {
     }
 
     pub fn is_file_facade(&self, class: &str) -> bool {
-        self.main.get(class).is_some_and(|found| found.kotlin_kind == Some(KOTLIN_FILE_FACADE))
+        self.main
+            .get(class)
+            .is_some_and(|found| found.kotlin_kind == Some(KOTLIN_FILE_FACADE))
     }
 
     pub fn source_file(&self, class: &str) -> &str {
-        self.main.get(class).and_then(|found| found.source_file.as_deref()).unwrap_or("")
+        self.main
+            .get(class)
+            .and_then(|found| found.source_file.as_deref())
+            .unwrap_or("")
     }
 }
 
 /// The package of a binary class name; an array type `[Lpkg.Name;` has its component's.
 pub(crate) fn package_of(class: &str) -> &str {
     let class = class.trim_start_matches('[');
-    let class = class.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(class);
+    let class = class
+        .strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .unwrap_or(class);
     class.rsplit_once('.').map_or("", |(package, _)| package)
 }
 
@@ -91,6 +103,36 @@ pub(crate) struct Found {
     pub class_name: String,
     pub file_name: String,
     pub detail: String,
+}
+
+/// The run's classes and the violations found in them so far.
+pub(crate) struct Report<'a> {
+    pub classes: &'a Classes,
+    found: Vec<Found>,
+}
+
+impl Report<'_> {
+    /// Adds a violation of a class, attributed to the outermost class around it.
+    pub fn add(&mut self, rule: &'static str, origin: &str, detail: &str) {
+        let owner = self.classes.owner(origin);
+        self.found.push(Found {
+            rule,
+            class_name: owner.to_string(),
+            file_name: self.classes.source_file(owner).to_string(),
+            detail: detail.to_string(),
+        });
+    }
+
+    /// The violations in the order of the report, each once.
+    fn sorted(mut self) -> Vec<Found> {
+        self.found.sort_by(|a, b| {
+            utf16_order(a.rule, b.rule)
+                .then_with(|| utf16_order(&a.class_name, &b.class_name))
+                .then_with(|| utf16_order(&a.detail, &b.detail))
+        });
+        self.found.dedup_by(|later, earlier| later.key() == earlier.key());
+        self.found
+    }
 }
 
 impl Found {
@@ -122,7 +164,9 @@ fn quote(text: &str) -> String {
                 out.push('\\');
                 out.push(letter);
             }
-            letter if (letter as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", letter as u32)),
+            letter if (letter as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", letter as u32);
+            }
             letter => out.push(letter),
         }
     }
@@ -130,71 +174,119 @@ fn quote(text: &str) -> String {
     out
 }
 
-/// Adds a violation of a class, attributed to the outermost class around it.
-pub(crate) fn add(sink: &mut Vec<Found>, classes: &Classes, rule: &'static str, origin: &str, detail: &str) {
-    let owner = classes.owner(origin);
-    sink.push(Found { rule, class_name: owner.to_string(), file_name: classes.source_file(owner).to_string(), detail: detail.to_string() });
-}
-
 /// A directory list joined with the platform's path separator (`:`, `;` on Windows), as ArchRules takes it.
 fn directories(joined: &str) -> Vec<PathBuf> {
-    std::env::split_paths(joined).filter(|path| !path.as_os_str().is_empty() && path.is_dir()).collect()
+    std::env::split_paths(joined)
+        .filter(|path| !path.as_os_str().is_empty() && path.is_dir())
+        .collect()
 }
 
 /// The `--classpath` entries: one per line of the file it names (each line may itself be a joined path list), or,
 /// when no such file exists, the value split with the platform's path separator.
 fn class_path(listed: &str) -> Vec<PathBuf> {
     let text = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.to_string());
-    text.lines().map(str::trim).filter(|entry| !entry.is_empty()).flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>()).collect()
+    text.lines()
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>())
+        .collect()
 }
 
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("spring-arch", args);
-    let (mut positional, mut classpath, mut roles) = (Vec::new(), Vec::new(), None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--roles" => roles = Some(arguments.value("--roles")),
-            "--classpath" => classpath.extend(class_path(&arguments.value("--classpath"))),
-            _ => positional.push(arguments.positional(argument)),
+/// The command line of a run.
+struct Settings {
+    output: String,
+    main: Vec<PathBuf>,
+    unit: Vec<PathBuf>,
+    other: Vec<PathBuf>,
+    classpath: Vec<PathBuf>,
+    roles: Option<String>,
+}
+
+impl Settings {
+    fn read(args: &[String]) -> Settings {
+        let mut arguments = crate::cli::Args::new("spring-arch", args);
+        let (mut positional, mut classpath, mut roles) = (Vec::new(), Vec::new(), None);
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--roles" => roles = Some(arguments.value("--roles")),
+                "--classpath" => classpath.extend(class_path(&arguments.value("--classpath"))),
+                _ => positional.push(arguments.positional(argument)),
+            }
+        }
+        if !(3..=4).contains(&positional.len()) {
+            crate::cli::fail(
+                "spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]",
+            );
+        }
+        if let Some(missing) = roles.as_deref().filter(|file| !std::path::Path::new(file).is_file()) {
+            crate::cli::fail(&format!("spring-arch: cannot read the roles file {missing}"));
+        }
+        Settings {
+            main: directories(&positional[1]),
+            unit: directories(&positional[2]),
+            other: directories(positional.get(3).map_or("", String::as_str)),
+            output: positional.swap_remove(0),
+            classpath,
+            roles,
         }
     }
-    if !(3..=4).contains(&positional.len()) {
-        crate::cli::fail("spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]");
+
+    fn classes(&self) -> Classes {
+        let mut index = TypeIndex::default();
+        let entries = [&self.main, &self.unit, &self.other, &self.classpath];
+        index.load_binaries(&entries.into_iter().flatten().cloned().collect::<Vec<PathBuf>>());
+        index.load_jdk(&super::types::project::jdk_modules());
+        index.settle();
+        Classes {
+            main: compiled::read(&self.main),
+            index,
+            main_dirs: self.main.clone(),
+            library: RefCell::default(),
+        }
     }
-    if let Some(missing) = roles.as_deref().filter(|file| !std::path::Path::new(file).is_file()) {
-        crate::cli::fail(&format!("spring-arch: cannot read the roles file {missing}"));
+
+    fn spring_rules(&self, roles: &layers::Roles, report: &mut Report) {
+        layers::check(roles, report);
+        web::check(roles, report);
+        beans::check(report);
+        state::check(report);
+        tests::check(
+            report.classes,
+            &compiled::read(&self.unit),
+            &compiled::read(&self.other),
+            &mut report.found,
+        );
     }
-    let main_dirs = directories(&positional[1]);
-    let unit_dirs = directories(&positional[2]);
-    let other_dirs = directories(positional.get(3).map_or("", String::as_str));
-    let mut index = TypeIndex::default();
-    let entries: Vec<PathBuf> = main_dirs.iter().chain(&unit_dirs).chain(&other_dirs).cloned().chain(classpath).collect();
-    index.load_binaries(&entries);
-    index.load_jdk(&super::types::project::jdk_modules());
-    index.settle();
-    let classes = Classes { main: compiled::read(&main_dirs), index, main_dirs: main_dirs.clone(), library: RefCell::default() };
-    let mut found = Vec::new();
-    let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
-    if let Some(root) = &root {
-        layout::check(&classes, root, &mut found);
-    }
-    let roles = layers::Roles::load(roles.as_deref());
-    if classes.index.has(SPRING_CONTEXT) {
-        layers::check(&classes, &roles, &mut found);
-        web::check(&classes, &roles, &mut found);
-        beans::check(&classes, &mut found);
-        state::check(&classes, &mut found);
-        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
-    }
-    ddd::check(&classes, &mut found);
-    contracts::check(&classes, root.as_deref(), &roles, &mut found);
-    found.sort_by(|a, b| {
-        utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
-    });
-    found.dedup_by(|later, earlier| later.key() == earlier.key());
+}
+
+fn json(root: Option<&str>, found: &[Found]) -> String {
     let rows: Vec<String> = found.iter().map(Found::json).collect();
     let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
     let header = crate::engine::report::facts("spring-arch", Vec::new(), serde_json::Value::Null).to_string();
-    let json = format!("{},\"root\":{root},\"violations\":[{}]}}\n", &header[..header.len() - 1], rows.join(","));
-    crate::cli::args::write(&positional[0], &json);
+    format!(
+        "{},\"root\":{root},\"violations\":[{}]}}\n",
+        &header[..header.len() - 1],
+        rows.join(",")
+    )
+}
+
+pub fn run(args: &[String]) {
+    let settings = Settings::read(args);
+    let classes = settings.classes();
+    let mut report = Report {
+        classes: &classes,
+        found: Vec::new(),
+    };
+    let spring = classes.index.has(SPRING_CONTEXT);
+    let root = if spring { layout::root_package(&classes) } else { None };
+    if let Some(root) = &root {
+        layout::check(root, &mut report);
+    }
+    let roles = layers::Roles::load(settings.roles.as_deref());
+    if spring {
+        settings.spring_rules(&roles, &mut report);
+    }
+    ddd::check(&mut report);
+    contracts::check(root.as_deref(), &roles, &mut report);
+    crate::cli::args::write(&settings.output, &json(root.as_deref(), &report.sorted()));
 }

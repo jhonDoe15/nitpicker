@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { triStateBooleans as untypedTriStateBooleans } from './tri-state.mts';
-
-const triStateBooleans: Check<Subjected> = untypedTriStateBooleans;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { triStateBooleans } from './tri-state.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -22,6 +20,11 @@ describe('triStateBooleans', () => {
       [['TriStateBoolean', 1, 'run(force)']],
     ],
     ['a return type', 'fun find(): Boolean? = null\n', [['TriStateBoolean', 1, 'find()']]],
+    [
+      'a property on a last line without a newline',
+      'class P { var on: Boolean? = null }',
+      [['TriStateBoolean', 1, 'on']],
+    ],
     [
       'a constructor property',
       'data class Options(val verbose: Boolean?, val quiet: Boolean)\n',
@@ -76,5 +79,33 @@ describe('triStateBooleans', () => {
     ],
   ])('passes %s', (_name, source) => {
     expect(found(source)).toEqual([]);
+  });
+});
+
+describe('triStateBooleans on bound configuration properties', () => {
+  const imports = 'import jakarta.validation.constraints.NotNull\n';
+  const header = '@Validated\n@ConfigurationProperties("feature")\n';
+
+  it.each([
+    ['a validated property', `${header}class P {\n    @NotNull\n    var on: Boolean? = null\n}\n`],
+    ['a property with a default', `${header}class P {\n    var on: Boolean? = true\n}\n`],
+    ['a constructor default', `${header}class P(val on: Boolean? = false)\n`],
+  ])('skips %s', (_name, source) => {
+    expect(found(`${imports}${source}`)).toEqual([]);
+  });
+
+  const required = 'class P {\n    @NotNull\n    var on: Boolean? = null\n}\n';
+
+  it.each([
+    ['without validation', `@ConfigurationProperties("a")\n${required}`],
+    ['outside bound properties', `@Validated\n${required}`],
+    ['with no constraint or default', `${header}class P(val on: Boolean?)\n`],
+    ['with a boolean argument', `${header}class P(val on: Boolean? = find(strict = false))\n`],
+    [
+      'with a boolean annotation',
+      `${header}class P {\n    @Foo(on = true) var on: Boolean? = null\n}\n`,
+    ],
+  ])('keeps a property %s', (_name, source) => {
+    expect(found(`${imports}${source}`)).toHaveLength(1);
   });
 });

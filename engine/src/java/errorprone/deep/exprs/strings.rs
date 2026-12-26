@@ -5,7 +5,7 @@ use super::operator;
 use crate::engine::source::parent;
 use tree_sitter::Node;
 
-pub fn is_plus<'t>(node: Node<'t>, text: &str) -> bool {
+pub fn is_plus(node: Node<'_>, text: &str) -> bool {
     node.kind() == "binary_expression" && operator(node).is_some_and(|found| &text[found.byte_range()] == "+")
 }
 
@@ -15,11 +15,13 @@ pub enum Operand<'t> {
     Tree(Node<'t>),
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// The operands of the `+` chain a binary expression roots, after folding, when anything folds.
     pub fn folded(&self, node: Node<'t>) -> Option<Vec<Operand<'t>>> {
         let text = &self.context.file.text;
-        if !is_plus(node, text) || parent(node).is_some_and(|up| matches!(up.kind(), "binary_expression" | "instanceof_expression")) {
+        if !is_plus(node, text)
+            || parent(node).is_some_and(|up| matches!(up.kind(), "binary_expression" | "instanceof_expression"))
+        {
             return None;
         }
         let mut operands = Vec::new();
@@ -34,7 +36,10 @@ impl<'c, 't> Build<'c, 't> {
         let mut folds = false;
         let mut index = 0;
         while index < operands.len() {
-            let run = operands[index..].iter().take_while(|part| part.kind() == "string_literal").count();
+            let run = operands[index..]
+                .iter()
+                .take_while(|part| part.kind() == "string_literal")
+                .count();
             if run >= 2 {
                 merged.push(Operand::Merged(operands[index].start_byte()));
                 folds = true;
@@ -74,7 +79,9 @@ impl<'c, 't> Build<'c, 't> {
 
     /// `-` and a decimal integer literal: javac's parser reads them as one negative literal.
     pub fn negative_literal(&self, node: Node<'t>) -> Option<Node<'t>> {
-        let operand = node.child_by_field_name("operand").filter(|operand| operand.kind() == "decimal_integer_literal" && !self.text(*operand).starts_with('0'))?;
+        let operand = node
+            .child_by_field_name("operand")
+            .filter(|operand| operand.kind() == "decimal_integer_literal" && !self.text(*operand).starts_with('0'))?;
         operator(node).filter(|found| self.text(*found) == "-").map(|_| operand)
     }
 }

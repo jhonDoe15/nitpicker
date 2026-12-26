@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { END_TO_END_ROOT } from '../../layout.mts';
-import { readHeadPolicy as untypedReadHeadPolicy } from '../../head-policy.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import { fieldOf, fieldsOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
-import { hasDomDirectiveTests } from './dom-tests.mts';
+import { hasDomDirectiveTests } from './directives/dom-tests.mts';
 
 type DomContext = {
   readonly projectDirectory: string;
@@ -13,8 +13,6 @@ type DomContext = {
     isRunnableTestFile(file: string): boolean;
   };
 };
-
-const readHeadPolicy: () => unknown = untypedReadHeadPolicy;
 
 const DOM_LIB = 'dom';
 function hasEndToEndRoot(name: string, { projectDirectory, layout }: DomContext): boolean {

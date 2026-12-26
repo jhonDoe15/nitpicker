@@ -54,7 +54,10 @@ pub struct Parsed {
 
 impl Parsed {
     pub fn get(&self, field: Field) -> Option<i64> {
-        self.fields.iter().find(|(key, _)| *key == field).map(|(_, value)| *value)
+        self.fields
+            .iter()
+            .find(|(key, _)| *key == field)
+            .map(|(_, value)| *value)
     }
 
     pub fn remove(&mut self, field: Field) -> Option<i64> {
@@ -63,12 +66,11 @@ impl Parsed {
     }
 
     pub fn put(&mut self, field: Field, value: i64) -> Option<i64> {
-        match self.fields.iter_mut().find(|(key, _)| *key == field) {
-            Some(entry) => Some(std::mem::replace(&mut entry.1, value)),
-            None => {
-                self.fields.push((field, value));
-                None
-            }
+        if let Some(entry) = self.fields.iter_mut().find(|(key, _)| *key == field) {
+            Some(std::mem::replace(&mut entry.1, value))
+        } else {
+            self.fields.push((field, value));
+            None
         }
     }
 }
@@ -86,11 +88,21 @@ pub struct Ctx {
 
 impl Ctx {
     pub fn new(jdk: u32) -> Ctx {
-        Ctx { jdk, strict: true, sensitive: true, parsed: vec![Parsed::default()] }
+        Ctx {
+            jdk,
+            strict: true,
+            sensitive: true,
+            parsed: vec![Parsed::default()],
+        }
     }
 
     pub fn copy(&self) -> Ctx {
-        Ctx { jdk: self.jdk, strict: self.strict, sensitive: self.sensitive, parsed: vec![Parsed::default()] }
+        Ctx {
+            jdk: self.jdk,
+            strict: self.strict,
+            sensitive: self.sensitive,
+            parsed: vec![Parsed::default()],
+        }
     }
 
     pub fn current(&mut self) -> &mut Parsed {
@@ -110,11 +122,17 @@ impl Ctx {
 }
 
 fn fold(unit: u16) -> u16 {
-    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) { unit - 32 } else { unit }
+    if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) {
+        unit - 32
+    } else {
+        unit
+    }
 }
 
 pub fn digit(unit: u16) -> Option<i64> {
-    (u16::from(b'0')..=u16::from(b'9')).contains(&unit).then(|| i64::from(unit - u16::from(b'0')))
+    (u16::from(b'0')..=u16::from(b'9'))
+        .contains(&unit)
+        .then(|| i64::from(unit - u16::from(b'0')))
 }
 
 fn sign_allowed(sign: Sign, positive: bool, strict: bool, fixed: bool) -> bool {
@@ -127,60 +145,37 @@ fn sign_allowed(sign: Sign, positive: bool, strict: bool, fixed: bool) -> bool {
     }
 }
 
-fn value(ctx: &mut Ctx, text: &[u16], start: usize, field: Field, min: usize, max: usize, sign: Sign) -> isize {
-    let length = text.len();
-    let mut position = start;
-    if position == length {
-        return !(position as isize);
+fn value(ctx: &mut Ctx, text: &[u16], start: usize, field: Field, (min, max): (usize, usize), sign: Sign) -> isize {
+    if start == text.len() {
+        return !(start as isize);
     }
     let fixed = min == max;
-    let mut negative = false;
-    let mut positive = false;
-    let first = text[position];
-    if first == u16::from(b'+') || first == u16::from(b'-') {
-        let plus = first == u16::from(b'+');
-        if !sign_allowed(sign, plus, ctx.strict, fixed) {
-            return !(position as isize);
-        }
-        positive = plus;
-        negative = !plus;
-        position += 1;
+    let written = [b'+', b'-'].into_iter().find(|mark| text[start] == u16::from(*mark));
+    if written.is_some_and(|mark| !sign_allowed(sign, mark == b'+', ctx.strict, fixed)) {
+        return !(start as isize);
     }
-    let effective_min = if ctx.strict || fixed { min } else { 1 };
-    let min_end = position + effective_min;
-    if min_end > length {
+    let position = start + usize::from(written.is_some());
+    let limits = if ctx.strict || fixed { (min, max) } else { (1, 9) };
+    let Some((mut total, at)) = digits(text, position, limits) else {
         return !(position as isize);
-    }
-    let effective_max = if ctx.strict || fixed { max } else { 9 };
-    let max_end = (position + effective_max).min(length);
-    let mut total: i64 = 0;
-    let mut at = position;
-    while at < max_end {
-        let Some(next) = digit(text[at]) else {
-            if at < min_end {
-                return !(position as isize);
-            }
-            break;
-        };
-        at += 1;
-        total = total * 10 + next;
-    }
-    if negative {
-        if total == 0 && ctx.strict {
-            return !(position as isize - 1);
-        }
-        total = -total;
-    } else if sign == Sign::ExceedsPad && ctx.strict {
-        let width = at - position;
-        if positive {
-            if width <= min {
-                return !(position as isize - 1);
-            }
-        } else if width > min {
-            return !(position as isize);
-        }
+    };
+    let is_padded = sign == Sign::ExceedsPad && ctx.strict;
+    let width = at - position;
+    match written {
+        Some(b'-') if total == 0 && ctx.strict => return !(position as isize - 1),
+        Some(b'-') => total = -total,
+        Some(_) if is_padded && width <= min => return !(position as isize - 1),
+        None if is_padded && width > min => return !(position as isize),
+        _ => {}
     }
     ctx.set(field, total, position, at)
+}
+
+/// The number written from `start` on, with at least `min` and at most `max` digits, and where it ends.
+fn digits(text: &[u16], start: usize, (min, max): (usize, usize)) -> Option<(i64, usize)> {
+    let written = text[start..].iter().take(max).map_while(|unit| digit(*unit));
+    let (total, count) = written.fold((0, 0), |(total, count), next| (total * 10 + next, count + 1));
+    (count >= min).then_some((total, start + count))
 }
 
 fn fraction(ctx: &mut Ctx, text: &[u16], start: usize) -> isize {
@@ -225,10 +220,14 @@ fn one(ctx: &mut Ctx, element: &El, text: &[u16], position: usize) -> Step {
         }
         El::Text(literal) => {
             let end = position + literal.len();
-            let matched = end <= text.len() && literal.iter().zip(&text[position..end]).all(|(a, b)| ctx.char_equals(*b, u16::from(*a)));
+            let matched = end <= text.len()
+                && literal
+                    .iter()
+                    .zip(&text[position..end])
+                    .all(|(a, b)| ctx.char_equals(*b, u16::from(*a)));
             if matched { end as isize } else { !(position as isize) }
         }
-        El::Value(field, min, max, sign) => value(ctx, text, position, *field, *min, *max, *sign),
+        El::Value(field, min, max, sign) => value(ctx, text, position, *field, (*min, *max), *sign),
         El::Fraction => fraction(ctx, text, position),
         El::Offset => offset_id(ctx, text, position, u16::from(b'Z'))?,
         El::OffsetHours => offset(ctx, text, position, u16::from(b'Z'), false)?,

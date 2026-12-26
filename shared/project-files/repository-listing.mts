@@ -1,14 +1,17 @@
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, type Stats } from 'node:fs';
 import path from 'node:path';
+import { isAbsent } from '../filesystem.mts';
 import { neutralGit } from './git-command.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative } from './tree-walk.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { GitResult, ListedEntry, TreeListing } from './project-files-types.mts';
+import { isRunFile } from './folders/entry-digests.mts';
 
 const SUBMODULES_FILE = '.gitmodules';
 const LIST_FILES = 'ls-files';
 const SUBMODULE_PATHS = String.raw`^submodule\..*\.path$`;
 const NO_MATCH = 1;
+const FATAL = 128;
 const GIT_PATHS = ['index', 'info/exclude'];
 const CHECKED = 'checked';
 const STAGED_KINDS = new Map<string, string>([
@@ -79,8 +82,19 @@ function ownEntries(
   return [...kinds].filter(([file]) => !(file.endsWith('/') || isNested(path.posix.dirname(file))));
 }
 
+function statsOf(file: string): Stats | undefined {
+  try {
+    return lstatSync(file);
+  } catch (error) {
+    if (isAbsent(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 function kindOf(file: string): string | undefined {
-  const stats = lstatSync(file, { throwIfNoEntry: false });
+  const stats = statsOf(file);
   if (stats?.isFile() === true) {
     return 'file';
   }
@@ -112,7 +126,7 @@ function presentEntries(
       const kind = staged === CHECKED ? kindOf(path.join(top, ...file.split('/'))) : staged;
       return { file, kind };
     })
-    .filter(({ kind }) => LISTED_KINDS.has(kind));
+    .filter(({ file, kind }) => LISTED_KINDS.has(kind) && !isRunFile(file));
 }
 
 function withoutListedContent(entries: readonly string[]): string[] {
@@ -122,24 +136,50 @@ function withoutListedContent(entries: readonly string[]): string[] {
   );
 }
 
-export function ignoredFolders(top: string, folder?: string): string[] | undefined {
-  const listed = neutralGit(top, [
-    LIST_FILES,
-    '-z',
-    '--others',
-    '--ignored',
-    '--exclude-standard',
-    '--directory',
-    '--',
-    ...(folder === undefined ? [] : [`:(literal)${folder}/`]),
-  ]);
+function folderPathspecs(folders: readonly string[]): string[] {
+  return folders.map((folder) => `:(literal)${folder}/`);
+}
+
+const LIST_IGNORED = [
+  LIST_FILES,
+  '-z',
+  '--others',
+  '--ignored',
+  '--exclude-standard',
+  '--directory',
+  '--',
+];
+
+function foldersOfListing(listed: GitResult | undefined): string[] | undefined {
   return listed === undefined
     ? undefined
     : withoutListedContent(nullSeparated(listed.stdout)).map((entry) => entry.slice(0, -1));
 }
 
-export function listFolder(top: string, folder: string): ListedEntry[] | undefined {
-  const entries = ownEntries(top, [`:(literal)${folder}/`]);
+function overlaps(folder: string, other: string): boolean {
+  return `${folder}/`.startsWith(`${other}/`) || other.startsWith(`${folder}/`);
+}
+
+function allIgnoredFolders(top: string): string[] | undefined {
+  return foldersOfListing(neutralGit(top, LIST_IGNORED));
+}
+
+export function ignoredFolders(top: string, folders?: readonly string[]): string[] | undefined {
+  if (folders === undefined) {
+    return allIgnoredFolders(top);
+  }
+  const listed = neutralGit(top, [...LIST_IGNORED, ...folderPathspecs(folders)], {
+    accepted: [0, FATAL],
+  });
+  return listed?.status === FATAL
+    ? allIgnoredFolders(top)?.filter((ignored) =>
+        folders.some((folder) => overlaps(ignored, folder)),
+      )
+    : foldersOfListing(listed);
+}
+
+export function listFolders(top: string, folders: readonly string[]): ListedEntry[] | undefined {
+  const entries = ownEntries(top, folderPathspecs(folders));
   return entries === undefined ? undefined : presentEntries(top, '', entries);
 }
 

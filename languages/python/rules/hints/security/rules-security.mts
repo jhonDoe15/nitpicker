@@ -8,7 +8,7 @@ import {
   PERMISSION_NAME_WITHOUT_APP_LABEL,
 } from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect } from '../effects/subject.mts';
+import { parseEffect } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 import type { Libraries } from '../../libraries/typed/library-types.mts';
 
@@ -78,7 +78,7 @@ const YAML_LOADING: Loading = [
 const LOADING: readonly Loading[] = [
   [
     'torch.',
-    'unpickles arbitrary objects from the file on torch below 2.6, or with `weights_only=False`',
+    'unpickles arbitrary objects from the file with `weights_only=False` or a `pickle_module`, and by default on torch below 2.6',
     'Load tensors with `torch.load(path, weights_only=True)`, which holds on every torch version, or store them with `safetensors` (`safetensors.torch.load_file(path)`).',
   ],
   [

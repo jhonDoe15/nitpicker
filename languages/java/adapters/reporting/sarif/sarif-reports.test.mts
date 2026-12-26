@@ -1,47 +1,31 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
+import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { readSarifReport, sarifFindings } from './sarif-reports.mts';
 
-type Context = {
-  readonly projectRoot: string;
-  readonly reportRoot: string;
-  readonly roots: readonly string[];
-  readonly sourceRoots: readonly string[];
-  readonly allSourceRoots: readonly string[];
-  readonly manifest: object;
-  readonly spotbugsFilter?: unknown;
-};
+type Context = Parameters<typeof sarifFindings>[0];
 type PmdExtra = {
   readonly invocations?: unknown;
   readonly text?: string;
   readonly region?: object;
 };
 
-const roots: string[] = [];
+const trees = temporaryTrees('nitpicker-sarif-reports-');
 
-function sarifFindingsOf(context: Context): JavaFinding[] {
-  return findingsOf(callUntyped(sarifFindings, context));
-}
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+afterEach(trees.cleanup);
 
 function moduleReports(reports: Readonly<Record<string, string>>): Context {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-sarif-reports-')));
-  roots.push(root);
+  const root = realpathSync(
+    trees.tree({
+      'src/test/java/shop/CartTest.java': 'class CartTest {}\n',
+      ...Object.fromEntries(
+        Object.entries(reports).map(([name, text]) => [`reports/${name}`, text]),
+      ),
+    }),
+  );
   const reportRoot = path.join(root, 'reports');
-  mkdirSync(path.join(root, 'src/test/java/shop'), { recursive: true });
-  writeFileSync(path.join(root, 'src/test/java/shop/CartTest.java'), 'class CartTest {}\n');
   mkdirSync(reportRoot, { recursive: true });
-  for (const [name, text] of Object.entries(reports)) {
-    writeFileSync(path.join(reportRoot, name), text);
-  }
   return {
     projectRoot: root,
     reportRoot,
@@ -113,7 +97,7 @@ describe('sarifFindings', () => {
     );
 
     expect(
-      sarifFindingsOf({
+      sarifFindings({
         ...context,
         sourceRoots: ['core/src/main/java', 'web/src/main/java'],
         allSourceRoots: ['core/src/main/java', 'web/src/main/java'],
@@ -138,8 +122,36 @@ describe('sarifFindings', () => {
       SPOTBUGS('shop/Cart.java', 'shop/Cart_.java', 'shop/Missing_.java'),
     );
 
-    expect(sarifFindingsOf(context).map(({ rule, path: file }) => [rule, file])).toEqual([
+    expect(sarifFindings(context).map(({ rule, path: file }) => [rule, file])).toEqual([
       ['UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD', 'src/main/java/shop/Cart.java'],
+    ]);
+  });
+
+  it('keeps a SpotBugs finding on a class that lies outside its package folder', () => {
+    const context = moduleReports({
+      'pmd.sarif': '',
+      'spotbugs.sarif': SPOTBUGS('demo/app/Lines.java', 'demo/other/Lines.java'),
+    });
+    const file = 'src/main/java/tools/Lines.java';
+    mkdirSync(path.dirname(path.join(context.projectRoot, file)), { recursive: true });
+    writeFileSync(path.join(context.projectRoot, file), 'package demo.app;\n\nclass Lines {}\n');
+
+    expect(sarifFindings(context).map((finding) => finding.path)).toEqual([file]);
+  });
+
+  it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': SPOTBUGS() });
+    const { projectRoot, reportRoot } = context;
+    mkdirSync(path.join(projectRoot, 'src/main/java/shop'), { recursive: true });
+    writeFileSync(path.join(projectRoot, 'src/main/java/shop/Cart.java'), 'class Cart {}\n');
+    writeFileSync(
+      path.join(reportRoot, 'spotbugs-engine.sarif'),
+      SPOTBUGS('shop/Cart.java', 'shop@till/Cart.java'),
+    );
+
+    expect(sarifFindings(context).map(({ tool, rule, path: file }) => [tool, rule, file])).toEqual([
+      ['spotbugs', 'UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD', 'src/main/java/shop/Cart.java'],
+      ['spotbugs', 'processing-error', '.'],
     ]);
   });
 
@@ -147,9 +159,9 @@ describe('sarifFindings', () => {
     const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(path.join(context.reportRoot, 'pmd.sarif'), PMD(context.projectRoot));
 
-    expect(
-      sarifFindingsOf(context).map(({ tool, rule, path: file }) => [tool, rule, file]),
-    ).toEqual([['pmd', 'FixedSleepInTest', 'src/test/java/shop/CartTest.java']]);
+    expect(sarifFindings(context).map(({ tool, rule, path: file }) => [tool, rule, file])).toEqual([
+      ['pmd', 'FixedSleepInTest', 'src/test/java/shop/CartTest.java'],
+    ]);
   });
 
   it('prints the CompletableFuture form of the timeout rule under the rule it belongs to', () => {
@@ -159,9 +171,7 @@ describe('sarifFindings', () => {
       PMD(context.projectRoot, 'timeout-abandons-async-task'),
     );
 
-    expect(sarifFindingsOf(context).map(({ rule }) => rule)).toEqual([
-      'timeout-abandons-operation',
-    ]);
+    expect(sarifFindings(context).map(({ rule }) => rule)).toEqual(['timeout-abandons-operation']);
   });
 
   it('reports a file PMD could not process next to its findings, from the same report', () => {
@@ -189,7 +199,7 @@ describe('sarifFindings', () => {
     });
     writeFileSync(path.join(context.reportRoot, 'pmd.sarif'), log);
 
-    expect(sarifFindingsOf(context).map(({ rule, path: file }) => [rule, file])).toEqual([
+    expect(sarifFindings(context).map(({ rule, path: file }) => [rule, file])).toEqual([
       ['FixedSleepInTest', 'src/test/java/shop/CartTest.java'],
       ['processing-error', 'src/test/java/shop/CartTest.java'],
     ]);
@@ -213,7 +223,7 @@ describe('sarifFindings', () => {
         path.join(context.reportRoot, 'pmd.sarif'),
         PMD(context.projectRoot, rule, { text }),
       );
-      return sarifFindingsOf(context).map(({ identity }) => identity);
+      return sarifFindings(context).map(({ identity }) => identity);
     };
 
     expect(identityWith(after)).toEqual(identityWith(before));
@@ -231,7 +241,7 @@ describe('sarifFindings', () => {
     });
     writeFileSync(path.join(context.reportRoot, 'pmd.sarif'), log);
 
-    expect(sarifFindingsOf(context).map(({ message }) => message)).toEqual([
+    expect(sarifFindings(context).map(({ message }) => message)).toEqual([
       'Do not hard code the IP address "127.0.0.1"',
     ]);
   });
@@ -250,10 +260,10 @@ describe('sarifFindings', () => {
       ),
     );
 
-    expect(sarifFindingsOf(context)).toEqual([]);
+    expect(sarifFindings(context)).toEqual([]);
   });
 
-  it('hands the SpotBugs log to a filter in the context and ignores a filter that is not a function', () => {
+  it('hands the SpotBugs log to a filter in the context', () => {
     const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
     const seen: unknown[] = [];
     const filter = (log: unknown) => {
@@ -261,8 +271,7 @@ describe('sarifFindings', () => {
       return log;
     };
 
-    sarifFindingsOf({ ...base, spotbugsFilter: filter });
-    sarifFindingsOf({ ...base, spotbugsFilter: 'none' });
+    sarifFindings({ ...base, spotbugsFilter: filter });
 
     expect(seen).toHaveLength(1);
   });
@@ -270,18 +279,71 @@ describe('sarifFindings', () => {
   it('treats a filter result that is not a SARIF log as an empty log', () => {
     const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
 
-    expect(sarifFindingsOf({ ...base, spotbugsFilter: () => 'not a log' })).toEqual([]);
+    expect(sarifFindings({ ...base, spotbugsFilter: () => 'not a log' })).toEqual([]);
   });
 
   it('reads blank reports as empty logs and still rejects a truncated one', () => {
     const context = moduleReports({ 'blank.sarif': ' \n', 'broken.sarif': '{"runs": [' });
 
-    expect(callUntyped(readSarifReport, path.join(context.reportRoot, 'blank.sarif'))).toEqual({
+    expect(readSarifReport(path.join(context.reportRoot, 'blank.sarif'))).toEqual({
       version: '2.1.0',
       runs: [],
     });
-    expect(() =>
-      callUntyped(readSarifReport, path.join(context.reportRoot, 'broken.sarif')),
-    ).toThrow(SyntaxError);
+    expect(() => readSarifReport(path.join(context.reportRoot, 'broken.sarif'))).toThrow(
+      SyntaxError,
+    );
+  });
+});
+
+describe('readSarifReport of a report that is not an object', () => {
+  it('reads it as a report without runs', () => {
+    const { reportRoot } = moduleReports({});
+    mkdirSync(reportRoot, { recursive: true });
+    const file = path.join(reportRoot, 'pmd.sarif');
+    writeFileSync(file, 'null');
+
+    expect(readSarifReport(file)).toEqual({ version: '2.1.0', runs: [] });
+  });
+});
+
+describe('reports with parts a tool left out', () => {
+  it('repairs a PMD report that was cut off inside a processing error', () => {
+    const { reportRoot } = moduleReports({
+      'pmd.sarif':
+        '{ "$schema": "s", "runs": [{ "results": [], "invocations": [{ "toolExecutionNotifications": [',
+    });
+
+    expect(readSarifReport(path.join(reportRoot, 'pmd.sarif'))).toEqual({
+      $schema: 's',
+      runs: [{ results: [], invocations: [{ toolExecutionNotifications: [] }] }],
+    });
+  });
+
+  it('still reads results that have no rule, message or place', () => {
+    const bare = JSON.stringify({ runs: [{ results: [{}] }] });
+    const context = moduleReports({ 'pmd.sarif': bare, 'spotbugs.sarif': bare });
+
+    expect(sarifFindings(context)).toEqual([]);
+  });
+});
+
+describe('sarifFindings and the PMD log', () => {
+  it('reports a rule PMD did not run', () => {
+    const log =
+      '[main] WARN net.sourceforge.pmd.cli - Removed misconfigured rule: Empty cause: Missing XPath expression';
+
+    expect(
+      sarifFindings(moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'pmd-log.txt': log })),
+    ).toEqual([
+      {
+        tool: 'pmd',
+        rule: 'rule-not-run',
+        path: '.',
+        identity: 'rule-not-run:Empty',
+        classification: 'descriptive',
+        message:
+          'PMD did not run the rule Empty, so this report has no findings from it: Missing XPath expression',
+      },
+    ]);
   });
 });

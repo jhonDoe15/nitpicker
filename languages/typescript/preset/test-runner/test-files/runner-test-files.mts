@@ -7,8 +7,8 @@ import type {
   TestFileRequest,
 } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
-import { projectConfigFile } from '../../test-environment/config-files.mts';
-import { hasDomEnvironment } from '../../test-environment/environments.mts';
+import { projectConfigFile } from '../../test-environment/files/config-files.mts';
+import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
 import {
   globalDomEnvironments,
   nodeSetupEntries,
@@ -151,11 +151,11 @@ export function runnerTestFileFacts(
   } = {},
 ): TestFileFacts {
   const detected = testRunnerFor(projectRoot, configured, layout);
-  const command = runnerCommand(detected.command, detected.runner) ?? NO_COMMAND;
   const read = READERS[detected.runner];
   if (read === undefined) {
     throw new TypeError(`Unknown test runner: ${detected.runner}`);
   }
+  const command = runnerCommand(detected.command, detected.runner) ?? NO_COMMAND;
   return read({
     projectRoot,
     liveProjectRoot: liveProjectRoot ?? projectRoot,

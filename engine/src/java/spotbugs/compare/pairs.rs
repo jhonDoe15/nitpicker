@@ -6,7 +6,15 @@ use crate::java::types::model::Type;
 pub const BOXED_PATTERN: &str = "RC_REF_COMPARISON";
 pub const UNRELATED_PATTERN: &str = "EC_UNRELATED_TYPES_USING_POINTER_EQUALITY";
 const OBJECT: &str = "java.lang.Object";
-pub const BOXES: &[&str] = &["java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Float", "java.lang.Double"];
+pub const BOXES: &[&str] = &[
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Short",
+    "java.lang.Byte",
+    "java.lang.Character",
+    "java.lang.Float",
+    "java.lang.Double",
+];
 pub const ARRAY_SUPERS: &[&str] = &[OBJECT, "java.lang.Cloneable", "java.io.Serializable"];
 
 pub enum Pair {
@@ -17,7 +25,7 @@ pub enum Pair {
     Unrelated(u8),
 }
 
-fn class_name(kind: &Option<Type>) -> Option<&str> {
+fn class_name(kind: Option<&Type>) -> Option<&str> {
     match kind {
         Some(Type::Class(name, _)) => Some(name),
         _ => None,
@@ -25,7 +33,7 @@ fn class_name(kind: &Option<Type>) -> Option<&str> {
 }
 
 /// The left side's type as SpotBugs names it in the message: a type variable as `Object`.
-fn named(kind: &Option<Type>) -> Type {
+fn named(kind: Option<&Type>) -> Type {
     match kind {
         Some(Type::Class(name, _)) => Type::class(name),
         Some(Type::Array(element)) => Type::Array(element.clone()),
@@ -33,20 +41,24 @@ fn named(kind: &Option<Type>) -> Type {
     }
 }
 
-pub fn classify(context: &Context, left: &Option<Type>, right: &Option<Type>) -> Option<Pair> {
+pub fn classify(context: &Context, left: Option<&Type>, right: Option<&Type>) -> Option<Pair> {
     let index = context.resolver.index;
-    let strings = |one: &Option<Type>, two: &Option<Type>| super::kinds::is_string(one) && super::kinds::holds_string(context, two);
+    let strings = |one: Option<&Type>, two: Option<&Type>| {
+        super::kinds::is_string(one) && super::kinds::holds_string(context, two)
+    };
     if strings(left, right) || strings(right, left) {
         return Some(Pair::Strings);
     }
-    let boxed = |one: &Option<Type>, two: &Option<Type>| {
-        let Some(name) = class_name(one).filter(|name| BOXES.contains(name)) else { return false };
+    let boxed = |one: Option<&Type>, two: Option<&Type>| {
+        let Some(name) = class_name(one).filter(|name| BOXES.contains(name)) else {
+            return false;
+        };
         matches!(two, Some(Type::Variable(_))) || class_name(two).is_some_and(|other| index.is_subtype(name, other))
     };
     if boxed(left, right) || boxed(right, left) {
         return Some(Pair::Boxed(named(left)));
     }
-    unrelated(context, left.as_ref()?, right.as_ref()?).map(Pair::Unrelated)
+    unrelated(context, left?, right?).map(Pair::Unrelated)
 }
 
 /// The first class above both classes, as SpotBugs types values that meet; `None` for an interface or an unknown class.
@@ -56,22 +68,21 @@ pub fn common_superclass(context: &Context, one: &str, two: &str) -> Option<Stri
     if !class(one) || !class(two) || one == super::values::BOOLEAN || two == super::values::BOOLEAN {
         return None;
     }
-    let mut at = Some(one.to_string());
-    while let Some(current) = at {
-        if index.is_subtype_seen(two, &current) {
-            return Some(current);
-        }
-        at = index.get(&current).and_then(|info| info.superclass.clone());
-    }
-    None
+    index
+        .superclasses(one)
+        .into_iter()
+        .find(|current| index.is_subtype_seen(two, current))
 }
 
 /// The type of `c ? a : b` when both sides are numbers and of different types: javac unboxes and promotes them.
-pub fn numeric_conditional(first: &Option<Type>, second: &Option<Type>) -> Option<Type> {
-    let rank = |kind: &Option<Type>| -> Option<u8> {
+pub fn numeric_conditional(first: Option<&Type>, second: Option<&Type>) -> Option<Type> {
+    let rank = |kind: Option<&Type>| -> Option<u8> {
         let name = match kind {
             Some(Type::Primitive(name)) => *name,
-            Some(Type::Class(name, _)) => BOXES.iter().position(|boxed| boxed == name).map(|at| ["int", "long", "short", "byte", "char", "float", "double"][at])?,
+            Some(Type::Class(name, _)) => BOXES
+                .iter()
+                .position(|boxed| boxed == name)
+                .map(|at| ["int", "long", "short", "byte", "char", "float", "double"][at])?,
             _ => return None,
         };
         Some(match name {
@@ -83,10 +94,12 @@ pub fn numeric_conditional(first: &Option<Type>, second: &Option<Type>) -> Optio
         })
     };
     let (one, two) = (rank(first)?, rank(second)?);
-    if first.as_ref().map(Type::name) == second.as_ref().map(Type::name) {
+    if first.map(Type::name) == second.map(Type::name) {
         return None;
     }
-    Some(Type::Primitive(["int", "long", "float", "double"][usize::from(one.max(two) - 1)]))
+    Some(Type::Primitive(
+        ["int", "long", "float", "double"][usize::from(one.max(two) - 1)],
+    ))
 }
 
 /// Whether two types may share a value.
@@ -117,12 +130,20 @@ fn arrays(context: &Context, one: &Type, two: &Type) -> Option<u8> {
 /// Whether the run knows the class and every type above it.
 fn known(context: &Context, name: &str) -> bool {
     let index = context.resolver.index;
-    index.get(name).is_some() && index.lineage_seen(name).iter().all(|ancestor| index.get(ancestor).is_some())
+    index.get(name).is_some()
+        && index
+            .lineage_seen(name)
+            .iter()
+            .all(|ancestor| index.get(ancestor).is_some())
 }
 
 fn classes(context: &Context, one: &str, two: &str) -> Option<u8> {
     let index = context.resolver.index;
-    if !known(context, one) || !known(context, two) || index.is_subtype_seen(one, two) || index.is_subtype_seen(two, one) {
+    if !known(context, one)
+        || !known(context, two)
+        || index.is_subtype_seen(one, two)
+        || index.is_subtype_seen(two, one)
+    {
         return None;
     }
     let (first, second) = (index.get(one)?, index.get(two)?);
@@ -134,8 +155,16 @@ fn classes(context: &Context, one: &str, two: &str) -> Option<u8> {
     match (first.is_interface, second.is_interface) {
         (false, false) => Some(1),
         (true, true) => Some(2),
-        (true, false) => Some(if closed(two, second) || util(one) || util(two) { 1 } else { 2 }),
-        (false, true) => Some(if closed(one, first) || util(one) || util(two) { 1 } else { 2 }),
+        (true, false) => Some(if closed(two, second) || util(one) || util(two) {
+            1
+        } else {
+            2
+        }),
+        (false, true) => Some(if closed(one, first) || util(one) || util(two) {
+            1
+        } else {
+            2
+        }),
     }
 }
 
@@ -144,6 +173,6 @@ pub fn shown(context: &Context, kind: &Type, own: &str) -> String {
     match kind {
         Type::Array(element) => format!("{}[]", shown(context, element, own)),
         Type::Class(name, _) => super::shown(&super::super::names::binary(context, name), own),
-        other => other.name().to_string(),
+        other => other.name().clone(),
     }
 }

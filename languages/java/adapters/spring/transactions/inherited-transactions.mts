@@ -1,14 +1,14 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import path from 'node:path';
 import {
+  filesByName,
   offsetOf,
-  pathInside,
   readJavaSource,
-  sourceFilesUnder,
   withoutGenerics,
   withoutNested,
 } from '../../review-rules/java-sources.mts';
 import { matchingClose } from '../../../../../shared/source-text/brackets/matching-close.mts';
-import { appendAll } from '../typed/shared-views.mts';
+import { appendAll } from '../../../../../shared/lists/items.mjs';
 import { pmdFindingsKept } from '../typed/pmd-filter.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import type { ClassHeader, TransactionOptions } from './transaction-types.mts';
@@ -19,7 +19,7 @@ const INHERITING_RULES = new Set([
 ]);
 const MAX_ANCESTORS = 16;
 const HEADER = /(?<!\.)\b(?:class|interface)\s+(\w+)/gu;
-export const TRANSACTIONAL = /@(?:[\w.]*\.)?Transactional\b/u;
+const TRANSACTIONAL = /@(?:[\w.]*\.)?Transactional\b/u;
 const PERMITS = /\bpermits\b[\s\S]*/u;
 const SEPARATORS = /[\s,]+/u;
 const KEYWORDS = new Set(['', 'extends', 'implements']);
@@ -57,7 +57,7 @@ function supertypes(tail: string): string[] {
     .replace(PERMITS, '')
     .split(SEPARATORS)
     .filter((word) => !KEYWORDS.has(word))
-    .map((name) => name.split('.').at(-1) ?? '');
+    .map((name) => name.replace(/^.*\./su, ''));
 }
 
 function headers(text: string): ClassHeader[] {
@@ -70,7 +70,7 @@ function headers(text: string): ClassHeader[] {
     }
     return [
       {
-        name: match[1] ?? '',
+        name: String(match[1]),
         transactional: TRANSACTIONAL.test(prefixOf(text, match.index)),
         supers: supertypes(text.slice(after, open)),
         start: match.index,
@@ -80,17 +80,6 @@ function headers(text: string): ClassHeader[] {
   });
 }
 
-function classIndex(projectRoot: string, roots: readonly string[]): Map<string, string[]> {
-  const index = new Map<string, string[]>();
-  for (const root of new Set(roots)) {
-    for (const file of sourceFilesUnder(pathInside(projectRoot, root), ['.java'])) {
-      const name = path.basename(file, '.java');
-      index.set(name, [...(index.get(name) ?? []), file]);
-    }
-  }
-  return index;
-}
-
 function declarationsOf(
   index: ReadonlyMap<string, string[]>,
   local: readonly ClassHeader[],
@@ -98,7 +87,7 @@ function declarationsOf(
 ): ClassHeader[] {
   return [
     ...local,
-    ...(index.get(name) ?? []).flatMap((file) => headers(readJavaSource(file) ?? '')),
+    ...(index.get(name) ?? []).flatMap((file) => headers(textOf(readJavaSource(file)))),
   ].filter((header) => header.name === name);
 }
 
@@ -132,7 +121,7 @@ export function withoutInheritedTransactions<T extends JavaFinding>(
 ): T[] {
   return pmdFindingsKept(findings, {
     rules: (rule) => INHERITING_RULES.has(rule),
-    build: () => classIndex(projectRoot, roots),
+    build: () => filesByName(projectRoot, roots, ['.java']),
     keep: (finding, index) => {
       const text = readJavaSource(path.join(projectRoot, finding.path)) ?? '';
       const local = headers(text);

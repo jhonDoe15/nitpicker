@@ -2,26 +2,26 @@ import { precedenceLayers } from '../../../shared/conventions/tool-precedence.mt
 import type { ConventionSource } from '../../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { fieldOf, messageOf, optionalText } from '../../../shared/values/readers.mts';
+import { detektConfigOf, resolveKotlinTools } from '../adapters/kotlin/kotlin-tools.mts';
 import {
-  declaredStyleOf,
-  detectedFormatter,
-  detektConfigFile,
-  editorconfigOf,
-  filesOfProject,
-  filesOfSource,
-  isMaven,
-  kotlinSummaryOf,
-  kotlinToolsOf,
-  ktfmtIndentation,
-  mavenFormatter,
-  mavenKtfmtStyle,
-  readInsideRoot,
-} from './typed/kotlin-views.mts';
+  projectEditorconfig,
+  textConventions,
+} from '../adapters/kotlin/style/kotlin-style-files.mts';
+import {
+  declaredKtfmtStyle,
+  detectFormatter,
+  isMavenFacts,
+  kotlinFilesFromSource,
+  kotlinFilesOf,
+  KTFMT_STYLE_INDENTATION,
+} from '../adapters/kotlin/style/kotlin-build-text.mts';
+import { kotlinSummary } from '../adapters/kotlin/style/kotlin-format-advice.mts';
+import { readInside } from '../../../shared/conventions/read-inside.mts';
 import {
   detektMaxLineLength,
   detektWildcardActive,
   kotlinEditorconfigValues,
-} from './editorconfig-values.mts';
+} from '../catalog/conventions/editorconfig-values.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
@@ -43,17 +43,22 @@ type Detected = {
   tools: Tools;
   configured: string | undefined;
   formatter: string | undefined;
-  facts: unknown;
-  buildFacts: unknown;
+  declaredStyle: () => string | undefined;
 };
 
 function choiceOf(table: Record<string, string>, key: string | undefined): string | undefined {
   return key === undefined ? undefined : table[key];
 }
 
-const COMMA_CHOICES: Record<string, string> = { true: 'always', false: 'never' };
-const WILDCARD_CHOICES: Record<string, string> = { disabled: 'wildcard', enabled: 'explicit' };
-const DETEKT_WILDCARD_CHOICES: Record<string, string> = { true: 'explicit', false: 'wildcard' };
+const COMMA_CHOICES = { true: 'always', false: 'never' } satisfies Record<string, string>;
+const WILDCARD_CHOICES = { disabled: 'wildcard', enabled: 'explicit' } satisfies Record<
+  string,
+  string
+>;
+const DETEKT_WILDCARD_CHOICES = { true: 'explicit', false: 'wildcard' } satisfies Record<
+  string,
+  string
+>;
 const KTFMT = 'ktfmt';
 const KTLINT = 'ktlint';
 const NO_FORMATTER = 'no Kotlin formatter runs';
@@ -67,7 +72,7 @@ function choicesFrom(from: string, candidates: Record<string, string | undefined
 }
 
 function editorconfigValues(root: string): Record<string, string> | undefined {
-  const text = editorconfigOf(root);
+  const text = projectEditorconfig(root);
   return text === undefined ? undefined : kotlinEditorconfigValues(text);
 }
 
@@ -92,7 +97,7 @@ function ktlintChoices(root: string): Choices {
 
 function ktfmtBuildChoices(declared: string | undefined): Choices {
   return choicesFrom('your build file', {
-    [KOTLIN_INDENTATION]: ktfmtIndentation(declared),
+    [KOTLIN_INDENTATION]: KTFMT_STYLE_INDENTATION[declared ?? ''],
   });
 }
 
@@ -108,14 +113,11 @@ function detektChoices(
   { path: root, snapshot }: ConfigRoot,
   configured: string | undefined,
 ): Choices {
-  const file = detektConfigFile(root, configured, snapshot);
-  const text = file === undefined ? undefined : readInsideRoot(root, file);
+  const file = detektConfigOf(root, configured, snapshot);
+  const text = file === undefined ? undefined : readInside(root, file, 'utf8');
   const active = text === undefined ? undefined : detektWildcardActive(text);
   return choicesFrom('your detekt config', {
-    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(
-      DETEKT_WILDCARD_CHOICES,
-      active === undefined ? undefined : String(active),
-    ),
+    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(DETEKT_WILDCARD_CHOICES, active),
     [KOTLIN_LINE_LENGTH]: text === undefined ? undefined : detektMaxLineLength(text),
   });
 }
@@ -147,13 +149,14 @@ function projectWins(tools: Tools, tool: string): boolean {
 
 function summaryLines(
   { config, projectRoot, facts }: { config: NitpickerConfig; projectRoot: string; facts: unknown },
-  conventions: unknown,
+  measured: unknown,
 ): string[] {
   try {
     const toolPrecedence = Object.fromEntries(
       Object.entries(config.tools ?? {}).map(([tool, setting]) => [tool, setting?.precedence]),
     );
-    const tools = kotlinToolsOf(projectRoot, {
+    const conventions = textConventions(measured);
+    const tools = resolveKotlinTools(projectRoot, {
       formatter: optionalText(config.kotlin?.['formatter']),
       detektConfig: config.kotlin?.detektConfig,
       snapshot: 'head',
@@ -162,7 +165,7 @@ function summaryLines(
       toolPrecedence,
       facts,
     });
-    return kotlinSummaryOf(tools, conventions);
+    return kotlinSummary(tools, conventions);
   } catch (error) {
     return [`Could not read the Kotlin style settings: ${messageOf(error)}`];
   }
@@ -172,25 +175,27 @@ function headConfigRoot(projectRoot: string): () => ConfigRoot {
   return () => ({ path: projectRoot, snapshot: 'head' });
 }
 
-function declaredStyle(facts: unknown, buildFacts: unknown): string | undefined {
-  return isMaven(buildFacts) ? mavenKtfmtStyle(buildFacts) : declaredStyleOf(facts);
-}
+type Reader = (root: ConfigRoot) => Choices;
 
-function projectChoices(
-  { tools, configured, formatter, facts, buildFacts }: Detected,
-  configRoot: () => ConfigRoot,
-): Choices {
+function listedReaders({ tools, configured, formatter }: Detected): Reader[] {
   const detektListed =
     projectWins(tools, 'detekt') || (configured !== undefined && tools['detekt'] === undefined);
   const ktfmtListed = formatter === KTFMT && projectWins(tools, 'ktfmt');
   const ktlintListed = formatter === KTLINT && projectWins(tools, 'ktlint');
-  const root = detektListed || ktfmtListed || ktlintListed ? configRoot() : undefined;
-  return {
-    ...(formatter === KTFMT ? ktfmtBuildChoices(declaredStyle(facts, buildFacts)) : {}),
-    ...(detektListed && root !== undefined ? detektChoices(root, configured) : {}),
-    ...(ktfmtListed && root !== undefined ? ktfmtChoices(root.path) : {}),
-    ...(ktlintListed && root !== undefined ? ktlintChoices(root.path) : {}),
-  };
+  return [
+    ...(detektListed ? [(root: ConfigRoot) => detektChoices(root, configured)] : []),
+    ...(ktfmtListed ? [(root: ConfigRoot) => ktfmtChoices(root.path)] : []),
+    ...(ktlintListed ? [(root: ConfigRoot) => ktlintChoices(root.path)] : []),
+  ];
+}
+
+function projectChoices(detected: Detected, configRoot: () => ConfigRoot): Choices {
+  const { formatter, declaredStyle } = detected;
+  const readers = listedReaders(detected);
+  const roots = readers.length === 0 ? [] : [configRoot()];
+  const built = formatter === KTFMT ? ktfmtBuildChoices(declaredStyle()) : {};
+  const read = roots.flatMap((root) => readers.map((reader) => reader(root)));
+  return Object.fromEntries([built, ...read].flatMap((choices) => Object.entries(choices)));
 }
 
 function formatters({
@@ -199,23 +204,23 @@ function formatters({
   source,
   buildFacts,
 }: KotlinStyleInput & { buildFacts: unknown }): {
-  facts: unknown;
+  declaredStyle: () => string | undefined;
   formatter: string | undefined;
   headFormatter: string | undefined;
 } {
   const configured = optionalText(config.kotlin?.['formatter']);
-  if (isMaven(buildFacts)) {
+  if (isMavenFacts(buildFacts)) {
     return {
-      facts: undefined,
-      formatter: mavenFormatter(buildFacts),
-      headFormatter: mavenFormatter(buildFacts),
+      declaredStyle: () => buildFacts.ktfmtStyle,
+      formatter: buildFacts.formatter,
+      headFormatter: buildFacts.formatter,
     };
   }
-  const facts = filesOfSource(source, projectRoot);
+  const facts = source === undefined ? kotlinFilesOf(projectRoot) : kotlinFilesFromSource(source);
   return {
-    facts,
-    formatter: configured ?? detectedFormatter(facts),
-    headFormatter: configured ?? detectedFormatter(filesOfProject(projectRoot)),
+    declaredStyle: () => declaredKtfmtStyle(facts),
+    formatter: configured ?? detectFormatter(facts),
+    headFormatter: configured ?? detectFormatter(kotlinFilesOf(projectRoot)),
   };
 }
 
@@ -241,8 +246,7 @@ export function kotlinStyle({
         tools: config.tools ?? {},
         configured,
         formatter: found.formatter,
-        facts: found.facts,
-        buildFacts,
+        declaredStyle: found.declaredStyle,
       },
       configRoot,
     ),

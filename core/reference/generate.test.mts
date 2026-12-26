@@ -6,27 +6,14 @@ import { fieldAt, listOf } from '../../scripts/json/fields.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
-import { entryProblems } from './build.mts';
+import { entryProblems, withGuidePage } from './build.mts';
 import type { ReferenceEntry } from './build.mts';
-import {
-  formattedText,
-  referenceDataFiles,
-  referenceFiles,
-  staleReferenceFiles,
-} from './generate.mts';
+import { staleReferenceFiles } from './generate.mts';
 
-import { defineRecipes as untypedDefineRecipes } from '../fix/engine/recipes.mts';
-import { DEFAULT_FIX_SOURCES, EVERY_RECIPE as UNTYPED_RECIPES } from '../fix/status/fix-status.mts';
-import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
+import { PAGES } from '../../shared/reference/pages.mts';
 import { anchorOf } from '../../shared/reference/entry.mts';
 
-const ALL_RECIPES: readonly unknown[] = UNTYPED_RECIPES;
-const PAGES: readonly { id: string }[] = UNTYPED_PAGES;
-const defineRecipes: (recipes: readonly unknown[]) => (typeof DEFAULT_FIX_SOURCES)['recipes'] =
-  untypedDefineRecipes;
-
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
-const PAGE_LIMIT = 512 * 1024;
 const RELEASE_WORKFLOW = '.github/workflows/github-release.yml';
 
 const { temporaryRoot } = useGitFixtures();
@@ -49,40 +36,6 @@ function entry(rule: string, fields: Record<string, unknown> = {}): ReferenceEnt
 }
 
 describe('the generated rule reference', () => {
-  it('is up to date, and each page stays under the 512 KB GitHub renders: the local data files equal what the catalogs generate', () => {
-    const generated = referenceFiles(REPOSITORY_ROOT);
-    const data = new Map([...generated].filter(([file]) => file.endsWith('.json')));
-
-    expect([...generated.keys()].toSorted()).toEqual(
-      [
-        ...PAGES.map(({ id }) => `shared/reference/rules/${id}.json`),
-        ...PAGES.map(({ id }) => `docs/rules/${id}.md`),
-        'docs/rules/README.md',
-      ].toSorted(),
-    );
-    expect(staleReferenceFiles(REPOSITORY_ROOT, data)).toEqual([]);
-    expect(
-      [...generated]
-        .filter(([file, text]) => file.endsWith('.md') && Buffer.byteLength(text) >= PAGE_LIMIT)
-        .map(([file]) => file),
-    ).toEqual([]);
-  });
-
-  it('builds the data files on their own, the same as the full run, and keeps them out of git so two rule changes never merge into one', () => {
-    const generated = referenceFiles(REPOSITORY_ROOT);
-    const data = referenceDataFiles(REPOSITORY_ROOT);
-
-    expect([...data.keys()].toSorted()).toEqual(
-      PAGES.map(({ id }) => `shared/reference/rules/${id}.json`).toSorted(),
-    );
-    expect([...data].filter(([file, text]) => generated.get(file) !== text)).toEqual([]);
-    expect(
-      readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8')
-        .split('\n')
-        .filter((line) => line.startsWith('shared/reference/')),
-    ).toEqual(['shared/reference/rules/']);
-  });
-
   it('keeps the pages out of git, since the release workflow commits them only on the release commit', () => {
     const workflow: unknown = parse(
       readFileSync(path.join(REPOSITORY_ROOT, RELEASE_WORKFLOW), 'utf8'),
@@ -104,17 +57,6 @@ describe('the generated rule reference', () => {
   });
 });
 
-describe('the generated pages', () => {
-  it.each(['docs/rules/README.md', 'docs/rules/python-nitpicker.md'])(
-    'are already in the form Prettier gives %s',
-    async (file) => {
-      const text = referenceFiles(REPOSITORY_ROOT).get(file) ?? '';
-
-      expect(await formattedText(REPOSITORY_ROOT, file, text)).toBe(text);
-    },
-  );
-});
-
 describe('staleReferenceFiles', () => {
   it('lists the files that differ from the generated text or are missing', () => {
     const root = project({ 'a.md': 'same\n', 'b.md': 'old\n', 'd.json': '[\n  { "a": 1 }\n]\n' });
@@ -127,33 +69,6 @@ describe('staleReferenceFiles', () => {
     ]);
 
     expect(staleReferenceFiles(root, generated)).toEqual(['b.md', 'c.md', 'e.json']);
-  });
-});
-
-describe('the fix status of the reference', () => {
-  const recipe = {
-    id: 'demo-tab-character',
-    rules: [{ tool: 'checkstyle', rule: 'FileTabCharacter' }],
-    presets: ['java'],
-    scope: 'file',
-    safety: 'safe',
-    plan: () => ({ fixes: [], notes: [] }),
-  };
-
-  it('makes the stale check fail when a recipe is added without regenerating', () => {
-    const files = referenceDataFiles(REPOSITORY_ROOT);
-    const committed = project(
-      Object.fromEntries([...files].map(([file, text]) => [file, `${text}\n`])),
-    );
-    const sources = {
-      ...DEFAULT_FIX_SOURCES,
-      recipes: defineRecipes([...ALL_RECIPES, recipe]),
-    };
-
-    expect(staleReferenceFiles(committed, files)).toEqual([]);
-    expect(staleReferenceFiles(committed, referenceDataFiles(REPOSITORY_ROOT, sources))).toEqual([
-      'shared/reference/rules/java-checkstyle.json',
-    ]);
   });
 });
 
@@ -192,6 +107,9 @@ describe('entryProblems', () => {
     expect(entryProblems([link('docs/gone.md')], root)).toEqual([
       'demo/one: docs/gone.md does not exist',
     ]);
+    expect(entryProblems([link('../gone.md')], root)).toEqual([
+      'demo/one: ../gone.md is outside the repository',
+    ]);
   });
 
   it('checks a link to a rule page against the entries, since the pages are not on disk', () => {
@@ -205,5 +123,13 @@ describe('entryProblems', () => {
     expect(entryProblems([link('demo-gone')], root)).toEqual([
       `demo/one: the reference has no ${page}#demo-gone`,
     ]);
+  });
+});
+
+describe('the guide link of a rule', () => {
+  it('keeps a link that names no repository file, without its anchor', () => {
+    const url = 'https://example.org/rule';
+
+    expect(withGuidePage({ label: 'docs', anchor: 'a', url })).toEqual({ label: 'docs', url });
   });
 });

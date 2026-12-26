@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kotlinDocComments as untypedKotlinDocComments } from './kotlin-doc-comments.mts';
-
-const kotlinDocComments: (source: string) => {
-  line: number;
-  qualifier: string;
-  lines: unknown;
-  detailed: unknown;
-  kind?: string | undefined;
-}[] = untypedKotlinDocComments;
+import { kotlinDocComments } from './kotlin-doc-comments.mts';
 
 function declared(source: string) {
   return kotlinDocComments(source).map(({ line, qualifier }) => [line, qualifier]);
@@ -198,6 +190,20 @@ describe('kotlinDocComments', () => {
     ['a companion without an object', '/** Doc. */\ncompanion', [[1, 'Companion']]],
     ['a type keyword without a name', '/** Doc. */\nclass', []],
     ['a function keyword without a name', '/** Doc. */\nfun', []],
+  ])('reads %s', (_name, source, expected) => {
+    expect(declared(source)).toEqual(expected);
+  });
+});
+
+describe('declarations written in unusual ways', () => {
+  const inClass = (member: string) => ['class A {', '  /** D. */', '  ' + member, '}'].join('\n');
+
+  it.each([
+    ['a parameter without a type', inClass('fun m(x) = 1'), [[2, 'A.m(x)']]],
+    ['a parameter with an empty type', inClass('fun m(x:) = 1'), [[2, 'A.m()']]],
+    ['a constructor without parentheses', inClass('constructor'), []],
+    ['a bracketed annotation', inClass('@[Inject Named] fun m() = 1'), [[2, 'A.m()']]],
+    ['an enum entry that ends the source', 'enum class E {\n  /** D. */\n  ONE', [[2, 'E.ONE']]],
   ])('reads %s', (_name, source, expected) => {
     expect(declared(source)).toEqual(expected);
   });

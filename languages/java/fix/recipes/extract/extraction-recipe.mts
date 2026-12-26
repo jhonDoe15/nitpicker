@@ -1,14 +1,14 @@
-import { readJavaExtractions as untypedReadJavaExtractions } from '../../../adapters/near-duplicates/jvm-trees.mts';
+import { readJavaExtractions } from '../../../adapters/near-duplicates/jvm-trees.mts';
 import type { FixFile, FixRecipe, RecipePlan } from '../../../../../core/fix/typed/fix-types.mts';
 import { exceptedOf, GENERATED, type Excepted } from '../logic/tree-fix-recipe.mts';
 
 type Extraction = { readonly id: string; readonly mode: 'whole' | 'partial' };
 
-const readJavaExtractions: (
+export type ReadExtractions = (
   projectRoot: string | undefined,
   texts: Readonly<Record<string, string>>,
   mode: string,
-) => RecipePlan = untypedReadJavaExtractions;
+) => RecipePlan;
 
 const JVM_FILE = /\.(?:java|kt)$/u;
 const NOT_MAIN_SOURCE_SET = /(?:^|\/)src\/(?!main\/)[^/]+\//u;
@@ -23,7 +23,10 @@ function eligible({ path: name }: FixFile, isExcepted: Excepted): boolean {
   );
 }
 
-export function extractionRecipe({ id, mode }: Extraction): FixRecipe {
+export function extractionRecipe(
+  { id, mode }: Extraction,
+  read: ReadExtractions = readJavaExtractions,
+): FixRecipe {
   return {
     id,
     rules: [{ tool: 'structure', rule: RULE }],
@@ -40,7 +43,7 @@ export function extractionRecipe({ id, mode }: Extraction): FixRecipe {
           .filter((file) => eligible(file, isExcepted))
           .map(({ path: name, text }) => [name, text]),
       );
-      return readJavaExtractions(projectRoot, texts, mode);
+      return read(projectRoot, texts, mode);
     },
   };
 }

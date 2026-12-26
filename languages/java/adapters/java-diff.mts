@@ -29,12 +29,7 @@ import {
 } from '../builds/change-scope/affected/changed-files.mts';
 import { buildFindings } from './collect/build-findings.mts';
 import { withoutDuplicateIdentities } from './collect/duplicate-identities.mts';
-import {
-  type JavaPolicy,
-  callUntyped,
-  findingsOf,
-  trackedFindingsOf,
-} from './typed/java-values.mts';
+import { type JavaPolicy, trackedFindingsOf } from './typed/java-values.mts';
 import type { JavaReport, JavaRunOptions } from './typed/java-run-options.mts';
 import type { TrackedFinding } from '../../../core/diff/comparison/model/finding-types.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
@@ -96,33 +91,33 @@ export function collectJavaReport(
   ];
   const preset = options.policy?.preset ?? 'java';
   const readSource = sourceTextReader(projectRoot);
-  const columns: unknown = withJavaColumns(findings, {
+  const columns = withJavaColumns(findings, {
     projectRoot,
     policy: options.policy,
     readSource,
   });
-  const report: unknown = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
-  const parsed = findingsOf(fieldOf(report, 'findings'));
-  const policed = callUntyped(
-    applyFindingPolicy,
+  const report = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
+  const parsed = trackedFindingsOf(fieldOf(report, 'findings'));
+  const own = trackedFindingsOf(
     withoutFollowedImports(
       withProjectSourceRules(
-        collapseGeneratedFloods(findingsOf(withoutGeneratedSources(parsed, projectRoot))),
+        collapseGeneratedFloods(withoutGeneratedSources(parsed, projectRoot)),
         projectRoot,
       ),
       options.policy?.conventions,
       readSource,
     ),
-    { ...options.policy, inventoryTool: preset, routeRule: javaRouteRule },
-    options.resolveOverlaps ??
-      ((reported: readonly TrackedFinding[]) => withoutOverlaps(reported, { readSource })),
   );
-  const snapshot = options.policy?.snapshot === 'base' ? 'base' : 'head';
+  const policed = applyFindingPolicy(
+    own,
+    { ...options.policy, inventoryTool: preset, routeRule: javaRouteRule },
+    options.resolveOverlaps ?? ((reported) => withoutOverlaps(reported, { readSource })),
+  );
   return {
     findings: withTestsFailures(trackedFindingsOf(policed), {
       preset,
       failures: testsFailures,
-      snapshot,
+      snapshot: options.policy?.snapshot === 'base' ? 'base' : 'head',
     }),
     imports,
     runNotes: built.runNotes,
@@ -161,7 +156,7 @@ function collectBothSnapshots({
           policy: { ...policy, snapshot, policyRoot, ...extra },
         });
       }
-      const compared: unknown = withTemporaryWorktree(
+      const compared = withTemporaryWorktree(
         repositoryRoot,
         { commitSha: comparison.mergeBaseSha, warn },
         (baseWorktree: string): ComparedSnapshots => {
@@ -184,7 +179,7 @@ function collectBothSnapshots({
 }
 
 function skippedToolsLeftOut(snapshots: ComparedSnapshots): ComparedSnapshots {
-  const kept = callUntyped(withoutSkippedTools, snapshots);
+  const kept = withoutSkippedTools(snapshots);
   return {
     notes: snapshots.notes,
     baseFindings: trackedFindingsOf(fieldOf(kept, 'baseFindings')),
@@ -234,7 +229,7 @@ export function runJavaDiff({
   initScript,
   policy,
 }: JavaDiffRequest): EnforcedOutcome {
-  const resolved: unknown = resolveComparison(repositoryRoot, String(requestedBaseRef));
+  const resolved = resolveComparison(repositoryRoot, String(requestedBaseRef));
   const comparison = {
     ...fieldsOf(resolved),
     mergeBaseSha: textOf(fieldOf(resolved, 'mergeBaseSha')),

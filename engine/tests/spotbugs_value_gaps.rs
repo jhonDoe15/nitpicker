@@ -2,10 +2,7 @@
 use std::process::Command;
 
 fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64)> {
-    let dir = std::env::temp_dir().join(format!(
-        "nitpicker-spotbugs-value-gaps-{name}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-value-gaps-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("V.java"), java).expect("write java");
@@ -36,22 +33,22 @@ fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64)> {
 
 #[test]
 fn dropped_objects_hash_of_an_int_field_is_not_reported() {
-    let java = r#"package p;
+    let java = r"package p;
 import java.util.Objects;
 class V { int h; V(int x, byte t) { Objects.hash(h); } }
-"#;
+";
     let found = run_spotbugs("hash", java, &["RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"]);
     assert!(found.is_empty(), "got {found:?}");
 }
 
 #[test]
 fn boolean_built_from_null_comparisons_is_not_a_dead_store() {
-    let java = r#"package p;
+    let java = r"package p;
 class V {
     void a(Object x, String s) { boolean b = x == null && s == null; }
     void c(Object x, String s) { boolean b = x != null || s != null; }
 }
-"#;
+";
     let found = run_spotbugs("bool", java, &["DLS_DEAD_LOCAL_STORE"]);
     assert!(found.is_empty(), "got {found:?}");
 }

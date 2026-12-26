@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import {
   featureProjects,
   javaSources,
@@ -7,7 +7,6 @@ import {
   rows,
 } from './test-support/feature-project.mts';
 
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
 const { project: featureProject, remove } = featureProjects();
 
 afterEach(remove);
@@ -32,6 +31,7 @@ const SOURCES = {
   ]),
   [`${JAVA}/billing/InvoiceRepository.java`]: `package ${BILLING};\n\npublic interface InvoiceRepository\n    extends org.springframework.data.jpa.repository.JpaRepository<Invoice, Long> {}\n`,
   [`${JAVA}/billing/Auditor.java`]: `package ${BILLING};\n\npublic class Auditor {\n  Auditor(org.springframework.data.repository.CrudRepository<Invoice, Long> all) {}\n}\n`,
+  [`${KOTLIN}/billing/Ledgers.kt`]: `package ${BILLING}\n\nobject Ledgers : org.jetbrains.exposed.sql.Table()\n`,
   [`${KOTLIN}/billing/Payments.kt`]: `package ${BILLING}\n\n@jakarta.persistence.Entity\nclass Payment(val id: Long)\n\ninterface PaymentRepository : org.springframework.data.repository.CrudRepository<Payment, Long>\n`,
 };
 
@@ -46,7 +46,10 @@ const EDGES: [string, string][] = [
   [`${BILLING}.LegacyDao`, 'org.springframework.stereotype.Repository'],
   [`${BILLING}.Payment`, 'jakarta.persistence.Entity'],
   [`${BILLING}.PaymentRepository`, 'org.springframework.data.repository.CrudRepository'],
+  [`${BILLING}.Ledgers`, 'org.jetbrains.exposed.sql.Table'],
+  [`${BILLING}.PaymentRepository`, 'org.springframework.data.repository.Repository'],
   ...[
+    'Ledgers',
     'Invoice',
     'InvoiceView',
     'InvoiceRepository',
@@ -86,6 +89,7 @@ describe('JVM persistence evidence for foreign-feature-persistence', () => {
       [RULE, CART_FILE, `foreign-persistence:${JAVA}/billing/InvoiceRepository.java`],
       [RULE, CART_FILE, `foreign-persistence:${JAVA}/billing/JdbcLedger.java`],
       [RULE, CART_FILE, `foreign-persistence:${JAVA}/billing/LegacyDao.java`],
+      [RULE, CART_FILE, `foreign-persistence:${KOTLIN}/billing/Ledgers.kt`],
       [RULE, CART_FILE, `foreign-persistence:${KOTLIN}/billing/Payments.kt`],
     ]);
     expect(found[0]?.message).toBe(
@@ -99,6 +103,7 @@ describe('JVM persistence evidence for foreign-feature-persistence', () => {
       `foreign-persistence:${JAVA}/billing/InvoiceRepository.java`,
       `foreign-persistence:${JAVA}/billing/JdbcLedger.java`,
       `foreign-persistence:${JAVA}/billing/LegacyDao.java`,
+      `foreign-persistence:${KOTLIN}/billing/Ledgers.kt`,
       `foreign-persistence:${KOTLIN}/billing/Payments.kt`,
     ]);
   });

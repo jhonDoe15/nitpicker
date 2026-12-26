@@ -1,9 +1,14 @@
+import { isUnanswered, UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { engineMetrics } from './engine-metrics.mts';
-import { engineReuseFacts } from './engine-reuse.mts';
+import { engineReuseFacts, resolvedUnits } from './engine-reuse.mts';
+
+function answered<Value>(value: Value | typeof UNANSWERED | undefined): Value | undefined {
+  return isUnanswered(value) ? undefined : value;
+}
 
 const SWITCH = 'NITPICKER_STRUCTURE_ENGINE';
 const FUNCTION_ROW = { source: 'a.ts', function: 'f', parameters: 1 };
@@ -40,7 +45,7 @@ function analysisWith(extra: object): string {
 }
 
 function shapeOf(display: string, output: string) {
-  const analysis = engineMetrics(LISTED, environmentWriting(output))?.analysisOf(display);
+  const analysis = answered(engineMetrics(LISTED, environmentWriting(output)))?.analysisOf(display);
   return (
     analysis && {
       functions: analysis.functions.map(({ source }) => source),
@@ -67,7 +72,7 @@ describe('structure facts from a stub engine', () => {
   });
 
   it('reports the line count of the whole analysis', () => {
-    expect(engineMetrics(LISTED, environmentWriting(analysisWith({})))?.lines).toBe(9);
+    expect(answered(engineMetrics(LISTED, environmentWriting(analysisWith({}))))?.lines).toBe(9);
   });
 
   it('keeps the reuse facts of files the engine parsed, skipping other rows', () => {
@@ -79,17 +84,63 @@ describe('structure facts from a stub engine', () => {
     const output = rows.map((row) => `${JSON.stringify(row)}\n`).join('');
     const facts = engineReuseFacts(LISTED, environmentWriting(output));
 
-    expect([...(facts?.keys() ?? [])]).toEqual(['a.ts']);
+    expect([...(answered(facts)?.keys() ?? [])]).toEqual(['a.ts']);
   });
 
   it('refuses facts from an engine older than this nitpicker', () => {
     const output = `${JSON.stringify({ path: 'a.ts', definitions: [{ name: 'f' }] })}\n`;
 
-    expect(engineReuseFacts(LISTED, environmentWriting(output))).toBeUndefined();
+    expect(engineReuseFacts(LISTED, environmentWriting(output))).toBe(UNANSWERED);
     expect(() =>
       engineReuseFacts(LISTED, environmentWriting(output, { [SWITCH]: 'required' })),
     ).toThrow(
       `${SWITCH}=required, but its output could not be read: TypeError: the engine is older than this nitpicker: definitions have no tokens`,
     );
+  });
+
+  it('renames the imported names of a unit, also inside lists of children', () => {
+    const name = (text: string) => ({
+      kind: 'name',
+      binding: 'free',
+      text,
+      value: text,
+      children: [],
+    });
+    const tree = { kind: 'function', children: [[name('used'), name('other')]] };
+    const unit = {
+      id: 'a#f',
+      file: 'a',
+      name: 'f',
+      start: 1,
+      end: 1,
+      tokens: 1,
+      final: true,
+      tree,
+    };
+    const facts = {
+      path: 'a.ts',
+      definitions: [],
+      imports: [
+        {
+          specifier: './x',
+          typeOnly: false,
+          sideEffect: false,
+          defaultName: undefined,
+          namespaceName: undefined,
+          named: [{ local: 'used', imported: 'x', typeOnly: false }],
+        },
+      ],
+      dynamicImports: [],
+      exports: { locals: [], aliases: [], reexports: [], namespaces: [] },
+      jsxTags: [],
+      nearDuplicateUnits: [unit],
+    };
+
+    const [resolved] = resolvedUnits(facts, (specifier) => `module:${specifier}`);
+
+    expect(resolved?.tree).toEqual({
+      kind: 'function',
+      children: [[{ ...name('used'), value: 'module:./x#x' }, name('other')]],
+    });
   });
 });

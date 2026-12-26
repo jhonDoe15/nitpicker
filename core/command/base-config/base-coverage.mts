@@ -1,15 +1,16 @@
 import {
   builtInExcludedGlobs,
-  canonicalRule,
   exceptionEntries,
   executedTestRoots,
-  sameJson,
   sourceRoots,
   testRoots,
-  THRESHOLD_DEFAULTS,
+  thresholdDefaults,
   thresholdsOf,
 } from './base-config-views.mts';
+import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { sameJson } from '../../../shared/config.mts';
 import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
+import { rulesAcceptedByBoth } from '../../../shared/project-rules/families/rule-choices.mts';
 import type {
   BaseConfig as PolicyConfig,
   ExceptionEntry,
@@ -18,8 +19,10 @@ import type {
 
 const COMPILER_KEY = 'compiler';
 
+type PythonConfig = NonNullable<PolicyConfig['python']>;
 type MutableConfig = { -readonly [K in keyof PolicyConfig]: PolicyConfig[K] };
 
+const NAME_LIST_KEYS: readonly ('exclude' | 'disable')[] = ['exclude', 'disable'];
 const UNSET_ROOTS = { sourceRoots, testRoots: executedTestRoots };
 const DEFAULT_LAYOUT: Readonly<Record<string, readonly string[]>> = {
   sourceRoots,
@@ -56,8 +59,8 @@ function coveringLayout(baseLayout: LayoutConfig, headLayout: LayoutConfig): Lay
   return Object.fromEntries(
     Object.entries({ ...roots, excludedGlobs, entryPoints }).filter(
       ([key, value]) =>
-        baseLayout[key] !== undefined ||
-        (headLayout[key] !== undefined && !sameJson(value, DEFAULT_LAYOUT[key])),
+        Object.hasOwn(baseLayout, key) ||
+        (Object.hasOwn(headLayout, key) && !sameJson(value, DEFAULT_LAYOUT[key])),
     ),
   );
 }
@@ -85,56 +88,78 @@ function commonExceptions(
 }
 
 function stricterThresholds(
+  defaults: Readonly<Record<string, number>>,
   base: Readonly<Record<string, number>> = {},
   head: Readonly<Record<string, number>> = {},
 ): Record<string, number> {
   return Object.fromEntries(
-    union(Object.keys(base), Object.keys(head)).map((key) => [
-      key,
-      Math.min(
-        base[key] ?? THRESHOLD_DEFAULTS[key] ?? Number.NaN,
-        head[key] ?? THRESHOLD_DEFAULTS[key] ?? Number.NaN,
-      ),
-    ]),
+    union(Object.keys(base), Object.keys(head)).map((key) => {
+      const limits = [base[key] ?? defaults[key], head[key] ?? defaults[key]].filter(
+        (limit) => limit !== undefined,
+      );
+      return [key, limits.reduce((lowest, limit) => Math.min(lowest, limit))];
+    }),
   );
 }
 
 function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): MutableConfig {
   const covering: MutableConfig = {};
-  if (baseConfig.exclude !== undefined) {
-    covering.exclude = common(baseConfig.exclude, headConfig.exclude ?? []);
-  }
-  if (baseConfig.disable !== undefined) {
-    covering.disable = common(baseConfig.disable, headConfig.disable ?? []);
+  for (const key of NAME_LIST_KEYS) {
+    const inBase = baseConfig[key];
+    if (inBase !== undefined) {
+      covering[key] = common(inBase, headConfig[key] ?? []);
+    }
   }
   if (baseConfig.exceptions !== undefined) {
     covering.exceptions = commonExceptions(
-      exceptionEntries(baseConfig.exceptions) ?? [],
+      exceptionEntries(baseConfig.exceptions),
       exceptionEntries(headConfig.exceptions),
     );
   }
   if (baseConfig.thresholds !== undefined || headConfig.thresholds !== undefined) {
     covering.thresholds = stricterThresholds(
+      thresholdDefaults(baseConfig.preset),
       thresholdsOf(baseConfig.thresholds),
       thresholdsOf(headConfig.thresholds),
     );
   }
-  if (baseConfig.python?.exceptions !== undefined) {
-    covering.python = {
-      ...baseConfig.python,
-      exceptions: commonExceptions(
-        exceptionEntries(baseConfig.python.exceptions) ?? [],
-        exceptionEntries(headConfig.python?.exceptions),
-      ),
-    };
-  }
-  if (baseConfig.python?.entryPoints !== undefined) {
-    covering.python = {
-      ...(covering.python ?? baseConfig.python),
-      entryPoints: common(baseConfig.python.entryPoints, headConfig.python?.entryPoints ?? []),
-    };
+  const python = stricterPython(baseConfig.python, headConfig.python);
+  if (python !== undefined) {
+    covering.python = python;
   }
   return covering;
+}
+
+function stricterRules(baseConfig: PolicyConfig, headConfig: PolicyConfig): PolicyConfig {
+  return baseConfig.rules === undefined
+    ? {}
+    : { rules: rulesAcceptedByBoth(baseConfig.rules, headConfig.rules) };
+}
+
+function stricterPython(
+  base: PolicyConfig['python'],
+  head: PolicyConfig['python'] = {},
+): MutableConfig['python'] {
+  const { exceptions, entryPoints } = base ?? {};
+  if (exceptions === undefined && entryPoints === undefined) {
+    return undefined;
+  }
+  const exceptionsPart =
+    exceptions === undefined ? {} : { exceptions: stillExcepted(exceptions, head) };
+  return {
+    ...base,
+    ...exceptionsPart,
+    ...(entryPoints === undefined
+      ? {}
+      : { entryPoints: common(entryPoints, head.entryPoints ?? []) }),
+  };
+}
+
+function stillExcepted(
+  base: NonNullable<PythonConfig['exceptions']>,
+  head: PythonConfig,
+): ExceptionEntry[] {
+  return commonExceptions(exceptionEntries(base), exceptionEntries(head.exceptions));
 }
 
 const HEAD_ANALYSIS_KEYS = ['duplicates', 'history'];
@@ -146,11 +171,11 @@ function withHeadAnalysisSettings(
   return {
     ...Object.fromEntries(
       Object.entries(baseConfig).filter(
-        ([key]) => !HEAD_ANALYSIS_KEYS.includes(key) || headConfig[key] !== undefined,
+        ([key]) => !HEAD_ANALYSIS_KEYS.includes(key) || Object.hasOwn(headConfig, key),
       ),
     ),
     ...Object.fromEntries(
-      HEAD_ANALYSIS_KEYS.filter((key) => headConfig[key] !== undefined).map((key) => [
+      HEAD_ANALYSIS_KEYS.filter((key) => Object.hasOwn(headConfig, key)).map((key) => [
         key,
         headConfig[key],
       ]),
@@ -179,7 +204,11 @@ export function baseConfigCoveringHead(
   headConfig: PolicyConfig,
 ): PolicyConfig {
   const layout = coveringLayout(baseConfig.layout ?? {}, headConfig.layout ?? {});
-  const covering = { ...baseConfig, ...stricterLists(baseConfig, headConfig) };
+  const covering = {
+    ...baseConfig,
+    ...stricterLists(baseConfig, headConfig),
+    ...stricterRules(baseConfig, headConfig),
+  };
   if (Object.keys(layout).length > 0) {
     covering.layout = layout;
   }

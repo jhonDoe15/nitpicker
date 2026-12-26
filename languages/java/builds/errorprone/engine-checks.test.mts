@@ -1,3 +1,5 @@
+import { lombokOff } from './options/runner-levels.mts';
+import { immutableInReach } from './skip/runner-checks.mts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +15,6 @@ import {
   ownPackages,
   releaseOf,
   sourceLevelOf,
-  withProjectFlags,
   type ArgumentSet,
 } from './engine-arguments.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
@@ -265,6 +266,8 @@ describe('engineChecksFor', () => {
 
       expect(lombokVersions(older)).toStrictEqual(['1.18.28']);
       expect(lombokVersions(['-processorpath', root])).toStrictEqual([]);
+      writeFileSync(path.join(root, 'broken.jar'), 'not a zip');
+      expect(lombokVersions(['-processorpath', path.join(root, 'broken.jar')])).toStrictEqual([]);
       expect(wholeReason({ head: older, sources: [] })).toBe(
         'it runs Lombok 1.18.28, outside the versions compared with Error Prone (1.18.30 to 1.18.48)',
       );
@@ -399,16 +402,27 @@ describe('the arguments file', () => {
     expect(sourceLevelOf(sourceOnly)).toBeUndefined();
   });
 
-  it('adds project flags before the sources', () => {
-    expect(withProjectFlags('-d\n/out\n--sources\n/A.java\n', ['-Xep:SystemOut:OFF'])).toBe(
-      '-d\n/out\n--errorprone-flag=-Xep:SystemOut:OFF\n--sources\n/A.java\n',
-    );
-  });
-
   it('names the outermost packages that hold classes', () => {
     expect(ownPackages([classesIn('a.b', 'a.b.c', 'a.bc'), '/missing'])).toStrictEqual([
       'a.b',
       'a.bc',
     ]);
+  });
+});
+
+describe('project check levels Error Prone refuses', () => {
+  const refused = setOf(['--errorprone-flag=-Xep:UnicodeDirectionalityCharacters:OFF']);
+
+  it('keep the source set on Error Prone and leave only unknown checks to name', () => {
+    expect(wholeReason(refused)).toBe('Error Prone refuses the project check levels');
+    expect(remainingChecks(refused, [])).toEqual([]);
+    expect(lombokOff(refused.head, false)).toEqual([]);
+  });
+
+  it('read a trailing module option without a value as patching no JDK module', () => {
+    const head = ['--release=21', '--project-arg=--add-exports'];
+
+    expect(releaseOf(head)).toBe('21');
+    expect(immutableInReach(['-classpath'], [])).toBe(false);
   });
 });

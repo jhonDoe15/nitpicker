@@ -45,17 +45,30 @@ impl<'s> Lint<'_, '_, 's> {
     }
 
     pub fn report(&mut self, node: Node, message: String) {
-        self.reports.push(Report { start: node.start(), end: node.end(), message, suggest: Vec::new() });
+        self.reports.push(Report {
+            start: node.start(),
+            end: node.end(),
+            message,
+            suggest: Vec::new(),
+        });
     }
 
     pub fn suggest(&mut self, node: Node, message: String, desc: String, edits: Vec<Edit>) {
-        self.reports.push(Report { start: node.start(), end: node.end(), message, suggest: vec![(desc, edits)] });
+        self.reports.push(Report {
+            start: node.start(),
+            end: node.end(),
+            message,
+            suggest: vec![(desc, edits)],
+        });
     }
 }
 
 /// `getNodeWithoutReactNamespace`.
 pub fn without_react(node: Node) -> Node {
-    let react = node.is("MemberExpression") && node.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("React"));
+    let react = node.is("MemberExpression")
+        && node
+            .node("object")
+            .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("React"));
     match node.node("property") {
         Some(property) if react && property.is("Identifier") && !node.flag("computed") => property,
         _ => node,
@@ -76,7 +89,12 @@ fn callback_index(callee: Node) -> Option<usize> {
 
 /// `/Effect($|[^a-z])/`.
 fn is_effect(name: &str) -> bool {
-    name.match_indices("Effect").any(|(at, _)| name[at + 6..].chars().next().is_none_or(|next| !next.is_ascii_lowercase()))
+    name.match_indices("Effect").any(|(at, _)| {
+        name[at + 6..]
+            .chars()
+            .next()
+            .is_none_or(|next| !next.is_ascii_lowercase())
+    })
 }
 
 fn unknown(name: &str) -> String {
@@ -94,14 +112,21 @@ impl<'s> Lint<'_, '_, 's> {
     /// `visitCallExpression`.
     fn visit(&mut self, node: Node<'s>) -> Result<(), Thrown> {
         let Some(hook) = node.node("callee") else { return Ok(()) };
-        let Some(index) = callback_index(hook) else { return Ok(()) };
+        let Some(index) = callback_index(hook) else {
+            return Ok(());
+        };
         let arguments = node.list("arguments");
-        let name = without_react(hook).name().map(|name| name.to_string()).unwrap_or_default();
+        let name = without_react(hook).name().map_or_default(|name| name.to_string());
         let maybe = arguments.get(index + 1).copied().flatten();
         let declared = maybe.filter(|node| !(node.is("Identifier") && node.name().as_deref() == Some("undefined")));
         let effect = is_effect(&name);
         let Some(mut callback) = arguments.get(index).copied().flatten() else {
-            self.report(hook, format!("React Hook {name} requires an effect callback. Did you forget to pass a callback to the hook?"));
+            self.report(
+                hook,
+                format!(
+                    "React Hook {name} requires an effect callback. Did you forget to pass a callback to the hook?"
+                ),
+            );
             return Ok(());
         };
         if declared.is_none() && !effect {
@@ -113,18 +138,29 @@ impl<'s> Lint<'_, '_, 's> {
         while callback.is("TSAsExpression") || callback.is("AsExpression") {
             callback = callback.node("expression").ok_or(Thrown::Crash)?;
         }
-        let call = Call { hook, name, declared, effect };
+        let call = Call {
+            hook,
+            name,
+            declared,
+            effect,
+        };
         match callback.kind() {
             "FunctionExpression" | "ArrowFunctionExpression" => return self.visit_function(callback, &call),
             "Identifier" => {
                 let Some(declared) = declared else { return Ok(()) };
                 let named = callback.name().unwrap_or_default();
-                let listed = declared.list("elements").into_iter().flatten().any(|element| element.is("Identifier") && element.name() == Some(named.clone()));
+                let listed = declared
+                    .list("elements")
+                    .into_iter()
+                    .flatten()
+                    .any(|element| element.is("Identifier") && element.name() == Some(named.clone()));
                 if listed {
                     return Ok(());
                 }
                 let scope = self.variables.tree.scope_of(callback);
-                let Some(key) = self.variables.in_scope(scope, &named) else { return Ok(()) };
+                let Some(key) = self.variables.in_scope(scope, &named) else {
+                    return Ok(());
+                };
                 let var = self.variables.var(key);
                 if let Some(def) = var.defs.first() {
                     use crate::typescript::rules::support::scope::DefKind;
@@ -132,19 +168,29 @@ impl<'s> Lint<'_, '_, 's> {
                         self.report(hook, unknown(&call.name));
                         return Ok(());
                     }
-                    if matches!(def.kind, DefKind::Variable | DefKind::FunctionName) {
+                    if def.kind.is_declaration() {
                         if def.node.is("FunctionDeclaration") {
                             return self.visit_function(def.node, &call);
                         }
                         let init = def.node.node("init").filter(|_| def.node.is("VariableDeclarator"));
-                        if let Some(init) = init.filter(|init| init.is("ArrowFunctionExpression") || init.is("FunctionExpression")) {
+                        if let Some(init) =
+                            init.filter(|init| init.is("ArrowFunctionExpression") || init.is("FunctionExpression"))
+                        {
                             return self.visit_function(init, &call);
                         }
                     }
                 }
-                let message = format!("React Hook {} has a missing dependency: '{named}'. Either include it or remove the dependency array.", call.name);
+                let message = format!(
+                    "React Hook {} has a missing dependency: '{named}'. Either include it or remove the dependency array.",
+                    call.name
+                );
                 let edit = Edit::replace(declared.start(), declared.end(), format!("[{named}]"));
-                self.suggest(hook, message, format!("Update the dependencies array to be: [{named}]"), vec![edit]);
+                self.suggest(
+                    hook,
+                    message,
+                    format!("Update the dependencies array to be: [{named}]"),
+                    vec![edit],
+                );
             }
             _ => self.report(hook, unknown(&call.name)),
         }
@@ -156,7 +202,12 @@ impl<'s> Lint<'_, '_, 's> {
 pub fn reports(context: &Context, tree: Tree) -> Option<Vec<Report>> {
     let (view, scopes) = context.estree?;
     let variables = Variables::new(scopes, tree, view);
-    let mut lint = Lint { context, variables, known: Known::default(), reports: Vec::new() };
+    let mut lint = Lint {
+        context,
+        variables,
+        known: Known::default(),
+        reports: Vec::new(),
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         lint.visit(node).ok()?;
     }

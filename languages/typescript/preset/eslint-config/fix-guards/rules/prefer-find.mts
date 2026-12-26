@@ -3,10 +3,10 @@ import {
   type ParserServicesWithTypeInformation,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { toTerm } from '../../../eslint-plugin/rules/analysis/logic/estree-terms.mts';
-import { isSideEffectFree } from '../../../eslint-plugin/rules/analysis/logic/term-views.mts';
 import { outsideFunctions } from '../../../eslint-plugin/rules/decided/syntax.mts';
-import { depthFirst, nodeChildren } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import { nodeChildren } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import { isPureExpression } from '../purity/expression-terms.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isCallback, soleReturnedValue } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 import { ts } from '../../../eslint-plugin/rules/typed/typescript-views.mts';
 import {
@@ -60,19 +60,27 @@ function isFilterCall(node: TSESTree.Node): node is TSESTree.CallExpression {
     : property.type === AST_NODE_TYPES.Identifier && property.name === 'filter';
 }
 
+type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
+
+function returnsPureValue(callback: Callback, sourceCode: SourceText): boolean {
+  const returned = soleReturnedValue(callback);
+  return (
+    returned !== undefined &&
+    callback.params.every((param) => param.type === AST_NODE_TYPES.Identifier) &&
+    isPureExpression(returned) &&
+    readsNoAccessor(returned, sourceCode)
+  );
+}
+
 function isPurePredicate(argument: TSESTree.Node | undefined, sourceCode: SourceText): boolean {
   if (argument?.type === AST_NODE_TYPES.Identifier) {
     return argument.name === 'Boolean';
   }
-  if (argument === undefined || !isCallback(argument) || argument.async || argument.generator) {
-    return false;
-  }
-  const returned = soleReturnedValue(argument);
   return (
-    returned !== undefined &&
-    argument.params.every((param) => param.type === AST_NODE_TYPES.Identifier) &&
-    isSideEffectFree(toTerm(returned, sourceCode)) &&
-    readsNoAccessor(returned, sourceCode)
+    isCallback(argument) &&
+    !argument.async &&
+    !argument.generator &&
+    returnsPureValue(argument, sourceCode)
   );
 }
 

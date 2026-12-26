@@ -1,11 +1,11 @@
 //! `react-no-direct-dom`: queries and changes of the page DOM made from a file that renders.
-use crate::typescript::rules::react::state::is_write;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::react::names::unwrapped;
+use crate::typescript::rules::react::state::is_write;
 use crate::typescript::rules::react::{name_of, references_of};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -15,17 +15,33 @@ const MESSAGE: &str = "Do not query or change the page DOM directly: render the 
     measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An \
     exception fits only for a third-party widget or a file download.";
 const QUERY_METHODS: [&str; 6] = [
-    "getElementById", "getElementsByClassName", "getElementsByName", "getElementsByTagName", "querySelector",
+    "getElementById",
+    "getElementsByClassName",
+    "getElementsByName",
+    "getElementsByTagName",
+    "querySelector",
     "querySelectorAll",
 ];
 const CREATION_METHODS: [&str; 2] = ["createElement", "createElementNS"];
 const CONTENT_PROPERTIES: [&str; 4] = ["innerHTML", "innerText", "outerHTML", "textContent"];
-const CONTENT_METHODS: [&str; 4] = ["createContextualFragment", "insertAdjacentHTML", "insertAdjacentText", "setHTMLUnsafe"];
+const CONTENT_METHODS: [&str; 4] = [
+    "createContextualFragment",
+    "insertAdjacentHTML",
+    "insertAdjacentText",
+    "setHTMLUnsafe",
+];
 const WRITE_METHODS: [&str; 2] = ["write", "writeln"];
 const ATTRIBUTE_METHODS: [&str; 3] = ["setAttribute", "removeAttribute", "toggleAttribute"];
 const STYLE_METHODS: [&str; 2] = ["setProperty", "removeProperty"];
 const INSERTION_METHODS: [&str; 9] = [
-    "after", "append", "appendChild", "before", "insertAdjacentElement", "insertBefore", "prepend", "replaceChildren",
+    "after",
+    "append",
+    "appendChild",
+    "before",
+    "insertAdjacentElement",
+    "insertBefore",
+    "prepend",
+    "replaceChildren",
     "replaceWith",
 ];
 const CLASS_LIST_METHODS: [&str; 4] = ["add", "remove", "toggle", "replace"];
@@ -44,7 +60,11 @@ fn one_of(set: &[&str], name: Option<&str>) -> bool {
 
 /// `propertyName`: the name of a plain `.name` member.
 fn property_name(member: Node) -> Option<String> {
-    if member.is("MemberExpression") && !member.flag("computed") { name_of(member.node("property")) } else { None }
+    if member.is("MemberExpression") && !member.flag("computed") {
+        name_of(member.node("property"))
+    } else {
+        None
+    }
 }
 
 fn definition_count(scopes: &Scopes, identifier: Node) -> Option<usize> {
@@ -58,12 +78,21 @@ fn const_init_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>
     }
     let variable = variable_of(scopes, node)?;
     let definitions = scopes.defs(variable);
-    let [definition] = definitions.as_slice() else { return None };
-    let declarator = Some(definition.node).filter(|declarator| definition.kind == DefKind::Variable && declarator.is("VariableDeclarator"))?;
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
+    let declarator = Some(definition.node)
+        .filter(|declarator| definition.kind == DefKind::Variable && declarator.is("VariableDeclarator"))?;
     declarator.node("id").filter(|id| id.is("Identifier"))?;
-    let is_const = declarator.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
+    let is_const = declarator
+        .parent()
+        .and_then(|declaration| declaration.text("kind"))
+        .as_deref()
+        == Some("const");
     let stays = is_const
-        || references_of(scopes, variable).into_iter().all(|reference| !is_write(&reference) || is_declared(reference.identifier));
+        || references_of(scopes, variable)
+            .into_iter()
+            .all(|reference| !is_write(&reference) || is_declared(reference.identifier));
     stays.then(|| declarator.node("init").map(unwrapped)).flatten()
 }
 
@@ -87,7 +116,11 @@ fn alias_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
     let mut at = 0;
     while let Some(current) = chain.get(at).copied() {
         at += 1;
-        let following = if chain.len() < MAX_ALIASES + 1 { const_init_of(scopes, current) } else { None };
+        let following = if chain.len() < MAX_ALIASES + 1 {
+            const_init_of(scopes, current)
+        } else {
+            None
+        };
         chain.extend(following);
     }
     chain
@@ -115,12 +148,16 @@ fn is_document(scopes: &Scopes, node: Node) -> bool {
     let name = property_name(target);
     name.as_deref() == Some("ownerDocument")
         || (name.as_deref() == Some("document")
-            && target.node("object").is_some_and(|object| is_global(scopes, object, &GLOBAL_OBJECTS)))
+            && target
+                .node("object")
+                .is_some_and(|object| is_global(scopes, object, &GLOBAL_OBJECTS)))
 }
 
 fn is_document_call(scopes: &Scopes, node: Node, methods: &[&str]) -> bool {
     let call = unwrapped(node);
-    let Some(callee) = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))
+    let Some(callee) = call
+        .node("callee")
+        .filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))
     else {
         return false;
     };
@@ -131,7 +168,11 @@ fn is_document_call(scopes: &Scopes, node: Node, methods: &[&str]) -> bool {
 fn page_element_name(scopes: &Scopes, node: Node) -> Option<String> {
     let target = unwrapped(node);
     let object = target.node("object").filter(|_| target.is("MemberExpression"))?;
-    if is_document(scopes, object) { property_name(target) } else { None }
+    if is_document(scopes, object) {
+        property_name(target)
+    } else {
+        None
+    }
 }
 
 fn is_ref_element(scopes: &Scopes, node: Node) -> bool {
@@ -154,11 +195,18 @@ fn is_page_node(scopes: &Scopes, node: Node) -> bool {
 fn is_owned_element(scopes: &Scopes, node: Node) -> bool {
     let mut root = alias_target(scopes, node);
     while root.is("MemberExpression") {
-        let Some(object) = root.node("object") else { return false };
+        let Some(object) = root.node("object") else {
+            return false;
+        };
         root = unwrapped(object);
     }
     let parameter = root.is("Identifier")
-        && variable_of(scopes, root).is_some_and(|variable| scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Parameter))
+        && variable_of(scopes, root).is_some_and(|variable| {
+            scopes
+                .defs(variable)
+                .iter()
+                .all(|definition| definition.kind == DefKind::Parameter)
+        })
         && definition_count(scopes, root).is_some_and(|count| count > 0);
     parameter && !is_page_node(scopes, node)
 }
@@ -172,11 +220,15 @@ fn is_changeable(scopes: &Scopes, node: Node) -> bool {
 fn is_outside_style(scopes: &Scopes, node: Node) -> bool {
     let target = unwrapped(node);
     property_name(target).as_deref() == Some("style")
-        && target.node("object").is_some_and(|object| !is_changeable(scopes, object))
+        && target
+            .node("object")
+            .is_some_and(|object| !is_changeable(scopes, object))
 }
 
 fn is_style_assign(scopes: &Scopes, call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrapped) else { return false };
+    let Some(callee) = call.node("callee").map(unwrapped) else {
+        return false;
+    };
     let first = call.list("arguments").first().copied().flatten();
     let owner = callee.node("object").filter(|object| object.is("Identifier"));
     property_name(callee).as_deref() == Some("assign")
@@ -192,11 +244,19 @@ fn is_class_list_change(scopes: &Scopes, name: &str, owner: Node) -> bool {
 }
 
 fn is_method_change(scopes: &Scopes, call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else {
+    let Some(callee) = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
         return false;
     };
-    let Some(name) = property_name(callee) else { return false };
-    let Some(owner) = callee.node("object") else { return false };
+    let Some(name) = property_name(callee) else {
+        return false;
+    };
+    let Some(owner) = callee.node("object") else {
+        return false;
+    };
     let name = name.as_str();
     CONTENT_METHODS.contains(&name)
         || (WRITE_METHODS.contains(&name) && is_document(scopes, owner))
@@ -215,7 +275,9 @@ fn is_dom_assignment(scopes: &Scopes, left: Node) -> bool {
     if one_of(&CONTENT_PROPERTIES, name.as_deref()) {
         return true;
     }
-    let Some(object) = left.node("object") else { return false };
+    let Some(object) = left.node("object") else {
+        return false;
+    };
     if name.as_deref() == Some("className") {
         return !is_changeable(scopes, object);
     }
@@ -223,7 +285,11 @@ fn is_dom_assignment(scopes: &Scopes, left: Node) -> bool {
 }
 
 fn is_root_mount(callee: Node) -> bool {
-    let name = if callee.is("Identifier") { name_of(Some(callee)) } else { property_name(callee) };
+    let name = if callee.is("Identifier") {
+        name_of(Some(callee))
+    } else {
+        property_name(callee)
+    };
     one_of(&ROOT_MOUNTS, name.as_deref())
 }
 
@@ -244,10 +310,8 @@ pub fn check(context: &mut Context) {
                     changes.push(node);
                 }
             }
-            "AssignmentExpression" => {
-                if node.node("left").is_some_and(|left| is_dom_assignment(scopes, left)) {
-                    changes.push(node);
-                }
+            "AssignmentExpression" if node.node("left").is_some_and(|left| is_dom_assignment(scopes, left)) => {
+                changes.push(node);
             }
             _ => {}
         }
@@ -255,7 +319,11 @@ pub fn check(context: &mut Context) {
     if !renders_jsx {
         return;
     }
-    let found = if mounts_root { changes } else { [queries, changes].concat() };
+    let found = if mounts_root {
+        changes
+    } else {
+        [queries, changes].concat()
+    };
     for node in found {
         context.report_range(RULE, node.start(), Some(node.end()), MESSAGE.to_string());
     }

@@ -40,7 +40,6 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig, describeConfigOverrides } from '../../configuration/config.mts';
 import { configureAnalyzers } from '../../configuration/configure-analyzers.mts';
 import { presetAnalyzers, withRepositoryChecks } from '../../configuration/preset-analyzers.mts';
-import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
 import { renderConsoleSummary } from '../reporting/summary.mts';
 import { AGGREGATE_USAGE_TEXT } from '../../help/usage-text.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../shared/messages/troubleshooting.mts';
@@ -52,6 +51,7 @@ import { textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { largest } from '../../../shared/lists/lists.mts';
 import { withProjectLanguage } from '../../configuration/project-language/project-languages.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 function resolvePolicyRoot({
   optionsPolicyRoot,
@@ -178,7 +178,7 @@ function mergeShardEntries(
 }
 
 export function runAggregateCli({
-  arguments_ = process.argv.slice(2),
+  arguments_: argv = process.argv.slice(2),
   currentProjectRoot,
   configOverlay,
   analyzers,
@@ -188,7 +188,7 @@ export function runAggregateCli({
 }: AggregateCli = {}): number {
   let outputRoot: string | undefined;
   try {
-    const options = parseArguments(arguments_);
+    const options = parseArguments(argv);
     if (options.kind === 'help') {
       stdout.write(AGGREGATE_USAGE_TEXT);
       return 0;
@@ -252,7 +252,7 @@ function configuredReport(
   { currentProjectRoot, configOverlay, outputRoot, analyzers, warn, environment }: ConfiguredTarget,
 ): AggregateReport {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: configOverlay });
-  const headPolicy: unknown = resolveHeadPolicy(config, currentProjectRoot);
+  const headPolicy = typescriptRuntime.resolveHeadPolicy(config, currentProjectRoot);
   const configured = configureAnalyzers(presetAnalyzers(config, analyzers, environment), config, {
     headPolicy,
     environment,

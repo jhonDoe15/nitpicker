@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { eslintMessageWithHint } from '../../../adapters/hints/eslint-hints.mts';
-import { regexpRuleHints } from '../../../adapters/hints/eslint-routes.mts';
+import { eslintMessageWithHint } from '../../../adapters/hints/test-support/hint-input.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
-import { isStrictRule } from '../../strict-rules.mts';
+import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { productionPolicyConfigFor } from '../policy/production-policy.mts';
-import { hintInput } from '../typed/hints/hint-input.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
-import { regexpRuleIds, regexpRules } from '../typed/hints/regexp-views.mts';
+import { regexpRuleIds } from '../typed/hints/regexp-views.mts';
+import { regexpRuleHints, regexpRules } from './regexp-rules.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { regexpRuleCases } from './test-support/regexp-cases.mts';
 
 const config = productionPolicyConfigFor(defaultResolvedLayout);
@@ -40,7 +39,7 @@ describe('regular expression rules', () => {
 
   it('enables every rule in the production policy and marks it strict', () => {
     expect(Object.keys(regexpRules())).toEqual(regexpRuleIds);
-    expect(regexpRuleIds.filter((rule) => !isStrictRule(rule))).toEqual([]);
+    expect(regexpRuleIds.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it.each(cases)('%s alone rejects the banned form in %s', (rule, _language, filename, banned) => {
@@ -64,9 +63,11 @@ describe('regular expression rules', () => {
   });
 
   it.each(regexpRuleHints())('appends the fix to %s', (ruleId, hint) => {
-    const message = eslintMessageWithHint(
-      hintInput(ruleId, 'Unexpected pattern.', FILES.typescript),
-    );
+    const message = eslintMessageWithHint({
+      ruleId,
+      text: 'Unexpected pattern.',
+      relativePath: FILES.typescript,
+    });
 
     expect(message).toBe(`Unexpected pattern.${hint}`);
   });

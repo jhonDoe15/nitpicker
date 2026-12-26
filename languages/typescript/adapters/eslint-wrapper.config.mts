@@ -1,23 +1,16 @@
 import path from 'node:path';
 import { configModuleUrl } from '../../../shared/processes/run-hosts/fresh-modules.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
-import { layeredPolicy as untypedLayeredPolicy } from './lint-engine/project-layer.mts';
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
+import { layeredPolicy } from './lint-engine/project-layer.mts';
 import { fieldOf, fieldsOf, listOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
-import type { Environment } from '../../../shared/processes/environment.mts';
 import { isParser, releasingChildren } from './lint-engine/memory/released-children.mts';
 import { shareLintRunState } from './lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../preset/eslint-config/fix-guards/guarded-plugins.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+import { preloadUnlessMetadataOnly } from '../preset/eslint-config/registry/policy-plugins.mts';
 
 const DEFAULT_EXPORT = 'default';
 
 type PolicyEntry = Readonly<Record<string, unknown>>;
-
-const layeredPolicy: (
-  entries: readonly PolicyEntry[],
-  environment: Environment,
-) => Promise<PolicyEntry[]> = untypedLayeredPolicy;
 
 const policyConfigPath = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_POLICY_CONFIG');
 const projectRoot = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_PROJECT_ROOT');
@@ -32,18 +25,13 @@ const extraPolicyModule: unknown =
     ? undefined
     : await import(configModuleUrl(checkoutModulePath(extraPolicyPath), process.env));
 
-if (!(
-  Array.isArray(fieldOf(policyModule, DEFAULT_EXPORT)) &&
-  Array.isArray(fieldOf(extraPolicyModule, DEFAULT_EXPORT) ?? [])
-)) {
-  throw new TypeError(`ESLint policy ${policyConfigPath} must export a flat configuration array`);
-}
+assertFlatConfigurations(policyModule, extraPolicyModule);
 
 const selectedRules = selectedRuleIds(process.env['NITPICKER_DIFF_ESLINT_ONLY_RULES']);
 
 shareLintRunState(process.env);
 
-export default guardedEntries(
+const wrappedEntries = guardedEntries(
   (
     await layeredPolicy(
       [...entriesOf(policyModule), ...scopedEntries(extraPolicyModule)],
@@ -51,6 +39,19 @@ export default guardedEntries(
     )
   ).map((entry) => rebaseTypeScriptProject(entry, projectRoot, projectConfigPath)),
 );
+
+await preloadUnlessMetadataOnly(wrappedEntries, import.meta.url);
+
+export default wrappedEntries;
+
+function assertFlatConfigurations(policy: unknown, extra: unknown): void {
+  if (!(
+    Array.isArray(fieldOf(policy, DEFAULT_EXPORT)) &&
+    Array.isArray(fieldOf(extra, DEFAULT_EXPORT) ?? [])
+  )) {
+    throw new TypeError(`ESLint policy ${policyConfigPath} must export a flat configuration array`);
+  }
+}
 
 function entriesOf(module: unknown): PolicyEntry[] {
   return listOf(fieldOf(module, DEFAULT_EXPORT)).map(fieldsOf);

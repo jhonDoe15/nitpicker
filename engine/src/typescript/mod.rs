@@ -1,26 +1,46 @@
 //! TypeScript and JavaScript front end: one oxc parse per file, shared by every check of this language.
+pub mod calls;
+pub mod client_env;
+pub mod context;
 mod depth;
+pub mod failures;
+pub mod ignored_falsy;
 pub mod import_scan;
+pub mod imported_state;
 pub mod imports;
 pub mod js_regex;
 pub mod knip;
 pub mod lines;
+pub mod lossy_json;
+pub mod nest;
+pub mod outlived_timeout;
+pub mod overwritten;
+pub mod payment_amounts;
+pub mod request_rules;
+pub mod rescanned_stream;
 pub mod resolve;
+pub mod row_fetches;
 pub mod rules;
+pub mod server_actions;
 pub mod sibling_files;
+pub mod stale_copy;
 pub mod strings;
-pub mod tokens;
 pub mod structure;
+pub mod support;
+pub mod tokens;
 pub mod tree;
 pub mod typed;
 pub mod types;
+pub mod unchanged_search;
 pub mod unicode;
+pub mod unrounded_cents;
+pub mod value_flow;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;
 use oxc_parser::config::TokensParserConfig;
 use oxc_parser::{ParseOptions, Parser, Token};
-use oxc_span::SourceType;
+use oxc_span::{SourceType, Span};
 
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
@@ -42,6 +62,13 @@ pub struct ParsedFile<'a> {
 }
 
 impl<'a> ParsedFile<'a> {
+    pub fn place(&self, span: Span) -> (usize, usize) {
+        (
+            self.lines.line(span.start) as usize,
+            self.lines.column_utf16(self.text, span.start) as usize + 1,
+        )
+    }
+
     pub fn slice(&self, start: u32, end: u32) -> &'a str {
         &self.text[start as usize..end as usize]
     }
@@ -70,7 +97,13 @@ pub fn with_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R
 
 /// Like `with_parsed`, reading the file as a module whatever its extension says.
 pub fn with_parsed_module<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> R {
-    parsed_as(path, text, false, source_type_of(path).with_module(true), run)
+    let allocator = Allocator::default();
+    run(&annotated_in(
+        &allocator,
+        (path, text),
+        false,
+        source_type_of(path).with_module(true),
+    ))
 }
 
 /// Like `with_parsed`, reading the file the way `source_type` says.
@@ -89,18 +122,76 @@ pub fn with_tokens<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R
 }
 
 fn parsed<R>(path: &str, text: &str, tokens: bool, run: impl FnOnce(&ParsedFile) -> R) -> R {
-    parsed_as(path, text, tokens, source_type_of(path), run)
+    let allocator = Allocator::default();
+    run(&annotated_in(&allocator, (path, text), tokens, source_type_of(path)))
 }
 
-fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
+/// The `#!` line of a script, after a byte order mark if the text starts with one.
+pub fn hashbang(text: &str) -> Option<std::ops::Range<usize>> {
+    let start = text.len() - text.strip_prefix('\u{feff}').unwrap_or(text).len();
+    let end = || text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len());
+    text[start..].starts_with("#!").then(|| start..end())
+}
+
+/// The text with the byte order mark before a `#!` line moved into that line as spaces: oxc reads a hashbang only at
+/// the first byte, TypeScript after the mark too. Every later byte keeps its offset.
+fn marked_hashbang(text: &str) -> Option<String> {
+    text.strip_prefix("\u{feff}#!").map(|rest| format!("#!   {rest}"))
+}
+
+fn parsed_as<R>(
+    path: &str,
+    text: &str,
+    tokens: bool,
+    source_type: SourceType,
+    run: impl FnOnce(&ParsedFile) -> R,
+) -> R {
     let allocator = Allocator::default();
-    let options = ParseOptions { preserve_parens: true, allow_return_outside_function: true, ..ParseOptions::default() };
-    let deep = depth::text_too_deep(text, source_type, options);
-    let text = if deep { "" } else { text };
-    let parsed = if tokens {
-        Parser::new(&allocator, text, source_type).with_options(options).with_config(TokensParserConfig).parse()
+    run(&parsed_in(&allocator, (path, text), tokens, source_type))
+}
+
+/// The parsed file, whose tree lives in `allocator`. A JavaScript file that parses only with type annotations is
+/// read with them, as typescript-estree reads every file.
+fn annotated_in<'a>(
+    allocator: &'a Allocator,
+    source: (&'a str, &'a str),
+    tokens: bool,
+    source_type: SourceType,
+) -> ParsedFile<'a> {
+    let file = parsed_in(allocator, source, tokens, source_type);
+    if !source_type.is_javascript() || file.errors.is_empty() && !file.panicked {
+        return file;
+    }
+    let annotated = parsed_in(allocator, source, tokens, source_type.with_typescript(true));
+    if annotated.errors.is_empty() && !annotated.panicked {
+        annotated
     } else {
-        Parser::new(&allocator, text, source_type).with_options(options).parse()
+        file
+    }
+}
+
+/// The parsed file, whose tree lives in `allocator`, read only as `source_type` says.
+fn parsed_in<'a>(
+    allocator: &'a Allocator,
+    (path, text): (&'a str, &'a str),
+    tokens: bool,
+    source_type: SourceType,
+) -> ParsedFile<'a> {
+    let options = ParseOptions {
+        preserve_parens: true,
+        allow_return_outside_function: true,
+        ..ParseOptions::default()
+    };
+    let read = marked_hashbang(text).map_or(text, |marked| allocator.alloc_str(&marked));
+    let deep = depth::text_too_deep(read, source_type, options);
+    let (text, read) = if deep { ("", "") } else { (text, read) };
+    let parsed = if tokens {
+        Parser::new(allocator, read, source_type)
+            .with_options(options)
+            .with_config(TokensParserConfig)
+            .parse()
+    } else {
+        Parser::new(allocator, read, source_type).with_options(options).parse()
     };
     let html_comment = parsed.program.comments.iter().any(|comment| {
         let written = &text[comment.span.start as usize..];
@@ -108,7 +199,7 @@ fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, r
     });
     let deep = deep || depth::tree_too_deep(&parsed.program);
     let panicked = parsed.fatal_error || html_comment || deep;
-    let mut errors: Vec<String> = parsed.diagnostics.iter().map(|error| error.to_string()).collect();
+    let mut errors: Vec<String> = parsed.diagnostics.iter().map(ToString::to_string).collect();
     if deep {
         errors.insert(0, crate::engine::guard::TOO_DEEP.to_string());
     }
@@ -117,6 +208,15 @@ fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, r
     }
     let tokens: &[Token] = allocator.alloc(parsed.tokens);
     let program = allocator.alloc(parsed.program);
-    let file = ParsedFile { path, text, source_type, program, lines: lines::LineTable::of(text), tokens, halves: strings::Halves::of(text), panicked, errors };
-    run(&file)
+    ParsedFile {
+        path,
+        text,
+        source_type,
+        program,
+        lines: lines::LineTable::of(text),
+        tokens,
+        halves: strings::Halves::of(text),
+        panicked,
+        errors,
+    }
 }

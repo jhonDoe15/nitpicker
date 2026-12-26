@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder } from '../typed/tooling.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { SCRIPT_FILE } from '../../../../shared/patterns/file-patterns.mts';
 
-const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
 const ROOT_OUTPUT_DIRECTORIES = new Set(['dist', 'coverage', path.join('reports', 'quality')]);
 const DIRNAME_JOIN =
@@ -21,7 +21,7 @@ function sourceFiles(directory: string): string[] {
   return projectFilesUnder(directory, {
     includeIgnored: true,
     skipDirectory: (absolute, entry) => isSkipped(absolute, entry, directory),
-  }).filter((file) => SOURCE_FILE.test(path.basename(file)));
+  }).filter((file) => SCRIPT_FILE.test(path.basename(file)));
 }
 
 function literalTargets(text: string): string[] {
@@ -33,7 +33,7 @@ function literalTargets(text: string): string[] {
 function existingTargets(file: string): string[] {
   return literalTargets(readFileSync(file, 'utf8'))
     .map((target) => path.resolve(path.dirname(file), target))
-    .filter((resolved) => SOURCE_FILE.test(resolved) && existsSync(resolved));
+    .filter((resolved) => SCRIPT_FILE.test(resolved) && existsSync(resolved));
 }
 
 export function spawnedEntryFiles(projectRoot: string): string[] {

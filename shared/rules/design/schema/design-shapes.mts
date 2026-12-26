@@ -11,7 +11,7 @@ import {
   shapeProblem,
   type Check,
   type ShapeProblem,
-} from '../../facts/checks.mts';
+} from '../../facts/shape/checks.mts';
 import { fieldOf, listOf } from '../../../values/readers.mts';
 
 type Shape = Readonly<Record<string, Check>>;
@@ -25,6 +25,10 @@ function isArgumentIndex(value: unknown): boolean {
 
 function isGroups(value: unknown): boolean {
   return Array.isArray(value) && value.every(isStrings);
+}
+
+function isPlace(value: unknown): boolean {
+  return typeof value === 'string' && /^\d+:\d+$/u.test(value);
 }
 
 const NESTED = {
@@ -43,6 +47,8 @@ const NESTED = {
     cleanup: optional(isBoolean),
     branch: optional(isStrings),
     mutation: optional(isNonEmpty),
+    run: optional(isNonEmpty),
+    statement: optional(isPlace),
   },
   paramUses: {
     param: isCount,
@@ -56,6 +62,7 @@ const NESTED = {
     groups: isGroups,
     line: isLine,
     otherwise: optional(isBoolean),
+    selects: optional(isBoolean),
   },
   reads: { type: isNonEmpty, fields: isStrings, decided: optional(isStrings), line: isLine },
   forward: {
@@ -65,11 +72,11 @@ const NESTED = {
   },
 };
 
-const NESTED_SHAPES: Readonly<Record<string, Shape>> = NESTED;
-
 const isList = optional((value: unknown) => Array.isArray(value));
 
-export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
+export type DesignList = 'types' | 'callables';
+
+export const DESIGN_SHAPES: Readonly<Record<DesignList, Shape>> = {
   types: {
     id: isNonEmpty,
     file: isProjectPath,
@@ -80,6 +87,7 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     fields: isList,
     supertypes: optional(isStrings),
     cases: optional(isStrings),
+    adorned: optional(isBoolean),
     published: optional(isBoolean),
     references: optional(isStrings),
   },
@@ -90,11 +98,13 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     line: isLine,
     kind: oneOf(CALLABLE_KINDS),
     exported: isBoolean,
+    packaged: optional(isBoolean),
     owner: optional(isNonEmpty),
     entry: optional(isBoolean),
     published: optional(isBoolean),
     params: isList,
     returns: optional(isNonEmpty),
+    generics: optional(isNonEmpty),
     forward: optional(isRecord),
     calls: isList,
     paramUses: isList,
@@ -103,12 +113,19 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     decisions: isList,
     reads: isList,
     references: optional(isStrings),
+    refuses: optional(isBoolean),
   },
 };
 
-const NESTED_LISTS: Readonly<Record<string, readonly string[]>> = {
-  types: ['fields'],
-  callables: ['params', 'calls', 'paramUses', 'decisions', 'reads'],
+type NestedList = readonly [string, Shape];
+
+function nestedLists(...fields: (keyof typeof NESTED)[]): NestedList[] {
+  return fields.map((field) => [field, NESTED[field]]);
+}
+
+const NESTED_LISTS: Readonly<Record<DesignList, readonly NestedList[]>> = {
+  types: [['fields', NESTED.fields]],
+  callables: nestedLists('params', 'calls', 'paramUses', 'decisions', 'reads'),
 };
 
 function describe(where: string, item: unknown, problem: ShapeProblem): string {
@@ -119,14 +136,7 @@ function describe(where: string, item: unknown, problem: ShapeProblem): string {
   return `${where}.${problem.field} is ${value === undefined ? 'missing' : JSON.stringify(value)}`;
 }
 
-function nestedProblem(
-  where: string,
-  items: unknown,
-  shape: Shape | undefined,
-): string | undefined {
-  if (shape === undefined) {
-    return undefined;
-  }
+function nestedProblem(where: string, items: unknown, shape: Shape): string | undefined {
   for (const [index, item] of listOf(items).entries()) {
     const problem = shapeProblem(shape, item);
     if (problem !== undefined) {
@@ -150,9 +160,9 @@ function forwardsProblem(where: string, uses: unknown): string | undefined {
   return undefined;
 }
 
-function innerProblem(list: string, where: string, item: unknown): string | undefined {
-  const nested = (NESTED_LISTS[list] ?? [])
-    .map((field) => nestedProblem(`${where}.${field}`, fieldOf(item, field), NESTED_SHAPES[field]))
+function innerProblem(list: DesignList, where: string, item: unknown): string | undefined {
+  const nested = NESTED_LISTS[list]
+    .map(([field, shape]) => nestedProblem(`${where}.${field}`, fieldOf(item, field), shape))
     .find(Boolean);
   if (nested !== undefined || list !== 'callables') {
     return nested;
@@ -167,8 +177,12 @@ function innerProblem(list: string, where: string, item: unknown): string | unde
   return forwardsProblem(`${where}.paramUses`, fieldOf(item, 'paramUses'));
 }
 
-export function designItemProblem(list: string, item: unknown, index: number): string | undefined {
+export function designItemProblem(
+  list: DesignList,
+  item: unknown,
+  index: number,
+): string | undefined {
   const where = `facts.${list}[${String(index)}]`;
-  const problem = shapeProblem(DESIGN_SHAPES[list] ?? {}, item);
+  const problem = shapeProblem(DESIGN_SHAPES[list], item);
   return problem === undefined ? innerProblem(list, where, item) : describe(where, item, problem);
 }

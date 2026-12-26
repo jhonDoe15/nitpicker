@@ -1,8 +1,5 @@
 import path from 'node:path';
-import {
-  isStrictRule,
-  mustMeetOnEditedLines,
-} from '../../../../languages/typescript/preset/strict-rules.mts';
+import { isStrictRule, mustMeetOnEditedLines } from './strict-rules.mts';
 import { readRepositoryChanges } from '../../git/patches/changes.mts';
 import {
   resolveBaseProjectPath,
@@ -13,8 +10,8 @@ import { readChangedLines } from '../../git/patches/changed-lines.mts';
 import { readMovedPackages } from '../moved-names/packages/read-moved-packages.mts';
 import { readTestRemoval } from '../../git/patches/test-removal.mts';
 import {
-  withTemporaryWorktree,
-  withNamedTemporaryWorktree,
+  withTemporaryWorktreeAsync,
+  withNamedTemporaryWorktreeAsync,
 } from '../../git/repository/worktree.mts';
 import type { ScopedMoves } from '../../git/patches/renames.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
@@ -85,8 +82,8 @@ export function withSnapshotRoots<T>(
     readonly comparison: Comparison;
     readonly layout: SnapshotLayout;
   },
-  operation: (roots: SnapshotRoots) => T,
-): T {
+  operation: (roots: SnapshotRoots) => Promise<T>,
+): Promise<T> {
   const { repositoryRoot, projectRelativePath, warn } = settings;
   const shared =
     settings.sharedBaseWorktree?.commitSha === comparison.mergeBaseSha
@@ -96,8 +93,8 @@ export function withSnapshotRoots<T>(
     settings.sharedHeadWorktree?.commitSha === comparison.headSha
       ? settings.sharedHeadWorktree
       : undefined;
-  function withHead(baseWorktreeRoot: string): T {
-    function inHead(headWorktreeRoot: string): T {
+  function withHead(baseWorktreeRoot: string): Promise<T> {
+    function inHead(headWorktreeRoot: string): Promise<T> {
       return operation({
         baseProjectRoot: path.join(baseWorktreeRoot, layout.baseProjectRelativePath),
         headSnapshotRoot: path.join(headWorktreeRoot, projectRelativePath),
@@ -106,7 +103,7 @@ export function withSnapshotRoots<T>(
       });
     }
     return sharedHead === undefined
-      ? withNamedTemporaryWorktree(
+      ? withNamedTemporaryWorktreeAsync(
           repositoryRoot,
           { commitSha: comparison.headSha, directoryName: 'head', warn },
           inHead,
@@ -114,6 +111,10 @@ export function withSnapshotRoots<T>(
       : inHead(sharedHead.root);
   }
   return shared === undefined
-    ? withTemporaryWorktree(repositoryRoot, { commitSha: comparison.mergeBaseSha, warn }, withHead)
+    ? withTemporaryWorktreeAsync(
+        repositoryRoot,
+        { commitSha: comparison.mergeBaseSha, warn },
+        withHead,
+      )
     : withHead(shared.root);
 }

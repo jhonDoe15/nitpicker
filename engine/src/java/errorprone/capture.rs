@@ -6,6 +6,7 @@ use super::Context;
 use super::compat::qualified;
 use super::junit_more::bounded;
 use crate::java::types::expr::{Call, Receiver};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
@@ -26,7 +27,7 @@ pub(super) struct Captures<'c, 't> {
     pub captured: std::cell::RefCell<Vec<(Type, Type)>>,
 }
 
-impl<'t> Captures<'_, 't> {
+impl Captures<'_, '_> {
     pub(super) fn fresh(&self, shown: Type, upper: Type) -> Type {
         let mut captured = self.captured.borrow_mut();
         captured.push((shown, upper));
@@ -51,7 +52,10 @@ impl<'t> Captures<'_, 't> {
             Type::Variable(_) => self.variable_upper(kind),
             Type::Bounded(false, bound) => self.upper(bound),
             Type::Bounded(true, _) | Type::Wildcard => Type::class(OBJECT),
-            Type::Class(name, given) => Type::Class(name.clone(), given.iter().map(|argument| self.argument(argument)).collect()),
+            Type::Class(name, given) => Type::Class(
+                name.clone(),
+                given.iter().map(|argument| self.argument(argument)).collect(),
+            ),
             Type::Array(element) => Type::Array(Box::new(self.argument(element))),
             other => other.clone(),
         }
@@ -75,8 +79,12 @@ impl<'t> Captures<'_, 't> {
 
     /// `Types.capture`: each wildcard argument becomes a fresh variable.
     pub(super) fn capture(&self, kind: &Type) -> Type {
-        let Type::Class(name, given) = kind else { return kind.clone() };
-        let Some(info) = self.context.resolver.index.get(name) else { return kind.clone() };
+        let Type::Class(name, given) = kind else {
+            return kind.clone();
+        };
+        let Some(info) = self.context.resolver.index.get(name) else {
+            return kind.clone();
+        };
         if info.type_parameters.len() != given.len() {
             return kind.clone();
         }
@@ -88,14 +96,16 @@ impl<'t> Captures<'_, 't> {
                 Type::Bounded(true, _) => self.fresh(argument.clone(), declared.clone()),
                 Type::Bounded(false, bound) => {
                     let upper = match (self.class_of(bound), self.class_of(declared)) {
-                        (Some(written), Some(own)) if own != OBJECT && !self.context.resolver.index.is_subtype(&written, &own) => {
+                        (Some(written), Some(own))
+                            if own != OBJECT && !self.context.resolver.index.is_subtype(&written, &own) =>
+                        {
                             let index = self.context.resolver.index;
                             let interface = |name: &str| index.get(name).is_some_and(|info| info.is_interface);
                             match () {
-                                _ if index.is_subtype(&own, &written) => declared.clone(),
-                                _ if interface(&written) && !interface(&own) => Type::class(&own),
-                                _ if !interface(&written) => Type::class(&written),
-                                _ => Type::class(&format!("{written}&{own}")),
+                                () if index.is_subtype(&own, &written) => declared.clone(),
+                                () if interface(&written) && !interface(&own) => Type::class(&own),
+                                () if !interface(&written) => Type::class(&written),
+                                () => Type::class(&format!("{written}&{own}")),
                             }
                         }
                         _ => (**bound).clone(),
@@ -131,11 +141,21 @@ impl<'t> Captures<'_, 't> {
         if depth > 24 {
             return None;
         }
-        let map: std::collections::HashMap<String, Type> =
-            info?.type_parameters.iter().map(|(parameter, _)| parameter.clone()).zip(given.iter().cloned()).collect();
+        let map: Bindings = info?
+            .type_parameters
+            .iter()
+            .map(|(parameter, _)| parameter.clone())
+            .zip(given.iter().cloned())
+            .collect();
         let info = info?;
-        let supers = if info.bounded_supers.is_empty() { &info.generic_supers } else { &info.bounded_supers };
-        supers.iter().find_map(|ancestor| self.as_super(&ancestor.substitute(&map), target, depth + 1))
+        let supers = if info.bounded_supers.is_empty() {
+            &info.generic_supers
+        } else {
+            &info.bounded_supers
+        };
+        supers
+            .iter()
+            .find_map(|ancestor| self.as_super(&ancestor.substitute(&map), target, depth + 1))
     }
 
     /// `extractTypeArgAsMemberOfSupertype`.
@@ -145,8 +165,19 @@ impl<'t> Captures<'_, 't> {
 
     /// A class with its own type parameters, each a fresh variable printed by its name and bounded by its bound.
     pub(super) fn own_type(&self, class: &str) -> Type {
-        let parameters = self.context.resolver.index.get(class).map(|info| info.type_parameters.clone()).unwrap_or_default();
-        Type::Class(class.to_string(), parameters.into_iter().map(|(name, bound)| self.fresh(Type::Variable(name), bound)).collect())
+        let parameters = self
+            .context
+            .resolver
+            .index
+            .get(class)
+            .map_or_default(|info| info.type_parameters.clone());
+        Type::Class(
+            class.to_string(),
+            parameters
+                .into_iter()
+                .map(|(name, bound)| self.fresh(Type::Variable(name), bound))
+                .collect(),
+        )
     }
 
     /// `Signatures.prettyType`: simple names, a fresh variable as its wildcard.
@@ -158,11 +189,24 @@ impl<'t> Captures<'_, 't> {
         match kind {
             Type::Class(name, given) => {
                 let simple = name.rsplit('.').next().unwrap_or(name);
-                if given.is_empty() { simple.to_string() } else { format!("{simple}<{}>", given.iter().map(|part| self.pretty(part)).collect::<Vec<_>>().join(", ")) }
+                if given.is_empty() {
+                    simple.to_string()
+                } else {
+                    format!(
+                        "{simple}<{}>",
+                        given
+                            .iter()
+                            .map(|part| self.pretty(part))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
             }
             Type::Array(element) => format!("{}[]", self.pretty(element)),
             Type::Wildcard => "?".to_string(),
-            Type::Bounded(lower, bound) => format!("? {} {}", if *lower { "super" } else { "extends" }, self.pretty(bound)),
+            Type::Bounded(lower, bound) => {
+                format!("? {} {}", if *lower { "super" } else { "extends" }, self.pretty(bound))
+            }
             other => other.name(),
         }
     }
@@ -173,8 +217,13 @@ impl<'t> Captures<'_, 't> {
             return self.shown(&shown);
         }
         match kind {
-            Type::Bounded(lower, bound) => format!("? {} {}", if *lower { "super" } else { "extends" }, self.shown(bound)),
-            Type::Class(name, given) if !given.is_empty() => format!("{name}<{}>", given.iter().map(|part| self.shown(part)).collect::<Vec<_>>().join(",")),
+            Type::Bounded(lower, bound) => {
+                format!("? {} {}", if *lower { "super" } else { "extends" }, self.shown(bound))
+            }
+            Type::Class(name, given) if !given.is_empty() => format!(
+                "{name}<{}>",
+                given.iter().map(|part| self.shown(part)).collect::<Vec<_>>().join(",")
+            ),
             other => qualified(other),
         }
     }
@@ -183,7 +232,9 @@ impl<'t> Captures<'_, 't> {
     pub(super) fn known(&self, kind: &Type) -> bool {
         match kind {
             Type::Class(name, arguments) => {
-                name.split('&').all(|part| self.context.resolver.index.get(part).is_some()) && arguments.iter().all(|argument| self.known(argument))
+                name.split('&')
+                    .all(|part| self.context.resolver.index.get(part).is_some())
+                    && arguments.iter().all(|argument| self.known(argument))
             }
             Type::Array(element) | Type::Bounded(_, element) => self.known(element),
             _ => true,
@@ -195,11 +246,17 @@ impl<'t> Captures<'_, 't> {
     pub(super) fn call_receiver(&self, resolved: &Call) -> Option<Type> {
         let resolver = self.context.resolver;
         Some(match self.node.child_by_field_name("object") {
-            Some(object) if object.kind() == "this" => self.own_type(&enclosing_type(self.context.file, resolver.scope, self.node)?),
+            Some(object) if object.kind() == "this" => {
+                self.own_type(&enclosing_type(self.context.file, resolver.scope, self.node)?)
+            }
             Some(object) if object.kind() == "super" => {
                 let own = enclosing_type(self.context.file, resolver.scope, self.node)?;
                 let info = resolver.index.get(&own)?;
-                info.generic_supers.iter().find(|ancestor| Some(ancestor.name()) == info.superclass).cloned().unwrap_or_else(|| Type::class(OBJECT))
+                info.generic_supers
+                    .iter()
+                    .find(|ancestor| Some(ancestor.name()) == info.superclass)
+                    .cloned()
+                    .unwrap_or_else(|| Type::class(OBJECT))
             }
             Some(object) => match resolver.printing().receiver(object)? {
                 Receiver::Value(kind) => kind,

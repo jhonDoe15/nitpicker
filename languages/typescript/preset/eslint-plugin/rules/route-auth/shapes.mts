@@ -1,16 +1,13 @@
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { stringValue } from '../analysis/constant-resolution.mts';
+import { stringValue } from '../security/security-values.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 
 export type DecoratorInfo = {
-  readonly name: string | undefined;
   readonly shape: string;
   readonly isAuth: boolean;
   readonly isPublic: boolean;
 };
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const AUTH_WORDS = new Set([
   'auth',
@@ -66,42 +63,37 @@ function isPublicName(name: string | undefined): boolean {
   return bypass || words.some((word) => PUBLIC_WORDS.has(word));
 }
 
-function keyName(property: TSESTree.Node): string | undefined {
-  if (property.type !== AST_NODE_TYPES.Property) {
-    return undefined;
-  }
+export function keyName(property: TSESTree.Property): string | undefined {
   return property.key.type === AST_NODE_TYPES.Identifier
     ? property.key.name
     : stringValue(property.key);
+}
+
+function optionProperties(call: TSESTree.CallExpression | undefined): TSESTree.Property[] {
+  const options = call?.arguments[0];
+  return options?.type === AST_NODE_TYPES.ObjectExpression
+    ? options.properties.filter((each) => each.type === AST_NODE_TYPES.Property)
+    : [];
 }
 
 export function decoratorInfo(decorator: TSESTree.Decorator): DecoratorInfo {
   const { expression } = decorator;
   const call = expression.type === AST_NODE_TYPES.CallExpression ? expression : undefined;
   const name = calleeNameOf(call === undefined ? expression : call.callee);
-  const options =
-    call?.arguments[0]?.type === AST_NODE_TYPES.ObjectExpression ? call.arguments[0] : undefined;
-  const properties = options?.properties ?? [];
+  const properties = optionProperties(call);
   const keys = properties
     .map(keyName)
     .filter((key) => key !== undefined)
     .sort();
   const disabled = properties.some(
     (property) =>
-      property.type === AST_NODE_TYPES.Property &&
       isAuthName(keyName(property)) &&
       property.value.type === AST_NODE_TYPES.Literal &&
       property.value.value === false,
   );
   return {
-    name,
     shape: [name, ...keys].join(SEPARATOR),
     isAuth: isAuthName(name) && !isPublicName(name) && !guardsOnlyThrottling(name, call),
     isPublic: isPublicName(name) || disabled,
   };
-}
-
-export function shapeLabel(shape: string): string {
-  const [name = '', ...keys] = shape.split(SEPARATOR);
-  return keys.length === 0 ? `@${name}()` : `@${name}({ ${keys.join(', ')} })`;
 }

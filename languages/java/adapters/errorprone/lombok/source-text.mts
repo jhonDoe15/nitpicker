@@ -17,14 +17,17 @@ function decoderFor(encoding: string): { decoder: TextDecoder; unsupported?: str
   }
 }
 
-function sourceEncodings(reportRoot: string): Map<string, string> {
+type Encodings = ReadonlyMap<string, string>;
+export type SourceLists = Map<string, Encodings>;
+
+function sourceEncodings(reportRoot: string): Encodings {
   const work = path.join(reportRoot, 'errorprone');
   const argumentFiles = existsSync(work)
     ? readdirSync(work).filter((name) => name.endsWith('.args'))
     : [];
   return new Map(
     argumentFiles.flatMap((name) => {
-      const lines = readFileSync(path.join(work, name), 'utf8').split('\n');
+      const lines = readFileSync(path.join(work, name), 'utf8').split(/\r?\n/u);
       const separator = lines.indexOf('--sources');
       const head = lines.slice(0, separator);
       const flag = head.indexOf('-encoding');
@@ -45,8 +48,7 @@ export function compiledSources(reportRoot: string): string[] {
   return [...sourceEncodings(reportRoot).keys()];
 }
 
-export function sourceReader(reportRoot: string): (file: unknown) => string {
-  const encodings = sourceEncodings(reportRoot);
+function readerOf(encodings: Encodings): (file: unknown) => string {
   const decoders = new Map<string, TextDecoder>();
   return (file: unknown) => {
     if (typeof file !== 'string' || !existsSync(file)) {
@@ -56,5 +58,31 @@ export function sourceReader(reportRoot: string): (file: unknown) => string {
     const decoder = decoders.get(encoding) ?? decoderFor(encoding).decoder;
     decoders.set(encoding, decoder);
     return decoder.decode(readFileSync(file));
+  };
+}
+
+export function sourceReader(reportRoot: string): (file: unknown) => string {
+  return readerOf(sourceEncodings(reportRoot));
+}
+
+function listedIn(lists: SourceLists, reportRoot: string): Encodings {
+  const listed = lists.get(reportRoot) ?? sourceEncodings(reportRoot);
+  lists.set(reportRoot, listed);
+  return listed;
+}
+
+export function projectSources(
+  reportRoots: readonly string[],
+  lists: SourceLists = new Map(),
+): {
+  readonly sources: string[];
+  readonly readSource: (file: string) => string;
+  readonly keyOf: (file: string) => string;
+} {
+  const encodings = new Map(reportRoots.toReversed().flatMap((root) => [...listedIn(lists, root)]));
+  return {
+    sources: [...encodings.keys()],
+    readSource: readerOf(encodings),
+    keyOf: (file) => `${encodings.get(file) ?? ''}\0${file}`,
   };
 }

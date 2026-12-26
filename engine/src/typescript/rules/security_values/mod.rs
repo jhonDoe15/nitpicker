@@ -1,17 +1,23 @@
-//! `security-values.mts` and `constant-resolution.mts` of the ESLint plugin: `const` initializers, object
+//! `const` initializers, object
 //! properties through spreads and the leaf values an expression can take, each name found the way ESLint's
 //! `findVariable` finds it, along the scope chain.
 pub mod leaves;
 
-use crate::typescript::rules::signatures::unwrap;
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value, View};
 pub use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
+use std::borrow::Cow;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const SPREAD_ROUNDS: usize = 8;
 const FREEZE_STEPS: usize = 64;
-const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const ASSERTIONS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 /// For each node of a file, the `catch` parameter pattern it is in: the one of its nearest `catch` clause, when the
@@ -29,7 +35,13 @@ impl CatchPatterns {
                 patterns.resize(index + 1, NO_PATTERN);
             }
             patterns[index] = match node.parent() {
-                Some(clause) if clause.is("CatchClause") => if clause.node("param") == Some(node) { node.index } else { NO_PATTERN },
+                Some(clause) if clause.is("CatchClause") => {
+                    if clause.node("param") == Some(node) {
+                        node.index
+                    } else {
+                        NO_PATTERN
+                    }
+                }
                 Some(parent) if (parent.index as usize) < index => patterns[parent.index as usize],
                 Some(_) => walked_catch_pattern(node).map_or(NO_PATTERN, |(param, _)| param.index),
                 None => NO_PATTERN,
@@ -54,7 +66,11 @@ fn walked_catch_pattern(node: Node) -> Option<(Node, Node)> {
 /// The `catch` parameter pattern a node is in, and the clause's body.
 fn catch_pattern(node: Node) -> Option<(Node, Node)> {
     let patterns = node.view.memo(CatchPatterns::of);
-    let param = patterns.0.get(node.index as usize).copied().filter(|param| *param != NO_PATTERN)?;
+    let param = patterns
+        .0
+        .get(node.index as usize)
+        .copied()
+        .filter(|param| *param != NO_PATTERN)?;
     let param = node.view.at(param);
     Some((param, param.parent()?.node("body")?))
 }
@@ -64,15 +80,26 @@ fn catch_pattern(node: Node) -> Option<(Node, Node)> {
 pub fn variable_of(scopes: &Scopes, identifier: Node) -> Option<oxc_semantic::SymbolId> {
     let name = identifier.name()?;
     let found = scopes.variable_by_name(&name, identifier.start());
-    let Some((param, body)) = catch_pattern(identifier) else { return found };
-    let inside = found.is_some_and(|variable| scopes.defs(variable).iter().any(|definition| param.contains(definition.name)));
-    if inside { found } else { scopes.variable_by_name(&name, body.start()).or(found) }
+    let Some((param, body)) = catch_pattern(identifier) else {
+        return found;
+    };
+    let inside = found.is_some_and(|variable| {
+        scopes
+            .defs(variable)
+            .iter()
+            .any(|definition| param.contains(definition.name))
+    });
+    if inside {
+        found
+    } else {
+        scopes.variable_by_name(&name, body.start()).or(found)
+    }
 }
 
 /// `findVariable(...)?.defs`: the definitions of the variable a name has where the node is, in ESLint's order: a
 /// function's parameters before its type parameters, the rest as declared.
 pub fn defs<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Def<'s>> {
-    let mut found = variable_of(scopes, identifier).map(|variable| scopes.defs(variable)).unwrap_or_default();
+    let mut found = variable_of(scopes, identifier).map_or_default(|variable| scopes.defs(variable));
     found.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     found
 }
@@ -94,11 +121,7 @@ pub fn is_text(node: Node, text: &str) -> bool {
 
 /// `callName`: the callee's name, or the name of the member it calls.
 pub fn call_name(call: Node) -> Option<String> {
-    let callee = unwrapped(call.node("callee")?);
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") { member_name(callee) } else { None }
+    last_name(call.node("callee")?)
 }
 
 fn constant_initializer<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> Option<Node<'s>> {
@@ -106,9 +129,16 @@ fn constant_initializer<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usiz
         return None;
     }
     let definitions = defs(scopes, node);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let constant = definition.kind == DefKind::Variable
-        && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const")
         && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     if constant { definition.node.node("init") } else { None }
 }
@@ -131,7 +161,9 @@ fn constant_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option
 }
 
 fn is_freeze(node: Node) -> bool {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
     callee.is_some_and(|callee| {
         let object = callee.node("object");
         object.is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("Object"))
@@ -155,7 +187,9 @@ pub fn resolved_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Op
 }
 
 fn object_properties<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<Vec<Node<'s>>> {
-    resolved_value(scopes, node).filter(|object| object.is("ObjectExpression")).map(|object| object.nodes("properties"))
+    resolved_value(scopes, node)
+        .filter(|object| object.is("ObjectExpression"))
+        .map(|object| object.nodes("properties"))
 }
 
 /// `flattenedProperties`: the entries of an object constant, spreads of object constants expanded eight levels.
@@ -165,7 +199,11 @@ pub fn flattened_properties<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>)
         entries = entries
             .into_iter()
             .flat_map(|entry| {
-                let spread = if entry.is("SpreadElement") { object_properties(scopes, entry.node("argument")) } else { None };
+                let spread = if entry.is("SpreadElement") {
+                    object_properties(scopes, entry.node("argument"))
+                } else {
+                    None
+                };
                 spread.unwrap_or_else(|| vec![entry])
             })
             .collect();
@@ -176,6 +214,22 @@ pub fn flattened_properties<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>)
 /// `propertyNamed`: the value of the last property of that name in an object constant.
 pub fn property_named<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, name: &str) -> Option<Node<'s>> {
     let entries = flattened_properties(scopes, node);
-    let found = entries.into_iter().filter(|entry| entry.is("Property")).rfind(|entry| static_key(*entry).as_deref() == Some(name));
+    let found = entries
+        .into_iter()
+        .filter(|entry| entry.is("Property"))
+        .rfind(|entry| static_key(*entry).as_deref() == Some(name));
     found.and_then(|entry| entry.node("value"))
+}
+
+/// The name of an identifier, or of the member that the expression reads.
+pub fn last_name(callee: Node) -> Option<String> {
+    let target = unwrapped(callee);
+    if target.is("Identifier") {
+        return target.name().map(Cow::into_owned);
+    }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    }
 }

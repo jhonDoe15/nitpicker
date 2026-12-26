@@ -21,7 +21,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   JaCoCo 0.8.16, PIT 1.22.1, Checkstyle 13.5.0, Error Prone 2.50.0, NullAway 0.14.2). Tools run from their own configurations (`nitpickerPmd` and so on), so they never
   touch the consumer's compile classpath. Nitpicker passes `-Pnitpicker.reportDir=<dir>`, a
   temporary directory outside the project, and the task writes only below it, one subdirectory per
-  Gradle project (layout in [internals.md](../internals.md#java-report-directory)). A build script
+  Gradle project (layout in [internals.md](../internals/presets/java.md#java-report-directory)). A build script
   that writes to `build/nitpicker` therefore changes nothing nitpicker reads. Run by hand without the property, the task
   writes to `build/nitpicker/` of each project. The tools resolve from Maven Central, which the init script adds to each
   project, unless `settings.gradle(.kts)` sets `repositoriesMode` to `FAIL_ON_PROJECT_REPOS` (Gradle then refuses a
@@ -140,6 +140,13 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
+- **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
+  not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
+  keep the file records in the daemon's memory and never read them again. Compilation and the
+  JaCoCo report keep their state and stay cacheable.
+- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars start with
+  `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) ahead of your `MAVEN_OPTS`, so an option
+  you set there wins. The build itself keeps the JVM's defaults.
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against
@@ -166,11 +173,25 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
-- **SpotBugs beside the engine.** SpotBugs starts while nitpicker's engine still checks the
-  patterns it has rebuilt, with those patterns left out. When the engine fails, the task stops that
-  SpotBugs JVM at once, drops any report it began, and runs SpotBugs again with nothing left out;
-  the two JVMs never run at the same time. An engine that failed before SpotBugs starts leaves only
-  the full run. When the engine succeeds, nothing changes.
+- **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
+  engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
+  yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
+  engine for them. A module the engine does not cover (Kotlin, annotation processors other than
+  Lombok, project SpotBugs settings, no classes of `compileJava`, Java files
+  that the Groovy or Scala compiler compiled) still runs
+  SpotBugs, with a run note that says why, and so does a module the engine hands back. In a module with
+  Kotlin or another language next to Java, the engine checks the Java classes; the classes of the other
+  language get no SpotBugs rows without the Kotlin preset. With `NITPICKER_SPOTBUGS_JVM=1` SpotBugs
+  reads all classes of such a Gradle module with every pattern (#6865); a Maven module has one class
+  folder, so there it runs beside the engine as in any other module. An engine
+  that is off, missing or fails leaves its notice and starts no SpotBugs.
+- **SpotBugs beside the engine.** With `NITPICKER_SPOTBUGS_JVM` set, SpotBugs starts while
+  nitpicker's engine still checks the patterns it has rebuilt, with those patterns left out. When
+  the engine is off, missing, cannot read the JDK or fails, SpotBugs still runs only with those
+  patterns left out: the engine's report stays empty and the run carries one notice for it, so no
+  second SpotBugs JVM starts. Only when the engine hands the module back (a class file it cannot
+  read, or one that does not match its source) does SpotBugs run again, with only nitpicker's
+  deliberate drops left out.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same

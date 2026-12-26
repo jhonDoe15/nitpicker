@@ -83,7 +83,7 @@ no-compatibility-shim	eslint/nitpicker/no-compatibility-shim	Disallow deprecated
 no-constant-lookup-in-loop	eslint/nitpicker/no-constant-lookup-in-loop	Disallow looking up the same element or parsing the same URL by a constant on every pass of a loop.
 no-copied-constant	eslint/nitpicker/no-copied-constant	Disallow a literal in a test that copies the value of a production constant the test imports.
 no-copy-pasted-tests	eslint/nitpicker/no-copy-pasted-tests	Require one table of cases instead of copies of a test.
-no-costly-collection-form	eslint/nitpicker/no-costly-collection-form	Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, and a sort to take one end.
+no-costly-collection-form	eslint/nitpicker/no-costly-collection-form	Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, a table built again for every item, and a sort to take one end.
 no-dataloader-batch-mismatch	eslint/nitpicker/no-dataloader-batch-mismatch	Require a DataLoader batch function to return one entry per key, in key order.
 no-decided-condition	eslint/nitpicker/no-decided-condition	Disallow conditions that earlier guards in the same function already decide.
 no-default-export	eslint/nitpicker/no-default-export	Disallow default exports outside config files.
@@ -109,6 +109,10 @@ no-falsy-error-check	eslint/nitpicker/no-falsy-error-check	Report a caught error
 no-filtered-positional-pairing	eslint/nitpicker/no-filtered-positional-pairing	Disallow pairing a filtered list by position with a list that was not filtered the same way.
 no-first-test-charged-setup	eslint/nitpicker/no-first-test-charged-setup	"{{name}}" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter.
 no-fixed-port-in-tests	eslint/nitpicker/no-fixed-port-in-tests	Start test servers on port 0 instead of a fixed port.
+no-full-list-for-early-answer	eslint/nitpicker/no-full-list-for-early-answer	Report a list filtered, mapped or reversed to the end before a question that a few elements answer.
+no-key-list-lookup	eslint/nitpicker/no-key-list-lookup	Report every key of an object, map or set listed on each pass to test for one.
+no-misplaced-middleware	eslint/nitpicker/no-misplaced-middleware	Register Express middleware where it takes effect.
+no-unhandled-request-passthrough	eslint/nitpicker/no-unhandled-request-passthrough	Make a mock server fail on a request that no handler matches.
 no-fixed-sleep-synchronization	eslint/nitpicker/no-fixed-sleep-synchronization	Fixed sleeps are non-deterministic; wait on a condition with {{waitOnCondition}}.
 no-float-equality-in-tests	eslint/nitpicker/no-float-equality-in-tests	Ban exact equality assertions against a non-integral float literal.
 no-forwarding-method-alias	eslint/nitpicker/no-forwarding-method-alias	Disallow a method that only forwards its parameters to another method of its class.
@@ -120,12 +124,13 @@ no-hand-quoted-generated-code	eslint/nitpicker/no-hand-quoted-generated-code	Dis
 no-handwritten-boundary-guard	eslint/nitpicker/no-handwritten-boundary-guard	Require external data in adapters to be parsed with a schema instead of a hand-written type guard.
 no-hardcoded-secret	eslint/nitpicker/no-hardcoded-secret	Disallow secrets written into the source.
 no-head-cut-error-output	eslint/nitpicker/no-head-cut-error-output	Disallow keeping only the start of tool output in an error.
+no-inherited-git-environment	eslint/nitpicker/no-inherited-git-environment	Disallow running git in another folder with the inherited git variables.
 no-host-port-colon-split	eslint/nitpicker/no-host-port-colon-split	Disallow splitting a host or authority on ":" to get the host and the port.
 no-in-memory-query	eslint/nitpicker/no-in-memory-query	Disallow loading query rows only to count, filter, sort or aggregate them in memory, when the database could.
 no-in-presence-check	eslint/nitpicker/no-in-presence-check	Disallow 'key' in object as a presence check where the key can hold undefined.
 no-incomplete-cache-key	eslint/nitpicker/no-incomplete-cache-key	Report a cache or query key that leaves out an input the cached value depends on.
 no-incomplete-escaping	eslint/nitpicker/no-incomplete-escaping	Disallow replace chains that escape a quote without escaping the backslash itself.
-no-inconsistent-comparator	eslint/nitpicker/no-inconsistent-comparator	Report sort comparators that never return 0 or return one value for both orders of a missing value.
+no-inconsistent-comparator	eslint/nitpicker/no-inconsistent-comparator	Report sort comparators that never return 0 or return one value for both orders of two items.
 no-index-bound-off-by-one	eslint/nitpicker/no-index-bound-off-by-one	Do not let an index equal to the length pass a bounds check before a read.
 no-internal-module-mocks	eslint/nitpicker/no-internal-module-mocks	Inject the dependency instead of replacing internal production module {{source}}.
 no-interpolated-log-message	eslint/nitpicker/no-interpolated-log-message	Report pino, bunyan and winston messages built from runtime values.
@@ -154,9 +159,11 @@ no-mocking-subject-under-test	eslint/nitpicker/no-mocking-subject-under-test	Pre
 no-module-level-let	eslint/nitpicker/no-module-level-let	Ban module-level let, which is hidden mutable module state.
 no-module-level-mutable-state	eslint/nitpicker/no-module-level-mutable-state	Disallow module-level collections and objects that the module mutates.
 no-multiple-collection-joins	eslint/nitpicker/no-multiple-collection-joins	Disallow joining two or more to-many relations into one query (TypeORM relations and joins, Sequelize include, MikroORM joined populate).
+no-moving-image-in-tests	eslint/nitpicker/no-moving-image-in-tests	Pin the version of a container image that a test starts.
 no-mutating-method-in-domain	eslint/nitpicker/no-mutating-method-in-domain	Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code.
 no-nan-only-check	eslint/nitpicker/no-nan-only-check	Check a parsed or computed number with isFinite, not only isNaN.
 no-negative-count	eslint/nitpicker/no-negative-count	Do not pass a subtraction to repeat or Array without a non-negative guard.
+no-nested-client-retry	eslint/nitpicker/no-nested-client-retry	Do not retry a client call that the client already retries.
 no-newline-only-line-split	eslint/nitpicker/no-newline-only-line-split	Require text read from a file or a comment to be split on every line terminator.
 no-node-process-per-test	eslint/nitpicker/no-node-process-per-test	Do not start a Node process (process.execPath, node, npx or a node_modules/.bin script) from a test or beforeEach.
 no-non-latin1-header-value	eslint/nitpicker/no-non-latin1-header-value	Disallow HTTP header values built from paths, user names or serialized data without encoding.
@@ -207,14 +214,14 @@ no-runtime-exclusive-props-check	eslint/nitpicker/no-runtime-exclusive-props-che
 no-scan-per-call-over-fixed-collection	eslint/nitpicker/no-scan-per-call-over-fixed-collection	Disallow scanning an unchanging collection for a parameter in a function called from a loop or many places.
 no-secret-in-log	eslint/nitpicker/no-secret-in-log	Disallow secrets passed to a log call or an error message.
 no-self-recursion	eslint/nitpicker/no-self-recursion	Disallow a function that calls itself, directly or through another function.
-no-send-without-return	eslint/nitpicker/no-send-without-return	Report an if branch that sends a response or calls next or a callback without returning, so the code after it runs too.
+no-send-without-return	eslint/nitpicker/no-send-without-return	Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows.
 no-sequential-independent-reads	eslint/nitpicker/no-sequential-independent-reads	Start independent reads together instead of awaiting them one after another.
 no-server-or-worker-per-test	eslint/nitpicker/no-server-or-worker-per-test	Do not start a server or worker thread in each test or beforeEach.
 no-service-locator	eslint/nitpicker/no-service-locator	Disallow service lookups in a DI container (inversify, tsyringe, typedi, awilix, NestJS ModuleRef and application context), direct or through project helpers, outside the composition root.
 no-shadowed-spread-key	eslint/nitpicker/no-shadowed-spread-key	Disallow an explicit key and a spread of the same key where the wrong one wins.
 no-shared-stateful-regex	eslint/nitpicker/no-shared-stateful-regex	Disallow reusing a regex with the g or y flag across calls through test(), exec() or a sticky match().
 no-shared-temp-path-in-tests	eslint/nitpicker/no-shared-temp-path-in-tests	Report a test temp path that is the same for every test, or unique only per process.
-no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban initialised let state shared by the tests of a file.
+no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban state shared and changed by the tests of a file.
 no-shell-string-command	eslint/nitpicker/no-shell-string-command	Disallow running a shell command built from a string.
 no-shrinking-worklist-join	eslint/nitpicker/no-shrinking-worklist-join	Disallow a worklist pass that joins into a stored state while the transfer can take facts back.
 no-silent-catch	eslint/nitpicker/no-silent-catch	Require a catch clause to throw, return a failure result or answer with an error, not only log or discard the failure.
@@ -251,10 +258,11 @@ no-unbounded-query-array	eslint/nitpicker/no-unbounded-query-array	Disallow a ru
 no-unchecked-positional-element	eslint/nitpicker/no-unchecked-positional-element	Disallow unchecked array elements taken from a parameter in untyped JavaScript.
 no-unchecked-response-json	eslint/nitpicker/no-unchecked-response-json	Check the status of a fetch response before reading its body as JSON.
 no-unchecked-url-sink	eslint/nitpicker/no-unchecked-url-sink	Require a runtime URL used as a link, frame source or navigation target to be checked for an http(s) scheme.
+no-undefined-orm-filter	eslint/nitpicker/no-undefined-orm-filter	Report a teardown bulk write filtered by a value that is still unset when setup fails.
 no-uncleared-shared-mock	eslint/nitpicker/no-uncleared-shared-mock	Report a mock shared by the tests of a file whose calls are counted and never cleared.
 no-uncleared-timeout	eslint/nitpicker/no-uncleared-timeout	Require a setTimeout started per call or per event to be cleared when its work finishes or its owner goes away.
 no-unclosed-file-descriptor	eslint/nitpicker/no-unclosed-file-descriptor	Require a file descriptor or FileHandle from open to be closed.
-no-uncoerced-request-input	eslint/nitpicker/no-uncoerced-request-input	Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text.
+no-uncoerced-request-input	eslint/nitpicker/no-uncoerced-request-input	Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text.
 no-uncollected-tests	eslint/nitpicker/no-uncollected-tests	Report test calls in a file the test runner never collects.
 no-undefined-only-env-check	eslint/nitpicker/no-undefined-only-env-check	Report environment variables tested only for undefined, which counts an empty value as set.
 no-unencoded-url-part	eslint/nitpicker/no-unencoded-url-part	Require values put into a URL template to be encoded, and bases to be joined with URL.
@@ -287,6 +295,7 @@ no-unreleased-solver	eslint/nitpicker/no-unreleased-solver	Disallow a z3 Solver,
 no-unresolved-relative-url	eslint/nitpicker/no-unresolved-relative-url	Require a Location header or a path to be resolved against a base before use.
 no-unsafe-deserialization	eslint/nitpicker/no-unsafe-deserialization	Disallow rebuilding code or objects from untrusted data.
 no-unsafe-path-join	eslint/nitpicker/no-unsafe-path-join	Require a containment check when a file path is built from a parameter.
+no-optional-orm-filter	eslint/nitpicker/no-optional-orm-filter	Give an ORM filter a value that cannot be undefined, so its condition is never dropped.
 no-unscoped-record-access	eslint/nitpicker/no-unscoped-record-access	Scope a record read or change by a request id with the owner field the project's other queries use.
 no-unstripped-remote-text	eslint/nitpicker/no-unstripped-remote-text	Disallow printing socket or network text to the terminal without stripping control sequences.
 no-untrimmed-request-text	eslint/nitpicker/no-untrimmed-request-text	Disallow request text that reaches a search, filter or lookup without being trimmed, unless the application trims request text in one place.
@@ -330,10 +339,12 @@ react-no-hardcoded-colors	eslint/nitpicker/react-no-hardcoded-colors	Take colors
 react-no-hydration-mismatch	eslint/nitpicker/react-no-hydration-mismatch	Disallow rendered output that branches on browser-only values in a server-rendered app.
 react-no-leaked-effect-resource	eslint/nitpicker/react-no-leaked-effect-resource	Require effects to close the sockets, workers, observers and loops they open.
 react-no-literal-id-in-list-component	eslint/nitpicker/react-no-literal-id-in-list-component	Disallow a literal DOM id in a component rendered once per item.
+react-no-out-of-order-response	eslint/nitpicker/react-no-out-of-order-response	Disallow showing the answer of a request started on each change without checking that it is still the latest one.
 react-no-random-key	eslint/nitpicker/react-no-random-key	Disallow keys generated from randomness or the clock.
 react-no-render-side-effect	eslint/nitpicker/react-no-render-side-effect	Disallow navigation, document listeners and title writes while rendering.
 react-no-stale-state-update	eslint/nitpicker/react-no-stale-state-update	Disallow state updates built from a state value that is already out of date.
 react-no-uncached-use-promise	eslint/nitpicker/react-no-uncached-use-promise	Disallow passing `use` a promise created during the same render.
+react-no-unstable-hook-dependency	eslint/nitpicker/react-no-unstable-hook-dependency	Disallow effect dependencies that a project hook builds anew on every render.
 react-no-unstable-memo-props	eslint/nitpicker/react-no-unstable-memo-props	Disallow props that are new on every render on a memo component.
 react-no-unstable-selector-result	eslint/nitpicker/react-no-unstable-selector-result	Disallow store selectors that return a new object or array on every call.
 react-no-unstable-store-subscribe	eslint/nitpicker/react-no-unstable-store-subscribe	Require a stable subscribe function and a cached snapshot for useSyncExternalStore.
@@ -411,7 +422,7 @@ require-readable-spacing	eslint/nitpicker/require-readable-spacing	Separate decl
 require-staged-parent-node-modules	eslint/nitpicker/require-staged-parent-node-modules	Require a project staged in a temporary folder to carry the node_modules of its parent folders.
 require-test-process-timeout	eslint/nitpicker/require-test-process-timeout	Require a timeout on synchronous test subprocesses.
 require-tree-sitter-error-check	eslint/nitpicker/require-tree-sitter-error-check	Require tree-sitter walkers to decide what happens with parser error nodes.
-reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter or an Ajv instance with fixed options on every call.
+reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter, a validator, a schema or a template again on every call.
 settle-pending-on-close	eslint/nitpicker/settle-pending-on-close	Require a close function to settle the pending requests a scope keeps in a map before it clears them.
 shorter-boolean-logic	eslint/nitpicker/shorter-boolean-logic	Report a condition that has an exactly equivalent form with fewer operands, print it, and write it.
 simpler-boolean-logic	eslint/nitpicker/simpler-boolean-logic	Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect.
@@ -447,7 +458,8 @@ timeout-abandons-operation	eslint/nitpicker/timeout-abandons-operation	Require t
 unbounded-fan-out	eslint/nitpicker/unbounded-fan-out	Bound the concurrency of remote calls started per element.
 unbounded-reactive-fan-out	eslint/nitpicker/unbounded-reactive-fan-out	Bound the concurrency of remote calls that RxJS subscribes per element.
 untested-round-trip	eslint/nitpicker/untested-round-trip	Require a test that runs each exported inverse pair on its own output.
-unused-api	own	Options and props that no real caller passes (needs the compiler's types).
+unused-api	own	Options and props that no real caller passes, and props the component never reads (needs the compiler's types).
+@typescript-eslint/no-unused-private-class-members	eslint/@typescript-eslint/no-unused-private-class-members	Disallow unused private class members.
 eslint/no-dupe-args	eslint/no-dupe-args	Disallow duplicate arguments in `function` definitions.
 eslint/no-octal	eslint/no-octal	Disallow octal literals.
 eslint/no-restricted-syntax	eslint/no-restricted-syntax	Disallow specified syntax.

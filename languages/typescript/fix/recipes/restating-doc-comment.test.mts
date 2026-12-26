@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { typescriptRestatingDocCommentRecipe as recipe } from './restating-doc-comment.mts';
+import { typescriptRestatingDocCommentRecipe } from './restating-doc-comment.mts';
 
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 type PlannedFix = { readonly edits: readonly Edit[]; readonly finding: { readonly line: number } };
@@ -9,11 +9,8 @@ type PlanInput = {
   readonly inputs: Readonly<Record<string, unknown>>;
 };
 
-const recipePlan: { plan: (input: PlanInput) => { readonly fixes: readonly PlannedFix[] } } =
-  recipe;
-
 function plan(input: PlanInput): { readonly fixes: readonly PlannedFix[] } {
-  return recipePlan.plan(input);
+  return typescriptRestatingDocCommentRecipe.plan(input);
 }
 
 function apply(name: string, text: string, inputs: Readonly<Record<string, unknown>> = {}) {
@@ -56,7 +53,12 @@ function helper() {}
 
 describe('typescriptRestatingDocCommentRecipe', () => {
   it('is a safe recipe for the typescript preset and the no-comments rule', () => {
-    expect([recipe.presets, recipe.safety, recipe.scope, recipe.rules]).toEqual([
+    expect([
+      typescriptRestatingDocCommentRecipe.presets,
+      typescriptRestatingDocCommentRecipe.safety,
+      typescriptRestatingDocCommentRecipe.scope,
+      typescriptRestatingDocCommentRecipe.rules,
+    ]).toEqual([
       ['typescript'],
       'safe',
       'file',
@@ -94,6 +96,41 @@ function helper() {}
 
     expect(apply('src/Button.tsx', tsx).text).toBe('export const Button = () => <b />;\n');
     expect(apply('src/b.ts', inline).fixes).toEqual([]);
+  });
+
+  it.each([
+    ['export const userName = 1;', 1],
+    ['export const userName = 1, other = 2;', 0],
+    ['export const { userName } = names;', 0],
+    ['export default function userName() {}', 1],
+    ['export default function () {}', 0],
+    ['export default class UserName {}', 1],
+    ['export default 5;', 0],
+    ["export * from './user-name';", 0],
+    ['export { userName };', 0],
+    ['function userName() {}', 0],
+    ['interface A { userName: string }', 0],
+    [');', 0],
+    ['', 0],
+  ])('judges the comment before %s', (code, count) => {
+    const text =
+      code === ');' ? 'use(\n/** The user name. */\n);' : `/** The user name. */\n${code}`;
+
+    expect(apply('src/a.ts', text).fixes).toHaveLength(count);
+  });
+
+  it.each([
+    ["'userName': string", 1],
+    ['userName(): string', 1],
+    ['5: string', 0],
+    ['[userName: string]: string', 0],
+  ])('judges the comment before the type member %s', (member, count) => {
+    const type = `{\n/** The user name. */\n${member} }`;
+
+    expect(apply('src/a.ts', `export type A = ${type};`).fixes).toHaveLength(count);
+    expect(apply('src/a.ts', `type A = ${type};`).fixes).toEqual([]);
+    expect(apply('src/a.ts', `export type A = B<${type}>;`).fixes).toEqual([]);
+    expect(apply('src/a.ts', `export interface A ${type}`).fixes).toEqual([]);
   });
 
   it('skips JavaScript files, files it cannot parse and files an exception covers', () => {

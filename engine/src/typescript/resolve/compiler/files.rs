@@ -5,11 +5,15 @@ use super::packages::{self, Package};
 use super::paths;
 use super::{DECLARATION, JAVASCRIPT, JSON, State, TYPESCRIPT};
 
-const REMOVABLE: [&str; 12] =
-    [".d.ts", ".d.mts", ".d.cts", ".mjs", ".mts", ".cjs", ".cts", ".ts", ".js", ".tsx", ".jsx", ".json"];
+const REMOVABLE: [&str; 12] = [
+    ".d.ts", ".d.mts", ".d.cts", ".mjs", ".mts", ".cjs", ".cts", ".ts", ".js", ".tsx", ".jsx", ".json",
+];
 
 pub fn known_extension(path: &str) -> Option<&'static str> {
-    REMOVABLE.iter().copied().find(|extension| paths::extension_is(path, extension))
+    REMOVABLE
+        .iter()
+        .copied()
+        .find(|extension| paths::extension_is(path, extension))
 }
 
 fn lookup(name: &str, only_failures: bool) -> Option<String> {
@@ -18,12 +22,19 @@ fn lookup(name: &str, only_failures: bool) -> Option<String> {
 
 /// `tryFile`: the name itself, or with each of `moduleSuffixes` before its extension.
 pub fn try_file(name: &str, only_failures: bool, state: &State) -> Option<String> {
-    let Some(suffixes) = state.options.module_suffixes.as_ref().filter(|suffixes| !suffixes.is_empty()) else {
+    let Some(suffixes) = state
+        .options
+        .module_suffixes
+        .as_ref()
+        .filter(|suffixes| !suffixes.is_empty())
+    else {
         return lookup(name, only_failures);
     };
     let extension = known_extension(name).unwrap_or("");
     let stem = &name[..name.len() - extension.len()];
-    suffixes.iter().find_map(|suffix| lookup(&format!("{stem}{suffix}{extension}"), only_failures))
+    suffixes
+        .iter()
+        .find_map(|suffix| lookup(&format!("{stem}{suffix}{extension}"), only_failures))
 }
 
 fn adding(candidate: &str, extensions: u8, original: &str, only_failures: bool, state: &State) -> Option<String> {
@@ -50,17 +61,28 @@ fn adding(candidate: &str, extensions: u8, original: &str, only_failures: bool, 
             .then(|| try_one(".tsx").or_else(|| try_one(".ts")))
             .flatten()
             .or_else(|| wants(DECLARATION).then(|| try_one(".d.ts")).flatten())
-            .or_else(|| wants(JAVASCRIPT).then(|| try_one(".jsx").or_else(|| try_one(".js"))).flatten()),
+            .or_else(|| {
+                wants(JAVASCRIPT)
+                    .then(|| try_one(".jsx").or_else(|| try_one(".js")))
+                    .flatten()
+            }),
         ".ts" | ".d.ts" | ".js" | "" => wants(TYPESCRIPT)
             .then(|| try_one(".ts").or_else(|| try_one(".tsx")))
             .flatten()
             .or_else(|| wants(DECLARATION).then(|| try_one(".d.ts")).flatten())
-            .or_else(|| wants(JAVASCRIPT).then(|| try_one(".js").or_else(|| try_one(".jsx"))).flatten()),
+            .or_else(|| {
+                wants(JAVASCRIPT)
+                    .then(|| try_one(".js").or_else(|| try_one(".jsx")))
+                    .flatten()
+            }),
         other => {
-            let declaration =
-                [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| format!("{candidate}{other}").ends_with(ending))
-                    || is_arbitrary_declaration(&format!("{candidate}{other}"));
-            (wants(DECLARATION) && !declaration).then(|| try_one(&format!(".d{other}.ts"))).flatten()
+            let declaration = [".d.ts", ".d.mts", ".d.cts"]
+                .iter()
+                .any(|ending| format!("{candidate}{other}").ends_with(ending))
+                || is_arbitrary_declaration(&format!("{candidate}{other}"));
+            (wants(DECLARATION) && !declaration)
+                .then(|| try_one(&format!(".d{other}.ts")))
+                .flatten()
         }
     }
 }
@@ -91,9 +113,12 @@ pub fn from_file(extensions: u8, candidate: &str, only_failures: bool, state: &S
 
 /// `loadFileNameFromPackageJsonField`: a TypeScript file named in full is taken as written once it is there.
 pub fn from_package_field(extensions: u8, candidate: &str, only_failures: bool, state: &State) -> Option<String> {
-    let implementation =
-        [".ts", ".tsx", ".mts", ".cts"].iter().any(|extension| paths::extension_is(candidate, extension));
-    let declaration = [".d.ts", ".d.mts", ".d.cts"].iter().any(|extension| paths::extension_is(candidate, extension));
+    let implementation = [".ts", ".tsx", ".mts", ".cts"]
+        .iter()
+        .any(|extension| paths::extension_is(candidate, extension));
+    let declaration = [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|extension| paths::extension_is(candidate, extension));
     if extensions & TYPESCRIPT != 0 && implementation || extensions & DECLARATION != 0 && declaration {
         return try_file(candidate, only_failures, state).map(|_| candidate.to_string());
     }
@@ -120,7 +145,11 @@ pub fn by_relative_name(
     if !only_failures && !paths::directory_exists(candidate) {
         only_failures = true;
     }
-    let package = if only_failures || !consider_package { None } else { packages::info(candidate) };
+    let package = if only_failures || !consider_package {
+        None
+    } else {
+        packages::info(candidate)
+    };
     from_directory(extensions, candidate, only_failures, state, package.as_deref())
 }
 
@@ -133,7 +162,11 @@ fn package_field_loader(extensions: u8, candidate: &str, only_failures: bool, st
     if let Some(found) = from_package_field(extensions, candidate, only_failures, state) {
         return Some(found);
     }
-    let expanded = if extensions == DECLARATION { TYPESCRIPT | DECLARATION } else { extensions };
+    let expanded = if extensions == DECLARATION {
+        TYPESCRIPT | DECLARATION
+    } else {
+        extensions
+    };
     by_relative_name(expanded, candidate, only_failures, state, false)
 }
 
@@ -160,18 +193,28 @@ pub fn from_directory(
                 .flatten()
         })
     });
-    let only_for_file = package_file.as_ref().map(|file| !paths::directory_exists(&paths::directory(file)));
+    let only_for_file = package_file
+        .as_ref()
+        .map(|file| !paths::directory_exists(&paths::directory(file)));
     let only_for_index = only_failures || !paths::directory_exists(candidate);
     let index = paths::combine(candidate, "index");
-    if let Some(version_paths) =
-        version_paths.filter(|_| package_file.as_ref().is_none_or(|file| paths::contains(candidate, file)))
-    {
+    if let Some(version_paths) = version_paths.filter(|_| {
+        package_file
+            .as_ref()
+            .is_none_or(|file| paths::contains(candidate, file))
+    }) {
         let target = package_file.clone().unwrap_or_else(|| index.clone());
         let name = paths::relative(candidate, &target);
         let only = only_for_file.unwrap_or(false) || only_for_index;
-        if let Some(found) =
-            with_paths(extensions, &name, candidate, &version_paths, only, state, &package_field_loader)
-        {
+        if let Some(found) = with_paths(
+            extensions,
+            &name,
+            candidate,
+            &version_paths,
+            only,
+            state,
+            &package_field_loader,
+        ) {
             return found;
         }
     }
@@ -191,12 +234,18 @@ pub fn matched<'p>(paths_option: &'p Json, name: &str) -> Option<(&'p str, Optio
     }
     let mut best: Option<(&str, String, usize)> = None;
     for key in keys {
-        let Some((prefix, suffix)) = key.split_once('*') else { continue };
+        let Some((prefix, suffix)) = key.split_once('*') else {
+            continue;
+        };
         if suffix.contains('*') || best.as_ref().is_some_and(|(_, _, length)| prefix.len() <= *length) {
             continue;
         }
         if name.len() >= prefix.len() + suffix.len() && name.starts_with(prefix) && name.ends_with(suffix) {
-            best = Some((key, name[prefix.len()..name.len() - suffix.len()].to_string(), prefix.len()));
+            best = Some((
+                key,
+                name[prefix.len()..name.len() - suffix.len()].to_string(),
+                prefix.len(),
+            ));
         }
     }
     best.map(|(key, star, _)| (key, Some(star)))
@@ -222,12 +271,12 @@ pub fn with_paths(
         let written = star
             .as_ref()
             .filter(|star| !star.is_empty())
-            .map_or_else(|| target.to_string(), |star| target.replacen('*', star, 1));
+            .map_or_else(|| target.clone(), |star| target.replacen('*', star, 1));
         let candidate = paths::normalize(&paths::combine(base, &written));
-        if known_extension(&target).is_some() {
-            if let Some(found) = try_file(&candidate, only_failures, state) {
-                return Some(found);
-            }
+        if known_extension(&target).is_some()
+            && let Some(found) = try_file(&candidate, only_failures, state)
+        {
+            return Some(found);
         }
         let only = only_failures || !paths::directory_exists(&paths::directory(&candidate));
         loader(extensions, &candidate, only, state)

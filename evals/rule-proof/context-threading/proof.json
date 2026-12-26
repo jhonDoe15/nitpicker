@@ -1,0 +1,25 @@
+{
+  "issue": 4995,
+  "language": "typescript-lint",
+  "runner": "script",
+  "command": ["evals/rule-proof/data-clump/probe.mts", "{dir}", "context-threading", "{out}"],
+  "rules": ["context-threading"],
+  "expect": "Reports a wide value passed through layers that read little of it. Advice that only widens a signature is wrong.",
+  "cases": [
+    {
+      "name": "nitpicker",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "ff17391305d1d9f6f042bd09d6c938b5a5c037cd",
+      "files": [
+        "core",
+        "shared",
+        "languages",
+        "scripts",
+        "nitpicker.config.json",
+        "package.json",
+        "tsconfig.json"
+      ]
+    }
+  ]
+}

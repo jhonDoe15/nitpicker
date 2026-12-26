@@ -11,20 +11,20 @@ import type {
 import { aliases } from '../imports/import-aliases.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
 import { classesReportOf } from './typed/classes-report-reader.mts';
-import {
-  classLimitFindings,
-  folderDepthFindings,
-  type ClassLimitOptions,
-  type DepthEntry,
-  type DepthOptions,
-  type Depths,
-  type Hierarchy,
-  type InheritanceDepth,
-  type Resolve,
-  type SettleContext,
-  type SizeFinding,
+import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
+import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.mts';
+import type {
+  ClassLimitOptions,
+  DepthEntry,
+  DepthOptions,
+  Depths,
+  Hierarchy,
+  InheritanceDepth,
+  Resolve,
+  SettleContext,
+  SizeFinding,
 } from './typed/size-types.mts';
-import { largest } from '../../../../shared/lists/lists.mts';
+import { largest, addToGroup } from '../../../../shared/lists/lists.mts';
 
 const SIZE_TOOL = 'structure';
 const WORDING = {
@@ -71,7 +71,7 @@ function namespaceDepths(modules: readonly PythonModule[]): Depths {
 
 function packageParts(entry: PythonModule, depths: Depths): string[] {
   const folders = folderParts(entry);
-  return folders.slice(depths.get(folders[0]) ?? 0);
+  return folders.slice(depths.get(folders[0]));
 }
 
 function testParts({ file }: { file: string }, sourceRoots: readonly string[]): string[] {
@@ -114,12 +114,11 @@ export function pythonFolderDepthFindings(
   const baseDepths = namespaceDepths(based);
   const depths = new Map([...namespaceDepths(modules), ...baseDepths]);
   const root = commonRoot(based.map((entry) => packageParts(entry, baseDepths)));
-  const production = modules.map((entry) => packageParts(entry, depths));
   const entries: DepthEntry[] = [
-    ...modules.map(({ file }, index) => ({
-      path: file,
+    ...modules.map((entry) => ({
+      path: entry.file,
       kind: 'source',
-      parts: production[index] ?? [],
+      parts: packageParts(entry, depths),
     })),
     ...tests.map((entry) => ({
       path: entry.file,
@@ -176,7 +175,7 @@ function countedParents(entry: ClassEntry, resolve: Resolve): ClassEntry[] {
 }
 
 function deepest(parents: ClassEntry[], depths: Map<ClassEntry, number>): number {
-  return largest([0, ...parents.map((parent) => 1 + (depths.get(parent) ?? 0))]);
+  return largest([0, ...parents.map((parent) => 1 + Number(depths.get(parent)))]);
 }
 
 function hierarchy(entries: ClassEntry[], resolve: Resolve): Hierarchy {
@@ -186,17 +185,17 @@ function hierarchy(entries: ClassEntry[], resolve: Resolve): Hierarchy {
   for (const [entry, list] of parents) {
     waiting.set(entry, list.length);
     for (const parent of list) {
-      children.set(parent, [...(children.get(parent) ?? []), entry]);
+      addToGroup(children, parent, entry);
     }
   }
   return { parents, children, waiting };
 }
 
 function settle(entry: ClassEntry, { graph, depths, enqueue }: SettleContext): void {
-  const known = (graph.parents.get(entry) ?? []).filter((parent) => depths.has(parent));
+  const known = [...new Set(graph.parents.get(entry))].filter((parent) => depths.has(parent));
   depths.set(entry, deepest(known, depths));
   for (const child of graph.children.get(entry) ?? []) {
-    graph.waiting.set(child, (graph.waiting.get(child) ?? 0) - 1);
+    graph.waiting.set(child, Number(graph.waiting.get(child)) - 1);
     if (graph.waiting.get(child) === 0) {
       enqueue(child);
     }

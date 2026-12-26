@@ -19,7 +19,7 @@ describe.skipIf(!pythonE2eEnabled)('nitpicker init then --all on a Python projec
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  it('runs a pyproject project without a setup error', () => {
+  it('runs a pyproject project without a setup error', async () => {
     const root = copyFixtureRepository({
       fixtureRoot: fixture,
       prefix: 'nitpicker-init-python-',
@@ -27,7 +27,7 @@ describe.skipIf(!pythonE2eEnabled)('nitpicker init then --all on a Python projec
     });
     roots.push(root);
     installPackages(root, ['-e', '.', 'coverage', 'mutmut', 'pytest', 'mypy']);
-    const result = runInitThenAll(root);
+    const result = await runInitThenAll(root);
 
     expect(result.init.exitCode, result.init.text).toBe(0);
     expect(result.init.text.split('\n').slice(0, 5)).toEqual([

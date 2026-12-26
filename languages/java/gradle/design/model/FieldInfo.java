@@ -1,7 +1,7 @@
 package nitpicker.designfacts.model;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.VariableTree;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
 
 public final class FieldInfo {
@@ -24,11 +24,10 @@ public final class FieldInfo {
   public boolean isPrivate() {
     return flags().contains(Modifier.PRIVATE)
         || flags().contains(Modifier.PROTECTED)
-        || owner.isRecord()
-        || owner.lombokPrivate;
+        || owner.lombok().privateFields();
   }
 
   public boolean isFinal() {
-    return flags().contains(Modifier.FINAL) || owner.isRecord() || owner.lombokFinal;
+    return flags().contains(Modifier.FINAL) || owner.isRecord() || owner.lombok().finalFields();
   }
 }

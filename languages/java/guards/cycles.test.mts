@@ -195,3 +195,25 @@ describe('package cycles next to feature cycles', () => {
     expect(result).toEqual([]);
   });
 });
+
+describe('the file a cycle is reported at', () => {
+  const modules = ['a.First', 'a.Second', 'b.Only'];
+  const edges = [edge('a.First', 'b.Only'), edge('b.Only', 'a.Second')];
+
+  it.each([
+    [
+      ['a.Second', 'b.Only'],
+      ['a/Second', 'b/Only'],
+    ],
+    [[], ['a/First', 'b/Only']],
+  ])('is one that exists when %j have a file', (existing, expected) => {
+    const result = cycleFindings(
+      { modules, edges, packageOf, fileOf, hasFile: (name) => existing.includes(name) },
+      'coupling',
+    );
+
+    expect(result.map(({ path }) => path)).toEqual(
+      expected.map((name) => `src/main/java/${name}.java`),
+    );
+  });
+});

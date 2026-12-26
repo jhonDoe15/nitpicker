@@ -56,6 +56,25 @@ const locate = (packageDirectory: string, fileName: string): string | undefined 
   packageDirectory === 'demo' ? `src/main/java/demo/${fileName}` : undefined;
 
 describe('parseForbiddenApiUses', () => {
+  it('keeps a violation waiting past a line that names no class', () => {
+    const report = [
+      'ERROR: Forbidden class/interface use: java.util.Date [legacy-date-time: Use java.time.]',
+      'WARNING: The class path does not hold demo.Missing',
+      'ERROR:   in demo.Legacy (Legacy.java:11)',
+    ].join('\n');
+
+    expect(parseForbiddenApiUses(report)).toEqual([
+      {
+        signature: 'java.util.Date',
+        rule: 'legacy-date-time',
+        text: 'Use java.time.',
+        className: 'demo.Legacy',
+        fileName: 'Legacy.java',
+        line: 11,
+      },
+    ]);
+  });
+
   it('pairs each violation with the class and line that follows it', () => {
     const use = (
       signature: string,
@@ -128,6 +147,28 @@ describe('readForbiddenApiFindings', () => {
       'Do not sleep in production code. Found: Thread.sleep.',
     ]);
     expect(() => parseAnalyzerReport({ findings }, 'java')).not.toThrow();
+  });
+
+  it('drops a thread or sleep use on a line the engine marked as cleared for its rule', () => {
+    const root = project();
+    const file = path.join(root, 'src/main/java/demo/Legacy.java');
+    const marks = [
+      { guards: 'thread-sleep', file, line: 15 },
+      { guards: 'thread-sleep', file, line: 16 },
+      { guards: 'new-thread', file: path.join(root, 'src/main/java/demo/Other.java'), line: 30 },
+    ];
+    writeFileSync(path.join(root, 'build/nitpicker/context-marks.json'), JSON.stringify(marks));
+
+    const findings = readForbiddenApiFindings(path.join(root, 'build/nitpicker'), {
+      locate,
+      projectRoot: root,
+    });
+
+    expect(findings.map(({ rule, location }) => [rule, location?.line])).toEqual([
+      ['legacy-date-time', 11],
+      ['new-thread', 16],
+      ['thread-sleep', 30],
+    ]);
   });
 
   it('numbers repeats of the same use in a class and ignores a missing report', () => {

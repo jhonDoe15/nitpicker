@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../../../typescript-api/typescript-api.mts';
-import { hash as hashText } from '../../../../../../shared/rules/finding-parts.mts';
+import { hash } from '../../../../../../shared/rules/finding-parts.mts';
 import { importEntries } from './import-entries.mts';
 import { declaredNames, referencedNames } from '../../../syntax/references.mts';
 import { leafTexts, normalizedTexts } from './tokens.mts';
@@ -11,8 +11,6 @@ import type {
   NamedStatement,
   PartsNode,
 } from '../typed/syntax-types.mts';
-
-const hash: (value: string) => string = hashText;
 
 export function declarationParts(node: PartsNode): TypeScript.Node[] {
   return [
@@ -37,9 +35,7 @@ function importBindings(sourceFile: TypeScript.SourceFile): Map<string, Binding>
 function statementNodes(statement: NamedStatement): TypeScript.Node[] {
   return ts.isVariableStatement(statement)
     ? [...statement.declarationList.declarations]
-    : [statement.name, ...declarationParts(statement)].flatMap((node) =>
-        node === undefined ? [] : [node],
-      );
+    : [statement.name, ...declarationParts(statement)].filter((node) => node !== undefined);
 }
 
 function statementNames(statement: NamedStatement): string[] {

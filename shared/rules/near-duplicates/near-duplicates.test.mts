@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COPIES } from '../../near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../near-duplicates/test-support/javascript.mts';
+import { rebuild } from '../../near-duplicates/tree/nodes.mts';
+import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { exceptionHint } from '../exceptions.mts';
 import { sharedFactFindings } from '../facts/evaluate.mts';
 import { firstOf } from '../facts/test-support/fact-fixtures.mts';
@@ -50,6 +52,14 @@ function messageOf(name: string) {
   return findings(unitsOf()).find(({ symbol }) => symbol === name)?.message;
 }
 
+function withoutClassValues(tree: TreeNode): TreeNode {
+  return rebuild(tree, ({ text, ...node }: TreeNode, children: TreeNode[]) => ({
+    ...node,
+    ...(text === undefined || node.kind === 'type' ? {} : { text }),
+    children,
+  }));
+}
+
 function hint() {
   return exceptionHint(RULE, FILE);
 }
@@ -67,7 +77,7 @@ describe('near-duplicate over near-duplicate units', () => {
     ).toEqual([
       [RULE, FILE, `${RULE}:${FILE}#addWeights|${FILE}#sumWeights`, 'sumWeights', 34],
       [RULE, FILE, `${RULE}:${FILE}#alignBottom|${FILE}#alignTop`, 'alignTop', 22],
-      [RULE, FILE, `${RULE}:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`, 'jwtMiddleware', 54],
+      [RULE, FILE, `${RULE}-run:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`, 'jwtMiddleware', 54],
       [RULE, FILE, `${RULE}:${FILE}#readUri|${FILE}#readUrl`, 'readUrl', 1],
     ]);
   });
@@ -87,6 +97,17 @@ describe('near-duplicate over near-duplicate units', () => {
     );
   });
 
+  it('advises a generic where the differing part is a type that cannot be passed', () => {
+    const units = unitsOf(COPIES.split('\n').slice(0, 20).join('\n'));
+    const [found] = findings(
+      units.map((unit) => ({ ...unit, tree: withoutClassValues(unit.tree) })),
+    );
+
+    expect(found?.message).toBe(
+      `readUrl is a copy of readUri (${FILE}:10) apart from 1 type (URL / URI). Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor. ${hint()}`,
+    );
+  });
+
   it('gives the lines of a shared run on both sides', () => {
     expect(messageOf('jwtMiddleware')).toBe(
       `jwtMiddleware is a copy of jwkMiddleware (${FILE}:65) in lines 58-61 here and 67-70 there. Extract lines 58-61 into one function, and call it from both places. ${hint()}`,
@@ -100,13 +121,17 @@ describe('near-duplicate over near-duplicate units', () => {
     ].filter(({ name, file }) => name !== 'readUri' || file === FILE);
     const excepted = (rule: string, file?: string) => rule === RULE && file === 'src/url.js';
 
-    const pair = `${RULE}:${FILE}#readUri|src/url.js#readUrl`;
     const identities = findings(units).map(({ identity }) => identity);
 
-    expect(identities.filter((identity) => identity === pair)).toEqual([pair]);
-    expect(findings(units, excepted).map(({ identity }) => identity)).toEqual(
-      identities.filter((identity) => !identity.includes('src/url.js')),
-    );
+    expect(identities.filter((identity) => identity.includes('src/url.js#readUrl'))).toEqual([
+      `${RULE}:${FILE}#readUri|${FILE}#readUrl|src/url.js#readUrl`,
+    ]);
+    expect(findings(units, excepted).map(({ identity }) => identity)).toEqual([
+      `${RULE}:${FILE}#addWeights|${FILE}#sumWeights`,
+      `${RULE}:${FILE}#alignBottom|${FILE}#alignTop`,
+      `${RULE}-run:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`,
+      `${RULE}:${FILE}#readUri|${FILE}#readUrl`,
+    ]);
   });
 
   it('leaves large copies that differ in names and literals to the clone analyzer, not rewritten ones', () => {

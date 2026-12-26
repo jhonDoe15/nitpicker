@@ -1,5 +1,5 @@
 import { namedErrorProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-dropped-subscription-handle.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-dropped-handle-', 'dropped');
 
@@ -11,6 +11,11 @@ declare const input: {
   once(l: () => void): IDisposable;
   onDidBlur(l: () => void): () => void;
   fire(): void;
+};
+declare const view: {
+  onDidZoom(l: () => void): { dispose(force?: boolean): void };
+  onDidPan(l: () => void): { dispose(reason: string): void };
+  onDidScroll(l: () => void): IDisposable | Subscription;
 };
 declare const maybeInput: typeof input | undefined;
 declare const stream: {
@@ -27,7 +32,7 @@ const inClass = (body: string) => withPrelude(`class Widget { ${body} dispose() 
 const ok = (code: string) => typed(code);
 const bad = (code: string, name: string) => typed(code, name);
 
-tester.run('no-dropped-subscription-handle', rule, {
+tester.run('no-dropped-subscription-handle', {
   valid: [
     ok(
       inClass(
@@ -64,6 +69,12 @@ tester.run('no-dropped-subscription-handle', rule, {
         'constructor() { const store2 = { add(x: IDisposable) { return x; } }; store2.add(input.onDidFocus(() => {})); }',
       ),
     ),
+    ok(inClass('constructor() { view.onDidPan(() => {}); }')),
+    ok(
+      inClass(
+        'registerThing(l: () => void): IDisposable { return { dispose() {} }; } constructor() { this.registerThing(() => {}); }',
+      ),
+    ),
   ],
   invalid: [
     bad(inClass('start() { maybeInput?.onDidBlur(() => {}); }'), 'maybeInput?.onDidBlur'),
@@ -83,5 +94,12 @@ tester.run('no-dropped-subscription-handle', rule, {
       withPrelude('class Widget { ngOnDestroy() {} init() { stream.subscribe(() => {}); } }'),
       'stream.subscribe',
     ),
+    bad(inClass('constructor() { view.onDidZoom(() => {}); }'), 'view.onDidZoom'),
+    bad(inClass('constructor() { view.onDidScroll(() => {}); }'), 'view.onDidScroll'),
   ],
+});
+
+typescriptRuleTester().run('no-dropped-subscription-handle without types', {
+  valid: ['input.onDidFocus(() => {});'],
+  invalid: [],
 });

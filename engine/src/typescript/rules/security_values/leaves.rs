@@ -1,15 +1,27 @@
-//! `leafValues` of `security-values.mts` and `member-values.mts`: the values an expression can end up as,
-//! through conditionals, `const` and written variables, object and enum members and class fields.
+//! The values an expression can end up as, through conditionals, `const` and written variables, object and enum
+//! members and class fields.
 use super::{defs, flattened_properties, member_name, property_named, resolve_constant, resolved_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::{js_number, string_value};
+use crate::typescript::rules::writes::syntax::string_value;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const MAX_DEPTH: usize = 8;
 const TEXT_PRESERVING_METHODS: [&str; 4] = ["toLowerCase", "toUpperCase", "trim", "toString"];
-const FUNCTION_SCOPES: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "Program"];
-const WRAPPERS: [&str; 4] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression"];
+const FUNCTION_SCOPES: [&str; 4] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "Program",
+];
+const WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+];
 const PATTERNS: [&str; 4] = ["ObjectPattern", "ArrayPattern", "RestElement", "Property"];
 
 type Expansion<'s> = (Vec<Node<'s>>, Vec<Node<'s>>);
@@ -23,10 +35,19 @@ pub fn lookup_values<'s>(scopes: &Scopes<'_, 's>, object: Option<Node<'s>>) -> O
     let resolved = resolved_value(scopes, object);
     if let Some(array) = resolved.filter(|array| array.is("ArrayExpression")) {
         let elements = array.list("elements");
-        let values: Vec<Node> = elements.iter().flatten().copied().filter(|element| !element.is("SpreadElement")).collect();
+        let values: Vec<Node> = elements
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|element| !element.is("SpreadElement"))
+            .collect();
         return (values.len() == elements.len()).then_some(values);
     }
-    let entries = if resolved.is_some_and(|object| object.is("ObjectExpression")) { flattened_properties(scopes, object) } else { Vec::new() };
+    let entries = if resolved.is_some_and(|object| object.is("ObjectExpression")) {
+        flattened_properties(scopes, object)
+    } else {
+        Vec::new()
+    };
     let plain = !entries.is_empty() && entries.iter().all(|entry| entry.is("Property"));
     plain.then(|| entries.iter().filter_map(|entry| entry.node("value")).collect())
 }
@@ -34,7 +55,7 @@ pub fn lookup_values<'s>(scopes: &Scopes<'_, 's>, object: Option<Node<'s>>) -> O
 fn key_name(key: Option<Node>, computed: bool) -> Option<String> {
     let key = key?;
     if !computed && key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if !key.is("Literal") {
         return None;
@@ -43,8 +64,8 @@ fn key_name(key: Option<Node>, computed: bool) -> Option<String> {
         Value::Text(..) => string_value(Some(key)),
         Value::Number(number) => Some(js_number(number)),
         Value::Bool(flag) => Some(flag.to_string()),
-        _ if key.get("bigint") != Value::Null => key.text("bigint").map(|text| text.into_owned()),
-        _ if key.get("regex") != Value::Null => key.text("raw").map(|raw| raw.into_owned()),
+        _ if key.get("bigint") != Value::Null => key.text("bigint").map(Cow::into_owned),
+        _ if key.get("regex") != Value::Null => key.text("raw").map(Cow::into_owned),
         _ => Some("null".to_string()),
     }
 }
@@ -55,13 +76,19 @@ struct MemberValue<'s> {
 }
 
 fn enum_value<'s>(declaration: Node<'s>, name: &str) -> Option<MemberValue<'s>> {
-    let members = declaration.node("body").map(|body| body.nodes("members")).unwrap_or_else(|| declaration.nodes("members"));
-    let member = members.into_iter().find(|entry| key_name(entry.node("id"), false).as_deref() == Some(name))?;
-    member.node("initializer").map(|value| MemberValue { fixed: true, value })
+    let members = declaration
+        .node("body")
+        .map_or_else(|| declaration.nodes("members"), |body| body.nodes("members"));
+    let member = members
+        .into_iter()
+        .find(|entry| key_name(entry.node("id"), false).as_deref() == Some(name))?;
+    member
+        .node("initializer")
+        .map(|value| MemberValue { fixed: true, value })
 }
 
 fn class_elements(class: Node) -> Vec<Node> {
-    class.node("body").map(|body| body.nodes("body")).unwrap_or_default()
+    class.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 fn field_value<'s>(class: Node<'s>, name: &str, is_static: bool) -> Option<MemberValue<'s>> {
@@ -71,14 +98,17 @@ fn field_value<'s>(class: Node<'s>, name: &str, is_static: bool) -> Option<Membe
             && element.node("value").is_some()
             && key_name(element.node("key"), element.flag("computed")).as_deref() == Some(name)
     })?;
-    field.node("value").map(|value| MemberValue { fixed: field.flag("readonly"), value })
+    field.node("value").map(|value| MemberValue {
+        fixed: field.flag("readonly"),
+        value,
+    })
 }
 
 fn parameter_default<'s>(class: Node<'s>, name: &str) -> Option<MemberValue<'s>> {
     let constructor = class_elements(class)
         .into_iter()
         .find(|element| element.is("MethodDefinition") && element.text("kind").as_deref() == Some("constructor"))?;
-    let parameters = constructor.node("value").map(|value| value.nodes("params")).unwrap_or_default();
+    let parameters = constructor.node("value").map_or_default(|value| value.nodes("params"));
     let property = parameters
         .into_iter()
         .filter(|parameter| parameter.is("TSParameterProperty"))
@@ -121,7 +151,11 @@ fn declared_member_value<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>, name: &s
     if owner.is("TSEnumDeclaration") {
         return enum_value(owner, name);
     }
-    if is_class(owner) { field_value(owner, name, true) } else { None }
+    if is_class(owner) {
+        field_value(owner, name, true)
+    } else {
+        None
+    }
 }
 
 fn member_expansion<'s>(scopes: &Scopes<'_, 's>, resolved: Node<'s>) -> Expansion<'s> {
@@ -130,13 +164,19 @@ fn member_expansion<'s>(scopes: &Scopes<'_, 's>, resolved: Node<'s>) -> Expansio
     if let Some(target) = name.as_deref().and_then(|name| property_named(scopes, object, name)) {
         return (Vec::new(), vec![target]);
     }
-    if resolved.flag("computed") && name.is_none() && let Some(values) = lookup_values(scopes, object) {
+    if resolved.flag("computed")
+        && name.is_none()
+        && let Some(values) = lookup_values(scopes, object)
+    {
         return (Vec::new(), values);
     }
     let Some(name) = name else { return leaf(resolved) };
     match declared_member_value(scopes, resolved, &name) {
         None => leaf(resolved),
-        Some(declared) => (if declared.fixed { Vec::new() } else { vec![resolved] }, vec![declared.value]),
+        Some(declared) => (
+            if declared.fixed { Vec::new() } else { vec![resolved] },
+            vec![declared.value],
+        ),
     }
 }
 
@@ -152,7 +192,13 @@ struct Target<'s> {
 
 /// ESLint's pattern visitor looks through type wrappers at any depth inside a pattern or a loop head.
 fn target_of(identifier: Node) -> Target {
-    let mut target = Target { defaults: Vec::new(), top: identifier, patterned: false, wrappers: 0, satisfies: false };
+    let mut target = Target {
+        defaults: Vec::new(),
+        top: identifier,
+        patterned: false,
+        wrappers: 0,
+        satisfies: false,
+    };
     while let Some(parent) = target.top.parent() {
         let top = target.top;
         if parent.is("AssignmentPattern") && parent.node("left") == Some(top) {
@@ -185,16 +231,24 @@ fn pattern_defaults(identifier: Node) -> (Vec<Node>, Node) {
 
 fn loop_right<'s>(statement: Option<Node<'s>>, left: Node<'s>) -> Option<Node<'s>> {
     let statement = statement.filter(|statement| matches!(statement.kind(), "ForInStatement" | "ForOfStatement"))?;
-    if statement.node("left") == Some(left) { statement.node("right") } else { None }
+    if statement.node("left") == Some(left) {
+        statement.node("right")
+    } else {
+        None
+    }
 }
 
 /// The `writeExpr` of each write reference ESLint makes for a declared name.
 pub fn declared_writes(definition: Node) -> Vec<Node> {
     let (mut writes, top) = pattern_defaults(definition);
-    let declarator = top.parent().filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("id") == Some(top));
+    let declarator = top
+        .parent()
+        .filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("id") == Some(top));
     if let Some(declarator) = declarator {
         let declaration = declarator.parent();
-        let init = declarator.node("init").or_else(|| declaration.and_then(|declaration| loop_right(declaration.parent(), declaration)));
+        let init = declarator
+            .node("init")
+            .or_else(|| declaration.and_then(|declaration| loop_right(declaration.parent(), declaration)));
         writes.extend(init);
     }
     writes
@@ -203,16 +257,23 @@ pub fn declared_writes(definition: Node) -> Vec<Node> {
 /// The catch clause whose parameter takes the writes of a `var` of the same name declared in its body: ESLint
 /// resolves the declarator's write in the catch scope.
 fn catching_clause(name: Node) -> Option<Node> {
+    clause_declaring(name, &FUNCTION_SCOPES)
+}
+
+/// The `catch` whose parameter a `var` of the same name declares again, inside the nearest of the scopes.
+pub fn clause_declaring<'v>(name: Node<'v>, scopes: &[&str]) -> Option<Node<'v>> {
     let text = name.name()?;
     let declaration = name.ancestors().find(|node| node.is("VariableDeclaration"))?;
     if declaration.text("kind").as_deref() != Some("var") {
         return None;
     }
     for owner in declaration.ancestors() {
-        if FUNCTION_SCOPES.contains(&owner.kind()) {
+        if scopes.contains(&owner.kind()) {
             return None;
         }
-        let param = owner.node("param").filter(|param| owner.is("CatchClause") && param.is("Identifier"));
+        let param = owner
+            .node("param")
+            .filter(|param| owner.is("CatchClause") && param.is("Identifier"));
         if param.is_some_and(|param| param.name().as_deref() == Some(text.as_ref())) {
             return Some(owner);
         }
@@ -222,13 +283,14 @@ fn catching_clause(name: Node) -> Option<Node> {
 
 /// The `var` declarations of a catch parameter's name in the clause's body, outside nested functions.
 fn caught_names<'s>(clause: Node<'s>, name: &str) -> Vec<Node<'s>> {
-    let body = clause.node("body").map(|body| body.descendants()).unwrap_or_default();
+    let body = clause.node("body").map_or_default(|body| body.descendants());
     body.into_iter()
         .filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
         .filter(|node| catching_clause(*node) == Some(clause))
         .filter(|node| {
             let (_, top) = pattern_defaults(*node);
-            top.parent().is_some_and(|declarator| declarator.is("VariableDeclarator") && declarator.node("id") == Some(top))
+            top.parent()
+                .is_some_and(|declarator| declarator.is("VariableDeclarator") && declarator.node("id") == Some(top))
         })
         .collect()
 }
@@ -248,7 +310,7 @@ pub fn assigned_writes(identifier: Node) -> Vec<Node> {
     writes
 }
 
-/// `writtenValues` of `member-values.mts`: the defaults of every definition and the `writeExpr` of every write.
+/// The defaults of every definition and the `writeExpr` of every write.
 pub fn written_values<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Node<'s>> {
     writes_of(scopes, identifier, true)
 }
@@ -265,8 +327,12 @@ pub fn caught_declarations<'s>(clause: Node<'s>, name: &str) -> Vec<Node<'s>> {
 }
 
 fn writes_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, defaults: bool) -> Vec<Node<'s>> {
-    let Some(name) = identifier.name() else { return Vec::new() };
-    let Some(variable) = super::variable_of(scopes, identifier) else { return Vec::new() };
+    let Some(name) = identifier.name() else {
+        return Vec::new();
+    };
+    let Some(variable) = super::variable_of(scopes, identifier) else {
+        return Vec::new();
+    };
     let definitions = defs(scopes, identifier);
     let mut found: Vec<Node> = Vec::new();
     let mut add = |node: Node<'s>| {
@@ -276,12 +342,15 @@ fn writes_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, defaults: bool) 
     };
     for definition in definitions.iter().filter(|_| defaults) {
         let default = definition.name.parent().filter(|parent| parent.is("AssignmentPattern"));
-        default.and_then(|parent| parent.node("right")).into_iter().for_each(&mut add);
+        default
+            .and_then(|parent| parent.node("right"))
+            .into_iter()
+            .for_each(&mut add);
     }
     let names: Vec<Node> = definitions.iter().map(|definition| definition.name).collect();
     for definition in &definitions {
         let caught = definition.kind == DefKind::Variable && catching_clause(definition.name).is_some();
-        if matches!(definition.kind, DefKind::Variable | DefKind::Parameter | DefKind::CatchClause) && !caught {
+        if definition.kind.is_binding() && !caught {
             declared_writes(definition.name).into_iter().for_each(&mut add);
         }
         if definition.kind == DefKind::CatchClause && definition.node.node("param") == Some(definition.name) {
@@ -299,9 +368,14 @@ fn writes_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, defaults: bool) 
 }
 
 fn for_of_elements<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Vec<Node<'s>>> {
-    let definition = defs(scopes, identifier).into_iter().next().filter(|definition| definition.kind == DefKind::Variable)?;
+    let definition = defs(scopes, identifier)
+        .into_iter()
+        .next()
+        .filter(|definition| definition.kind == DefKind::Variable)?;
     let declaration = definition.node.parent()?;
-    let statement = declaration.parent().filter(|statement| statement.is("ForOfStatement"))?;
+    let statement = declaration
+        .parent()
+        .filter(|statement| statement.is("ForOfStatement"))?;
     let direct = definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     let constant = declaration.text("kind").as_deref() == Some("const");
     if statement.node("left") != Some(declaration) || !direct || !constant {
@@ -312,7 +386,8 @@ fn for_of_elements<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<
 
 fn call_expansion(resolved: Node) -> Expansion {
     let callee = resolved.node("callee").filter(|callee| callee.is("MemberExpression"));
-    let preserving = callee.is_some_and(|callee| member_name(callee).is_some_and(|name| TEXT_PRESERVING_METHODS.contains(&name.as_str())));
+    let preserving = callee
+        .is_some_and(|callee| member_name(callee).is_some_and(|name| TEXT_PRESERVING_METHODS.contains(&name.as_str())));
     match callee.and_then(|callee| callee.node("object")) {
         Some(object) if preserving => (Vec::new(), vec![object]),
         _ => leaf(resolved),
@@ -321,8 +396,22 @@ fn call_expansion(resolved: Node) -> Expansion {
 
 fn expansion_of<'s>(scopes: &Scopes<'_, 's>, resolved: Node<'s>) -> Expansion<'s> {
     match resolved.kind() {
-        "ConditionalExpression" => (Vec::new(), resolved.node("consequent").into_iter().chain(resolved.node("alternate")).collect()),
-        "LogicalExpression" => (Vec::new(), resolved.node("left").into_iter().chain(resolved.node("right")).collect()),
+        "ConditionalExpression" => (
+            Vec::new(),
+            resolved
+                .node("consequent")
+                .into_iter()
+                .chain(resolved.node("alternate"))
+                .collect(),
+        ),
+        "LogicalExpression" => (
+            Vec::new(),
+            resolved
+                .node("left")
+                .into_iter()
+                .chain(resolved.node("right"))
+                .collect(),
+        ),
         "Identifier" => match for_of_elements(scopes, resolved) {
             Some(elements) => (Vec::new(), elements),
             None => (vec![resolved], written_values(scopes, resolved)),
@@ -342,7 +431,9 @@ pub fn leaf_values<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Vec<N
     while at < pending.len() {
         let (node, depth) = pending[at];
         at += 1;
-        let Some(resolved) = resolve_constant(scopes, node.map(unwrapped)).map(unwrapped) else { continue };
+        let Some(resolved) = resolve_constant(scopes, node.map(unwrapped)).map(unwrapped) else {
+            continue;
+        };
         if depth > MAX_DEPTH || !expanded.insert(resolved.index) {
             continue;
         }

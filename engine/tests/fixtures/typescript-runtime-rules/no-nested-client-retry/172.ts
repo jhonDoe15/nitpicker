@@ -1,0 +1,1 @@
+import { SNSClient, PublishCommand, ThrottlingException } from "@aws-sdk/client-sns"; const sns = new SNSClient({}); async function run(messages) { let model = "a"; for (let attempt = 0; attempt < 3; attempt++) { try { return await sns.send(new PublishCommand({ Message })); } catch (error) { if (error instanceof ThrottlingException) continue; throw error; } } }

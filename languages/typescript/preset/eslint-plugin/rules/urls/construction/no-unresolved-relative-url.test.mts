@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unresolved-relative-url.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'location' | 'redirect' | 'relative') 
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unresolved-relative-url', rule, {
+tester.run('no-unresolved-relative-url', {
   valid: [
     'const next = new URL(res.headers.location, url);',
     'const next = new URL(res.headers.get("location"), request.url);',
@@ -30,9 +29,18 @@ tester.run('no-unresolved-relative-url', rule, {
     'res.redirect("/login");',
     'function f() { const target = res.headers.location; if (/^https?:/.test(target)) { fetch(target); } }',
     'axios.get(res.headers.etag);',
+    'fetch(target);',
+    'function f(target) { fetch(target); }',
+    'let target; fetch(target);',
+    'const next = new URL(res.headers["get"]("location"));',
+    'const next = new URL(map.get("location"));',
+    'const [location] = parts; const next = new URL(location);',
+    'const a = b; const b = a; const next = new URL(a);',
+    'const t = res.headers.location; const next = isAbsolute(t) ? new URL(t) : base;',
   ],
   invalid: [
     flagged('const next = new URL(res.headers.location);', 'location'),
+    flagged('const next = new URL(res.getHeader("location"));', 'location'),
     flagged('const next = new URL(res.headers["location"]);', 'location'),
     flagged('const next = new URL(res.headers.get("location")!);', 'location'),
     flagged('const next = new URL(response.headers.get("Location"));', 'location'),
@@ -42,6 +50,12 @@ tester.run('no-unresolved-relative-url', rule, {
       'function fetchJson(url, redirects) { return fetchJson(res.headers.location, redirects + 1); }',
       'location',
     ),
+    flagged('const fetchJson = (url, n) => fetchJson(res.headers.location, n + 1);', 'location'),
+    flagged(
+      'const fetchJson = function (url, n) { return fetchJson(res.headers.location, n + 1); };',
+      'location',
+    ),
+    flagged('app.use(function () { fetch(res.headers.location); });', 'location'),
     flagged('https.get(res.headers.location, cb);', 'location'),
     flagged('axios.get(response.headers.location);', 'location'),
     flagged(`return Response.redirect(\`\${pages.error}?error=Configuration\`);`, 'redirect'),

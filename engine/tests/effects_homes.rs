@@ -30,7 +30,12 @@ fn rows(folder: &Path, modules: &[Value], arguments: &[&str]) -> Vec<Vec<String>
     let request = folder.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
     let binary = env!("CARGO_BIN_EXE_nitpicker-engine");
-    let run = Command::new(binary).arg("effects").arg(&request).args(arguments).output().expect("engine runs");
+    let run = Command::new(binary)
+        .arg("effects")
+        .arg(&request)
+        .args(arguments)
+        .output()
+        .expect("engine runs");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let of = |module: &Value| {
         let text = std::fs::read_to_string(module["output"].as_str().expect("path")).expect("report");
@@ -45,7 +50,13 @@ fn three(folder: &Path, helper: &str) -> Vec<Value> {
     let (stubs, client, store) = (classes("stubs"), classes("homes/client"), classes("homes/store"));
     vec![
         module(folder, "caller", &classes("homes/caller"), &[helper], &[helper]),
-        module(folder, "helper", &classes("homes/helper"), &[&stubs, &client, &store], &[&store]),
+        module(
+            folder,
+            "helper",
+            &classes("homes/helper"),
+            &[&stubs, &client, &store],
+            &[&store],
+        ),
         module(folder, "store", &store, &[&stubs, &client], &[]),
     ]
 }
@@ -64,7 +75,11 @@ fn a_helper_does_io_through_a_library_only_its_own_module_sees() {
 #[test]
 fn every_module_on_its_own_misses_it_as_the_java_pass_does() {
     let folder = work("consumer");
-    let found = rows(&folder, &three(&folder, &classes("homes/helper")), &["--debug", "effects-view=consumer"]);
+    let found = rows(
+        &folder,
+        &three(&folder, &classes("homes/helper")),
+        &["--debug", "effects-view=consumer"],
+    );
     assert!(found.iter().all(Vec::is_empty), "{found:?}");
 }
 
@@ -72,16 +87,30 @@ fn every_module_on_its_own_misses_it_as_the_java_pass_does() {
 fn the_result_does_not_depend_on_the_number_of_threads() {
     let folder = work("threads");
     let modules = three(&folder, &classes("homes/helper"));
-    let files = ["caller.json", "caller.dump", "helper.json", "helper.dump", "store.json", "store.dump"];
+    let files = [
+        "caller.json",
+        "caller.dump",
+        "helper.json",
+        "helper.dump",
+        "store.json",
+        "store.dump",
+    ];
     let request = folder.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
     let with = |threads: &str| {
         let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-        let run = engine.arg("effects").arg(&request).env("RAYON_NUM_THREADS", threads).output().expect("runs");
+        let run = engine
+            .arg("effects")
+            .arg(&request)
+            .env("RAYON_NUM_THREADS", threads)
+            .output()
+            .expect("runs");
         assert!(run.status.success());
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).expect("file");
         let written = files.map(read);
-        files.iter().for_each(|name| std::fs::remove_file(folder.join(name)).expect("removed"));
+        for name in &files {
+            std::fs::remove_file(folder.join(name)).expect("removed");
+        }
         written
     };
     assert_eq!(with("8"), with("1"));
@@ -92,7 +121,13 @@ fn a_dependency_is_read_as_its_own_module_saw_it() {
     let folder = work("as-seen");
     let (helper, client, stubs) = (classes("homes/helper"), classes("homes/client"), classes("stubs"));
     let modules = [
-        module(&folder, "caller", &classes("homes/caller"), &[&helper, &client, &stubs], &[&helper]),
+        module(
+            &folder,
+            "caller",
+            &classes("homes/caller"),
+            &[&helper, &client, &stubs],
+            &[&helper],
+        ),
         module(&folder, "helper", &helper, &[], &[]),
     ];
     assert!(rows(&folder, &modules, &[])[0].is_empty());
@@ -103,7 +138,9 @@ fn a_dependency_is_read_as_its_own_module_saw_it() {
 fn jar(file: &Path, entries: &[(&str, Vec<u8>)]) {
     let mut packed = zip::ZipWriter::new(std::fs::File::create(file).expect("jar"));
     for (name, bytes) in entries {
-        packed.start_file(*name, zip::write::SimpleFileOptions::default()).expect("entry");
+        packed
+            .start_file(*name, zip::write::SimpleFileOptions::default())
+            .expect("entry");
         packed.write_all(bytes).expect("bytes");
     }
     packed.finish().expect("jar");
@@ -114,13 +151,21 @@ fn a_jar_class_that_differs_from_the_class_of_the_module_is_not_read_from_its_an
     let folder = work("stale");
     let (helper, client, stubs) = (classes("homes/helper"), classes("homes/client"), classes("stubs"));
     let mut bytes = std::fs::read(classes("homes/helper/d/Helper.class")).expect("class");
-    let file = String::from_utf8_lossy(&bytes).find("Helper.java").expect("source file name");
+    let file = String::from_utf8_lossy(&bytes)
+        .find("Helper.java")
+        .expect("source file name");
     bytes[file] = b'h';
     let old = folder.join("helper-old.jar");
     jar(&old, &[("d/Helper.class", bytes)]);
     let old = old.to_str().unwrap();
     let modules = [
-        module(&folder, "caller", &classes("homes/caller"), &[old, &client, &stubs], &[old]),
+        module(
+            &folder,
+            "caller",
+            &classes("homes/caller"),
+            &[old, &client, &stubs],
+            &[old],
+        ),
         module(&folder, "helper", &helper, &[], &[]),
     ];
     assert_eq!(rows(&folder, &modules, &[])[0], vec![DIRECT.to_string()]);
@@ -139,7 +184,10 @@ fn a_jar_that_packs_a_module_with_other_classes_reads_the_module_from_its_analys
     let found = rows(&folder, &three(&folder, packed.to_str().unwrap()), &[]);
     assert_eq!(found[0], vec![DIRECT.to_string(), THROUGH.to_string()]);
     let dump = std::fs::read_to_string(folder.join("caller.dump")).expect("dump");
-    assert!(dump.contains("M d/Helper.fetch(Ljava/lang/String;)Ljava/lang/Object; ext=1"), "{dump}");
+    assert!(
+        dump.contains("M d/Helper.fetch(Ljava/lang/String;)Ljava/lang/Object; ext=1"),
+        "{dump}"
+    );
 }
 
 #[test]
@@ -147,8 +195,14 @@ fn a_dependency_no_module_of_the_run_compiled_is_analysed_by_the_module_that_use
     let folder = work("alone");
     let (helper, store) = (classes("homes/helper"), classes("homes/store"));
     let (client, stubs) = (classes("homes/client"), classes("stubs"));
-    let libraries = [&helper, &store, &client, &stubs].map(|entry| entry.as_str());
-    let caller = module(&folder, "caller", &classes("homes/caller"), &libraries, &[&helper, &store]);
+    let libraries = [&helper, &store, &client, &stubs].map(String::as_str);
+    let caller = module(
+        &folder,
+        "caller",
+        &classes("homes/caller"),
+        &libraries,
+        &[&helper, &store],
+    );
     let found = rows(&folder, &[caller], &[]);
     assert_eq!(found[0], vec![DIRECT.to_string(), THROUGH.to_string()]);
 }
@@ -177,4 +231,31 @@ fn an_unknown_view_is_a_usage_error() {
     let run = Command::new(binary).args(arguments).output().expect("engine runs");
     assert_eq!(run.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&run.stderr).contains("effects-view takes consumer"));
+}
+
+#[test]
+fn classes_and_summaries_are_dropped_after_their_last_reader() {
+    let folder = work("stats");
+    let stats = folder.join("stats.json");
+    let debug = format!("effects-stats={}", stats.display());
+    rows(&folder, &three(&folder, &classes("homes/helper")), &["--debug", &debug]);
+    let stats: Value = serde_json::from_str(&std::fs::read_to_string(stats).expect("stats")).expect("json");
+    let held = |key: &str| -> Vec<u64> {
+        let modules = stats["modules"].as_array().expect("modules");
+        modules
+            .iter()
+            .map(|module| module[key].as_u64().expect("count"))
+            .collect()
+    };
+    assert_eq!(held("summaries"), vec![1, 1, 0]);
+    let count = |module: &str| {
+        let files = walkdir::WalkDir::new(classes(module))
+            .into_iter()
+            .filter_map(Result::ok);
+        files
+            .filter(|file| file.path().extension().is_some_and(|kind| kind == "class"))
+            .count() as u64
+    };
+    assert_eq!(held("classes"), vec![count("homes/store"), count("homes/helper"), 0]);
+    assert_eq!(stats["decodedAgain"], json!(0));
 }

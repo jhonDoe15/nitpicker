@@ -4,7 +4,12 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
 
-const JSON_DATA_HOLDERS: [&str; 4] = ["Property", "ArrayExpression", "ConditionalExpression", "LogicalExpression"];
+const JSON_DATA_HOLDERS: [&str; 4] = [
+    "Property",
+    "ArrayExpression",
+    "ConditionalExpression",
+    "LogicalExpression",
+];
 const REACT_NULL_HOSTS: [&str; 2] = ["useRef", "createContext"];
 
 fn path_name<'v>(node: Node<'v>, path: &[&str]) -> Option<std::borrow::Cow<'v, str>> {
@@ -46,18 +51,28 @@ fn allowed_null_literal(node: Node, react: bool) -> bool {
 }
 
 fn react_null_type(node: Node) -> bool {
-    node.ancestors().any(|ancestor| ancestor.is("TSTypeParameterInstantiation") && ancestor.parent().is_some_and(is_react_null_host))
+    node.ancestors().any(|ancestor| {
+        ancestor.is("TSTypeParameterInstantiation") && ancestor.parent().is_some_and(is_react_null_host)
+    })
 }
 
 fn matches(form: &str, node: Node) -> bool {
     match form {
         "promise-chain" => {
-            node.is("CallExpression") && path_name(node, &["callee", "property"]).is_some_and(|name| matches!(name.as_ref(), "then" | "catch" | "finally"))
+            node.is("CallExpression")
+                && path_name(node, &["callee", "property"])
+                    .is_some_and(|name| matches!(name.as_ref(), "then" | "catch" | "finally"))
         }
-        "default-export-declaration" => node.is("ExportDefaultDeclaration") && !node.ancestors().any(is_module_augmentation),
-        "default-export-specifier" => node.is("ExportSpecifier") && path_name(node, &["exported"]).as_deref() == Some("default"),
+        "default-export-declaration" => {
+            node.is("ExportDefaultDeclaration") && !node.ancestors().any(is_module_augmentation)
+        }
+        "default-export-specifier" => {
+            node.is("ExportSpecifier") && path_name(node, &["exported"]).as_deref() == Some("default")
+        }
         "null-literal" | "null-literal-react" => {
-            node.is("Literal") && node.text("raw").as_deref() == Some("null") && !allowed_null_literal(node, form == "null-literal-react")
+            node.is("Literal")
+                && node.text("raw").as_deref() == Some("null")
+                && !allowed_null_literal(node, form == "null-literal-react")
         }
         "null-type" => node.is("TSNullKeyword"),
         "null-type-react" => node.is("TSNullKeyword") && !react_null_type(node),
@@ -66,7 +81,10 @@ fn matches(form: &str, node: Node) -> bool {
 }
 
 fn bans(context: &Context, rule: &str) -> Vec<(String, String)> {
-    context.setting(&format!("{rule}.bans")).and_then(|bans| serde_json::from_str(bans).ok()).unwrap_or_default()
+    context
+        .setting(&format!("{rule}.bans"))
+        .and_then(|bans| serde_json::from_str(bans).ok())
+        .unwrap_or_default()
 }
 
 fn check(context: &mut Context, rule: &str) {

@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addDependency,
-  addRaw,
-  arrayElements,
-  declaredEntries,
-  removeFromArray,
-  removeKeyLines,
-  scanToml,
-} from '../typed/recipe-views.mts';
-import type { TextEdit } from '../typed/recipe-views.mts';
+import { addDependency, addRaw, declaredEntries } from './pyproject-layout.mts';
+import { arrayElements, scanToml } from './toml-scan.mts';
+import { removeFromArray, removeKeyLines } from './toml-edits.mts';
+import type { TextEdit } from '../../typed/fix-types.mts';
 
 function applied(text: string, edit: TextEdit | undefined): string {
   if (edit === undefined) {
@@ -191,5 +185,115 @@ describe('removals and moves', () => {
       PEP621.replace('    "click",\n', '    "click",\n    "pytest>=8",\n'),
     );
     expect(addRaw('[tool.other]\n', dev)).toBeUndefined();
+  });
+});
+
+describe('dependency lists of every layout', () => {
+  const groups = (text: string) =>
+    declaredEntries(text).map(({ group, normalized }) => `${group} ${normalized}`);
+
+  it.each([
+    ['[project]\ndependencies = "a"\nname = ["b"]\n', []],
+    ['[project.optional-dependencies]\ntest = ["a"]\nweb = ["b"]\n', ['dev a', 'optional b']],
+    ['[tool.pdm.dev-dependencies]\nlint = ["a"]\n', ['dev a']],
+    ['[tool.uv]\ndev-dependencies = ["a"]\nother = ["b"]\n', ['dev a']],
+    ['[tool.poetry.dev-dependencies]\na = "1"\n', ['dev a']],
+    ['[tool.poetry.group.main.dependencies]\na = "1"\n', ['production a']],
+    ['[tool.poetry.group.docs.dependencies]\na = "1"\n', ['dev a']],
+    ['[project]\ndependencies = ["-r x.txt"]\n', []],
+    ['[tool.other]\n"quoted.key" = ["a"]\n', []],
+  ])('reads %j', (text, expected) => {
+    expect(groups(text)).toEqual(expected);
+  });
+
+  it('reads a quoted key without its quotes', () => {
+    expect(scanToml('"a b" = 1\n').flatMap(({ keys }) => keys.map(({ key }) => key))).toEqual([
+      'a b',
+    ]);
+  });
+});
+
+describe('arrays of every shape', () => {
+  const firstKey = (text: string) => scanToml(text)[0]?.keys[0];
+  const without = (text: string, index: number) =>
+    applied(text, removeFromArray(text, firstKey(text), index));
+
+  it.each([
+    ['k = ["a", "b"]\n', 0, 'k = ["b"]\n'],
+    ['k = ["a", "b"]\n', 1, 'k = ["a"]\n'],
+    ['k = ["a"]\n', 0, 'k = []\n'],
+    ['k = [\n  "a"]\n', 0, 'k = [\n  ]\n'],
+  ])('removes an element of %j at %i', (text, index, expected) => {
+    expect(without(text, index)).toBe(expected);
+  });
+
+  it.each([
+    ['no key', 'k = ["a"]\n', undefined, 0],
+    ['no index', 'k = ["a"]\n', 'k', undefined],
+    ['an index past the end', 'k = ["a"]\n', 'k', 3],
+    ['a value that is no array', 'k = 1\n', 'k', 0],
+    ['an array that never closes', 'k = ["a"\n', 'k', 0],
+    ['an array with a bare value', 'k = [1]\n', 'k', 0],
+  ])('plans no removal for %s', (_case, text, key, index) => {
+    expect(removeFromArray(text, key === undefined ? undefined : firstKey(text), index)).toBe(
+      undefined,
+    );
+  });
+
+  it('removes nothing without a key line', () => {
+    expect(removeKeyLines(undefined)).toBe(undefined);
+  });
+});
+
+describe('adding to every list shape', () => {
+  const add = (text: string, development = false) =>
+    applied(text, addDependency(text, { name: 'x', version: '1', development }));
+
+  it.each([
+    ['[project]\ndependencies = []\n', '[project]\ndependencies = ["x>=1"]\n'],
+    [
+      '[project]\ndependencies = [  # http\n]\n',
+      '[project]\ndependencies = [\n    "x>=1",  # http\n]\n',
+    ],
+    ['[project]\ndependencies = ["a"]\n', '[project]\ndependencies = ["a", "x>=1"]\n'],
+    [
+      '[project]\ndependencies = [\n  "a",\n]\n',
+      '[project]\ndependencies = [\n  "a",\n  "x>=1",\n]\n',
+    ],
+    [
+      '[project]\ndependencies = [\n  "a" # c\n]\n',
+      '[project]\ndependencies = [\n  "a", # c\n  "x>=1"\n]\n',
+    ],
+    ['[project]\ndependencies = ["a",\n]\n', '[project]\ndependencies = ["a",\n    "x>=1",\n]\n'],
+    ['[project]\ndependencies = ["a"\n]\n', '[project]\ndependencies = ["a",\n    "x>=1"\n]\n'],
+    ['[project]\ndependencies = [\n"a",\n]\n', '[project]\ndependencies = [\n"a",\n"x>=1",\n]\n'],
+    ['[project]\ndependencies = [\n]\n', '[project]\ndependencies = [\n    "x>=1",\n]\n'],
+    ['[project]\ndependencies = [\n\n]\n', '[project]\ndependencies = [\n    "x>=1",\n]\n'],
+    ['[project]\n  dependencies = [\n  ]\n', '[project]\n  dependencies = [\n      "x>=1",\n  ]\n'],
+    ['[project]\ndependencies = [\n  "a"]', '[project]\ndependencies = [\n  "a",\n  "x>=1"]'],
+    ['[tool.poetry.dependencies]', '[tool.poetry.dependencies]\nx = ">=1"\n'],
+  ])('adds to %j', (text, expected) => {
+    expect(add(text)).toBe(expected);
+  });
+
+  it('adds a development table entry to the old poetry table when there is no group', () => {
+    expect(add('[tool.poetry.dev-dependencies]\na = "1"\n', true)).toBe(
+      '[tool.poetry.dev-dependencies]\na = "1"\nx = ">=1"\n',
+    );
+  });
+
+  it.each([
+    ['no list at all', '[tool.other]\n'],
+    ['a list that is no array', '[project]\ndependencies = "a"\n'],
+  ])('adds nothing to a manifest with %s', (_case, text) => {
+    expect(addDependency(text, { name: 'x', version: '1', development: false })).toBeUndefined();
+  });
+
+  it.each([
+    ['no entry', '[project]\ndependencies = []\n', undefined],
+    ['an array entry and no project list', '[tool.poetry.dependencies]\n', 'array'],
+    ['a table entry and no poetry table', '[project]\ndependencies = []\n', 'table'],
+  ])('moves nothing for %s', (_case, text, kind) => {
+    expect(addRaw(text, kind === undefined ? undefined : { kind, raw: '"a"' })).toBeUndefined();
   });
 });

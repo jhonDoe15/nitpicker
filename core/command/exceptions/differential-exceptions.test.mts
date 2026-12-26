@@ -20,7 +20,7 @@ const lifted = {
 };
 
 describe('exceptions in the differential gate', () => {
-  it('keeps a legacy finding unchanged when the change removes the exception that lifted it', () => {
+  it('keeps a legacy finding unchanged when the change removes the exception that lifted it', async () => {
     const root = typescriptRepository({
       'src/main/a.ts': WIDE,
       'nitpicker.config.json': config(lifted),
@@ -28,13 +28,13 @@ describe('exceptions in the differential gate', () => {
     writeFiles(root, { 'nitpicker.config.json': '{}\n', 'src/main/b.ts': 'export const b = 1;\n' });
     commit(root, 'drop the exception');
 
-    const result = runTypescript(root, ['structure']);
+    const result = await runTypescript(root, ['structure']);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);
   });
 
-  it('keeps a legacy finding unchanged when the change narrows a whole-file exception to its function', () => {
+  it('keeps a legacy finding unchanged when the change narrows a whole-file exception to its function', async () => {
     const root = typescriptRepository({
       'src/main/a.ts': WIDE,
       'nitpicker.config.json': config({ ...lifted, function: undefined }),
@@ -45,41 +45,41 @@ describe('exceptions in the differential gate', () => {
     });
     commit(root, 'narrow the exception');
 
-    const result = runTypescript(root, ['structure']);
+    const result = await runTypescript(root, ['structure']);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);
   });
 
-  it('lifts new code with an exception added in the same change', () => {
+  it('lifts new code with an exception added in the same change', async () => {
     const root = typescriptRepository({ 'src/main/b.ts': 'export const b = 1;\n' });
     writeFiles(root, { 'src/main/a.ts': WIDE, 'nitpicker.config.json': config(lifted) });
     commit(root, 'add a wide function and its exception');
 
-    const result = runTypescript(root, ['structure']);
+    const result = await runTypescript(root, ['structure']);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(enforceable(result)).toEqual([]);
   });
 
-  it('fails the same new code without the exception', () => {
+  it('fails the same new code without the exception', async () => {
     const root = typescriptRepository({ 'src/main/b.ts': 'export const b = 1;\n' });
     writeFiles(root, { 'src/main/a.ts': WIDE });
     commit(root, 'add a wide function');
 
-    const result = runTypescript(root, ['structure']);
+    const result = await runTypescript(root, ['structure']);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(enforceable(result)).toEqual([['function-parameters-limit', 'wide']]);
   });
 
-  it('notes, without failing, an exception whose paths match no file', () => {
+  it('notes, without failing, an exception whose paths match no file', async () => {
     const root = typescriptRepository({
       'src/main/a.ts': WIDE,
       'nitpicker.config.json': config(lifted, { ...lifted, paths: ['src/old/**'] }),
     });
 
-    const result = runTypescript(root, ['structure']);
+    const result = await runTypescript(root, ['structure']);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(result.text.slice(result.text.indexOf('Note:'))).toBe(

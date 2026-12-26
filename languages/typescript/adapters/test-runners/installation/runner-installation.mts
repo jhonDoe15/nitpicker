@@ -1,4 +1,5 @@
 import { resolveTool } from '../../../../../core/tooling/tool-resolution.mts';
+import { messageOf } from '../../../../../shared/values/readers.mts';
 import { RUNNER_PACKAGES } from '../../../preset/test-runner/runners.mts';
 
 const packages: Readonly<Record<string, string>> = RUNNER_PACKAGES;
@@ -15,6 +16,6 @@ export function runnerInstallation(
     resolveTool(packageName, { projectRoot: liveProjectRoot });
     return { installed: true };
   } catch (error) {
-    return { installed: false, reason: error instanceof Error ? error.message : String(error) };
+    return { installed: false, reason: messageOf(error) };
   }
 }

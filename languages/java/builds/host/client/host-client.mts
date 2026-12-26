@@ -1,16 +1,19 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { SHARE_ENV } from 'node:worker_threads';
 import { spawnSyncWithOutputFile } from '../../../../../core/tooling/output-file/output-file.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { workerBridge } from '../../../../../shared/processes/workers/worker-bridge.mts';
+import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
-import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { toolHeapFlags } from '../../../maven/parallel/slots/tool-slots.mts';
 import { probeJava } from '../../../maven/programs/probe/java-probe-cache.mts';
 import {
   HOSTED_TOOLS,
+  type HostConfig,
   type HostedTool,
   HOST_RELEASE,
   hostedTool,
@@ -19,8 +22,11 @@ import {
   socketFits,
 } from '../config/host-config.mts';
 import { hostEnvironment } from '../config/host-environment.config.mts';
-import { stopHost } from '../config/host-files.mts';
+import { stopHost, takeLease } from '../config/host-files.mts';
 import { traceHosting } from '../config/host-trace.mts';
+import { affordableSlots } from './host-eviction.mts';
+import { inFreeSlot } from './host-polling.mts';
+import type { ExchangeJob } from './host-exchange-worker.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
 export type HostedRun = {
@@ -32,12 +38,12 @@ export type HostedRun = {
   readonly cwd: string;
 };
 
-const CONNECT_SCRIPT = fileURLToPath(
-  checkoutModuleUrl(new URL('host-connect.mjs', import.meta.url)),
+const bridge = workerBridge(
+  checkoutModuleUrl(new URL('host-exchange-worker.mjs', import.meta.url)),
+  { env: SHARE_ENV },
 );
 const KEY_LENGTH = 12;
 const CONNECT_GRACE_MS = 60_000;
-const MAX_REPLY_BYTES = 256 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const CLASSPATH_SEPARATOR = '\u001f';
 const VERSION = /version "(?:1\.)?(\d+)/u;
@@ -97,62 +103,53 @@ function nothing() {
   return value;
 }
 
-function reply(fields: Partial<SpawnSyncReturns<string>>): SpawnSyncReturns<string> {
-  const stdout = fields.stdout ?? '';
-  const stderr = fields.stderr ?? '';
-  const absent = nothing();
+function reply(stdout: string, stderr: string, fields: Partial<SpawnResult>): SpawnResult {
   return {
-    pid: 0,
-    output: [absent, stdout, stderr],
     stdout,
     stderr,
-    status: absent,
-    signal: absent,
+    status: nothing(),
     ...fields,
   };
 }
 
-function timedOut(command: string, stdout = '', stderr = ''): SpawnSyncReturns<string> {
+function timedOut(command: string): SpawnResult {
   const error = Object.assign(new Error(`spawnSync ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' });
-  return reply({ signal: 'SIGTERM', error, stdout, stderr });
+  return reply('', '', { signal: 'SIGTERM', error });
 }
 
-function outcomeReply(outcome: unknown, command: string): SpawnSyncReturns<string> | undefined {
+function outcomeReply(outcome: unknown, command: string): SpawnResult | undefined {
   const kind = fieldOf(outcome, 'kind');
   if (kind === 'result') {
-    return reply({
+    return reply(textOf(fieldOf(outcome, 'stdout')), textOf(fieldOf(outcome, 'stderr')), {
       status: numberOr(fieldOf(outcome, 'status'), 1),
-      stdout: textOf(fieldOf(outcome, 'stdout')),
-      stderr: textOf(fieldOf(outcome, 'stderr')),
     });
   }
   if (kind === 'timeout') {
     return timedOut(command);
   }
   return kind === 'crashed'
-    ? reply({ signal: 'SIGKILL', stderr: 'the shared tool JVM stopped while it ran the tool' })
+    ? reply('', 'the shared tool JVM stopped while it ran the tool', { signal: 'SIGKILL' })
     : undefined;
 }
 
-type Exchange = { readonly dir: string; readonly key: string; readonly input: string };
+type Exchanged = SpawnResult | 'busy' | undefined;
 
-function exchange(
-  { dir, key, input }: Exchange,
-  timeoutMs: number,
-  command: string,
-): SpawnSyncReturns<string> | undefined {
-  const result = spawnSync(process.execPath, [CONNECT_SCRIPT], {
-    input,
-    encoding: 'utf8',
-    maxBuffer: MAX_REPLY_BYTES,
-    timeout: timeoutMs + CONNECT_GRACE_MS,
-  });
-  if (result.error !== undefined) {
-    stopHost(dir, key);
-    return fieldOf(result.error, 'code') === 'ETIMEDOUT' ? timedOut(command) : undefined;
+function exchange(job: ExchangeJob, command: string): Exchanged {
+  const lease = attempt(() => takeLease(job.dir, job.key));
+  if (!lease.ok) {
+    return undefined;
   }
-  const parsed = attempt((): unknown => JSON.parse(result.stdout));
-  return result.status === 0 && parsed.ok ? outcomeReply(parsed.value, command) : undefined;
+  try {
+    const answer = bridge.ask({ job }, job.timeoutMs + CONNECT_GRACE_MS);
+    if (answer.kind === 'timeout') {
+      stopHost(job.dir, job.key);
+      return timedOut(command);
+    }
+    const outcome = fieldOf(fieldOf(answer, 'reply'), 'outcome');
+    return fieldOf(outcome, 'reason') === 'busy' ? 'busy' : outcomeReply(outcome, command);
+  } finally {
+    removeQuietly(lease.value);
+  }
 }
 
 export type Dispatch = {
@@ -164,13 +161,15 @@ export type Dispatch = {
   readonly checked: readonly string[] | undefined;
   readonly timeout: number | undefined;
   readonly label: string;
+  readonly waitWhenBusy: boolean;
+  readonly pooled: boolean;
+  readonly launchIn?: string | undefined;
 };
 
-function hostKey(job: Dispatch): string {
+function hostKey(job: Dispatch, slot: number): string {
+  const parts = [job.java, job.jvmArgs, job.identity, hostEnvironment().javaOptionVariables];
   return createHash('sha256')
-    .update(
-      JSON.stringify([job.java, job.jvmArgs, job.identity, hostEnvironment().javaOptionVariables]),
-    )
+    .update(JSON.stringify(slot === 0 ? parts : [...parts, slot]))
     .digest('hex')
     .slice(0, KEY_LENGTH);
 }
@@ -186,19 +185,26 @@ function hostable(job: Dispatch): boolean {
   return true;
 }
 
-export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefined {
+type Target = { readonly dir: string; readonly config: HostConfig };
+
+function targetOf(job: Dispatch): Target | undefined {
   const dir = hostsDirectory();
   const config = dir === undefined ? undefined : readHostConfig(dir);
-  const key = hostKey(job);
-  if (
-    dir === undefined ||
-    config === undefined ||
-    !privateDirectory(dir) ||
-    !hostable(job) ||
-    !socketFits(dir, key)
-  ) {
+  return dir !== undefined &&
+    config !== undefined &&
+    privateDirectory(dir) &&
+    hostable(job) &&
+    socketFits(dir, hostKey(job, 0))
+    ? { dir, config }
+    : undefined;
+}
+
+export function dispatchToHost(job: Dispatch): SpawnResult | undefined {
+  const target = targetOf(job);
+  if (target === undefined) {
     return undefined;
   }
+  const { dir, config } = target;
   const timeoutMs =
     typeof job.timeout === 'number' && job.timeout > 0 ? job.timeout : DEFAULT_TIMEOUT_MS;
   const launch = {
@@ -207,39 +213,62 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     classpath: config.classpath,
     owner: config.owner,
     maxHosts: config.maxHosts,
+    cwd: job.launchIn ?? dir,
   };
-  const input = JSON.stringify({ dir, key, launch, request: job.request, timeoutMs });
-  const reply = exchange({ dir, key, input }, timeoutMs, job.java);
+  const slots = job.pooled ? affordableSlots(config.maxHosts) : 1;
+  const reply = inFreeSlot(slots, (slot, waits) =>
+    exchange(
+      {
+        dir,
+        key: hostKey(job, slot),
+        launch,
+        request: job.request,
+        timeoutMs,
+        waitWhenBusy: waits && (job.waitWhenBusy || job.pooled),
+      },
+      job.java,
+    ),
+  );
   traceHosting(reply === undefined ? 'fallback' : 'hosted', job.label);
   return reply;
+}
+
+function launchPlace(tool: HostedTool, cwd: string) {
+  return tool.launchedInCwd
+    ? { identity: [cwd], launchIn: cwd }
+    : { identity: [], launchIn: undefined };
 }
 
 export function hostedRun(
   run: HostedRun,
   timeout?: number,
   allowed: Readonly<Record<string, HostedTool>> = HOSTED_TOOLS,
-): SpawnSyncReturns<string> | undefined {
+): SpawnResult | undefined {
   const tool = hostedTool(run.mainClass, allowed);
   if (tool === undefined || run.java === undefined || run.mainClass === undefined) {
     return undefined;
   }
-  const fresh = tool.loader === 'fresh';
+  const classpath = run.classpath ?? [];
+  const place = launchPlace(tool, run.cwd);
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [run.classpath ?? [], fresh],
+    identity: [classpath, tool.loader === 'fresh', ...place.identity],
     cwd: run.cwd,
     request: [
       'run',
-      fresh ? 'fresh' : 'warm',
+      tool.loader,
       run.mainClass,
       run.cwd,
-      (run.classpath ?? []).join(CLASSPATH_SEPARATOR),
+      classpath.join(CLASSPATH_SEPARATOR),
       ...run.args,
     ],
     checked: tool.paths === 'resolved' ? undefined : run.args,
     timeout,
     label: run.mainClass,
+    waitWhenBusy: false,
+    pooled: tool.pooled,
+    launchIn: place.launchIn,
   });
 }
 

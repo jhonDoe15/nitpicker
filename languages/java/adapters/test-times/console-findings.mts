@@ -4,40 +4,25 @@ import {
   CONSOLE_EXCEPTION_RULE,
 } from '../../catalog/rules/review-rule-names.mts';
 import {
-  consoleAllowMatcher as consoleAllowMatcherUntyped,
-  consoleTokens as consoleTokensUntyped,
+  consoleAllowMatcher,
+  consoleTokens,
 } from '../../../../shared/rules/console/console-findings.mts';
-import { normalizeConsoleMessage as normalizeConsoleMessageUntyped } from '../../../../shared/rules/console/console-messages.mts';
-import {
-  exceptionHint as exceptionHintUntyped,
-  exceptionMatcher as exceptionMatcherUntyped,
-} from '../../../../shared/rules/exceptions.mts';
-import { hash as hashUntyped } from '../../../../shared/rules/finding-parts.mts';
-import { inModule as inModuleUntyped } from '../../builds/paths/module-path.mts';
+import { normalizeConsoleMessage } from '../../../../shared/rules/console/console-messages.mts';
+import { exceptionHint, exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
+import { inModule } from '../../builds/paths/module-path.mts';
 import { readConsoleEntries } from './console-output.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
 type ConsoleEntry = { readonly file: string; readonly test: string; readonly messages: string[] };
-type ConsoleAllow = { readonly contains: string; readonly paths?: readonly string[] };
-type ConsoleOptions = {
-  readonly allow?: readonly ConsoleAllow[];
-  readonly exceptions?: readonly unknown[];
-  readonly modulePath?: string;
+export type ConsoleAllow = { readonly contains: string; readonly paths?: readonly string[] };
+export type ConsoleOptions = {
+  readonly allow?: readonly ConsoleAllow[] | undefined;
+  readonly exceptions?: readonly unknown[] | undefined;
+  readonly modulePath?: string | undefined;
   readonly moduleRoot?: string;
 };
 type PrintedMessage = { readonly file: string; readonly test: string; readonly message: string };
-
-const consoleAllowMatcher: (
-  allow: readonly ConsoleAllow[],
-) => (file: string, message: string) => boolean = consoleAllowMatcherUntyped;
-const consoleTokens: (message: string) => { readonly tokens?: string[] } = consoleTokensUntyped;
-const normalizeConsoleMessage: (message: string) => string = normalizeConsoleMessageUntyped;
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
-const exceptionMatcher: (
-  exceptions: readonly unknown[],
-) => (rule: string, ...candidates: readonly string[]) => boolean = exceptionMatcherUntyped;
-const hash: (text: string) => string = hashUntyped;
-const inModule: (modulePath: string | undefined, relativePath: string) => string = inModuleUntyped;
 
 const MESSAGE =
   'Tests print new console output: {output}. Fix the cause (for example a warning the code under test now logs, or a mock or thread that outlives the test), or allow a third-party message in "testConsole.allow" of nitpicker.config.json. {exception}';
@@ -85,9 +70,9 @@ function findingFor({ file, test, message }: PrintedMessage, moduleRoot: string)
     rule: CONSOLE_RULE,
     path: moduleRoot,
     identity: `console:${hash(message)}`,
-    message: MESSAGE.replace('{output}', `"${message}" (${where})`).replace(
+    message: MESSAGE.replace('{output}', () => `"${message}" (${where})`).replace(
       '{exception}',
-      exceptionHint(CONSOLE_EXCEPTION_RULE, file),
+      () => exceptionHint(CONSOLE_EXCEPTION_RULE, file),
     ),
     classification: 'enforceable',
     ...consoleTokens(message),

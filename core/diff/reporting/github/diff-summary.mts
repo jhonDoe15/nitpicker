@@ -12,16 +12,12 @@ import {
   toolErrorList,
 } from './markdown.mts';
 import { scopeLine } from '../../../scope/scope-findings.mts';
+import { withoutEngineLines } from '../format/notes.mts';
 import { partialRunLines as partialLinesOf } from '../partial-run/partial-run.mts';
 import { failingHeadTests as failingTests } from '../failing-tests/failing-tests.mts';
 import type { ReportData } from '../../../../shared/values/findings.mts';
 import { listOf } from '../../../../shared/values/readers.mts';
 import { skippedLines } from '../../skipping/lines.mts';
-
-type Summary = ReportData['summary'];
-
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-const skippedLinesOf: (summary: unknown) => readonly string[] = skippedLines;
 
 function failingTestsHeadline(report: ReportData): string | undefined {
   const [firstFailing, ...otherFailing] = failingTests(report.toolErrors);
@@ -34,12 +30,19 @@ function failingTestsHeadline(report: ReportData): string | undefined {
     : 'Tests fail in more than one test run';
 }
 
-function headline(report: ReportData): string {
-  if (report.summary['skippedAll'] === true && report.toolErrors.length === 0) {
+function nothingToCheckHeadline({ summary }: ReportData): string | undefined {
+  if (summary['skippedAll'] === true) {
     return '✓ No analyzer reads the changed files; nothing to check';
   }
-  if (report.summary['noChanges'] === true && report.toolErrors.length === 0) {
-    return '✓ No changes since the merge base; nothing to check';
+  return summary['noChanges'] === true
+    ? '✓ No changes since the merge base; nothing to check'
+    : undefined;
+}
+
+function headline(report: ReportData): string {
+  const idle = report.toolErrors.length === 0 ? nothingToCheckHeadline(report) : undefined;
+  if (idle !== undefined) {
+    return idle;
   }
   const enforceable = report.newFindings.filter(
     ({ classification }) => classification === 'enforceable',
@@ -75,8 +78,8 @@ function comparisonLine(report: ReportData): string[] {
   return [`${base}, head ${code(shortSha(summary['headSha']))}.`, `${counts.join(', ')}.`];
 }
 
-function noticeSection(summary: Summary): string[] {
-  const notices = listOf(summary['notices']);
+function noticeSection({ summary, notes }: ReportData): string[] {
+  const notices = [...listOf(summary['notices']), ...withoutEngineLines(notes)];
   if (notices.length === 0) {
     return [];
   }
@@ -105,8 +108,8 @@ export function renderDiffSummary(report: ReportData, context: LinkContext): str
     '',
     `**${headline(report)}**`,
     '',
-    ...scopeLinesOf(report.summary).flatMap((line) => [line, '']),
-    ...[...partialLinesOf(report.summary), ...skippedLinesOf(report.summary)].flatMap((line) => [
+    ...scopeLine(report.summary).flatMap((line) => [line, '']),
+    ...[...partialLinesOf(report.summary), ...skippedLines(report.summary)].flatMap((line) => [
       `> ${line}`,
       '',
     ]),
@@ -117,7 +120,7 @@ export function renderDiffSummary(report: ReportData, context: LinkContext): str
       : ['### New findings by tool and rule', '', ...ruleTable(report.newFindings)]),
     ...findingList(enforceable, context, `New enforceable findings`),
     ...toolErrorList(report.toolErrors),
-    ...noticeSection(report.summary),
+    ...noticeSection(report),
     ...heldLine(report),
     ...exceptionRoute({
       hasFindings: enforceable.length > 0,

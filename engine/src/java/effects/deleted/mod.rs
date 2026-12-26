@@ -8,9 +8,9 @@ mod query_reads;
 use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::classes::index::ClassIndex;
 use crate::java::effects::jdk;
-use regex::Regex;
+pub use crate::java::effects::scopes::simple;
+use crate::wording::CASE_CHANGE;
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 /// `SoftDelete.Flag`: the field that marks a row deleted and its column.
 #[derive(Debug, Clone)]
@@ -58,16 +58,10 @@ const RESTRICTIONS: &[&str] = &[
 ];
 const COLUMNS: &[&str] = &["Ljakarta/persistence/Column;", "Ljavax/persistence/Column;"];
 const TABLES: &[&str] = &["Ljakarta/persistence/Table;", "Ljavax/persistence/Table;"];
-static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("pattern"));
 
 /// `SoftDelete.snake`.
 pub fn snake(name: &str) -> String {
-    CAMEL.replace_all(name, "${1}_${2}").to_lowercase()
-}
-
-/// `SoftDelete.simple`.
-pub fn simple(kind: &str) -> String {
-    kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
+    CASE_CHANGE.replace_all(name, "${1}_${2}").to_lowercase()
 }
 
 fn normal(name: &str) -> String {
@@ -83,7 +77,11 @@ pub struct SoftDelete<'a> {
 
 impl<'a> SoftDelete<'a> {
     pub fn new(index: &'a ClassIndex) -> SoftDelete<'a> {
-        let mut soft = SoftDelete { index, flags: Vec::new(), tables: HashMap::new() };
+        let mut soft = SoftDelete {
+            index,
+            flags: Vec::new(),
+            tables: HashMap::new(),
+        };
         let mut flags = Vec::new();
         for node in index.project_classes() {
             let class = &node.class;
@@ -112,28 +110,31 @@ impl<'a> SoftDelete<'a> {
     }
 
     pub fn of(&self, entity: &str) -> &[Flag] {
-        self.flags.iter().find(|(known, _)| known == entity).map_or(&[], |(_, flags)| flags)
+        self.flags
+            .iter()
+            .find(|(known, _)| known == entity)
+            .map_or(&[], |(_, flags)| flags)
     }
 
     pub fn table(&self, entity: &str) -> String {
-        self.tables.get(entity).cloned().unwrap_or_else(|| snake(&simple(entity)))
-    }
-
-    fn lineage(&self, name: &str) -> Vec<String> {
-        let ancestors = self.index.ancestors(name);
-        std::iter::once(name.to_string()).chain(ancestors.order.iter().map(|it| it.to_string())).collect()
+        self.tables
+            .get(entity)
+            .cloned()
+            .unwrap_or_else(|| snake(&simple(entity)))
     }
 
     fn restricted(&self, name: &str) -> bool {
         let restricts = |kind: &String| {
-            self.index.node(kind).is_some_and(|parent| parent.class.any_annotation(RESTRICTIONS).is_some())
+            self.index
+                .node(kind)
+                .is_some_and(|parent| parent.class.any_annotation(RESTRICTIONS).is_some())
         };
-        self.lineage(name).iter().any(restricts)
+        self.index.lineage(name).iter().any(restricts)
     }
 
     fn flags_of(&self, name: &str) -> Vec<Flag> {
         let mut found = Vec::new();
-        for kind in self.lineage(name) {
+        for kind in self.index.lineage(name) {
             let Some(parent) = self.index.node(&kind) else { continue };
             for field in &parent.class.fields {
                 let names = annotations::strings(field.any_annotation(COLUMNS), "name");
@@ -141,7 +142,10 @@ impl<'a> SoftDelete<'a> {
                 let flagged =
                     NAMES.contains(&normal(&field.name).as_str()) || NAMES.contains(&normal(&declared).as_str());
                 if flagged && !field.desc.contains("Collection") {
-                    found.push(Flag { property: field.name.to_string(), column: declared });
+                    found.push(Flag {
+                        property: field.name.to_string(),
+                        column: declared,
+                    });
                 }
             }
         }
@@ -157,7 +161,10 @@ mod tests {
     fn names_and_mentions() {
         assert_eq!(snake("OrderLineItem"), "order_line_item");
         assert_eq!(snake("a1B2C"), "a1_b2_c");
-        let flag = Flag { property: "isDeleted".into(), column: "del_flag".into() };
+        let flag = Flag {
+            property: "isDeleted".into(),
+            column: "del_flag".into(),
+        };
         assert!(flag.mentioned_in("where o.DELETED = false") && flag.mentioned_in("del_flag = 0"));
         assert!(!flag.mentioned_in("where o.active = true"));
     }

@@ -1,9 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createToolContext } from '../test-support/typed/tool-context.mts';
-import { runPythonTools } from '../typed/runner/runner-views.mts';
-import { launchEnv, runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
+import {
+  createToolContext,
+  FORMAT_REPORT,
+  MANIFEST_REPORT,
+  RUFF_REPORT,
+  runPythonTools,
+} from '../python-tools.mts';
+import { runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
 import {
@@ -59,7 +64,7 @@ describe('tool context', () => {
       PYTHONPATH: path.join(snapshot, 'src'),
       PYTHONDONTWRITEBYTECODE: '1',
     });
-    expect(fieldOf(launchEnv(context, 'ruff'), 'VIRTUAL_ENV')).toBe(path.join(live, '.venv'));
+    expect(context.launcher.launch('ruff', []).env['VIRTUAL_ENV']).toBe(path.join(live, '.venv'));
     expect(context.project).toEqual({
       formatter: 'black',
       formatterDetected: false,
@@ -90,15 +95,15 @@ describe('running the tools', () => {
 
     expect(runPythonTools(context)).toEqual([]);
 
-    expect(fieldOf(runsOf(readReport(reportRoot, 'ruff.sarif'))[0], 'results')).toHaveLength(1);
-    expect(readReport(reportRoot, 'format.txt')).toBe('src/demo/a.py');
+    expect(fieldOf(runsOf(readReport(reportRoot, RUFF_REPORT))[0], 'results')).toHaveLength(1);
+    expect(readReport(reportRoot, FORMAT_REPORT)).toBe('src/demo/a.py\n');
     expect(readReport(reportRoot, 'coverage.json')).toBe('{"files":{}}');
     expect(JSON.parse(readReport(reportRoot, 'type-check.json'))).toEqual({
       checker: 'mypy',
       output: '',
     });
     expect(readReport(reportRoot, 'rules.json')).toBe('[]');
-    expect(JSON.parse(readReport(reportRoot, 'manifest.json'))).toEqual({
+    expect(JSON.parse(readReport(reportRoot, MANIFEST_REPORT))).toEqual({
       formatter: 'ruff',
       formatterDetected: true,
       sourceRoots: ['src'],
@@ -117,7 +122,7 @@ describe('running the tools', () => {
 
     expect(runPythonTools(context)).toEqual([]);
 
-    expect(readReport(reportRoot, 'format.txt')).toBe(path.join(root, 'src/demo/a.py'));
+    expect(readReport(reportRoot, FORMAT_REPORT)).toBe(`${path.join(root, 'src/demo/a.py')}\n`);
   });
   it('measures branches without honoring pragmas, the report settings of the project or test files', () => {
     const root = project({
@@ -176,11 +181,12 @@ describe('running the tools', () => {
     const both = contextFor(root, { sourceRoots: ['src', 'lib', 'missing'] });
     runPythonTools(both.context);
     expect(readReport(both.reportRoot, 'coveragerc')).toBe(coverageRc(root, ['src', 'lib']));
+    const reported = calls('coverage', 'json').length;
 
     const none = contextFor(root, { sourceRoots: ['missing'] });
     expect(runPythonTools(none.context)).toEqual([]);
     expect(readReport(none.reportRoot, 'coverage.json')).toBe('{"files":{}}');
-    expect(calls('coverage', 'json')).toHaveLength(1);
+    expect(calls('coverage', 'json')).toHaveLength(reported);
   });
   it('names each failing step with its command and output', () => {
     const calls = ['ruff format', 'coverage run', 'mypy', 'python'];
@@ -201,8 +207,8 @@ describe('running the tools', () => {
       [
         ['format-failed', 'ruff format', 'ruff format'],
         ['tests-not-run', 'coverage run', 'coverage run'],
-        ['types-failed', 'mypy', 'mypy'],
         ['rules-failed', 'python', 'python'],
+        ['types-failed', 'mypy', 'mypy'],
         ['structure-failed', `python ${structureScript}`, 'python'],
         ['dependencies-failed', 'python', 'python'],
       ].map(([rule, command, call]) => ({
@@ -224,7 +230,7 @@ describe('running the tools', () => {
         message: 'coverage json exited 2 in the virtualenv environment:\nit blew up',
       },
     ]);
-    expect(testsRanOf(readReport(reportRoot, 'manifest.json'))).toBe(false);
+    expect(testsRanOf(readReport(reportRoot, MANIFEST_REPORT))).toBe(false);
   });
   it('fails the lint step and the rules step when ruff itself fails', () => {
     const root = project({ 'fail.json': JSON.stringify({ 'ruff check': 'it blew up' }) });
@@ -251,7 +257,7 @@ describe('running the tools', () => {
     const { context, reportRoot } = contextFor(root);
 
     expect(runPythonTools(context)).toEqual([]);
-    expect(testsRanOf(readReport(reportRoot, 'manifest.json'))).toBe(false);
+    expect(testsRanOf(readReport(reportRoot, MANIFEST_REPORT))).toBe(false);
   });
   it('reports a failing test run with its output', () => {
     const root = project({ 'test-exit.txt': '1\n' });
@@ -307,12 +313,12 @@ describe('running the tools', () => {
   it('names a failure that is not a tool failure', () => {
     const root = project();
     const { context, reportRoot } = contextFor(root);
-    mkdirSync(path.join(reportRoot, 'format.txt'));
+    mkdirSync(path.join(reportRoot, FORMAT_REPORT));
 
     expect(runPythonTools(context)).toEqual([
       {
         rule: 'python-failed',
-        message: `EISDIR: illegal operation on a directory, open '${path.join(reportRoot, 'format.txt')}'`,
+        message: `EISDIR: illegal operation on a directory, open '${path.join(reportRoot, FORMAT_REPORT)}'`,
       },
     ]);
   });

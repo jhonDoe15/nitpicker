@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
 import { projectStyle as conventionStyle } from '../../../../core/conventions/test-support/project-style.mts';
 import {
-  projectToolLayer as untypedProjectToolLayer,
+  projectToolLayer,
   withProjectToolConfigs as untypedWithProjectToolConfigs,
 } from './project-tool-policy.mts';
 import {
@@ -16,6 +16,9 @@ import {
 } from './project-config-files.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 type Settings = {
   precedence?: string[];
@@ -29,8 +32,6 @@ const withProjectToolConfigs: (
   projectRoot: string,
   options?: { disabled?: string[]; timeout?: number },
 ) => ToolMap | undefined = untypedWithProjectToolConfigs;
-const projectToolLayer: (tool: string, settings: Settings | undefined) => unknown =
-  untypedProjectToolLayer;
 
 const ANY_TEXT: unknown = expect.any(String);
 
@@ -109,7 +110,7 @@ describe('project tool configs in the head policy', () => {
       '"tools.knip.precedence" lists "project" but a knip config (knip.json, knip.jsonc, .knip.json, ' +
         '.knip.jsonc, knip.ts, knip.js, knip.config.ts, knip.config.js, or the "knip" key in ' +
         'package.json) is missing: create it, or remove "project" from tools.knip.precedence. ' +
-        String(linkSentence('projectToolConfigMissing')),
+        linkSentence('projectToolConfigMissing'),
     );
     expect(failure(project({ 'knip.json': '[1]' }))).toBe(
       unread('knip.json', 'knip.json must hold an object'),

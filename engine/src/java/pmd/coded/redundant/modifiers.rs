@@ -5,12 +5,26 @@ use crate::java::pmd::coded::message::signature;
 
 /// `JModifier` in declaration order, which is the order PMD lists a set of them in.
 const ORDER: &[&str] = &[
-    "public", "protected", "private", "sealed", "non-sealed", "abstract", "static", "final", "synchronized", "native",
-    "default", "strictfp", "transient", "volatile",
+    "public",
+    "protected",
+    "private",
+    "sealed",
+    "non-sealed",
+    "abstract",
+    "static",
+    "final",
+    "synchronized",
+    "native",
+    "default",
+    "strictfp",
+    "transient",
+    "volatile",
 ];
 
 fn explicit(ctx: &Ctx, owner: u32, modifier: &str) -> bool {
-    ctx.modifiers(owner, "ExplicitModifiers").iter().any(|written| written == modifier)
+    ctx.modifiers(owner, "ExplicitModifiers")
+        .iter()
+        .any(|written| written == modifier)
 }
 
 fn enclosing_type(ctx: &Ctx, member: u32) -> Option<u32> {
@@ -36,19 +50,19 @@ fn kind(ctx: &Ctx, node: u32) -> &'static str {
 }
 
 fn first_variable(ctx: &Ctx, declaration: u32) -> Option<u32> {
-    ctx.kid(declaration, "VariableDeclarator").and_then(|declarator| ctx.kid(declarator, "VariableId"))
+    ctx.kid(declaration, "VariableDeclarator")
+        .and_then(|declarator| ctx.kid(declarator, "VariableId"))
 }
 
 fn node_name(ctx: &Ctx, node: u32) -> String {
     match ctx.name(node) {
         "MethodDeclaration" => ctx.text(node, "Name"),
         "ConstructorDeclaration" => signature(ctx, node),
-        "FieldDeclaration" => first_variable(ctx, node).map(|id| ctx.text(id, "Name")).unwrap_or_default(),
+        "FieldDeclaration" => first_variable(ctx, node).map_or_default(|id| ctx.text(id, "Name")),
         "Resource" => ctx
             .kid(node, "LocalVariableDeclaration")
             .and_then(|declaration| first_variable(ctx, declaration))
-            .map(|id| ctx.text(id, "Name"))
-            .unwrap_or_default(),
+            .map_or_default(|id| ctx.text(id, "Name")),
         _ => ctx.text(node, "SimpleName"),
     }
 }
@@ -57,16 +71,33 @@ fn report(ctx: &Ctx, node: u32, modifiers: &[&str], explanation: &str, out: &mut
     if modifiers.is_empty() {
         return;
     }
-    let mut sorted: Vec<&str> = ORDER.iter().copied().filter(|modifier| modifiers.contains(modifier)).collect();
+    let mut sorted: Vec<&str> = ORDER
+        .iter()
+        .copied()
+        .filter(|modifier| modifiers.contains(modifier))
+        .collect();
     sorted.dedup();
     let listed = format!("{} '{}'", if sorted.len() > 1 { "s" } else { "" }, sorted.join(" "));
-    let explained = if explanation.is_empty() { String::new() } else { format!(": {explanation}") };
-    out.push(hit_with(node, &[&listed, kind(ctx, node), &node_name(ctx, node), &explained]));
+    let explained = if explanation.is_empty() {
+        String::new()
+    } else {
+        format!(": {explanation}")
+    };
+    out.push(hit_with(
+        node,
+        &[&listed, kind(ctx, node), &node_name(ctx, node), &explained],
+    ));
 }
 
 fn in_interface_type(ctx: &Ctx, member: u32, unnecessary: &[&str], out: &mut Vec<Hit>) {
-    let Some(parent) = enclosing_type(ctx, member).filter(|owner| ctx.flag(*owner, "Interface")) else { return };
-    let written: Vec<&str> = unnecessary.iter().copied().filter(|modifier| explicit(ctx, member, modifier)).collect();
+    let Some(parent) = enclosing_type(ctx, member).filter(|owner| ctx.flag(*owner, "Interface")) else {
+        return;
+    };
+    let written: Vec<&str> = unnecessary
+        .iter()
+        .copied()
+        .filter(|modifier| explicit(ctx, member, modifier))
+        .collect();
     let explanation = format!("the {} is declared in an {} type", kind(ctx, member), kind(ctx, parent));
     report(ctx, member, &written, &explanation, out);
 }
@@ -83,14 +114,26 @@ fn type_declaration(ctx: &Ctx, node: u32, out: &mut Vec<Hit>) {
         }
         "AnnotationTypeDeclaration" => {
             if explicit(ctx, node, "abstract") {
-                report(ctx, node, &["abstract"], "annotations types are implicitly abstract", out);
+                report(
+                    ctx,
+                    node,
+                    &["abstract"],
+                    "annotations types are implicitly abstract",
+                    out,
+                );
             }
             if !ctx.flag(node, "Nested") {
                 return;
             }
             in_interface_type(ctx, node, &["public"], out);
             if explicit(ctx, node, "static") {
-                report(ctx, node, &["static"], "nested annotation types are implicitly static", out);
+                report(
+                    ctx,
+                    node,
+                    &["static"],
+                    "nested annotation types are implicitly static",
+                    out,
+                );
             }
         }
         "ClassDeclaration" => {
@@ -136,7 +179,16 @@ fn method(ctx: &Ctx, node: u32, out: &mut Vec<Hit>) {
 }
 
 pub fn unnecessary_modifier(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let names = ["ClassDeclaration", "EnumDeclaration", "AnnotationTypeDeclaration", "RecordDeclaration", "MethodDeclaration", "Resource", "FieldDeclaration", "ConstructorDeclaration"];
+    let names = [
+        "ClassDeclaration",
+        "EnumDeclaration",
+        "AnnotationTypeDeclaration",
+        "RecordDeclaration",
+        "MethodDeclaration",
+        "Resource",
+        "FieldDeclaration",
+        "ConstructorDeclaration",
+    ];
     let mut nodes: Vec<u32> = names.iter().flat_map(|name| ctx.all(name).iter().copied()).collect();
     nodes.sort_unstable();
     for node in nodes {
@@ -145,7 +197,13 @@ pub fn unnecessary_modifier(ctx: &Ctx, out: &mut Vec<Hit>) {
             "Resource" => {
                 let declaration = ctx.kid(node, "LocalVariableDeclaration");
                 if !ctx.flag(node, "ConciseResource") && declaration.is_some_and(|at| explicit(ctx, at, "final")) {
-                    report(ctx, node, &["final"], "resource specifications are implicitly final", out);
+                    report(
+                        ctx,
+                        node,
+                        &["final"],
+                        "resource specifications are implicitly final",
+                        out,
+                    );
                 }
             }
             "FieldDeclaration" => in_interface_type(ctx, node, &["public", "static", "final"], out),

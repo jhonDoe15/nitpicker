@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runCli as nitpickerCli } from '../../cli.mts';
 import { runCli } from '../../cli.mts';
 import { maskedDiagnostics } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
@@ -11,21 +10,22 @@ import {
   formatterChecks,
 } from './test-support/formatter-conventions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import { enforceableFindings, linkSentence, pickFields } from '../test-support/report-readers.mts';
+import { enforceableFindings, pickFields } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
-const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
+const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(runCli);
 
 describe('nitpicker with "preset": "python" running the project', () => {
-  it('fails a change that leaves the project without any test', () => {
+  it('fails a change that leaves the project without any test', async () => {
     const root = pythonRepository();
     writeFiles(root, { 'test-exit.txt': '5\n' });
     commit(root, 'delete the tests');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('new-findings.json')).toEqual([
@@ -39,12 +39,12 @@ describe('nitpicker with "preset": "python" running the project', () => {
       },
     ]);
   });
-  it('reports a failing test run on head as a tool error with exit 2 instead of throwing', () => {
+  it('reports a failing test run on head as a tool error with exit 2 instead of throwing', async () => {
     const root = pythonRepository();
     writeFiles(root, { 'test-exit.txt': '1\n' });
     commit(root, 'break the tests');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.output.err).toBe('');
@@ -59,7 +59,7 @@ describe('nitpicker with "preset": "python" running the project', () => {
       },
     ]);
   });
-  it('reports a missing environment as a tool error', () => {
+  it('reports a missing environment as a tool error', async () => {
     const root = pythonRepository({
       'nitpicker.config.json':
         '{ "preset": "python", "python": { "environment": "no-such-venv" } }\n',
@@ -67,7 +67,7 @@ describe('nitpicker with "preset": "python" running the project', () => {
     writeFiles(root, { 'src/demo/b.py': 'x = 1\n' });
     commit(root, 'change');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     const message = `No Python environment at ${path.join(root, 'no-such-venv')} (${path.join(root, 'no-such-venv/bin')} does not exist): create it, or set "python.environment". ${linkSentence('pythonEnvironment')}`;
@@ -83,13 +83,13 @@ describe('nitpicker with "preset": "python" running the project', () => {
       ),
     );
   });
-  it('runs base sources, not the head ones, against the environment of the checkout', () => {
+  it('runs base sources, not the head ones, against the environment of the checkout', async () => {
     const calls = callsLog();
     const root = pythonRepository();
     writeFiles(root, { 'src/demo/a.py': 'def value():\n    return 2\n' });
     commit(root, 'change behaviour');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     const testRuns = calls().filter(({ tool, args }) => tool === 'coverage' && args[0] === 'run');
@@ -100,33 +100,34 @@ describe('nitpicker with "preset": "python" running the project', () => {
     );
     expect(testRuns.map(({ cwd }) => cwd)).not.toContain(root);
   });
-  it('passes the followed conventions to the formatter when the runner runs in the test process', () => {
+  it('passes the followed conventions to the formatter when the runner runs in the test process', async () => {
     const calls = callsLog();
     const root = conventionsChange(pythonRepository);
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(formatterChecks(calls())).toEqual(FOLLOWED_CHECKS);
   });
-  it('rejects the TypeScript-only config keys', () => {
+  it('rejects the TypeScript-only config keys', async () => {
     const root = pythonRepository({
       'nitpicker.config.json': '{ "preset": "python", "layout": { "sourceRoots": ["src"] } }\n',
     });
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
-    expect(result.output.err).toMatch(
-      /^nitpicker failed: nitpicker.config.json: "layout.sourceRoots" is not supported with "preset": "python"/,
+    expect(result.output.err).toBe(
+      'nitpicker failed: nitpicker.config.json: "layout.sourceRoots" is not supported with "preset": "python": ' +
+        'it describes TypeScript source folders. Layout keys with python: sharedRoots, featureRoots\n',
     );
   });
-  it('gates a snapshot with --all', () => {
+  it('gates a snapshot with --all', async () => {
     const root = pythonRepository();
     const reports = path.join(temporaryRoot('nitpicker-python-snapshot-'), 'reports');
     const out = { text: '' };
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--output', reports],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: root,
@@ -139,27 +140,17 @@ describe('nitpicker with "preset": "python" running the project', () => {
     });
 
     expect(exitCode).toBe(1);
-    expect(out.text).toMatch(/^Format with ruff: ruff format --isolated /);
+    expect(out.text.split('\n')[0]).toBe(
+      "Format with ruff: ruff format --isolated --target-version py38 --line-length 88 --config 'format.quote-style = \"double\"' --config 'indent-width = 4' .",
+    );
     expect(maskedDiagnostics(out.text.replace(/^Format with ruff: .*\n/, ''))).toBe(
       [
         '',
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
-        '  ruff/F401: `os` imported but unused.',
-        '    src/demo/a.py:1:1',
-        '    If this is intended, add {"rule":"F401","paths":["src/demo/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
-        'Design notes for review (not failing): 12 in the snapshot',
-        '  coupling/coupling . dependencies summary (dependencies 0)',
-        '  coupling/coupling . modules summary (modules 1)',
-        '  coupling/coupling . packages summary (packages 1)',
-        '  coupling/package-coupling . connectedComponents for package demo (connectedComponents 1)',
-        '  coupling/package-coupling . fanIn for package demo (fanIn 0)',
-        '  coupling/package-coupling . fanOut for package demo (fanOut 0)',
-        '  coupling/package-coupling . internalEdges for package demo (internalEdges 0)',
-        '  coupling/package-coupling . largestComponentShare for package demo (largestComponentShare 1)',
-        '  coupling/package-coupling . modules for package demo (modules 1)',
-        '  coupling/module-coupling src/demo/a.py fanIn for src/demo/a.py (fanIn 0)',
-        `  … 2 more; see ${path.join(reports, 'report.txt')}`,
+        '  src/demo/a.py',
+        '    line 1: `os` imported but unused. [ruff/F401]',
+        '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
         'By analyzer:',
         '  python: 1 enforceable, 12 descriptive',
         '  2 analyzers ran clean',
@@ -168,7 +159,7 @@ describe('nitpicker with "preset": "python" running the project', () => {
       ].join('\n'),
     );
   });
-  it('keeps the other findings when pytest tests fail, and names the failing tests as a tool error', () => {
+  it('keeps the other findings when pytest tests fail, and names the failing tests as a tool error', async () => {
     const root = pythonRepository({ 'tests/conftest.py': '' });
     writeFiles(root, {
       'test-exit.txt': '1\n',
@@ -176,7 +167,7 @@ describe('nitpicker with "preset": "python" running the project', () => {
     });
     commit(root, 'break a test and add a finding');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(result.json('tool-errors.json')).toEqual([
@@ -200,12 +191,12 @@ describe('nitpicker with "preset": "python" running the project', () => {
       'F841 src/demo/a.py',
     ]);
   });
-  it('exits 1 and leads the summary with failing tests that are the only problem', () => {
+  it('exits 1 and leads the summary with failing tests that are the only problem', async () => {
     const root = pythonRepository({ 'tests/conftest.py': '' });
     writeFiles(root, { 'test-exit.txt': '1\n' });
     commit(root, 'break a test');
 
-    const result = run(root);
+    const result = await run(root);
     const lines = result.output.out.split('\n');
 
     expect(result.exitCode, result.text).toBe(1);

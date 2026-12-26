@@ -6,12 +6,8 @@ import { fakeAnalyzer, useCliFixtures } from '../../command/test-support/cli-har
 import { policy } from '../../diff/execution/test-support/analyzer-findings.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
-import {
-  GOOGLE_JAVA_CONFIG,
-  fakeJvmTools,
-  jvmRecipes,
-  todoRecipe,
-} from '../test-support/tool-views.mts';
+import { GOOGLE_JAVA_CONFIG, jvmRecipes, todoRecipe } from '../test-support/tool-views.mts';
+import { fakeJvmTools } from '../../../languages/java/fix/test-support/fake-jvm-tools.mts';
 import type { FakeTools, FixCliInput } from '../test-support/tool-views.mts';
 import { fieldAt } from '../../../scripts/json/fields.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
@@ -45,7 +41,7 @@ function javaRepository(config = GOOGLE_JAVA_CONFIG) {
   });
 }
 
-function run(
+async function run(
   repository: FixtureRepository,
   extra: readonly string[],
   tools: FakeTools = fakeJvmTools(),
@@ -62,7 +58,7 @@ function run(
     stdout: output.stdout,
     stderr: output.stderr,
   };
-  const exitCode = runCli(input);
+  const exitCode = await runCli(input);
   return {
     exitCode,
     stdout: output.stdoutText.slice(0, output.stdoutText.indexOf('\nQuality snapshot summary')),
@@ -83,10 +79,10 @@ function source(repository: FixtureRepository, name: string) {
 }
 
 describe('nitpicker --fix --all --rule', () => {
-  it('fixes every finding of the rule in unchanged files and lowers the legacy inventory', () => {
+  it('fixes every finding of the rule in unchanged files and lowers the legacy inventory', async () => {
     const repository = javaRepository();
 
-    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    const result = await run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     expect(result.stderr).toBe('');
     expect(source(repository, 'A.java')).toBe(
@@ -112,10 +108,10 @@ Fix notes:
   it.each([
     ['an unclear vote', '{ "preset": "java" }\n'],
     ['a pinned none', '{ "preset": "java", "conventions": { "java.formatter": "none" } }\n'],
-  ])('rewrites no Java file with a formatter on %s', (_case, config) => {
+  ])('rewrites no Java file with a formatter on %s', async (_case, config) => {
     const repository = javaRepository(config);
 
-    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    const result = await run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     expect({
       a: source(repository, 'A.java'),
@@ -127,7 +123,7 @@ Fix notes:
       formatted: false,
     });
   });
-  it('keeps the allowance of a site that is only partly fixed above zero', () => {
+  it('keeps the allowance of a site that is only partly fixed above zero', async () => {
     const repository = createRepository({
       'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
@@ -136,11 +132,11 @@ Fix notes:
       [`${JAVA}/A.java`]: 'class A { long a = 1l; }\n',
     });
 
-    run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    await run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     expect(inventory(repository)).toEqual([{ ...LEGACY[0], count: 4 }]);
   });
-  it('leaves the allowances alone when several sites of the file match the rule', () => {
+  it('leaves the allowances alone when several sites of the file match the rule', async () => {
     const sites = [LEGACY[0], { ...LEGACY[0], source: 'fp:other', count: 1 }];
     const repository = createRepository({
       'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
@@ -150,7 +146,7 @@ Fix notes:
       [`${JAVA}/A.java`]: 'class A { long a = 1l; }\n',
     });
 
-    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    const result = await run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     expect(inventory(repository)).toEqual(sites);
     expect(
@@ -159,7 +155,7 @@ Fix notes:
       `  nitpicker.legacy.json: left the allowances for checkstyle/UpperEll in ${JAVA}/A.java as is, because several sites match it and a fix does not say which one it removed`,
     ]);
   });
-  it('fails with a tool error when the inventory cannot be read', () => {
+  it('fails with a tool error when the inventory cannot be read', async () => {
     const repository = createRepository({
       'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
@@ -168,7 +164,7 @@ Fix notes:
       [`${JAVA}/A.java`]: 'class A { long a = 1l; }\n',
     });
 
-    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    const result = await run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     const errors = result.stderr
       .split('\n')
@@ -183,16 +179,22 @@ Fix notes:
     expect(result.exitCode).toBe(2);
     expect(source(repository, 'A.java')).toBe('class A { long a = 1L; }\n');
   });
-  it('previews the inventory change in the dry-run patch and writes nothing', () => {
+  it('previews the inventory change in the dry-run patch and writes nothing', async () => {
     const repository = javaRepository();
     const before = treeOf(repository.root);
 
-    const dry = run(repository, ['--fix', '--all', '--dry-run', '--rule', 'checkstyle/UpperEll']);
+    const dry = await run(repository, [
+      '--fix',
+      '--all',
+      '--dry-run',
+      '--rule',
+      'checkstyle/UpperEll',
+    ]);
     const unchanged = treeOf(repository.root);
     applyPatch(repository.root, dry.patch);
     const patched = treeOf(repository.root);
     const real = javaRepository();
-    run(real, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+    await run(real, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
 
     expect(unchanged).toEqual(before);
     expect(patched).toEqual(treeOf(real.root));
@@ -212,10 +214,10 @@ Fix notes (from the dry run):
   nitpicker.legacy.json: lowered the allowance for UpperEll in ${JAVA}/B.java from 1 to 0 (entry removed)
 `);
   });
-  it('lowers the inventory after verification keeps the fixes', () => {
+  it('lowers the inventory after verification keeps the fixes', async () => {
     const repository = javaRepository();
 
-    const result = run(repository, [
+    const result = await run(repository, [
       '--fix',
       '--all',
       '--verify',
@@ -228,8 +230,8 @@ Fix notes (from the dry run):
     expect(source(repository, 'B.java')).toBe('class B { long a = 4L; String s = "TODO"; }\n');
     expect(inventory(repository)).toEqual([LEGACY[2]]);
   });
-  it('refuses a bare --fix --all and names --rule', () => {
-    const result = run(javaRepository(), ['--fix', '--all']);
+  it('refuses a bare --fix --all and names --rule', async () => {
+    const result = await run(javaRepository(), ['--fix', '--all']);
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toBe(

@@ -57,7 +57,12 @@ pub fn prop_name(attribute: Node) -> Result<String, Unsure> {
 }
 
 fn property_named(property: Node, wanted: &str) -> Result<bool, Unsure> {
-    let Some(key) = property.node("key").filter(|key| property.is("Property") && key.is("Identifier")) else { return Ok(false) };
+    let Some(key) = property
+        .node("key")
+        .filter(|key| property.is("Property") && key.is("Identifier"))
+    else {
+        return Ok(false);
+    };
     Ok(text_of(key, "name")?.to_uppercase() == wanted)
 }
 
@@ -67,7 +72,12 @@ pub fn get_prop<'v>(attributes: &[Node<'v>], name: &str) -> Result<Option<Prop<'
     let wanted = name.to_uppercase();
     for attribute in attributes {
         if attribute.is("JSXSpreadAttribute") {
-            let Some(object) = attribute.node("argument").filter(|argument| argument.is("ObjectExpression")) else { continue };
+            let Some(object) = attribute
+                .node("argument")
+                .filter(|argument| argument.is("ObjectExpression"))
+            else {
+                continue;
+            };
             if wanted == "KEY" {
                 continue;
             }
@@ -106,7 +116,11 @@ pub fn has_any_prop(attributes: &[Node], names: &[&str]) -> Result<bool, Unsure>
 fn member_name(node: Node) -> Result<String, Unsure> {
     let property = text_of(node.node("property").ok_or(Unsure)?, "name")?;
     let object = node.node("object").ok_or(Unsure)?;
-    let object = if object.is("JSXMemberExpression") { member_name(object)? } else { text_of(object, "name")? };
+    let object = if object.is("JSXMemberExpression") {
+        member_name(object)?
+    } else {
+        text_of(object, "name")?
+    };
     Ok(format!("{object}.{property}"))
 }
 
@@ -120,7 +134,10 @@ pub fn element_type(opening: Node) -> Result<String, Unsure> {
         "JSXMemberExpression" => member_name(name),
         "JSXNamespacedName" => {
             let namespace = text_of(name.node("namespace").ok_or(Unsure)?, "name")?;
-            Ok(format!("{namespace}:{}", text_of(name.node("name").ok_or(Unsure)?, "name")?))
+            Ok(format!(
+                "{namespace}:{}",
+                text_of(name.node("name").ok_or(Unsure)?, "name")?
+            ))
         }
         _ => text_of(name, "name"),
     }
@@ -128,20 +145,20 @@ pub fn element_type(opening: Node) -> Result<String, Unsure> {
 
 /// `getPropValue`: `undefined` when there is no prop, `true` for an attribute written without a value.
 pub fn prop_value(prop: Option<Prop>) -> Got {
+    value_read_by(prop, extract::value, false)
+}
+
+fn value_read_by(prop: Option<Prop>, read: fn(Node) -> Got, literal: bool) -> Got {
     match prop {
         None => Ok(V::Undefined),
-        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), extract::value),
-        Some(Prop::Spread(property)) => spread_value(property, false),
+        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), read),
+        Some(Prop::Spread(property)) => spread_value(property, literal),
     }
 }
 
 /// `getLiteralPropValue`.
 pub fn literal_prop_value(prop: Option<Prop>) -> Got {
-    match prop {
-        None => Ok(V::Undefined),
-        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), literal_value),
-        Some(Prop::Spread(property)) => spread_value(property, true),
-    }
+    value_read_by(prop, literal_value, true)
 }
 
 /// The value of a property turned attribute: a literal as the attribute's value, anything else in a container.

@@ -1,26 +1,30 @@
 //! `normalized` and `headWord` of the shared name matching, and the words a message is split into.
+use crate::typescript::strings::is_space;
 
 const WORD_SEPARATORS: [char; 2] = ['_', '-'];
 
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{feff}') || (character.is_whitespace() && character != '\u{85}')
-}
-
 /// Letters and digits only, lower case; the two characters that fold to ASCII letters under `/iu` stay.
 pub fn normalized(name: &str) -> String {
-    name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '\u{17f}' || *c == '\u{212a}').collect::<String>().to_lowercase()
+    name.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '\u{17f}' || *c == '\u{212a}')
+        .collect::<String>()
+        .to_lowercase()
 }
 
 fn breaks_before(units: &[char], at: usize) -> bool {
     let Some(&current) = units.get(at) else { return false };
-    let Some(&previous) = at.checked_sub(1).and_then(|before| units.get(before)) else { return false };
+    let Some(&previous) = at.checked_sub(1).and_then(|before| units.get(before)) else {
+        return false;
+    };
     let lower_or_digit = previous.is_ascii_lowercase() || previous.is_ascii_digit();
     (lower_or_digit && current.is_ascii_uppercase())
-        || (previous.is_ascii_uppercase() && current.is_ascii_uppercase() && units.get(at + 1).is_some_and(char::is_ascii_lowercase))
+        || (previous.is_ascii_uppercase()
+            && current.is_ascii_uppercase()
+            && units.get(at + 1).is_some_and(char::is_ascii_lowercase))
 }
 
 fn is_separator(character: char) -> bool {
-    WORD_SEPARATORS.contains(&character) || is_js_space(character)
+    WORD_SEPARATORS.contains(&character) || is_space(character)
 }
 
 pub fn head_word(name: &str) -> String {

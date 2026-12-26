@@ -5,6 +5,7 @@ import { isOneOf, present, rebuild } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import { goIntegerNames } from './integer-types.mts';
+import { LITERAL_KIND, literalTerm } from './literals/literals.mts';
 
 export type TermContext = {
   readonly locals: { readonly get: (name: string) => Term | undefined };
@@ -20,7 +21,6 @@ type Converter = (node: TreeNode, children: Term[], context: TermContext) => Ter
 const UNARY = 'unary';
 const IS_NOT = 'is not';
 
-const LITERAL_KIND = 'literal';
 const BINARY_KIND = 'binary';
 
 const INTEGER_TYPES = new Set([
@@ -48,14 +48,6 @@ const EXTREMES = new Map([
   ['maxOf', '>='],
 ]);
 const MATH_OWNERS = new Set(['Math', 'StrictMath']);
-const RADIX_FORMS: readonly (readonly [RegExp, string])[] = [
-  [/^0x(?<digits>[\da-f]+)l?$/u, '0x'],
-  [/^0b(?<digits>[01]+)l?$/u, '0b'],
-  [/^0o?(?<digits>[0-7]+)l?$/u, '0o'],
-  [/^(?<digits>\d+)l?$/u, ''],
-];
-const FLOAT_SUFFIX = /[fd]$/u;
-const SINGLE_FLOAT = /f$/u;
 const PLAIN_CHAR = /^'(?<char>[^\\'])'$/u;
 const INTEGER_TEXT = /^-?\d+$/u;
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%']);
@@ -75,42 +67,15 @@ export function isIntegerType(type: TreeNode | undefined): boolean {
   return type?.kind === 'type' && isOneOf(INTEGER_TYPES, type.value);
 }
 
-function integerValue(text: string): number | undefined {
-  const [form, prefix] = RADIX_FORMS.find(([pattern]) => pattern.test(text)) ?? [];
-  if (form === undefined) {
-    return undefined;
-  }
-  const value = BigInt(`${String(prefix)}${present(form.exec(text)?.groups?.['digits'])}`);
-  return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : Number.NaN;
-}
-
-function numberValue(text: string): number {
-  const value = integerValue(text) ?? Number(text.replace(FLOAT_SUFFIX, ''));
-  return SINGLE_FLOAT.test(text) && Math.fround(value) !== value ? Number.NaN : value;
-}
-
-function literalTerm(node: TreeNode): Term | undefined {
-  if (node.bits !== undefined) {
-    return term(LITERAL_KIND, node.value);
-  }
-  if (node.literal === 'number') {
-    const value = numberValue(present(node.value));
-    return Number.isFinite(value) ? term(LITERAL_KIND, String(value)) : undefined;
-  }
-  if (node.literal === 'boolean' || node.literal === 'null') {
-    return term(LITERAL_KIND, node.value);
-  }
-  return term(LITERAL_KIND, JSON.stringify(`${node.literal ?? ''}:${String(node.value)}`));
+function isMathOwner(owner: TreeNode | undefined): boolean {
+  return owner?.kind === 'name' && MATH_OWNERS.has(owner.text ?? owner.value ?? '');
 }
 
 function extremeName(callee: TreeNode): string | undefined {
   if (callee.kind === 'name' && callee.binding === 'free') {
     return callee.text ?? callee.value;
   }
-  const owner = callee.kind === 'member' ? callee.children[0] : undefined;
-  return owner?.kind === 'name' && MATH_OWNERS.has(owner.text ?? owner.value ?? '')
-    ? callee.value
-    : undefined;
+  return callee.kind === 'member' && isMathOwner(callee.children[0]) ? callee.value : undefined;
 }
 
 function extremeOf(node: TreeNode, [, ...operands]: readonly Term[]): Term | undefined {
@@ -131,7 +96,7 @@ function isIntegral(child: Term): boolean {
   return (
     child.integer === true ||
     modelOf(child)?.integer === true ||
-    (child.kind === LITERAL_KIND && INTEGER_TEXT.test(child.value ?? ''))
+    (child.kind === LITERAL_KIND && INTEGER_TEXT.test(String(child.value)))
   );
 }
 
@@ -146,7 +111,9 @@ function valueAtom(built: Term, context: TermContext): Term {
 
 function charCode(operand: Term, source: TreeNode | undefined): Term {
   const char =
-    source?.literal === 'char' ? PLAIN_CHAR.exec(source.value ?? '')?.groups?.['char'] : undefined;
+    source?.literal === 'char'
+      ? PLAIN_CHAR.exec(String(source.value))?.groups?.['char']
+      : undefined;
   return char === undefined ? operand : term(LITERAL_KIND, String(char.codePointAt(0)));
 }
 
@@ -178,12 +145,37 @@ function printedOperand(operand: Term, source: TreeNode | undefined): string {
 }
 
 function opaqueTerm(node: TreeNode, operands: readonly Term[]): Term {
-  const positive = node.value === undefined ? undefined : POSITIVE.get(node.value);
-  const relation = positive ?? node.value ?? '';
+  const written = present(node.value);
+  const positive = POSITIVE.get(written);
+  const relation = positive ?? written;
   const printed = operands.map((operand, index) => printedOperand(operand, node.children[index]));
   const sides = SYMMETRIC.has(relation) ? printed.toSorted() : printed;
   const atom = term('name', `#opaque ${relation} ${sides.join(' ')}`);
   return positive === undefined ? atom : term(UNARY, '!', [atom]);
+}
+
+function strictOperator(value: string | undefined, context: TermContext): string | undefined {
+  const strict = context.strictEquality && value !== undefined ? EQUALITY.get(value) : undefined;
+  return strict ?? value;
+}
+
+function comparedOperands(node: TreeNode, operands: readonly Term[]): readonly Term[] {
+  return isOneOf(COMPARISONS, node.value)
+    ? operands.map((operand, index) => charCode(operand, node.children[index]))
+    : operands;
+}
+
+function operatorTerm(node: TreeNode, sides: Term[], context: TermContext): Term {
+  if (node.bits !== undefined) {
+    return term(BINARY_KIND, node.value, sides);
+  }
+  if (isOpaque(node, context)) {
+    return opaqueTerm(node, sides);
+  }
+  if (isArithmetic(node.value, sides)) {
+    return valueAtom(term(BINARY_KIND, node.value, sides), context);
+  }
+  return term(BINARY_KIND, strictOperator(node.value, context), sides);
 }
 
 function binaryTerm(node: TreeNode, operands: Term[], context: TermContext): Term | undefined {
@@ -193,24 +185,10 @@ function binaryTerm(node: TreeNode, operands: Term[], context: TermContext): Ter
   if (isLooseBoolean(node, context)) {
     return undefined;
   }
-  const [left, right] = isOneOf(COMPARISONS, node.value)
-    ? operands.map((operand, index) => charCode(operand, node.children[index]))
-    : operands;
-  if (left === undefined || right === undefined) {
-    return undefined;
-  }
-  if (node.bits !== undefined) {
-    return term(BINARY_KIND, node.value, [left, right]);
-  }
-  if (isOpaque(node, context)) {
-    return opaqueTerm(node, [left, right]);
-  }
-  if (isArithmetic(node.value, [left, right])) {
-    return valueAtom(term(BINARY_KIND, node.value, [left, right]), context);
-  }
-  const strict =
-    context.strictEquality && node.value !== undefined ? EQUALITY.get(node.value) : undefined;
-  return term(BINARY_KIND, strict ?? node.value, [left, right]);
+  const [left, right] = comparedOperands(node, operands);
+  return left === undefined || right === undefined
+    ? undefined
+    : operatorTerm(node, [left, right], context);
 }
 
 const TERMS: Readonly<Record<string, Converter>> = {
@@ -257,6 +235,16 @@ function allBuilt(children: readonly (Term | undefined)[]): children is Term[] {
   return children.every((child) => child !== undefined);
 }
 
+function carrying(node: TreeNode, built: Term): Term {
+  return {
+    ...built,
+    ...(node.model === undefined ? {} : { model: node.model }),
+    ...(node.helper === undefined ? {} : { helper: node.helper }),
+    ...(node.bits === undefined ? {} : { bits: node.bits }),
+    ...(node.signed === undefined ? {} : { signed: node.signed }),
+  };
+}
+
 function termOf(
   node: TreeNode,
   children: (Term | undefined)[],
@@ -270,13 +258,7 @@ function termOf(
   if (built === undefined) {
     return built;
   }
-  const result: Term = {
-    ...built,
-    ...(node.model === undefined ? {} : { model: node.model }),
-    ...(node.helper === undefined ? {} : { helper: node.helper }),
-    ...(node.bits === undefined ? {} : { bits: node.bits }),
-    ...(node.signed === undefined ? {} : { signed: node.signed }),
-  };
+  const result = carrying(node, built);
   return node.unstable === true ? term('call', undefined, [result]) : result;
 }
 

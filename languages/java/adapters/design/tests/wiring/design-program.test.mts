@@ -1,11 +1,22 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../../typed/java-values.mts';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EngineStart } from '../../../../../../shared/engine/engine-run.mts';
-import { designTypesOnEngine } from '../../producer/design-facts.mts';
 import { compileDesignProgram, runDesignProgram } from '../../producer/design-program.mts';
+import { engineAnswer } from '../../../../../../shared/engine/model/engine-facts.mts';
+import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
+
+function designTypes(
+  request: Parameters<typeof engineAnswer>[1],
+  hooks: Parameters<typeof engineAnswer>[2] = {},
+): { modules: readonly unknown[]; types: readonly unknown[] } | undefined {
+  const facts = engineAnswer(['java-design-facts'], request, hooks).value;
+  return facts === undefined
+    ? undefined
+    : { modules: listOf(fieldOf(facts, 'modules')), types: listOf(fieldOf(facts, 'types')) };
+}
 
 type Launch = { readonly command: string; readonly tokens: string[] };
 
@@ -14,11 +25,8 @@ function spawned(fields: {
   stdout?: string;
   stderr?: string;
   error?: Error;
-}): SpawnSyncReturns<string> {
+}): SpawnResult {
   return {
-    pid: 0,
-    output: [],
-    signal: null,
     status: fields.status ?? null,
     stdout: fields.stdout ?? '',
     stderr: fields.stderr ?? '',
@@ -42,9 +50,9 @@ function sources() {
   return [source];
 }
 
-function fakeSpawn(run: () => SpawnSyncReturns<string>) {
+function fakeSpawn(run: () => SpawnResult) {
   const launches: Launch[] = [];
-  function spawn(command: string, args: readonly string[]): SpawnSyncReturns<string> {
+  function spawn(command: string, args: readonly string[]): SpawnResult {
     if (args[0] === '-version') {
       return VERSION;
     }
@@ -142,7 +150,7 @@ describe('the design facts program', () => {
   });
 });
 
-describe('designTypesOnEngine', () => {
+describe('the design facts of the engine', () => {
   function engineSetup() {
     const root = folder();
     const binary = path.join(root, 'nitpicker-engine');
@@ -162,7 +170,7 @@ describe('designTypesOnEngine', () => {
       return { status: 0, stdout: '', stderr: '' };
     };
 
-    const facts = designTypesOnEngine(
+    const facts = designTypes(
       { projectRoot: root, files: ['A.java', 'B.java'], environment },
       { run },
     );
@@ -189,13 +197,13 @@ describe('designTypesOnEngine', () => {
     };
 
     expect(
-      designTypesOnEngine(
+      designTypes(
         { projectRoot: root, files: ['A.java'], environment: { NITPICKER_ENGINE: 'off' } },
         { run },
       ),
     ).toBe(undefined);
     expect(
-      designTypesOnEngine(
+      designTypes(
         {
           projectRoot: root,
           files: ['A.java'],
@@ -210,9 +218,9 @@ describe('designTypesOnEngine', () => {
     const { root, environment } = engineSetup();
     const run: EngineStart = () => ({ status: 3, stdout: '', stderr: 'could not parse' });
 
-    expect(
-      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
-    ).toBe(undefined);
+    expect(designTypes({ projectRoot: root, files: ['A.java'], environment }, { run })).toBe(
+      undefined,
+    );
   });
 
   it('gives nothing when the engine writes an unreadable result', () => {
@@ -222,16 +230,16 @@ describe('designTypesOnEngine', () => {
       return { status: 0, stdout: '', stderr: '' };
     };
 
-    expect(
-      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
-    ).toBe(undefined);
+    expect(designTypes({ projectRoot: root, files: ['A.java'], environment }, { run })).toBe(
+      undefined,
+    );
   });
 
   it('starts no engine by itself when it is off', () => {
     const { root } = engineSetup();
 
     expect(
-      designTypesOnEngine({
+      designTypes({
         projectRoot: root,
         files: ['A.java'],
         environment: { NITPICKER_ENGINE: 'off' },
@@ -249,7 +257,7 @@ describe('designTypesOnEngine', () => {
     chmodSync(binary, 0o755);
 
     expect(
-      designTypesOnEngine({
+      designTypes({
         projectRoot: root,
         files: ['A.java'],
         environment: { NITPICKER_ENGINE: binary },

@@ -5,7 +5,9 @@
       <property name="xpath">
         <value><![CDATA[
 let $positional := ('get', 'set', 'indexOf', 'lastIndexOf', 'subList', 'listIterator', 'sort', 'replaceAll',
-                    'getFirst', 'getLast', 'addFirst', 'addLast', 'removeFirst', 'removeLast', 'reversed'),
+                    'getFirst', 'getLast', 'addFirst', 'addLast', 'removeFirst', 'removeLast', 'reversed',
+                    'poll', 'pollFirst', 'pollLast', 'peek', 'peekFirst', 'peekLast', 'element', 'pop', 'push',
+                    'offer', 'offerFirst', 'offerLast'),
     $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatement'),
     $iterating := ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'anyMatch', 'allMatch', 'noneMatch',
                    'peek', 'removeIf', 'mapToObj', 'mapToInt', 'mapToLong', 'mapToDouble', 'takeWhile', 'dropWhile')
@@ -20,6 +22,7 @@ return //MethodCall[@MethodName = 'contains'][ArgumentList/@Size = 1][*[1][self:
      and exists($uses[@MethodName = 'add'][ArgumentList/@Size = 1])
      and empty($uses[@MethodName = $positional])
      and empty($uses[@MethodName = 'add'][ArgumentList/@Size = 2])
+     and empty($uses[@MethodName = 'remove'][ArgumentList/@Size = 0])
      and empty($uses[@MethodName = 'remove'][ArgumentList/*[1][pmd-java:typeIs('int')]])
      and exists($call/ancestor::*[local-name() = $repeats
            or self::LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = $iterating]

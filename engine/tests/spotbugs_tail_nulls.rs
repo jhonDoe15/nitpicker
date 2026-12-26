@@ -5,10 +5,7 @@ type Row = (String, String, u64, String);
 fn run_engine(files: &[(&str, &str)]) -> Vec<Row> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "nitpicker-spotbugs-tail-nulls-{}-{run}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("nitpicker-spotbugs-tail-nulls-{}-{run}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("dir");
     for (rel, content) in files {
@@ -91,8 +88,7 @@ class X {
                 "p/X.java".to_string(),
                 "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE".to_string(),
                 13,
-                "Redundant nullcheck of c which is known to be null in p.X.refResource()"
-                    .to_string(),
+                "Redundant nullcheck of c which is known to be null in p.X.refResource()".to_string(),
             ),
         ]
     );
@@ -100,12 +96,12 @@ class X {
 
 #[test]
 fn issue_2756_null_field_dereferenced_in_field_initializer() {
-    let source = r#"package p;
+    let source = r"package p;
 class A {
     Object o = null;
     boolean f2 = o != null & o.hashCode() > 1;
 }
-"#;
+";
     let found = null_findings(&[("p/A.java", source)]);
     assert_eq!(
         found,
@@ -120,7 +116,7 @@ class A {
 
 #[test]
 fn issue_2756_field_initializer_variants_and_negatives() {
-    let source = r#"package p;
+    let source = r"package p;
 class B {
     Object a = null;
     int h = a.hashCode();
@@ -140,7 +136,7 @@ class B {
     volatile Object v = null;
     boolean afterVolatile = v != null & v.hashCode() > 1;
 }
-"#;
+";
     let found = null_findings(&[("p/B.java", source)]);
     assert_eq!(
         found,

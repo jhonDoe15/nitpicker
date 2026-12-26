@@ -1,20 +1,35 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineCrashedOn } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 import { isEngineReport } from '../../../../shared/engine/report/engine-report.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
-import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
+import {
+  CERTAIN_RESULT,
+  CERTAIN_RESULT_IN_TESTS,
+  RUST_PRESET_RULE_IDS,
+  RUST_REPORT_ONLY_RULE_IDS,
+  RUST_TEST_RULE_IDS,
+} from '../../catalog/rules/rule-ids.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
-import type { FindingRow, RustContext, RustSource } from '../rust-types.mts';
+import { rustBoundaryFindings } from './boundary-rules.mts';
+import { rustDepthFindings } from './depth-rules.mts';
+import type { FindingRow, RustContext, RustPolicy, RustSource } from '../rust-types.mts';
 
 const RULES_FOLDER = 'rust-rules';
 const LINE_REFERENCE = /\d+/gu;
 const EXCEPTION_HINT =
   'If the code is right as it is, add an exception with a reason to nitpicker.config.json.';
+
+type Pass = {
+  readonly binary: string;
+  readonly run: EngineRun;
+  readonly options: readonly string[];
+};
 
 type EngineFinding = {
   readonly file: string;
@@ -41,9 +56,9 @@ function readReport(out: string): unknown {
   if (!isEngineReport(report)) {
     throw failure('the Rust rules did not run: the engine report has no schemaVersion');
   }
-  const handedBack = listOf(fieldOf(report, 'handBacks')).map(
-    (entry) => `${textOf(fieldOf(entry, 'file'))} (${textOf(fieldOf(entry, 'reason'))})`,
-  );
+  const handedBack = listOf(fieldOf(report, 'handBacks'))
+    .filter((entry) => !engineCrashedOn(textOf(fieldOf(entry, 'file'))))
+    .map((entry) => `${textOf(fieldOf(entry, 'file'))} (${textOf(fieldOf(entry, 'reason'))})`);
   if (handedBack.length > 0) {
     throw failure(`the Rust rules could not check ${handedBack.join(', ')}`);
   }
@@ -68,11 +83,12 @@ function lineText(source: RustSource | undefined, line: number): string {
 function rows(
   found: readonly EngineFinding[],
   sources: ReadonlyMap<string, RustSource>,
+  { inTests }: { readonly inTests: boolean },
 ): FindingRow[] {
   const nextOccurrence = occurrenceCounter();
   return found.flatMap(({ file, rule, line, column, message }) => {
     const source = sources.get(file);
-    if (source !== undefined && isTestLine(source, line)) {
+    if (source !== undefined && isTestLine(source, line) !== inTests) {
       return [];
     }
     const subject = hash(`${message.replace(LINE_REFERENCE, '')}\0${lineText(source, line)}`);
@@ -84,7 +100,7 @@ function rows(
         path: file,
         identity: `${subject}:occurrence:${String(occurrence)}`,
         message: `${message} ${EXCEPTION_HINT}`,
-        classification: 'enforceable',
+        classification: RUST_REPORT_ONLY_RULE_IDS.includes(rule) ? 'descriptive' : 'enforceable',
         location: { line, column },
       },
     ];
@@ -116,15 +132,14 @@ function writtenFileList(
 function ruleReport(
   context: RustContext,
   checked: readonly RustSource[],
-  { binary, run }: { readonly binary: string; readonly run: EngineRun },
+  { binary, run, options }: Pass,
 ): unknown {
   const folder = path.join(context.targetDirectory, RULES_FOLDER);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const list = writtenFileList(context, checked, folder);
   const out = path.join(folder, 'findings.json');
   rmSync(out, { force: true });
-  const rules = ['--rules', RUST_RULE_IDS.join(',')];
-  const { status, stderr } = run(['rust', '--files', list, ...rules, '--out', out], {
+  const { status, stderr } = run(['rust', '--files', list, ...options, '--out', out], {
     binary,
     cwd: context.projectRoot,
     timeoutMs: context.timeoutMs,
@@ -139,22 +154,53 @@ function ruleReport(
   return readReport(out);
 }
 
+const TEST_RULE_SUBJECT = /temp_dir\(\)|#\[(?:\w+::)*test\b|\bgit[ "]|\bremove_(?:file|dir)/u;
+
+function holdsTests(source: RustSource): boolean {
+  return (source.test || source.testLines.length > 0) && TEST_RULE_SUBJECT.test(source.text);
+}
+
+function testFindings(
+  context: RustContext,
+  sources: readonly RustSource[],
+  engine: Omit<Pass, 'options'>,
+): EngineFinding[] {
+  const tested = sources.filter(holdsTests);
+  if (tested.length === 0) {
+    return [];
+  }
+  const options = ['--rules', [...RUST_TEST_RULE_IDS, CERTAIN_RESULT_IN_TESTS].join(',')];
+  return engineFindings(ruleReport(context, tested, { ...engine, options }));
+}
+
 /**
- * nitpicker's own Rust rules, run by the engine on the production sources (`rust-rules/<rule>`).
+ * nitpicker's own Rust rules, run by the engine (`rust-rules/<rule>`): on the production sources, and
+ * the rules on tests on the test code.
  * Without the engine binary (`NITPICKER_ENGINE=off`, or no build for this platform) they do not run.
  */
 export function rustRuleFindings(
   context: RustContext,
   sources: readonly RustSource[],
-  run: EngineRun = defaultRun,
+  { policy = {}, run = defaultRun }: { policy?: RustPolicy; run?: EngineRun },
 ): FindingRow[] {
   const binary = findEngine(context.environment);
-  const checked = sources.filter((source) => !source.test);
-  if (binary === undefined || checked.length === 0) {
+  if (binary === undefined) {
     return [];
   }
-  return rows(
-    engineFindings(ruleReport(context, checked, { binary, run })),
-    new Map(sources.map((source) => [source.path, source])),
-  );
+  const byPath = new Map(sources.map((source) => [source.path, source]));
+  const tested = rows(testFindings(context, sources, { binary, run }), byPath, { inTests: true });
+  const checked = sources.filter((source) => !source.test);
+  if (checked.length === 0) {
+    return tested;
+  }
+  const production = RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule));
+  const rules = [...production, CERTAIN_RESULT].join(',');
+  const options = ['--rules', rules, '--depth', '--imports'];
+  const report = ruleReport(context, checked, { binary, run, options });
+  return [
+    ...rows(engineFindings(report), byPath, { inTests: false }),
+    ...rustDepthFindings(report, checked, policy),
+    ...rustBoundaryFindings(report, checked, policy),
+    ...tested,
+  ];
 }

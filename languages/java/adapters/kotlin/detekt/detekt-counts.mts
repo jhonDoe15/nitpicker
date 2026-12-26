@@ -1,9 +1,9 @@
 import {
-  unitAt as untypedUnitAt,
-  countInMessage as untypedCountInMessage,
-  countPattern as untypedCountPattern,
+  unitAt,
+  countInMessage,
+  countPattern,
   REMEDIES,
-  withCountRatchets as untypedWithCountRatchets,
+  withCountRatchets,
 } from '../../../../../shared/rules/counts/count-ratchet.mts';
 import { noUnit } from '../../reporting/counts/java-counts.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
@@ -11,21 +11,14 @@ import type { JavaFinding } from '../../typed/java-values.mts';
 type CountedRule = { pattern: RegExp; unit: string; remedy: string };
 type Measured = { unit: string; remedy?: string };
 type Count = { value: number; subject: string; unit: string; remedy?: string | undefined };
-type DetektCount = { file: string; rule: string; line?: number; column?: number; value: number };
+export type DetektCount = {
+  file: string;
+  rule: string;
+  line?: number;
+  column?: number;
+  value: number;
+};
 type Locate = (file: string, line: number) => unknown;
-
-const countPattern: (template: string, unit: string, remedy?: string) => CountedRule =
-  untypedCountPattern;
-const countInMessage: (
-  message: string,
-  pattern: RegExp,
-) => { value: number; subject: string } | undefined = untypedCountInMessage;
-const unitAt: (finding: JavaFinding, locate: Locate) => unknown = untypedUnitAt;
-const withCountRatchets: (
-  findings: JavaFinding[],
-  countOf: (finding: JavaFinding) => Count | undefined,
-  unitOf: (finding: JavaFinding) => unknown,
-) => JavaFinding[] = untypedWithCountRatchets;
 
 const DETEKT_TOOL = 'detekt';
 
@@ -114,19 +107,23 @@ function measuredValue(
     .find((values) => values.length === 1)?.[0];
 }
 
+function messageCount(finding: JavaFinding, counted: CountedRule): Count | undefined {
+  const count = countInMessage(finding.message ?? '', counted.pattern);
+  return count === undefined
+    ? undefined
+    : {
+        ...count,
+        subject: count.subject.replace(FILE_PATH, 'this file'),
+        unit: counted.unit,
+        remedy: counted.remedy,
+      };
+}
+
 function countOf(index: Map<string, number[]>, finding: JavaFinding): Count | undefined {
   const rule = ruleName(finding);
   const counted = MESSAGE_COUNTS.get(rule ?? '');
   if (counted !== undefined) {
-    const count = countInMessage(finding.message ?? '', counted.pattern);
-    return count === undefined
-      ? undefined
-      : {
-          ...count,
-          subject: count.subject.replace(FILE_PATH, 'this file'),
-          unit: counted.unit,
-          remedy: counted.remedy,
-        };
+    return messageCount(finding, counted);
   }
   const measured = MEASURED_COUNTS.get(rule ?? '');
   const value = measured === undefined ? undefined : measuredValue(index, finding, rule);

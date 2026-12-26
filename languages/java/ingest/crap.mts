@@ -1,11 +1,12 @@
+import path from 'node:path';
 import { MESSAGES } from '../../../shared/policy.mts';
-import { repeatsInSource as untypedRepeatsInSource } from '../../../shared/rules/finding-parts.mts';
+import { repeatsInSource } from '../../../shared/rules/finding-parts.mts';
 import {
   descriptorTypes,
   sameConstructor,
   simpleClassName,
 } from './constructors/constructor-match.mts';
-import { ingestCrapRows } from '../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows } from '../../../shared/function-reports/lizard-crap.mts';
 import {
   fieldOf,
   listOf,
@@ -21,11 +22,18 @@ import {
 import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import { jacocoLineUnits, joinedPath } from './coverage-reports/jacoco-lines.mts';
 import { coverageLookup, ownRange } from './units/unit-coverage.mts';
-import type { Counts, CoverageUnit, FunctionUnit, SelectMethods } from './units/unit-types.mts';
+import type {
+  Counts,
+  CoveragePools,
+  CoverageUnit,
+  FunctionUnit,
+  SelectMethods,
+} from './units/unit-types.mts';
 
 type SourceEntry = { readonly file: string; readonly start: number; readonly end: number };
 export type CrapOptions = {
   readonly sourceRoots?: readonly string[] | undefined;
+  readonly packageOf?: ((filePath: string) => string | undefined) | undefined;
   readonly jacocoKeys?: ((filePath: string) => readonly string[]) | undefined;
   readonly selectMethods?: SelectMethods | undefined;
   readonly unknownMessage?: string | undefined;
@@ -35,8 +43,6 @@ export type CrapOptions = {
   readonly sourceText?: ((entry: SourceEntry) => string | undefined) | undefined;
 };
 type CrapResult = { findings: JavaFinding[] };
-
-const repeatsInSource: (name: string) => boolean = untypedRepeatsInSource;
 const unknownMessage: string = MESSAGES.crapCoverageUnknownJava;
 
 const LAMBDA_METHOD_PREFIX = 'lambda$';
@@ -58,14 +64,15 @@ export function ingestCrapFunctions(
   options: CrapOptions = {},
 ): CrapResult {
   const report = parseJacocoReport(jacocoXml);
+  const pools: CoveragePools = {
+    methods: jacocoMethods(report),
+    lines: parsed.some((fn) => fn.lineScoped || fn.lineFallback)
+      ? jacocoLineUnits(report)
+      : new Map(),
+  };
   const coverageOf = coverageLookup({
-    pools: {
-      methods: jacocoMethods(report),
-      lines: parsed.some((fn) => fn.lineScoped || fn.lineFallback)
-        ? jacocoLineUnits(report)
-        : new Map(),
-    },
-    keysOf: options.jacocoKeys ?? rootRelativeKeys(options.sourceRoots ?? ['']),
+    pools,
+    keysOf: options.jacocoKeys ?? javaKeys(options, pools),
     selectMethods: options.selectMethods ?? selectJavaMethods,
     parsed,
   });
@@ -76,7 +83,11 @@ export function ingestCrapFunctions(
 
 function structureFunctions(structure: unknown): FunctionUnit[] {
   return listOf(structure)
-    .filter((entry) => fieldOf(entry, 'privateEmptyConstructor') !== true)
+    .filter(
+      (entry) =>
+        fieldOf(entry, 'privateEmptyConstructor') !== true &&
+        fieldOf(entry, 'declaration') !== true,
+    )
     .map((entry): FunctionUnit => {
       const name = textOf(fieldOf(entry, 'name'));
       const complexity = fieldOf(entry, 'complexity');
@@ -90,7 +101,7 @@ function structureFunctions(structure: unknown): FunctionUnit[] {
       return {
         ccn: complexity,
         file: textOf(fieldOf(entry, 'file')),
-        name: name.split('.').at(-1) ?? name,
+        name: String(name.split('.').at(-1)),
         longName: signature,
         signature,
         parameterTypes: fieldOf(entry, 'parameterTypes'),
@@ -157,6 +168,27 @@ function selectNamedMethods(fn: FunctionUnit, candidates: readonly CoverageUnit[
       method.name === fn.name &&
       ((method.line >= fn.start && method.line <= fn.end) || sameConstructor(method, fn)),
   );
+}
+
+function javaKeys(
+  { sourceRoots, packageOf }: CrapOptions,
+  { methods, lines }: CoveragePools,
+): (filePath: string) => readonly string[] {
+  const underRoots = rootRelativeKeys(sourceRoots ?? ['']);
+  const known = new Map<string, readonly string[]>();
+  function reportKeys(filePath: string): readonly string[] {
+    const keys = underRoots(filePath);
+    const declared = packageOf?.(filePath);
+    const isUnnamed = declared === '' && keys.some((key) => methods.has(key) || lines.has(key));
+    return declared === undefined || isUnnamed
+      ? keys
+      : [joinedPath(declared.replaceAll('.', '/'), path.posix.basename(filePath))];
+  }
+  return (filePath) => {
+    const keys = known.get(filePath) ?? reportKeys(filePath);
+    known.set(filePath, keys);
+    return keys;
+  };
 }
 
 function rootRelativeKeys(sourceRoots: readonly string[]): (filePath: string) => string[] {

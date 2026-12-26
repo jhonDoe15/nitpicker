@@ -1,4 +1,12 @@
-import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { useProjectFixtures } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
@@ -22,6 +30,11 @@ function agedTop(): string {
   return top;
 }
 
+function changeFolder(folder: string): void {
+  writeFileSync(path.join(folder, 'new.txt'), '');
+  utimesSync(folder, CHANGED_TIME, CHANGED_TIME);
+}
+
 function listing(files: string[] = ['a/f.txt', 'b/g.txt']): TreeListing {
   return { files, links: new Set(['b/g.txt']), submodules: new Set<string>(), gitPaths: [] };
 }
@@ -30,9 +43,13 @@ function stampedListing(top: string): StampedListing {
   return {
     tree: listing(),
     folders: ['.', 'a', 'b'],
+    digests: ['', '', ''],
+    rootFolders: ['d1:a', 'd2:b'],
     paths: [top, path.join(top, 'a'), path.join(top, 'b')],
+    places: ['.', 'a', 'b'],
     times: [1, 2, 3],
     stampedAt: 4,
+    listedAt: 4,
   };
 }
 
@@ -126,21 +143,21 @@ describe('a listing shared by the processes of a run', () => {
     const top = agedTop();
     const store = listingStoreIn(temporaryRoot());
     currentListing(top, { previous: undefined, sources: sources(listing()), store });
-    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    changeFolder(path.join(top, 'a'));
     const second = sources(listing(), [{ file: 'a/new.txt', kind: 'file' }]);
 
     const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
 
     expect(tree?.files).toEqual(['a/new.txt', 'b/g.txt']);
     expect(second.load).not.toHaveBeenCalled();
-    expect(second.relist.mock.calls).toEqual([[top, 'a']]);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
   it('stores the patched tree for the processes that come later', () => {
     const top = agedTop();
     const store = listingStoreIn(temporaryRoot());
     currentListing(top, { previous: undefined, sources: sources(listing()), store });
-    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    changeFolder(path.join(top, 'a'));
     currentListing(top, {
       previous: undefined,
       sources: sources(listing(), [{ file: 'a/new.txt', kind: 'file' }]),
@@ -178,14 +195,14 @@ describe('a listing shared by the processes of a run', () => {
     const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
 
     expect(tree?.files).toEqual(['a/late.txt', 'b/g.txt']);
-    expect(second.relist.mock.calls).toEqual([[top, 'a']]);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
   it('lists the whole tree again when the root folder changed', () => {
     const top = agedTop();
     const store = listingStoreIn(temporaryRoot());
     currentListing(top, { previous: undefined, sources: sources(listing()), store });
-    utimesSync(top, CHANGED_TIME, CHANGED_TIME);
+    changeFolder(top);
     const second = sources(listing(['a/f.txt']));
 
     const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
@@ -199,13 +216,15 @@ describe('a listing shared by the processes of a run', () => {
     mkdirSync(path.join(top, 'a', 'deep'));
     utimesSync(path.join(top, 'a'), ORIGINAL_TIME, ORIGINAL_TIME);
     const store = listingStoreIn(temporaryRoot());
-    const ignored = vi.fn((_top: string, folder?: string) => (folder === 'a' ? ['a'] : []));
+    const ignored = vi.fn((_top: string, folders?: readonly string[]) =>
+      folders?.includes('a') === true ? ['a'] : [],
+    );
     const withIgnored = (tree: TreeListing, relisted: ListedEntry[] = []) => ({
       ...sources(tree, relisted),
       ignored,
     });
     currentListing(top, { previous: undefined, sources: withIgnored(listing()), store });
-    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    changeFolder(path.join(top, 'a'));
 
     const current = currentListing(top, {
       previous: undefined,
@@ -213,10 +232,97 @@ describe('a listing shared by the processes of a run', () => {
       store,
     });
 
-    expect([current?.tree.files, current?.folders, ignored.mock.calls.at(-1)]).toEqual([
+    expect([current?.tree.files, current?.folders.toSorted(), ignored.mock.calls.at(-1)]).toEqual([
       ['a/new.txt', 'b/g.txt'],
       ['.', 'a', 'b'],
-      [top, 'a'],
+      [top, ['a']],
     ]);
+  });
+
+  it('lists several changed folders with one request for all of them', () => {
+    const top = agedTop();
+    const store = listingStoreIn(temporaryRoot());
+    const ignored = vi.fn((_top: string, _folders?: readonly string[]): string[] => []);
+    const first = { ...sources(listing()), ignored };
+    currentListing(top, { previous: undefined, sources: first, store });
+    changeFolder(path.join(top, 'a'));
+    changeFolder(path.join(top, 'b'));
+    ignored.mockClear();
+    const second = { ...sources(listing()), ignored };
+
+    currentListing(top, { previous: undefined, sources: second, store });
+
+    expect([second.relist.mock.calls, ignored.mock.calls]).toEqual([
+      [[top, ['a', 'b']]],
+      [[top, ['a', 'b']]],
+    ]);
+  });
+
+  it('lists nothing again when a file was added to a folder and removed before the next look', () => {
+    const top = agedTop();
+    const store = listingStoreIn(temporaryRoot());
+    currentListing(top, { previous: undefined, sources: sources(listing()), store });
+    writeFileSync(path.join(top, 'a', 'passing.json'), '');
+    rmSync(path.join(top, 'a', 'passing.json'));
+    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    const second = sources(listing(['never listed']));
+
+    const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
+    const third = sources(listing(['never listed']));
+    currentListing(top, { previous: undefined, sources: third, store });
+
+    expect(tree).toEqual(listing());
+    expect(
+      [second.load, second.relist, third.load, third.relist].map(({ mock }) => mock.calls),
+    ).toEqual([[], [], [], []]);
+  });
+
+  it("lists nothing again for the run's own files in a folder", () => {
+    const top = agedTop();
+    const store = listingStoreIn(temporaryRoot());
+    currentListing(top, { previous: undefined, sources: sources(listing()), store });
+    writeFileSync(path.join(top, 'a', '.nitpicker-diff-typecheck.json'), '');
+    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    const second = sources(listing(['never listed']));
+
+    const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
+
+    expect(tree).toEqual(listing());
+    expect(second.relist).not.toHaveBeenCalled();
+  });
+
+  it('lists a folder again when an entry kept its name but became a folder', () => {
+    const top = agedTop();
+    writeFileSync(path.join(top, 'a', 'f.txt'), '');
+    utimesSync(path.join(top, 'a'), ORIGINAL_TIME, ORIGINAL_TIME);
+    const store = listingStoreIn(temporaryRoot());
+    currentListing(top, { previous: undefined, sources: sources(listing()), store });
+    rmSync(path.join(top, 'a', 'f.txt'));
+    mkdirSync(path.join(top, 'a', 'f.txt'));
+    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+    const second = sources(listing(), []);
+
+    const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
+
+    expect(tree?.files).toEqual(['b/g.txt']);
+    expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
+  });
+
+  it('lists a repository again when two of its root folders swapped names', () => {
+    const top = agedTop();
+    mkdirSync(path.join(top, '.git'));
+    utimesSync(top, ORIGINAL_TIME, ORIGINAL_TIME);
+    const store = listingStoreIn(temporaryRoot());
+    currentListing(top, { previous: undefined, sources: sources(listing()), store });
+    renameSync(path.join(top, 'a'), path.join(top, 'swap'));
+    renameSync(path.join(top, 'b'), path.join(top, 'a'));
+    renameSync(path.join(top, 'swap'), path.join(top, 'b'));
+    utimesSync(top, CHANGED_TIME, CHANGED_TIME);
+    const second = sources(listing(['a/g.txt', 'b/f.txt']));
+
+    const tree = currentListing(top, { previous: undefined, sources: second, store })?.tree;
+
+    expect(tree?.files).toEqual(['a/g.txt', 'b/f.txt']);
+    expect(second.load).toHaveBeenCalledTimes(1);
   });
 });

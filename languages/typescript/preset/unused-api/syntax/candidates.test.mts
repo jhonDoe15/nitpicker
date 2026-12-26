@@ -1,9 +1,23 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { declaresCheckable as untypedDeclaresCheckable } from './candidates.mts';
+import { bindingMembers, candidatesOf, declaresCheckable } from './candidates.mts';
 
-const declaresCheckable: (sourceFile: ts.SourceFile, react: boolean) => boolean =
-  untypedDeclaresCheckable;
+function namesIn(text: string): string[] {
+  const sourceFile = ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest);
+  return candidatesOf(sourceFile).map(({ name }) => name);
+}
+
+function memberNames(parameter: string): string[] {
+  const sourceFile = ts.createSourceFile(
+    'a.ts',
+    `function run(${parameter}) {}`,
+    ts.ScriptTarget.Latest,
+  );
+  const [statement] = sourceFile.statements;
+  const [first] =
+    statement !== undefined && ts.isFunctionDeclaration(statement) ? statement.parameters : [];
+  return first === undefined ? [] : [...bindingMembers(first).keys()];
+}
 
 function checkable(fileName: string, text: string, react = true): boolean {
   return declaresCheckable(ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest), react);
@@ -34,6 +48,26 @@ describe('the syntax pre-pass', () => {
       ),
       checkable('run.ts', 'export const run = (config: RunConfig) => config;\n'),
       checkable('run.ts', 'export const sum = (a: number, b: number) => a + b;\n'),
-    ]).toEqual([true, true, true, false]);
+      checkable('run.ts', 'export const run = (input: api.RunOptions) => input;\n'),
+      checkable('run.ts', 'export const run = (input: RunOptions) => input;\n'),
+      checkable('run.ts', 'export const run = (input: number) => input;\n'),
+    ]).toEqual([true, true, true, false, true, true, false]);
+  });
+
+  it('lists the function a default export names, and not an export equals', () => {
+    expect([
+      namesIn('export default (config: Config) => config;'),
+      namesIn('export default memo(function (props: Props) { return props; });'),
+      namesIn('export = function (config: Config) { return config; };'),
+      namesIn('export default 5;'),
+    ]).toEqual([['default'], ['default'], [], []]);
+  });
+
+  it('names the properties an object pattern destructures, until a rest element', () => {
+    expect([
+      memberNames('{ a, b: renamed, [computed]: c }'),
+      memberNames('{ a, ...rest }'),
+      memberNames('options'),
+    ]).toEqual([['a', 'b'], [], []]);
   });
 });

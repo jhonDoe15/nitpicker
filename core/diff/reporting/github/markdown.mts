@@ -3,6 +3,7 @@ import { pluralize as nounFor } from '../summary.mts';
 import { ROUTE_SENTENCE } from '../../../../shared/messages/exception-sentence.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export type LinkContext = {
   readonly linkBase: string | undefined;
@@ -16,9 +17,6 @@ type ExceptionRoute = {
   readonly example: string | undefined;
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-const routeSentence: RegExp = ROUTE_SENTENCE;
-
 export const LISTED_FINDINGS = 25;
 
 export const LISTED_TOOL_ERRORS = 10;
@@ -28,16 +26,17 @@ export const LISTED_NOTES = 20;
 const LISTED_RULES = 40;
 
 const TEXT_LIMIT = 400;
+const LAST_SINGLE_UNIT_CODE_POINT = 0xffff;
 
 function withoutExceptionRoute(message: unknown): string {
   const text = String(message).trimEnd();
-  const route = routeSentence.exec(text);
+  const route = ROUTE_SENTENCE.exec(text);
   return route === null ? text : text.slice(0, route.index).trimEnd();
 }
 
 export function exceptionExample(findings: readonly ReportEntry[]): string | undefined {
   for (const finding of findings) {
-    const route = routeSentence.exec(String(finding.message).trimEnd());
+    const route = ROUTE_SENTENCE.exec(String(finding.message).trimEnd());
     if (route !== null) {
       return route.groups?.['entry'];
     }
@@ -58,8 +57,16 @@ function cellCode(value: unknown): string {
 }
 
 export function inlineText(value: unknown, limit = TEXT_LIMIT): string {
-  const text = oneLine(value);
-  return escapeMarkdown(text.length > limit ? `${text.slice(0, limit)}...` : text);
+  const text = singleLine(value);
+  return escapeMarkdown(truncated(text, limit));
+}
+
+export function truncated(text: string, limit: number): string {
+  if (text.length <= limit) {
+    return text;
+  }
+  const splitsPair = present(text.codePointAt(limit - 1)) > LAST_SINGLE_UNIT_CODE_POINT;
+  return `${text.slice(0, splitsPair ? limit - 1 : limit)}...`;
 }
 
 export function pluralize(count: number, noun: string): string {
@@ -94,7 +101,7 @@ function countsByRule(findings: readonly ReportEntry[]): RuleCount[] {
   for (const finding of findings) {
     const tool = textOf(finding.tool);
     const rule = textOf(finding.rule);
-    const key = `${tool}\0${rule}`;
+    const key = JSON.stringify([tool, rule]);
     const entry = counts.get(key) ?? {
       tool,
       rule,

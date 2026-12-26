@@ -1,26 +1,16 @@
 import {
   TESTS_FAILED_RULE,
   TESTS_NOT_RUN_RULE,
-  testsFailHeadline as untypedHeadline,
-  testsFailOnBase as untypedOnBase,
+  testsFailHeadline,
+  testsFailOnBase,
 } from '../../../../shared/rules/finding-parts.mts';
 import {
-  failingTestEntries as untypedEntries,
-  valuesInMessage as untypedValues,
+  failingTestEntries,
+  valuesInMessage,
 } from '../../../../shared/rules/failing-tests/failing-tests.mts';
 import path from 'node:path';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { FailureManifest, TestFailure, TracebackFailure } from './typed/run-types.mts';
-
-type EntryDetails = {
-  readonly expected?: string | undefined;
-  readonly received?: string | undefined;
-};
-
-const testsFailHeadline: (count: number, consequence: string) => string = untypedHeadline;
-const testsFailOnBase: (tests: string[]) => string = untypedOnBase;
-const failingTestEntries: (failures: readonly object[]) => string[] = untypedEntries;
-const valuesInMessage: (text: string | undefined) => EntryDetails = untypedValues;
 
 const TESTS_TOOL = 'tests';
 const UNITTEST_FAILURE = /^(?:FAIL|ERROR): (\S+) \(([\w.]+)\)/gmu;
@@ -56,9 +46,10 @@ function tracebackFailure(
   block: string,
   { owner, projectRoot }: { readonly owner: string; readonly projectRoot: string | undefined },
 ): TracebackFailure {
-  const frames = [...block.matchAll(TRACEBACK_FILE)].flatMap(({ groups }) =>
-    groups === undefined ? [] : [{ file: groups['file'] ?? '', line: groups['line'] ?? '' }],
-  );
+  const frames = [...block.matchAll(TRACEBACK_FILE)].map((match) => ({
+    file: String(match[1]),
+    line: String(match[2]),
+  }));
   const message = exceptionLine(block)?.trim();
   const frame =
     frames.findLast(({ file }) => inTestModule(file, owner, projectRoot)) ??

@@ -9,13 +9,24 @@ use super::super::Context;
 use super::locks::Privates;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
+use crate::java::spotbugs::order::java_hash;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// Methods whose accesses SpotBugs leaves out, whatever their parameters.
-const SKIPPED: &[&str] = &["init", "initialize", "close", "dispose", "finalize", "readObject", "writeObject", "clone", "toString"];
+const SKIPPED: &[&str] = &[
+    "init",
+    "initialize",
+    "close",
+    "dispose",
+    "finalize",
+    "readObject",
+    "writeObject",
+    "clone",
+    "toString",
+];
 
 /// The code an access sits in.
 pub enum Unit<'a> {
@@ -34,13 +45,46 @@ pub fn unit_of(node: Node) -> (Unit, Vec<Node>) {
     let mut current = parent(node);
     while let Some(holder) = current {
         match holder.kind() {
-            "synchronized_statement" if holder.child_by_field_name("body").is_some_and(|body| body.id() == inside.id()) => monitors.push(holder),
-            "lambda_expression" => return (if anonymous(holder) { Unit::Anonymous } else { Unit::Lambda(holder) }, monitors),
-            "method_declaration" => return (if anonymous(holder) { Unit::Anonymous } else { Unit::Method(holder) }, monitors),
-            "class_body" | "enum_body" | "enum_body_declarations" | "interface_body" | "record_declaration" => {
-                return (if anonymous(holder) { Unit::Anonymous } else { Unit::Construction }, monitors);
+            "synchronized_statement"
+                if holder
+                    .child_by_field_name("body")
+                    .is_some_and(|body| body.id() == inside.id()) =>
+            {
+                monitors.push(holder);
             }
-            "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" => return (Unit::Construction, monitors),
+            "lambda_expression" => {
+                return (
+                    if anonymous(holder) {
+                        Unit::Anonymous
+                    } else {
+                        Unit::Lambda(holder)
+                    },
+                    monitors,
+                );
+            }
+            "method_declaration" => {
+                return (
+                    if anonymous(holder) {
+                        Unit::Anonymous
+                    } else {
+                        Unit::Method(holder)
+                    },
+                    monitors,
+                );
+            }
+            "class_body" | "enum_body" | "enum_body_declarations" | "interface_body" | "record_declaration" => {
+                return (
+                    if anonymous(holder) {
+                        Unit::Anonymous
+                    } else {
+                        Unit::Construction
+                    },
+                    monitors,
+                );
+            }
+            "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" => {
+                return (Unit::Construction, monitors);
+            }
             _ => {}
         }
         inside = holder;
@@ -54,7 +98,8 @@ fn anonymous(node: Node) -> bool {
     let mut current = parent(node);
     while let Some(holder) = current {
         if holder.kind() == "class_body" {
-            return parent(holder).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant"));
+            return parent(holder)
+                .is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant"));
         }
         if TYPE_DECLARATIONS.contains(&holder.kind()) {
             return false;
@@ -62,10 +107,6 @@ fn anonymous(node: Node) -> bool {
         current = parent(holder);
     }
     false
-}
-
-fn java_hash(text: &str) -> u32 {
-    text.encode_utf16().fold(0u32, |hash, unit| hash.wrapping_mul(31).wrapping_add(u32::from(unit)))
 }
 
 fn slots(methods: usize) -> u32 {
@@ -108,7 +149,11 @@ pub struct Units<'c, 'a> {
 
 impl<'c, 'a> Units<'c, 'a> {
     pub fn new(context: &'c Context<'a>) -> Self {
-        Units { context, tables: HashMap::new(), privates: HashMap::new() }
+        Units {
+            context,
+            tables: HashMap::new(),
+            privates: HashMap::new(),
+        }
     }
 
     /// The class that holds the code and where SpotBugs meets it; `None` for code it does not count.
@@ -149,13 +194,21 @@ impl<'c, 'a> Units<'c, 'a> {
 }
 
 /// The methods of a class file in javac's order: the default constructor when none is written, then the members,
-/// the methods of lambdas, an enum's `$values`, then the static initializer. Each with its name and descriptor when it can hold an access.
+/// the methods of lambdas, an enum's `$values`, then the static initializer. Each with its name and descriptor when it
+/// can hold an access.
 fn table(context: &Context, class: &str, declaration: Node) -> Table {
     let mut methods: Vec<Option<(usize, String, String)>> = Vec::new();
-    let body = declaration.child_by_field_name("body").or_else(|| children(declaration).into_iter().find(|part| part.kind().ends_with("body")));
-    let members = body.map(super::super::place::members).unwrap_or_default();
+    let body = declaration.child_by_field_name("body").or_else(|| {
+        children(declaration)
+            .into_iter()
+            .find(|part| part.kind().ends_with("body"))
+    });
+    let members = body.map_or_default(super::super::place::members);
     let interface = declaration.kind() == "interface_declaration";
-    let constructors = members.iter().filter(|member| member.kind().ends_with("constructor_declaration")).count();
+    let constructors = members
+        .iter()
+        .filter(|member| member.kind().ends_with("constructor_declaration"))
+        .count();
     if constructors == 0 && !interface {
         methods.push(None);
     }
@@ -165,10 +218,14 @@ fn table(context: &Context, class: &str, declaration: Node) -> Table {
     let mut initializer = declaration.kind() == "enum_declaration";
     for member in &members {
         match member.kind() {
-            "method_declaration" => methods.push(signature(context, *member).map(|(name, described)| (member.id(), name, described))),
+            "method_declaration" => {
+                methods.push(signature(context, *member).map(|(name, described)| (member.id(), name, described)));
+            }
             "constructor_declaration" | "compact_constructor_declaration" => methods.push(None),
             "static_initializer" => initializer = true,
-            "field_declaration" if has_modifier(*member, "static") => initializer |= static_value(context, class, *member),
+            "field_declaration" if has_modifier(*member, "static") => {
+                initializer |= static_value(context, class, *member);
+            }
             _ => {}
         }
     }
@@ -183,9 +240,15 @@ fn table(context: &Context, class: &str, declaration: Node) -> Table {
     methods
         .iter()
         .enumerate()
-        .filter_map(|(place, method)| method.as_ref().map(|(id, name, described)| (*id, place, name, described)))
+        .filter_map(|(place, method)| {
+            method
+                .as_ref()
+                .map(|(id, name, described)| (*id, place, name, described))
+        })
         .map(|(id, place, name, described)| {
-            let hash = 31u32.wrapping_mul(31u32.wrapping_add(java_hash(described))).wrapping_add(java_hash(name));
+            let hash = 31u32
+                .wrapping_mul(31u32.wrapping_add(java_hash(described)))
+                .wrapping_add(java_hash(name));
             (id, ((hash ^ (hash >> 16)) & (size - 1), place))
         })
         .collect()
@@ -195,25 +258,42 @@ fn table(context: &Context, class: &str, declaration: Node) -> Table {
 /// `final` primitive or `String` set from a constant expression).
 fn static_value(context: &Context, class: &str, declaration: Node) -> bool {
     let index = context.resolver.index;
-    crate::java::helpers::declarators(declaration).into_iter().filter(|declarator| declarator.child_by_field_name("value").is_some()).any(|declarator| {
-        let name = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-        !index.field(class, name).is_some_and(|(_, field)| field.flags & flag::FINAL != 0 && field.strict && field.folded.is_some())
-    })
+    crate::java::helpers::declarators(declaration)
+        .into_iter()
+        .filter(|declarator| declarator.child_by_field_name("value").is_some())
+        .any(|declarator| {
+            let name = declarator
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name));
+            !index
+                .field(class, name)
+                .is_some_and(|(_, field)| field.flags & flag::FINAL != 0 && field.strict && field.folded.is_some())
+        })
 }
 
 fn signature(context: &Context, method: Node) -> Option<(String, String)> {
     let name = context.text(method.child_by_field_name("name")?).to_string();
     let mut described = String::from("(");
-    for parameter in method.child_by_field_name("parameters").map(children).unwrap_or_default() {
+    for parameter in method.child_by_field_name("parameters").map_or_default(children) {
         if !parameter.kind().ends_with("parameter") || parameter.kind() == "receiver_parameter" {
             continue;
         }
-        let written = parameter.child_by_field_name("type").or_else(|| children(parameter).into_iter().find(|part| part.is_named() && part.kind().ends_with("type")));
+        let written = parameter.child_by_field_name("type").or_else(|| {
+            children(parameter)
+                .into_iter()
+                .find(|part| part.is_named() && part.kind().ends_with("type"))
+        });
         let kind = written.and_then(|written| context.resolver.type_node(written));
-        let kind = if parameter.kind() == "spread_parameter" { kind.map(|kind| Type::Array(Box::new(kind))) } else { kind };
+        let kind = if parameter.kind() == "spread_parameter" {
+            kind.map(|kind| Type::Array(Box::new(kind)))
+        } else {
+            kind
+        };
         described.push_str(&descriptor(context, kind));
     }
-    let returned = method.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
+    let returned = method
+        .child_by_field_name("type")
+        .and_then(|written| context.resolver.type_node(written));
     described.push(')');
     described.push_str(&descriptor(context, returned));
     Some((name, described))
@@ -227,11 +307,23 @@ fn lambdas(context: &Context, class: &str, declaration: Node) -> Vec<(usize, Str
         if !matches!(node.kind(), "lambda_expression" | "method_reference") {
             return;
         }
-        let Some(synthetic) = compiled.lambda(node).filter(|synthetic| synthetic.owner == class) else { return };
+        let Some(synthetic) = compiled.lambda(node).filter(|synthetic| synthetic.owner == class) else {
+            return;
+        };
         let Some(name) = synthetic.name.clone() else { return };
-        let number: usize = name.rsplit('$').next().and_then(|number| number.parse().ok()).unwrap_or(usize::MAX);
-        let parameters: String = compiled.lambda_parameters(context.resolver, node).into_iter().map(|kind| descriptor(context, kind)).collect();
-        let returned = node.child_by_field_name("body").and_then(|body| context.resolver.returned_type(body));
+        let number: usize = name
+            .rsplit('$')
+            .next()
+            .and_then(|number| number.parse().ok())
+            .unwrap_or(usize::MAX);
+        let parameters: String = compiled
+            .lambda_parameters(context.resolver, node)
+            .into_iter()
+            .map(|kind| descriptor(context, kind))
+            .collect();
+        let returned = node
+            .child_by_field_name("body")
+            .and_then(|body| context.resolver.returned_type(body));
         let returned = match node.kind() {
             "lambda_expression" if void_target(context, node) => "V".to_string(),
             "lambda_expression" => descriptor(context, returned),
@@ -240,12 +332,19 @@ fn lambdas(context: &Context, class: &str, declaration: Node) -> Vec<(usize, Str
         found.push((number, node.id(), name, format!("({parameters}){returned}")));
     });
     found.sort_by_key(|(number, ..)| std::cmp::Reverse(*number));
-    found.into_iter().map(|(_, id, name, described)| (id, name, described)).collect()
+    found
+        .into_iter()
+        .map(|(_, id, name, described)| (id, name, described))
+        .collect()
 }
 
 /// Whether the interface a lambda implements returns nothing.
 fn void_target(context: &Context, lambda: Node) -> bool {
-    let Some(Type::Class(interface, _)) = context.resolver.lambda_target(lambda) else { return false };
+    let Some(Type::Class(interface, _)) = context.resolver.lambda_target(lambda) else {
+        return false;
+    };
     let index = context.resolver.index;
-    index.functional_method(&interface).is_some_and(|(_, method)| matches!(method.returns, Type::Primitive("void")))
+    index
+        .functional_method(&interface)
+        .is_some_and(|(_, method)| matches!(method.returns, Type::Primitive("void")))
 }

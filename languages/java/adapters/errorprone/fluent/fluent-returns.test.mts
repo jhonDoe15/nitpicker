@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readErrorProneFindings } from '../java-errorprone.mts';
+import { withoutFluentCalls, type DeclarationCache } from './fluent-returns.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Sources = Readonly<Record<string, string>>;
@@ -182,5 +183,90 @@ abstract class Base<T extends Base<T>> {
     expect(
       reported({ ...FILES, 'Base.java': base }, ['tag(...)', 'mark(...)', 'pass(...)']),
     ).toEqual(['pass(...)']);
+  });
+
+  it('accepts fluent method references passed to a Consumer and keeps non-fluent ones', () => {
+    const caller = `package demo;
+class Caller {
+  void run(java.util.List<String> names, java.util.Optional<String> maybe, Label label) {
+    names.forEach(label::addName);
+    maybe.ifPresent(label::rename);
+    names.forEach(label::copy);
+    maybe.ifPresent(label::pick);
+  }
+}
+`;
+
+    expect(
+      reported({ ...FILES, 'Caller.java': caller }, [
+        'addName(...)',
+        'rename(...)',
+        'copy(...)',
+        'pick(...)',
+      ]),
+    ).toEqual(['copy(...)', 'pick(...)']);
+  });
+});
+
+describe('declarations shared by the reports of a run', () => {
+  it('reads each source once for every report that shares a cache, whatever it asks for', () => {
+    const reads: string[] = [];
+    const sources = ['Label.java'];
+    const readSource = (file: string): string => {
+      reads.push(file);
+      return LABEL;
+    };
+    const cache: DeclarationCache = new Map();
+    const asked = (call: string): readonly unknown[] =>
+      withoutFluentCalls([{ message: `[CheckReturnValue] The result of \`${call}\` is lost` }], {
+        sources,
+        readSource,
+        cache,
+      });
+
+    expect(asked('addName(...)')).toEqual([]);
+    expect(asked('rename(...)')).toEqual([]);
+    expect(asked('size()')).toHaveLength(1);
+    expect(reads).toEqual(sources);
+  });
+
+  it('takes a returned call of a method the file does not declare as another value', () => {
+    const chained = 'class Chain {\n  Chain next() {\n    return other();\n  }\n}\n';
+    const diagnostics = [{ message: '[CheckReturnValue] The result of `next()` is lost' }];
+
+    expect(
+      withoutFluentCalls(diagnostics, { sources: ['Chain.java'], readSource: () => chained }),
+    ).toEqual(diagnostics);
+  });
+});
+
+describe('calls read from unfinished or unusual declarations', () => {
+  const call = (name: string, args = '') => ({
+    message: `[CheckReturnValue] The result of \`${name}(${args})\` must be used`,
+  });
+  const dropped = (source: string, diagnostic: object) =>
+    withoutFluentCalls([diagnostic], { sources: ['A.java'], readSource: () => source }).length ===
+    0;
+
+  it.each<[string, string, object, boolean]>([
+    [
+      'a varargs method called with too few arguments',
+      'A add(String a, String b, String... c) { return this; }',
+      call('add'),
+      false,
+    ],
+    ['a body that never closes', 'A go() { return this;', call('go'), false],
+    ['a parameter list that never closes', 'A go(', call('go'), false],
+    ['a record that never closes', 'record R(int size', call('size'), false],
+    ['a record component without a name', 'record R(int[] , int size) {}', call('size'), false],
+    ['a return without a semicolon', 'A go() { return this; return }', call('go'), false],
+    ['a call with an argument', 'A add(String a) { return this; }', call('add', 'a'), true],
+    ['a declaration followed by an arrow', 'A go() -> this', call('go'), false],
+    ['a body without a return', 'A go() { run(); }', call('go'), false],
+    ['another diagnostic', 'A go() { return this; }', { message: '[Other] x' }, false],
+    ['an elided argument list', 'A add(String a) { return this; }', call('add', '...'), true],
+    ['a message that is no text', 'A go() { return this; }', { message: 1 }, false],
+  ])('reads %s', (_name, source, diagnostic, expected) => {
+    expect(dropped(source, diagnostic)).toBe(expected);
   });
 });

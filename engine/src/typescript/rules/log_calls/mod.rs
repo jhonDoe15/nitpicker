@@ -1,15 +1,17 @@
 //! The pino, bunyan and winston call rules: `no-interpolated-log-message` and `no-dropped-log-arguments`. Both
 //! act only when the file's package lists one of these loggers (the `loggers` fact) and the receiver is followed
 //! back to the factory that made it.
-mod formats;
-mod origins;
 pub mod dropped;
+mod formats;
 pub mod interpolated;
+mod origins;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::unwrapped;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use origins::{Logger, Origins};
+use formats::Splat;
+use origins::{LIBRARIES, Library, Logger, Origins, declared_logger};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -27,26 +29,82 @@ fn present(context: &Context, rule: &str) -> Vec<String> {
 /// `logReceiver`: the object of a `.trace/.debug/.info/.warn/.error/.fatal(...)` call.
 fn log_receiver(call: Node) -> Option<Node> {
     let callee = unwrapped(call.node("callee")?);
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    LOG_METHODS.contains(&property.name()?.as_ref()).then(|| callee.node("object")).flatten()
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
+    LOG_METHODS
+        .contains(&property.name()?.as_ref())
+        .then(|| callee.node("object"))
+        .flatten()
 }
 
-fn present_logger<'s>(origins: &Origins<'_, '_, 's>, receiver: Option<Node<'s>>, present: &[String]) -> Option<Logger> {
-    let logger = origins.logger_of(receiver?)?;
-    present.iter().any(|name| name == logger.library.name()).then_some(logger)
+type Visit = dyn Fn(&Origins, Node, &Logger, &str) -> Option<(u32, u32, String)>;
+
+/// What a rule reports of a log call. The receiver's type is asked for only when a logger of that type would make the
+/// rule report the call.
+fn visited<'s>(
+    origins: &Origins<'_, '_, 's>,
+    call: Node<'s>,
+    (present, text): (&[String], &str),
+    visit: &Visit,
+) -> Option<(u32, u32, String)> {
+    let receiver = log_receiver(call)?;
+    let is_present = |library: Library| present.iter().any(|name| name == library.name());
+    if let Some(logger) = origins.written_logger(receiver) {
+        return if is_present(logger.library) {
+            visit(origins, call, &logger, text)
+        } else {
+            None
+        };
+    }
+    let found = LIBRARIES.map(|library| {
+        (
+            library,
+            visit(
+                origins,
+                call,
+                &Logger {
+                    library,
+                    splat: Splat::Unknown,
+                },
+                text,
+            ),
+        )
+    });
+    if !found
+        .iter()
+        .any(|(library, found)| is_present(*library) && found.is_some())
+    {
+        return None;
+    }
+    let declared = declared_logger(origins.scopes, receiver)?;
+    found
+        .into_iter()
+        .find(|(library, _)| *library == declared && is_present(declared))
+        .and_then(|(_, found)| found)
 }
 
-/// `isObjectArgument` without types: an object literal, or `new <Name>Error(...)`.
-fn is_object_argument(node: Node) -> bool {
+/// `isObjectArgument`: an object literal, `new <Name>Error(...)`, or a value whose type is always an object.
+fn is_object_argument(scopes: &Scopes, node: Node) -> bool {
     if node.is("ObjectExpression") {
         return true;
     }
-    let callee = node.node("callee").filter(|callee| node.is("NewExpression") && callee.is("Identifier"));
-    callee.and_then(|callee| callee.name()).is_some_and(|name| ERROR_CLASS.is_match(&name))
+    if !node.is("NewExpression") {
+        return !is_plain_value(node) && scopes.ask(|types| types.is_always_object(node));
+    }
+    let callee = node.node("callee").filter(|callee| callee.is("Identifier"));
+    callee
+        .and_then(|callee| callee.name())
+        .is_some_and(|name| ERROR_CLASS.is_match(&name))
 }
 
-/// `isPrimitiveArgument` without types: a literal other than a regular expression, or a template.
-fn is_primitive_argument(node: Node) -> bool {
+/// `isPrimitiveArgument`: a literal other than a regular expression, a template, or a value whose type is always
+/// text, a number or a boolean.
+fn is_primitive_argument(scopes: &Scopes, node: Node) -> bool {
+    is_plain_value(node) || scopes.ask(|types| types.is_always_primitive(node))
+}
+
+fn is_plain_value(node: Node) -> bool {
     (node.is("Literal") && !node.has("regex")) || node.is("TemplateLiteral")
 }
 
@@ -60,19 +118,26 @@ fn is_string_literal(node: Node) -> bool {
 }
 
 /// Runs `visit` on each log call of a present logger, then reports what it returned.
-fn each_log_call(context: &mut Context, rule: &str, visit: &dyn Fn(&Origins, Node, Logger, &str) -> Option<(u32, u32, String)>) {
+fn each_log_call(context: &mut Context, rule: &str, visit: &Visit) {
     let Some((view, scopes)) = context.estree else { return };
     let present = present(context, rule);
-    if !present.iter().any(|name| matches!(name.as_str(), "pino" | "bunyan" | "winston")) {
+    if !present
+        .iter()
+        .any(|name| matches!(name.as_str(), "pino" | "bunyan" | "winston"))
+    {
         return;
     }
     let text = context.file.text;
     let origins = Origins::of(scopes, view.program());
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let receiver = if rule == dropped::RULE && call.nodes("arguments").iter().any(|argument| argument.is("SpreadElement")) { None } else { log_receiver(call) };
-        if let Some(logger) = present_logger(&origins, receiver, &present) {
-            found.extend(visit(&origins, call, logger, text));
+        let spreads = rule == dropped::RULE
+            && call
+                .nodes("arguments")
+                .iter()
+                .any(|argument| argument.is("SpreadElement"));
+        if !spreads {
+            found.extend(visited(&origins, call, (&present, text), visit));
         }
     }
     for (start, end, message) in found {

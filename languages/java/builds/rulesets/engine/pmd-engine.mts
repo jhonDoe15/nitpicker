@@ -2,15 +2,21 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
-  runEngineSync,
+  clearEngineNotice,
+  engineReasonOf,
+  noticeFor,
+  writeEngineNotice,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
+import {
   writtenFile,
-  type EngineCall,
   type EngineEnvironment as Environment,
   type EngineHooks,
   type EngineLog,
-  type EngineRun,
-  type EngineStart,
 } from '../../../../../shared/engine/engine-run.mts';
+import {
+  type EngineStep,
+  type EngineSteps,
+} from '../../../../../shared/engine/module/engine-steps.mts';
 import {
   engineFindingOf,
   type EngineFinding as Row,
@@ -29,13 +35,16 @@ import {
   ENGINE_FALLBACK,
   fellBack,
   handBackReason,
-  logFallback,
-  spawnedLoadCheck,
+  projectStop,
+  unavailableReason,
   stopBeforeEngine,
-  type LoadCheck,
 } from './pmd-fallback.mts';
+import { spawnedLoadCheck, type LoadCheck } from './load/pmd-load-check.mts';
+import { engineRuleArguments } from './arguments/rule-arguments.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
+import { pmdSafeRulesets } from './safe/pmd-safe.mts';
 import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
+import { CONTEXT_MARKS, contextMarkRules, withoutContextMarks } from './marks/context-marks.mts';
 
 export type PmdEnginePlan = {
   readonly reportDir: string;
@@ -50,21 +59,16 @@ export type PmdEnginePlan = {
   readonly pmdJar: string;
   readonly javaHome: string;
   readonly suppressMarker: string;
-  /**
-   * The module's main source folders. When there are any, the same engine call runs
-   * `ThreadLocalNeverRemoved`, an engine rule PMD has no counterpart of, over the main files only;
-   * its rows print as PMD rows.
-   */
+  /** The module's main source folders: when there are any, `MAIN_SOURCE_RULES` run over them. */
   readonly mainSources?: readonly string[];
+  /** The compile and runtime class path of the main sources; empty when it is not known. */
+  readonly mainClasspath?: readonly string[];
 };
 export type PmdEngineHooks = EngineHooks & { readonly loadCheck?: LoadCheck };
 export const ENGINE_SARIF = 'pmd-engine.sarif';
 export const ENGINE_LOG = 'pmd-engine-log.txt';
 const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
-const XPATH_RULE_KIND = '_XPath';
-/** Reads every main file of a module before it reports: it runs where the engine reads them all. */
-export const THREAD_LOCAL_RULE = 'ThreadLocalNeverRemoved';
 
 export function enginePlanOf(
   plan: unknown,
@@ -86,16 +90,8 @@ export function enginePlanOf(
     javaHome: textOf(fieldOf(plan, 'javaHome')),
     suppressMarker: textOf(fieldOf(plan, 'suppressMarker')),
     mainSources: textsOf(fieldOf(plan, 'mainSources')),
+    mainClasspath: textsOf(fieldOf(plan, 'mainClasspath')),
   };
-}
-
-function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
-  return mainSources.length === 0
-    ? ['--rules', XPATH_RULE_KIND]
-    : [
-        ...['--rules', `${XPATH_RULE_KIND},${THREAD_LOCAL_RULE}`],
-        ...['--main-roots', mainSources.join(path.delimiter)],
-      ];
 }
 
 function pmdRulesets(
@@ -131,32 +127,47 @@ function pmdRulesets(
   });
 }
 
-function engineRun(
+const PMD_STEP = {
+  step: 'pmd',
+  tool: 'pmd',
+  label: 'PMD',
+  unchecked: "nitpicker's PMD rules that run on the engine",
+};
+
+function* engineRun(
   plan: PmdEnginePlan,
   rules: readonly EngineRule[],
-  { start, log }: { readonly start: () => EngineRun; readonly log: EngineLog | undefined },
-): unknown {
+  call: EngineStep,
+): EngineSteps<unknown> {
   writeFileSync(path.join(plan.reportDir, ENGINE_RULES), JSON.stringify(rules));
-  const { status, stderr } = start();
+  const { status, stderr } = yield call;
   if (status !== 0) {
-    logFallback(plan.reportDir, log, [stderr]);
-    return undefined;
+    throw new Error(stderr.trim() === '' ? `exit status ${String(status)}` : stderr.trim());
   }
   return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
 }
 
-function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {
-  return run(
-    [
-      ...plan.sources,
-      ...engineRuleArguments(plan),
-      ...['--classpath', plan.auxClasspath],
-      ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
-      ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
-      ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],
-    ],
-    { binary, environment },
-  );
+function notChecked(
+  plan: PmdEnginePlan,
+  splits: ReadonlyMap<string, Split>,
+  { reason, failed }: { readonly reason: string; readonly failed: boolean },
+): string[] {
+  withoutEngineReports(plan.reportDir);
+  writeEngineNotice(plan.reportDir, noticeFor(PMD_STEP, reason, failed));
+  const ours = new Map([...splits].filter(([file]) => !plan.project.includes(file)));
+  return pmdRulesets(plan, ours, []);
+}
+
+function engineArguments(plan: PmdEnginePlan): string[] {
+  return [
+    'java',
+    ...plan.sources,
+    ...engineRuleArguments(plan),
+    ...['--classpath', plan.auxClasspath],
+    ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
+    ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
+    ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],
+  ];
 }
 
 function writeEngineReports(
@@ -180,9 +191,10 @@ function writeEngineReports(
 }
 
 export function withoutEngineReports(reportDir: string): void {
-  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK]) {
+  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK, CONTEXT_MARKS]) {
     rmSync(path.join(reportDir, name), { force: true });
   }
+  clearEngineNotice(reportDir, PMD_STEP.step);
 }
 
 type EngineReport = {
@@ -194,9 +206,12 @@ type EngineReport = {
 
 function withEngineReport({ plan, splits, report, log }: EngineReport): string[] {
   const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  const all = listOf(fieldOf(report, 'findings'))
-    .map(engineFindingOf)
-    .filter(({ file }) => !unparsed.includes(file));
+  const all = withoutContextMarks(
+    plan.reportDir,
+    listOf(fieldOf(report, 'findings'))
+      .map(engineFindingOf)
+      .filter(({ file }) => !unparsed.includes(file)),
+  );
   const handedBack = handBackReason(all);
   if (handedBack !== undefined) {
     withoutEngineReports(plan.reportDir);
@@ -207,55 +222,49 @@ function withEngineReport({ plan, splits, report, log }: EngineReport): string[]
   return forPmd;
 }
 
-type Hooks = {
-  readonly run: EngineStart;
-  readonly log: EngineLog | undefined;
-  readonly loadCheck: LoadCheck;
-};
-
-function rulesetsAfterEngine(
+function* rulesetsAfterEngine(
   plan: PmdEnginePlan,
   environment: Environment,
-  hooks: Hooks,
-): string[] {
-  const { run, log, loadCheck } = hooks;
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    return [...plan.rulesets];
-  }
+  { log, loadCheck = spawnedLoadCheck }: PmdEngineHooks,
+): EngineSteps<string[]> {
   const found = engineSplits(plan);
   const rules = [...found.splits.values()].flatMap((split) =>
     split.onEngine.map((rule) => engineRule(rule, split, split.vouched.has(rule.name))),
   );
+  const binary = findEngine(environment);
+  const unavailable = rules.length === 0 ? undefined : unavailableReason(plan, binary);
+  if (unavailable !== undefined) {
+    return projectStop(plan, found) === undefined
+      ? notChecked(plan, found.splits, { reason: unavailable, failed: false })
+      : fellBack(plan, log, []);
+  }
   const stop = stopBeforeEngine({ plan, found, rules, loadCheck });
   if (stop !== undefined) {
     return fellBack(plan, log, stop);
   }
-  const report = engineRun(plan, rules, {
-    start() {
-      return engineStart(plan, { binary, environment, run });
-    },
-    log,
-  });
-  return report === undefined
-    ? [...plan.rulesets]
-    : withEngineReport({ plan, splits: found.splits, report, log });
+  let report: unknown;
+  try {
+    report = yield* engineRun(plan, [...rules, ...contextMarkRules()], {
+      argumentList: engineArguments(plan),
+      binary: textOf(binary),
+      environment,
+    });
+  } catch (error) {
+    return notChecked(plan, found.splits, { reason: engineReasonOf(error), failed: true });
+  }
+  return withEngineReport({ plan, splits: found.splits, report, log });
 }
 
-export function pmdRulesetsWithEngine(
+export function* pmdSteps(
   plan: PmdEnginePlan,
   environment: Environment,
-  {
-    run = (argumentList, options) => runEngineSync(argumentList, options),
-    log,
-    loadCheck = spawnedLoadCheck,
-  }: PmdEngineHooks = {},
-): string[] {
+  hooks: PmdEngineHooks = {},
+): EngineSteps<string[]> {
   withoutEngineReports(plan.reportDir);
   try {
-    return rulesetsAfterEngine(plan, environment, { run, log, loadCheck });
+    return pmdSafeRulesets(yield* rulesetsAfterEngine(plan, environment, hooks), plan.reportDir);
   } catch (error) {
     withoutEngineReports(plan.reportDir);
-    return fellBack(plan, log, [messageOf(error)]);
+    return pmdSafeRulesets(fellBack(plan, hooks.log, [messageOf(error)]), plan.reportDir);
   }
 }

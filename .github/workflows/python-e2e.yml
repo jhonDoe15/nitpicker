@@ -13,10 +13,13 @@ on:
       - 'package-lock.json'
       - 'vitest.config.mts'
       - 'scripts/test-shards/**'
+      - 'scripts/test-coverage/**'
       - '.github/python-e2e-constraints.txt'
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
+      - 'engine/src/solver/**'
+      - '.github/actions/engine/**'
       - '.github/workflows/python-e2e.yml'
   pull_request:
     types: [labeled]
@@ -55,9 +58,26 @@ jobs:
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/python-e2e.yml', suite: 'python', shards: 2 });
 
+  # Builds the engine once for every shard: its solver answers what the condition and near-duplicate rules ask.
+  # Shipped binaries use LTO (engine-binaries.yml); this one skips it to build faster.
+  engine:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/engine
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: python-e2e-engine
+          path: engine/target/release/nitpicker-engine
+          if-no-files-found: error
+          retention-days: 1
+
   python-shard:
     name: python shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    needs: changes
+    needs: [changes, engine]
     if: needs.changes.outputs.run == 'true'
     # setup-python has no Python 3.9 build for the newer ubuntu-latest image.
     runs-on: ubuntu-24.04
@@ -104,6 +124,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: 21
         if: env.SHARD_RUNS == 'true'
       # The Gradle dependency cache restores on every run and is saved only from a green run on main: Gradle
@@ -130,6 +151,13 @@ jobs:
         if: env.SHARD_RUNS == 'true'
       - run: npm ci
         if: env.SHARD_RUNS == 'true'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: python-e2e-engine
+          path: engine/target/release
+        if: env.SHARD_RUNS == 'true'
+      - run: chmod +x engine/target/release/nitpicker-engine
+        if: env.SHARD_RUNS == 'true'
       - name: Write the test selection
         if: env.SHARD_RUNS == 'true'
         env:
@@ -140,8 +168,18 @@ jobs:
             printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
             echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
           fi
-      - run: npm run test:python -- --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/python-e2e/shard-${{ matrix.shard }}.json
+      - run: >-
+          node scripts/test-coverage/e2e/run-recorded.mts reports/e2e-coverage
+          npm run test:python -- --maxWorkers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/python-e2e/shard-${{ matrix.shard }}.json
+          --coverage --coverage.reporter=json --coverage.reportsDirectory=reports/e2e-coverage/coverage --coverage.reportOnFailure
         if: env.SHARD_RUNS == 'true'
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.SHARD_RUNS == 'true'
+        with:
+          name: e2e-coverage-python-${{ matrix.shard }}
+          path: reports/e2e-coverage/e2e-coverage.json
+          overwrite: true
+          if-no-files-found: warn
       - uses: actions/cache/save@v5.1.0
         if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true') }}
         with:

@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { sourceModule } from '../__tests__/maven-lint-support.mts';
+import { EXCLUDE_FILE } from '../../builds/spotbugs/detectors/spotbugs-detectors.mts';
 
 const EMPTY_SARIF = JSON.stringify({
   version: '2.1.0',
@@ -55,7 +56,7 @@ function runWith(
   const engine = script(path.join(basedir, 'engine'), [
     "const fs = require('node:fs');",
     "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
-    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
+    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [] }));',
   ]);
   const source = path.join(basedir, 'src');
   const classes = path.join(basedir, 'target/classes');
@@ -79,6 +80,7 @@ function runWith(
       environment: {
         JAVA_HOME: path.join(basedir, 'jdk'),
         NITPICKER_ENGINE: engine,
+        NITPICKER_SPOTBUGS_JVM: '1',
         FAKE_ENGINE_FAILS: engineFails ? 'yes' : 'no',
         ...extraEnvironment,
       },
@@ -96,10 +98,11 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(runs).toHaveLength(1);
     const [first = []] = runs;
     expect(first[first.indexOf('-pluginList') + 2]).toBe('-omitVisitors');
-    expect(first.filter((argument) => argument.endsWith('spotbugs-engine-exclude.xml'))).toEqual([
-      path.join(reportDir, 'spotbugs-engine-exclude.xml'),
+    expect(first.filter((argument) => argument.endsWith(EXCLUDE_FILE))).toEqual([
+      path.join(reportDir, EXCLUDE_FILE),
     ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+    expect(existsSync(path.join(reportDir, 'engine-notice-spotbugs.json'))).toBe(false);
   });
 
   it('hands the engine the whole compile class path and the SpotBugs view of it, empty for a single module', () => {
@@ -111,13 +114,23 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine-visible.txt'), 'utf8')).toBe('');
   });
 
-  it('runs SpotBugs again with every pattern when the engine fails', () => {
+  it('runs SpotBugs once, on its own detectors, and writes a failure notice when the engine fails', () => {
     const { runs, reportDir } = runWith(true);
 
-    expect(runs).toHaveLength(2);
-    expect(runs[0]).toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[1]).not.toContain('-omitVisitors');
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.filter((argument) => argument.endsWith(EXCLUDE_FILE))).toEqual([
+      path.join(reportDir, EXCLUDE_FILE),
+    ]);
+    expect(
+      parseJson(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8')),
+    ).toEqual({
+      step: 'spotbugs',
+      tool: 'spotbugs',
+      label: 'SpotBugs',
+      unchecked: 'The SpotBugs patterns that run on the engine',
+      reason: 'the engine failed: broken',
+      failed: true,
+    });
   });
 
   it('starts no SpotBugs when the engine covers every enabled detector', () => {
@@ -130,11 +143,10 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 
-  it('runs SpotBugs once with every pattern when the engine covering the detectors fails', () => {
+  it('starts no SpotBugs when the engine covering the detectors fails', () => {
     const { runs, reportDir } = runWith(true, { NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow' });
 
-    expect(runs).toHaveLength(1);
-    expect(runs[0]).not.toContain(path.join(reportDir, 'spotbugs-engine-exclude.xml'));
-    expect(runs[0]).not.toContain('-omitVisitors');
+    expect(runs).toEqual([]);
+    expect(readFileSync(path.join(reportDir, 'spotbugs.sarif'), 'utf8')).toBe(EMPTY_SARIF);
   });
 });

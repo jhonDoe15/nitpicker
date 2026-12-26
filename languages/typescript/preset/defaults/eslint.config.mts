@@ -3,62 +3,65 @@ import path from 'node:path';
 import eslint from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
 import {
-  UNUSED_PARAMETERS,
-  analyzedProjectRoot,
   applyJavascriptDialect,
   applyRuleExceptions,
-  assertionFunctionNames,
+  booleanCastScopeConfigFor,
   carriedPolicyConfigFor,
-  detachedWorkRunnerNames,
   domProductionConfigFor,
-  errorWrappingPolicy,
-  existingRoots,
   fileNameRuleOptions,
-  i18nRuleIds,
   i18nScopeConfigFor,
   literalGlob,
-  isI18nProject,
-  isNestProject,
-  isReactProject,
-  isServerProject,
   logicConfigFor,
   nestScopeConfigFor,
   nitpickerRules,
-  policyTestRunner,
-  ormsOf,
-  precedenceLayers,
   productionLayoutConfigFor,
-  projectOpensTransactions,
-  reactRuleIds,
   reactScopeConfigFor,
-  reactTestRuleIds,
-  readDependencyNames,
   readHeadPolicy,
-  readLayout,
-  routeAuthEntries,
   scriptRuleEntries,
-  securityFactsFor,
-  serverRuleIds,
   serverScopeConfigFor,
-  setupFilesIn,
-  softDeleteFilterEntries,
   strictPresetConfig,
-  stubRestoresIn,
-  mockClearingScopes,
   testEnvironmentConfigFor,
-  testEnvironmentsFromVariables,
   testHonestyConfigFor,
   testRunnerLintConfig,
-  typeImportFixStyle,
+  usesBrowserAppTool,
   readableSpacingLevel,
   untypedJavascriptConfig,
-  usesRouteHandlerFramework,
-  withRunnerTestPaths,
   type Entry,
   type ParserOptions,
 } from './eslint-inputs.mts';
+import { UNUSED_PARAMETERS } from '../eslint-config/policy/production-policy.mts';
+import { usesRouteHandlerFramework } from '../eslint-config/policy/naming/naming-convention.mts';
+import { analyzedProjectRoot, isReactProject } from '../eslint-config/react/react-scope.mts';
+import { assertionFunctionNames } from '../../conventions/measures/assertion-functions.mts';
+import { detachedWorkRunnerNames } from '../../conventions/measures/detached-work-runners.mts';
+import { errorWrappingPolicy } from '../eslint-config/policies/error-wrapping-policy.mts';
+import { existingRoots } from '../layout.mts';
+import { i18nRuleIds } from '../eslint-config/i18n/i18n-rules.mts';
+import { isI18nProject } from '../eslint-config/i18n/i18n-scope.mts';
+import { isNestProject } from '../eslint-config/nest/nest-project.mts';
+import { isServerProject } from '../eslint-config/server/server-scope.mts';
+import { policyTestRunner } from '../test-runner/policy-runner.mts';
+import { ormsOf } from '../eslint-plugin/rules/support/orm/orms.mts';
+import { precedenceLayers } from '../../../../shared/conventions/tool-precedence.mts';
+import { projectOpensTransactions } from '../../conventions/measures/database/transactions.mts';
+import { reactRuleIds, reactTestRuleIds } from '../eslint-config/react/react-rules.mts';
+import { readDependencyNames } from '../eslint-config/scope-support.mts';
+import { readLayout } from '../head-policy.mts';
+import { routeAuthEntries } from '../../conventions/measures/routes/route-auth.mts';
+import { securityFactsFor } from '../eslint-config/policy/security-facts.mts';
+import { serverRuleIds } from '../eslint-config/server/server-rules.mts';
+import {
+  setupFilesBesideTestsIn,
+  setupFilesIn,
+} from '../eslint-config/test-honesty/setup-files.mts';
+import { softDeleteFilterEntries } from '../../conventions/measures/database/soft-delete-filters.mts';
+import { stubRestoresIn } from '../eslint-config/test-honesty/stub-restores.mts';
+import { mockClearingScopes } from '../eslint-config/test-honesty/mock-clearing/mock-clearing.mts';
+import { testEnvironmentsFromVariables } from '../test-environment/test-environment-config.mts';
+import { typeImportFixStyle } from '../../conventions/type-import-style.mts';
+import { withRunnerTestPaths } from '../test-runner/test-files/test-file-patterns.mts';
+import { tseslint } from '../eslint-config/registry/policy-plugins.mts';
 
 const policy = readHeadPolicy();
 const testRunner = policyTestRunner(policy, analyzedProjectRoot());
@@ -79,6 +82,9 @@ const testEnvironments = testEnvironmentsFromVariables(process.env);
 const security = securityFactsFor(analyzedProjectRoot(), (file) => layout.isSourceFile(file));
 const server = isServerProject(analyzedProjectRoot());
 const nest = isNestProject(analyzedProjectRoot());
+const browser = react || security.browser;
+const browserApp = browser || usesBrowserAppTool(readDependencyNames(analyzedProjectRoot()));
+const booleanCasts = server ? browser : browserApp;
 const { sourceGlobs, testGlobs, unitTestGlobs } = layout;
 const parserOptions: ParserOptions = {
   project: './tsconfig.quality.json',
@@ -184,7 +190,8 @@ const presetConfig = defineConfig(
   ...endToEndEntries,
   ...(react ? await reactScopeConfigFor(layout, policy.react) : []),
   ...(i18n ? await i18nScopeConfigFor(layout, policy.i18n) : []),
-  ...(server ? serverScopeConfigFor(layout, { browser: react || security.browser }) : []),
+  ...(server ? serverScopeConfigFor(layout, { browser }) : []),
+  ...(booleanCasts ? booleanCastScopeConfigFor(layout, { componentsOnly: server }) : []),
   ...(nest ? nestScopeConfigFor(selectedFiles) : []),
   {
     files: productionFiles,
@@ -247,6 +254,7 @@ const presetConfig = defineConfig(
     runner: testRunner,
     assertionFunctionNames: assertionFunctionNames(policy.conventions),
     setupFiles: setupFilesIn(analyzedProjectRoot(), testRunner),
+    setupFilesBesideTests: setupFilesBesideTestsIn(analyzedProjectRoot(), testRunner),
     stubRestores: stubRestoresIn(analyzedProjectRoot()),
     mockClearingScopes: mockClearingScopes(analyzedProjectRoot()),
     testRootsOnDisk: existingRoots(analyzedProjectRoot(), layout.testRoots),
@@ -258,11 +266,14 @@ const presetConfig = defineConfig(
 const inactiveRuleIds = [
   ...(react ? [] : [...reactRuleIds, ...reactTestRuleIds]),
   ...(i18n ? [] : i18nRuleIds),
-  ...(server ? [] : serverRuleIds),
+  ...(server
+    ? []
+    : serverRuleIds.filter(
+        (id) => !(booleanCasts && id === 'nitpicker/no-uncoerced-request-input'),
+      )),
 ];
-const applicableExceptions = policy.exceptions.filter(
-  ({ rule }) => !inactiveRuleIds.includes(rule),
-);
+const inactive = new Set(inactiveRuleIds);
+const applicableExceptions = policy.exceptions.filter(({ rule }) => !inactive.has(rule));
 
 export default applyRuleExceptions(
   applyJavascriptDialect([...presetConfig, ...scriptRuleEntries(selectedFiles)], policy),

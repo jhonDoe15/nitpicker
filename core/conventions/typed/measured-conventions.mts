@@ -1,10 +1,6 @@
-import {
-  detectConventions,
-  globMatcher,
-  isJavascriptPolicy,
-  prettierPatterns,
-  resolveLayout,
-} from './convention-views.mts';
+import { detectConventions } from '../../../shared/conventions/detect.mts';
+import { isJavascriptPolicy, prettierPatterns, resolveLayout } from './convention-views.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { objectOf, textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type {
@@ -44,7 +40,7 @@ export function detect({
   accepts,
   sources,
 }: DetectRequest): DetectedConventions {
-  if (definitions.every(({ id }) => pinned[id] !== undefined)) {
+  if (definitions.every(({ id }) => Object.hasOwn(pinned, id))) {
     return detectConventions({ definitions, pinned, exclude, source: undefined });
   }
   const settings = { pinned, exclude, accepts };

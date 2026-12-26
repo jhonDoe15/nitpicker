@@ -1,10 +1,10 @@
 //! The vouched set: what the parity-tested rules use of the XPath machinery, which is all the engine is proven on.
-//! A rule sent with `vouch: true` that uses anything outside it is handed back to PMD (see `rules.rs`).
+//! A rule sent with `vouch: true` that uses anything outside it is handed back to PMD (see `rules/running.rs`).
 //! `vouched.txt` is written by `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` from what the parity
-//! cases use, recorded with `NP_XPATH_VOUCHED_OUT`; one fact per line: `fn name/arity`, `node Name`,
+//! cases use, recorded with `--debug xpath-vouched-out`; one fact per line: `fn name/arity`, `node Name`,
 //! `attr Node@Attribute`, `image Node` (a node type whose image a `{0}` message printed).
 use super::eval::Seen;
-use super::parse::{Axis, Expr, Key, Test};
+use super::parse::{Axis, Expr, Test};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
@@ -33,8 +33,16 @@ impl Facts {
     }
 
     pub fn text(&self) -> String {
-        let lines = |kind: &str, set: &BTreeSet<String>| set.iter().map(|entry| format!("{kind} {entry}\n")).collect::<String>();
-        [lines("fn", &self.functions), lines("node", &self.nodes), lines("attr", &self.pairs), lines("image", &self.images)].concat()
+        let lines = |kind: &str, set: &BTreeSet<String>| {
+            set.iter().map(|entry| format!("{kind} {entry}\n")).collect::<String>()
+        };
+        [
+            lines("fn", &self.functions),
+            lines("node", &self.nodes),
+            lines("attr", &self.pairs),
+            lines("image", &self.images),
+        ]
+        .concat()
     }
 
     pub fn merge(&mut self, other: Facts) {
@@ -46,7 +54,8 @@ impl Facts {
 
     /// What a run-time recording adds: the attribute pairs a query asked for.
     pub fn take(&mut self, seen: &Seen) {
-        self.pairs.extend(seen.pairs.iter().map(|(node, attribute)| format!("{node}@{attribute}")));
+        self.pairs
+            .extend(seen.pairs.iter().map(|(node, attribute)| format!("{node}@{attribute}")));
     }
 }
 
@@ -59,68 +68,19 @@ pub fn set() -> &'static Facts {
 /// The functions and element names a query uses, read off its syntax tree.
 pub fn used(expr: &Expr, facts: &mut Facts) {
     match expr {
-        Expr::Step(axis, test, predicates) => {
-            if let (false, Test::Named(name)) = (*axis == Axis::Attribute, test) {
-                facts.nodes.insert(name.to_string());
-            }
-            predicates.iter().for_each(|predicate| used(predicate, facts));
+        Expr::Step(axis, Test::Named(name), _) if *axis != Axis::Attribute => {
+            facts.nodes.insert(name.to_string());
         }
         Expr::Call(name, arguments) => {
             facts.functions.insert(format!("{name}/{}", arguments.len()));
-            arguments.iter().for_each(|argument| used(argument, facts));
         }
         Expr::Reference(name, arity) => {
             facts.functions.insert(format!("{name}/{arity}"));
         }
-        Expr::Dynamic(base, arguments) => {
-            used(base, facts);
-            arguments.iter().for_each(|argument| used(argument, facts));
-        }
-        Expr::Inline(lambda) => used(&lambda.body, facts),
-        Expr::Map(entries) => entries.iter().for_each(|(key, value)| {
-            used(key, facts);
-            used(value, facts);
-        }),
-        Expr::Lookup(base, key) => {
-            used(base, facts);
-            used_key(key, facts);
-        }
-        Expr::OwnLookup(key) => used_key(key, facts),
-        Expr::Path(left, right)
-        | Expr::Filter(left, right)
-        | Expr::For(_, left, right)
-        | Expr::Or(left, right)
-        | Expr::And(left, right)
-        | Expr::General(_, left, right)
-        | Expr::Single(_, left, right)
-        | Expr::Nodes(_, left, right)
-        | Expr::Concat(left, right)
-        | Expr::Range(left, right)
-        | Expr::Math(_, left, right)
-        | Expr::Sets(_, left, right)
-        | Expr::Each(left, right)
-        | Expr::Quantified(_, _, left, right) => {
-            used(left, facts);
-            used(right, facts);
-        }
-        Expr::Let(_, value, body, _) => {
-            used(value, facts);
-            used(body, facts);
-        }
-        Expr::If(test, then, otherwise) => {
-            used(test, facts);
-            used(then, facts);
-            used(otherwise, facts);
-        }
-        Expr::Negate(inner) => used(inner, facts),
-        Expr::Sequence(parts) | Expr::Array(parts) => parts.iter().for_each(|part| used(part, facts)),
-        Expr::Whole(_) | Expr::Real(_) | Expr::Text(_) | Expr::Fixed(_) | Expr::Variable(_) | Expr::Context | Expr::Root => {}
+        _ => {}
     }
-}
-
-fn used_key(key: &Key, facts: &mut Facts) {
-    if let Key::Computed(inner) = key {
-        used(inner, facts);
+    for part in expr.parts() {
+        used(part, facts);
     }
 }
 
@@ -132,7 +92,13 @@ pub fn outside(facts: &Facts) -> Option<String> {
         .iter()
         .find(|function| !vouched.functions.contains(*function))
         .map(|function| format!("function {function}"))
-        .or_else(|| facts.nodes.iter().find(|node| !vouched.nodes.contains(*node)).map(|node| format!("element {node}")))
+        .or_else(|| {
+            facts
+                .nodes
+                .iter()
+                .find(|node| !vouched.nodes.contains(*node))
+                .map(|node| format!("element {node}"))
+        })
 }
 
 /// The first run-time fact of one rule on one file that the vouched set lacks: an attribute pair, `@*`,
@@ -150,7 +116,12 @@ pub fn outside_seen(seen: &Seen, images: &BTreeSet<String>) -> Option<String> {
         .map(|(node, attribute)| format!("{node}@{attribute}"))
         .find(|pair| !vouched.pairs.contains(pair))
         .map(|pair| format!("attribute {pair}"))
-        .or_else(|| images.iter().find(|node| !vouched.images.contains(*node)).map(|node| format!("image of {node}")))
+        .or_else(|| {
+            images
+                .iter()
+                .find(|node| !vouched.images.contains(*node))
+                .map(|node| format!("image of {node}"))
+        })
 }
 
 /// Why a regular expression of a vouched rule is not the engine's to answer: it uses syntax only XPath has

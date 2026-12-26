@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled } from '../typed/typed-scan.mts';
-import { foundWrappedLines } from '../typed/scan-found.mts';
-import {
-  httpWithoutTimeout as untypedHttpWithoutTimeout,
-  unsafeDeserialization as untypedUnsafeDeserialization,
-} from './clients.mts';
-
-const httpWithoutTimeout: Check<Ruled> = untypedHttpWithoutTimeout;
-const unsafeDeserialization: Check<Ruled> = untypedUnsafeDeserialization;
+import type { Check, Ruled } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { foundWrappedLines } from '../typed/test-support/scan-found.mts';
+import { httpWithoutTimeout, unsafeDeserialization } from './clients.mts';
 
 function found(check: Check<Ruled>, lines: string[]) {
   return foundWrappedLines(check, 'fun call(url: String, uri: URI) {', lines);
@@ -178,5 +173,13 @@ describe('unsafeDeserialization', () => {
     ],
   ])('passes %s', (_name, lines) => {
     expect(found(unsafeDeserialization, lines)).toEqual([]);
+  });
+});
+
+describe('a client built outside any block', () => {
+  it('is reported when nothing in the file gives it a timeout', () => {
+    const scanned = scanKotlinSource('val client = ClientBuilder.newClient()\n');
+
+    expect(httpWithoutTimeout(scanned).map(({ offset }) => lineOf(scanned, offset))).toEqual([1]);
   });
 });

@@ -4,6 +4,11 @@
 // when the host is busy with another subproject, or when it cannot take the job.
 import org.gradle.api.services.BuildServiceParameters
 
+if (org.gradle.util.GradleVersion.current() < org.gradle.util.GradleVersion.version('7.5')) {
+    throw new GradleException("nitpicker needs Gradle 7.5 or newer, and this build runs Gradle ${gradle.gradleVersion}. " +
+        'Upgrade the Gradle wrapper (gradle/wrapper/gradle-wrapper.properties) or set NITPICKER_GRADLE to a newer Gradle.')
+}
+
 def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
 def hostsDirectory = gradle.startParameter.projectProperties['nitpicker.toolHosts']?.toString()
 def nodeCommand = gradle.startParameter.projectProperties['nitpicker.node']?.toString() ?: 'node'
@@ -16,6 +21,10 @@ def minimumProjects = 3
 def hostEnvironment = [NITPICKER_TOOL_HOSTS: hostsDirectory]
 
 def ask = { String command, Map job ->
+    def served = gradle.ext.nitpickerNodeCalls.run(jobScript, 'answer', [command, job], hostEnvironment)
+    if (served != null) {
+        return served.status == 0 ? served.value : null
+    }
     try {
         def builder = new ProcessBuilder([nodeCommand, jobScript.absolutePath, command])
             .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -72,7 +81,7 @@ def jdkIdentity = { File java ->
 }
 
 // The classes of a helper program, compiled once per JDK and source text into Gradle's user home;
-// null on a runtime without javac, where the caller starts the program from its source file.
+// null on a runtime without javac, where a caller can start a single-file program from its source.
 def compiled = { String name, Collection<File> sources, Collection<File> libraries, String launcher ->
     def javac = ['javac', 'javac.exe'].collect { new File(new File(launcher).parentFile, it) }.find { it.isFile() }
     if (javac == null) {
@@ -144,6 +153,13 @@ abstract class NitpickerToolWorkKeys implements BuildService<BuildServiceParamet
 
 def workKeys = gradle.sharedServices.registerIfAbsent('nitpickerToolWorkKeys', NitpickerToolWorkKeys) {}
 
+gradle.ext.nitpickerProjectJavaHome = { project ->
+    def toolchain = project.extensions.getByType(JavaPluginExtension).toolchain
+    toolchain.languageVersion.isPresent()
+        ? project.extensions.getByType(JavaToolchainService).launcherFor(toolchain).get().metadata.installationPath.asFile
+        : new File(System.getProperty('java.home'))
+}
+
 gradle.ext.nitpickerToolHost = [
     // Runs body on a Gradle worker thread after the calling action returns; the task ends, and fails,
     // with it, and --continue keeps the project's other tasks going. Call it from the task's last
@@ -170,15 +186,15 @@ gradle.ext.nitpickerToolHost = [
     // Runs a main class in a warm JVM, or in a JVM of its own: [status, stdout, stderr].
     java       : { project, Map job -> hosted('run', project, job) ?: forked(job) },
     // The worker form of exec below, for a tool task that used to be a JavaExec: a warm JVM first, else
-    // Gradle's ExecOperations starts the JVM the way JavaExec did. The job is java's, without jvmArgs:
-    // javaexec adds JavaExec's own defaults. Returns [status, stdout, stderr]. A host runs one job at a
-    // time, so the same tool's work items of several projects take their turn at it, as their tasks did
+    // Gradle's ExecOperations starts the JVM the way JavaExec did. The job is java's; its jvmArgs are the
+    // tool's own flags, and javaexec adds JavaExec's own defaults. Returns [status, stdout, stderr]. A host
+    // runs one job at a time, so the same tool's work items of several projects take their turn at it, as their tasks did
     // before, instead of finding it busy and starting a JVM each.
     javaExec   : { project, ExecOperations exec, Map job ->
         def turn = hostTurns.computeIfAbsent([job.java, job.classpath, job.mainClass].toString()) { new Object() }
         def reply
         synchronized (turn) {
-            reply = hosted('run', project, job + [jvmArgs: []])
+            reply = hosted('run', project, job + [jvmArgs: job.jvmArgs ?: []])
         }
         if (reply != null) {
             return [status: reply.status as int, stdout: reply.stdout.toString(), stderr: reply.stderr.toString()]
@@ -189,6 +205,7 @@ gradle.ext.nitpickerToolHost = [
             spec.executable = job.java
             spec.classpath(job.classpath)
             spec.mainClass.set(job.mainClass)
+            spec.jvmArgs(job.jvmArgs ?: [])
             spec.args(job.args)
             spec.workingDir = job.cwd
             spec.standardOutput = stdout
@@ -203,9 +220,13 @@ gradle.ext.nitpickerToolHost = [
     // Lets a JavaExec task try a warm JVM first. finish(status, stdout, stderr) writes what the
     // task's own actions write after a forked run. Call it before the task adds its own doFirst
     // actions, so that they have set the arguments when this one reads them.
-    exec       : { task, Closure finish ->
+    exec       : { task, Closure finish, List<Integer> accepted ->
         task.doFirst {
-            def launcher = task.javaLauncher.orNull?.executablePath?.asFile?.absolutePath
+            def own = task.javaLauncher.orNull
+            def current = new File(System.getProperty('java.home'), 'bin/java').absolutePath
+            def launcher = own != null && own.metadata.languageVersion.asInt() < 17 && JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)
+                ? current
+                : own?.executablePath?.asFile?.absolutePath
             def reply = launcher == null ? null : hosted('run', task.project, [
                 java     : launcher,
                 jvmArgs  : ((task.jvmArgs ?: []) + task.allJvmArgs).collect { it.toString() }.unique(),
@@ -214,7 +235,7 @@ gradle.ext.nitpickerToolHost = [
                 args     : task.args.collect { it.toString() },
                 cwd      : task.workingDir.absolutePath,
             ])
-            if (reply != null) {
+            if (reply != null && (reply.status as int) in accepted) {
                 finish(reply.status as int, reply.stdout.toString(), reply.stderr.toString())
                 throw new StopExecutionException()
             }

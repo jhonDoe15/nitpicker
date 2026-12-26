@@ -36,7 +36,15 @@ pub struct Passed {
 }
 
 pub fn report(context: &Context, unit: &Unit, flow: &Flow, first: &Site, label: &str, at: usize) {
-    let Some(Passed { certain, callee, placed, shown, inherited, on_static }) = unit.parameter_calls.get(&first.at.id()) else {
+    let Some(Passed {
+        certain,
+        callee,
+        placed,
+        shown,
+        inherited,
+        on_static,
+    }) = unit.parameter_calls.get(&first.at.id())
+    else {
         return;
     };
     let (pattern, message, level) = if first.tag != NULL {
@@ -44,15 +52,26 @@ pub fn report(context: &Context, unit: &Unit, flow: &Flow, first: &Site, label: 
         (PARAMETER, message, priority::of(unit, flow, first))
     } else if *certain == NONVIRTUAL {
         let message = format!("Non-virtual method call in {label} passes null for non-null parameter of {callee}");
-        (NONVIRTUAL, message, if priority::caught(unit, first.at) { 2 } else { 1 })
+        (
+            NONVIRTUAL,
+            message,
+            if priority::caught(unit, first.at) { 2 } else { 1 },
+        )
     } else {
-        (ALL_TARGETS, format!("Null passed for non-null parameter of {callee} in {label}"), 2)
+        (
+            ALL_TARGETS,
+            format!("Null passed for non-null parameter of {callee} in {label}"),
+            2,
+        )
     };
     let reader = names::binary(context, unit.finder.class);
     let package = names::package_of(&reader);
     // A value the message of a dereference would call "null" has no name here either.
     let unnamed = first.tag != NULL && super::shown(unit, &flow.origins[first.origin as usize], first) == "null";
-    let named = first.named.filter(|_| !first.phi && !unnamed).map(|path| &unit.finder.all[path]);
+    let named = first
+        .named
+        .filter(|_| !first.phi && !unnamed)
+        .map(|path| &unit.finder.all[path]);
     // A field of `this` certainly null, handed to a method another class declares called on `this`, is not named
     // when the code writes the field other than while building the object; nor is a static field certainly null
     // handed to a static method when the code writes it outside the static initializers of its class.
@@ -61,14 +80,23 @@ pub fn report(context: &Context, unit: &Unit, flow: &Flow, first: &Site, label: 
             let name = path.full.rsplit('.').next().unwrap_or_default();
             return *on_static && outside_building(context, &path.owner, name, true);
         }
-        let Some((receiver, name)) = inherited.as_deref().zip(path.key.strip_prefix("this.")) else { return false };
-        let declaring = context.resolver.index.field(receiver, name).map(|(class, _)| class.name.clone());
+        let Some((receiver, name)) = inherited.as_deref().zip(path.key.strip_prefix("this.")) else {
+            return false;
+        };
+        let declaring = context
+            .resolver
+            .index
+            .field(receiver, name)
+            .map(|(class, _)| class.name.clone());
         !name.contains('.') && declaring.is_some_and(|declaring| outside_building(context, &declaring, name, false))
     };
     let named = named.filter(|path| !(first.tag == NULL && path.field && hidden(path)));
     let place = match (named, assigned(unit, first)) {
         (Some(path), _) if path.field => format!("member:{}", path.full),
-        (Some(path), _) => format!("{}|{package}", crate::java::spotbugs::place::variable(placed, &path.shown)),
+        (Some(path), _) => format!(
+            "{}|{package}",
+            crate::java::spotbugs::place::variable(placed, &path.shown)
+        ),
         (None, Some(local)) => format!("{}|{package}", crate::java::spotbugs::place::variable(placed, &local)),
         (None, None) => format!("{}|{package}@{shown}", crate::java::spotbugs::place::function(placed)),
     };
@@ -83,7 +111,9 @@ pub fn report(context: &Context, unit: &Unit, flow: &Flow, first: &Site, label: 
 /// The local an argument such as `o = null` assigns: SpotBugs names the value after it.
 fn assigned(unit: &Unit, first: &Site) -> Option<String> {
     let argument = super::paths::strip(first.of);
-    let left = (argument.kind() == "assignment_expression").then(|| argument.child_by_field_name("left")).flatten()?;
+    let left = (argument.kind() == "assignment_expression")
+        .then(|| argument.child_by_field_name("left"))
+        .flatten()?;
     (left.kind() == "identifier").then(|| unit.finder.context.text(left).to_string())
 }
 
@@ -109,15 +139,23 @@ pub fn declared(context: &Context, call: &Call, step: Node) -> String {
     if method.name != "<init>" {
         return crate::java::spotbugs::idioms::called(context, &call.declaring, &method.name, &method.parameters);
     }
-    let bodied = step.kind() == "object_creation_expression"
-        && children(step).iter().any(|part| part.kind() == "class_body");
+    let bodied =
+        step.kind() == "object_creation_expression" && children(step).iter().any(|part| part.kind() == "class_body");
     if let Some(made) = context.resolver.scope.names.get(&step.id()).filter(|_| bodied) {
         return names::anonymous(context, made, step);
     }
     let resolver = context.resolver;
-    let local = context.classes.get(&call.declaring).copied().filter(|class| javac::declared_locally(*class));
+    let local = context
+        .classes
+        .get(&call.declaring)
+        .copied()
+        .filter(|class| javac::declared_locally(*class));
     let mut shown: Vec<String> = Vec::new();
-    if resolver.index.get(&call.declaring).is_some_and(|info| info.flags & flag::ENUM != 0) {
+    if resolver
+        .index
+        .get(&call.declaring)
+        .is_some_and(|info| info.flags & flag::ENUM != 0)
+    {
         shown.extend(["String".to_string(), "int".to_string()]);
     } else if let Some(local) = local {
         let outer = javac::outer_instance(resolver, local);
@@ -129,11 +167,17 @@ pub fn declared(context: &Context, call: &Call, step: Node) -> String {
     shown.extend(method.parameters.iter().map(|kind| names::simple(context, kind)));
     if let Some(local) = local {
         let taken = context.compiled().local_class_extras(resolver, local);
-        let simple = |kind: &Option<Type>| kind.as_ref().map_or_else(|| "?".to_string(), |kind| names::simple(context, kind));
+        let simple = |kind: &Option<Type>| {
+            kind.as_ref()
+                .map_or_else(|| "?".to_string(), |kind| names::simple(context, kind))
+        };
         shown.extend(taken.iter().map(simple));
     }
     let binary = names::binary(context, &call.declaring);
-    let binary = binary.strip_prefix("java.lang.").filter(|rest| !rest.contains('.')).unwrap_or(&binary);
+    let binary = binary
+        .strip_prefix("java.lang.")
+        .filter(|rest| !rest.contains('.'))
+        .unwrap_or(&binary);
     format!("new {binary}({})", shown.join(", "))
 }
 
@@ -148,7 +192,9 @@ pub fn inherited_on_this(step: Node, call: &Call) -> Option<String> {
         Some(object) if object.kind() == "this" => true,
         Some(object) => {
             object.kind() == "field_access"
-                && object.child_by_field_name("field").is_some_and(|field| field.kind() == "this")
+                && object
+                    .child_by_field_name("field")
+                    .is_some_and(|field| field.kind() == "this")
         }
     };
     match &call.receiver {
@@ -177,7 +223,12 @@ fn outside_building(context: &Context, declaring: &str, name: &str, statics: boo
     if context.classes.contains_key(declaring) {
         return false;
     }
-    context.elsewhere.within(context.project, declaring, |other| in_file(other, declaring, name, statics)).unwrap_or(false)
+    context
+        .elsewhere
+        .within(context.project, declaring, |other| {
+            in_file(other, declaring, name, statics)
+        })
+        .unwrap_or(false)
 }
 
 fn in_file(context: &Context, declaring: &str, name: &str, statics: bool) -> bool {
@@ -191,7 +242,9 @@ fn in_file(context: &Context, declaring: &str, name: &str, statics: bool) -> boo
             "update_expression" => node.named_child(0),
             _ => None,
         };
-        found = target.map(strip).is_some_and(|target| outside(context, target, declaring, name, statics));
+        found = target
+            .map(strip)
+            .is_some_and(|target| outside(context, target, declaring, name, statics));
     });
     found
 }
@@ -201,12 +254,10 @@ fn in_file(context: &Context, declaring: &str, name: &str, statics: bool) -> boo
 fn outside(context: &Context, target: Node, declaring: &str, name: &str, statics: bool) -> bool {
     let resolver = context.resolver;
     let through_this = match target.kind() {
-        "identifier" if context.text(target) == name => {
-            match resolver.binding(target, name) {
-                Some(Binding::Field(_, class, _)) if class.name == declaring => true,
-                _ => return false,
-            }
-        }
+        "identifier" if context.text(target) == name => match resolver.binding(target, name) {
+            Some(Binding::Field(_, class, _)) if class.name == declaring => true,
+            _ => return false,
+        },
         "field_access" => {
             let field = target.child_by_field_name("field");
             let object = target.child_by_field_name("object").map(strip);
@@ -219,22 +270,36 @@ fn outside(context: &Context, target: Node, declaring: &str, name: &str, statics
                 Some(Receiver::Value(Type::Class(owner, _))) => owner,
                 _ => return false,
             };
-            if !resolver.index.field(&owner, name).is_some_and(|(class, _)| class.name == declaring) {
+            if resolver
+                .index
+                .field(&owner, name)
+                .is_none_or(|(class, _)| class.name != declaring)
+            {
                 return false;
             }
             object.kind() == "this"
         }
         _ => return false,
     };
-    let Some(member) = crate::engine::source::ancestor(target, AROUND) else { return true };
+    let Some(member) = crate::engine::source::ancestor(target, AROUND) else {
+        return true;
+    };
     let building = if statics {
         member.kind() == "static_initializer"
     } else {
-        matches!(member.kind(), "constructor_declaration" | "compact_constructor_declaration")
-            || member.kind() == "class_body" && parent(target).is_some_and(|_| initializer_block(target, member))
+        matches!(
+            member.kind(),
+            "constructor_declaration" | "compact_constructor_declaration"
+        ) || member.kind() == "class_body" && parent(target).is_some_and(|_| initializer_block(target, member))
     };
     let own = parent(member)
-        .and_then(|holder| if member.kind() == "class_body" { Some(holder) } else { parent(holder) })
+        .and_then(|holder| {
+            if member.kind() == "class_body" {
+                Some(holder)
+            } else {
+                parent(holder)
+            }
+        })
         .and_then(|class| context.resolver.scope.names.get(&class.id()))
         .is_some_and(|class| class == declaring);
     !((through_this || statics) && building && own)

@@ -1,13 +1,10 @@
 import { layoutOf, withProject } from '../model/project-model.mts';
 import { moduleReferences } from '../model/module-references.mts';
-import { escapeRegExp } from '../../../adapters/typed/tooling.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { FixContext, Project, ProjectPlan, ProjectRecipe } from '../typed/project-types.mts';
-import {
-  analyzeEntryPoints,
-  fullLayoutOf,
-  layoutFeatures,
-  projectGraph,
-} from '../typed/reuse-views.mts';
+import { analyzeEntryPoints } from '../typed/reuse-views.mts';
+import { layoutFeatures } from '../../../preset/architecture/strict-layout.mts';
+import { projectGraph } from '../model/project-graph.mts';
 import type { PlanResult } from '../typed/reuse-views.mts';
 import { importLine, retargetEdits } from './retarget.mts';
 import type { RetargetItem } from './retarget.mts';
@@ -48,7 +45,7 @@ function planAll(
 }
 
 function bypassItems(context: FixContext, project: Project): Item[] {
-  const layout = fullLayoutOf(context.inputs);
+  const layout = layoutOf(context.inputs);
   const changed = new Set(context.files.map(({ path: name }) => name));
   const graph = projectGraph(project);
   return layout.sourceRoots
@@ -77,12 +74,7 @@ export const publicAlternativeBypassRecipe: ProjectRecipe = {
 };
 
 function featureEntry(project: Project, target: string): string | undefined {
-  const feature = new RegExp(`${layoutFeatures().feature}/`, 'u').exec(target);
-  const directory =
-    feature === null ? undefined : target.slice(0, feature.index + feature[0].length);
-  if (directory === undefined) {
-    return undefined;
-  }
+  const directory = target.replace(new RegExp(`(${layoutFeatures().feature}/).*$`, 'u'), '$1');
   return ENTRY_EXTENSIONS.map((extension) => `${directory}index.${extension}`).find((name) =>
     project.has(name),
   );
@@ -101,9 +93,7 @@ function internalItems(context: FixContext, project: Project): Item[] {
     }
     const targets = moduleReferences(project.sourceFile(from))
       .filter(({ kind }) => kind === 'import' || kind === 'export')
-      .map(({ specifier }) =>
-        specifier === undefined ? undefined : project.resolve(specifier, from),
-      )
+      .map(({ specifier }) => project.resolve(String(specifier), from))
       .flatMap((target) => (target !== undefined && internal.test(target) ? [target] : []));
     return [...new Set(targets)].flatMap((target) => {
       const entry = featureEntry(project, target);

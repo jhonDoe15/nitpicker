@@ -26,10 +26,18 @@ struct SetBasedUpdates<'a> {
 }
 
 pub fn run(program: &Program, scopes: &Scopes, report: &mut Report) {
-    let whole = scopes.transactions().into_iter().filter(|scope| scope.label == "@Transactional" && scope.start == 0);
+    let whole = scopes
+        .transactions()
+        .into_iter()
+        .filter(|scope| scope.label == "@Transactional" && scope.start == 0);
     let transactional = whole.map(|scope| scope.flow.id).collect();
-    let mut rule = SetBasedUpdates { program, rows: Rows::new(program), transactional, report };
-    for flow in program.entries() {
+    let mut rule = SetBasedUpdates {
+        program,
+        rows: Rows::new(program),
+        transactional,
+        report,
+    };
+    for flow in program.entries().iter() {
         if !flow.analyzed() {
             continue;
         }
@@ -37,8 +45,8 @@ pub fn run(program: &Program, scopes: &Scopes, report: &mut Report) {
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
             if rule.rows.finder(call) && rule.rows.collection(call) {
-                let uses = uses.get_or_insert_with(|| Uses::new(&flow));
-                rule.check(&flow, uses, index, call);
+                let uses = uses.get_or_insert_with(|| Uses::new(flow));
+                rule.check(flow, uses, index, call);
             }
         }
     }
@@ -46,7 +54,9 @@ pub fn run(program: &Program, scopes: &Scopes, report: &mut Report) {
 
 impl SetBasedUpdates<'_> {
     fn check(&mut self, flow: &MethodFlow, uses: &Uses, index: usize, call: &Member) {
-        let Some(entity) = self.rows.entity_of(call) else { return };
+        let Some(entity) = self.rows.entity_of(call) else {
+            return;
+        };
         let users = uses.of(index);
         let mut result = None;
         let (mut saved, mut removed) = (false, false);
@@ -69,9 +79,12 @@ impl SetBasedUpdates<'_> {
         }
         let form = if delete { "delete" } else { "update" };
         let origin = summaries::label(&call.owner, &call.name, &call.desc);
-        let detail = format!("{}|{form}|{origin}", flow.name);
-        let extra =
-            vec![("form", form.into()), ("origin", origin.into()), ("entity", simple_name(&entity.class.name).into())];
+        let detail = format!("{}|{form}|{origin}", flow.name());
+        let extra = vec![
+            ("form", form.into()),
+            ("origin", origin.into()),
+            ("entity", simple_name(&entity.class.name).into()),
+        ];
         self.report.add(RULE, flow, index, detail, extra);
     }
 
@@ -98,7 +111,7 @@ impl SetBasedUpdates<'_> {
             return None;
         }
         for next in uses.of(user) {
-            if !flow.call(next).is_some_and(|call| &*call.name == "next") {
+            if flow.call(next).is_none_or(|call| &*call.name != "next") {
                 continue;
             }
             if let Some(found) = self.program.loops(flow).iter().find(|found| found.contains(next)) {

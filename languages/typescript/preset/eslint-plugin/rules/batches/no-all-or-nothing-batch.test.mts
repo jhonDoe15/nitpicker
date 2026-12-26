@@ -1,9 +1,8 @@
 import { reported, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-all-or-nothing-batch.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-all-or-nothing-batch', rule, {
+tester.run('no-all-or-nothing-batch', {
   valid: [
     'export async function load(files: string[]) { return Promise.all(files.map(async (file) => { try { return JSON.parse(await readFile(file, "utf8")); } catch { return undefined; } })); }',
     'export async function load(files: string[]) { return Promise.all(files.map(async (file) => readFile(file, "utf8").catch(() => ""))); }',

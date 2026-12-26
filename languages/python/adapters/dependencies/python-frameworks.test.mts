@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
-import type { ImportsReport, PythonModule } from '../analysis/typed/python-graph-types.mts';
-import { detectFrameworks as untypedDetect, withoutFrameworkForms } from './python-frameworks.mts';
+import type { PythonModule } from '../analysis/typed/python-graph-types.mts';
+import {
+  detectFrameworks,
+  impliedDistributions,
+  withoutFrameworkForms,
+} from './python-frameworks.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-const detectFrameworks: (projectRoot: string, imports: ImportsReport) => Set<string> =
-  untypedDetect;
 
 function project(files: Readonly<Record<string, string>> = {}) {
   const root = temporaryRoot('nitpicker-python-frameworks-');
@@ -98,5 +99,34 @@ describe('Python frameworks', () => {
         imports: {},
       }),
     ).toEqual(findings);
+  });
+});
+
+describe('framework forms outside what the imports reach', () => {
+  it('ignores a relative import and the imports of a module that is not a router', () => {
+    const root = project({ 'requirements.txt': 'fastapi\n' });
+    const imports = {
+      modules: [module('app/other.py', 'app.other'), module('app/domain.py', 'app.domain')],
+      imports: {
+        'app/other.py': [
+          { level: 1, module: 'fastapi', names: ['APIRouter'] },
+          { level: 0, module: 'app.domain', names: ['Order'] },
+        ],
+      },
+    };
+    const findings = [finding('pydantic-boundary', 'app/domain.py')];
+
+    expect(withoutFrameworkForms(findings, root, imports)).toEqual(findings);
+  });
+
+  it('reads the production files alone when the report lists no other files', () => {
+    const root = project({ 'app/schemas.py': 'from pydantic import EmailStr\n' });
+
+    expect(
+      impliedDistributions(root, {
+        modules: [module('app/schemas.py', 'app.schemas')],
+        imports: {},
+      }),
+    ).toEqual(new Set(['email-validator']));
   });
 });

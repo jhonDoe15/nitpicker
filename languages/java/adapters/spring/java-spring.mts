@@ -35,33 +35,22 @@ import type {
   SpringProblem,
   UnboundContext,
 } from './typed/spring-types.mts';
-
-type RouteInput = {
-  rule: string;
-  path: string;
-  function: undefined;
-  name: undefined;
-  key: undefined;
-};
-
-const routeSentence: (input: RouteInput) => string | undefined = exceptionRoute;
+import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
 const DEFAULT_RESOURCE_ROOTS = ['src/main/resources'];
 const OPEN_IN_VIEW = 'spring.jpa.open-in-view';
 const OPEN_IN_VIEW_MESSAGE =
   'Set spring.jpa.open-in-view=false. Spring Boot enables open-in-view by default, which holds a database connection through view rendering and hides N+1 queries.';
 
-export { ENTRY_RULES };
-
 function allowance(rule: string, path: string): string {
-  return (
-    routeSentence({
+  return String(
+    exceptionRoute({
       rule: `${SPRING_TOOL}/${rule}`,
       path,
       function: undefined,
       name: undefined,
       key: undefined,
-    }) ?? ''
+    }),
   );
 }
 
@@ -117,6 +106,8 @@ export function readSpringConfigFindings(
       : documentFindings({
           projectRoot,
           sourceRoots,
+          classpath: options.springClasspath ?? [],
+          jpaModules: options.jpaModules,
           documents: withProfileKinds(
             read,
             readTestProfiles(baselineRoot ?? projectRoot, testSourceRoots),
@@ -129,11 +120,23 @@ export function readSpringConfigFindings(
 function documentFindings({
   projectRoot,
   sourceRoots,
+  classpath,
+  jpaModules,
   documents,
   occurrences,
 }: DocumentContext): SpringFinding[] {
+  const served =
+    jpaModules === undefined
+      ? documents
+      : documents.filter(({ path }) =>
+          jpaModules.resourceRoots.some((root) => liesUnderRoot(root, path)),
+        );
+  const jpa =
+    jpaModules === undefined
+      ? usesJpa(projectRoot, sourceRoots, classpath)
+      : usesJpa(projectRoot, jpaModules.sourceRoots);
   return [
-    ...(usesJpa(projectRoot, sourceRoots) ? openInViewFindings(documents, occurrences) : []),
+    ...(jpa ? openInViewFindings(served, occurrences) : []),
     ...datasourceTimeoutSites(documents).map(({ document, entry }) =>
       buildFinding({
         rule: DATASOURCE_WITHOUT_TIMEOUT_RULE,

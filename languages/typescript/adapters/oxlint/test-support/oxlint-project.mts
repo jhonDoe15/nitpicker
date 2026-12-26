@@ -26,7 +26,10 @@ export function presetModule(file: string): string {
   return JSON.stringify(checkoutModulePath(`${PRESET}/${file}`));
 }
 
-export function createProject(prefix: string, files: Readonly<Record<string, string>>): string {
+export function createProject(
+  prefix: string,
+  files: Readonly<Record<string, string | Buffer>>,
+): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
   for (const [relativePath, text] of Object.entries(files)) {
     const target = path.resolve(root, relativePath);
@@ -45,13 +48,14 @@ function noResidualRun(): never {
 
 export function lintProject(request: LintProjectRequest): ReturnType<typeof lintWithOxlint> {
   const { root, patterns, projectConfigName, runEslintCli = noResidualRun, spawnReport } = request;
+  const { environment = process.env } = request;
   const projectConfigPath =
     projectConfigName === undefined ? undefined : path.join(root, projectConfigName);
   return lintWithOxlint({
     options: oxlintOptions(root, patterns),
     projectConfigPath,
     environment: {
-      ...process.env,
+      ...environment,
       NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
       NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
       ...(projectConfigPath === undefined

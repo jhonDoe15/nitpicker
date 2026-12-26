@@ -13,13 +13,15 @@ import {
   rejectPathScope,
   rejectWholeRunOptions,
   submoduleHint,
+  uncheckedHint,
   undeclaredHint,
   derivedLayoutHint,
   unlistedHint,
   writeUndeclaredProjects,
-} from './messages.mts';
+} from '../messages/messages.mts';
 import {
   comparisonOf,
+  warnOfBasePlan,
   selectedPaths,
   selectionOf,
   submodulePaths,
@@ -29,7 +31,9 @@ import { enclosingPlan, requestsProjects, singleMode } from './single-mode.mts';
 import { clearReports, extrasOf, type RunContext } from './execution/project-rows.mts';
 import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
-import { withLanguages } from '../../languages/language-table.mts';
+import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
+import { withRunLanguages } from '../../languages/language-table.mts';
+import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -39,13 +43,12 @@ import type {
   RunProject,
 } from '../project-types.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
+import { diskHint } from '../../../shared/messages/disk/disk-hint.mts';
+import { messageOf } from '../../../shared/values/readers.mts';
 
 type Planned = { readonly plan: MonorepoPlan; readonly files: readonly string[] };
 type Entry = { readonly cli: MonorepoCli; readonly currentProjectRoot: string };
 type MonorepoResult = { readonly exitCode?: ExitCode; readonly extraCli?: object };
-
-const memberOf: (plan: MonorepoPlan, directory: string | undefined) => PlanProject | undefined =
-  memberProjectOf;
 
 function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): string[] {
   const { outputRoot, comparison } = prepared;
@@ -56,6 +59,7 @@ function noticesOf(plan: MonorepoPlan, prepared: Prepared, cli: MonorepoCli): st
       plan.projects.map(({ path: folder }) => folder),
       { listFile },
     ),
+    ...uncheckedHint(plan.unchecked),
     ...unlistedHint(unlistedFolders(plan, comparison.changed)),
     ...submoduleHint(submodulePaths(plan).filter((folder) => comparison.changed.includes(folder))),
     ...derivedLayoutHint(
@@ -113,7 +117,14 @@ function finisher(planned: Planned, prepared: Prepared, run: Finished): Finish {
 
 function execute(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
   const presets = planned.plan.projects.map(({ preset }) => preset);
-  return withLanguages(presets, () => executeLoaded(planned, cli, runProject));
+  return withRunLanguages(presets, () => executeLoaded(planned, cli, runProject));
+}
+
+function withRunProjects(cli: MonorepoCli, rows: readonly ProjectRow[]): MonorepoCli {
+  const folders = rows
+    .filter(({ selection }) => selection.selected)
+    .map(({ project }) => project.absolute);
+  return { ...cli, environment: { ...cli.environment, ...runProjectsEnvironment(folders) } };
 }
 
 function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
@@ -121,11 +132,22 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
   const startedAt = Date.now();
   const prepared = prepare(plan, cli);
   const { outputRoot, analyzers, comparison, outside, rows } = prepared;
+  warnOfBasePlan(comparison, cli.stderr);
   const notices = noticesOf(plan, prepared, cli);
   cli.stdout.write(renderPlan({ plan, rows, outside, details: cli.options.details }));
   const finish = finisher(planned, prepared, { cli, notices, startedAt });
-  const context = { cli, runProject, outputRoot, comparison, analyzers };
-  const results = runRowsWithSharedBase(rows, context, plan.repositoryRoot);
+  const context = {
+    cli: withRunProjects(cli, rows),
+    runProject,
+    outputRoot,
+    comparison,
+    analyzers,
+  };
+  const results = withRunWorkingTree(
+    { root: plan.root, outputRoot },
+    plan.projects.map(({ absolute }) => absolute),
+    () => runRowsWithSharedBase(rows, context, plan.repositoryRoot),
+  );
   if (results instanceof Promise) {
     return finishedLater(results, finish, cli);
   }
@@ -140,9 +162,11 @@ async function finishedLater(
   try {
     return finish(await results);
   } catch (error) {
-    cli.stderr.write(
-      `nitpicker failed: ${withInternalFrames(error instanceof Error ? error.message : String(error), error)}\n`,
-    );
+    cli.stderr.write(`nitpicker failed: ${withInternalFrames(messageOf(error), error)}\n`);
+    const hint = diskHint(error);
+    if (hint !== undefined) {
+      cli.stderr.write(`${hint}\n`);
+    }
     return 2;
   }
 }
@@ -154,6 +178,7 @@ function runMember(
 ): ExitCode {
   const { member } = planned;
   const comparison = comparisonOf(planned.plan, cli);
+  warnOfBasePlan(comparison, cli.stderr);
   const extras = extrasOf(member, { comparison, analyzers: new Map() });
   return runProject(cli.options, extras.cli);
 }
@@ -195,7 +220,7 @@ export function runMonorepo({
     return aroundMember(inspection, { cli, currentProjectRoot }, runProject);
   }
   const member =
-    cli.currentProjectRoot === undefined ? memberOf(plan, cli.workingDirectory) : undefined;
+    cli.currentProjectRoot === undefined ? memberProjectOf(plan, cli.workingDirectory) : undefined;
   if (member !== undefined && !requestsProjects(cli)) {
     rejectPathScope(plan, cli.scope, cli.options);
     return { exitCode: runMember({ plan, files, member }, cli, runProject) };

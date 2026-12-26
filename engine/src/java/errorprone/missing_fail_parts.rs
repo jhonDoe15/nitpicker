@@ -9,11 +9,14 @@ use tree_sitter::Node;
 const ASSERTS: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 
 pub(super) fn called(context: &Context, node: Node) -> String {
-    node.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default()
+    node.child_by_field_name("name")
+        .map_or_default(|name| context.text(name).to_string())
 }
 
 pub(super) fn on_asserts(context: &Context, call: Node, name: &str) -> bool {
-    ASSERTS.iter().any(|owner| static_on_class(context, call, owner, &[name]))
+    ASSERTS
+        .iter()
+        .any(|owner| static_on_class(context, call, owner, &[name]))
 }
 
 pub(super) fn strip(mut node: Node) -> Node {
@@ -30,10 +33,16 @@ pub(super) fn boolean(context: &Context, node: Node, value: bool) -> bool {
     if node.kind() == literal {
         return true;
     }
-    if node.kind() != "field_access" || node.child_by_field_name("field").is_none_or(|field| context.text(field) != literal.to_uppercase()) {
+    if node.kind() != "field_access"
+        || node
+            .child_by_field_name("field")
+            .is_none_or(|field| context.text(field) != literal.to_uppercase())
+    {
         return false;
     }
-    let Some(object) = node.child_by_field_name("object") else { return false };
+    let Some(object) = node.child_by_field_name("object") else {
+        return false;
+    };
     let class = match context.resolver.receiver(object) {
         Some(crate::java::types::expr::Receiver::Static(class)) => class,
         Some(crate::java::types::expr::Receiver::Value(kind)) => kind.name(),
@@ -55,7 +64,10 @@ pub(super) fn assert_with(context: &Context, call: Node, name: &str, value: bool
 }
 
 pub(super) fn int_value(context: &Context, node: Node) -> Option<i64> {
-    if !matches!(node.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal") {
+    if !matches!(
+        node.kind(),
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal"
+    ) {
         return None;
     }
     let text = context.text(node).replace('_', "");
@@ -64,11 +76,11 @@ pub(super) fn int_value(context: &Context, node: Node) -> Option<i64> {
     }
     let lower = text.to_lowercase();
     let value = if let Some(hex) = lower.strip_prefix("0x") {
-        u32::from_str_radix(hex, 16).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(hex, 16).ok()? as i32)
     } else if let Some(binary) = lower.strip_prefix("0b") {
-        u32::from_str_radix(binary, 2).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(binary, 2).ok()? as i32)
     } else if lower.len() > 1 && lower.starts_with('0') {
-        u32::from_str_radix(&lower[1..], 8).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(&lower[1..], 8).ok()? as i32)
     } else {
         lower.parse::<i64>().ok()?
     };
@@ -82,12 +94,12 @@ pub(super) fn unequal(context: &Context, call: Node) -> bool {
     }
     let mut seen: Vec<i64> = Vec::new();
     for argument in super::positions::arguments(call) {
-        if let Some(value) = int_value(context, argument) {
-            if !seen.contains(&value) {
-                seen.push(value);
-                if seen.len() > 1 {
-                    return true;
-                }
+        if let Some(value) = int_value(context, argument)
+            && !seen.contains(&value)
+        {
+            seen.push(value);
+            if seen.len() > 1 {
+                return true;
             }
         }
     }
@@ -113,30 +125,39 @@ pub(super) fn assert_call(context: &Context, node: Node) -> bool {
 }
 
 pub(super) fn real_assert(context: &Context, node: Node) -> bool {
-    assert_call(context, node) && !assert_with(context, node, "assertFalse", false) && !assert_with(context, node, "assertTrue", true)
+    assert_call(context, node)
+        && !assert_with(context, node, "assertFalse", false)
+        && !assert_with(context, node, "assertTrue", true)
 }
 
 pub(super) fn throw_or_fail(context: &Context, node: Node) -> bool {
     match node.kind() {
         "throw_statement" => true,
-        "assert_statement" => node.named_child(0).is_some_and(|condition| boolean(context, strip(condition), false)),
+        "assert_statement" => node
+            .named_child(0)
+            .is_some_and(|condition| boolean(context, strip(condition), false)),
         "method_invocation" => {
             assert_with(context, node, "assertTrue", false)
                 || assert_with(context, node, "assertFalse", true)
                 || unequal(context, node)
                 || called(context, node).to_lowercase().contains("fail")
         }
-        "method_reference" => node.child(node.child_count().saturating_sub(1)).is_some_and(|name| context.text(name).to_lowercase().contains("fail")),
+        "method_reference" => node
+            .child(node.child_count().saturating_sub(1))
+            .is_some_and(|name| context.text(name).to_lowercase().contains("fail")),
         _ => false,
     }
 }
 
 /// Error Prone's LOG_CALL: an instance method of a class whose simple name holds `Logger`, or one named `log...`.
-/// Method and constructor references match too. None when the engine cannot tell whether a method reference names an instance method.
+/// Method and constructor references match too. None when the engine cannot tell whether a method reference names an
+/// instance method.
 pub(super) fn log_call(context: &Context, node: Node) -> Option<bool> {
     match node.kind() {
         "method_invocation" => {
-            let Some(resolved) = context.resolver.resolve_call(node) else { return Some(false) };
+            let Some(resolved) = context.resolver.resolve_call(node) else {
+                return Some(false);
+            };
             if resolved.method.is_static {
                 return Some(false);
             }
@@ -144,10 +165,19 @@ pub(super) fn log_call(context: &Context, node: Node) -> Option<bool> {
             Some(logger(simple.as_deref()) || called(context, node).starts_with("log"))
         }
         "method_reference" => {
-            let Some(name) = node.child(node.child_count().saturating_sub(1)).map(|name| context.text(name)) else { return Some(false) };
-            let Some((owner, _)) = context.resolver.reference_owner(node) else { return if name.starts_with("log") { None } else { Some(false) } };
+            let Some(name) = node
+                .child(node.child_count().saturating_sub(1))
+                .map(|name| context.text(name))
+            else {
+                return Some(false);
+            };
+            let Some((owner, _)) = context.resolver.reference_owner(node) else {
+                return if name.starts_with("log") { None } else { Some(false) };
+            };
             if name == "new" {
-                let array = node.named_child(0).is_some_and(|qualifier| context.text(qualifier).trim_end().ends_with(']'));
+                let array = node
+                    .named_child(0)
+                    .is_some_and(|qualifier| context.text(qualifier).trim_end().ends_with(']'));
                 return Some(!array && logger(Some(&owner.name())));
             }
             let methods = context.resolver.index.methods(&owner.name(), name);
@@ -191,16 +221,31 @@ pub(super) fn instance_field(context: &Context, node: Node) -> Option<bool> {
             }
         }
         "field_access" => {
-            let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field")) else { return Some(false) };
+            let (Some(object), Some(field)) = (node.child_by_field_name("object"), node.child_by_field_name("field"))
+            else {
+                return Some(false);
+            };
             let class = match object.kind() {
-                "this" => crate::java::types::scope::enclosing_types(context.resolver.scope, node).into_iter().next(),
+                "this" => crate::java::types::scope::enclosing_types(context.resolver.scope, node)
+                    .into_iter()
+                    .next(),
                 _ => match context.resolver.receiver(object) {
                     Some(crate::java::types::expr::Receiver::Static(class)) => Some(class),
                     Some(crate::java::types::expr::Receiver::Value(kind)) => Some(kind.name()),
                     None => None,
                 },
             };
-            Some(class.and_then(|class| context.resolver.index.field(&class, context.text(field)).map(|(_, found)| found.flags & flag::STATIC == 0)).unwrap_or(false))
+            Some(
+                class
+                    .and_then(|class| {
+                        context
+                            .resolver
+                            .index
+                            .field(&class, context.text(field))
+                            .map(|(_, found)| found.flags & flag::STATIC == 0)
+                    })
+                    .unwrap_or(false),
+            )
         }
         _ => Some(false),
     }
@@ -209,11 +254,10 @@ pub(super) fn instance_field(context: &Context, node: Node) -> Option<bool> {
 /// Error Prone's `isInstanceField() || isVariable()`: `isVariable` takes local variables and parameters, not catch
 /// parameters, resources or pattern variables.
 pub(super) fn field_or_variable(context: &Context, node: Node) -> Option<bool> {
-    if node.kind() == "identifier" {
-        if let Some((Binding::Local(_), origin)) = context.resolver.binding_from(node, context.text(node)) {
-            return Some(origin == "local");
-        }
+    if node.kind() == "identifier"
+        && let Some((Binding::Local(_), origin)) = context.resolver.binding_from(node, context.text(node))
+    {
+        return Some(origin == "local");
     }
     instance_field(context, node)
 }
-

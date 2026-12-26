@@ -10,9 +10,10 @@ mod state;
 mod tests;
 
 use super::view::{Node, Value};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use analyzer::Event;
-pub use state::Ends;
 use segments::{Graph, SegmentId};
+pub use state::Ends;
 
 /// The events of a walk, in the order ESLint fires them. A segment event says whether the segment is reachable:
 /// `onCodePathSegmentStart` when it is, `onUnreachableCodePathSegmentStart` when not.
@@ -35,7 +36,7 @@ pub trait Listener<'v> {
 
 /// The children ESLint walks into, in walk order: the fields of the node's visitor keys, or every field that holds a
 /// node for a type the keys do not name.
-pub fn walked_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+pub fn walked_children(node: Node<'_>) -> Vec<Node<'_>> {
     let values: Vec<Value> = match keys::keys(node.kind()) {
         Some(keys) => keys.iter().map(|key| node.get(key)).collect(),
         None => node.fields().map(|(_, value)| value).collect(),
@@ -52,15 +53,7 @@ pub fn walked_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
         }
     }
     found.retain(|child| !child.kind().is_empty());
-    found.into_iter().map(unparenthesized).collect()
-}
-
-/// The type inside parentheses: typescript-estree has no node for them, the view keeps oxc's.
-fn unparenthesized(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") && let Some(inner) = node.node("typeAnnotation") {
-        node = inner;
-    }
-    node
+    found.into_iter().map(unparenthesized_type).collect()
 }
 
 enum Step {
@@ -91,7 +84,12 @@ fn walk_as<'v>(root: Node<'v>, listener: &mut dyn Listener<'v>, bundled: bool) {
                 let node = view.at(index);
                 analyzer.enter(node);
                 pending.push(Step::Leave(index));
-                pending.extend(walked_children(node).into_iter().rev().map(|child| Step::Enter(child.index)));
+                pending.extend(
+                    walked_children(node)
+                        .into_iter()
+                        .rev()
+                        .map(|child| Step::Enter(child.index)),
+                );
             }
             Step::Leave(index) => analyzer.leave(view.at(index)),
         }

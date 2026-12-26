@@ -4,6 +4,7 @@ use super::Facts;
 use super::conditions::{plain_text, siblings_after, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub struct InCheck<'k, 's> {
     pub node: Node<'s>,
@@ -14,25 +15,38 @@ pub struct InCheck<'k, 's> {
 fn member_key(node: Node) -> Option<String> {
     let property = node.node("property")?;
     if !node.flag("computed") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
-    property.is("Literal").then(|| property.text("value").map(|value| value.into_owned())).flatten()
+    property
+        .is("Literal")
+        .then(|| property.text("value").map(Cow::into_owned))
+        .flatten()
 }
 
 pub fn is_absent(node: Node) -> bool {
-    (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
-        || node.is_null_value()
+    (node.is("Identifier") && node.name().as_deref() == Some("undefined")) || node.is_null_value()
 }
 
 pub fn ends_with_throw(branch: Node) -> bool {
-    let last = if branch.is("BlockStatement") { branch.nodes("body").last().copied() } else { Some(branch) };
+    let last = if branch.is("BlockStatement") {
+        branch.nodes("body").last().copied()
+    } else {
+        Some(branch)
+    };
     last.is_some_and(|last| last.is("ThrowStatement"))
 }
 
 fn is_validator_call(parent: Node, node: Node) -> bool {
-    let name = parent.node("callee").filter(|callee| callee.is("Identifier")).and_then(|callee| callee.name());
+    let name = parent
+        .node("callee")
+        .filter(|callee| callee.is("Identifier"))
+        .and_then(|callee| callee.name());
     parent.is("CallExpression")
-        && name.is_some_and(|name| ["is", "has", "assert", "validate"].iter().any(|prefix| name.starts_with(prefix)))
+        && name.is_some_and(|name| {
+            ["is", "has", "assert", "validate"]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+        })
         && parent.nodes("arguments").contains(&node)
 }
 
@@ -50,11 +64,13 @@ impl<'s> Facts<'_, '_, 's> {
         let target = self.plain_text(check.node.node("right").unwrap_or(check.node));
         regions
             .iter()
-            .flat_map(|region| region.descendants())
+            .flat_map(Node::descendants)
             .filter(|candidate| {
                 candidate.is("MemberExpression")
                     && member_key(*candidate).as_deref() == Some(check.key)
-                    && candidate.node("object").is_some_and(|object| plain_text(self.text, unwrapped(object)) == target)
+                    && candidate
+                        .node("object")
+                        .is_some_and(|object| plain_text(self.text, unwrapped(object)) == target)
             })
             .collect()
     }
@@ -63,8 +79,16 @@ impl<'s> Facts<'_, '_, 's> {
         let mut found = Vec::new();
         let Some(id) = declarator.node("id") else { return found };
         for identifier in id.descendants().into_iter().filter(|node| node.is("Identifier")) {
-            let Some(symbol) = self.scopes.variable_named(identifier) else { continue };
-            if !found.contains(&symbol) && self.scopes.defs(symbol).iter().any(|definition| definition.node == declarator) {
+            let Some(symbol) = self.scopes.variable_named(identifier) else {
+                continue;
+            };
+            if !found.contains(&symbol)
+                && self
+                    .scopes
+                    .defs(symbol)
+                    .iter()
+                    .any(|definition| definition.node == declarator)
+            {
                 found.push(symbol);
             }
         }
@@ -72,8 +96,12 @@ impl<'s> Facts<'_, '_, 's> {
     }
 
     fn is_validated(&self, read: Node<'s>) -> bool {
-        let holder = read.parent().filter(|holder| holder.is("VariableDeclarator") && holder.node("init") == Some(read));
-        let Some(holder) = holder else { return used_as_check(read) };
+        let holder = read
+            .parent()
+            .filter(|holder| holder.is("VariableDeclarator") && holder.node("init") == Some(read));
+        let Some(holder) = holder else {
+            return used_as_check(read);
+        };
         let id = holder.node("id");
         self.declared_variables(holder)
             .into_iter()
@@ -83,7 +111,9 @@ impl<'s> Facts<'_, '_, 's> {
 
     fn is_handled_branch(&self, check: &InCheck<'_, 's>, branch: Node<'s>) -> bool {
         if branch.is("IfStatement") {
-            let Some(consequent) = branch.node("consequent") else { return false };
+            let Some(consequent) = branch.node("consequent") else {
+                return false;
+            };
             let mut regions = vec![consequent];
             regions.extend(siblings_after(branch));
             let reads = self.reads_in(check, &regions);
@@ -92,13 +122,20 @@ impl<'s> Facts<'_, '_, 's> {
         if !branch.is("ConditionalExpression") {
             return false;
         }
-        let Some(consequent) = branch.node("consequent") else { return false };
+        let Some(consequent) = branch.node("consequent") else {
+            return false;
+        };
         let reads = self.reads_in(check, &[consequent]);
-        (!reads.is_empty() && branch.node("alternate").is_some_and(is_absent)) || reads.iter().any(|read| self.is_validated(*read))
+        (!reads.is_empty() && branch.node("alternate").is_some_and(is_absent))
+            || reads.iter().any(|read| self.is_validated(*read))
     }
 
     pub fn is_value_handled(&self, check: &InCheck<'_, 's>) -> bool {
-        let branch = check.root.parent().filter(|parent| parent.node("test") == Some(check.root));
-        !self.reads_in(check, &[check.root]).is_empty() || branch.is_some_and(|branch| self.is_handled_branch(check, branch))
+        let branch = check
+            .root
+            .parent()
+            .filter(|parent| parent.node("test") == Some(check.root));
+        !self.reads_in(check, &[check.root]).is_empty()
+            || branch.is_some_and(|branch| self.is_handled_branch(check, branch))
     }
 }

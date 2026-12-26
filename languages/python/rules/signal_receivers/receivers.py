@@ -1,7 +1,8 @@
 import ast
-from collections import namedtuple
 
 from checks.common import last_name, walk_statements
+from collections import namedtuple
+from nodes.values import keyword_value
 
 Receiver = namedtuple("Receiver", "context function signals sender")
 SAVE_SIGNALS = {"post_save", "pre_save"}
@@ -19,10 +20,6 @@ def sender_name(node):
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value.rsplit(".", 1)[-1]
     return last_name(node) if node is not None else None
-
-
-def keyword_value(call, name):
-    return next((k.value for k in call.keywords if k.arg == name), None)
 
 
 def decorated_receivers(context, function):

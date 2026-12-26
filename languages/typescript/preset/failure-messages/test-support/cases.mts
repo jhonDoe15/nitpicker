@@ -1,12 +1,11 @@
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import loggingConfig from '../../eslint-config/policies/logging.config.mts';
-import { strictConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
+import { defaultResolvedLayout } from '../../layout.mts';
+import { strictPresetConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import { domainFailureMessageCases } from './domain-cases.mts';
-import { strictDomainConfig } from '../../eslint-config/strict/strict-domain.mts';
+import { strictDomainConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 import { adapterFailureMessageCases, adapterSyntaxFailureMessageCases } from './adapter-cases.mts';
 import { productionPolicyConfig } from '../../eslint-config/policies/base.mts';
 import { i18nFailureMessageCases } from '../../eslint-config/i18n/test-support/i18n-cases.mts';
@@ -14,6 +13,11 @@ import { reactFailureMessageCases } from './react-cases.mts';
 import { testFailureMessageCases } from './test-cases.mts';
 import { signatureFailureMessageCases } from './signatures/signature-cases.mts';
 import { testHonestyFailureMessageCases } from './honesty/test-honesty-cases.mts';
+import { FIXTURE_ROOT } from './project/fixture-root.mts';
+
+const UNDEFINED_HINT = '`undefined`';
+const FIX_TYPE_HINT = 'fix the type error';
+const FOR_OF = 'for...of';
 
 const strictCompositionRootConfig = productionPolicyConfig({
   'nitpicker/no-branch-in-composition-root': 'error',
@@ -24,7 +28,7 @@ const strictCompositionRootConfig = productionPolicyConfig({
 const cognitiveComplexityConfig = [
   {
     files: ['**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: { 'nitpicker/cognitive-complexity': ['error', 0] },
   },
@@ -39,13 +43,12 @@ function strictCase([
   return { name, config: strictSyntaxConfig(), filename, banned, allowed };
 }
 
-export const TYPED_CASE_ROOT = path.join(tmpdir(), 'nitpicker-typed-cases');
+const typedFixture = 'src/fixture.ts';
 
-const typedFixture = path.join(TYPED_CASE_ROOT, 'src/fixture.ts');
-
-const typedStrictConfig = strictConfig({
-  projectService: { allowDefaultProject: ['src/*.ts'] },
-  tsconfigRootDir: TYPED_CASE_ROOT,
+const typedStrictConfig = strictPresetConfig(defaultResolvedLayout, {
+  project: 'tsconfig.json',
+  tsconfigRootDir: FIXTURE_ROOT,
+  disallowAutomaticSingleRunInference: true,
 });
 
 const failureMessageCases: FailureMessageCase[] = [
@@ -68,24 +71,20 @@ const failureMessageCases: FailureMessageCase[] = [
     ['angle-bracket assertion names narrowing', 'const value = <string>input;', 'narrow'],
     ['any names unknown', 'export function read(input: any) { return input; }', '`unknown`'],
     ['non-null assertion names the undefined check', 'const value = map.get(key)!;', 'undefined'],
-    ['null literal names undefined', 'const value = null;', '`undefined`'],
-    ['null return names undefined', 'function find() { return null; }', '`undefined`'],
-    ['null type names undefined', 'type Maybe = string | null;', '`undefined`'],
+    ['null literal names undefined', 'const value = null;', UNDEFINED_HINT],
+    ['null return names undefined', 'function find() { return null; }', UNDEFINED_HINT],
+    ['null type names undefined', 'type Maybe = string | null;', UNDEFINED_HINT],
     [
       'ts-ignore names fixing the type error',
       '// @ts-ignore\nconst value: number = "a";',
-      'fix the type error',
+      FIX_TYPE_HINT,
     ],
     [
       'ts-expect-error names fixing the type error',
       '// @ts-expect-error\nconst value: number = "a";',
-      'fix the type error',
+      FIX_TYPE_HINT,
     ],
-    [
-      'ts-nocheck names fixing the type error',
-      '// @ts-nocheck\nconst value = 1;',
-      'fix the type error',
-    ],
+    ['ts-nocheck names fixing the type error', '// @ts-nocheck\nconst value = 1;', FIX_TYPE_HINT],
     [
       'line comment names descriptive code',
       '// increments the counter\nconst value = 1;',
@@ -142,11 +141,11 @@ const failureMessageCases: FailureMessageCase[] = [
     ['nested ternary names early returns', 'const value = a ? 1 : b ? 2 : 3;', 'early returns'],
     ...['src/main/shared/x.ts', 'src/x.ts'].flatMap((filename) =>
       [
-        ['for(;;)', 'for (let i = 0; i < 3; i++) { run(i); }', 'for...of'],
-        ['for...in', 'for (const key in record) { run(key); }', 'for...of'],
-        ['while', 'while (queue.length > 0) { run(queue.pop()); }', 'for...of'],
-        ['do-while', 'do { run(); } while (more());', 'for...of'],
-        ['forEach', 'items.forEach((item) => run(item));', 'for...of'],
+        ['for(;;)', 'for (let i = 0; i < 3; i++) { run(i); }', FOR_OF],
+        ['for...in', 'for (const key in record) { run(key); }', FOR_OF],
+        ['while', 'while (queue.length > 0) { run(queue.pop()); }', FOR_OF],
+        ['do-while', 'do { run(); } while (more());', FOR_OF],
+        ['forEach', 'items.forEach((item) => run(item));', FOR_OF],
         ['then chain', 'fetchOne().then((value) => use(value));', 'async/await'],
         ['catch chain', 'fetchOne().catch((error) => use(error));', 'try/catch'],
         ['finally chain', 'fetchOne().finally(() => done());', 'async/await'],
@@ -220,14 +219,14 @@ const failureMessageCases: FailureMessageCase[] = [
   ...domainFailureMessageCases,
   {
     name: 'domain recursion names flatMap',
-    config: strictDomainConfig,
+    config: strictSyntaxConfig(),
     filename: 'src/main/features/billing/domain/total.ts',
     banned: 'function total(items) { return items.length === 0 ? 0 : 1 + total(items.slice(1)); }',
     allowed: 'flatMap',
   },
   {
     name: 'domain arrow recursion names flatMap',
-    config: strictDomainConfig,
+    config: strictSyntaxConfig(),
     filename: 'src/main/features/billing/domain/walk.ts',
     banned: 'const walk = (node) => node.children.flatMap((child) => walk(child));',
     allowed: 'flatMap',

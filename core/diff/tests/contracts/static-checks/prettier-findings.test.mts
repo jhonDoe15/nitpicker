@@ -1,9 +1,13 @@
 import path from 'node:path';
 import { writeFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
-import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
+import {
+  parseArguments,
+  POLICY_ROOT_OPTION,
+  PROJECT_ROOT_OPTION,
+} from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
 import { runPrettier } from '../../../../../languages/typescript/adapters/static-checks/prettier.mts';
 import {
   toolRoot,
@@ -26,7 +30,7 @@ describe('static differential adapters: Prettier', () => {
     const legacy = ['export const a={value:1}', ...filler(20), 'export const z = 1;', ''].join(
       '\n',
     );
-    function prettierDiff(initialFiles: FileMap, changedFiles: FileMap) {
+    async function prettierDiff(initialFiles: FileMap, changedFiles: FileMap) {
       const repository = createRepository({
         ...policyFiles(),
         'tests/placeholder.ts': 'export const placeholder = true;\n',
@@ -51,8 +55,11 @@ describe('static differential adapters: Prettier', () => {
         ],
       });
     }
-    it('keeps a legacy unformatted region baselined when the edit is far away', () => {
-      const report = prettierDiff(
+    beforeAll(async () => {
+      await prettierDiff({}, { 'src/main/warm.ts': 'export const warm = 1;\n' });
+    });
+    it('keeps a legacy unformatted region baselined when the edit is far away', async () => {
+      const report = await prettierDiff(
         { 'src/main/legacy.ts': legacy },
         { 'src/main/legacy.ts': legacy.replace('export const z = 1;', 'export const z = 2;') },
       );
@@ -72,8 +79,8 @@ describe('static differential adapters: Prettier', () => {
         },
       ]);
     });
-    it('fails when the edit lands inside the unformatted region', () => {
-      const report = prettierDiff(
+    it('fails when the edit lands inside the unformatted region', async () => {
+      const report = await prettierDiff(
         { 'src/main/legacy.ts': legacy },
         { 'src/main/legacy.ts': legacy.replace('value:1', 'value:2') },
       );
@@ -91,9 +98,9 @@ describe('static differential adapters: Prettier', () => {
         },
       ]);
     });
-    it('keeps the finding identity stable when lines shift above the region', () => {
+    it('keeps the finding identity stable when lines shift above the region', async () => {
       const base = ['export const top = 1;', legacy].join('\n');
-      const report = prettierDiff(
+      const report = await prettierDiff(
         { 'src/main/legacy.ts': base },
         {
           'src/main/legacy.ts': ['export const top = 1;', 'export const more = 1;', legacy].join(
@@ -106,8 +113,8 @@ describe('static differential adapters: Prettier', () => {
       expect(report.resolvedFindings).toEqual([]);
       expect(report.unchangedFindings).toHaveLength(1);
     });
-    it('fails a new unformatted file', () => {
-      const report = prettierDiff({}, { 'src/main/fresh.ts': 'export const fresh={a:1}\n' });
+    it('fails a new unformatted file', async () => {
+      const report = await prettierDiff({}, { 'src/main/fresh.ts': 'export const fresh={a:1}\n' });
 
       expect(report.newFindings).toEqual([
         {
@@ -122,9 +129,9 @@ describe('static differential adapters: Prettier', () => {
         },
       ]);
     });
-    it('fails a newly unformatted line in a formatted file', () => {
+    it('fails a newly unformatted line in a formatted file', async () => {
       const formatted = 'export const a = 1;\n';
-      const report = prettierDiff(
+      const report = await prettierDiff(
         { 'src/main/ok.ts': formatted },
         { 'src/main/ok.ts': `${formatted}export const b={v:1}\n` },
       );
@@ -142,8 +149,8 @@ describe('static differential adapters: Prettier', () => {
         },
       ]);
     });
-    it('keeps a formatted file clean', () => {
-      const report = prettierDiff(
+    it('keeps a formatted file clean', async () => {
+      const report = await prettierDiff(
         { 'src/main/ok.ts': 'export const a = 1;\n' },
         { 'src/main/ok.ts': 'export const a = 2;\n' },
       );
@@ -153,7 +160,7 @@ describe('static differential adapters: Prettier', () => {
     });
   });
   describe('prettier precedence between the project and nitpicker configs', () => {
-    function precedenceDiff(precedence: readonly string[] | undefined) {
+    async function precedenceDiff(precedence: readonly string[] | undefined) {
       const repository = createRepository({
         ...policyFiles(),
         '.prettierrc': '{ "semi": false, "singleQuote": false }\n',
@@ -179,8 +186,8 @@ describe('static differential adapters: Prettier', () => {
         ],
       });
     }
-    it('formats with the nitpicker config by default', () => {
-      const report = precedenceDiff(undefined);
+    it('formats with the nitpicker config by default', async () => {
+      const report = await precedenceDiff(undefined);
 
       expect(report.toolErrors).toEqual([]);
       expect(report.newFindings).toEqual([
@@ -196,15 +203,15 @@ describe('static differential adapters: Prettier', () => {
         },
       ]);
     });
-    it('formats with the project config when it alone is listed', () => {
-      const report = precedenceDiff(['project']);
+    it('formats with the project config when it alone is listed', async () => {
+      const report = await precedenceDiff(['project']);
 
       expect(report.toolErrors).toEqual([]);
       expect(report.newFindings).toEqual([]);
     });
-    it('merges both configs and lets the first listed win', () => {
-      expect(precedenceDiff(['project', 'nitpicker']).newFindings).toEqual([]);
-      expect(precedenceDiff(['nitpicker', 'project']).newFindings).toEqual([
+    it('merges both configs and lets the first listed win', async () => {
+      expect((await precedenceDiff(['project', 'nitpicker'])).newFindings).toEqual([]);
+      expect((await precedenceDiff(['nitpicker', 'project'])).newFindings).toEqual([
         {
           tool: 'prettier-format',
           rule: 'prettier/prettier',
@@ -225,11 +232,11 @@ describe('static differential adapters: Prettier', () => {
         'prettier-format',
         '--kind',
         'prettier',
-        '--project-root',
+        PROJECT_ROOT_OPTION,
         projectRoot,
         '--live-project-root',
         liveProjectRoot,
-        '--policy-root',
+        POLICY_ROOT_OPTION,
         toolRoot,
         '--config',
         'languages/typescript/preset/defaults/.prettierrc.json',

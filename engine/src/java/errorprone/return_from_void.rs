@@ -1,19 +1,26 @@
 //! ReturnFromVoid: a `@return` tag on a method that returns nothing.
 use super::Context;
-use super::doc::{Kind, Tree};
+use super::doc::Tree;
 use super::fixes::Fix;
 use super::javadoc::doc_of;
+use crate::engine::nodes::java_kinds::Tag;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Void methods should not have a @return tag.";
 
 pub fn return_from_void(context: &Context, method: Node) {
-    if method.kind() != "method_declaration" || method.child_by_field_name("type").is_none_or(|kind| context.text(kind) != "void") {
+    if method.tag() != "method_declaration"
+        || method
+            .child_by_field_name("type")
+            .is_none_or(|kind| context.text(kind) != "void")
+    {
         return;
     }
-    let Some((comment, doc)) = doc_of(context, method) else { return };
+    let Some((comment, doc)) = doc_of(context, method) else {
+        return;
+    };
     doc.visit(&mut |tree: &Tree, _| {
-        if tree.name != "return" || !matches!(tree.kind, Kind::Block | Kind::Inline) {
+        if tree.name != "return" || !tree.kind.is_tag() {
             return;
         }
         let Some(at) = comment.source_pos(tree.pos) else { return };

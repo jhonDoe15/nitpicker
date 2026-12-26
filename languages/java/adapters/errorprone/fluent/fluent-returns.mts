@@ -11,6 +11,12 @@ type Call = { readonly name: string; readonly arity: number | undefined };
 type Head = { readonly parenStart: number; readonly parenEnd: number; readonly tail: string };
 type Found = Declaration & { readonly fluent: boolean };
 type Declarations = Map<string, Found[]>;
+type FileDeclarations = {
+  readonly declared: readonly string[];
+  readonly methods: ReadonlyMap<string, readonly Declaration[]>;
+  readonly accessors: ReadonlyMap<string, readonly Declaration[]>;
+};
+export type DeclarationCache = Map<string, FileDeclarations>;
 
 const CHECK_RETURN_VALUE =
   /^\[CheckReturnValue\] The result of `(?:[\w$]+\.)*([A-Za-z_$][\w$]*)\(([^`]*)\)`/u;
@@ -27,6 +33,9 @@ const NOT_A_TYPE_END = new Set([
 const LITERAL =
   /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/gu;
 const LOOKBEHIND = 200;
+const NAMED_PARENTHESIS = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/gu;
+const TRAILING_WORD = /[\w$]*$/u;
+const TYPE_END = /[\w$>\]]/u;
 
 function blanked(text: string): string {
   return text.replaceAll(LITERAL, (literal) => literal.replaceAll(/[^\n]/gu, ' '));
@@ -69,10 +78,12 @@ function recordAccessors(text: string): Declaration[] {
 }
 
 function isTypeEnd(text: string, match: RegExpExecArray): boolean {
-  const index = match.index;
-  const before = text.slice(Math.max(0, index - LOOKBEHIND), index).trimEnd();
-  const previous = /[\w$]+$/u.exec(before)?.[0];
-  return /[\w$>\]]$/u.test(before) && !NOT_A_TYPE_END.has(previous ?? '');
+  const start = Math.max(0, match.index - LOOKBEHIND);
+  const before = text.slice(start, match.index).trimEnd();
+  if (!TYPE_END.test(before.slice(-1))) {
+    return false;
+  }
+  return !NOT_A_TYPE_END.has(String(TRAILING_WORD.exec(before)?.[0]));
 }
 
 function declarationHead(text: string, match: RegExpExecArray): Head | undefined {
@@ -96,7 +107,7 @@ function declarationAt(text: string, match: RegExpExecArray): Declaration | unde
   }
   const parameters = splitTopLevel(text.slice(head.parenStart + 1, head.parenEnd));
   const declared = {
-    name: match[1] ?? '',
+    name: String(match[1]),
     arity: parameters.length,
     varargs: (parameters.at(-1) ?? '').includes('...'),
   };
@@ -114,7 +125,7 @@ function returnedValues(body: string): string[] {
   }
   const returns = [...body.matchAll(/\breturn\b([^;]*);/gu)];
   const count = (body.match(/\breturn\b/gu) ?? []).length;
-  return returns.length === count ? returns.map(([, value]) => (value ?? '').trim()) : [];
+  return returns.length === count ? returns.map(([, value]) => String(value).trim()) : [];
 }
 
 function returnsOnlyThis(body: string, selfReturns: (name: string) => boolean): boolean {
@@ -128,20 +139,31 @@ function returnsOnlyThis(body: string, selfReturns: (name: string) => boolean): 
   );
 }
 
-function fileDeclarations(text: string, names: ReadonlySet<string>): Found[] {
-  const pattern = new RegExp(`(?<![\\w$.])([A-Za-z_$][\\w$]*)\\s*\\(`, 'gu');
-  const all = [...text.matchAll(pattern)].flatMap((match) => declarationAt(text, match) ?? []);
-  function plain(name: string): Declaration[] {
-    return all.filter((found) => found.name === name && found.arity === 0 && !found.varargs);
+function byName(declarations: readonly Declaration[]): Map<string, Declaration[]> {
+  return Map.groupBy(declarations, ({ name }) => name);
+}
+
+function fileDeclarations(text: string): FileDeclarations {
+  const methods = [...text.matchAll(NAMED_PARENTHESIS)].flatMap(
+    (match) => declarationAt(text, match) ?? [],
+  );
+  const accessors = recordAccessors(text);
+  const declared = [...new Set([...methods, ...accessors].map(({ name }) => name))];
+  return { declared, methods: byName(methods), accessors: byName(accessors) };
+}
+
+function namedIn({ methods, accessors }: FileDeclarations, name: string): Found[] {
+  function plain(called: string): Declaration[] {
+    return (methods.get(called) ?? []).filter((found) => found.arity === 0 && !found.varargs);
   }
-  function selfReturns(name: string): boolean {
-    return (
-      plain(name).length > 0 && plain(name).every(({ body }) => returnsOnlyThis(body, () => false))
-    );
+  function selfReturns(called: string): boolean {
+    const found = plain(called);
+    return found.length > 0 && found.every(({ body }) => returnsOnlyThis(body, () => false));
   }
-  return [...all, ...recordAccessors(text)]
-    .filter(({ name }) => names.has(name))
-    .map((found) => ({ ...found, fluent: returnsOnlyThis(found.body, selfReturns) }));
+  return [...(methods.get(name) ?? []), ...(accessors.get(name) ?? [])].map((found) => ({
+    ...found,
+    fluent: returnsOnlyThis(found.body, selfReturns),
+  }));
 }
 
 function matches(declaration: Declaration, arity: number | undefined): boolean {
@@ -167,7 +189,7 @@ function parsedCall(diagnostic: unknown): Call | undefined {
   if (found === null) {
     return undefined;
   }
-  return { name: found[1] ?? '', arity: arityOf((found[2] ?? '').trim()) };
+  return { name: String(found[1]), arity: arityOf(String(found[2]).trim()) };
 }
 
 function isFluentCall({ name, arity }: Call, declarations: Declarations): boolean {
@@ -175,15 +197,25 @@ function isFluentCall({ name, arity }: Call, declarations: Declarations): boolea
   return same.length > 0 && same.every(({ fluent }) => fluent);
 }
 
+type Sources = {
+  readonly sources: readonly string[];
+  readonly readSource: (file: string) => string;
+  readonly cache?: DeclarationCache | undefined;
+  readonly keyOf?: ((file: string) => string) | undefined;
+};
+
 function projectDeclarations(
   names: ReadonlySet<string>,
-  sources: readonly string[],
-  readSource: (file: string) => string,
+  { sources, readSource, cache = new Map(), keyOf = (file) => file }: Sources,
 ): Declarations {
   const declarations: Declarations = new Map();
   for (const file of sources) {
-    for (const found of fileDeclarations(blanked(readSource(file)), names)) {
-      declarations.set(found.name, [...(declarations.get(found.name) ?? []), found]);
+    const key = keyOf(file);
+    const parsed = cache.get(key) ?? fileDeclarations(blanked(readSource(file)));
+    cache.set(key, parsed);
+    for (const name of parsed.declared.filter((declared) => names.has(declared))) {
+      const found = [...(declarations.get(name) ?? []), ...namedIn(parsed, name)];
+      declarations.set(name, found);
     }
   }
   return declarations;
@@ -191,14 +223,14 @@ function projectDeclarations(
 
 export function withoutFluentCalls(
   diagnostics: readonly unknown[],
-  { sources, readSource }: { sources: readonly string[]; readSource: (file: string) => string },
+  project: Sources,
 ): readonly unknown[] {
   const calls = diagnostics.map(parsedCall);
   const names = new Set(calls.flatMap((call) => (call === undefined ? [] : [call.name])));
   if (names.size === 0) {
     return diagnostics;
   }
-  const declarations = projectDeclarations(names, sources, readSource);
+  const declarations = projectDeclarations(names, project);
   return diagnostics.filter((_, index) => {
     const call = calls[index];
     return call === undefined || !isFluentCall(call, declarations);

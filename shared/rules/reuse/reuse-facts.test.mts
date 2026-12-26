@@ -101,6 +101,25 @@ describe('exported-name-collision over facts', () => {
   });
 });
 
+describe('exported-name-collision seen by several importers', () => {
+  it('reports each origin once, naming the first importer', () => {
+    const facts = factFixture('reuse');
+    const imports = facts.imports ?? [];
+    const again = imports.map((record) => ({ ...record, from: `zz/${record.from}` }));
+    const modules = (facts.modules ?? []).flatMap((module) => [
+      module,
+      { ...module, file: `zz/${module.file}` },
+    ]);
+    const found = findingsOf({ ...facts, modules, imports: [...again, ...imports] }, [
+      'exported-name-collision',
+    ]);
+
+    expect(found.map(({ message }) => message)).toEqual(
+      fixtureFindings('reuse', ['exported-name-collision']).map(({ message }) => message),
+    );
+  });
+});
+
 describe('exported-name-collision and conditional imports', () => {
   it('leaves out an import the producer marks conditional, like a require in a branch', () => {
     const facts = factFixture('reuse');

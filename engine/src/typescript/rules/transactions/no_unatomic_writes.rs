@@ -13,17 +13,29 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-unatomic-writes";
-const OPTIONS_INDEX: [(&str, usize); 9] =
-    [("create", 1), ("bulkCreate", 1), ("update", 1), ("upsert", 1), ("increment", 1), ("decrement", 1), ("destroy", 0), ("restore", 0), ("findOrCreate", 0)];
+const OPTIONS_INDEX: [(&str, usize); 9] = [
+    ("create", 1),
+    ("bulkCreate", 1),
+    ("update", 1),
+    ("upsert", 1),
+    ("increment", 1),
+    ("decrement", 1),
+    ("destroy", 0),
+    ("restore", 0),
+    ("findOrCreate", 0),
+];
 
 /// `estreeCallView(call, undefined).label`.
 pub fn label(call: Node) -> String {
-    call_view(call).map(|view| view.label).unwrap_or_default()
+    call_view(call).map_or_default(|view| view.label)
 }
 
 fn sequelize_escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
     let method = found.site.chain.steps.last().and_then(|step| step.name.as_deref());
-    let index = OPTIONS_INDEX.iter().find(|(name, _)| Some(*name) == method).map(|(_, index)| *index);
+    let index = OPTIONS_INDEX
+        .iter()
+        .find(|(name, _)| Some(*name) == method)
+        .map(|(_, index)| *index);
     let args = found.call.nodes("arguments");
     let options = index.and_then(|index| found.call.list("arguments").get(index).copied().flatten());
     if mentions_transaction(scopes, &args, function) {
@@ -33,7 +45,9 @@ fn sequelize_escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
     let properties = options.nodes("properties");
     options.is("ObjectExpression")
         && properties.iter().all(|property| property.is("Property"))
-        && !properties.iter().any(|property| property.node("key").and_then(|key| key.name()).as_deref() == Some("transaction"))
+        && !properties
+            .iter()
+            .any(|property| property.node("key").and_then(|key| key.name()).as_deref() == Some("transaction"))
 }
 
 fn escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
@@ -42,7 +56,11 @@ fn escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
         "sequelize" => sequelize_escapes(scopes, found, function),
         _ => {
             let root = root_node(found.call);
-            let origin = if root.is("Identifier") { client_origin(scopes, root, function) } else { ClientOrigin::Other };
+            let origin = if root.is("Identifier") {
+                client_origin(scopes, root, function)
+            } else {
+                ClientOrigin::Other
+            };
             origin == ClientOrigin::Other && !mentions_transaction(scopes, &found.call.nodes("arguments"), function)
         }
     }
@@ -50,7 +68,12 @@ fn escapes(scopes: &Scopes, found: &OrmCall, function: Node) -> bool {
 
 fn conflicting_pair<'w, 'v>(writes: &'w [OrmCall<'v>]) -> Option<(&'w OrmCall<'v>, &'w OrmCall<'v>)> {
     writes.iter().enumerate().find_map(|(index, second)| {
-        writes[..index].iter().find(|earlier| earlier.site.site.table != second.site.site.table && !in_exclusive_branches(earlier.call, second.call)).map(|first| (first, second))
+        writes[..index]
+            .iter()
+            .find(|earlier| {
+                earlier.site.site.table != second.site.site.table && !in_exclusive_branches(earlier.call, second.call)
+            })
+            .map(|first| (first, second))
     })
 }
 
@@ -77,23 +100,37 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("CallExpression") {
-            let function = if is_consumed(node) { transaction_callback(node) } else { None };
+            let function = if is_consumed(node) {
+                transaction_callback(node)
+            } else {
+                None
+            };
             let Some(function) = function else { continue };
-            let Some(site) = orm_site(node, OrmKind::Write, &options.orms) else { continue };
+            let Some(site) = orm_site(node, OrmKind::Write, &options.orms) else {
+                continue;
+            };
             let write = OrmCall { call: node, site };
             if escapes(scopes, &write, function) {
-                let opener = function.parent().map(label).unwrap_or_default();
+                let opener = function.parent().map_or_default(label);
                 found.push((node.start(), node.end(), escaped_message(&label(node), &opener)));
             }
             continue;
         }
-        if !is_function_node(node) || !options.opens_transactions || runs_with_caller(node) || is_transactional_unit(node) {
+        if !is_function_node(node)
+            || !options.opens_transactions
+            || runs_with_caller(node)
+            || is_transactional_unit(node)
+        {
             continue;
         }
         let Some(body) = node.node("body") else { continue };
         let writes = unit_writes(&mut held, body, program, &options.orms);
         if let Some((first, second)) = conflicting_pair(&writes) {
-            found.push((second.call.start(), second.call.end(), separate_message(&label(first.call), &label(second.call))));
+            found.push((
+                second.call.start(),
+                second.call.end(),
+                separate_message(&label(first.call), &label(second.call)),
+            ));
         }
     }
     for (start, end, text) in found {

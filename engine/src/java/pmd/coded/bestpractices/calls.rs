@@ -1,33 +1,8 @@
 //! Best practices rules about method and constructor calls.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::performance::builders::zero_checked;
 use crate::java::pmd::coded::{hit, hit_with};
 use crate::java::types::model::{Type, flag};
-
-pub fn literal_int(ctx: &Ctx, id: u32, value: i64) -> bool {
-    ctx.is(id, "NumericLiteral")
-        && (ctx.flag(id, "IntLiteral") || ctx.flag(id, "LongLiteral"))
-        && ctx.whole(id, "ValueAsInt") == Some(value)
-}
-
-/// PMD's `JavaRuleUtil.isZeroChecked`.
-pub fn zero_checked(ctx: &Ctx, expression: u32) -> bool {
-    let Some(parent) = ctx
-        .parent(expression)
-        .filter(|parent| ctx.is(*parent, "InfixExpression"))
-    else {
-        return false;
-    };
-    let at = ctx.kids(parent).iter().position(|kid| *kid == expression).unwrap_or(0) as i64;
-    let other = 1 - at;
-    let expected = match ctx.text(parent, "Operator").as_str() {
-        "==" | "!=" => 0,
-        "<" | ">=" => other,
-        ">" | "<=" => 1 - other,
-        _ => return false,
-    };
-    ctx.nth(parent, other as usize)
-        .is_some_and(|comparand| literal_int(ctx, comparand, expected))
-}
 
 pub fn use_collection_is_empty(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &call in ctx.all("MethodCall") {
@@ -84,9 +59,7 @@ pub fn use_enum_collections(ctx: &Ctx, out: &mut Vec<Hit>) {
 
 fn constant_string(ctx: &Ctx, id: Option<u32>) -> bool {
     use crate::java::pmd::coded::constants::{Const, const_value};
-    id.is_some_and(|id| {
-        ctx.is(id, "StringLiteral") || matches!(const_value(ctx, id), Ok(Some(Const::Text(_))))
-    })
+    id.is_some_and(|id| ctx.is(id, "StringLiteral") || matches!(const_value(ctx, id), Ok(Some(Const::Text(_)))))
 }
 
 pub fn literals_first_in_comparisons(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -94,11 +67,9 @@ pub fn literals_first_in_comparisons(ctx: &Ctx, out: &mut Vec<Hit>) {
         let arguments = ctx.arguments(call);
         let [argument] = arguments.as_slice() else { continue };
         let checked = match ctx.method_name(call).as_str() {
-            "equals" => ctx
-                .formals(call)
-                .is_none_or(|formals| {
-                    matches!(formals.as_slice(), [Type::Class(name, _)] if name == "java.lang.Object")
-                }),
+            "equals" => ctx.formals(call).is_none_or(
+                |formals| matches!(formals.as_slice(), [Type::Class(name, _)] if name == "java.lang.Object"),
+            ),
             "equalsIgnoreCase" | "compareTo" | "compareToIgnoreCase" | "contentEquals" => {
                 ctx.declaring(call).as_deref() == Some("java.lang.String")
             }

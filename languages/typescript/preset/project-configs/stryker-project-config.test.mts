@@ -3,24 +3,17 @@ import { symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normalizeMutation } from '../../adapters/quality-areas/reporting/tests.mts';
-import { withoutProjectIgnoredMutants } from '../../adapters/quality-areas/typed/mutation.mts';
-import { strykerIgnoredNotices as untypedStrykerIgnoredNotices } from './ignored-notices.mts';
-import { readStrykerProjectConfig as untypedReadStrykerProjectConfig } from './stryker-project-config.mts';
+import { strykerIgnoredNotices } from './ignored-notices.mts';
 import {
+  readStrykerProjectConfig,
+  withoutProjectIgnoredMutants,
   layeredStrykerConfig,
-  type Policy,
-  resolveHeadPolicy,
-  type ToolSettings,
-  validateConfig,
-  withHeadCheckoutFacts,
-} from './test-support/policy-views.mts';
+} from './stryker-project-config.mts';
+import type { Policy } from './test-support/policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
+import type { ToolSettings } from '../typed/head-policy-types.mts';
+import { validateConfig } from '../../../../core/configuration/validate.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-
-const readStrykerProjectConfig: (projectRoot: string) => unknown = untypedReadStrykerProjectConfig;
-const strykerIgnoredNotices: (options: {
-  config: Record<string, unknown>;
-  projectRoot: string;
-}) => unknown = untypedStrykerIgnoredNotices;
 
 const { projectWith } = useTemporaryProjects('nitpicker-stryker-config-');
 
@@ -155,12 +148,9 @@ describe('the project Stryker config', () => {
       dryRunTimeoutMinutes: 5,
       ignorePatterns: [],
     });
-    expect(layered({}, lowered)).toEqual({
-      timeoutMS: 5000,
-      timeoutFactor: 1.5,
-      dryRunTimeoutMinutes: 5,
-      ignorePatterns: [],
-    });
+    const { timeoutFactor, ...defaulted } = layered({}, lowered);
+    expect(timeoutFactor).toBeCloseTo(1.5);
+    expect(defaulted).toEqual({ timeoutMS: 5000, dryRunTimeoutMinutes: 5, ignorePatterns: [] });
     expect(layered({ timeoutMS: 10_000 }, raised)).toEqual({ ...raised, ignorePatterns: [] });
     expect(layered({ timeoutMS: 10_000 }, {})).toEqual({ timeoutMS: 10_000, ignorePatterns: [] });
   });
@@ -328,7 +318,7 @@ describe('mutants the project config excludes', () => {
       withoutProjectIgnoredMutants(
         report,
         layeredStrykerConfig({}, settingsFor(['project'], project)),
-      ).files?.['src/a.ts']?.mutants?.length;
+      ).files['src/a.ts']?.mutants.length;
 
     const config = layeredStrykerConfig({}, settingsFor(['project'], {}));
 

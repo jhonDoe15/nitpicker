@@ -9,7 +9,8 @@ import type {
   Pair,
 } from '../../extract-types.mts';
 import type { Input, Output, PartialRequest, Side } from './partial-types.mts';
-import { helperNameFor, lastSegment, withLineEndingOf } from '../../jvm-views.mts';
+import { helperNameFor, lastSegment } from '../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { boundNames } from '../../tree/names.mts';
 import { classProblem } from '../class-shape.mts';
 import { HELPER_AMBIGUOUS, helperStyleOf } from '../helper-shape/helper-style.mts';
@@ -124,12 +125,11 @@ function analysis(request: PartialRequest): Attempt<Analysed> {
 function planned(
   request: PartialRequest,
   { found, name, holes }: { found: Analysed; name: string; holes: readonly NamedValueHole[] },
-): Attempt<{ edits: Edit[] }> {
+): Attempt<{ edits: Edit[]; name: string }> {
   const style = helperStyle(found.sides, holes);
   if (style === undefined) {
     return { declined: HELPER_AMBIGUOUS };
   }
-  request.claimed.add(name);
   const plan = {
     methods: request.methods,
     statements: found.sides.map(({ statements }) => statements),
@@ -144,10 +144,12 @@ function planned(
     ...edit,
     text: withLineEndingOf(request.text, edit.text),
   }));
-  return { edits };
+  return { edits, name };
 }
 
-export function partialExtraction(request: PartialRequest): Attempt<{ edits: Edit[] }> {
+export function partialExtraction(
+  request: PartialRequest,
+): Attempt<{ edits: Edit[]; name: string }> {
   const found = analysis(request);
   if (found.declined !== undefined) {
     return found;

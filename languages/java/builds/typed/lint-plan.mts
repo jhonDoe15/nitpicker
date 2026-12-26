@@ -1,3 +1,4 @@
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -26,7 +27,7 @@ export type LintPlan = Readonly<Record<string, unknown>> & {
   readonly compiler: LintCompiler;
   readonly workDirectory: string;
   readonly cacheDirectory: string;
-  readonly spawn?: unknown;
+  readonly spawn?: JavaSpawn | undefined;
 };
 
 export function compilerOf(value: unknown): LintCompiler {
@@ -39,6 +40,10 @@ export function compilerOf(value: unknown): LintCompiler {
     encoding: optionalText(compiler['encoding']),
     args: textsOf(compiler['args']),
   };
+}
+
+export function reportedCompiler(value: unknown): LintCompiler {
+  return compilerOf({ args: fieldOf(value, 'compilerArgs') ?? [], ...fieldsOf(value) });
 }
 
 export function lintPlanOf(value: unknown): LintPlan {

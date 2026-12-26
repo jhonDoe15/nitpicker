@@ -9,7 +9,6 @@ import {
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { mayReadTables } from './candidates/read-candidates.mts';
 
-const ALL_ORMS = ['drizzle', 'knex', 'kysely', 'mikro', 'prisma', 'sequelize', 'typeorm'];
 const READ_HINT = /\b(?:find|select|from|createQueryBuilder|knex|query)/iu;
 const MAX_READS_PER_TABLE = 40;
 
@@ -27,7 +26,7 @@ function tableReads(text: string, file: string): TableEntry[] {
     return [];
   }
   return consumedCalls(program).flatMap((call) => {
-    const read = readMentions(call, ALL_ORMS, program.visitorKeys);
+    const read = readMentions(call, program.visitorKeys);
     return read === undefined || read.acknowledged ? [] : read.tables;
   });
 }

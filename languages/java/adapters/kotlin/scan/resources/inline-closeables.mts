@@ -1,9 +1,10 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNCLOSED_INLINE_RESOURCE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { afterGroup, closingIndex, inImport } from '../kotlin-source.mts';
 import { LOOKBEHIND, chainStart, openedCloseables, segmentBefore } from './closeable-calls.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
-import type { Opened } from './closeable-calls.mts';
+import type { Opened, Segment } from './closeable-calls.mts';
 
 type Use = { kind: string; span?: Span };
 
@@ -87,16 +88,20 @@ function argumentOwner(code: string, span: Span): Use {
       span: { start: chainStart(code, callee.start), end: closingIndex(code, open) + 1 },
     };
   }
+  return { kind: takesOwnership(code, callee, open) ? 'owned' : 'argument' };
+}
+
+function takesOwnership(code: string, callee: Segment, open: number): boolean {
   const delegated = /(?<!\?):\s*$/.test(
     code.slice(Math.max(0, callee.start - LOOKBEHIND), callee.start),
   );
   const closedResult = NEXT_MEMBER.exec(code.slice(closingIndex(code, open) + 1))?.[1] === 'use';
-  const owned =
+  return (
     delegated ||
     closedResult ||
     OWNERS.test(callee.name) ||
-    CLOSING_OWNERS.has(callee.qualifier ?? '');
-  return { kind: owned ? 'owned' : 'argument' };
+    CLOSING_OWNERS.has(callee.qualifier ?? '')
+  );
 }
 
 function memberEnd(code: string, from: number): number {
@@ -106,10 +111,10 @@ function memberEnd(code: string, from: number): number {
 function nextUse(code: string, span: Span): Use {
   const member = NEXT_MEMBER.exec(code.slice(span.end));
   if (member !== null) {
-    if (CLOSING.has(member[1] ?? '')) {
+    if (CLOSING.has(textOf(member[1]))) {
       return { kind: 'owned' };
     }
-    if (MEMBER_WRAPPERS.has(member[1] ?? '')) {
+    if (MEMBER_WRAPPERS.has(textOf(member[1]))) {
       return {
         kind: 'wrapped',
         span: { start: span.start, end: memberEnd(code, span.end + member[0].length) },

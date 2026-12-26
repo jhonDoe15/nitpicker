@@ -6,7 +6,13 @@ use crate::java::helpers::{declarators, has_modifier};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-const MEMBERS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "static_initializer"];
+const MEMBERS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+    "static_initializer",
+];
 
 pub struct Slots {
     /// The slot of each declarator, parameter, catch parameter, resource and loop, and the first free slot at
@@ -15,7 +21,13 @@ pub struct Slots {
 }
 
 fn width(context: &super::super::Context, kind: Option<Node>) -> usize {
-    kind.map_or(1, |kind| if matches!(context.text(kind), "long" | "double") { 2 } else { 1 })
+    kind.map_or(1, |kind| {
+        if matches!(context.text(kind), "long" | "double") {
+            2
+        } else {
+            1
+        }
+    })
 }
 
 struct Count<'c, 'a> {
@@ -39,7 +51,12 @@ impl Count<'_, '_> {
     fn visit(&mut self, node: Node) {
         match node.kind() {
             "lambda_expression" | "class_body" => {}
-            "block" | "switch_block" | "for_statement" | "catch_clause" | "switch_rule" | "try_with_resources_statement" => self.scoped(node, |count, node| count.parts(node)),
+            "block"
+            | "switch_block"
+            | "for_statement"
+            | "catch_clause"
+            | "switch_rule"
+            | "try_with_resources_statement" => self.scoped(node, Count::parts),
             "local_variable_declaration" => {
                 let kind = node.child_by_field_name("type");
                 for declarator in declarators(node) {
@@ -47,9 +64,19 @@ impl Count<'_, '_> {
                         self.visit(value);
                     }
                     let inferred = kind.is_some_and(|kind| self.context.text(kind) == "var");
-                    let wide = inferred && declarator.child_by_field_name("value").and_then(|value| self.context.resolver.type_of(value)).is_some_and(|value| matches!(value, crate::java::types::model::Type::Primitive("long" | "double")));
+                    let wide = inferred
+                        && declarator
+                            .child_by_field_name("value")
+                            .and_then(|value| self.context.resolver.type_of(value))
+                            .is_some_and(|value| {
+                                matches!(value, crate::java::types::model::Type::Primitive("long" | "double"))
+                            });
                     self.by_declaration.insert(declarator.id(), self.next);
-                    self.next += if inferred { 1 + usize::from(wide) } else { width(self.context, kind) };
+                    self.next += if inferred {
+                        1 + usize::from(wide)
+                    } else {
+                        width(self.context, kind)
+                    };
                 }
             }
             "catch_formal_parameter" => self.take(node, None),
@@ -67,7 +94,10 @@ impl Count<'_, '_> {
                 if let Some(value) = node.child_by_field_name("value") {
                     count.visit(value);
                 }
-                let array = node.child_by_field_name("value").and_then(|value| count.context.resolver.type_of(value)).is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
+                let array = node
+                    .child_by_field_name("value")
+                    .and_then(|value| count.context.resolver.type_of(value))
+                    .is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
                 count.next += if array { 3 } else { 1 };
                 count.take(node, node.child_by_field_name("type"));
                 if let Some(body) = node.child_by_field_name("body") {
@@ -96,31 +126,52 @@ impl Count<'_, '_> {
 impl Slots {
     /// The slots of the method, constructor or lambda around a node.
     pub fn of(context: &super::super::Context, at: Node) -> Slots {
-        let mut count = Count { context, next: 0, by_declaration: HashMap::new() };
+        let mut count = Count {
+            context,
+            next: 0,
+            by_declaration: HashMap::new(),
+        };
         let mut around = parent(at);
         let member = loop {
-            let Some(node) = around else { return Slots { by_declaration: count.by_declaration } };
-            let initializer = node.kind() == "block" && parent(node).is_some_and(|holder| holder.kind() == "class_body");
+            let Some(node) = around else {
+                return Slots {
+                    by_declaration: count.by_declaration,
+                };
+            };
+            let initializer =
+                node.kind() == "block" && parent(node).is_some_and(|holder| holder.kind() == "class_body");
             if initializer || MEMBERS.contains(&node.kind()) {
                 break node;
             }
             around = parent(node);
         };
-        let is_static = member.kind() == "static_initializer" || (member.kind() == "method_declaration" && has_modifier(member, "static"));
-        let enum_constructor = member.kind() == "constructor_declaration" && crate::engine::source::ancestor(member, &["enum_declaration", "class_declaration"]).is_some_and(|class| class.kind() == "enum_declaration");
-        count.next = usize::from(!is_static && member.kind() != "lambda_expression") + 2 * usize::from(enum_constructor);
+        let is_static = member.kind() == "static_initializer"
+            || (member.kind() == "method_declaration" && has_modifier(member, "static"));
+        let enum_constructor = member.kind() == "constructor_declaration"
+            && crate::engine::source::ancestor(member, &["enum_declaration", "class_declaration"])
+                .is_some_and(|class| class.kind() == "enum_declaration");
+        count.next =
+            usize::from(!is_static && member.kind() != "lambda_expression") + 2 * usize::from(enum_constructor);
         if let Some(list) = member.child_by_field_name("parameters") {
             if list.kind() == "identifier" {
                 count.take(list, None);
             }
-            for parameter in children(list).into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier")) {
+            for parameter in children(list)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier"))
+            {
                 count.take(parameter, parameter.child_by_field_name("type"));
             }
         }
-        if let Some(body) = member.child_by_field_name("body").or_else(|| (member.kind() != "lambda_expression").then_some(member)) {
+        if let Some(body) = member
+            .child_by_field_name("body")
+            .or_else(|| (member.kind() != "lambda_expression").then_some(member))
+        {
             count.visit(body);
         }
-        Slots { by_declaration: count.by_declaration }
+        Slots {
+            by_declaration: count.by_declaration,
+        }
     }
 
     pub fn slot(&self, declaration: Node) -> Option<usize> {

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-scan-per-call-over-fixed-collection.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'scanPerCall' }] };
 }
 
-tester.run('no-scan-per-call-over-fixed-collection', rule, {
+tester.run('no-scan-per-call-over-fixed-collection', {
   valid: [
     'const codes = load(); function f(f) { return codes.find((k) => k === f); } export const a = [f(1), f(2), f(3)];',
     'const codes = load(); function f(c) { const f = 1; return codes.find((k) => k === c); } export const a = [f(1), f(2), f(3)];',

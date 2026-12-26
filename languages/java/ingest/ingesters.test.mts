@@ -2,17 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
 import { ingestArchunit } from './archunit.mts';
 import { ingestCheckstyle } from './formatting/checkstyle.mts';
-import {
-  decodeEntities as untypedDecodeEntities,
-  parseXml,
-} from '../../../shared/ingest/report-records.mts';
-import { ingestGoCoverprofile } from './coverage-reports/gocover.mts';
+import { decodeEntities, parseXml } from '../../../shared/ingest/report-records.mts';
 import { ingestJacoco } from './coverage-reports/jacoco.mts';
-import { ingestLcov } from './coverage-reports/lcov.mts';
 import { ingestPit } from './pit.mts';
 import { fixture, resolveJavaPath, resolveMainPath } from './__tests__/ingest-fixtures.mts';
 import { findingsOf } from '../adapters/typed/java-values.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
 
 type Shift = (text: string) => string;
 type Format = {
@@ -22,18 +16,11 @@ type Format = {
   readonly count: number;
 };
 
-const decodeEntities: (text: string) => string = untypedDecodeEntities;
-
 // Simulates edits above every finding: all line numbers in the report move down.
 const SHIFT = 17;
 const shifters: Record<string, Shift> = {
   checkstyle: (text: string) =>
     text.replace(/line="(\d+)"/g, (_: string, n: string) => `line="${String(Number(n) + SHIFT)}"`),
-  lcov: (text: string) =>
-    text.replace(
-      /^(DA|FN):(\d+)/gm,
-      (_: string, kind: string, n: string) => `${kind}:${String(Number(n) + SHIFT)}`,
-    ),
   jacoco: (text: string) =>
     text.replace(
       / (line|nr)="(\d+)"/g,
@@ -49,12 +36,6 @@ const shifters: Record<string, Shift> = {
       /<lineNumber>(\d+)/g,
       (_: string, n: string) => `<lineNumber>${String(Number(n) + SHIFT)}`,
     ),
-  gocover: (text: string) =>
-    text.replace(
-      /:(\d+)\.(\d+),(\d+)\./g,
-      (_: string, a: string, b: string, c: string) =>
-        `:${String(Number(a) + SHIFT)}.${b},${String(Number(c) + SHIFT)}.`,
-    ),
 };
 
 const formats: Format[] = [
@@ -63,12 +44,6 @@ const formats: Format[] = [
     file: 'checkstyle.xml',
     ingest: (text: string) => ingestCheckstyle(text, { root: '/work/app' }),
     count: 4,
-  },
-  {
-    name: 'lcov',
-    file: 'lcov.info',
-    ingest: (text: string) => ingestLcov(text, { root: '/work/app' }),
-    count: 3,
   },
   {
     name: 'jacoco',
@@ -87,12 +62,6 @@ const formats: Format[] = [
     file: 'pit-mutations.xml',
     ingest: (text: string) => ingestPit(text, { resolvePath: resolveMainPath }),
     count: 8,
-  },
-  {
-    name: 'gocover',
-    file: 'coverage.out',
-    ingest: (text: string) => ingestGoCoverprofile(text, { modulePath: 'github.com/acme/app' }),
-    count: 2,
   },
 ];
 
@@ -226,9 +195,20 @@ describe('archunit', () => {
       ],
     ]);
     expect(findings[0]?.message).toEqual(
-      'ArchUnit rule services_do_not_use_dao violated by demo.service.OrderService (3 violations): Constructor <demo.service.OrderService.<init>(demo.dao.OrderDao)> has parameter of type <demo.dao.OrderDao>',
+      "ArchUnit rule services_do_not_use_dao violated by demo.service.OrderService (3 violations): Constructor <demo.service.OrderService.<init>(demo.dao.OrderDao)> has parameter of type <demo.dao.OrderDao>. The rule: no classes that reside in a package '..service..' should depend on classes that reside in a package '..dao..'",
     );
     expect(findings[0]?.message).not.toMatch(/\.java:\d/);
+  });
+
+  it('points at the line of the first violation when that line is known', () => {
+    const violation = (line: number) =>
+      `<testsuite name="demo.ArchTest"><testcase name="r" classname="demo.ArchTest"><failure message="Method &lt;demo.Calc.a()&gt; calls method &lt;demo.B.b()&gt; in (Calc.java:${String(line)})&#10;Method &lt;demo.Calc.c()&gt; calls method &lt;demo.B.b()&gt; in (Calc.java:9)"/></testcase></testsuite>`;
+    const locations = [21, 0].map(
+      (line) =>
+        ingestArchunit(violation(line), { resolvePath: resolveJavaPath }).findings[0]?.location,
+    );
+
+    expect(locations).toEqual([{ line: 21 }, undefined]);
   });
 
   it('passes the Kotlin or Groovy file a violation names to the path resolver', () => {
@@ -269,29 +249,6 @@ describe('archunit', () => {
 });
 
 describe('coverage ingesters', () => {
-  it('lcov reports line coverage and uncovered functions by name', () => {
-    const { findings } = ingestLcov(fixture('lcov.info'), { root: '/work/app' });
-    expect(findings[0]).toEqual({
-      tool: 'lcov',
-      rule: 'line-coverage',
-      path: 'src/util.js',
-      identity: 'line-coverage',
-      message: 'line-coverage 50% (2/4)',
-      classification: 'descriptive',
-      metric: { name: 'line-coverage', value: 50 },
-    });
-    expect(findings[1]).toEqual({
-      tool: 'lcov',
-      rule: 'uncovered-function',
-      path: 'src/util.js',
-      identity: 'cov:format',
-      message: 'Function format is not covered',
-      classification: 'descriptive',
-      symbol: 'format',
-    });
-    expect(findings[2]?.path).toBe('src/other.js');
-  });
-
   it('jacoco reports source file coverage and uncovered methods', () => {
     const { findings } = ingestJacoco(fixture('jacoco.xml'), { sourceRoot: 'src/main/java' });
     expect(findings[0]).toEqual({
@@ -313,21 +270,6 @@ describe('coverage ingesters', () => {
       symbol: 'com.acme.Foo#unused(I)I',
     });
     expect(() => ingestJacoco('<x/>')).toThrow('<report>');
-  });
-
-  it('go coverprofile aggregates statements per file', () => {
-    const { findings } = ingestGoCoverprofile(fixture('coverage.out'), {
-      modulePath: 'github.com/acme/app',
-    });
-    expect(
-      findings.map((finding) => [
-        fieldOf(finding, 'path'),
-        fieldOf(fieldOf(finding, 'metric'), 'value'),
-      ]),
-    ).toEqual([
-      ['pkg/a.go', 60],
-      ['main.go', 0],
-    ]);
   });
 });
 

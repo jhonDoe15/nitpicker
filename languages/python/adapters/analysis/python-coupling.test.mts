@@ -1,12 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scanImports } from './python-coupling.mts';
 import {
+  scanImports,
   analyzePythonCoupling,
   importEdges,
   readCouplingFindings,
-} from './typed/coupling-views.mts';
+} from './python-coupling.mts';
 import { JSON_NULL } from './typed/json-null.mts';
 import type {
   ImportsByFile,

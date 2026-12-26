@@ -1,21 +1,21 @@
 import type { Finding } from '../../static-checks/shared.mts';
 import type { KnipReport } from '../typed/reporting.mts';
-import { escapeRegExp } from '../../typed/tooling.mts';
 import { readProjectSource, reportOf } from './source-hashes.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import {
-  exceptionHint as untypedExceptionHint,
-  isExcepted as untypedIsExcepted,
-} from '../../../../../shared/hygiene/rules.mts';
-import { allowedFormField as untypedAllowedFormField } from '../../../../../shared/messages/messages.mts';
+import { exceptionHint, isExcepted } from '../../../../../shared/hygiene/rules.mts';
+import { allowedFormField } from '../../../../../shared/messages/messages.mts';
 import { PACKAGE_RULE_IDS } from '../../../../../shared/project-rules/hygiene-rules.mts';
 import {
-  hash as untypedHash,
+  hash,
   type OccurrenceCounter,
   occurrenceCounter,
-  positiveInteger as untypedPositiveInteger,
+  positiveInteger,
 } from '../../../../../shared/rules/finding-parts.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+
+const FILES = 'files';
+const TYPES = 'types';
 
 type DeadCodeFinding = Finding & { readonly allowedForm?: string };
 
@@ -31,27 +31,11 @@ type IssueEntry = {
   readonly nextOccurrence: OccurrenceCounter;
 };
 
-const exceptionHint: (rule: string, path: string, packageName: string) => string =
-  untypedExceptionHint;
-const isExcepted: (
-  exceptions: readonly unknown[],
-  target: {
-    rule: string;
-    path: string;
-    packageName: string | undefined;
-    symbol: string | undefined;
-  },
-) => boolean = untypedIsExcepted;
-const allowedFormField: (...parts: readonly string[]) => { readonly allowedForm?: string } =
-  untypedAllowedFormField;
-const hash: (value: unknown) => string = untypedHash;
-const positiveInteger: (value: unknown) => number | undefined = untypedPositiveInteger;
-
 const DEAD_CODE_DECLARATIONS = new Map([
   ['exports', 'Export'],
-  ['types', 'Exported type'],
+  [TYPES, 'Exported type'],
 ]);
-const DECLARATION_CATEGORIES = new Set(['files', 'exports', 'types']);
+const DECLARATION_CATEGORIES = new Set([FILES, 'exports', TYPES]);
 const PACKAGE_RULES = new Map<string, string>([
   ['dependencies', PACKAGE_RULE_IDS.unusedDependency],
   ['devDependencies', PACKAGE_RULE_IDS.unusedDependency],
@@ -66,7 +50,7 @@ export function normalizeDeadCode(
 ): DeadCodeFinding[] {
   const nextOccurrence = occurrenceCounter();
   return [
-    ...listOf(fieldOf(report, 'files')).flatMap((file) => unusedFileFindings(file, analyzerName)),
+    ...listOf(fieldOf(report, FILES)).flatMap((file) => unusedFileFindings(file, analyzerName)),
     ...listOf(fieldOf(report, 'issues')).flatMap((issue) =>
       issueFindings({ issue: fieldsOf(issue), analyzerName, nextOccurrence }),
     ),
@@ -90,7 +74,7 @@ function unusedFileFindings(file: unknown, analyzerName: string): NamedFinding[]
   }
   const finding = {
     tool: analyzerName,
-    rule: 'files',
+    rule: FILES,
     path: filePath,
     identity: `file:${filePath}|source:${sourceHashOf(file) ?? hash(filePath)}`,
     message: unusedFileMessage(filePath),
@@ -100,7 +84,8 @@ function unusedFileFindings(file: unknown, analyzerName: string): NamedFinding[]
   return [{ finding }];
 }
 
-const UNUSED_FILE_ALLOWED_FORM = 'Delete it, or import it where it is needed.';
+const UNUSED_FILE_ALLOWED_FORM =
+  'Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`.';
 
 function sourceHashOf(entry: unknown): string | undefined {
   const sourceHash = fieldOf(entry, 'sourceHash');
@@ -148,10 +133,16 @@ function entryFindings({
     identity: `name:${name}|occurrence:${String(occurrence)}${sourceSuffix}`,
     ...deadCodeMessage({ category, name, entry, file }),
     symbol: name,
-    classification: declaration || PACKAGE_RULES.has(category) ? 'enforceable' : 'descriptive',
+    classification: classificationOf(category),
     ...entryLocation(entry),
   };
   return [{ name, finding }];
+}
+
+function classificationOf(category: string): string {
+  return DECLARATION_CATEGORIES.has(category) || PACKAGE_RULES.has(category)
+    ? 'enforceable'
+    : 'descriptive';
 }
 
 function entryLocation(entry: unknown): Pick<Finding, 'location'> {
@@ -177,7 +168,7 @@ function deadCodeMessage({
   if (rule !== undefined) {
     return { message: `${packageMessage(rule, name, file)} ${exceptionHint(rule, file, name)}` };
   }
-  if (category === 'files') {
+  if (category === FILES) {
     return { message: unusedFileMessage(name), ...allowedFormField(UNUSED_FILE_ALLOWED_FORM) };
   }
   const kind = DEAD_CODE_DECLARATIONS.get(category);
@@ -187,7 +178,7 @@ function deadCodeMessage({
   const allowedForm =
     fieldOf(entry, 'usedInFile') === true
       ? 'Remove `export`.'
-      : `Remove \`export\`, or the ${category === 'types' ? 'type' : 'declaration'} if nothing uses it.`;
+      : `Remove \`export\`, or the ${category === TYPES ? 'type' : 'declaration'} if nothing uses it.`;
   const problem =
     fieldOf(entry, 'usedInFile') === true ? 'is only used in its own file' : 'is never imported';
   return { message: `${kind} ${name} ${problem}. ${allowedForm}`, allowedForm };

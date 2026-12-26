@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson } from '../../../../shared/values/readers.mts';
-import { globMatcher } from '../typed/runner/exception-views.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 import type { ExceptionEntry } from '../configuration/python-exceptions.mts';
+import type { PythonFunctionEntry } from '../../ingest/typed/coverage-types.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
-import { collectFileLimitFindings, readStructureFindings } from './typed/shared-views.mts';
+import { collectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
+import { readStructureFindings } from '../../../../shared/function-reports/structure-report.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
-import { run } from '../execution/python-process.mts';
+import { run } from '../execution/processes/python-process.mts';
 import { functionText, testFileMatcher, writeSourceListing } from './python-sources.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
 import { fileURLToPath } from 'node:url';
@@ -50,14 +51,16 @@ export function readPythonStructureFindings(
   });
 }
 
-export function readPythonFunctions(reportRoot: string): unknown {
+const parseFunctions: (text: string) => readonly PythonFunctionEntry[] = JSON.parse;
+
+export function readPythonFunctions(reportRoot: string): readonly PythonFunctionEntry[] {
   const report = path.join(reportRoot, STRUCTURE_REPORT);
-  return existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : [];
+  return existsSync(report) ? parseFunctions(readFileSync(report, 'utf8')) : [];
 }
 
 type FileLimitOptions = {
-  fileLimits: Readonly<Record<string, unknown>>;
-  exclude?: readonly string[];
+  fileLimits?: Readonly<Record<string, unknown>> | undefined;
+  exclude?: readonly string[] | undefined;
   exceptions?: readonly ExceptionEntry[];
 };
 

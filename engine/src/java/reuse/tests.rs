@@ -3,11 +3,18 @@
 use serde_json::{Value, json};
 
 fn units_of(source: &str) -> Vec<Value> {
-    super::parse_units(source, "A.java").expect("units").into_iter().map(|unit| serde_json::to_value(unit).expect("json")).collect()
+    super::parse_units(source, "A.java")
+        .expect("units")
+        .into_iter()
+        .map(|unit| serde_json::to_value(unit).expect("json"))
+        .collect()
 }
 
 fn names_of(source: &str) -> Vec<String> {
-    units_of(source).iter().map(|unit| unit["name"].as_str().expect("name").to_string()).collect()
+    units_of(source)
+        .iter()
+        .map(|unit| unit["name"].as_str().expect("name").to_string())
+        .collect()
 }
 
 fn nodes_of<'a>(tree: &'a Value, found: &mut Vec<&'a Value>) {
@@ -24,7 +31,11 @@ fn reads_of(source: &str, text: &str) -> Vec<Value> {
     for unit in &units {
         nodes_of(&unit["tree"], &mut found);
     }
-    found.into_iter().filter(|node| node["kind"] == "name" && node["text"] == text).cloned().collect()
+    found
+        .into_iter()
+        .filter(|node| node["kind"] == "name" && node["text"] == text)
+        .cloned()
+        .collect()
 }
 
 #[test]
@@ -58,12 +69,18 @@ fn a_method_is_a_unit_with_its_tree() {
 
 #[test]
 fn overloads_are_named_by_their_parameter_types() {
-    assert_eq!(names_of("class A { void m(int x) {} void m(String x) {} }"), ["A.m(int)", "A.m(String)"]);
+    assert_eq!(
+        names_of("class A { void m(int x) {} void m(String x) {} }"),
+        ["A.m(int)", "A.m(String)"]
+    );
 }
 
 #[test]
 fn a_constructor_is_named_init() {
-    assert_eq!(names_of("class A { A() {} A(int x) {} }"), ["A.<init>()", "A.<init>(int)"]);
+    assert_eq!(
+        names_of("class A { A() {} A(int x) {} }"),
+        ["A.<init>()", "A.<init>(int)"]
+    );
 }
 
 #[test]
@@ -78,7 +95,10 @@ fn a_lambda_field_is_named_by_the_field() {
 
 #[test]
 fn an_anonymous_class_is_named_by_the_type_it_creates() {
-    assert_eq!(names_of("class A { static { Object o = foo(new Runnable() { public void run() { } }); } }"), ["A.new Runnable.run()"]);
+    assert_eq!(
+        names_of("class A { static { Object o = foo(new Runnable() { public void run() { } }); } }"),
+        ["A.new Runnable.run()"]
+    );
 }
 
 #[test]
@@ -88,21 +108,37 @@ fn an_enum_constant_body_adds_the_constant() {
 
 #[test]
 fn a_name_that_comes_again_is_numbered() {
-    assert_eq!(names_of("class A { void m() {} } class B { void m() {} } class A { void m() {} }"), ["A.m()", "B.m()", "A.m()#2"]);
+    assert_eq!(
+        names_of("class A { void m() {} } class B { void m() {} } class A { void m() {} }"),
+        ["A.m()", "B.m()", "A.m()#2"]
+    );
 }
 
 #[test]
 fn a_field_of_the_class_reads_as_its_qualified_name() {
     let reads = reads_of("package p;\nclass A { int f; int get() { return f; } }", "f");
     assert_eq!(reads.len(), 1);
-    assert_eq!((reads[0]["value"].as_str(), reads[0]["binding"].as_str(), reads[0]["unstable"].is_null()), (Some("p.A#f"), Some("free"), true));
+    assert_eq!(
+        (
+            reads[0]["value"].as_str(),
+            reads[0]["binding"].as_str(),
+            reads[0]["unstable"].is_null()
+        ),
+        (Some("p.A#f"), Some("free"), true)
+    );
 }
 
 #[test]
 fn a_call_without_a_receiver_reads_as_the_method_of_the_class() {
-    let reads = reads_of("package p;\nclass A { void helper() { } void run() { helper(); } }", "helper");
+    let reads = reads_of(
+        "package p;\nclass A { void helper() { } void run() { helper(); } }",
+        "helper",
+    );
     assert_eq!(reads.len(), 1);
-    assert_eq!((reads[0]["value"].as_str(), reads[0]["binding"].as_str()), (Some("p.A#helper()"), Some("free")));
+    assert_eq!(
+        (reads[0]["value"].as_str(), reads[0]["binding"].as_str()),
+        (Some("p.A#helper()"), Some("free"))
+    );
 }
 
 #[test]
@@ -114,8 +150,15 @@ fn a_volatile_field_read_is_unstable() {
 
 #[test]
 fn a_private_or_static_method_is_final() {
-    let units = units_of("class A { private int a() { return 1; } static int b() { return 1; } int c() { return 1; } A() {} }");
-    assert_eq!(units.iter().map(|unit| unit["final"].as_bool().expect("final")).collect::<Vec<_>>(), [true, true, false, false]);
+    let units =
+        units_of("class A { private int a() { return 1; } static int b() { return 1; } int c() { return 1; } A() {} }");
+    assert_eq!(
+        units
+            .iter()
+            .map(|unit| unit["final"].as_bool().expect("final"))
+            .collect::<Vec<_>>(),
+        [true, true, false, false]
+    );
 }
 
 #[test]
@@ -129,4 +172,34 @@ fn a_varargs_parameter_with_an_annotation_before_the_ellipsis_reads_as_a_plain_o
     let source = "class Urls { String u(String path, Object @Nullable ... params) { return path + params; } }";
     assert_eq!(names_of(source), ["Urls.u(String,Object)"]);
     assert_eq!(reads_of(source, "params")[0]["binding"], "bound");
+}
+
+#[test]
+fn a_type_written_with_its_package_reads_as_the_imported_one() {
+    let imported = "import java.util.Objects;\nclass A { int f(Shop java) { return Objects.hash(java); } }\n";
+    let written = "class A { int f(Shop shop) { return java . util.Objects.hash(shop); } }\n";
+    let value = |source: &str, text: &str| reads_of(source, text).first().map(|node| node["value"].clone());
+
+    assert_eq!(value(imported, "Objects"), Some(json!("java.util.Objects")));
+    assert_eq!(value(written, "java.util.Objects"), Some(json!("java.util.Objects")));
+}
+
+#[test]
+fn a_member_of_an_own_name_is_no_type() {
+    for source in [
+        "class A { int f(Shop shop) { return shop.part.Size.hash(); } }\n",
+        "class A { Shop shop; int f() { return shop.part.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.somePart.Size.hash(); } }\n",
+        "class A { Shop shop; int f(Shop b) { return this.shop.Size.hash(); } }\n",
+        "class A extends B { int f(Shop b) { return super.shop.Size.hash(); } }\n",
+        "class A { int f(Shop b) { return shop.part.size.hash(); } }\n",
+    ] {
+        let written = source
+            .split("return ")
+            .nth(1)
+            .and_then(|rest| rest.split(".hash").next())
+            .expect("written");
+        assert_eq!(reads_of(source, written), Vec::<Value>::new(), "{source}");
+    }
 }

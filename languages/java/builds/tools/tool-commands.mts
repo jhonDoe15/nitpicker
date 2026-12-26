@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { escapeRegExp } from '../typed/regex-views.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   fieldOf,
   listOf,
@@ -17,7 +17,7 @@ type ToolSpec = {
   readonly launcher: string | undefined;
   readonly args: string[];
   readonly accept: {
-    readonly exits: number[] | undefined;
+    readonly exits: number[];
     readonly report: string | undefined;
     readonly reportPattern: string | undefined;
   };
@@ -38,13 +38,7 @@ function expanded(token: unknown, values: ToolValues): string[] {
   if (each !== undefined) {
     return textsOf(values[each]).flatMap((value) => (flag === undefined ? [value] : [flag, value]));
   }
-  const join = optionalText(fieldOf(token, 'join'));
-  const separator = optionalText(fieldOf(token, 'separator'));
-  const value =
-    join === undefined
-      ? textOf(values[optionalText(fieldOf(token, 'value')) ?? ''])
-      : textsOf(values[join]).join(separator === 'path' ? path.delimiter : separator);
-  return [`${optionalText(fieldOf(token, 'prefix')) ?? ''}${value}`];
+  return [textOf(values[textOf(fieldOf(token, 'value'))])];
 }
 
 function commandOf(tool: string): unknown {
@@ -66,7 +60,6 @@ function wroteReport(file: string, rootPattern: string | undefined): boolean {
 function commandSpec(tool: string, values: ToolValues): ToolSpec {
   const command = commandOf(tool);
   const accept = fieldOf(command, 'accept');
-  const exitsValue = fieldOf(accept, 'exits');
   const report = optionalText(fieldOf(accept, 'report'));
   const launcher = optionalText(fieldOf(command, 'launcher'));
   return {
@@ -74,7 +67,7 @@ function commandSpec(tool: string, values: ToolValues): ToolSpec {
       launcher === undefined ? undefined : path.resolve(path.dirname(TOOL_COMMANDS_FILE), launcher),
     args: listOf(fieldOf(command, 'args')).flatMap((token) => expanded(token, values)),
     accept: {
-      exits: Array.isArray(exitsValue) ? listOf(exitsValue).filter(isNumber) : undefined,
+      exits: listOf(fieldOf(accept, 'exits')).filter(isNumber),
       report: report === undefined ? undefined : optionalText(values[report]),
       reportPattern: reportRootPattern(tool)?.source,
     },
@@ -94,7 +87,7 @@ export function toolCommand(
     launcher,
     args,
     accepts: (status) =>
-      (accept.exits === undefined || accept.exits.some((code) => code === status)) &&
+      accept.exits.some((code) => code === status) &&
       (accept.report === undefined || wroteReport(accept.report, accept.reportPattern)),
   };
 }

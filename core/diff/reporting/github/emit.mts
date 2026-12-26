@@ -7,6 +7,7 @@ import { withoutSkipNotices as withoutSkips } from '../summary.mts';
 import type { LinkContext } from './markdown.mts';
 import type { SnapshotSummaryReport } from './snapshot-summary.mts';
 import type { ReportData, ReportEntry } from '../../../../shared/values/findings.mts';
+import { messageOf } from '../../../../shared/values/readers.mts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -24,8 +25,6 @@ type GithubOutput = GithubReport & {
 };
 
 export type OutputPlan = { readonly summaryPath: string | undefined; readonly annotate: boolean };
-
-const gitOutput: (root: string, args: readonly string[]) => string = runGit;
 
 function setting(environment: Environment, name: string): string | undefined {
   const value = environment[name];
@@ -54,7 +53,7 @@ function linkBase(environment: Environment): string | undefined {
 
 function projectPrefixOf(projectRoot: string): string {
   try {
-    return gitOutput(projectRoot, ['rev-parse', '--show-prefix']).trim();
+    return runGit(projectRoot, ['rev-parse', '--show-prefix']).trim();
   } catch (error) {
     if (error instanceof GitCommandError) {
       return '';
@@ -122,9 +121,7 @@ export function writeGithubOutput(output: GithubOutput): void {
     try {
       appendSummary(summaryPath, `${renderSummary(output, toolErrors, context)}\n`);
     } catch (error) {
-      stderr.write(
-        `nitpicker: could not write the job summary: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      stderr.write(`nitpicker: could not write the job summary: ${messageOf(error)}\n`);
     }
   }
   if (annotate) {

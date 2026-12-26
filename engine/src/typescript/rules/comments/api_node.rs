@@ -3,10 +3,16 @@
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::strings::is_space;
 use oxc_ast::Comment;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const EXPORTS: [&str; 2] = ["ExportNamedDeclaration", "ExportDefaultDeclaration"];
-const TYPE_DECLARATIONS: [&str; 4] = ["ClassDeclaration", "TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSEnumDeclaration"];
+const TYPE_DECLARATIONS: [&str; 4] = [
+    "ClassDeclaration",
+    "TSInterfaceDeclaration",
+    "TSTypeAliasDeclaration",
+    "TSEnumDeclaration",
+];
 const MEMBERS: [&str; 2] = ["TSPropertySignature", "TSMethodSignature"];
 
 /// Where the first token after `end` starts, skipping white space and the other comments.
@@ -14,7 +20,9 @@ pub fn token_after(text: &str, comments: &[Comment], end: u32) -> Option<u32> {
     let mut at = end as usize;
     let mut next = comments.partition_point(|comment| comment.span.start < end);
     loop {
-        let skipped = text[at..].find(|character: char| !is_space(character)).map_or(text.len(), |offset| at + offset);
+        let skipped = text[at..]
+            .find(|character: char| !is_space(character))
+            .map_or(text.len(), |offset| at + offset);
         at = skipped;
         while next < comments.len() && (comments[next].span.start as usize) < at {
             next += 1;
@@ -35,15 +43,22 @@ fn is_member(node: Node) -> bool {
 }
 
 fn exported_type_member(node: Node) -> bool {
-    let Some(literal) = node.parent().filter(|_| is_member(node)) else { return false };
+    let Some(literal) = node.parent().filter(|_| is_member(node)) else {
+        return false;
+    };
     let Some(alias) = literal.parent() else { return false };
-    literal.is("TSTypeLiteral") && alias.is("TSTypeAliasDeclaration") && alias.parent().is_some_and(|holder| EXPORTS.contains(&holder.kind()))
+    literal.is("TSTypeLiteral")
+        && alias.is("TSTypeAliasDeclaration")
+        && alias.parent().is_some_and(|holder| EXPORTS.contains(&holder.kind()))
 }
 
 /// The outermost node that starts at each offset, as `getNodeByRangeIndex` and its ancestors find it.
 pub fn starts(view: &View) -> HashMap<u32, u32> {
     let mut outermost: HashMap<u32, u32> = HashMap::new();
-    for node in view.nodes().filter(|node| node.end() > node.start() && !node.is("Program")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.end() > node.start() && !node.is("Program"))
+    {
         outermost.entry(node.start()).or_insert(node.index);
     }
     outermost
@@ -57,9 +72,11 @@ pub fn public_api_node<'v>(view: &'v View, starts: &HashMap<u32, u32>, start: u3
 fn key_name(key: Option<Node>) -> Option<String> {
     let key = key?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
-    (key.is("Literal") && matches!(key.get("value"), Value::Text(..))).then(|| key.text("value").map(|value| value.into_owned())).flatten()
+    (key.is("Literal") && matches!(key.get("value"), Value::Text(..)))
+        .then(|| key.text("value").map(Cow::into_owned))
+        .flatten()
 }
 
 pub fn declared_name(node: Node) -> Option<String> {
@@ -68,14 +85,25 @@ pub fn declared_name(node: Node) -> Option<String> {
     }
     let declaration = node.node("declaration")?;
     if !declaration.is("VariableDeclaration") {
-        return declaration.node("id").filter(|id| id.has("name")).and_then(|id| id.name()).map(|name| name.into_owned());
+        return declaration
+            .node("id")
+            .filter(|id| id.has("name"))
+            .and_then(|id| id.name())
+            .map(Cow::into_owned);
     }
     match declaration.nodes("declarations").as_slice() {
-        [declarator] => declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name()).map(|name| name.into_owned()),
+        [declarator] => declarator
+            .node("id")
+            .filter(|id| id.is("Identifier"))
+            .and_then(|id| id.name())
+            .map(Cow::into_owned),
         _ => None,
     }
 }
 
 pub fn is_type_declaration(node: Node) -> bool {
-    EXPORTS.contains(&node.kind()) && node.node("declaration").is_some_and(|declaration| TYPE_DECLARATIONS.contains(&declaration.kind()))
+    EXPORTS.contains(&node.kind())
+        && node
+            .node("declaration")
+            .is_some_and(|declaration| TYPE_DECLARATIONS.contains(&declaration.kind()))
 }

@@ -1,18 +1,50 @@
 //! `test-calls.mts`: suite and case calls of the test runners, and the function a case runs, with the runner
 //! binding followed through `const` extensions such as `const test = base.extend(...)`.
+use crate::typescript::rules::fan_out::resolve::is_const;
 use crate::typescript::rules::security_values::{defs, is_function_node};
+pub use crate::typescript::rules::support::nodes::chain_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const SUITE_NAMES: &[&str] = &["describe", "suite", "context"];
 const CASE_NAMES: &[&str] = &["it", "test", "specify", "xit", "fit", "xtest"];
-const TEST_MODULES: &[&str] = &["vitest", "jest", "node:test", "mocha", "@jest/globals", "@playwright/test"];
+const TEST_MODULES: &[&str] = &[
+    "vitest",
+    "jest",
+    "node:test",
+    "mocha",
+    "@jest/globals",
+    "@playwright/test",
+];
 const MODIFIERS: &[&str] = &[
-    "only", "skip", "todo", "concurrent", "sequential", "shuffle", "each", "for", "fails", "failing", "runIf", "skipIf", "serial",
-    "parallel", "fixme",
+    "only",
+    "skip",
+    "todo",
+    "concurrent",
+    "sequential",
+    "shuffle",
+    "each",
+    "for",
+    "fails",
+    "failing",
+    "runIf",
+    "skipIf",
+    "serial",
+    "parallel",
+    "fixme",
 ];
 const MAX_EXTENSION_DEPTH: usize = 4;
-const NOT_TESTS: &[&str] = &["step", "describe", "beforeEach", "afterEach", "beforeAll", "afterAll", "use", "extend"];
+const NOT_TESTS: &[&str] = &[
+    "step",
+    "describe",
+    "beforeEach",
+    "afterEach",
+    "beforeAll",
+    "afterAll",
+    "use",
+    "extend",
+];
 const FUNCTIONS: &[&str] = &["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 #[derive(PartialEq)]
@@ -30,15 +62,6 @@ fn link_of(current: Node) -> Option<Node> {
     }
 }
 
-/// `chainOf(start, next)`.
-pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Vec<Node<'v>> {
-    let mut nodes: Vec<Node> = start.into_iter().collect();
-    while let Some(following) = nodes.last().and_then(|last| next(*last)) {
-        nodes.push(following);
-    }
-    nodes
-}
-
 fn links(callee: Node) -> Vec<Node> {
     chain_of(Some(callee), link_of)
 }
@@ -48,14 +71,22 @@ fn root_identifier(callee: Node) -> Option<Node> {
 }
 
 fn name(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn member_names(callee: Node) -> Vec<Option<String>> {
     let mut names: Vec<Option<String>> = links(callee)
         .into_iter()
         .filter(|link| link.is("MemberExpression"))
-        .map(|link| if link.flag("computed") { None } else { link.node("property").and_then(|property| property.name()).map(|name| name.into_owned()) })
+        .map(|link| {
+            if link.flag("computed") {
+                None
+            } else {
+                link.node("property")
+                    .and_then(|property| property.name())
+                    .map(Cow::into_owned)
+            }
+        })
         .collect();
     names.reverse();
     names
@@ -66,11 +97,15 @@ fn shape(node: Node) -> Option<Shape> {
         return None;
     }
     let callee = node.node("callee")?;
-    let root = root_identifier(callee).map(name).unwrap_or_default();
+    let root = root_identifier(callee).map_or_default(name);
     let names = member_names(callee);
-    let playwright_suite = CASE_NAMES.contains(&root.as_str()) && names.first().cloned().flatten().as_deref() == Some("describe");
+    let playwright_suite =
+        CASE_NAMES.contains(&root.as_str()) && names.first().cloned().flatten().as_deref() == Some("describe");
     let modifiers = if playwright_suite { &names[1..] } else { &names[..] };
-    if !modifiers.iter().all(|name| name.as_deref().is_some_and(|name| MODIFIERS.contains(&name))) {
+    if !modifiers
+        .iter()
+        .all(|name| name.as_deref().is_some_and(|name| MODIFIERS.contains(&name)))
+    {
         return None;
     }
     if playwright_suite || SUITE_NAMES.contains(&root.as_str()) {
@@ -80,31 +115,41 @@ fn shape(node: Node) -> Option<Shape> {
 }
 
 fn is_require_of_test_module(init: Option<Node>) -> bool {
-    let Some(init) = init.filter(|init| init.is("CallExpression")) else { return false };
+    let Some(init) = init.filter(|init| init.is("CallExpression")) else {
+        return false;
+    };
     let callee = init.node("callee").filter(|callee| callee.is("Identifier"));
     let first = init.list("arguments").first().copied().flatten();
     callee.is_some_and(|callee| callee.name().as_deref() == Some("require"))
         && first.is_some_and(|first| {
-            first.is("Literal") && matches!(first.get("value"), Value::Text(..)) && first.text("value").is_some_and(|value| TEST_MODULES.contains(&value.as_ref()))
+            first.is("Literal")
+                && matches!(first.get("value"), Value::Text(..))
+                && first
+                    .text("value")
+                    .is_some_and(|value| TEST_MODULES.contains(&value.as_ref()))
         })
 }
 
 fn is_test_source(definition: &Def) -> bool {
     match definition.kind {
         DefKind::ImportBinding => definition.node.parent().is_some_and(|parent| {
-            parent.is("ImportDeclaration") && parent.node("source").and_then(|source| source.text("value")).is_some_and(|value| TEST_MODULES.contains(&value.as_ref()))
+            parent.is("ImportDeclaration")
+                && parent
+                    .node("source")
+                    .and_then(|source| source.text("value"))
+                    .is_some_and(|value| TEST_MODULES.contains(&value.as_ref()))
         }),
         DefKind::Variable => is_require_of_test_module(definition.node.node("init")),
         _ => false,
     }
 }
 
-fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
-}
-
 fn extended_from<'v>(definition: &Def<'v>) -> Option<Node<'v>> {
-    if is_const(definition) { definition.node.node("init").and_then(root_identifier) } else { None }
+    if is_const(definition) {
+        definition.node.node("init").and_then(root_identifier)
+    } else {
+        None
+    }
 }
 
 fn is_test_binding(scopes: &Scopes, identifier: Node) -> bool {
@@ -127,12 +172,16 @@ fn is_test_binding(scopes: &Scopes, identifier: Node) -> bool {
 }
 
 pub fn is_test_function_chain(node: Node) -> bool {
-    root_identifier(node).map(name).is_some_and(|root| SUITE_NAMES.contains(&root.as_str()) || CASE_NAMES.contains(&root.as_str()))
+    root_identifier(node)
+        .map(name)
+        .is_some_and(|root| SUITE_NAMES.contains(&root.as_str()) || CASE_NAMES.contains(&root.as_str()))
 }
 
 pub fn chain_has_property(callee: Node, wanted: &str) -> bool {
     links(callee).into_iter().any(|link| {
-        link.is("MemberExpression") && !link.flag("computed") && link.node("property").and_then(|property| property.name()).as_deref() == Some(wanted)
+        link.is("MemberExpression")
+            && !link.flag("computed")
+            && link.node("property").and_then(|property| property.name()).as_deref() == Some(wanted)
     })
 }
 
@@ -149,7 +198,9 @@ fn is_inline_function(node: Node) -> bool {
 }
 
 pub fn callback_of(call: Node) -> Option<Node> {
-    call.nodes("arguments").into_iter().find(|argument| is_inline_function(*argument))
+    call.nodes("arguments")
+        .into_iter()
+        .find(|argument| is_inline_function(*argument))
 }
 
 /// `resolveFunction`: the function a name stands for, when it has one definition.
@@ -176,7 +227,13 @@ fn test_function_of<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Node<
         if is_inline_function(argument) {
             return Some(argument);
         }
-        resolved_function(scopes, Some(argument)).or_else(|| if argument.is("CallExpression") { callback_of(argument) } else { None })
+        resolved_function(scopes, Some(argument)).or_else(|| {
+            if argument.is("CallExpression") {
+                callback_of(argument)
+            } else {
+                None
+            }
+        })
     })
 }
 
@@ -186,14 +243,22 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 
 pub fn callback_owner(function: Option<Node>) -> Option<Node> {
     let function = function?;
-    function.parent().filter(|parent| parent.is("CallExpression") && parent.nodes("arguments").contains(&function))
+    function
+        .parent()
+        .filter(|parent| parent.is("CallExpression") && parent.nodes("arguments").contains(&function))
 }
 
 /// `testCallback`: the function a case call runs, when the call is a real case of a test runner.
 pub fn test_callback<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Node<'s>> {
     let callee = call.node("callee")?;
-    let root = if is_case_call(call) { root_identifier(callee) } else { None }?;
-    let called = call.parent().is_some_and(|parent| parent.has("callee") && parent.node("callee") == Some(call));
+    let root = if is_case_call(call) {
+        root_identifier(callee)
+    } else {
+        None
+    }?;
+    let called = call
+        .parent()
+        .is_some_and(|parent| parent.has("callee") && parent.node("callee") == Some(call));
     if called || NOT_TESTS.iter().any(|name| chain_has_property(callee, name)) || !is_test_binding(scopes, root) {
         return None;
     }
@@ -205,6 +270,9 @@ pub fn is_nested_test(scopes: &Scopes, node: Node) -> bool {
         return false;
     }
     let call = node.parent().filter(|parent| parent.is("CallExpression"));
-    let outer = call.and_then(|call| call.parent()).filter(|parent| parent.is("CallExpression"));
-    call.is_some_and(|call| test_callback(scopes, call) == Some(node)) || outer.is_some_and(|outer| test_callback(scopes, outer) == Some(node))
+    let outer = call
+        .and_then(|call| call.parent())
+        .filter(|parent| parent.is("CallExpression"));
+    call.is_some_and(|call| test_callback(scopes, call) == Some(node))
+        || outer.is_some_and(|outer| test_callback(scopes, outer) == Some(node))
 }

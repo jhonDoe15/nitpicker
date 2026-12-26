@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filesEndingWith } from '../../../../shared/filesystem.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import {
   type SpotbugsEnginePlan,
@@ -8,6 +7,11 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
+import {
+  leftToSpotbugs,
+  processorArgumentReason,
+} from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
@@ -19,6 +23,10 @@ import {
   buildDirectoryOf,
   generatedRoots,
 } from '../generated/generated-roots.mts';
+import { declaresNothing } from './codeless-source.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
+import { javaFiles } from '../lint/java-files.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 export type SpotbugsEngineInput = {
   readonly compileClasspath: readonly string[];
@@ -38,6 +46,7 @@ type PlanOptions = {
   readonly auxiliary: readonly string[];
   readonly javaHome: string;
   readonly analyzeGenerated: boolean;
+  readonly log?: EngineHooks['log'];
 };
 
 export function existingEntries(outputDirectory: string, entries: readonly string[]): string[] {
@@ -60,11 +69,7 @@ function compiledFrom({ root, file }: SourceFile, { classes, named }: ClassLooku
   if (UNCOMPILED.has(path.basename(relative))) {
     return true;
   }
-  const base = path.resolve(classes);
-  const classFile = path.resolve(base, relative.replace(/\.java$/u, '.class'));
-  if (!classFile.startsWith(`${base}${path.sep}`)) {
-    return false;
-  }
+  const classFile = insideFolder(classes, relative.replace(/\.java$/u, '.class'), 'Class file');
   return (
     existsSync(classFile) || sourceNamesIn(path.dirname(classFile), named).has(path.basename(file))
   );
@@ -93,6 +98,30 @@ function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<strin
   );
   named.set(directory, names);
   return names;
+}
+
+const ENGINE_LOG = process.stderr;
+
+export function noteLeftToSpotbugs(reportDir: string, reason: string): void {
+  leftToSpotbugs(reportDir, reason, { log: ENGINE_LOG });
+}
+
+function declinedReason(
+  compiler: CompilerSettings,
+  sources: readonly SourceFile[],
+  lookup: ClassLookup,
+): string | undefined {
+  const uncompiled = sources.find(
+    (source) => !(compiledFrom(source, lookup) || declaresNothing(source.file)),
+  );
+  if (uncompiled !== undefined) {
+    return `it found no class file for ${uncompiled.file}`;
+  }
+  const option =
+    compiler.proc === 'none'
+      ? undefined
+      : compiler.compilerArgs.find((argument) => PROCESSOR_OPTIONS.has(argument));
+  return option === undefined ? undefined : processorArgumentReason(option);
 }
 
 const PROCESSOR_OPTIONS = new Set([
@@ -132,10 +161,11 @@ export function spotbugsEnginePlan({
   auxiliary,
   javaHome,
   analyzeGenerated,
+  log,
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
-    filesEndingWith([root], '.java').map((file) => ({ root, file })),
+    javaFiles(walkedRoots(module, [root])).map((file) => ({ root, file })),
   );
   const generated = [
     ...generatedRoots(module, module.sourceRoots),
@@ -143,11 +173,9 @@ export function spotbugsEnginePlan({
   ].filter((root) => existsSync(root));
   const named: SourceNames = new Map();
   const lookup = { classes: module.outputDirectory, named };
-  const compiled = sources.every((source) => compiledFrom(source, lookup));
-  const declaredProcessors =
-    compiler.proc !== 'none' &&
-    compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument));
-  if (!compiled || declaredProcessors) {
+  const reason = declinedReason(compiler, sources, lookup);
+  if (reason !== undefined) {
+    leftToSpotbugs(reportDir, reason, { log });
     return undefined;
   }
   return {
@@ -193,6 +221,9 @@ export function startSpotbugsEngine(
     auxiliary,
     javaHome: jdkHome(engine.environment),
     analyzeGenerated,
+    log: ENGINE_LOG,
   });
-  return plan === undefined ? undefined : startSpotbugsOnEngine(plan, engine.environment);
+  return plan === undefined
+    ? undefined
+    : startSpotbugsOnEngine(plan, engine.environment, { log: ENGINE_LOG });
 }

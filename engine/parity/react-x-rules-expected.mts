@@ -1,6 +1,7 @@
 // Writes what the React preset's react-x, react-dom and react-web-api rules report for a list of files, without the
 // preset's hints, for comparison with
-// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rules>`.
+// `nitpicker-engine typescript-lint --files <list> --rules <rules>`.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/react-x-rules-expected.mts <list> <out.json> <rules>
 // Each line of the list is the path to read, a tab, and the path to report.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -28,7 +29,7 @@ const config = [
     files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: reactPlugins,
-    rules: Object.fromEntries(rules.split(',').map((rule) => [rule, 'error'])),
+    rules: Object.fromEntries(rules.split(',').map((rule) => [rule, 'error' as const])),
   },
 ];
 const rows: unknown[][] = [];

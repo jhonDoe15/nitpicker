@@ -1,12 +1,15 @@
+import { labelOfTag } from '../../../../logic/bitvectors/widths.mts';
 import { nodesOf, present, rebuild } from '../../../../near-duplicates/tree/nodes.mts';
+import type { WidthLabel } from '../../../../logic/typed/term-types.mts';
 import type { FlowNode, FlowScope } from '../../typed/decided-types.mts';
 
 type Sides = readonly [FlowNode, FlowNode];
 
 const OBJECTS = 'java.util.Objects';
-const EXACT_BOXES = new Map([
-  ['Integer', /^(?:0x[\da-f]+|0b[01]+|\d+)$/iu],
-  ['Long', /^(?:0x[\da-f]+|0b[01]+|\d+)l$/iu],
+const BOX_WIDTHS = new Map<string, WidthLabel>([
+  ['Integer', 'int'],
+  ['Long', 'long'],
+  ['Character', 'char'],
 ]);
 
 function isValueLiteral(node: FlowNode): boolean {
@@ -22,11 +25,9 @@ function isBoxed(literal: FlowNode, other: FlowNode, scope: FlowScope): boolean 
   if (literal.kind !== 'literal') {
     return false;
   }
-  if (type === 'Character') {
-    return literal.literal === 'char';
-  }
-  const exact = type === undefined ? undefined : EXACT_BOXES.get(type);
-  return literal.literal === 'number' && exact?.test(literal.value ?? '') === true;
+  const width = type === undefined ? undefined : BOX_WIDTHS.get(type);
+  const written = literal.bits === undefined ? undefined : labelOfTag(literal);
+  return width !== undefined && (written ?? literal.literal) === width;
 }
 
 function isValueEquality([left, right]: Sides, scope: FlowScope): boolean {
@@ -38,16 +39,35 @@ function isValueEquality([left, right]: Sides, scope: FlowScope): boolean {
   );
 }
 
+function equalsCallee(call: FlowNode): FlowNode | undefined {
+  const [callee] = call.children;
+  const isEquals = callee?.kind === 'member' && callee.value === 'equals';
+  return call.kind === 'call' && isEquals ? callee : undefined;
+}
+
+function isObjectsClass(owner: FlowNode | undefined): boolean {
+  return owner?.kind === 'name' && owner.binding === 'free' && owner.value === OBJECTS;
+}
+
+function argumentSides(passed: readonly FlowNode[]): Sides | undefined {
+  return passed.length === 2 ? [present(passed[0]), present(passed[1])] : undefined;
+}
+
+function receiverSides(
+  owner: FlowNode | undefined,
+  passed: readonly FlowNode[],
+): Sides | undefined {
+  return passed.length === 1 && owner !== undefined ? [owner, present(passed[0])] : undefined;
+}
+
 function equalsSides(call: FlowNode): Sides | undefined {
-  const [callee, ...passed] = call.children;
-  if (call.kind !== 'call' || callee?.kind !== 'member' || callee.value !== 'equals') {
+  const callee = equalsCallee(call);
+  if (callee === undefined) {
     return undefined;
   }
+  const passed = call.children.slice(1);
   const [owner] = callee.children;
-  if (owner?.kind === 'name' && owner.binding === 'free' && owner.value === OBJECTS) {
-    return passed.length === 2 ? [present(passed[0]), present(passed[1])] : undefined;
-  }
-  return passed.length === 1 && owner !== undefined ? [owner, present(passed[0])] : undefined;
+  return isObjectsClass(owner) ? argumentSides(passed) : receiverSides(owner, passed);
 }
 
 function equalityOf(call: FlowNode, scope: FlowScope): FlowNode | undefined {

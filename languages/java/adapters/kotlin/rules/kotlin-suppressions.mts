@@ -1,24 +1,22 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
+import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { closingIndex } from '../scan/kotlin-source.mts';
-import { LITERAL_MARK, maskKotlinSource } from './kotlin-literals.mts';
+import { LITERAL_MARK, maskKotlinSource } from '../../../source/kotlin/kotlin-literals.mts';
 import {
   compilerWarningRule,
   isBannedSuppression,
   isUnusedCodeSuppression,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 
 type Annotation = { code: string; start: number; end: number };
 type Use = { token: string; annotation: Annotation };
-
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const createIdentityCounter: () => (identity: string) => string = untypedCreateIdentityCounter;
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 
 const SUPPRESS_ANNOTATION =
   /@\[?(?:\w+:)?(?:(?:kotlin|java\.lang)\.)?Suppress(?:Warnings)?\s*\(((?:"[^"]*"|[^")])*)\)/g;
@@ -41,7 +39,7 @@ function typeBody(code: string, keywordIndex: number): string {
   const lines = code.slice(keywordIndex).split('\n');
   const header: string[] = [];
   for (const line of lines) {
-    const indented = (/^\s*/.exec(line)?.[0] ?? '').length > indent;
+    const indented = line.length - line.trimStart().length > indent;
     if (header.length > 0 && !indented && !STATEMENT_START.test(line)) {
       break;
     }
@@ -71,7 +69,7 @@ function hidesUnusedParameter({ code, start, end }: Annotation): boolean {
     return DECLARES_PARAMETERS.test(code);
   }
   const rest = code.slice(end);
-  const afterAnnotations = end + (LEADING.exec(rest)?.[0] ?? '').length;
+  const afterAnnotations = end + textOf(LEADING.exec(rest)?.[0]).length;
   const tail = code.slice(afterAnnotations);
   const keyword = DECLARATION.exec(tail)?.[1];
   if (keyword === undefined) {
@@ -89,7 +87,7 @@ function suppressionUses(source: string): Use[] {
     const [text = '', argumentText = ''] = match;
     const annotation = { code, start: match.index, end: match.index + text.length };
     return [...argumentText.matchAll(LITERAL_MARK)].map(([, index]) => ({
-      token: literals[Number(index)] ?? '',
+      token: textOf(literals[Number(index)]),
       annotation,
     }));
   });
@@ -161,7 +159,7 @@ export function readSuppressionFindings(
   const compiled = new Set(filesOf(projectRoot, sourceRoots));
   return filesOf(projectRoot, [...sourceRoots, ...testRoots]).flatMap((file) => {
     const next = createIdentityCounter();
-    return suppressionUses(readFileSync(path.join(projectRoot, file), 'utf8'))
+    return suppressionUses(readFileSync(insideFolder(projectRoot, file, 'Kotlin source'), 'utf8'))
       .filter((use) => isBanned(use, compiled.has(file)))
       .map(({ token }) => suppressionFinding(file, token, next(`suppress:${token}`)));
   });

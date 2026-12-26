@@ -1,5 +1,6 @@
 import ast
 import re
+from nodes.enclosing import ancestors
 
 IDENTIFIER = re.compile(
     r"(?:^|_)(?:id|ids|uuid|guid|key|token|code|slug|hash|status|type|role|kind|"
@@ -65,13 +66,6 @@ def climbed(node, context):
         current = context.parents[id(parent)] if isinstance(parent, ast.Attribute) else parent
 
 
-def ancestors(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None:
-        yield parent
-        parent = context.parents.get(id(parent))
-
-
 def is_method_call(call, names):
     return isinstance(call.func, ast.Attribute) and call.func.attr in names
 
@@ -112,7 +106,7 @@ def argument_lookup(call, argument, context):
     return sql_call(call, argument)
 
 
-def keyword_lookup(keyword, call, context):
+def keyword_lookup(keyword, call):
     column = keyword.arg.split("__")[0] if keyword.arg else ""
     return is_method_call(call, LOOKUP_CALLS) and bool(column) and not is_identifier_name(column)
 
@@ -122,7 +116,7 @@ def reaches_lookup(node, context):
     parent = context.parents.get(id(top))
     if isinstance(parent, ast.keyword):
         call = context.parents.get(id(parent))
-        return isinstance(call, ast.Call) and keyword_lookup(parent, call, context)
+        return isinstance(call, ast.Call) and keyword_lookup(parent, call)
     if isinstance(parent, ast.Compare) and any(isinstance(op, ast.Eq) for op in parent.ops):
         return inside_lookup(parent, context)
     if isinstance(parent, ast.Call) and top in parent.args:

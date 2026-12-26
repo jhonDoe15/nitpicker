@@ -1,12 +1,10 @@
 import type { FixFile, FixSettings, FixStep } from '../../../../core/fix/typed/fix-types.mts';
-import {
-  fixerError,
-  formatNotes,
-  readBytes,
-  withFixedLineEndingsOf,
-  writeTexts,
-  type Bytes,
-} from '../../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../../core/fix/typed/command-types.mts';
+import { fixerError } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../../core/fix/tool-steps/fix-files.mts';
+import { withFixedLineEndingsOf } from '../../../../core/fix/tool-steps/rewrite/line-endings.mts';
+import { writeTexts } from '../../../../core/fix/engine/write-texts.mts';
 import type { Layout } from '../typed/fix-views.mts';
 import { planCodeFixes } from './plan-code-fixes.mts';
 
@@ -17,11 +15,8 @@ type Planned = ReturnType<typeof planCodeFixes>;
 
 const TOOL = 'typescript code fixes';
 
-function plan(settings: CodeFixSettings, files: readonly FixFile[], before: Bytes): Planned {
-  const sources = files.map(({ path: name }) => ({
-    name,
-    text: before.get(name)?.toString('utf8') ?? '',
-  }));
+function plan(settings: CodeFixSettings, before: Bytes): Planned {
+  const sources = [...before].map(([name, bytes]) => ({ name, text: bytes.toString('utf8') }));
   return planCodeFixes({
     projectRoot: settings.projectRoot,
     javascript: settings.layout.javascript,
@@ -31,13 +26,18 @@ function plan(settings: CodeFixSettings, files: readonly FixFile[], before: Byte
 }
 
 function writePlanned(settings: CodeFixSettings, before: Bytes, planned: Planned) {
-  const items = [...planned.texts]
-    .map(([name, text]) => ({
+  const items = [...before]
+    .flatMap(([name, bytes]) => {
+      const fixed = planned.texts.get(name);
+      return fixed === undefined ? [] : [{ name, bytes, original: bytes.toString('utf8'), fixed }];
+    })
+    .map(({ name, bytes, original, fixed }) => ({
       name,
-      bytes: before.get(name),
-      text: withFixedLineEndingsOf(before.get(name)?.toString('utf8') ?? '', text),
+      bytes,
+      original,
+      text: withFixedLineEndingsOf(original, fixed),
     }))
-    .filter(({ name, text }) => text !== before.get(name)?.toString('utf8'));
+    .filter(({ original, text }) => text !== original);
   return writeTexts(settings.writer, items, TOOL);
 }
 
@@ -47,7 +47,7 @@ export function codeFixStep(settings: CodeFixSettings, files: readonly FixFile[]
   }
   const before = readBytes(settings.projectRoot, files);
   try {
-    const planned = plan(settings, files, before);
+    const planned = plan(settings, before);
     const { written, changedMeanwhile, unwritable } = writePlanned(settings, before, planned);
     const kept = new Set(written);
     return {

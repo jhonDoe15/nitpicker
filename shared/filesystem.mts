@@ -12,7 +12,7 @@ import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import { depthFirst } from './traversal.mts';
 
-const ABSENT_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR']);
+const ABSENT_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
 
 export function pathInside(root: string, relative: string): string | undefined {
   const full = path.resolve(root, relative);
@@ -21,6 +21,14 @@ export function pathInside(root: string, relative: string): string | undefined {
     return undefined;
   }
   return full;
+}
+
+export function readOptional(
+  root: string | undefined,
+  relative: string | undefined,
+): string | undefined {
+  const file = root === undefined || relative === undefined ? undefined : path.join(root, relative);
+  return file !== undefined && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
 export function readBoundedText(root: string, file: string, maxBytes: number): string | undefined {
@@ -44,14 +52,15 @@ export function isDirectory(directory: string): boolean {
 
 export function isStrictlyInside(parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  const outside = relative === '..' || relative.startsWith(`..${path.sep}`);
+  return relative !== '' && !outside && !path.isAbsolute(relative);
 }
 
 export function readTextIfExists(file: string): string {
   try {
     return readFileSync(file, 'utf8');
   } catch (error) {
-    if (error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code)) {
+    if (isAbsent(error)) {
       return '';
     }
     throw error;
@@ -100,6 +109,21 @@ function skipNoDirectory(_absolute: string, _entry: Dirent): boolean {
   return false;
 }
 
+export function isAbsent(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code);
+}
+
+function entriesOf(frame: Frame): Dirent[] {
+  try {
+    return readdirSync(frame.absolute, { withFileTypes: true });
+  } catch (error) {
+    if (frame.entry !== undefined && isAbsent(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export function* filesUnder(
   root: string,
   { skipDirectory = skipNoDirectory, includeLinks }: FilesUnderOptions = {},
@@ -108,7 +132,7 @@ export function* filesUnder(
     if (frame.entry && (!frame.entry.isDirectory() || skipDirectory(frame.absolute, frame.entry))) {
       return [];
     }
-    return readdirSync(frame.absolute, { withFileTypes: true }).map((entry) => ({
+    return entriesOf(frame).map((entry) => ({
       absolute: path.join(frame.absolute, entry.name),
       entry,
     }));
@@ -120,17 +144,42 @@ export function* filesUnder(
   }
 }
 
-export function writeLines<T>(
-  file: string,
+function writeAndClose<T>(
+  descriptor: number,
   items: readonly T[],
   lineOf: (item: T) => string,
 ): void {
-  const descriptor = openSync(file, 'w');
   try {
     for (const item of items) {
       writeSync(descriptor, `${lineOf(item)}\n`);
     }
   } finally {
     closeSync(descriptor);
+  }
+}
+
+export function writeLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'w'), items, lineOf);
+}
+
+export function writeNewLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'wx'), items, lineOf);
+}
+
+export function readJsonFile(file: string): unknown {
+  const text = readFileSync(file, 'utf8');
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch (error) {
+    throw new SyntaxError(`${file} is not valid JSON, so it cannot be read`, { cause: error });
   }
 }

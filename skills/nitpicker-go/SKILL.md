@@ -40,7 +40,8 @@ report it and lists only those findings. A focused run is never a pass either: t
    unformatted before your change is left as it is: format the lines you changed there with the
    command the finding prints. Then it runs `go vet`, `go test` and its own checks on the merge base
    and on head with the Go toolchain on the `PATH`. It takes minutes and prints a progress line for
-   each slow analyzer.
+   each slow analyzer. To look at the fixes first, run `npx nitpicker --fix --dry-run`: it changes
+   no file and writes `fix.patch` and `fixes.json` to the output folder.
 3. Act on the exit code:
    - 0: done, unless you narrowed the run with `--analyzer` or `--label`: the summary then says
      `Ran only: ...`, `Only findings labeled ...` or names the skipped checks, and you run the gate
@@ -54,8 +55,10 @@ report it and lists only those findings. A focused run is never a pass either: t
      [troubleshooting](https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md),
      the fix is there.
 
-   If the console output is cut off, read `reports/quality/diff/report.txt`, then
-   `new-findings.json` and `tool-errors.json` in the same folder.
+   The summary lists findings by file and function. If it leaves some out, print the rest of a file
+   with `npx nitpicker show --path <file>`. If the console output is cut off, read
+   `reports/quality/diff/report.txt`, then `new-findings.json` and `tool-errors.json` in the same
+   folder.
 
    A note such as `Note: 1 existing lint finding in edited code (not failing, no more than before)`
    or a "Touched, still over limit" list names held findings in code you edited. It never fails the
@@ -64,10 +67,11 @@ report it and lists only those findings. A focused run is never a pass either: t
 4. Never suppress: no `//nolint`, `//lint:ignore`, build tags that hide a file from the checks,
    config `exclude`/`exceptions`, legacy entries, or weakened tests (`t.Skip` added to get past a
    failure). If a finding seems wrong, stop and ask.
-5. Code that is right despite a rule: a finding message may end with the `exceptions` entry that
-   would accept it (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`).
-   That entry is for a human reviewer. Never add one, and never fill in its `reason`, to get past
-   the gate: stop and ask a human, and quote the finding with its entry.
+5. Code that is right despite a rule: in the full report, a finding message may end with the
+   `exceptions` entry that would accept it
+   (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`). That entry is for a
+   human reviewer. Never add one, and never fill in its `reason`, to get past the gate: stop and ask
+   a human, and quote the finding with its entry.
 
 Before you change code other packages use, or fix a bug, read
 [beyond-the-gate.md](beyond-the-gate.md). Why each rule is here: [SOURCES.md](SOURCES.md).
@@ -120,7 +124,7 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`duplicate-definition`), and so does editing one of two copies away from the other
   (`sibling-copy-edit`): keep one copy, exported from one package. A function proved to copy
   another in a few values or in how its logic is written fails too (`near-duplicate`): extract one
-  function with the changed values as parameters.
+  function with the changed values as parameters, generic or over an interface where types changed.
 - A condition that the guards before it already decide fails (`decided-condition`: `if n > 20` after
   `if n > 10 { return }`, or `err != nil` again after `if err != nil { return err }`): remove it, or
   fix the condition you meant. A condition with an exactly equivalent shorter form fails
@@ -167,17 +171,17 @@ releases the file; calling it twice returns an error.`). Keep the prose to 5 lin
   (`lines[0] = x`, `delete(m, k)`, `sort.Strings(c.Lines())`) fails `mutable-state-escape`. Return a
   copy (`slices.Clone`) or add the operation to the type.
 - Pass a function the values it reads. A struct of 5 or more fields handed whole through 2 or more
-  functions that read a third of it is reported by `context-threading` (report-only); pass those
-  values, or a small struct with just them.
+  functions that read one field of it is reported by `context-threading` (report-only); pass those
+  value, or a narrower type that has it.
 - A lifecycle the project lists in `protocols` (`Begin` with `Commit` or `Rollback`) is closed with
   a `defer` in the function that opens it; a close after the work that is not deferred is skipped
   by an early `return` (`protocol-contract` fails). Three functions repeating the same
-  three calls on one type are reported by `caller-protocol` (report-only): give the type one method
+  three calls in a row on one type are reported by `caller-protocol` (report-only): give the type one method
   that does them all.
 - A function whose whole body is `return other(a, b)` into another file, called through a second
   such function, is a pass-through chain (`forwarding-chain`, report-only): call the last function
   where the first is used, or let a hop own something (a conversion, a default, a dependency).
-- A struct whose methods serve two groups of callers that never meet and share no field
+- A struct whose methods serve two groups of callers that never meet and share no field, each using its own
   (`disjoint-consumer-groups`, report-only) is two types: split it by who calls what.
 - The same three parameters in exported functions of three files
   (`data-clump`, report-only): give them one struct that owns their rules.

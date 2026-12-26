@@ -14,6 +14,8 @@ type Message = {
   readonly spans: readonly Span[];
   readonly kind?: string;
   readonly srcPath?: string;
+  readonly notes?: readonly string[];
+  readonly manifestPath?: string;
 };
 
 function spanJson(span: Span): object {
@@ -45,20 +47,24 @@ export function compilerMessage({
   spans,
   kind = 'lib',
   srcPath = '/work/src/lib.rs',
+  notes = [],
+  manifestPath,
 }: Message): string {
   return JSON.stringify({
     reason: 'compiler-message',
+    manifest_path: manifestPath,
     target: { kind: [kind], src_path: srcPath },
     message: {
       level,
       code: code === undefined ? null : { code },
       message: text,
       spans: spans.map(spanJson),
+      children: notes.map((note) => ({ level: 'note', message: note })),
     },
   });
 }
 
-export function metadataJson(workspaceRoot: string, edition = '2021'): string {
+export function metadataJson(workspaceRoot: string, edition = '2021', folder = '.'): string {
   return JSON.stringify({
     workspace_root: workspaceRoot,
     workspace_members: ['demo 0.1.0'],
@@ -66,7 +72,7 @@ export function metadataJson(workspaceRoot: string, edition = '2021'): string {
       {
         id: 'demo 0.1.0',
         name: 'demo',
-        manifest_path: `${workspaceRoot}/Cargo.toml`,
+        manifest_path: `${workspaceRoot}/${folder === '.' ? '' : `${folder}/`}Cargo.toml`,
         edition,
         targets: [{ kind: ['lib'], src_path: `${workspaceRoot}/src/lib.rs` }],
       },
@@ -82,6 +88,7 @@ export function replyingContext(
   const calls: (readonly string[])[] = [];
   const context: RustContext = {
     projectRoot,
+    liveRoot: projectRoot,
     environment: {},
     spawn: (_program, args) => {
       calls.push(args);

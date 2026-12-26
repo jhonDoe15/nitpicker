@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, type Subjected, scanKotlinSource } from '../typed/typed-scan.mts';
-import { foundRuleLines as found } from '../typed/scan-found.mts';
-import {
-  booleanFlags as untypedBooleanFlags,
-  catchOnlyLogs as untypedCatchOnlyLogs,
-  swallowedCatchBlocks as untypedSwallowedCatchBlocks,
-} from './catches.mts';
-
-const booleanFlags: Check<Subjected> = untypedBooleanFlags;
-const catchOnlyLogs: Check<Ruled> = untypedCatchOnlyLogs;
-const swallowedCatchBlocks: (code: string) => Set<number> = untypedSwallowedCatchBlocks;
+import { scanKotlinSource } from '../kotlin-source.mts';
+import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
+import { booleanFlags, catchOnlyLogs, swallowedCatchBlocks } from './catches.mts';
 
 function guarded(handler: string[], { type = 'IOException', name = 'e' } = {}) {
   return `fun load(): String? {\n    try {\n        return read()\n    } catch (${name}: ${type}) {\n${handler.map((line: string) => `        ${line}`).join('\n')}\n    }\n    return null\n}\n`;
@@ -58,6 +50,62 @@ describe('catchOnlyLogs', () => {
     ['a qualified interrupt type', ['return null'], { type: 'java.lang.InterruptedException' }],
   ])('passes a catch with %s', (_name, handler, options) => {
     expect(found(catchOnlyLogs, guarded(handler, options))).toEqual([]);
+  });
+
+  const probed = (tried: string, answer: string, type = 'ClassCastException') =>
+    `fun holds(element: Any?): Any? {\n    return try {\n        ${tried}\n    } catch (e: ${type}) {\n        ${answer}\n    }\n}\n`;
+
+  it.each([
+    ['super.contains(element)', 'false'],
+    ['backing.keys.contains(element as K)', 'false'],
+    ['backing[element]', 'null'],
+    ['items.indexOf(element)', '-1'],
+    ['backing[element as K]', 'null'],
+  ])('passes a collection probe %s that answers for a wrong type', (tried, answer) => {
+    expect(found(catchOnlyLogs, probed(tried, answer))).toEqual([]);
+  });
+
+  it.each([
+    ['store.load(element)', 'false', 'ClassCastException'],
+    ['backing.get(element) as String', 'null', 'ClassCastException'],
+    ['check(backing.get(element))', 'false', 'ClassCastException'],
+    ['backing.contains(element)', 'true', 'ClassCastException'],
+    ['backing.contains(element)', 'false', 'RuntimeException'],
+    ['future.get()', 'null', 'ClassCastException'],
+    ['loadAll().contains(element)', 'false', 'ClassCastException'],
+    ['backing.contains(element)', 'false', 'NullPointerException'],
+  ])('flags %s answering %s for %s', (tried, answer, type) => {
+    expect(found(catchOnlyLogs, probed(tried, answer, type))).toEqual([
+      ['CatchOnlyLogsOrReturnsDefault', 4],
+    ]);
+  });
+
+  const clause = (type: string, answer: string) => `catch (e: ${type}) {\n        ${answer}\n    }`;
+  const twice = (first: string, second: string) =>
+    `fun holds(element: Any?): Boolean {\n    try {\n        return backing.contains(element)\n    } ${first} ${second}\n}\n`;
+
+  it('passes a null check caught beside the wrong type', () => {
+    const wrong = clause('ClassCastException', 'return false');
+    const none = clause('NullPointerException', 'return false');
+
+    expect(found(catchOnlyLogs, twice(wrong, none))).toEqual([]);
+    expect(found(catchOnlyLogs, twice(none, wrong))).toEqual([]);
+  });
+
+  it('flags a null check whose wrong type is caught by another try', () => {
+    const attempt = (type: string) =>
+      `    try {\n        return backing.contains(element)\n    } ${clause(type, 'return false')}\n    prepare()\n`;
+    const text = `fun holds(element: Any?): Boolean {\n${attempt('NullPointerException')}${attempt('ClassCastException')}}\n`;
+
+    expect(found(catchOnlyLogs, text)).toEqual([['CatchOnlyLogsOrReturnsDefault', 4]]);
+  });
+
+  it('passes a log before a throw, and flags one the code goes on after', () => {
+    const logged = (next: string) =>
+      `fun load() {\n    try {\n        read()\n    } catch (e: IOException) {\n        log.warn("failed", e)\n    }\n    ${next}\n}\n`;
+
+    expect(found(catchOnlyLogs, logged('throw IllegalStateException("not read")'))).toEqual([]);
+    expect(found(catchOnlyLogs, logged('write()'))).toHaveLength(1);
   });
 
   it('passes the catch of a retry loop', () => {
@@ -223,6 +271,23 @@ describe('booleanFlags', () => {
       'fun render(bold: Boolean): String {\n    val bold = compute()\n    if (bold) return "b"\n    return ""\n}\n',
     ],
   ])('passes %s', (_name, source) => {
+    expect(found(booleanFlags, source)).toEqual([]);
+  });
+});
+
+describe('text that only looks like a handler or a flag', () => {
+  it.each([
+    'fun f() {\n    log()\n    catch (e: Exception) { log("x") }\n}\n',
+    'fun f() {\n    run { work() } catch (e: Exception) { log("x") }\n}\n',
+  ])('reports the logging catch with no try before it in %j', (source) => {
+    expect(found(catchOnlyLogs, source).map(([rule]) => rule)).toEqual([
+      'CatchOnlyLogsOrReturnsDefault',
+    ]);
+  });
+
+  it('finds no flag in a function without a body', () => {
+    const source = 'interface Loads {\n    fun load(fast: Boolean)\n}\n';
+
     expect(found(booleanFlags, source)).toEqual([]);
   });
 });

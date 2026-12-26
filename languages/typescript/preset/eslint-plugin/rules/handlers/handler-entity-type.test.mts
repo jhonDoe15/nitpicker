@@ -1,4 +1,4 @@
-import { rule } from './handler-entity-type.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedProject, writeCustomPrismaClient } from '../contracts/test-support/typed-project.mts';
 
 const { write, tester, folder } = typedProject('nitpicker-handler-entity-');
@@ -58,7 +58,7 @@ function entity(site: string, name: string, orm: string): ExpectedError {
   return { messageId: 'entity', data: { site, entity: name, orm } };
 }
 
-tester.run('handler-entity-type', rule, {
+tester.run('handler-entity-type', {
   valid: [
     source(
       `${ENTITIES}${NEST}@Controller('users')\nexport class UsersController { @Get() list(): Promise<UserView[]> { return Promise.resolve([]); } helper(): UserEntity { return new UserEntity(); } }`,
@@ -152,6 +152,54 @@ tester.run('handler-entity-type', rule, {
           entity('UsersController.list', 'UserEntity', 'TypeORM'),
         ],
       },
+    ),
+  ],
+});
+
+typescriptRuleTester().run('handler-entity-type without type information', {
+  valid: ['export class Users { list(): UserEntity[] { return []; } }'],
+  invalid: [],
+});
+
+tester.run('handler-entity-type shapes that are not routes or responses', {
+  valid: [
+    source(
+      `${ENTITIES}class Response { static json(body: unknown): void { void body; } }\nResponse.json(new UserEntity());`,
+    ),
+    source(`${ENTITIES}export default function (): UserEntity { return new UserEntity(); }`, {
+      file: 'route.ts',
+    }),
+    source(`${ENTITIES}export const [GET] = (): UserEntity[] => [];`, { file: 'route.ts' }),
+    source(`${ENTITIES}export let GET: () => UserEntity;\nlet total = 0;\ntotal = 1;`, {
+      file: 'route.ts',
+    }),
+    source(
+      `${NEST}declare const Mixed: new () => { a: string } & { b: number };\nexport class Row extends Mixed {}\n@Controller('rows')\nexport class RowsController { @Get() one(): Row { return new Row(); } }`,
+    ),
+  ],
+  invalid: [
+    source(
+      `${ENTITIES}${NEST}export default @Controller('users') class { @Get() list(): Promise<UserEntity[]> { return Promise.resolve([]); } }`,
+      { errors: [entity('controller.list', 'UserEntity', 'TypeORM')] },
+    ),
+  ],
+});
+
+write(
+  'node_modules/@mikro-orm/core/index.d.ts',
+  'export declare function Entity(): ClassDecorator;\n',
+);
+write(
+  'src/main/features/users/team.entity.ts',
+  "import { Entity } from '@mikro-orm/core';\n@Entity()\nexport class Team { name = ''; }\n",
+);
+
+tester.run('handler-entity-type: an ORM split over several packages', {
+  valid: [],
+  invalid: [
+    source(
+      `import { Team } from '../users/team.entity';\n${EXPRESS}export function getTeam(req: Request, res: Response): void { res.json(new Team()); }`,
+      { errors: [entity('res.json(...)', 'Team', 'MikroORM')] },
     ),
   ],
 });

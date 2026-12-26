@@ -1,19 +1,19 @@
 import { textOf } from '../../../../shared/values/readers.mts';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { spawnInvocation } from '../../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
-import {
-  directWriter,
-  linkSentence,
-  resolveHeadPolicy,
-  resolveLayoutFor,
-} from '../test-support/fix-test-support.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { resolveHeadPolicy, resolveLayoutFor } from '../test-support/fix-test-support.mts';
+import { directWriter } from '../../../../core/fix/engine/writer.mts';
 import project from './fixtures/project.json' with { type: 'json' };
-import { knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
+import { knipArguments, knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
 import { knipFixTypes } from './knip-fix-types.mts';
 import { tempProjects } from '../../preset/eslint-config/test-support/temp-projects.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const projectWith = tempProjects('nitpicker-knip-fix-test-');
 
@@ -103,6 +103,79 @@ describe('knipFixStep', () => {
     expect(read(root, 'src/lib.ts')).toBe(project['src/lib.ts']);
   });
 
+  it('hands the installed packages to the copy it works on', () => {
+    const root = projectWith({ ...project, 'node_modules/left-pad/package.json': '{}' });
+    const installed: string[] = [];
+    fix(root, ['package.json'], [], ({ cwd }) => {
+      installed.push(...readdirSync(path.join(textOf(cwd), 'node_modules')));
+      return { status: 0, stdout: '', stderr: '' };
+    });
+
+    expect(installed).toEqual(['left-pad']);
+  });
+
+  it('keeps a dependency that code loads by name', () => {
+    const root = createProject();
+    writeFileSync(
+      path.join(root, 'src/main.ts'),
+      "import { used } from './lib.js';\nconst PADS = { left: 'left-pad' };\nconsole.log(used(), await import(PADS[process.argv[2]]));\n",
+    );
+
+    expect(fix(root, ['package.json'])).toEqual({ toolErrors: [], notes: [] });
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('keeps dependencies when the engine cannot tell which ones code loads by name', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const root = createProject();
+
+    expect(fix(root, ['package.json'])).toEqual({ toolErrors: [], notes: [] });
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('keeps a dependency that the configuration excepts, and no other', () => {
+    const root = createProject();
+    const manifest = project['package.json'].replace(
+      '"1.3.0"',
+      '"1.3.0",\n        "spare": "1.0.0"',
+    );
+    writeFileSync(path.join(root, 'package.json'), manifest);
+    const exceptions = [
+      { rule: 'unused-dependency', paths: ['package.json'], packages: ['left-pad'], reason: 'r' },
+      {
+        rule: 'unused-dependency',
+        paths: ['other/package.json'],
+        packages: ['spare'],
+        reason: 'r',
+      },
+    ];
+
+    const result = knipFixStep(
+      settingsFor(root, {
+        headPolicy: { exceptions },
+        executeFixCommand: (invocation) => spawnInvocation(invocation, undefined),
+      }),
+      [{ path: 'package.json' }],
+    );
+
+    expect(result.notes).toEqual(['knip --fix rewrote package.json']);
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('reports a package.json that cannot be read', () => {
+    const root = createProject();
+    writeFileSync(path.join(root, 'package.json'), '{');
+
+    const { toolErrors, notes } = fix(root, ['package.json']);
+
+    expect(notes).toEqual([]);
+    expect(toolErrors).toHaveLength(1);
+    expect(read(root, 'package.json')).toBe('{');
+  });
+
   it('keeps a package.json that has no final newline without one', () => {
     const root = createProject();
     writeFileSync(path.join(root, 'package.json'), project['package.json'].trimEnd());
@@ -174,3 +247,11 @@ describe('knipFixStep', () => {
 function readdirNames(root: string): string[] {
   return readdirSync(root).toSorted();
 }
+
+describe('knipArguments', () => {
+  it('fails when knip is not installed', () => {
+    expect(() => knipArguments('knip.json', ['exports'], () => ({ binPath: undefined }))).toThrow(
+      new Error('knip is not installed'),
+    );
+  });
+});

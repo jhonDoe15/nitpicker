@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-mapped-copy-for-single-pass.mts';
 
 const tester = typescriptRuleTester();
 const WRITER = `function writeLines(out, items) { for (const item of items) out.write(\`\${JSON.stringify(item)}\\n\`); }`;
@@ -9,7 +8,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'copyForOnePass' }] };
 }
 
-tester.run('no-mapped-copy-for-single-pass', rule, {
+tester.run('no-mapped-copy-for-single-pass', {
   valid: [
     `${WRITER} export function f(out, findings) { writeLines(out, findings); }`,
     `${WRITER} export function f(out, findings) { writeLines(out, findings.slice(0, 10).map(toIssue)); }`,

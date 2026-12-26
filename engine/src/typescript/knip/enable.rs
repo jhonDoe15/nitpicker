@@ -36,19 +36,15 @@ pub fn enabled(plugin: &Plugin, workspace: &Workspace) -> Enabled {
         "never" => Enabled::No,
         "dependencies" => yes(has_dependency(&workspace.dependencies, &plugin.enablers)),
         "node" => Enabled::Yes,
-        "eslint" => yes(
-            has_dependency(&workspace.dependencies, &plugin.enablers) || name_matches(manifest, is_eslint_config),
-        ),
-        "jest" => yes(
-            has_dependency(&workspace.dependencies, &plugin.enablers)
-                || name_matches(manifest, |name| name.starts_with("jest-presets")),
-        ),
+        "eslint" => {
+            yes(has_dependency(&workspace.dependencies, &plugin.enablers) || name_matches(manifest, is_eslint_config))
+        }
+        "jest" => yes(has_dependency(&workspace.dependencies, &plugin.enablers)
+            || name_matches(manifest, |name| name.starts_with("jest-presets"))),
         "openclaw" => yes(manifest.get("openclaw").is_some()),
-        "pnpm" => yes(
-            package_manager_is(manifest, "pnpm@")
-                || is_file(dir, "pnpm-lock.yaml")
-                || is_file(dir, "pnpm-workspace.yaml"),
-        ),
+        "pnpm" => yes(package_manager_is(manifest, "pnpm@")
+            || is_file(dir, "pnpm-lock.yaml")
+            || is_file(dir, "pnpm-workspace.yaml")),
         "yarn" => yes(package_manager_is(manifest, "yarn@") || is_file(dir, "yarn.lock")),
         "travis" if is_file(dir, ".travis.yml") => Enabled::Undecided,
         "travis" => Enabled::No,
@@ -66,7 +62,11 @@ fn has_dependency(dependencies: &BTreeSet<String>, enablers: &[Enabler]) -> bool
     enablers.iter().any(|enabler| match enabler {
         Enabler::Name(name) => dependencies.contains(name),
         Enabler::Pattern { regex, flags } => {
-            let source = if flags.contains('i') { format!("(?i){regex}") } else { regex.clone() };
+            let source = if flags.contains('i') {
+                format!("(?i){regex}")
+            } else {
+                regex.clone()
+            };
             regex::Regex::new(&source).is_ok_and(|pattern| dependencies.iter().any(|name| pattern.is_match(name)))
         }
     })
@@ -77,11 +77,17 @@ fn is_eslint_config(name: &str) -> bool {
 }
 
 fn name_matches(manifest: &Value, test: impl Fn(&str) -> bool) -> bool {
-    manifest.get("name").and_then(Value::as_str).is_some_and(|name| !name.is_empty() && test(name))
+    manifest
+        .get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|name| !name.is_empty() && test(name))
 }
 
 fn package_manager_is(manifest: &Value, prefix: &str) -> bool {
-    manifest.get("packageManager").and_then(Value::as_str).is_some_and(|value| value.starts_with(prefix))
+    manifest
+        .get("packageManager")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with(prefix))
 }
 
 pub fn is_file(dir: &Path, name: &str) -> bool {
@@ -104,7 +110,9 @@ pub fn truthy(value: Option<&Value>) -> bool {
 }
 
 fn has_workflow_file(dir: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(dir.join(".github/workflows")) else { return false };
+    let Ok(entries) = std::fs::read_dir(dir.join(".github/workflows")) else {
+        return false;
+    };
     entries.flatten().any(|entry| {
         let name = entry.file_name().to_string_lossy().to_string();
         let extension = name.rfind('.').filter(|&dot| dot > 0).map(|dot| &name[dot..]);
@@ -116,11 +124,19 @@ fn bun(dir: &Path, manifest: &Value) -> Enabled {
     if is_file(dir, "bun.lock") || is_file(dir, "bun.lockb") {
         return Enabled::Yes;
     }
-    if scripts_mention(manifest, "bun") { Enabled::Undecided } else { Enabled::No }
+    if scripts_mention(manifest, "bun") {
+        Enabled::Undecided
+    } else {
+        Enabled::No
+    }
 }
 
 pub fn scripts_mention(manifest: &Value, text: &str) -> bool {
-    let scripts = manifest.get("scripts").and_then(Value::as_object).into_iter().flat_map(|scripts| scripts.values());
+    let scripts = manifest
+        .get("scripts")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|scripts| scripts.values());
     scripts.filter_map(Value::as_str).any(|script| script.contains(text))
 }
 

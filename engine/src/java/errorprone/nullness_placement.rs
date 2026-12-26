@@ -2,8 +2,9 @@
 //! nullness annotations are written, as Error Prone's `NullnessAnnotations` reads their simple names.
 use super::Context;
 use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::annotations_run::{before_spread, Written};
+use crate::java::annotations_run::{Written, before_spread};
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
@@ -23,7 +24,12 @@ pub(super) fn relevant(name: &str) -> bool {
 fn nullable_only(name: &str) -> bool {
     matches!(
         name,
-        "CheckForNull" | "PolyNull" | "MonotonicNonNull" | "MonotonicNonNullDecl" | "ProtoMethodMayReturnNull" | "ProtoMethodAcceptsNullParameter"
+        "CheckForNull"
+            | "PolyNull"
+            | "MonotonicNonNull"
+            | "MonotonicNonNullDecl"
+            | "ProtoMethodMayReturnNull"
+            | "ProtoMethodAcceptsNullParameter"
             | "ProtoPassThroughNullness"
     )
 }
@@ -31,12 +37,15 @@ fn nullable_only(name: &str) -> bool {
 /// `NullnessAnnotations.NULLABLE_ANNOTATION`.
 pub(super) fn nullable(name: &str) -> bool {
     let bare = name.strip_prefix("Recently").unwrap_or(name);
-    bare.strip_prefix("Nullable").is_some_and(|rest| matches!(rest, "" | "Decl" | "Type")) || nullable_only(name)
+    bare.strip_prefix("Nullable")
+        .is_some_and(|rest| matches!(rest, "" | "Decl" | "Type"))
+        || nullable_only(name)
 }
 
 /// `NullnessAnnotations.fromAnnotationsOn` for a method, without dataflow: `Some(true)` is NULLABLE, `Some(false)` NONNULL.
-/// The annotations of the return type (type-use ones written with the modifiers, or inside a scoped return type) come first;
-/// the declaration annotations are the fallback. Several relevant annotations meet at the greatest lower bound, where NONNULL wins.
+/// The annotations of the return type (type-use ones written with the modifiers, or inside a scoped return type) come
+/// first; the declaration annotations are the fallback. Several relevant annotations meet at the greatest lower bound,
+/// where NONNULL wins.
 pub(super) fn method_nullness(context: &Context, method: Node) -> Option<bool> {
     let mut on_type = Vec::new();
     let mut on_declaration = Vec::new();
@@ -83,14 +92,31 @@ impl<'t> Mark<'t> {
     fn of(context: &Context, annotation: Node<'t>) -> Self {
         let name = annotation.child_by_field_name("name");
         let written = name.map_or("", |name| context.text(name)).to_string();
-        let name = name.map_or((annotation.start_byte(), annotation.start_byte()), |name| (name.start_byte(), name.end_byte()));
-        Mark { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), name, written }
+        let name = name.map_or((annotation.start_byte(), annotation.start_byte()), |name| {
+            (name.start_byte(), name.end_byte())
+        });
+        Mark {
+            scope: annotation,
+            start: annotation.start_byte(),
+            end: annotation.end_byte(),
+            name,
+            written,
+        }
     }
 
     fn written(context: &Context, scope: Node<'t>, written: &Written) -> Self {
         let text = &context.file.text;
-        let name: String = text[written.name.0..written.name.1].chars().filter(|character| !character.is_whitespace()).collect();
-        Mark { scope, start: written.start, end: written.end, name: written.name, written: name }
+        let name: String = text[written.name.0..written.name.1]
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect();
+        Mark {
+            scope,
+            start: written.start,
+            end: written.end,
+            name: written.name,
+            written: name,
+        }
     }
 
     pub(super) fn simple(&self) -> &str {
@@ -103,36 +129,66 @@ impl<'t> Mark<'t> {
 }
 
 pub(super) fn annotations_in<'t>(context: &Context, node: Node<'t>) -> Vec<Mark<'t>> {
-    children(node).into_iter().filter(|part| is_annotation(*part)).map(|part| Mark::of(context, part)).collect()
+    children(node)
+        .into_iter()
+        .filter(|part| is_annotation(*part))
+        .map(|part| Mark::of(context, part))
+        .collect()
 }
 
 /// The annotations between the element type of a `...` parameter and the `...`, which the grammar masks.
 pub(super) fn spread_marks<'t>(context: &Context, node: Node<'t>) -> Vec<Mark<'t>> {
     let parts = children(node);
-    let Some(dots) = parts.iter().find(|part| part.kind() == "...") else { return Vec::new() };
-    let Some(kind) = parts.iter().rev().find(|part| part.end_byte() <= dots.start_byte() && part.is_named() && part.kind() != "modifiers") else { return Vec::new() };
-    let Some((found, _)) = before_spread(&context.file.text, kind.end_byte()) else { return Vec::new() };
-    found.iter().map(|written| Mark::written(context, node, written)).collect()
+    let Some(dots) = parts.iter().find(|part| part.kind() == "...") else {
+        return Vec::new();
+    };
+    let Some(kind) = parts
+        .iter()
+        .rev()
+        .find(|part| part.end_byte() <= dots.start_byte() && part.is_named() && part.kind() != "modifiers")
+    else {
+        return Vec::new();
+    };
+    let Some((found, _)) = before_spread(&context.file.text, kind.end_byte()) else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .map(|written| Mark::written(context, node, written))
+        .collect()
 }
 
 pub(super) fn relevant_ones<'t>(annotations: &[Mark<'t>]) -> Vec<Mark<'t>> {
-    annotations.iter().filter(|annotation| relevant(annotation.simple())).cloned().collect()
+    annotations
+        .iter()
+        .filter(|annotation| relevant(annotation.simple()))
+        .cloned()
+        .collect()
 }
 
 fn full_name(context: &Context, annotation: &Mark) -> String {
-    context.resolver.class_name(annotation.scope, &annotation.written).unwrap_or_else(|| annotation.written.clone())
+    context
+        .resolver
+        .class_name(annotation.scope, &annotation.written)
+        .unwrap_or_else(|| annotation.written.clone())
 }
 
 pub(super) fn targets(context: &Context, annotation: &Mark) -> Option<u16> {
-    context.resolver.index.get(&full_name(context, annotation)).and_then(|info| info.targets)
+    context
+        .resolver
+        .index
+        .get(&full_name(context, annotation))
+        .and_then(|info| info.targets)
 }
 
 pub(super) fn delete_all(annotations: &[Mark]) -> Fix {
-    annotations.iter().fold(Fix::new(), |fix, annotation| fix.delete(annotation.start, annotation.end))
+    annotations.iter().fold(Fix::new(), |fix, annotation| {
+        fix.delete(annotation.start, annotation.end)
+    })
 }
 
 /// Annotations grouped by the bracket of the dimensions they stand before, outermost first.
-fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
+pub fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
     let mut groups = Vec::new();
     let mut current = Vec::new();
     for part in children(dimensions) {
@@ -146,7 +202,11 @@ fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
 }
 
 pub(super) fn brackets<'t>(context: &Context, dimensions: Option<Node<'t>>) -> Vec<Vec<Mark<'t>>> {
-    dimensions.map(bracket_groups).unwrap_or_default().into_iter().map(|(group, _)| group.into_iter().map(|part| Mark::of(context, part)).collect()).collect()
+    dimensions
+        .map_or_default(bracket_groups)
+        .into_iter()
+        .map(|(group, _)| group.into_iter().map(|part| Mark::of(context, part)).collect())
+        .collect()
 }
 
 /// A javac `AnnotatedTypeTree`: where it starts, its annotations, and what it annotates.
@@ -159,67 +219,94 @@ struct Annotated<'t> {
 }
 
 pub(super) fn element(node: Node) -> Node {
-    if node.kind() == "array_type" { node.child_by_field_name("element").unwrap_or(node) } else { node }
+    if node.kind() == "array_type" {
+        node.child_by_field_name("element").unwrap_or(node)
+    } else {
+        node
+    }
 }
 
 fn annotated_types<'t>(context: &Context, node: Node<'t>) -> Vec<Annotated<'t>> {
-    let mut found = Vec::new();
-    match node.kind() {
+    let marked = |annotations: Vec<Mark<'t>>, offset: Option<usize>| Annotated {
+        at: node,
+        offset: offset.unwrap_or_else(|| annotations[0].start),
+        annotations,
+        primitive: false,
+        wildcard: None,
+    };
+    match node.tag() {
         "annotated_type" => {
-            let annotations = annotations_in(context, node);
-            if let Some(kind) = named_children(node).into_iter().find(|part| !is_annotation(*part)) {
-                found.push(Annotated { at: node, offset: node.start_byte(), annotations, primitive: PRIMITIVES.contains(&element(kind).kind()), wildcard: None });
-            }
-        }
-        "wildcard" => {
-            let annotations = annotations_in(context, node);
-            if !annotations.is_empty() {
-                found.push(Annotated { at: node, offset: node.start_byte(), annotations, primitive: false, wildcard: Some(node) });
-            }
-        }
-        "dimensions" => {
-            let first_at_annotation = parent(node).is_some_and(|owner| {
-                matches!(owner.kind(), "array_type" | "array_creation_expression")
-                    && owner.child_by_field_name(if owner.kind() == "array_type" { "element" } else { "type" }).is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()))
+            let kind = named_children(node).into_iter().find(|part| !is_annotation(*part));
+            let found = kind.map(|kind| Annotated {
+                primitive: PRIMITIVES.contains(&element(kind).kind()),
+                ..marked(annotations_in(context, node), Some(node.start_byte()))
             });
-            let creation = parent(node).is_some_and(|owner| owner.kind() == "array_creation_expression");
-            for (index, (group, bracket)) in bracket_groups(node).into_iter().enumerate() {
-                if !group.is_empty() && !(creation && index == 0) {
-                    let at = if index == 0 && first_at_annotation { group[0] } else { bracket };
-                    let annotations = group.into_iter().map(|part| Mark::of(context, part)).collect();
-                    found.push(Annotated { at, offset: at.start_byte(), annotations, primitive: false, wildcard: None });
-                }
-            }
+            return found.into_iter().collect();
         }
-        "scoped_type_identifier" => {
-            let annotations = annotations_in(context, node);
-            if let Some(first) = annotations.first() {
-                found.push(Annotated { at: node, offset: first.start, annotations, primitive: false, wildcard: None });
-            }
-        }
-        "array_creation_expression" => {
-            let annotations = annotations_in(context, node);
-            if let (Some(first), Some(kind)) = (annotations.first(), node.child_by_field_name("type")) {
-                let primitive = PRIMITIVES.contains(&kind.kind());
-                let offset = if primitive { kind.start_byte() } else { first.start };
-                found.push(Annotated { at: node, offset, annotations, primitive, wildcard: None });
-            }
-        }
+        "dimensions" => return annotated_brackets(context, node),
         "catch_type" => {
-            for (written, _) in crate::java::grammar::catches::alternative_annotations(&context.file.text, node) {
-                let annotations: Vec<Mark> = written.iter().map(|written| Mark::written(context, node, written)).collect();
-                found.push(Annotated { at: node, offset: written[0].start, annotations, primitive: false, wildcard: None });
-            }
+            let alternatives = crate::java::grammar::catches::alternative_annotations(&context.file.text, node);
+            let marks = alternatives.into_iter().map(|(written, _)| {
+                let marks = written.iter().map(|written| Mark::written(context, node, written));
+                marked(marks.collect(), Some(written[0].start))
+            });
+            return marks.collect();
         }
-        "spread_parameter" => {
-            let annotations = spread_marks(context, node);
-            if let Some(first) = annotations.first() {
-                found.push(Annotated { at: node, offset: first.start, annotations, primitive: false, wildcard: None });
-            }
-        }
-        _ => {}
+        "wildcard" | "scoped_type_identifier" | "array_creation_expression" | "spread_parameter" => {}
+        _ => return Vec::new(),
     }
-    found
+    let annotations = if node.kind() == "spread_parameter" {
+        spread_marks(context, node)
+    } else {
+        annotations_in(context, node)
+    };
+    if annotations.is_empty() {
+        return Vec::new();
+    }
+    let found = match node.kind() {
+        "wildcard" => Some(Annotated {
+            wildcard: Some(node),
+            ..marked(annotations, Some(node.start_byte()))
+        }),
+        "array_creation_expression" => node.child_by_field_name("type").map(|kind| {
+            let primitive = PRIMITIVES.contains(&kind.kind());
+            Annotated {
+                primitive,
+                ..marked(annotations, primitive.then(|| kind.start_byte()))
+            }
+        }),
+        _ => Some(marked(annotations, None)),
+    };
+    found.into_iter().collect()
+}
+
+/// The annotations before each `[]` of an array type.
+fn annotated_brackets<'t>(context: &Context, dimensions: Node<'t>) -> Vec<Annotated<'t>> {
+    let owner = parent(dimensions);
+    let element = owner.and_then(|owner| match owner.kind() {
+        "array_type" => owner.child_by_field_name("element"),
+        "array_creation_expression" => owner.child_by_field_name("type"),
+        _ => None,
+    });
+    let first_at_annotation = element.is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
+    let is_creation = owner.is_some_and(|owner| owner.kind() == "array_creation_expression");
+    let groups = bracket_groups(dimensions).into_iter().enumerate();
+    let annotated = groups.filter(|(index, (group, _))| !group.is_empty() && !(is_creation && *index == 0));
+    let marked = annotated.map(|(index, (group, bracket))| {
+        let at = if index == 0 && first_at_annotation {
+            group[0]
+        } else {
+            bracket
+        };
+        Annotated {
+            at,
+            offset: at.start_byte(),
+            annotations: group.into_iter().map(|part| Mark::of(context, part)).collect(),
+            primitive: false,
+            wildcard: None,
+        }
+    });
+    marked.collect()
 }
 
 pub(super) fn conflicting(context: &Context, annotations: &[Mark], node: Node, offset: usize) {
@@ -229,8 +316,14 @@ pub(super) fn conflicting(context: &Context, annotations: &[Mark], node: Node, o
     if !(has_nullable && has_other) {
         return;
     }
-    let names: Vec<String> = relevant.iter().map(|annotation| full_name(context, annotation)).collect();
-    let message = format!("This type use has conflicting nullness annotations: {}", names.join(", "));
+    let names: Vec<String> = relevant
+        .iter()
+        .map(|annotation| full_name(context, annotation))
+        .collect();
+    let message = format!(
+        "This type use has conflicting nullness annotations: {}",
+        names.join(", ")
+    );
     context.report_fixed("MultipleNullnessAnnotations", node, offset, &message, &[]);
 }
 
@@ -239,7 +332,13 @@ const PRIMITIVE_MESSAGE: &str = "Nullness annotations should not be used for pri
 pub(super) fn primitive_found(context: &Context, node: Node, annotations: &[Mark]) {
     let relevant = relevant_ones(annotations);
     if let Some(first) = relevant.first() {
-        context.report_fixed("NullablePrimitive", node, first.start, PRIMITIVE_MESSAGE, &[delete_all(&relevant)]);
+        context.report_fixed(
+            "NullablePrimitive",
+            node,
+            first.start,
+            PRIMITIVE_MESSAGE,
+            &[delete_all(&relevant)],
+        );
     }
 }
 
@@ -265,24 +364,34 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
         let shown = only.shown(context);
         let deleted = Fix::new().delete(only.start, only.end);
         let parts = children(wildcard);
-        let bound = named_children(wildcard).into_iter().filter(|part| !is_annotation(*part)).last();
+        let bound = named_children(wildcard).into_iter().rfind(|part| !is_annotation(*part));
         if parts.iter().any(|part| part.kind() == "extends") {
             if let Some(bound) = bound {
-                let annotated_bound = bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, bound)).is_empty();
+                let annotated_bound =
+                    bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, bound)).is_empty();
                 if !annotated_bound {
                     fixes.push(deleted.insert(bound.start_byte(), format!("{shown} ")));
                 }
             }
         } else if !parts.iter().any(|part| part.kind() == "super") {
-            let question = parts.iter().find(|part| part.kind() == "?").map_or(wildcard.end_byte(), |mark| mark.end_byte());
+            let question = parts
+                .iter()
+                .find(|part| part.kind() == "?")
+                .map_or(wildcard.end_byte(), Node::end_byte);
             fixes.push(deleted.insert(question, format!(" extends {shown} Object")));
         }
     }
-    context.report_fixed("NullableWildcard", annotated.at, annotated.at.start_byte(), "Nullness annotations directly on wildcard types are interpreted differently by different tools", &fixes);
+    context.report_fixed(
+        "NullableWildcard",
+        annotated.at,
+        annotated.at.start_byte(),
+        "Nullness annotations directly on wildcard types are interpreted differently by different tools",
+        &fixes,
+    );
 }
 
 pub fn nullable_type_parameter(context: &Context, node: Node) {
-    if node.kind() != "type_parameter" {
+    if node.tag() != "type_parameter" {
         return;
     }
     let relevant = relevant_ones(&annotations_in(context, node));
@@ -293,16 +402,28 @@ pub fn nullable_type_parameter(context: &Context, node: Node) {
     if let [only] = relevant.as_slice() {
         let shown = only.shown(context);
         let deleted = Fix::new().delete(only.start, only.end);
-        let bounds: Vec<Node> = children(node).into_iter().find(|part| part.kind() == "type_bound").map(named_children).unwrap_or_default();
-        let annotated_bound = bounds.iter().any(|bound| bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, *bound)).is_empty());
+        let bounds: Vec<Node> = children(node)
+            .into_iter()
+            .find(|part| part.kind() == "type_bound")
+            .map_or_default(named_children);
+        let annotated_bound = bounds.iter().any(|bound| {
+            bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, *bound)).is_empty()
+        });
         if !annotated_bound {
             if bounds.is_empty() {
                 fixes.push(deleted.insert(node.end_byte(), format!(" extends {shown} Object")));
             } else {
-                fixes.push(bounds.iter().fold(deleted, |fix, bound| fix.insert(bound.start_byte(), format!("{shown} "))));
+                fixes.push(bounds.iter().fold(deleted, |fix, bound| {
+                    fix.insert(bound.start_byte(), format!("{shown} "))
+                }));
             }
         }
     }
-    context.report_fixed("NullableTypeParameter", node, node.start_byte(), "Nullness annotations directly on type parameters are interpreted differently by different tools", &fixes);
+    context.report_fixed(
+        "NullableTypeParameter",
+        node,
+        node.start_byte(),
+        "Nullness annotations directly on type parameters are interpreted differently by different tools",
+        &fixes,
+    );
 }
-

@@ -8,7 +8,14 @@ import {
   scanDeclarations,
   trailingAnnotations,
 } from './declarations.mts';
-import type { ClassRecord, Fact, LocatedField, ParsedArguments } from '../fact-types.mts';
+import type {
+  ClassRecord,
+  DeclaredField,
+  Fact,
+  LocatedField,
+  ParsedArguments,
+} from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const JVM_FILE = /\.(?:java|kt)$/u;
 const CLASS = /(?<![.\w])(?:class|record)\s+(\w+)/gu;
@@ -32,37 +39,48 @@ export function isJvmFile(file: string): boolean {
   return JVM_FILE.test(file);
 }
 
+type ConstructorSpan = {
+  readonly open: number;
+  readonly end: number;
+  readonly parameters: string;
+};
+
+function constructorSpan(text: string, nameEnd: number): ConstructorSpan {
+  const open = text[nameEnd] === '<' ? text.indexOf('>', nameEnd) + 1 : nameEnd;
+  if (text[open] !== '(') {
+    return { open, end: open - 1, parameters: '' };
+  }
+  const end = closingIndex(text, open);
+  return { open, end, parameters: text.slice(open + 1, end) };
+}
+
+function bodyFieldsAt(text: string, open: number, pattern: RegExp): DeclaredField[] {
+  if (text[open] !== '{') {
+    return [];
+  }
+  const body = text.slice(open + 1, closingIndex(text, open));
+  return scanDeclarations(topLevelText(body), pattern, lineAt(text, open + 1));
+}
+
+function parentName(header: string): string | undefined {
+  return PARENT.exec(header)?.[1]?.split('.').at(-1);
+}
+
 function classAt(file: string, text: string, match: RegExpExecArray): ClassRecord {
-  const nameEnd = match.index + match[0].length;
-  const generics = text[nameEnd] === '<' ? text.indexOf('>', nameEnd) + 1 : nameEnd;
-  const hasConstructor = text[generics] === '(';
-  const constructorEnd = hasConstructor ? closingIndex(text, generics) : generics - 1;
-  HEADER.lastIndex = constructorEnd + 1;
-  const header = HEADER.exec(text)?.[0] ?? '';
-  const bodyOpen = text[HEADER.lastIndex] === '{' ? HEADER.lastIndex : -1;
-  const bodyEnd = bodyOpen === -1 ? -1 : closingIndex(text, bodyOpen);
+  const { open, end, parameters } = constructorSpan(text, match.index + match[0].length);
+  HEADER.lastIndex = end + 1;
+  const header = textOf(HEADER.exec(text)?.[0]);
+  const bodyOpen = HEADER.lastIndex;
   const kotlin = file.endsWith('.kt');
   const annotations = trailingAnnotations(text, match.index);
-  const parameters = hasConstructor ? text.slice(generics + 1, constructorEnd) : '';
   const parameterFields = splitTopLevel(parameters).flatMap(({ text: part, offset }) =>
-    scanDeclarations(
-      part,
-      kotlin ? KOTLIN_FIELD : RECORD_PARAM,
-      lineAt(text, generics + 1 + offset),
-    ),
+    scanDeclarations(part, kotlin ? KOTLIN_FIELD : RECORD_PARAM, lineAt(text, open + 1 + offset)),
   );
-  const bodyFields =
-    bodyOpen === -1
-      ? []
-      : scanDeclarations(
-          topLevelText(text.slice(bodyOpen + 1, bodyEnd)),
-          kotlin ? KOTLIN_FIELD : JAVA_FIELD,
-          lineAt(text, bodyOpen + 1),
-        );
+  const bodyFields = bodyFieldsAt(text, bodyOpen, kotlin ? KOTLIN_FIELD : JAVA_FIELD);
   return {
-    name: match[1] ?? '',
+    name: textOf(match[1]),
     file,
-    parent: PARENT.exec(header)?.[1]?.split('.').at(-1),
+    parent: parentName(header),
     annotations,
     fields: [...parameterFields, ...bodyFields].map((field) => ({
       ...field,

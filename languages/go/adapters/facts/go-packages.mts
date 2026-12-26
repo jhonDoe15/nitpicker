@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { GoFile, GoPackages, InspectReport } from '../go-types.mts';
+import type { GoPackageFile, GoPackages } from '../go-types.mts';
 
 const ROOT = '';
 const MAIN = 'main';
@@ -11,7 +11,7 @@ export function directoryOf(file: string): string {
 }
 
 function isFetchable(module: string) {
-  return (module.split('/')[0] ?? '').includes('.');
+  return /^[^/]*\./u.test(module);
 }
 
 function mostCommon(values: readonly string[]) {
@@ -26,7 +26,7 @@ function mostCommon(values: readonly string[]) {
   return name;
 }
 
-function packageNames(files: readonly GoFile[]) {
+function packageNames(files: readonly GoPackageFile[]) {
   const byDirectory = Map.groupBy(
     files.filter(({ test }) => !test),
     ({ path: file }) => directoryOf(file),
@@ -42,7 +42,10 @@ function packageNames(files: readonly GoFile[]) {
   );
 }
 
-export function goPackages(report: Pick<InspectReport, 'files'>, module = ''): GoPackages {
+export function goPackages(
+  report: { readonly files: readonly GoPackageFile[] },
+  module = '',
+): GoPackages {
   const names = packageNames(report.files);
   const directories = [
     ...new Set(report.files.map(({ path: file }) => directoryOf(file))),

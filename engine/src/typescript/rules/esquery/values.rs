@@ -2,6 +2,7 @@
 //! nodes, with arrays, strings and the values a `Literal` holds as objects in JavaScript.
 use crate::typescript::rules::support::static_value::{Js, less_than, string_of, type_of};
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 #[derive(Clone)]
 pub enum Got<'v> {
@@ -14,6 +15,12 @@ pub enum Got<'v> {
     Regex(String),
     Node(Node<'v>),
     List(&'v View, &'v [Value]),
+}
+
+impl Got<'_> {
+    pub fn is_nothing(&self) -> bool {
+        matches!(self, Got::Null | Got::Undefined)
+    }
 }
 
 pub fn nodes_at<'v>(node: Node<'v>, key: &str) -> Vec<Node<'v>> {
@@ -35,7 +42,11 @@ pub fn seen(node: Node<'_>) -> Node<'_> {
 /// The parent in oxlint's tree, past any `TSParenthesizedType`.
 pub fn seen_parent(node: Node<'_>) -> Option<Node<'_>> {
     let parent = node.parent()?;
-    if parent.is("TSParenthesizedType") { seen_parent(parent) } else { Some(parent) }
+    if parent.is("TSParenthesizedType") {
+        seen_parent(parent)
+    } else {
+        Some(parent)
+    }
 }
 
 pub fn typed(view: &View, value: Value) -> Option<Node<'_>> {
@@ -45,18 +56,18 @@ pub fn typed(view: &View, value: Value) -> Option<Node<'_>> {
     }
 }
 
-pub fn of_value<'v>(view: &'v View, value: Value) -> Got<'v> {
+pub fn of_value(view: &View, value: Value) -> Got<'_> {
     match value {
         Value::Null => Got::Null,
         Value::Bool(flag) => Got::Bool(flag),
         Value::Number(number) => Got::Num(number),
-        Value::Text(..) => Got::Str(view.text(value).map(|text| text.into_owned()).unwrap_or_default()),
+        Value::Text(..) => Got::Str(view.text(value).map_or_default(Cow::into_owned)),
         Value::Node(index) => Got::Node(seen(view.at(index))),
         Value::List(..) => Got::List(view, view.items(value)),
     }
 }
 
-fn literal_object<'v>(node: Node<'v>) -> Option<Got<'v>> {
+fn literal_object(node: Node<'_>) -> Option<Got<'_>> {
     if !node.is("Literal") || node.get("value") != Value::Null {
         return None;
     }
@@ -70,7 +81,11 @@ fn literal_object<'v>(node: Node<'v>) -> Option<Got<'v>> {
     if node.is_null_value() {
         return None;
     }
-    Some(Got::Regex(format!("/{}/{}", regex.text("pattern").unwrap_or_default(), regex.text("flags").unwrap_or_default())))
+    Some(Got::Regex(format!(
+        "/{}/{}",
+        regex.text("pattern").unwrap_or_default(),
+        regex.text("flags").unwrap_or_default()
+    )))
 }
 
 /// `value[key]`.
@@ -92,7 +107,8 @@ pub fn step<'v>(value: &Got<'v>, key: &str) -> Got<'v> {
             let units: Vec<u16> = text.encode_utf16().collect();
             match key {
                 "length" => Got::Num(units.len() as f64),
-                _ => index_of(key, units.len()).map_or(Got::Undefined, |at| Got::Str(String::from_utf16_lossy(&units[at..=at]))),
+                _ => index_of(key, units.len())
+                    .map_or(Got::Undefined, |at| Got::Str(String::from_utf16_lossy(&units[at..=at]))),
             }
         }
         Got::Null => Got::Null,
@@ -101,13 +117,17 @@ pub fn step<'v>(value: &Got<'v>, key: &str) -> Got<'v> {
 }
 
 fn field<'v>(node: Node<'v>, key: &str) -> Got<'v> {
-    if node.has(key) { of_value(node.view, node.get(key)) } else { Got::Undefined }
+    if node.has(key) {
+        of_value(node.view, node.get(key))
+    } else {
+        Got::Undefined
+    }
 }
 
 /// oxlint's tree has no cooked text for a template part with an escape that is not valid, and the text of every
 /// other part, where the view keeps typescript-estree's reading.
-fn template_text<'v>(value: Node<'v>) -> Got<'v> {
-    let raw = value.text("raw").map(|text| text.into_owned()).unwrap_or_default();
+fn template_text(value: Node<'_>) -> Got<'_> {
+    let raw = value.text("raw").map_or_default(Cow::into_owned);
     if !valid_escapes(&raw) {
         return Got::Null;
     }
@@ -119,7 +139,11 @@ fn template_text<'v>(value: Node<'v>) -> Got<'v> {
 
 fn valid_escapes(raw: &str) -> bool {
     let units: Vec<char> = raw.chars().collect();
-    let hex = |from: usize, count: usize| units.get(from..from + count).is_some_and(|digits| digits.iter().all(char::is_ascii_hexdigit));
+    let hex = |from: usize, count: usize| {
+        units
+            .get(from..from + count)
+            .is_some_and(|digits| digits.iter().all(char::is_ascii_hexdigit))
+    };
     let mut at = 0;
     while at < units.len() {
         if units[at] != '\\' {
@@ -144,7 +168,11 @@ fn valid_escapes(raw: &str) -> bool {
 
 fn braced_code(rest: &[char]) -> bool {
     let digits: Vec<char> = rest.iter().copied().take_while(char::is_ascii_hexdigit).collect();
-    let value = digits.iter().try_fold(0u32, |value, digit| value.checked_mul(16).map(|value| value + digit.to_digit(16).unwrap_or(0)));
+    let value = digits.iter().try_fold(0u32, |value, digit| {
+        value
+            .checked_mul(16)
+            .map(|value| value + digit.to_digit(16).unwrap_or(0))
+    });
     !digits.is_empty() && rest.get(digits.len()) == Some(&'}') && value.is_some_and(|value| value <= 0x10_FFFF)
 }
 
@@ -157,7 +185,7 @@ fn index_of(key: &str, len: usize) -> Option<usize> {
 pub fn get_path<'v>(node: Node<'v>, path: &[&str]) -> Got<'v> {
     let mut current = Got::Node(node);
     for key in path {
-        if matches!(current, Got::Null | Got::Undefined) {
+        if current.is_nothing() {
             return current;
         }
         current = step(&current, key);

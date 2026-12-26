@@ -1,5 +1,6 @@
 import type { Node } from 'web-tree-sitter';
-import { depthFirst, uniqueNames, withSnippet } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
+import { uniqueNames, withSnippet } from '../../../../../shared/near-duplicates/unit-parts.mts';
 import type {
   Context,
   Converted,
@@ -9,7 +10,7 @@ import type {
   Unit,
   UnitRoot,
 } from '../jvm-types.mts';
-import { methodNode, nameNode } from './names.mts';
+import { methodNode, nameNode, qualifiedType } from './names.mts';
 import { at, codeChildren, isList, opaque, present } from './nodes.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
@@ -37,6 +38,7 @@ function convertedTree<Extra extends object>(
     },
     name: (text, source) => ({ ...at('name', source), ...nameNode(text, names) }),
     method: (text, source) => ({ ...at('name', source), ...methodNode(text, names) }),
+    qualified: (text) => qualifiedType(text, names),
     unstable: (text) => (names.scope.unstable.has(text) ? { unstable: true } : {}),
   };
   for (const source of [...depthFirst(root, codeChildren)].toReversed()) {
@@ -78,7 +80,7 @@ function unitOf<Extra extends object>(
 ) {
   const names = { bound: language.boundNames(root.node), scope: root.scope, file };
   const tree = language.functionOf(root.node, convertedTree(root.node, names, language));
-  const tokens = root.node.text.match(TOKEN)?.length ?? 0;
+  const tokens = present(root.node.text.match(TOKEN)).length;
   const final = language.isFinal(root.node);
   return { name: root.label, start: tree.start, end: tree.end, tokens, final, tree };
 }

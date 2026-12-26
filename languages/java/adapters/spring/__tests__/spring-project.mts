@@ -24,9 +24,6 @@ import {
 type BodyFinding = JavaFinding & {
   readonly location: { readonly line: number; readonly column: number };
 };
-
-const readSourceText: (projectRoot: string) => (file: string) => string | undefined =
-  sourceTextReader;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'];
@@ -97,7 +94,7 @@ function reportedViolations(reportDir: string, projectRoot: string): string[] {
     withoutUnconstrainedBodies(findings, {
       projectRoot,
       roots: [SOURCE_ROOT],
-      readText: readSourceText(projectRoot),
+      readText: sourceTextReader(projectRoot),
     }),
     { projectRoot, sourceRoots: [SOURCE_ROOT] },
   )
@@ -124,6 +121,7 @@ const REVIEW_RULES = new Set([
   'NetworkInTest',
   'FixedPortInTest',
   'SharedTempPathInTest',
+  'MovingImageInTest',
   'ServerOrContainerPerTest',
   'SharedTestState',
   'HashOrderAssertedInTest',
@@ -159,6 +157,7 @@ const REVIEW_RULES = new Set([
   'UriCreateDynamic',
   'UnclosedInlineResource',
   'UnquotedRegexValue',
+  'ConfiguredRegexDelimiter',
   'PlainTextRegex',
   'RegexPartDefect',
   'BacktrackingRegex',
@@ -171,6 +170,7 @@ const REVIEW_RULES = new Set([
   'ShrinkingWorklistJoin',
   'CacheAfterGuardFallback',
   'DepthOnlyWorklist',
+  'QueueSearchedInLoop',
   'DestroyLeavesDescendants',
   'HeadCutErrorOutput',
   'KeywordRegexOverSource',
@@ -258,6 +258,7 @@ const REVIEW_RULES = new Set([
   'ScheduledTaskStopsOnFailure',
   'RequestThreadLocalNotCleared',
   'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
   'FutureJoinedWhereStarted',
   'LocalExecutorNeverShutDown',
   'ParallelStreamBlockingIo',

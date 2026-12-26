@@ -1,37 +1,32 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-folder.mts';
 import { spawnSyncWithOutputFile } from '../../../core/tooling/output-file/output-file.mts';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { JVM_NOISE } from '../../../shared/messages/jvm/jvm-noise.mts';
 import { wrapperTarget } from '../adapters/gradle-wrapper/gradle-command.mts';
-import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
-import { argumentFileToken } from '../builds/lint/javac-options.mts';
+import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
+import { argumentFileToken } from '../builds/javac/javac-options.mts';
 import { withCompileErrors } from '../builds/compile-errors/compile-findings.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { mavenBudget } from '../adapters/gradle-wrapper/gradle-budget.mts';
 import { describeProcessEnd } from '../../../shared/processes/process-failure.mts';
-import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
-import type { JavaSpawn } from '../adapters/typed/java-values.mts';
+import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import type { JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
+import { floorOf } from '../../../shared/support/versions.mts';
+import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
+import { mavenWrapperFailure } from './programs/wrapper/maven-wrapper.mts';
+import { withoutEngineLog } from '../../../shared/engine/notices/crashes/crash-log.mts';
 
 type SpawnTarget = { readonly command: string; readonly args: string[]; readonly shell: boolean };
-type TargetRequest = {
-  readonly projectRoot: string;
-  readonly configured: string | undefined;
-  readonly args: readonly string[];
-  readonly platform?: NodeJS.Platform | undefined;
-  readonly wrapper: string;
-  readonly windowsWrapper: string;
-  readonly tool: string;
-};
 type MavenRunRequest = {
   readonly projectRoot: string;
   readonly maven?: string | undefined;
   readonly args: readonly string[];
+  readonly length?: 'short' | 'long';
   readonly timeoutMs?: number | undefined;
   readonly spawn?: JavaSpawn | undefined;
 };
-type JavaRunRequest = {
+export type JavaRunRequest = {
   readonly java?: string | undefined;
   readonly tool: string;
   readonly classpath?: readonly string[] | undefined;
@@ -39,28 +34,19 @@ type JavaRunRequest = {
   readonly jvmArgs?: readonly string[];
   readonly args: readonly string[];
   readonly cwd: string;
-  readonly accept?: (result: SpawnSyncReturns<string>) => boolean;
+  readonly accept?: (result: SpawnResult) => boolean;
+  readonly environment?: 'shared' | 'without-engine-log';
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
 };
-
-const targetOf: (request: TargetRequest) => SpawnTarget = wrapperTarget;
-const spawnWithOutputFile: JavaSpawn = spawnSyncWithOutputFile;
-const describeEnd: (
-  name: string,
-  result: SpawnSyncReturns<string>,
-  options?: { where?: string; detail?: string },
-) => string = describeProcessEnd;
-const noiseLine: RegExp = JVM_NOISE;
-const explained: (message: string) => Error = explainedError;
 function commandTimeoutMs(): number {
-  return numberOr(fieldOf(mavenBudget(), 'commandTimeoutMs'), 0);
+  return mavenBudget().commandTimeoutMs;
 }
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const MAX_ERROR_LINES = 40;
 const MILLISECONDS_PER_MINUTE = 60_000;
-const MINIMUM_MAVEN = '3.6.3';
+const MINIMUM_MAVEN = floorOf('maven');
 const OLD_MAVEN = /Unrecognized option: --no-transfer-progress|requires Maven version/u;
 const MAVEN_FLAGS = ['--batch-mode', '--no-transfer-progress', '-Dstyle.color=never'];
 const RERUN_SETTINGS = ['surefire', 'failsafe'];
@@ -95,7 +81,7 @@ export function mavenTarget({
   readonly args: readonly string[];
   readonly platform?: NodeJS.Platform | undefined;
 }): SpawnTarget {
-  return targetOf({
+  return wrapperTarget({
     projectRoot,
     configured,
     args,
@@ -107,7 +93,7 @@ export function mavenTarget({
 }
 
 export function mavenErrorSummary(output: string): string {
-  const lines = output.split(/\r?\n/u).filter((line) => !noiseLine.test(line));
+  const lines = output.split(/\r?\n/u).filter((line) => !JVM_NOISE.test(line));
   const errors = lines.filter(
     (line) => line.startsWith('[ERROR]') && !MAVEN_NOISE.some((noise) => noise.test(line)),
   );
@@ -119,7 +105,7 @@ export function mavenErrorSummary(output: string): string {
 
 function missingMaven(error: Error, command: string): Error {
   return fieldOf(error, 'code') === 'ENOENT'
-    ? explained(
+    ? explainedError(
         `${command} was not found. Add the Maven wrapper (mvnw) to the project, put mvn on the PATH, or set NITPICKER_MAVEN`,
       )
     : error;
@@ -138,7 +124,7 @@ function spawnFailure(
   if (fieldOf(error, 'code') !== 'ETIMEDOUT') {
     return missingMaven(error, command);
   }
-  const stopped = explained(
+  const stopped = explainedError(
     `Maven did not finish in ${projectRoot} within ${duration(timeoutMs)} and was stopped. ` +
       'Its post-integration-test steps may not have run, so containers or servers the build ' +
       'started may still be running. Set NITPICKER_MAVEN_TIMEOUT_MINUTES to give each Maven ' +
@@ -153,15 +139,18 @@ export function runMaven({
   projectRoot,
   maven,
   args,
+  length = 'long',
   timeoutMs = commandTimeoutMs(),
-  spawn = spawnWithOutputFile,
+  spawn = spawnSyncWithOutputFile,
 }: MavenRunRequest): string {
+  const environment = process.env;
   const target = mavenTarget({ projectRoot, configured: maven, args: [...MAVEN_FLAGS, ...args] });
   const result = spawn(target.command, target.args, {
     cwd: projectRoot,
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
+    env: withoutEngineLog(length === 'short' ? shortRunEnvironment(environment) : environment),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {
@@ -169,6 +158,10 @@ export function runMaven({
   }
   if (result.status !== 0) {
     const output = `${result.stdout}\n${result.stderr}`;
+    const undelivered = mavenWrapperFailure(output, projectRoot, environment);
+    if (undelivered !== undefined) {
+      throw explainedError(undelivered);
+    }
     throw withCompileErrors(
       new Error(mavenFailureMessage(result, projectRoot, output)),
       output,
@@ -178,26 +171,18 @@ export function runMaven({
   return result.stdout;
 }
 
-function mavenFailureMessage(
-  result: SpawnSyncReturns<string>,
-  projectRoot: string,
-  output: string,
-): string {
+function mavenFailureMessage(result: SpawnResult, projectRoot: string, output: string): string {
   return typeof result.signal === 'string'
-    ? describeEnd('Maven', result, {
+    ? describeProcessEnd('Maven', result, {
         where: projectRoot,
         detail: output.trim() === '' ? '' : mavenErrorSummary(output),
       })
     : `Maven failed in ${projectRoot}:\n${mavenErrorSummary(output)}`;
 }
 
-function javaFailureMessage(
-  tool: string,
-  result: SpawnSyncReturns<string>,
-  detail: string,
-): string {
+function javaFailureMessage(tool: string, result: SpawnResult, detail: string): string {
   return typeof result.signal === 'string'
-    ? describeEnd(tool, result, { detail })
+    ? describeProcessEnd(tool, result, { detail })
     : `${tool} failed with exit code ${String(result.status)}: ${detail === '' ? 'no diagnostic output' : detail}`;
 }
 
@@ -214,12 +199,12 @@ function javaSpawnFailure(
   { java, tool, cwd, timeoutMs }: { java: string; tool: string; cwd: string; timeoutMs: number },
 ): Error {
   if (fieldOf(error, 'code') === 'ENOENT') {
-    return explained(
+    return explainedError(
       `java not found (${java}): set JAVA_HOME to a JDK, or put its bin directory on the PATH`,
     );
   }
   if (fieldOf(error, 'code') === 'ETIMEDOUT') {
-    return explained(
+    return explainedError(
       `${tool} did not finish in ${cwd} within ${duration(timeoutMs)} and was stopped. ` +
         'Set NITPICKER_MAVEN_TIMEOUT_MINUTES to give each Maven command and Java tool more time',
     );
@@ -236,10 +221,11 @@ export function runJava({
   args,
   cwd,
   accept = () => true,
-  spawn = spawnWithOutputFile,
+  environment = 'shared',
+  spawn = spawnSyncWithOutputFile,
   timeoutMs = commandTimeoutMs(),
-}: JavaRunRequest): SpawnSyncReturns<string> {
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-'));
+}: JavaRunRequest): SpawnResult {
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-java-'));
   try {
     const argumentFile = path.join(directory, 'arguments');
     const tokens = [
@@ -251,6 +237,7 @@ export function runJava({
     writeFileSync(argumentFile, tokens.map(argumentFileToken).join('\n'));
     const result = spawn(java, [`@${argumentFile}`], {
       cwd,
+      ...(environment === 'without-engine-log' ? { env: withoutEngineLog(process.env) } : {}),
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
       timeout: timeoutMs,
@@ -261,7 +248,7 @@ export function runJava({
     if (!accept(result)) {
       const detail = `${result.stderr}\n${result.stdout}`
         .split(/\r?\n/u)
-        .filter((line) => line.trim() !== '' && !noiseLine.test(line))
+        .filter((line) => line.trim() !== '' && !JVM_NOISE.test(line))
         .slice(0, MAX_ERROR_LINES)
         .join('\n');
       const failure = new Error(javaFailureMessage(tool, result, detail));

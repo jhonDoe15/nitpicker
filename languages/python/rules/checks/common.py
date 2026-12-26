@@ -1,7 +1,8 @@
 import ast
 import re
 
-TEST_DIRECTORIES = {"tests", "test"}
+from walking.kept import kept_list
+
 BOUNDARY_DIRECTORY = "adapters"
 DOMAIN_DIRECTORY = "domain"
 LOG_METHODS = {
@@ -241,6 +242,7 @@ def root_name(node, through_calls=False):
             return node.id if isinstance(node, ast.Name) else None
 
 
+@kept_list
 def own_nodes(root):
     return walk_statements(ast.iter_child_nodes(root))
 
@@ -288,3 +290,10 @@ def type_checking_nodes(tree, aliases):
         if is_type_checking_block(node, aliases):
             inside.update(id(child) for part in node.body for child in ast.walk(part))
     return inside
+
+
+def has_imported_root(node, aliases):
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    names, modules = aliases[:2]
+    return isinstance(node, ast.Name) and (node.id in names or node.id in modules)

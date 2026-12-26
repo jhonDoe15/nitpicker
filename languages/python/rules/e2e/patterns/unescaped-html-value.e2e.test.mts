@@ -33,10 +33,37 @@ describeRules('unescaped-html-value', () => {
     ],
   ]);
 
+  itOutcomes('reads the value an await gives', [
+    [
+      'an awaited escape',
+      'async def row(name):\n    return f"<td>{await escape(name)}</td>"\n',
+      [],
+    ],
+    [
+      'an awaited load',
+      'async def row(name):\n    return f"<td>{await load(name)}</td>"\n',
+      ['unescaped-html-value:2 await load(name)'],
+    ],
+  ]);
+
   itOutcomes('flags a value concatenated into an HTML string', [
     [
       'plus concatenation',
       'def row(name):\n    return "<td>" + name + "</td>"\n',
+      ['unescaped-html-value:2 name'],
+    ],
+  ]);
+
+  itOutcomes('reads a word in angle brackets after a flag in usage text as a placeholder', [
+    [
+      'usage text',
+      'def usage(name):\n    return f"usage: {name} --label <label> [--title=<title>]"\n',
+      [],
+    ],
+    ['a formatted usage text', 'def usage(name):\n    return "%s --form <form>" % name\n', []],
+    [
+      'markup next to a placeholder',
+      'def usage(name):\n    return "--label <label> <b>" + name + "</b>"\n',
       ['unescaped-html-value:2 name'],
     ],
   ]);

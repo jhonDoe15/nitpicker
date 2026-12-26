@@ -6,10 +6,7 @@ import { withCanonicalRules } from '../../../../../shared/exceptions/validation.
 import { validateConfig } from '../../../../../core/configuration/validate.mts';
 import { applyPythonExceptions } from '../../configuration/python-exceptions.mts';
 import { applyRuleHints } from '../../../rules/rule-hints.mts';
-import {
-  readTestRuntimeFindings as untypedReadFindings,
-  scanTestStrings,
-} from './python-test-runtime.mts';
+import { readTestRuntimeFindings, scanTestStrings } from './python-test-runtime.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -23,14 +20,6 @@ import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import type { ImportsReport } from '../typed/python-graph-types.mts';
 
 type Row = Readonly<Record<string, unknown>>;
-type FindingsRequest = {
-  readonly reportRoot: string;
-  readonly projectRoot: string;
-  readonly runner: string;
-};
-
-const readTestRuntimeFindings: (request: FindingsRequest) => IngestedFinding[] =
-  untypedReadFindings;
 
 function exceptionOf(value: unknown): ExceptionEntry {
   return {
@@ -438,5 +427,23 @@ describe('scanning the string literals', () => {
     expect(parseJson(readFileSync(path.join(reportRoot, 'string-literals.json'), 'utf8'))).toEqual(
       {},
     );
+  });
+});
+
+describe('a judged test that is gone from disk', () => {
+  it('is identified by the hash of its path', () => {
+    const { projectRoot, reportRoot } = reportRootWith({
+      imports: {
+        modules: [SERVICE],
+        others: [other('tests/test_gone.py')],
+        imports: { 'tests/test_gone.py': [] },
+      },
+    });
+
+    expect(
+      readTestRuntimeFindings({ projectRoot, reportRoot, runner: 'pytest' })
+        .filter(({ classification }) => classification === 'enforceable')
+        .map(({ identity }) => identity),
+    ).toEqual([`test:tests/test_gone.py:source:${hash('tests/test_gone.py')}`]);
   });
 });

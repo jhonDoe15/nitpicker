@@ -1,9 +1,10 @@
 import { isProjectRoot, rootOf } from '../../layout/source-root/root-paths.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { containedPath } from '../../../../../shared/paths/contained-path.mts';
 import { ts } from '../../../typescript-api/typescript-api.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { existingRoots } from '../../layout.mts';
 import { isNonProductionFolder, isReuseProductionPath } from './reuse-paths.mts';
 import { fileDefinitions } from './syntax/definitions.mts';
@@ -12,6 +13,7 @@ import { jsxTagNames, referencePositions } from '../../syntax/references.mts';
 import { nearDuplicateUnits } from './near-duplicates/units.mts';
 import type TypeScript from 'typescript';
 import { engineReuseFacts, resolvedUnits, type EngineFileFacts } from '../engine/engine-reuse.mts';
+import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../../shared/engine/engine-files.mts';
 import type { Definition } from './typed/syntax-types.mts';
 import type {
@@ -22,11 +24,6 @@ import type {
   SvgFile,
   SvgSize,
 } from './typed/reuse-types.mts';
-
-const projectFilesUnder: (
-  root: string,
-  options: { readonly skipDirectory: (absolute: string) => boolean },
-) => string[] = untypedProjectFilesUnder;
 
 function manifestDirectory(projectRoot: string, file: string): string | undefined {
   const directory = path.posix.dirname(file);
@@ -64,12 +61,9 @@ function usedLocally(
 }
 
 function insideRoot(root: string, file: string): string {
-  const base = path.resolve(root);
-  const full = path.resolve(base, file);
-  if (!full.startsWith(`${base}${path.sep}`)) {
-    throw new Error(`${file} is outside ${root}`);
-  }
-  return full;
+  return containedPath(path.resolve(root), file, {
+    outside: (outside) => `${outside} is outside ${root}`,
+  });
 }
 
 function parsedFile(projectRoot: string, file: string): TypeScript.SourceFile {
@@ -159,6 +153,9 @@ export function productionFacts(
     .filter((file) => layout.isSourceFile(file) && isReuseProductionPath(file));
   const listed = files.map((file) => ({ path: insideRoot(projectRoot, file), display: file }));
   const engine = engineReuseFacts(listed, environment);
+  if (isUnanswered(engine)) {
+    return [];
+  }
   return files.map((file) => {
     const fact = engine?.get(file);
     return fact === undefined
@@ -166,8 +163,6 @@ export function productionFacts(
       : engineFact(fact, packageRootOf(file), (specifier) => moduleOf(specifier, file));
   });
 }
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 const SVG_TAG = /<svg\b[^>]*>/iu;
 const SVG_HEAD_CHARACTERS = 4096;
 

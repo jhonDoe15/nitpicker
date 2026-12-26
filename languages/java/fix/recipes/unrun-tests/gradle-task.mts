@@ -1,5 +1,5 @@
 import type { RecipeFix } from '../../../../../core/fix/typed/fix-types.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { maskedOf } from '../source/java-text.mts';
 
 export type TestClassFile = { readonly path: string; readonly text: string };
@@ -7,6 +7,7 @@ export type GradleGroup = {
   readonly buildFile: string;
   readonly buildText: string;
   readonly set: string;
+  readonly first: TestClassFile;
   readonly classes: readonly TestClassFile[];
   readonly scripts: readonly string[];
 };
@@ -58,15 +59,23 @@ function snippet(set: string, kotlin: boolean, platform: boolean): string {
 
 const SHARED_CONFIGURATION = /\bapply\s*(?:\(\s*)?from\b|\bsubprojects\s*\{|\ballprojects\s*\{/u;
 
+function configuredElsewhere({
+  buildText,
+  set,
+  scripts,
+}: Pick<GradleGroup, 'buildText' | 'set' | 'scripts'>): boolean {
+  const quoted = new RegExp(String.raw`["']${escapeRegExp(set)}["']`, 'u');
+  return (
+    [buildText, ...scripts].some((script) => SHARED_CONFIGURATION.test(script)) ||
+    scripts.some((script) => quoted.test(script))
+  );
+}
+
 function problemOf({ buildText, set, classes, scripts }: GradleGroup): string | undefined {
   if (buildText.includes(`Runs the ${set} source set.`)) {
     return '';
   }
-  const quoted = new RegExp(String.raw`["']${escapeRegExp(set)}["']`, 'u');
-  if (
-    [buildText, ...scripts].some((script) => SHARED_CONFIGURATION.test(script)) ||
-    scripts.some((script) => quoted.test(script))
-  ) {
+  if (configuredElsewhere({ buildText, set, scripts })) {
     return 'another build script may already configure a test task for it';
   }
   const { literals } = maskedOf(buildText);
@@ -88,19 +97,18 @@ function problemOf({ buildText, set, classes, scripts }: GradleGroup): string | 
 
 export function gradleFix(group: GradleGroup): Planned {
   const problem = problemOf(group);
-  const [first, ...rest] = group.classes;
-  if (problem !== undefined || first === undefined) {
-    return { declined: problem ?? 'no test class' };
+  if (problem !== undefined) {
+    return { declined: problem };
   }
   const platform =
     /\buseJUnitPlatform\b/u.test(group.buildText) ||
     group.classes.some(({ text }) => /org\.junit\.jupiter\./u.test(text));
-  const { buildText, buildFile, set } = group;
+  const { buildText, buildFile, set, first } = group;
   const separator = buildText.endsWith('\n') ? '\n' : '\n\n';
   return {
     fix: {
       finding: { ...RULE, path: first.path, line: 1 },
-      alsoFixes: rest.map(({ path }) => ({ ...RULE, path, line: 1 })),
+      alsoFixes: group.classes.slice(1).map(({ path }) => ({ ...RULE, path, line: 1 })),
       edits: [
         {
           type: 'replace',

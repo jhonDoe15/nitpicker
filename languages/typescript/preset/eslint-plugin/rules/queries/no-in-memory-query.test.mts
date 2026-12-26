@@ -1,7 +1,6 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { ORM_PACKAGES } from '../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from './no-in-memory-query.mts';
 
 const TYPEORM = 'import { Repository } from "typeorm";';
 const SEQUELIZE = 'import { Model } from "sequelize";';
@@ -15,9 +14,10 @@ const errors = (messageId: string) => [{ messageId }];
 
 const tester = typescriptRuleTester();
 
-tester.run('no-in-memory-query', rule, {
+tester.run('no-in-memory-query', {
   valid: [
     inService(TYPEORM, 'return repo.count({ where: { status: "open" } });'),
+    inService(TYPEORM, 'const rows = await load(); return rows.length;'),
     inService(TYPEORM, 'const rows = await repo.find(); return rows.length > 0 ? rows : [];'),
     inService(
       TYPEORM,
@@ -47,6 +47,10 @@ tester.run('no-in-memory-query', rule, {
       'return (await repo.find()).reduce(async (sum, row) => sum + row.total, 0);',
     ),
     inService(TYPEORM, 'return (await repo.find()).filter((row) => row.tags[id] === 1);'),
+    inService(
+      TYPEORM,
+      'const rows = await repo.find(); return rows.filter((row) => rows.includes(row.parent));',
+    ),
     inService('', 'const rows = await repo.find(); return rows.length;'),
     inService('', 'const rows = await client.findAll(); return rows.length;'),
     inService(TYPEORM, 'const list = await Promise.all(ids); return list.length;'),
@@ -356,7 +360,7 @@ function typed(body: string, messageId?: string) {
   return messageId === undefined ? file : { ...file, errors: errors(messageId) };
 }
 
-typedTester.run('no-in-memory-query with types', rule, {
+typedTester.run('no-in-memory-query with types', {
   valid: [
     typed('return (await repo.find()).filter((row) => row.fullName === name);'),
     typed('return (await repo.find()).sort((a, b) => a.fullName.localeCompare(b.fullName));'),
@@ -368,4 +372,82 @@ typedTester.run('no-in-memory-query with types', rule, {
     typed('return (await repo.find()).filter((row) => row.status === name);', 'filter'),
     typed('return (await repo.find()).sort((a, b) => a.last.localeCompare(b.last));', 'sort'),
   ],
+});
+
+tester.run('no-in-memory-query rows the rule cannot follow to one shape', {
+  valid: [
+    inService(TYPEORM, 'const rows = await pending; return rows.length;'),
+    inService(TYPEORM, 'const rows = await repo.find(); for (const row of rows) { use(row); }'),
+    inService(TYPEORM, 'const [first] = await repo.find(); return first;'),
+    inService(TYPEORM, '(await repo.find()).length = 0;'),
+    inService(TYPEORM, 'return (await repo.find()).first;'),
+    inService(`${TYPEORM} ${LODASH}`, 'return _.sumBy(await repo.find());'),
+    inService(`${TYPEORM} ${LODASH}`, 'return make().sumBy(await repo.find(), "total");'),
+    inService(`${TYPEORM} ${LODASH}`, 'return other.sumBy(await repo.find(), "total");'),
+    inService(`${TYPEORM} ${LODASH}`, 'return _.size(await repo.find(), 2);'),
+    inService(TYPEORM, 'return Object.groupBy(await repo.find(), (row) => policy.key(row));'),
+    inService(TYPEORM, 'return await repo.find();'),
+  ],
+  invalid: [
+    {
+      code: inService(
+        `${TYPEORM} ${LODASH}`,
+        'return _.sumBy(await repo.find(), (row) => row.total);',
+      ),
+      errors: errors('aggregate'),
+    },
+    {
+      code: inService(DRIZZLE, 'return (await getDb().select().from(orders)).length;'),
+      errors: errors('count'),
+    },
+  ],
+});
+
+const filtered = (callback: string) =>
+  inService(TYPEORM, `return (await repo.find()).filter(${callback});`);
+
+tester.run('no-in-memory-query filter callbacks', {
+  valid: [
+    '(row) => isOpen(row.status)',
+    '(row) => new Date(row.at) > id',
+    '(row) => row.run === (() => 1)',
+    '(row) => [row.a, row.b].includes(id)',
+    '(row) => [1, , 2].includes(row.status)',
+    '([first]) => first === id',
+    '({ a: { b } }) => b === id',
+    '({ ...rest }) => rest === id',
+  ].map(filtered),
+  invalid: [
+    '(row) => row.total > { min: id }.min',
+    '(row) => row.total > { [id]: 1, ...ids }.min',
+    '(row) => (row.open ? row.total > 1 : false)',
+    '(row) => row.name === `${id}-x`',
+    '(row) => [...ids].includes(row.id)',
+  ].map((callback) => ({ code: filtered(callback), errors: errors('filter') })),
+});
+
+tester.run('no-in-memory-query predicates that depend on the rows themselves', {
+  valid: ['(row) => rows.includes(row.id)', 'isOpen', '(row) => make().includes(row.id)'].map(
+    (callback) =>
+      inService(TYPEORM, `const rows = await repo.find(); return rows.filter(${callback});`),
+  ),
+  invalid: ['function (row) { return row.open === true; }'].map((callback) => ({
+    code: filtered(callback),
+    errors: errors('filter'),
+  })),
+});
+
+tester.run('no-in-memory-query: callbacks that read something else', {
+  valid: [
+    inService(TYPEORM, 'return (await repo.find()).filter(({ status }) => status.length === 3);'),
+    inService(TYPEORM, 'return (await repo.find()).filter((row) => ids.status === "a");'),
+    inService(
+      TYPEORM,
+      'return (await repo.find()).reduce(({ sum }, row) => ({ sum: sum + row.total }), { sum: 0 });',
+    ),
+  ],
+  invalid: ['({ meta }) => meta.kind === "a"'].map((callback) => ({
+    code: filtered(callback),
+    errors: errors('filter'),
+  })),
 });

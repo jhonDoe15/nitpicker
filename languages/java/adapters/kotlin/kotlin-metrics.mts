@@ -1,20 +1,23 @@
-import { existsSync, readFileSync } from 'node:fs';
+import type { DetektCount } from './detekt/detekt-counts.mts';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
 import { ingestCrapFunctions } from '../../ingest/crap.mts';
 import { ownRange } from '../../ingest/units/unit-coverage.mts';
 import type { CoverageUnit, FunctionUnit } from '../../ingest/units/unit-types.mts';
 import { MESSAGES, RULE_IDS } from '../../../../shared/policy.mts';
-import { definedField as untypedDefinedField } from '../../../../shared/messages/messages.mts';
-import { repeatsInSource as untypedRepeatsInSource } from '../../../../shared/rules/finding-parts.mts';
+import { definedField, NESTING_FIX } from '../../../../shared/messages/messages.mts';
+import { repeatsInSource } from '../../../../shared/rules/finding-parts.mts';
 import {
-  methodText as untypedMethodText,
+  methodText,
   structureFindings,
-} from '../../../../shared/ingest/structure-report.mts';
+} from '../../../../shared/function-reports/structure-report.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 import { existingInside } from './typed/kotlin-tool-views.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export type MetricsFunction = {
   readonly file: string;
@@ -48,6 +51,7 @@ export type Metrics = {
   readonly functions: readonly MetricsFunction[];
   readonly files: readonly MetricsFile[];
   readonly types?: readonly MetricsType[] | undefined;
+  readonly detektCounts?: readonly DetektCount[] | undefined;
 };
 export type KotlinFinding = Finding & {
   readonly allowedForm?: string | undefined;
@@ -59,15 +63,6 @@ export type KotlinFinding = Finding & {
   };
 };
 type Roots = { projectRoot: string; jacoco: string; crapLimit?: number | undefined };
-
-const definedField: (name: string, value: string | undefined) => Record<string, string> =
-  untypedDefinedField;
-const repeatsInSource: (name: string) => boolean = untypedRepeatsInSource;
-const methodText: (
-  sources: Map<string, string[]>,
-  projectRoot: string,
-  entry: { file: string; start: number; end: number },
-) => string = untypedMethodText;
 const unknownMessage: string = MESSAGES.crapCoverageUnknownPlain;
 
 function isMetrics(value: unknown): value is Metrics {
@@ -78,32 +73,27 @@ const DEFAULT_ARGUMENTS_SUFFIX = '$default';
 
 export function readKotlinMetrics(reportRoot: string): Metrics {
   const report = path.join(reportRoot, KOTLIN_REPORTS.metrics);
-  const parsed: unknown = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) : undefined;
+  const parsed = existsSync(report) ? jsonFile(report) : undefined;
   return isMetrics(parsed) ? parsed : { functions: [], files: [] };
 }
 
-const RETURN_EARLY = 'Return early instead of nesting.';
 const EXTRACT_NESTED = 'Move the nested part into its own function.';
 
 function extractNested(text: string | undefined): string | undefined {
-  return text?.replace(RETURN_EARLY, EXTRACT_NESTED);
+  return text?.replace(NESTING_FIX, EXTRACT_NESTED);
 }
 
 function withExtractAdvice(finding: KotlinFinding): KotlinFinding {
-  const { ratchet } = finding;
+  const ratchet = present(finding.ratchet);
   return {
     ...finding,
-    message: extractNested(finding.message) ?? finding.message,
+    message: finding.message.replace(NESTING_FIX, EXTRACT_NESTED),
     ...definedField('allowedForm', extractNested(finding.allowedForm)),
-    ...(ratchet === undefined
-      ? {}
-      : {
-          ratchet: {
-            ...ratchet,
-            ...definedField('worseMessage', extractNested(ratchet.worseMessage)),
-            ...definedField('worseAllowedForm', extractNested(ratchet.worseAllowedForm)),
-          },
-        }),
+    ratchet: {
+      ...ratchet,
+      ...definedField('worseMessage', extractNested(ratchet.worseMessage)),
+      ...definedField('worseAllowedForm', extractNested(ratchet.worseAllowedForm)),
+    },
   };
 }
 
@@ -148,7 +138,7 @@ function withoutStaticBridges(methods: CoverageUnit[]): CoverageUnit[] {
   const deepest = Map.groupBy(methods, (method) => `${method.name}:${String(method.line)}`);
   return methods.filter((method) => {
     const group = deepest.get(`${method.name}:${String(method.line)}`);
-    return !(group ?? []).some(
+    return !present(group).some(
       (other) =>
         other.className !== method.className && other.className.startsWith(`${method.className}$`),
     );

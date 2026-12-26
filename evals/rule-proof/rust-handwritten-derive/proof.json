@@ -1,0 +1,47 @@
+{
+  "issue": 5065,
+  "language": "rust",
+  "rules": ["no-handwritten-derive"],
+  "expect": "Reports a hand-written Clone, Copy, PartialEq or Hash impl of a non-generic struct that does exactly what derive does. No wrong reports.",
+  "cases": [
+    {
+      "name": "nushell-clone",
+      "kind": "fix",
+      "repo": "https://github.com/nushell/nushell",
+      "commit": "f0caca2999d20bf5b25104e0450e9b6754c6fa41",
+      "fixed": "e0f74236293fe92c41865f53d22b7c1937a842ec",
+      "files": ["crates/nu-utils/src/strings/shared.rs", "crates/nu-utils/src/strings/unique.rs"],
+      "at": [
+        {
+          "file": "crates/nu-utils/src/strings/shared.rs",
+          "lines": [115, 120]
+        },
+        {
+          "file": "crates/nu-utils/src/strings/unique.rs",
+          "lines": [112, 117]
+        }
+      ]
+    },
+    {
+      "name": "ripgrep-globset-ignore",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/globset/src", "crates/ignore/src"]
+    },
+    {
+      "name": "ripgrep-printer-searcher",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["crates/printer/src", "crates/searcher/src"]
+    },
+    {
+      "name": "fd",
+      "kind": "sample",
+      "repo": "https://github.com/sharkdp/fd",
+      "commit": "d5e53849ce96ee1dd8a9a8daa50942bc820d7811",
+      "files": ["src"]
+    }
+  ]
+}

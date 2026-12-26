@@ -21,13 +21,10 @@ function placeOf(finding: TrackedFinding, renames: Renames): [string, string] {
   return [finding.tool, renames.get(normalizedPath) ?? normalizedPath];
 }
 
-function anchorKey(finding: AnchoredFinding, renames: Renames): string {
-  return JSON.stringify([
-    ...placeOf(finding, renames),
-    finding.rule,
-    finding.classification,
-    finding.anchor.key,
-  ]);
+function anchorKeys(finding: AnchoredFinding, renames: Renames): string[] {
+  const place = [...placeOf(finding, renames), finding.rule, finding.classification];
+  const { key, otherKeys = [] } = finding.anchor;
+  return [key, ...otherKeys].map((anchor) => JSON.stringify([...place, anchor]));
 }
 
 function symbolKey(finding: TrackedFinding, renames: Renames): string {
@@ -70,7 +67,7 @@ function symbolMoved(
     head.anchor.requireUnchangedLine !== true ||
     head.symbol === undefined ||
     base.symbol === undefined ||
-    (!symbols.base.has(symbolKey(head, new Map())) && !symbols.head.has(symbolKey(base, renames)))
+    !(symbols.base.has(symbolKey(head, new Map())) || symbols.head.has(symbolKey(base, renames)))
   );
 }
 
@@ -98,18 +95,24 @@ export function matchAnchoredFindings({
   };
   const baseByAnchor = new Map<string, AnchoredFinding[]>();
   for (const base of baseFindings.filter(isAnchored).toSorted(byLine)) {
-    const key = anchorKey(base, renames);
-    addToGroup(baseByAnchor, key, base);
+    for (const key of anchorKeys(base, renames)) {
+      addToGroup(baseByAnchor, key, base);
+    }
   }
+  const taken = new Set<TrackedFinding>();
   const pairs: FindingPair[] = [];
   for (const head of headFindings
     .filter(isAnchored)
     .filter((finding) => canMove(finding, touchedCode))
     .toSorted(byLine)) {
-    const candidates = baseByAnchor.get(anchorKey(head, new Map())) ?? [];
-    const index = candidates.findIndex((base) => symbolMoved({ head, base }, { renames, symbols }));
-    const [base] = index === -1 ? [] : candidates.splice(index, 1);
+    const base = anchorKeys(head, new Map())
+      .flatMap((key) => baseByAnchor.get(key) ?? [])
+      .find(
+        (candidate) =>
+          !taken.has(candidate) && symbolMoved({ head, base: candidate }, { renames, symbols }),
+      );
     if (base !== undefined) {
+      taken.add(base);
       pairs.push({ head, base });
     }
   }

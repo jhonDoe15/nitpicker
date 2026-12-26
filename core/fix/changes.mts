@@ -22,18 +22,20 @@ import type {
   WorkingTreeChange,
 } from './typed/edit-types.mts';
 
+const LITERAL_PATHS = '--literal-pathspecs';
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 
 function nameStatusSources(
   comparison: Comparison,
   projectRepositoryPath: string,
 ): { source: ChangeSource; args: string[] }[] {
+  const diff = [LITERAL_PATHS, 'diff'];
   const rename = ['--find-renames', '--name-status', '-z'];
   return [
     {
       source: 'committed',
       args: [
-        'diff',
+        ...diff,
         ...rename,
         `${comparison.mergeBaseSha}...${comparison.headSha}`,
         '--',
@@ -42,9 +44,9 @@ function nameStatusSources(
     },
     {
       source: 'staged',
-      args: ['diff', '--cached', ...rename, comparison.headSha, '--', projectRepositoryPath],
+      args: [...diff, '--cached', ...rename, comparison.headSha, '--', projectRepositoryPath],
     },
-    { source: 'unstaged', args: ['diff', ...rename, '--', projectRepositoryPath] },
+    { source: 'unstaged', args: [...diff, ...rename, '--', projectRepositoryPath] },
   ];
 }
 
@@ -54,6 +56,7 @@ function addUntrackedChanges({
   changesByRepositoryPath,
 }: UntrackedRequest): void {
   const output = runGit(repositoryRoot, [
+    LITERAL_PATHS,
     'ls-files',
     '--others',
     '--exclude-standard',
@@ -107,6 +110,7 @@ export function readBaseFiles({
   repositoryRoot,
   mergeBaseSha,
   files,
+  spawn = spawnSync,
 }: ReadBaseRequest): Map<string, string | undefined> {
   if (files.length === 0) {
     return new Map<string, string | undefined>();
@@ -117,7 +121,7 @@ export function readBaseFiles({
     }
     return `${String(mergeBaseSha)}:${baseRepositoryPath}`;
   });
-  const result = spawnSync('git', ['cat-file', '--batch'], {
+  const result = spawn('git', ['cat-file', '--batch'], {
     cwd: repositoryRoot,
     input: `${objectNames.join('\n')}\n`,
     maxBuffer: MAX_OUTPUT_BYTES,
@@ -154,7 +158,7 @@ function parseStatusRecord(status: string, remaining: ArrayIterator<string>): St
   };
 }
 
-function parseNameStatus(output: string): StatusRecord[] {
+export function parseNameStatus(output: string): StatusRecord[] {
   const records: StatusRecord[] = [];
   const remaining = output.split('\0').values();
   for (const status of remaining) {
@@ -207,6 +211,7 @@ function finalBasePaths({
 }: FinalBaseRequest): Map<string, string> {
   const records = parseNameStatus(
     runGit(repositoryRoot, [
+      LITERAL_PATHS,
       'diff',
       '--find-renames',
       '--name-status',
@@ -238,7 +243,7 @@ function completeChange({
     path: projectPath,
     repositoryPath: change.repositoryPath,
     baseRepositoryPath,
-    basePath: projectPathWithin(baseRepositoryPath, projectRepositoryPath) ?? projectPath,
+    basePath: relativeToProject(baseRepositoryPath, projectRepositoryPath),
     sources: [...change.sources].sort(),
     statuses: [...change.statuses].sort(),
     previousRepositoryPaths: [...change.previousRepositoryPaths].sort(),

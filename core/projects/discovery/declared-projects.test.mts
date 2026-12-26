@@ -144,7 +144,7 @@ describe('the projects a config lists', () => {
     expect(() => resolve(root, [{ path: 'apps/*' }])).toThrow(
       new Error(
         'nitpicker.config.json: "projects" entry apps/* matches no folder with a package.json, ' +
-          'Nx project.json, Python project file, build file or nitpicker.config.json that is not a module of ' +
+          'Nx project.json, Python project file, Cargo.toml, build file or nitpicker.config.json that is not a module of ' +
           'another Gradle or Maven build',
       ),
     );
@@ -206,5 +206,20 @@ describe('repository file helpers', () => {
   it('keeps the outermost folders, and the root only when it holds the rest', () => {
     expect(outermost(['.', 'a', 'a/b', 'c'])).toEqual(['.', 'a', 'c']);
     expect(outermost(['.', 'a', 'a/b', 'c'], { rootContainsAll: true })).toEqual(['.']);
+  });
+});
+
+describe('a listed workspace whose root is a member', () => {
+  it('keeps the folder of the entry for it', () => {
+    const root = repository({
+      'apps/package.json': '{"workspaces":[".","web"]}',
+      'apps/src/a.ts': '',
+      'apps/web/package.json': '{}',
+    });
+
+    expect(resolve(root, [{ path: 'apps' }]).map(({ path: folder }) => folder)).toEqual([
+      'apps',
+      'apps/web',
+    ]);
   });
 });

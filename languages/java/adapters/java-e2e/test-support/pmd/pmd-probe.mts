@@ -3,34 +3,25 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-values.mts';
-import { ingestSarif as ingestSarifUntyped } from '../../../../../../shared/ingest/sarif.mts';
+import { callUntyped, type JavaFinding } from '../../../typed/java-values.mts';
+import { ingestSarif } from '../../../../../../shared/ingest/sarif.mts';
 import { withPmdLevels } from '../../../reporting/sarif/pmd-levels.mts';
 import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../catalog/java-build.mts';
-import { writeRulesets as writeRulesetsUntyped } from '../../../tool-config/pmd-wrappers.mts';
-import { appendSentence, exceptionRoute } from '../views/java-e2e-views.mts';
+import { INIT_SCRIPT } from '../../../../catalog/java-build.mts';
+import { writeRulesets } from '../../../tool-config/pmd-wrappers.mts';
+import { pmdSafeRulesets } from '../../../../builds/rulesets/engine/safe/pmd-safe.mts';
+import { pmdRulesNotRun } from '../../../reporting/sarif/processing/load/pmd-rules-not-run.mts';
+import { appendSentence } from '../../../../../../shared/messages/exception-sentence.mts';
+import { exceptionRoute } from '../views/java-e2e-views.mts';
 import { parseJson, textOf } from '../../../../../../shared/values/readers.mts';
-
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
-const ingestSarif: (
-  log: unknown,
-  options: { tool: string; root: string },
-) => { findings: JavaFinding[] } = ingestSarifUntyped;
-const writeRulesets: (options: {
-  module: { sourceRoots: string[]; testSourceRoots: string[] };
-  reportDir: string;
-  configs: { pmd: { projectWins: boolean } };
-  spring: boolean;
-  springData: boolean;
-  springRules: undefined;
-}) => { mainRuleset: string; testsRuleset: string } = writeRulesetsUntyped;
 
 const ruleset = path.resolve(import.meta.dirname, '../../../../gradle/pmd-ruleset.xml');
 
 function scopedRulesets(root: string): string {
   const { mainRuleset, testsRuleset } = writeRulesets({
+    reactor: false,
     module: {
+      basedir: root,
       sourceRoots: [path.join(root, 'src/main/java')],
       testSourceRoots: [path.join(root, 'src/test/java')],
     },
@@ -40,7 +31,7 @@ function scopedRulesets(root: string): string {
     springData: false,
     springRules: undefined,
   });
-  return [ruleset, mainRuleset, testsRuleset].join(',');
+  return pmdSafeRulesets([ruleset, mainRuleset, testsRuleset], root).join(',');
 }
 
 export function preparePmdProbe(name: string): string {
@@ -78,14 +69,13 @@ export function runPmdProbe(root: string, gradle: string): void {
   });
   expect(result.error).toBeUndefined();
   expect(result.status).toBe(0);
+  expect(pmdRulesNotRun(result.stderr)).toEqual([]);
 }
 
 export function readPmdProbeFindings(root: string): JavaFinding[] {
   const report = readFileSync(path.join(root, 'pmd.sarif'), 'utf8');
   const levelled = callUntyped(withPmdLevels, parseJson(report));
-  return findingsOf(
-    callUntyped(applyRuleMessages, ingestSarif(levelled, { tool: 'pmd', root }).findings),
-  );
+  return applyRuleMessages(ingestSarif(levelled, { tool: 'pmd', root }).findings);
 }
 
 export function usePmdProbe(
@@ -129,7 +119,7 @@ export function markedProbeLines(
     .filter((name) => name.endsWith('.java'))
     .flatMap((name) =>
       readFileSync(path.join(fixtures, name), 'utf8')
-        .split('\n')
+        .split(/\r?\n/u)
         .flatMap((line, index) => {
           const match = marker.exec(line);
           const location = `${name.split(path.sep).join('/')}:${String(index + 1)}`;

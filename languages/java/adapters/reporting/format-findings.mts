@@ -1,21 +1,17 @@
-import { reviewJavadoc } from './checkstyle-javadoc.mts';
+import type { JavaFinding } from '../typed/java-values.mts';
+import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
+import { reviewJavadoc } from './javadoc/checkstyle-javadoc.mts';
+import { reviewStraySemicolon } from './checkstyle/stray-semicolon.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../shared/ingest/format-check.mts';
-import { projectRelative as untypedProjectRelative } from '../../../../shared/ingest/sarif.mts';
-import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
+import { ingestFormatCheck } from '../../../../shared/ingest/format-check.mts';
+import { projectRelative } from '../../../../shared/ingest/sarif.mts';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../style/java-style.mts';
 
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (relative: string) => string },
-) => string = untypedContainedPath;
-
-type FormatFinding = { readonly path: string; readonly [field: string]: unknown };
 type FormatRequest = {
   readonly reportRoot: string;
   readonly roots: readonly string[];
@@ -28,15 +24,8 @@ type CheckstyleRequest = {
   readonly mainCheckstyle: string | undefined;
 };
 
-const ingestFormatCheck: (
-  text: string,
-  options: { readonly tool: string; readonly message: string },
-) => { readonly findings: readonly FormatFinding[] } = untypedIngestFormatCheck;
-const projectRelative: (uri: string, roots: readonly string[]) => string | undefined =
-  untypedProjectRelative;
-
 export const FORMAT_ERRORS = 'format-errors.txt';
-export { FORMAT_FILES, withoutRefutedFormat } from './skips/refuted-formatter.mts';
+
 const FORMATTER_ERROR = /^(?<file>.+):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/u;
 const JVM_NOTE = /^(?:NOTE: )?Picked up /u;
 const CARET = /^\s*\^\s*$/u;
@@ -71,11 +60,7 @@ export function unreadFormatLines(
   return unread.length > 0 ? unread : undefined;
 }
 
-function unreadFindings(
-  reportRoot: string,
-  roots: readonly string[],
-  tool: string,
-): FormatFinding[] {
+function unreadFindings(reportRoot: string, roots: readonly string[], tool: string): JavaFinding[] {
   const file = path.join(reportRoot, FORMAT_ERRORS);
   const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/u) : [];
   return lines.flatMap((line) => {
@@ -103,7 +88,7 @@ export function formatFindings({
   reportRoot,
   roots,
   javaStyle,
-}: FormatRequest): readonly FormatFinding[] {
+}: FormatRequest): readonly JavaFinding[] {
   const formatLines = readFileSync(path.join(reportRoot, 'format.txt'), 'utf8')
     .split(/\r?\n/)
     .map((line) => projectRelative(line.trim(), roots) ?? line);
@@ -129,21 +114,24 @@ export function checkstyleFindings({
   roots,
   projectRoot,
   mainCheckstyle,
-}: CheckstyleRequest): FormatFinding[] {
+}: CheckstyleRequest): JavaFinding[] {
   const sourceSetReports = readdirSync(reportRoot)
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()
-    .map((name) => readFileSync(containedFilePath(reportRoot, name), 'utf8'));
-  const review = reviewJavadoc((file) =>
-    readFileSync(containedFilePath(projectRoot, file), 'utf8'),
-  );
+    .map((name) => readReportWithEngine(reportRoot, name));
+  function read(file: string): string {
+    return readFileSync(containedFilePath(projectRoot, file), 'utf8');
+  }
+  const javadoc = reviewJavadoc(read);
+  const semicolon = reviewStraySemicolon(read);
   return [mainCheckstyle, ...sourceSetReports]
     .filter((checkstyle): checkstyle is string => Boolean(checkstyle))
     .flatMap((checkstyle) =>
       roots.flatMap((root) =>
         ingestCheckstyle(checkstyle, { root })
           .findings.filter((finding) => existsSync(containedFilePath(projectRoot, finding.path)))
-          .flatMap(review),
+          .flatMap(javadoc)
+          .flatMap(semicolon),
       ),
     );
 }

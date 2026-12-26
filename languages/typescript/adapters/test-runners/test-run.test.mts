@@ -2,8 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { testTimeoutMs, uncoveredRun, workerCount } from './test-run.mts';
-import { testOptions } from './typed/test-options.mts';
+import {
+  temporaryProjectPath,
+  testTimeoutMs,
+  testTimeouts,
+  uncoveredRun,
+  workerCount,
+} from './test-run.mts';
+import { testOptions } from './test-support/test-options.mts';
 
 let directory: string | undefined;
 
@@ -137,5 +143,27 @@ describe('the limits of a test run', () => {
       environment: { A: '1' },
     });
     await run.write();
+  });
+});
+
+describe('the policy preset and the temporary files of a test run', () => {
+  it('reads the deadline of a JavaScript project', () => {
+    expect(testTimeouts('test/a.test.js', { preset: 'javascript' })).toStrictEqual({
+      ...testTimeouts('test/a.test.ts', {}),
+      language: 'javascript',
+    });
+  });
+
+  it('refuses a temporary path outside the project or one already there', () => {
+    const projectRoot = stubThresholds({});
+    const options = testOptions({ projectRoot });
+    writeFileSync(path.join(projectRoot, '.nitpicker-diff-taken'), '');
+
+    expect(() => temporaryProjectPath(options, '/../../x')).toThrow(
+      `Temporary test file is outside the project: ${path.resolve(projectRoot, '.nitpicker-diff-/../../x')}`,
+    );
+    expect(() => temporaryProjectPath(options, 'taken')).toThrow(
+      `Temporary test file already exists: ${path.join(projectRoot, '.nitpicker-diff-taken')}`,
+    );
   });
 });

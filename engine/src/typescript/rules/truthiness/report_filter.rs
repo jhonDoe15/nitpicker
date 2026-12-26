@@ -1,17 +1,22 @@
 //! The preset's filter on the rule's reports, the syntax part: bit tests, comparator chains and `|| 0` fallbacks.
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const BIT_OPERATORS: &[&str] = &["&", "|", "^", "<<", ">>", ">>>"];
 const ARITHMETIC_OPERATORS: &[&str] = &["-", "+", "*", "/", "%", "**"];
 
 fn operator(node: Node) -> Option<String> {
-    node.text("operator").map(|text| text.into_owned())
+    node.text("operator").map(Cow::into_owned)
 }
 
 fn unwrapped(node: Node) -> Node {
-    if node.is("ChainExpression") { node.node("expression").unwrap_or(node) } else { node }
+    if node.is("ChainExpression") {
+        node.node("expression").unwrap_or(node)
+    } else {
+        node
+    }
 }
 
 fn returned_value(node: Node) -> Node {
@@ -36,7 +41,7 @@ fn callee_name(callee: Node) -> String {
     } else {
         None
     };
-    name.map(|name| name.into_owned()).unwrap_or_default()
+    name.map_or_default(Cow::into_owned)
 }
 
 fn is_comparison(node: Node) -> bool {
@@ -45,7 +50,10 @@ fn is_comparison(node: Node) -> bool {
     if value.is("BinaryExpression") {
         return operator(value).is_some_and(|operator| ARITHMETIC_OPERATORS.contains(&operator.as_str()));
     }
-    value.is("CallExpression") && value.node("callee").is_some_and(|callee| COMPARATOR.is_match(&callee_name(callee)))
+    value.is("CallExpression")
+        && value
+            .node("callee")
+            .is_some_and(|callee| COMPARATOR.is_match(&callee_name(callee)))
 }
 
 fn is_logical(node: Node, operators: &[&str]) -> bool {
@@ -65,7 +73,11 @@ fn or_chain_top(node: Node) -> Option<Node> {
 
 fn is_comparator_chain_link(node: Node) -> bool {
     let top = or_chain_top(node);
-    top.is_some() && is_comparison(node) && top.and_then(|top| top.node("right")).is_some_and(|right| !unwrapped(right).is("Literal"))
+    top.is_some()
+        && is_comparison(node)
+        && top
+            .and_then(|top| top.node("right"))
+            .is_some_and(|right| !unwrapped(right).is("Literal"))
 }
 
 fn is_zero(node: Node) -> bool {

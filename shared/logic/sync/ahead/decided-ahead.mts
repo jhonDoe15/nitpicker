@@ -1,46 +1,32 @@
 import { answerAhead, forgetAnswersAhead, isNoting, noteQuestions } from '../decide-sync.mts';
-import { decideAll } from './decide-pool.mts';
-import type { DecisionQuestion } from '../../typed/solver-types.mts';
+import { isDecided } from '../ahead-answers.mts';
+import { engineAnswers } from '../engine-answers.mts';
+import type { AnswerQuestions } from '../../typed/solver-types.mts';
 
-type Questions = readonly [string, DecisionQuestion][];
-
-/** Answers questions before Z3 does and returns only the ones it settled (the engine solver). */
-export type AnswerFirst = (questions: Questions) => [string, unknown][];
-
-export type DecidedAheadOptions = {
-  readonly decisionWorkers?: number;
-  readonly answerFirst?: AnswerFirst | undefined;
-};
-
-function answeredAhead(questions: Questions, workers: number): [string, unknown][] {
-  const results = decideAll(
-    questions.map(([, request]) => request),
-    { workers },
-  );
-  return questions
-    .map(([id], index): [string, unknown] => [id, results[index]])
-    .filter(([, result]) => result !== undefined);
+function answerRounds(run: () => unknown, answer: AnswerQuestions): void {
+  const rounds = [noteQuestions(run, { keepSettled: true })];
+  for (const questions of rounds) {
+    const results = questions.length === 0 ? [] : answer(questions.map(([, request]) => request));
+    answerAhead(questions.map(([id], index) => [id, results[index]]));
+    if (results.some(isDecided)) {
+      rounds.push(noteQuestions(run, { keepSettled: false }));
+    }
+  }
 }
 
 /**
- * Runs `run` twice: once to note the questions it asks, once with the answers found ahead.
- * `answerFirst` answers first; Z3 (on several threads) answers what it leaves out.
+ * Notes the questions `run` asks and answers them in one batch, again and again until an answer leads to no
+ * new question, and then runs it once with those answers.
  */
 export function decidedAhead<Result>(
   run: () => Result,
-  { decisionWorkers = 1, answerFirst }: DecidedAheadOptions = {},
+  answer: AnswerQuestions = engineAnswers,
 ): Result {
-  if (isNoting() || (answerFirst === undefined && decisionWorkers < 2)) {
+  if (isNoting()) {
     return run();
   }
   try {
-    const questions = noteQuestions(run, { keepSettled: true });
-    const first = answerFirst?.(questions) ?? [];
-    const known = new Set(first.map(([id]) => id));
-    const rest = questions.filter(([id]) => !known.has(id));
-    const fromZ3 =
-      decisionWorkers >= 2 && rest.length > 0 ? answeredAhead(rest, decisionWorkers) : [];
-    answerAhead([...first, ...fromZ3]);
+    answerRounds(run, answer);
     return run();
   } finally {
     forgetAnswersAhead();

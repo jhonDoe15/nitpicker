@@ -510,7 +510,22 @@
   46,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  116
+  116,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     115,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\", { style: \"currency\", currency: \"USD\" });\n\nexport function show(value: number) { return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/34.ts",
@@ -528,7 +543,22 @@
   63,
   "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     85,
+     "const COLLATOR = new Intl.Collator(\"de\");\n\nexport function sort(names: string[]) { return names.toSorted(COLLATOR"
+    ],
+    {
+     "name": "COLLATOR"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/36.ts",
@@ -555,7 +585,22 @@
   65,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  92
+  92,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     91,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en\");\n\nexport const show = (values: number[]) => values.map((value) => NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/39.ts",
@@ -564,7 +609,22 @@
   129,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  159
+  159,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     33,
+     158,
+     "\n\nconst NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\"); export function Price({ value }: { value: number }) { const [shown] = useState(value); return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/40.ts",
@@ -573,7 +633,22 @@
   54,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     83,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(value: number) { return { text: NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/41.ts",
@@ -582,7 +657,22 @@
   53,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  83
+  83,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     96,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(value: number) {  return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/42.ts",
@@ -591,7 +681,22 @@
   56,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     121,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(values: number[]) {  return values.map((value) => NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/43.ts",
@@ -646,5 +751,419 @@
   "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
   102
+ ],
+ [
+  "reusable-object-per-call/113.ts",
+  "nitpicker/reusable-object-per-call",
+  3,
+  41,
+  "`Handlebars.compile` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  3,
+  65
+ ],
+ [
+  "reusable-object-per-call/114.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  40,
+  "`_.template` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  71
+ ],
+ [
+  "reusable-object-per-call/115.ts",
+  "nitpicker/reusable-object-per-call",
+  3,
+  18,
+  "`ejs.compile` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  3,
+  50
+ ],
+ [
+  "reusable-object-per-call/116.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  39,
+  "`MarkdownIt` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  72
+ ],
+ [
+  "reusable-object-per-call/65.ts",
+  "nitpicker/reusable-object-per-call",
+  4,
+  54,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  4,
+  82
+ ],
+ [
+  "reusable-object-per-call/66.ts",
+  "nitpicker/reusable-object-per-call",
+  3,
+  76,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  3,
+  104
+ ],
+ [
+  "reusable-object-per-call/67.ts",
+  "nitpicker/reusable-object-per-call",
+  3,
+  33,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  3,
+  61
+ ],
+ [
+  "reusable-object-per-call/68.ts",
+  "nitpicker/reusable-object-per-call",
+  3,
+  36,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  3,
+  64
+ ],
+ [
+  "reusable-object-per-call/69.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  65,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  93
+ ],
+ [
+  "reusable-object-per-call/70.tsx",
+  "nitpicker/reusable-object-per-call",
+  2,
+  56,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  84
+ ],
+ [
+  "reusable-object-per-call/71.ts",
+  "nitpicker/reusable-object-per-call",
+  4,
+  17,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  4,
+  45
+ ],
+ [
+  "reusable-object-per-call/78.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  55,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  1,
+  101
+ ],
+ [
+  "reusable-object-per-call/79.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  46,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  96
+ ],
+ [
+  "reusable-object-per-call/80.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  39,
+  "`Handlebars.compile` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  62
+ ],
+ [
+  "reusable-object-per-call/81.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  39,
+  "`_.template` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  52
+ ],
+ [
+  "reusable-object-per-call/82.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  39,
+  "`MarkdownIt` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  2,
+  65
+ ],
+ [
+  "reusable-object-per-call/89.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  25,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  94
+ ],
+ [
+  "reusable-object-per-call/90.ts",
+  "nitpicker/reusable-object-per-call",
+  4,
+  42,
+  "`toLocaleDateString` with options builds a new `Intl.DateTimeFormat` for every element, which costs far more than formatting. Build one `Intl.DateTimeFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  4,
+  89
+ ],
+ [
+  "reusable-object-per-call/91.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  25,
+  "`toLocaleTimeString` with options builds a new `Intl.DateTimeFormat` for every element, which costs far more than formatting. Build one `Intl.DateTimeFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  91
+ ],
+ [
+  "reusable-object-per-call/92.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  25,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  83
+ ],
+ [
+  "reusable-object-per-call/93.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  28,
+  "`localeCompare` with options builds a new `Intl.Collator` for every element, which costs far more than formatting. Build one `Intl.Collator` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  81
+ ],
+ [
+  "reusable-object-per-call/94.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  3,
+  "`localeCompare` with options builds a new `Intl.Collator` for every element, which costs far more than formatting. Build one `Intl.Collator` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  67
+ ],
+ [
+  "reusable-object-per-call/95.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  40,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  2,
+  94
+ ],
+ [
+  "no-incomplete-cache-key/form-11.ts",
+  "nitpicker/no-incomplete-cache-key",
+  7,
+  9,
+  "The cache key does not use `tenant`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `tenant` to the key, or leave it out of the computation.",
+  7,
+  57
+ ],
+ [
+  "no-incomplete-cache-key/form-12.ts",
+  "nitpicker/no-incomplete-cache-key",
+  7,
+  9,
+  "The cache key does not use `source`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `source` to the key, or leave it out of the computation.",
+  7,
+  53
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  21,
+  202,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  21,
+  257
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  22,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  22,
+  223
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  23,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  23,
+  218
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  24,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  24,
+  209
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  25,
+  225,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  25,
+  254
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  26,
+  248,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  26,
+  277
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  27,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  27,
+  213
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  28,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  28,
+  213
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  29,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  29,
+  218
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  30,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  30,
+  247
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  31,
+  202,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  31,
+  249
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  32,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  32,
+  222
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  33,
+  212,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  33,
+  241
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  34,
+  175,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  34,
+  196
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  35,
+  175,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  35,
+  212
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  36,
+  176,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  36,
+  197
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  37,
+  147,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  37,
+  210
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  38,
+  175,
+  "The cache key does not use `data`, `more`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data`, `more` to the key, or leave it out of the computation.",
+  38,
+  226
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  10,
+  145,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  10,
+  162
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  8,
+  222,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  8,
+  249
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  9,
+  188,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  9,
+  211
  ]
 ]

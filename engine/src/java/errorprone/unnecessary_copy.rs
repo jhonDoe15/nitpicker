@@ -14,7 +14,8 @@ use crate::java::helpers::declarators;
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
 
-const MESSAGE: &str = "This collection is already immutable (just not ImmutableList/ImmutableMap); copying it is unnecessary.";
+const MESSAGE: &str =
+    "This collection is already immutable (just not ImmutableList/ImmutableMap); copying it is unnecessary.";
 
 /// The class `Types.erasure` leaves of a type, `None` for the types that have none.
 fn erased_class(context: &Context, usage: Node, kind: &Type, depth: usize) -> Option<String> {
@@ -32,16 +33,28 @@ fn erased_class(context: &Context, usage: Node, kind: &Type, depth: usize) -> Op
 
 /// `isSuperType(erasure(type), List)` or the same for `Map`: the type can hold a `List` or a `Map`.
 fn is_super_type(context: &Context, usage: Node, kind: &Type) -> bool {
-    let Some(name) = erased_class(context, usage, kind, 0) else { return false };
+    let Some(name) = erased_class(context, usage, kind, 0) else {
+        return false;
+    };
     let index = context.resolver.index;
     index.is_subtype("java.util.List", &name) || index.is_subtype("java.util.Map", &name)
 }
 
 fn is_proto_getter(context: &Context, argument: Node) -> bool {
-    if argument.kind() != "method_invocation" || !context.resolver.resolve_call(argument).is_some_and(|resolved| !resolved.method.is_static) {
+    if argument.kind() != "method_invocation"
+        || context
+            .resolver
+            .resolve_call(argument)
+            .is_none_or(|resolved| resolved.method.is_static)
+    {
         return false;
     }
-    receiver_class(context, argument).is_some_and(|class| context.resolver.index.is_subtype(&class, "com.google.protobuf.MessageLite"))
+    receiver_class(context, argument).is_some_and(|class| {
+        context
+            .resolver
+            .index
+            .is_subtype(&class, "com.google.protobuf.MessageLite")
+    })
 }
 
 /// `TargetType` of an expression that is the receiver of a call or field access: the type that declares what is selected.
@@ -62,7 +75,10 @@ fn receiver_target(context: &Context, identifier: Node) -> Option<Type> {
             methods.extend(super_methods(index, origin, &resolved.method));
             let mut returned: Vec<Type> = methods.iter().map(|(_, method)| method.returns.erased()).collect();
             returned.dedup();
-            let distinct = returned.iter().enumerate().all(|(at, kind)| !returned[..at].contains(kind));
+            let distinct = returned
+                .iter()
+                .enumerate()
+                .all(|(at, kind)| !returned[..at].contains(kind));
             if distinct && returned.len() == 1 {
                 return Some(Type::class(&methods.last()?.0.name));
             }
@@ -74,7 +90,10 @@ fn receiver_target(context: &Context, identifier: Node) -> Option<Type> {
                     _ => false,
                 },
             });
-            Some(chosen.map_or_else(|| context.resolver.type_of(current), |(owner, _)| Some(Type::class(&owner.name)))?)
+            Some(chosen.map_or_else(
+                || context.resolver.type_of(current),
+                |(owner, _)| Some(Type::class(&owner.name)),
+            )?)
         }
         _ => target_type(context, identifier),
     }
@@ -83,7 +102,9 @@ fn receiver_target(context: &Context, identifier: Node) -> Option<Type> {
 fn describe(context: &Context, call: Node, argument: Node, variable: Option<Node>) {
     let mut fix = Fix::replace(call.start_byte(), call.end_byte(), context.text(argument));
     if let Some(declaration) = variable {
-        let written = declaration.child_by_field_name("type").filter(|written| context.text(*written) != "var");
+        let written = declaration
+            .child_by_field_name("type")
+            .filter(|written| context.text(*written) != "var");
         if let Some(written) = written {
             let kind = context.resolver.declared_type(declaration, None);
             let replacement = match kind.as_ref().map(|kind| erased_class(context, declaration, kind, 0)) {
@@ -92,7 +113,11 @@ fn describe(context: &Context, call: Node, argument: Node, variable: Option<Node
                 _ => return,
             };
             let simple = qualify_type(context, declaration, replacement, &mut fix);
-            let target = if written.kind() == "generic_type" { children(written).into_iter().next().unwrap_or(written) } else { written };
+            let target = if written.kind() == "generic_type" {
+                children(written).into_iter().next().unwrap_or(written)
+            } else {
+                written
+            };
             fix = fix.and(target.start_byte(), target.end_byte(), simple);
         }
     }
@@ -102,7 +127,9 @@ fn describe(context: &Context, call: Node, argument: Node, variable: Option<Node
 pub fn unnecessary_copy(context: &Context, root: Node) {
     let mut suspicious: Vec<(Node, Node, SymbolKey, String)> = Vec::new();
     walk(root, |call| {
-        if !static_on_class(context, call, "com.google.common.collect.ImmutableList", &["copyOf"]) && !static_on_class(context, call, "com.google.common.collect.ImmutableMap", &["copyOf"]) {
+        if !static_on_class(context, call, "com.google.common.collect.ImmutableList", &["copyOf"])
+            && !static_on_class(context, call, "com.google.common.collect.ImmutableMap", &["copyOf"])
+        {
             return;
         }
         let list = arguments(call);
@@ -113,9 +140,20 @@ pub fn unnecessary_copy(context: &Context, root: Node) {
         if target_type(context, call).is_some_and(|target| is_super_type(context, call, &target)) {
             return describe(context, call, *argument, None);
         }
-        let Some(declarator) = parent(call).filter(|up| up.kind() == "variable_declarator" && up.child_by_field_name("value") == Some(call)) else { return };
-        let Some(declaration) = parent(declarator).filter(|up| up.kind() == "local_variable_declaration") else { return };
-        let (Some(key), Some(name)) = (declared_key(context, declarator), declarator.child_by_field_name("name")) else { return };
+        let Some(declarator) = parent(call)
+            .filter(|up| up.kind() == "variable_declarator" && up.child_by_field_name("value") == Some(call))
+        else {
+            return;
+        };
+        let Some(declaration) = parent(declarator).filter(|up| up.kind() == "local_variable_declaration") else {
+            return;
+        };
+        let (Some(key), Some(name)) = (
+            declared_key(context, declarator),
+            declarator.child_by_field_name("name"),
+        ) else {
+            return;
+        };
         if declarators(declaration).len() == 1 {
             suspicious.push((call, declaration, key, context.text(name).to_string()));
         }
@@ -128,9 +166,14 @@ pub fn unnecessary_copy(context: &Context, root: Node) {
         if node.kind() != "identifier" || !suspicious.iter().any(|(_, _, _, name)| name == context.text(node)) {
             return;
         }
-        let Some(found) = reference_key(context, node) else { return };
+        let Some(found) = reference_key(context, node) else {
+            return;
+        };
         for (at, (_, _, key, _)) in suspicious.iter().enumerate() {
-            if *key == found && !removed[at] && receiver_target(context, node).is_some_and(|target| !is_super_type(context, node, &target)) {
+            if *key == found
+                && !removed[at]
+                && receiver_target(context, node).is_some_and(|target| !is_super_type(context, node, &target))
+            {
                 removed[at] = true;
             }
         }

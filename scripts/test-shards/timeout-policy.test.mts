@@ -5,6 +5,7 @@ import { isIntegrationTestFor } from '../../languages/typescript/preset/layout/e
 import {
   INTEGRATION_HOOK_TIMEOUT_MS,
   INTEGRATION_TEST_TIMEOUT_MS,
+  TEST_TIMEOUT_CEILING_MS,
   resolveTestTimeouts,
 } from '../../shared/test-timeouts/resolve.mts';
 import { fieldsOf, listOf } from '../json/fields.mts';
@@ -55,7 +56,7 @@ describe('repository JVM suite deadlines', () => {
       const files = [
         ...readDurations(fileURLToPath(new URL(`./${language}-e2e.json`, import.meta.url))).keys(),
       ];
-      expect(files).not.toHaveLength(0);
+      expect(files[0]?.endsWith('.test.mts')).toBe(true);
       const policy = fieldsOf(config) ?? {};
       expect(
         files.map((file): unknown => {
@@ -71,8 +72,8 @@ describe('repository JVM suite deadlines', () => {
       language: 'typescript',
       testTimeoutMs: 30_000,
       hookTimeoutMs: 30_000,
-      testDeclarationCeilingMs: 10_000,
-      hookDeclarationCeilingMs: 10_000,
+      testDeclarationCeilingMs: TEST_TIMEOUT_CEILING_MS,
+      hookDeclarationCeilingMs: TEST_TIMEOUT_CEILING_MS,
     });
     expect(
       listOf(fieldsOf(config)?.['exceptions'])

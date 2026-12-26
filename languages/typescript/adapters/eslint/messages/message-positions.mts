@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import type { EslintMessage } from '../typed/engine.mts';
-import { positiveInteger } from '../arguments.mts';
+import { positiveInteger } from '../../../../../core/diff/comparison/schema/values.mts';
 
 export type Positions = {
   readonly line: number;

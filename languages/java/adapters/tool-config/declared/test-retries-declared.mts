@@ -1,6 +1,6 @@
 import { childAt, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import { numberOr } from '../../../../../shared/values/readers.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import {
   configurations,
   pluginsNamed,
@@ -18,8 +18,6 @@ import type {
   ToolSpec,
 } from './declared-types.mts';
 
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
-
 const MAX_RETRIES = 10;
 const GRADLE_SETTING = 'maxRetries';
 const GRADLE_CONTEXT = /\b(?:retry|testRetry)\b/u;
@@ -30,8 +28,8 @@ const MAVEN_PLUGINS = new Map([
 const LOOKED =
   'test retries in the build (maxRetries of the test-retry plugin or Develocity in a build.gradle(.kts), or rerunFailingTestsCount of maven-surefire-plugin or maven-failsafe-plugin in a pom.xml)';
 
-function countIn(text: string | undefined): number | undefined {
-  const literal = /^\s*(\d+)\b/u.exec(text ?? '')?.[1];
+function countIn(text: string): number | undefined {
+  const literal = /^\s*(\d+)\b/u.exec(text)?.[1];
   return literal === undefined ? undefined : Number(literal);
 }
 
@@ -48,7 +46,7 @@ function gradleDeclarations(scripts: readonly Script[]): Declaration[] {
 }
 
 function mavenDeclaration(pom: Pom, setting: string, text: string): Declaration {
-  const element = setting.split('.')[1] ?? '';
+  const element = setting.slice(setting.indexOf('.') + 1);
   return {
     file: pom.file,
     text: `<${element}>${text}</${element}>`,

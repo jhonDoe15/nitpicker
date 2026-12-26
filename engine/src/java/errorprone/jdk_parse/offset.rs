@@ -1,6 +1,6 @@
 //! Offsets as `appendOffsetId()` parses them (pattern `+HH:MM:ss`) and zone region ids as `appendZoneRegionId()` does.
 use super::format::{Ctx, Field, Zone, digit};
-use super::super::tz_data::ZONE_IDS;
+use crate::time_zones::ZONE_IDS;
 
 fn two_digits(text: &[u16], colon: bool, slot: usize, state: &mut [i64; 4]) -> bool {
     let mut at = state[0];
@@ -17,7 +17,9 @@ fn two_digits(text: &[u16], colon: bool, slot: usize, state: &mut [i64; 4]) -> b
     if at + 2 > text.len() {
         return false;
     }
-    let (Some(first), Some(second)) = (digit(text[at]), digit(text[at + 1])) else { return false };
+    let (Some(first), Some(second)) = (digit(text[at]), digit(text[at + 1])) else {
+        return false;
+    };
     let value = first * 10 + second;
     if value > 59 {
         return false;
@@ -77,7 +79,12 @@ fn offset_based(ctx: &mut Ctx, text: &[u16], prefix_at: usize, position: usize, 
         return Ok(position as isize);
     }
     let mut inner = ctx.copy();
-    let end = offset_id(&mut inner, text, position, if zero { u16::from(b'0') } else { u16::from(b'Z') })?;
+    let end = offset_id(
+        &mut inner,
+        text,
+        position,
+        if zero { u16::from(b'0') } else { u16::from(b'Z') },
+    )?;
     if end < 0 {
         if !zero {
             return Ok(!(prefix_at as isize));
@@ -89,7 +96,11 @@ fn offset_based(ctx: &mut Ctx, text: &[u16], prefix_at: usize, position: usize, 
     if seconds.abs() > 18 * 3600 {
         return Ok(!(prefix_at as isize));
     }
-    ctx.current().zone = Some(if prefix.is_empty() { Zone::Offset(seconds) } else { Zone::Region(prefix) });
+    ctx.current().zone = Some(if prefix.is_empty() {
+        Zone::Offset(seconds)
+    } else {
+        Zone::Region(prefix)
+    });
     Ok(end)
 }
 
@@ -98,7 +109,12 @@ fn longest_id(ctx: &Ctx, text: &[u16], position: usize) -> Option<usize> {
     for id in ZONE_IDS {
         let units: Vec<u16> = id.encode_utf16().collect();
         let end = position + units.len();
-        if end <= text.len() && units.iter().zip(&text[position..end]).all(|(a, b)| ctx.char_equals(*b, *a)) {
+        if end <= text.len()
+            && units
+                .iter()
+                .zip(&text[position..end])
+                .all(|(a, b)| ctx.char_equals(*b, *a))
+        {
             best = best.max(Some(end));
         }
     }

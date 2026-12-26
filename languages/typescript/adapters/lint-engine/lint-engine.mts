@@ -2,18 +2,22 @@ import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { toolBinaryPath } from '../typed/tooling.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
-import { readHeadPolicy } from '../typed/head-policy.mts';
 import {
   LINT_CONFIG,
   TEST_ENVIRONMENTS_VARIABLE,
 } from '../../preset/test-environment/resolve-environment.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+} from '../../../../shared/messages/troubleshooting.mts';
 import { incompatiblePackageMessage } from './compatibility/incompatible-package.mts';
 import { PROJECT_LAYER_VARIABLE } from './project-layer.mts';
 import type { TestEnvironments } from '../eslint/typed/engine.mts';
-import { type LintEngineOptions, projectLayerValue, troubleshootingError } from './typed/tools.mts';
+import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
+import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { type CollectedRun, spawnCollected } from '../oxlint/oxlint-process.mts';
 import { lintWithOxlint } from '../oxlint/oxlint-runner.mts';
+import { lintWithEslint } from '../oxlint/run/replay/eslint-replay.mts';
 import { withRejectionsTraced } from '../oxlint/run/compiler-rejections.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import {
@@ -29,6 +33,8 @@ import {
 } from './crashes/rule-crashes.mts';
 import { appendAll } from '../../../../shared/lists/items.mjs';
 import { isOutOfMemory, outOfMemoryMessage, withEslintHeap } from './memory/eslint-heap.mts';
+
+const ESLINT = 'eslint';
 
 export type LintEngineRun = {
   readonly options: LintEngineOptions;
@@ -66,27 +72,25 @@ export async function runLintEngine({
     policyConfigPath,
     testEnvironments,
   });
-  if (lintEngine(options) === 'eslint') {
+  if (options.eslintCliPath !== undefined) {
     return {
       results: await runEslintCli(invocation, options.patterns),
       crashes: invocation.crashes,
     };
   }
-  const linted = await lintWithOxlint({
+  const lint = {
     options,
     environment: invocation.environment,
     projectConfigPath,
     trace,
-    runEslintCli: (patterns, extraEnvironment) =>
-      runEslintCli(invocation, patterns, extraEnvironment),
-  });
+    runEslintCli: (patterns: readonly string[], extra?: Readonly<Record<string, string>>) =>
+      runEslintCli(invocation, patterns, extra),
+  };
+  if (readHeadPolicy().tools.eslint?.engine === ESLINT) {
+    return { results: await lintWithEslint(lint), crashes: invocation.crashes };
+  }
+  const linted = await lintWithOxlint(lint);
   return { results: withRejectionsTraced(linted, trace), crashes: invocation.crashes };
-}
-
-function lintEngine(options: LintEngineOptions): string {
-  return options.eslintCliPath === undefined
-    ? (readHeadPolicy().tools.eslint?.engine ?? 'oxlint')
-    : 'eslint';
 }
 
 function eslintInvocation({
@@ -98,7 +102,7 @@ function eslintInvocation({
   return {
     options,
     projectConfigPath,
-    eslintCliPath: options.eslintCliPath ?? toolBinaryPath('eslint', { bin: 'bin/eslint.js' }),
+    eslintCliPath: options.eslintCliPath ?? toolBinaryPath(ESLINT, { bin: 'bin/eslint.js' }),
     crashes: [],
     environment: {
       ...process.env,
@@ -110,15 +114,25 @@ function eslintInvocation({
         liveProjectRoot: options.liveProjectRoot,
         addsRules: options.configRelativePath === LINT_CONFIG,
       }),
-      [TEST_ENVIRONMENTS_VARIABLE]: JSON.stringify({
-        environment: testEnvironments?.environment,
-        scopes: testEnvironments?.scopes ?? [],
-        aliases: testEnvironments?.aliases ?? [],
-        setupFiles: testEnvironments?.setupFiles ?? [],
-        globalDom: testEnvironments?.globalDom,
-      }),
+      [TEST_ENVIRONMENTS_VARIABLE]: testEnvironmentsValue(testEnvironments),
     },
   };
+}
+
+function testEnvironmentsValue(testEnvironments: TestEnvironments | undefined): string {
+  const { environment, scopes, aliases, setupFiles, globalDom }: TestEnvironments =
+    testEnvironments ?? {};
+  return JSON.stringify({
+    environment,
+    scopes: listed(scopes),
+    aliases: listed(aliases),
+    setupFiles: listed(setupFiles),
+    globalDom,
+  });
+}
+
+function listed(entries: unknown): unknown {
+  return entries ?? [];
 }
 
 type EslintSpawn = {
@@ -198,24 +212,27 @@ function assertEslintCompleted(
   nodeOptions: string | undefined,
 ): void {
   if (result.error !== undefined) {
-    if (result.error.code === 'ETIMEDOUT') {
-      throw troubleshootingError(
-        `ESLint timed out after ${String(timeoutMs)} ms`,
-        TROUBLESHOOTING_ANCHORS.analyzerTimeout,
-        { cause: result.error },
-      );
-    }
-    throw result.error;
+    throw spawnError(result.error, timeoutMs);
   }
-  if (result.status !== 0 && result.status !== 1 && isOutOfMemory(result.stderr)) {
+  if (result.status === 0 || result.status === 1) {
+    return;
+  }
+  if (isOutOfMemory(result.stderr)) {
     throw new Error(outOfMemoryMessage(nodeOptions));
   }
-  if (result.status !== 0 && result.status !== 1) {
-    const detail = failureDetail(result) || 'no diagnostic output';
-    const incompatible = incompatiblePackageMessage(detail, { cwd: projectRoot });
-    if (incompatible !== undefined) {
-      throw new Error(incompatible);
-    }
-    throw new Error(describeProcessEnd('ESLint', result));
-  }
+  const incompatible = incompatiblePackageMessage(failureDetail(result), { cwd: projectRoot });
+  throw new Error(incompatible ?? describeProcessEnd('ESLint', result));
+}
+
+function spawnError(
+  error: NonNullable<CollectedRun['error']>,
+  timeoutMs: number | undefined,
+): Error {
+  return error.code === 'ETIMEDOUT'
+    ? troubleshootingError(
+        `ESLint timed out after ${String(timeoutMs)} ms`,
+        TROUBLESHOOTING_ANCHORS.analyzerTimeout,
+        { cause: error },
+      )
+    : error;
 }

@@ -2,14 +2,16 @@ import { changedByDiff } from './base-red/unknown-base.mts';
 import { baseMoves, comparisonKey } from './fingerprint.mts';
 import { againstMissingReports } from './notices/missing-reports.mts';
 import { matchSimilarFindings } from './similar/match.mts';
-import { matchNearDuplicatePairs } from './similar/near-duplicates.mts';
+import { matchNearDuplicates } from './similar/near-duplicates.mts';
 import { matchAnchoredFindings } from './anchored/match.mts';
+import { matchMovedFindings } from './anchored/moved.mts';
 import { matchMovedMessages } from './moved-names/moved-messages.mts';
 import { addGrowthAdvice, holdRatchetedFindings } from './ratchet/ratchet.mts';
 import { isHeldOnTouchedLine } from './ratchet/touched-code.mts';
 import { pairedKeys } from './positions/occurrences.mts';
 import { withEditedLineReason } from './positions/touched-lines.mts';
-import { withCauseExplained, withoutCausesIn, worseMessageOf } from './model/advice-views.mts';
+import { withoutCausesIn, worseMessageOf } from './model/advice-views.mts';
+import { withUntouchedCause } from '../../../shared/rules/stability/untouched-cause.mts';
 import type { Metric, TrackedFinding } from './model/finding-types.mts';
 import type {
   AnchorRequest,
@@ -48,8 +50,9 @@ export function compareFindings({
   const withoutExactMatch = [...baseByKey]
     .filter(([key]) => !headByKey.has(key))
     .map(([, baseFinding]) => baseFinding);
+  const whole = { moves, touchedCode, allBase: baseFindings };
   const anchored = moveAnchoredFindings(present, {
-    baseFindings: moveSimilarFindings(present, withoutExactMatch, { moves, touchedCode }),
+    baseFindings: moveSimilarFindings(present, withoutExactMatch, whole),
     snapshots: { base: baseFindings, head: headFindings },
     renames: moves.files,
     touchedCode,
@@ -65,7 +68,7 @@ export function compareFindings({
     ...addGrowthAdvice({ findings: ratcheted.newFindings, baseFindings, moves }),
     ...anchored.grown,
   ];
-  const explained = withCauseExplained(advised, touchedCode);
+  const explained = withUntouchedCause(advised, touchedCode);
   present.newFindings = againstMissingReports(explained, baseFindings, moves);
   present.unchangedFindings = present.unchangedFindings.concat(ratcheted.heldFindings);
   const resolvedFindings = unmatchedBase.filter((finding) => !ratcheted.matchedBase.has(finding));
@@ -78,6 +81,8 @@ export function compareFindings({
   });
 }
 
+const UNCHANGED = 'unchangedFindings';
+
 function indexSnapshots({ baseFindings, headFindings, moves, touchedCode }: IndexRequest) {
   const keys = pairedKeys({ baseFindings, headFindings, moves, touchedCode });
   return {
@@ -89,7 +94,7 @@ function indexSnapshots({ baseFindings, headFindings, moves, touchedCode }: Inde
 function moveSimilarFindings(
   present: Present,
   baseFindings: readonly TrackedFinding[],
-  { moves, touchedCode }: MoveContext,
+  { moves, touchedCode, allBase }: MoveContext & { readonly allBase: readonly TrackedFinding[] },
 ) {
   const similar = matchSimilarFindings({
     headFindings: present.newFindings,
@@ -100,9 +105,11 @@ function moveSimilarFindings(
   present.unchangedFindings = present.unchangedFindings.concat(similar.matched);
   const unmatched = baseFindings.filter((finding) => !similar.matchedBase.has(finding));
   const remaining = moveMessageFindings(present, unmatched, { moves, touchedCode });
-  const counterparts = matchNearDuplicatePairs({
-    baseFindings: remaining,
+  const counterparts = matchNearDuplicates({
+    baseFindings: allBase,
+    unmatchedBase: remaining,
     headFindings: present.newFindings.filter((finding) => present.withoutBase.has(finding)),
+    renames: moves.files,
     touchedCode,
   });
   return settled(present, { pairs: counterparts, baseFindings: remaining, touchedCode })
@@ -113,14 +120,20 @@ function moveAnchoredFindings(
   present: Present,
   { baseFindings, snapshots, renames, touchedCode }: AnchorRequest,
 ) {
-  const pairs = matchAnchoredFindings({
-    headFindings: present.newFindings.filter((finding) => present.withoutBase.has(finding)),
+  const headFindings = present.newFindings.filter((finding) => present.withoutBase.has(finding));
+  const anchored = matchAnchoredFindings({
+    headFindings,
     baseFindings,
     snapshots,
     renames,
     touchedCode,
   });
-  return settled(present, { pairs, baseFindings, touchedCode });
+  const matched = new Set(anchored.flatMap(({ head, base }) => [head, base]));
+  const moved = matchMovedFindings(
+    headFindings.filter((finding) => !matched.has(finding)),
+    baseFindings.filter((finding) => !matched.has(finding)),
+  );
+  return settled(present, { pairs: [...anchored, ...moved], baseFindings, touchedCode });
 }
 
 function moveMessageFindings(
@@ -154,11 +167,11 @@ function settled(present: Present, { pairs, baseFindings, touchedCode }: SettleR
 }
 
 function heldAt(
-  bucket: 'newFindings' | 'unchangedFindings',
+  bucket: 'newFindings' | typeof UNCHANGED,
   entry: TrackedFinding,
   base: TrackedFinding,
 ): TrackedFinding {
-  return bucket === 'unchangedFindings' && entry.ratchet !== undefined && base.ratchet !== undefined
+  return bucket === UNCHANGED && entry.ratchet !== undefined && base.ratchet !== undefined
     ? { ...entry, heldAtBase: base.ratchet.value }
     : entry;
 }
@@ -203,7 +216,7 @@ function classify(
 ): Classified {
   if (baseFinding === undefined) {
     const bucket =
-      isUnknown && !changedByDiff(headFinding, touchedCode) ? 'unchangedFindings' : 'newFindings';
+      isUnknown && !changedByDiff(headFinding, touchedCode) ? UNCHANGED : 'newFindings';
     return { bucket, entry: headFinding };
   }
   const metrics = changedMetricsOf(baseFinding, headFinding);
@@ -212,7 +225,7 @@ function classify(
   }
   return isHeldOnTouchedLine(headFinding, touchedCode)
     ? { bucket: 'newFindings', entry: withEditedLineReason(headFinding, touchedCode) }
-    : { bucket: 'unchangedFindings', entry: headFinding };
+    : { bucket: UNCHANGED, entry: headFinding };
 }
 
 function changedMetricOf(

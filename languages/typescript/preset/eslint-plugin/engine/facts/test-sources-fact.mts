@@ -1,14 +1,23 @@
-import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
+import { ancestorDirectories, writeNewLines } from '../../../../../../shared/filesystem.mts';
 import { hasRepositoryMarker } from '../../../../../../shared/project-files/tree-walk.mts';
 import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
-import { isTestSourceIn } from '../../rules/support/io/implementations.mts';
+import { perLayout, readLayout } from '../../../head-policy.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 
+const SEPARATOR = '\0';
 const CODE = /\.[cm]?[jt]sx?$/u;
+
+const TEST_PATH =
+  /(?:^|\/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)\/|\.(?:test|spec)\.[^/]+$/u;
+
+function isTestSourceIn(directory: string, fileName: string): boolean {
+  const relative = path.relative(directory, fileName).replaceAll('\\', '/');
+  return TEST_PATH.test(relative) || readLayout().isTestFile(relative);
+}
 
 function posix(file: string): string {
   return file.replaceAll('\\', '/');
@@ -29,29 +38,36 @@ const listingFolders = memoized((_process: NodeJS.Process): string[] => {
   return folders;
 });
 
-function writeListing(directory: string, top: string): string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-test-sources-'));
+type Listing = { readonly directory: string; readonly top: string; readonly parent: string };
+
+const codeFilesIn = memoized((run: string): string[] => {
+  const [top = ''] = run.split(SEPARATOR);
+  return projectFilesUnder(top).filter((file) => CODE.test(file));
+});
+
+function writeListing({ directory, top, parent }: Listing): string {
+  const folder = mkdtempSync(path.join(parent, 'nitpicker-test-sources-'));
   listingFolders(process).push(folder);
   const target = path.join(folder, 'test-sources.tsv');
-  const descriptor = openSync(target, 'wx');
-  try {
-    writeSync(descriptor, `${posix(directory)}\n`);
-    for (const file of projectFilesUnder(top).filter((each) => CODE.test(each))) {
-      writeSync(descriptor, `${isTestSourceIn(directory, file) ? '1' : '0'}\t${posix(file)}\n`);
-    }
-  } finally {
-    closeSync(descriptor);
-  }
+  const files = codeFilesIn([top, parent].join(SEPARATOR));
+  const lines = files.map(
+    (file) => `${isTestSourceIn(directory, file) ? '1' : '0'}\t${posix(file)}`,
+  );
+  writeNewLines(target, [posix(directory), ...lines], (line) => line);
   return target;
 }
 
-const listingFor = memoized((key: string): string => {
-  const separator = key.indexOf('\0');
-  return writeListing(key.slice(0, separator), key.slice(separator + 1));
-});
+const listings = perLayout(() =>
+  memoized((key: string): string => {
+    const [directory = '', top = '', parent = ''] = key.split(SEPARATOR);
+    return writeListing({ directory, top, parent });
+  }),
+);
 
 export function testSourcesFact(root: string): Record<string, string> {
-  return { 'test-sources': listingFor(`${process.cwd()}\0${listingTop(root)}`) };
+  const directory = path.resolve(root);
+  const key = [directory, listingTop(directory), runTemporaryFolder()].join(SEPARATOR);
+  return { 'test-sources': listings()(key) };
 }
 
 export const TEST_SOURCES: EngineRule = {

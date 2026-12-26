@@ -1,6 +1,6 @@
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
-import { contextFormatPlan as untypedFormatPlan } from '../adapters/formatting/format-command.mts';
-import { projectConfigFor as untypedProjectConfig } from '../adapters/formatting/format-options.mts';
+import { contextFormatPlan } from '../adapters/formatting/format-command.mts';
+import { projectConfigFor } from '../adapters/formatting/format-options.mts';
 import { lintOptions } from '../adapters/python-tools.mts';
 
 type BlackContext = {
@@ -10,17 +10,6 @@ type BlackContext = {
   readonly projectRoot: string;
   readonly conventions: Readonly<Record<string, unknown>>;
 };
-type BlackScope = { exclude: unknown; extendExclude: unknown; forceExclude: unknown };
-
-const contextFormatPlan: (context: ToolContext) => { options: string[] } = untypedFormatPlan;
-const projectConfigFor: (options: {
-  formatter: string;
-  precedence: string[] | undefined;
-  policyRoot: string;
-  conventions: Readonly<Record<string, unknown>>;
-}) => { project: { scope: BlackScope } | undefined; optedIn: boolean } = untypedProjectConfig;
-
-export { FORMAT_FAILURE_STATUS } from '../adapters/python-tools.mts';
 
 const FORCE_EXCLUDE = '--force-exclude';
 
@@ -67,7 +56,9 @@ export function reviewFixCommands(
 }
 
 function flagValues(options: readonly string[], flag: string): string[] {
-  return options.flatMap((option, index) => (option === flag ? [options[index + 1] ?? ''] : []));
+  return options.flatMap((option, index) =>
+    option === flag ? options.slice(index + 1, index + 2) : [],
+  );
 }
 
 function projectBlackPatterns(context: BlackContext): string[] {
@@ -78,7 +69,7 @@ function projectBlackPatterns(context: BlackContext): string[] {
     policyRoot: context.policyRoot ?? context.projectRoot,
     conventions: context.conventions,
   });
-  return optedIn && project !== undefined
+  return optedIn
     ? [project.scope.exclude, project.scope.extendExclude, project.scope.forceExclude].filter(
         (pattern) => typeof pattern === 'string',
       )

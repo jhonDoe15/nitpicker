@@ -9,24 +9,24 @@ the dependency and cycle checks end with it too. Inline suppressions are not a r
 `@SuppressWarnings("unchecked")` and the like are blanked before `javac` lints, so they hide
 nothing. The rules read base and head the same way, so only a pattern a change adds fails.
 
-| Guard                                                                                                                          | Rule as printed                                                                                                                                                                                                                   | Allowed form                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Package cycles                                                                                                                 | `coupling/package-cycle`                                                                                                                                                                                                          | Move shared types down, or invert one dependency behind an interface                                                         |
-| `Optional.get()`; `Optional` as field, parameter or record component; `Optional<List<..>>`                                     | `pmd/OptionalGet` (not after an `isPresent()` guard on the same field, call or `&&` operand), `pmd/OptionalAsFieldOrParameter`, `pmd/OptionalOfCollection`                                                                        | `orElseThrow()`, `orElse`, `map`, `ifPresent`; return an empty collection                                                    |
-| Raw types, unchecked casts, deprecated and removed APIs (`deprecation` in main sources only), redundant casts                  | `javac/rawtypes`, `javac/unchecked`, `javac/deprecation`, `javac/removal`, `javac/cast`                                                                                                                                           | Type arguments, typed APIs, the replacement the Javadoc names                                                                |
-| `instanceof` followed by a cast                                                                                                | `pmd/InstanceofThenCast`                                                                                                                                                                                                          | Pattern matching (`x instanceof Circle c`) or a `switch` over a sealed type                                                  |
-| Non-private fields, mutable static state, `@SneakyThrows`                                                                      | `checkstyle/VisibilityModifier`, `errorprone/NonFinalStaticField`, `pmd/MutableStaticCollection`, `pmd/SneakyThrows`                                                                                                              | Private fields, a `record`, immutable `List.of` and `Map.of`, a declared exception                                           |
-| Legacy date and time, `now()` without a `Clock`, `Thread.sleep`, `Thread.start()`, `Runtime.exec(String)`, `ObjectInputStream` | `forbiddenapis/legacy-date-time`, `clock-now`, `thread-sleep`, `new-thread`, `runtime-exec`, `java-deserialization`                                                                                                               | `java.time`, an injected `Clock`, an executor, `ProcessBuilder` with a list, JSON                                            |
-| Side effects in `forEach` and `peek`; `collect(Collectors.toList())`; an unclosed `Files.lines/list/walk/find`                 | `pmd/ForEachSideEffect`, `pmd/CollectorsToList`, `pmd/StreamResourceNotClosed`                                                                                                                                                    | `map` and `collect`, `Stream.toList()`, try-with-resources                                                                   |
-| `throws Exception`, raw `RuntimeException`                                                                                     | `pmd/SignatureDeclareThrowsException`, `pmd/AvoidThrowingRawExceptionTypes`                                                                                                                                                       | The checked exceptions the method throws; `IllegalArgumentException`, `IllegalStateException`, a project exception           |
-| SQL built with `+` or `String.format` in JDBC calls; MD5 and SHA-1; nested-quantifier regexes; a path joined from a parameter  | `pmd/SqlConcatenation`, `pmd/WeakHash`, `pmd/NestedQuantifierRegex`, `pmd/PathFromParameter`                                                                                                                                      | `?` parameters, SHA-256, a regex without `(a+)+`, `normalize()` and `startsWith(base)`                                       |
-| Constant names; magic numbers                                                                                                  | `checkstyle/ConstantName`, `checkstyle/MagicNumber`                                                                                                                                                                               | `UPPER_SNAKE_CASE` (a logger may be `log` or `logger`); a named `private static final`                                       |
-| Duplicates with renamed names, and in test sources                                                                             | `duplicates/duplicate-clone`                                                                                                                                                                                                      | One shared method; a helper or `@ParameterizedTest` in tests                                                                 |
-| Declared but unused dependencies                                                                                               | `dependencies/unused-declared-dependency`                                                                                                                                                                                         | Remove it, or declare it `testImplementation`, `runtimeOnly` or `compileOnly` (Maven: `test`, `runtime` or `provided` scope) |
-| Test honesty                                                                                                                   | `pmd/FixedSleepInTest`, `DisabledTest`, `AssertionInControlFlow`, `TryCatchInTest`, `TautologicalAssertion`, `AlwaysFailingAssertion`, `MockedValueType`, `TestOrderDependence`, `DroppedCallbackInTest`, `MessageAfterAssertion` | See Tests below                                                                                                              |
+| Guard                                                                                                                          | Rule as printed                                                                                                                                                                                                                   | Allowed form                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package cycles                                                                                                                 | `coupling/package-cycle`                                                                                                                                                                                                          | Move shared types down, or invert one dependency behind an interface                                                                                                                          |
+| `Optional.get()`; `Optional` as field, parameter or record component; `Optional<List<..>>`                                     | `pmd/OptionalGet` (not after an `isPresent()` guard, up to two `filter`, `map` or `flatMap` steps included, on the same field, call or `&&` operand), `pmd/OptionalAsFieldOrParameter`, `pmd/OptionalOfCollection`                | `orElseThrow()`, `orElse`, `map`, `ifPresent`; return an empty collection                                                                                                                     |
+| Raw types, unchecked casts, deprecated and removed APIs (`deprecation` in main sources only), redundant casts                  | `javac/rawtypes`, `javac/unchecked`, `javac/deprecation`, `javac/removal`, `javac/cast`                                                                                                                                           | Type arguments, typed APIs, the replacement the Javadoc names                                                                                                                                 |
+| `instanceof` followed by a cast                                                                                                | `pmd/InstanceofThenCast`                                                                                                                                                                                                          | Pattern matching (`x instanceof Circle c`) or a `switch` over a sealed type                                                                                                                   |
+| Non-private fields, mutable static state, `@SneakyThrows`                                                                      | `checkstyle/VisibilityModifier`, `errorprone/NonFinalStaticField`, `pmd/MutableStaticCollection`, `pmd/SneakyThrows`                                                                                                              | Private fields, a `record`, immutable `List.of` and `Map.of`, a declared exception                                                                                                            |
+| Legacy date and time, `now()` without a `Clock`, `Thread.sleep`, `Thread.start()`, `Runtime.exec(String)`, `ObjectInputStream` | `forbiddenapis/legacy-date-time`, `clock-now`, `thread-sleep`, `new-thread`, `runtime-exec`, `java-deserialization`                                                                                                               | `java.time`, an injected `Clock`, an executor, `ProcessBuilder` with a list, JSON                                                                                                             |
+| Side effects in `forEach` and `peek`; `collect(Collectors.toList())`; an unclosed `Files.lines/list/walk/find`                 | `pmd/ForEachSideEffect`, `pmd/CollectorsToList`, `pmd/StreamResourceNotClosed`                                                                                                                                                    | `map` and `collect`, `Stream.toList()`, try-with-resources                                                                                                                                    |
+| `throws Exception`, raw `RuntimeException`                                                                                     | `pmd/SignatureDeclareThrowsException`, `pmd/AvoidThrowingRawExceptionTypes`                                                                                                                                                       | The checked exceptions the method throws; `IllegalArgumentException`, `IllegalStateException`, a project exception                                                                            |
+| SQL built with `+` or `String.format` in JDBC calls; MD5 and SHA-1; nested-quantifier regexes; a path joined from a parameter  | `pmd/SqlConcatenation`, `pmd/WeakHash`, `pmd/NestedQuantifierRegex`, `pmd/PathFromParameter`                                                                                                                                      | `?` parameters, SHA-256 (MD5 or SHA-1 passes where a method that names no secret only derives a cache, shard or name-based id), a regex without `(a+)+`, `normalize()` and `startsWith(base)` |
+| Constant names; magic numbers                                                                                                  | `checkstyle/ConstantName`, `checkstyle/MagicNumber`                                                                                                                                                                               | `UPPER_SNAKE_CASE` (a logger may be `log` or `logger`); a named `private static final`                                                                                                        |
+| Duplicates with renamed names, and in test sources                                                                             | `duplicates/duplicate-clone`                                                                                                                                                                                                      | One shared method; a helper or `@ParameterizedTest` in tests                                                                                                                                  |
+| Declared but unused dependencies                                                                                               | `dependencies/unused-declared-dependency`                                                                                                                                                                                         | Remove it, or declare it `testImplementation`, `runtimeOnly` or `compileOnly` (Maven: `test`, `runtime` or `provided` scope)                                                                  |
+| Test honesty                                                                                                                   | `pmd/FixedSleepInTest`, `DisabledTest`, `AssertionInControlFlow`, `TryCatchInTest`, `TautologicalAssertion`, `AlwaysFailingAssertion`, `MockedValueType`, `TestOrderDependence`, `DroppedCallbackInTest`, `MessageAfterAssertion` | See Tests below                                                                                                                                                                               |
 
 A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`; see
-[Rule messages](#rule-messages).
+[Rule messages](rule-messages.md).
 
 - **PMD categories.** `performance`, `multithreading` and `security` run next to `errorprone`
   and `bestpractices`, on main and test sources. Their fixes are in the PMD rule catalog
@@ -41,12 +41,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   forbiddenapis finding) and `TooFewBranchesForSwitch` (a pattern `switch` over a sealed type with
   two cases is the preferred form). `AvoidSynchronizedAtMethodLevel` stays, with a message that
   points at a lock, since its stock advice (a `synchronized` block) is what
-  `AvoidSynchronizedStatement` forbids.
+  `AvoidSynchronizedStatement` forbids. On the engine both skip a lock that guards only the class's
+  own memory the same way everywhere, and `AvoidSynchronizedStatement` a `volatile` double-checked
+  lazy initialisation (`nitpicker:inMemoryLock` in the engine README; PMD reports them all).
 - **Where they run.** `languages/java/gradle/pmd-ruleset.xml` holds the rules for main and test
   sources. `rules/guards-ruleset.xml` runs on main sources only (nitpicker writes a wrapper
   ruleset that excludes the test directories, with the same code on Gradle and Maven: the init
   script hands the source directories and the compiler settings to
-  `languages/java/builds/rulesets/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
+  `languages/java/builds/write-rules/write-rules.mjs`), `rules/test-honesty-ruleset.xml` on test
   sources only (its wrapper excludes every file, then includes the test directories back, since
   PMD lets an include pattern override an exclude pattern). A project's own `config/pmd/ruleset.xml`
   replaces all of them unless it opts in as before. `InstanceofThenCast` and `CollectorsToList` are
@@ -55,10 +57,18 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   on both builds), since pattern matching and `Stream.toList()` need 16. Maven modules also get
   `pmd-tests.xml` (`TestClassWithoutTestCases` on test sources) and the Checkstyle name formats
   below, as Gradle projects do.
-- **Narrowed rules.** `OptionalAsFieldOrParameter` skips parameters bound by Spring web
+- **Narrowed rules.** `ConstantsInInterface` skips an interface's annotated `@Container` and
+  `@ServiceConnection` fields, which are shared test containers and not a constant interface.
+  `JUnit5TestShouldBePackagePrivate` skips `@Override` methods, which cannot narrow their access.
+  `OptimizableToArrayCall` skips test methods with `toArray` in their name, which test the
+  contract of that call itself. `OptionalAsFieldOrParameter` skips parameters bound by Spring web
   annotations (`@RequestParam`, `@RequestHeader`, `@PathVariable`, `@CookieValue`,
   `@RequestAttribute`, `@SessionAttribute`, `@MatrixVariable`, `@RequestPart`), where an optional
-  request value is the framework's form, and overriding methods, whose signature is fixed.
+  request value is the framework's form, overriding methods, whose signature is fixed, and
+  injection points the container fills (an injected field, a parameter of a `@Bean`, `@Autowired`
+  or `@Inject` method or constructor, or of a stereotype class's only constructor), where
+  `Optional` is how Spring injects a bean that may be missing. On PMD (a module the engine hands back)
+  injection points are still reported.
   `OptionalOfCollection` leaves fields, parameters and record components to
   `OptionalAsFieldOrParameter`. `StreamResourceNotClosed` skips a stream, or a chain of calls that
   ends in a stream, that is returned or is the body of a lambda (a `flatMap` closes what it
@@ -75,15 +85,21 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   non-private methods and constructors only, so a private helper called with fixed names is fine,
   and names a parameter used on its own or in a `+` expression (`resolve(name + ".txt")`); only a
   `normalize()`, a real-path call or a `startsWith` on a `Path` counts as the check, not
-  `name.startsWith("x")`.
+  `name.startsWith("x")`. In a Gradle or Maven run that holds every caller, a line is not reported when
+  every call outside tests passes a literal, a constant or a system property or environment variable of a literal name
+  (`fixedPaths` in the engine README lists the conditions). A published library's callers are not in view, so
+  its methods stay reported.
   `SignatureDeclareThrowsException` skips overriding
   methods, a method that takes Spring Security's `HttpSecurity`, `WebSecurity`,
   `AuthenticationConfiguration` or `AuthenticationManagerBuilder` (whose methods declare
-  `Exception`), `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
+  `Exception`), Spring Retry's `@Recover` methods, `@Around` advice that takes a `ProceedingJoinPoint` and calls
+  `proceed()`, `getObject()` of a `FactoryBean`, `main(String[])` and the methods of a
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
   It also skips a private static collection that only startup code changes and that every other use only
-  reads (see "Shared-state findings on startup-only state" in the tools and reports page).
+  reads (see "Shared-state findings on startup-only state" in the tools and reports page); on the engine,
+  class initialisation (a static initializer or a private helper only it calls) and start-up hooks count
+  in every run (`nitpicker:changedOnlyAt('startup')`).
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
@@ -113,7 +129,26 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
   roots. Both reports also keep the warnings javac enables by default, including `javac/dep-ann`
   for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
-  `javac/synchronization` for locking on value-based instances.
+  `javac/synchronization` for locking on value-based instances (`javac/identity` when javac 25 or later runs the
+  compile, which names the category so).
+  The Rust engine answers first, and javac lints only the files the engine hands back. A source set with
+  Lombok is answered too, from the class files of the project's own compile. A cast to a raw type that
+  the code does not compile without (`List<Integer> x = (List) (f ? raw : names)`) is not reported,
+  although javac calls it redundant; when javac lints every file, because the engine did not run, it
+  is.
+  On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, an
+  option it does not model) or hands files back, the lint is read from the project's own compile instead
+  of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose
+  arguments have no `-Werror`, which keeps its own policy and the separate javac) drops
+  `-nowarn` and the project's `-Xlint` flags, adds the lint categories, compiles in full (not
+  incrementally) and writes what it prints to `build/nitpicker-lint/capture/<task>.log`, then a
+  `<task>.executed` file holding the build's stamp; the task's inputs, cache key and options after it are
+  unchanged. The runner reads the log only when every stamp matches this build, so a compile that was
+  up to date or came from the build cache, a failed compile, a log it cannot read and a project option
+  that changes the printed form (`-XD*`, `-Xdiags:*`, `-Xplugin:*`) all send the set to the separate javac.
+  The lint compile blanks `@SuppressWarnings` and the project's compile honours it, so a file with a
+  `@SuppressWarnings` that names a lint category (or anything that is not a plain string) goes to the
+  separate javac on its own. Maven does not capture yet.
   The same runner serves Maven, which passes the module's test sources, test output directory
   and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
@@ -162,7 +197,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **forbiddenapis.** [forbiddenapis](https://github.com/policeman-tools/forbidden-apis) 3.10
   (Apache-2.0, one jar from Maven Central, pinned in the init script) reads the main bytecode
   against `rules/forbidden-apis.txt`. Each signature group has a tag that becomes the rule name
-  (`thread-sleep`); the report is `forbidden-apis.txt`. Source locations come
+  (`thread-sleep`); the report is `forbidden-apis.txt`. The engine's `forbidden-apis` command writes it
+  when it can read the signature file and find every class it names, and the jar runs otherwise (same
+  findings; the engine scans every class folder where the jar reads only the first, and does not read
+  type annotations inside method bodies). Source locations come
   from the class's debug line numbers; a field, parameter, return type, record component or
   supertype of a banned type is placed on its declaration in the source (comments and strings
   do not count); one forbiddenapis cannot tie to a line goes on its class's line, and generated
@@ -170,7 +208,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   dropped. forbiddenapis reads type descriptors, so a generic argument such as `List<Date>` or
   `Map<String, Date>` is not reported. `new-thread` bans `Thread.start()`,
   `Thread.startVirtualThread` and `Thread.Builder.start`, so a `ThreadFactory` or
-  `Runtime.addShutdownHook` may still construct a `Thread`. `legacy-date-time` skips a `Date`
+  `Runtime.addShutdownHook` may still construct a `Thread`. When the engine runs a module's PMD
+  rules it also marks lines the context facts clear (`builds/rulesets/engine/marks/context-marks.json`,
+  written to `context-marks.json`), and the finding on a marked line is dropped: `new-thread` for a
+  thread started once in a start-up hook (`@PostConstruct`, a runner, `Lifecycle.start`), and
+  `thread-sleep` for a sleep that paces a worker's polling loop, waits in a shutdown loop, or backs
+  off in the `catch` of a retry loop of at most ten attempts, outside a `synchronized` section, a method that takes a `Lock`, and a
+  request handler.
+  Without the engine, or for Kotlin, nothing is marked. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is
@@ -279,13 +324,14 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   (a departure from `maven-dependency-plugin:analyze`, which reports them; the maintainers decided
   this in #3900), and
   `runtimeOnly`, `compileOnly` and test configurations are not checked. The finding sits on the
-  build file. On a Maven build see [Maven builds](#maven-builds) for which dependencies count.
+  build file. On a Maven build see [Maven builds](maven-builds.md) for which dependencies count.
   Versions are not checked: how a project pins its versions is its own choice.
 - **Tests.** The test rules run on test sources only. `DisabledTest` (`@Disabled`, `@Ignore`, TestNG `@Test(enabled = false)`,
   `assumeTrue(false)`, `assumeTrue(!true)` and `assumeFalse(true)`, with the literal in any argument position (JUnit 4 takes the message first); JUnit has no focused-test annotation, so there is no
   focus rule), `AssertionInControlFlow` (an
   assertion or `verify` inside an `if`, `switch`, loop, `?:` or iterating callback (`forEach`, `map`,
   `filter`, `peek`, `anyMatch` and the like) of a test method: an empty collection runs no assertion.
+  A loop over an enum's `values()` (also through `Arrays.stream` or `Stream.of`) always runs.
   Allowed: assert the whole collection at once, `assertAll(() -> ..., () -> ...)`, a
   `@ParameterizedTest` for a table of cases, and a loop that only builds data before an unconditional
   assertion; an `if` that only calls `fail` is fine). A branch, loop or callback in a helper method of the
@@ -306,7 +352,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   and WebTestClient `verifyComplete`, `verifyError`, `verifyTimeout`, `expectStatus`, `expectBody`,
   `expectHeader`, `expectNext*`, `expectComplete`, `expectError*`; a call of a project helper such as
   `shouldRetry(x)` or `verifySignature(x)` is not read as an assertion,
-  `TryCatchInTest` (use `assertThrows`; a `try` inside a lambda or an anonymous class is fine),
+  `TryCatchInTest` (use `assertThrows`; a `try` inside a lambda or an anonymous class is fine, and
+  so is one whose every `catch` only rethrows, unless it throws a test-skipping exception such as `TestAbortedException`),
   `TautologicalAssertion` (`assertThat(true)`, `assertTrue(true)`,
   `assertEquals(1, 1)`; `assertEquals(a, a)` is a reflexivity test and is fine),
   `AlwaysFailingAssertion` (`assertTrue(false)`, `assertFalse(true)`: use `fail`), `MockedValueType` (a `String`, number,

@@ -11,12 +11,6 @@ import type { PlacedFile } from '../init-report.mts';
 
 type WorkflowDocument = { readonly content: string; readonly notes: readonly string[] };
 
-const placeFileOf: (request: {
-  readonly root: string;
-  readonly relative: string;
-  readonly content: string;
-}) => PlacedFile = placeFile;
-
 const TEMPLATE = fileURLToPath(new URL('../templates/github-workflow.yml', import.meta.url));
 const WORKFLOWS = '.github/workflows';
 const TOKEN = /'\{\{(\w+)\}\}'/u;
@@ -88,23 +82,19 @@ function expanded(line: string, parts: Readonly<Record<string, unknown>>): strin
 }
 
 export function filledWorkflow(parts: Readonly<Record<string, unknown>>): string {
-  const lines = readFileSync(TEMPLATE, 'utf8').trimEnd().split('\n');
+  const lines = readFileSync(TEMPLATE, 'utf8').trimEnd().split(/\r?\n/u);
   return `${lines.flatMap((line) => expanded(line, parts)).join('\n')}\n`;
 }
 
-function workflowDocument(projectRoot: string, context: WorkflowContext): WorkflowDocument {
+export function workflowDocument(projectRoot: string, context: WorkflowContext): WorkflowDocument {
   const { runDefaults, notes, ...steps } = workflowParts(projectRoot, context);
   const parts = { ...steps, ...namedParts(projectRoot, context.repository, runDefaults) };
   return { content: filledWorkflow(parts), notes };
 }
 
-export function renderWorkflow(projectRoot: string, context: WorkflowContext): string {
-  return workflowDocument(projectRoot, context).content;
-}
-
 export function placeWorkflow(projectRoot: string, context: WorkflowContext): PlacedFile {
   const { content, notes } = workflowDocument(projectRoot, context);
-  const placed = placeFileOf({
+  const placed = placeFile({
     root: context.repository,
     relative: workflowPath(projectRoot, context.repository),
     content,

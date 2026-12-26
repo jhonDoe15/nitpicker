@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unatomic-writes.mts';
 
 const ALL = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize', 'mikro'];
 const forms = (orms: readonly string[], opensTransactions = true) => [{ orms, opensTransactions }];
@@ -12,8 +11,11 @@ function invalid(code: string, messageId: string, orms = ALL, opensTransactions 
   return { code, options: forms(orms, opensTransactions), errors: [{ messageId }] };
 }
 
-typescriptRuleTester().run('no-unatomic-writes escapes', rule, {
+typescriptRuleTester().run('no-unatomic-writes escapes', {
   valid: [
+    valid(
+      'class S { async run(o) { await this.prisma.$transaction(async (tx) => { const scoped = tx; const items = scoped.item; await items.create({ data: o }); await items.createMany({ data: o }); }); } }',
+    ),
     valid(
       'class S { async run(o) { await this.dataSource.transaction(async (manager) => { await manager.save(Order, o); await manager.getRepository(Item).save(o.items); }); } }',
     ),
@@ -65,6 +67,10 @@ typescriptRuleTester().run('no-unatomic-writes escapes', rule, {
       'escaped',
     ),
     invalid(
+      'async function run(o) { const db = shared.db; await pool.transaction(async (tx) => { await tx.insert(orders).values(o); await db.update(items).set(o); }); }',
+      'escaped',
+    ),
+    invalid(
       'class S { async run(o) { await this.prisma.$transaction(async (tx) => { await tx.order.create({ data: o }); await this.prisma.item.create({ data: o }); }); } }',
       'escaped',
     ),
@@ -97,7 +103,7 @@ typescriptRuleTester().run('no-unatomic-writes escapes', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unatomic-writes separate writes', rule, {
+typescriptRuleTester().run('no-unatomic-writes separate writes', {
   valid: [
     valid(
       'class S { async run(o) { await this.orderRepository.save(o); await this.orderRepository.update(o.id, o); } }',
@@ -193,6 +199,49 @@ typescriptRuleTester().run('no-unatomic-writes separate writes', rule, {
     invalid(
       'class S { async run(o) { await this.dataSource.transaction(async (m) => { await m.save(Order, o); }); await this.orderRepository.save(o); await this.itemRepository.save(o); } }',
       'separate',
+    ),
+  ],
+});
+
+const WRITES = 'await this.orderRepository.save(o); await this.itemRepository.save(o);';
+const service = (body: string) => `class S { async run(o) { ${body} } }`;
+
+typescriptRuleTester().run('no-unatomic-writes branches', {
+  valid: [
+    { code: service(WRITES) },
+    valid(
+      service(
+        'switch (o.kind) { case 1: await this.orderRepository.save(o); break; case 2: await this.itemRepository.save(o); break; }',
+      ),
+    ),
+    valid(
+      service(
+        'if (o.fast) { if (o.ok) { await this.orderRepository.save(o); } return; } await this.itemRepository.save(o);',
+      ),
+    ),
+    valid(
+      service(
+        'try { await this.orderRepository.find(); } finally { await this.orderRepository.save(o); } await this.itemRepository.save(o);',
+      ),
+    ),
+    valid(`class S { @Transactional async run(o) { ${WRITES} } }`),
+  ],
+  invalid: [
+    invalid(service(`try { ${WRITES} } finally { this.done(); }`), 'separate'),
+    invalid(
+      service('if (await this.orderRepository.save(o)) { await this.itemRepository.save(o); }'),
+      'separate',
+    ),
+    invalid(service(`await db.query\`select 1\`; ${WRITES}`), 'separate'),
+    invalid(
+      service(
+        "await this.orderRepository.save({ 'kind': o.kind }); await this.itemRepository.save(o);",
+      ),
+      'separate',
+    ),
+    invalid(
+      'async function run(ds, o) { const orderRepository = new OrderRepository(); await ds.transaction(async (tx) => { await orderRepository.save(o); }); }',
+      'escaped',
     ),
   ],
 });

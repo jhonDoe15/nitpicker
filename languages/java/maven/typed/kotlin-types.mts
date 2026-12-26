@@ -1,3 +1,5 @@
+import type { StyleFile } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
+import type { kotlinFormatAdvice } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import type { JdkRequirements, ToolchainContext } from './toolchain-types.mts';
 
@@ -33,26 +35,18 @@ export type KotlinClasspaths = {
   readonly mainCompile: readonly string[];
   readonly testCompile: readonly string[];
 };
-export type EditorConfigFile = { readonly path: string; readonly text: string };
-export type KotlinStyle = {
-  readonly editorconfigs?: readonly EditorConfigFile[] | undefined;
-  readonly offset?: string | undefined;
-  readonly ktlintDefaults?: string | undefined;
-  readonly detektConventions?: string | undefined;
-  readonly detektEnforced?: string | undefined;
-};
 export type KotlinOptions = {
   readonly projectRoot: string;
   readonly toolchains: ToolchainContext;
   readonly spawn: JavaSpawn | undefined;
-  readonly timeoutMs: unknown;
+  readonly timeoutMs: number | undefined;
   readonly psiClasses: string;
   readonly formatter: string;
   readonly ktfmtStyle: string | undefined;
-  readonly ktfmtMaxWidth: unknown;
+  readonly ktfmtMaxWidth: string | undefined;
   readonly ktfmtEditorconfig: boolean;
-  readonly style: KotlinStyle;
-  readonly advice: unknown;
+  readonly style: StyleFile;
+  readonly advice?: ReturnType<typeof kotlinFormatAdvice> | undefined;
   readonly detektLayers: readonly string[];
   readonly detektLists: string | undefined;
 };

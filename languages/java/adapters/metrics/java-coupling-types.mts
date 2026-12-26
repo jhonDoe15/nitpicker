@@ -1,3 +1,4 @@
+import type { CycleFeatures } from '../../guards/typed/cycle-types.mts';
 import type {
   FeatureRole as SharedFeatureRole,
   PublicFeatureRole,
@@ -8,12 +9,12 @@ export type CouplingEdge = { readonly source: string; readonly target: string };
 
 export type FeatureRole = SharedFeatureRole | PublicFeatureRole;
 
-export type CouplingFeatures = {
+type CouplingFeatures = {
   readonly classFiles?: ReadonlyMap<string, string> | undefined;
   readonly generatedFiles: ReadonlySet<string>;
 };
 
-export type KotlinModules = {
+type KotlinModules = {
   readonly fileOf: ReadonlyMap<string, string>;
   readonly moduleOf: ReadonlyMap<string, string>;
 };
@@ -31,8 +32,9 @@ export type CouplingProject = {
   readonly sourceRoots: readonly string[];
   readonly kotlin?: KotlinModules | undefined;
   readonly files?: ReadonlyMap<string, string | undefined> | undefined;
+  readonly otherLanguages?: ReadonlyMap<string, string | undefined> | undefined;
   readonly layout?: unknown;
-  readonly features?: CouplingFeatures | undefined;
+  readonly features?: (CouplingFeatures & CycleFeatures) | undefined;
 };
 
 export type { CouplingReport };

@@ -15,25 +15,14 @@ import { useGitFixtures } from '../test-support/git-repository.mts';
 import {
   addTemporaryWorktree,
   isSparseWorktree,
-  withNamedTemporaryWorktree as withNamedWorktreeJs,
-  withTemporaryWorktree as withWorktreeJs,
+  TEMPORARY_WORKTREE_PREFIX,
+  withNamedTemporaryWorktree,
+  withNamedTemporaryWorktreeAsync,
+  withTemporaryWorktree,
 } from './worktree.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
-import { runGit as runGitJs } from './command.mts';
+import { runGit } from './command.mts';
 
-type Warn = (message: string) => unknown;
-
-const withTemporaryWorktree: <Result>(
-  repositoryRoot: string,
-  options: { readonly commitSha: string; readonly warn: Warn },
-  operation: (root: string) => Result,
-) => Result = withWorktreeJs;
-const withNamedTemporaryWorktree: <Result>(
-  repositoryRoot: string,
-  options: { readonly commitSha: string; readonly directoryName: string; readonly warn: Warn },
-  operation: (root: string) => Result,
-) => Result = withNamedWorktreeJs;
-const runGit: (repositoryRoot: string, args: readonly string[]) => string = runGitJs;
 type FsRemoval = { readonly rmSync: typeof rmSync; readonly writeFileSync: typeof writeFileSync };
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -58,7 +47,7 @@ afterEach(() => {
 function failTemporaryRootRemoval() {
   vi.mocked(rmSync).mockImplementation((target, options) => {
     const targetPath = String(target);
-    if (!path.basename(targetPath).startsWith('nitpicker-diff-')) {
+    if (!path.basename(targetPath).startsWith(TEMPORARY_WORKTREE_PREFIX)) {
       actualRmSync(target, options);
       return;
     }
@@ -93,7 +82,9 @@ describe('withTemporaryWorktree', () => {
 
     expect(path.basename(base)).toBe('base');
     expect(path.basename(head)).toBe('head');
-    expect(path.basename(path.dirname(head))).toMatch(/^nitpicker-diff-/u);
+    expect(path.basename(path.dirname(head)).slice(0, TEMPORARY_WORKTREE_PREFIX.length)).toBe(
+      TEMPORARY_WORKTREE_PREFIX,
+    );
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -206,6 +197,37 @@ describe('withTemporaryWorktree', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('runs an asynchronous operation in the named worktree and removes it afterwards', async () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+
+    const root = await withNamedTemporaryWorktreeAsync(
+      repository.root,
+      { commitSha: repository.baseSha, directoryName: 'head', warn },
+      (worktreeRoot) => Promise.resolve(worktreeRoot),
+    );
+
+    expect(path.basename(root)).toBe('head');
+    expect(existsSync(root)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('does not run an asynchronous operation when git could not add the worktree', async () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const warn = vi.fn();
+    const operation = vi.fn(() => Promise.resolve('never'));
+
+    await expect(
+      withNamedTemporaryWorktreeAsync(
+        repository.root,
+        { commitSha: 'missing-commit', directoryName: 'head', warn },
+        operation,
+      ),
+    ).rejects.toThrow(/missing-commit/u);
+    expect(operation).not.toHaveBeenCalled();
+    expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
+  });
+
   it('removes only the folder when git could not add the worktree', () => {
     const repository = createGitRepository({ 'a.txt': 'a\n' });
     const warn = vi.fn();
@@ -301,6 +323,19 @@ describe('sparse head checkout', () => {
         existsSync(path.join(worktree.worktreeRoot, file)),
       ),
     ).toEqual([true, true]);
+    worktree.remove();
+  });
+
+  it('redoes the worktree as a full checkout when the links of the cone cannot be checked', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: ['services/orders', 'services/missing'],
+    });
+
+    expect(checkedOutFiles(worktree.worktreeRoot)).toEqual(Object.keys(SPLIT_REPOSITORY));
     worktree.remove();
   });
 

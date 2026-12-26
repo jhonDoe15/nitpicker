@@ -1,180 +1,135 @@
 # nitpicker
 
-**A quality gate that holds coding agents to one allowed way of writing each thing.**
+**One clear way to write each thing, checked on every change.**
 
-[Usage](docs/usage.md) · [Mindset](docs/mindset.md) · [Checks](spec/checks.md) · [Rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md)
+nitpicker is a command-line tool. You run it on your own computer after you change some code, and it lists
+the mistakes it found and how to fix each one. Many are the kind that look right when you read the code.
 
-Flexible languages offer many ways to write the same thing, and coding agents use all of them.
-Agents also repeat the same mistakes: swallowed errors, casts instead of checks, tests that cannot
-fail, giant functions, tangled imports. nitpicker narrows TypeScript, JavaScript, Python, Java,
-Kotlin and Go to roughly one allowed way of doing each thing and checks every change against it, so the
-quickest way to a green build is the right way. Only what a change adds can fail, so it works on
-an existing codebase.
+It is not an AI. It compares your code with a fixed set of rules.
 
-An agent adds `src/main/features/greeting/adapters/load-names.ts` to a TypeScript project, with a
-test whose only assertion is `expect(names.length >= 0).toBe(true)`:
+## An example
+
+A shop sends a thank-you message for every order. For each one, the program first looks up the customer in the
+database:
 
 ```ts
-import { readFile } from 'node:fs/promises';
-
-export async function loadNames(path: string): Promise<string[]> {
-  try {
-    const text = await readFile(path, 'utf8');
-    const data = JSON.parse(text) as { names: string[] };
-    return data.names;
-  } catch {
-    return [];
-  }
+for (const order of orders) {
+  const customer = await database.findCustomer(order.customerId);
+  sendThankYou(customer);
 }
 ```
 
-nitpicker fails the change and says what to write instead:
+It works. But it is like driving to the supermarket once for every item on your shopping list. With 10 orders,
+nobody notices. With 1,000 orders, the program goes to the database 1,000 times, and everyone waits.
 
-<!-- example:typescript-failing -->
+nitpicker points at the slow line and tells you:
 
-```console
-$ npx nitpicker
-Quality gate summary
-✖ 4 new enforceable violations
-  by area: lint 3 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
-    src/main/features/greeting/adapters/load-names.ts:8:5
-    If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  eslint-lint/nitpicker/no-handwritten-boundary-guard: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.
-    src/main/features/greeting/adapters/load-names.ts:6:18
-    If this is intended, add {"rule":"nitpicker/no-handwritten-boundary-guard","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  mutation/mutant-survived: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.
-    src/main/features/greeting/adapters/load-names.ts:9
-    If this is intended, add {"rule":"mutant-survived","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  eslint-lint/no-restricted-syntax: Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed.
-    src/main/features/greeting/adapters/load-names.ts:6:18
-    If this is intended, add {"rule":"no-restricted-syntax","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-Full diagnostics: reports/quality/diff/combined/report.txt
+```text
+This runs `database.findCustomer()` once per item of a loop
 ```
 
-The messages name zod, the default validation library; in a project that depends on another one
-(valibot, yup, joi and others) they name that library instead.
+It also tells you what to do instead: ask for all the customers together, before the messages go out. That turns
+1,000 trips into one.
 
-## Why nitpicker
+## Why it exists
 
-- **Strict by default.** Rules that other linters leave off as noisy are on, because those are the
-  patterns agents produce most. Every finding says what to do instead.
-- **Only new problems fail.** nitpicker compares your branch with its merge base and counts what
-  the change adds, so you can adopt it without fixing existing code first. See
-  [Adopting nitpicker on existing code](docs/usage.md#adopting-nitpicker-on-existing-code).
-- **Beyond lint.** Depending on the language, it also checks that changed code is covered by
-  tests, that tests can fail (mutation testing), function size, duplication, module boundaries,
-  dead code, slow tests, unused or unlisted dependencies, committed secrets and slow test patterns.
-- **Teaches first, gates second.** An agent skill for each preset teaches the allowed forms before
-  the agent writes code. The gate in CI is the backstop.
+AI assistants write code faster than anyone can read it. Most of it works. But it also brings small mistakes,
+copies of code you already had, and yet another way of doing the same thing. People call that slop.
 
-## Getting started
+nitpicker is built to keep it out, with three ideas.
 
-nitpicker needs Node.js 22.14 or newer (22.19 or newer on TypeScript 7) and a Git repository.
-[Compatibility](docs/compatibility.md) lists the operating systems, runtimes (Deno too), build tools
-and test runners CI tests, with their versions. In your project's folder, run `npx nitpicker init`.
-It detects the language, build tool, test runner and package manager, writes
-`nitpicker.config.json`, and prints the install command for the peers you are missing and the skill
-to add. `--agents-md` also appends the [agent snippet](docs/agents-snippet.md) to `AGENTS.md`, and
-`--ci github` writes a GitHub Actions workflow. Setting a TypeScript project up by hand:
+**One way to do each thing.** Take a function that can fail. One stops with an error. Another quietly returns
+an empty list, as if there was nothing to find. When both happen in one project, you have to open every
+function to know which it is. nitpicker doesn't let a failure pass quietly, so you rarely have to wonder.
+
+**Rules, not taste.** "I would have written it differently" helps nobody. A rule here has to prevent a real
+problem, and it is the same for everyone, people and AI alike. Where two ways are equally good, such as how far
+to indent, nitpicker follows what your project already does.
+
+**Checked, not promised.** You can ask an assistant to follow your rules, and it can still forget. nitpicker
+checks every change the same way. It also runs your tests, and tells you when changed code has none.
+
+## Try it
+
+You need [Node.js](https://nodejs.org) 22.19 or newer, and a JavaScript or TypeScript project that uses Git.
+For Java, Rust, Python and others, follow [these steps](docs/usage.md#without-a-packagejson) instead.
+
+**1. Install it.** nitpicker is not on npm yet, so this downloads it from GitHub:
 
 ```sh
-npm install --save-dev nitpicker typescript @types/node
+npm install --save-dev typescript @types/node https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz
+```
+
+**2. Set it up.** This writes a small settings file, `nitpicker.config.json`, and tells you if anything else
+needs installing, such as a test tool:
+
+```sh
+npx nitpicker init
+```
+
+**3. Change some code, then check it:**
+
+```sh
 npx nitpicker
 ```
 
-[Worked examples](docs/examples.md) shows the common runs and what they print, for TypeScript and
-for Java on Gradle and Maven.
+It looks only at what you changed: edits you haven't committed yet and, on a branch, everything since it left
+your main branch. Older problems don't count, so there is nothing to clean up first.
 
-Tests run with the runner your project already uses: Vitest, Jest, `node:test` or Mocha. A Vitest
-project also needs `@vitest/coverage-v8` at its Vitest version.
+A full run also runs your tests, so it can take a while. `npx nitpicker --quick` leaves them out.
 
-The TypeScript preset assumes a feature-folder [layout](docs/typescript-strict-preset/layout-and-boundaries.md).
-For another language, `init` puts the preset in `nitpicker.config.json`, for example
-`{ "preset": "python" }`; then run `npx nitpicker`. Each guide lists what your project provides. A `$schema` line in that file gives your editor completion and inline errors; see [Editor support](docs/usage.md#editor-support).
+If your project is only on your own computer, commit once and use `npx nitpicker --base HEAD`.
 
-| Language                                                              | Preset                 | Agent skill            |
-| --------------------------------------------------------------------- | ---------------------- | ---------------------- |
-| [TypeScript](docs/typescript-strict-preset.md), React, and react-intl | `typescript` (default) | `nitpicker-typescript` |
-| [JavaScript](docs/usage.md#javascript-preset)                         | `javascript`           | `nitpicker-javascript` |
-| [Python](docs/python-preset.md)                                       | `python`               | `nitpicker-python`     |
-| [Java](docs/java-preset.md)                                           | `java`                 | `nitpicker-java`       |
-| [Kotlin](docs/kotlin-preset.md)                                       | `kotlin`               | `nitpicker-kotlin`     |
-| [Go](docs/go-preset.md)                                               | `go`                   | `nitpicker-go`         |
-| [Rust](docs/rust-preset.md)                                           | `rust`                 | `nitpicker-rust`       |
+It writes its results to a `reports` folder. Your code stays as it is, unless you ask for the
+simple fixes with `npx nitpicker --fix`.
 
-Then teach your agent the allowed forms. Install the skill for your preset with
-[skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents. Install
-it from the nitpicker you installed, so the skill matches the rules your gate runs:
+nitpicker is still before version 1.0, so the rules can change from one version to the next.
 
-```sh
-npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
-```
+## What it looks for
 
-Without a `node_modules` install (a Python, Java, Kotlin or Go project run through `npx`), install
-it from the release tag of your version, for example
-`npx skills add jhonDoe15/nitpicker#v0.1.0 --skill nitpicker-python`. `npx nitpicker init` prints
-the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
-from the default branch, which can describe rules your version does not run yet. `skills` asks which
-agents to install for and whether to install into this project (commit the result to share it) or
-for your user; `-a claude-code` and `-g` answer those up front. A Kotlin project with Java
-sources adds `nitpicker-java` too. For an agent without skills, add the
-[agent snippet](docs/agents-snippet.md) to your `AGENTS.md`.
+- **Code that gets slow as you grow**, like the thousand trips above.
+- **Code that does something other than it seems to**, such as a discount of 0% that is treated as if no discount
+  was set.
+- **Code that is hard to change**, such as the same thing written twice.
+- **Tests that prove nothing**, because they pass even when the code is broken.
 
-In CI, run `npx nitpicker` as a step and fetch enough history to contain the merge base (for
-example `fetch-depth: 0`). It exits non-zero when a change adds a problem. On GitHub Actions the
-`jhonDoe15/nitpicker` action does the setup, the cache, the job summary and the annotations;
-[nitpicker in CI](docs/ci.md) has that and the GitLab CI and Jenkins recipes. `npx nitpicker init --ci
-github` writes a workflow that uses that action.
+See [more real examples](docs/examples.md#what-it-catches).
 
-> nitpicker is pre-1.0. Rules and messages can change between versions, so pin the version you
-> use.
+## When you disagree with it
 
-## Disagree with a rule?
+Sometimes your code is right and the rule doesn't fit. Then you can
+[allow it and write down why](docs/usage.md#exceptions-for-rules-nitpicker-adds), so the next reader knows.
 
-If a rule flags code that is right, its message ends with the entry to add to
-`exceptions` in `nitpicker.config.json`: the rule, the paths and a reason a reviewer fills in. Review sees it, and every report lists
-it. If a rule flags right code often, [open an issue](https://github.com/jhonDoe15/nitpicker/issues):
-the fix is a narrower rule, not a rule that is off. [Mindset](docs/mindset.md) explains how rules
-are chosen, and the [rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md) lists every rule with its allowed form, or
-with a link to the tool's own page for the rule where the reference has no allowed form of its own.
+And if nitpicker complains about code that is simply correct, that is our bug:
+[please tell us](https://github.com/jhonDoe15/nitpicker/issues).
 
-## Custom rules
+## Where to go next
 
-A project can add its own checks without writing an analyzer: one rule per YAML or JSON file in
-`.nitpicker/rules/`, matched against the syntax tree of TypeScript, JavaScript or Java files, with its
-own examples as tests. A rule that needs counting or other logic names a small sandboxed WebAssembly
-plugin, written in Rust or Go. [Writing custom rules](docs/custom-rules.md) has the format, a cookbook
-and the [plugin guide](docs/custom-rules/plugins.md).
+- **Your language:** [TypeScript and React](docs/typescript-strict-preset.md),
+  [JavaScript](docs/usage.md#javascript-preset), [Java and Spring](docs/java-preset.md),
+  [Rust](docs/rust-preset.md), [Python](docs/python-preset.md), [Kotlin](docs/kotlin-preset.md) or
+  [Go](docs/go-preset.md). TypeScript, Java and Rust get new rules first; Python, Kotlin and Go are on hold and
+  keep working.
+- **Your AI assistant:** [teach it the rules](docs/usage.md#teach-your-agent), so there is less to fix
+  afterwards
+- **Your team:** [check every pull request](docs/ci.md) automatically
+- **When something goes wrong:** [troubleshooting](docs/troubleshooting.md)
+- **Your own rules:** [write one](docs/custom-rules.md), often as a short text file
+- **Everything else:** [all commands and settings](docs/usage.md),
+  [every rule explained](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md),
+  [supported versions](docs/compatibility.md), [how we choose the rules](docs/mindset.md) and [what changed](CHANGELOG.md)
 
-## Documentation
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) shows you where to start.
 
-- [Mindset](docs/mindset.md): what nitpicker enforces and why.
-- [Worked examples](docs/examples.md): the common runs, with the command and what it prints.
-- [Usage](docs/usage.md): the command line, reports, exit codes, configuration, caching and
-  sharding in CI.
-- [nitpicker in CI](docs/ci.md): GitHub Actions (the action and plain steps), GitLab CI, Jenkins,
-  the toolchain each preset needs.
-- [Checks](spec/checks.md): every check and rule, and what fails.
-- [Troubleshooting](docs/troubleshooting.md): the cause and fix for a run that exits 2, a tool that
-  cannot start, a base that cannot be analyzed, and the other failures that are not findings.
-- [Changelog](CHANGELOG.md): what changed in each release, and what to do when upgrading.
-- [Compatibility](docs/compatibility.md): the tested operating systems, runtimes, build tools and
-  test runners per preset, and the limits on Windows, Deno and Bun.
-- [Rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md): one entry for every rule any preset can report, with the
-  allowed form (or the tool's own page for the rule) and the exception to add.
-  `nitpicker explain <tool/rule>` prints one in the terminal.
+nitpicker is free to use, also at work, under the [MIT License](LICENSE).
 
-## Contributing
+## Where the idea comes from
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+nitpicker follows the thinking in Lauren Tan's talk
+[All Code Is Slop (Except Mine)](https://aiengineerguide.com/til/all-code-is-slop-except-mine-by-lauren-tan/).
+It describes Dune, a framework her team built for their own desktop app, with rules that leave an AI assistant
+little room to go wrong. When the assistant keeps making a mistake, the team doesn't write another reminder.
+They add a check that catches it.
 
-## License
-
-nitpicker is under the [MIT License](LICENSE). You may use it for any purpose, commercial or not,
-including inside a company and in its CI.
-
-## Acknowledgements
-
-The approach follows Lauren Tan's public talks on the conventions her team uses with coding
-agents. nitpicker uses them as a reference, not a spec, and contains no code from them.
+nitpicker brings the same idea to ordinary projects, in several languages. It has no connection to that team,
+and contains no code from Dune.

@@ -8,8 +8,9 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::{self, Call, Sum, Summaries};
+use crate::java::effects::kinds::summaries::{self, Sum, Summaries};
 use crate::java::effects::kinds::table::{self, DATABASE, MESSAGE as MESSAGE_KIND};
+use crate::java::effects::kinds::targets::Call;
 use fancy_regex::Regex;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
@@ -28,11 +29,13 @@ const TRANSACTION_LISTENER: &str = "Lorg/springframework/transaction/event/Trans
 const SYNCHRONIZATION: &str = "org/springframework/transaction/support/TransactionSynchronization";
 const PUBLISHER: &str = "org/springframework/context/ApplicationEventPublisher";
 
-struct Listener {
-    owner: Arc<Loaded>,
-    method: usize,
+pub struct Listener {
+    pub owner: Arc<Loaded>,
+    pub method: usize,
     events: Vec<String>,
-    deferred: bool,
+    pub deferred: bool,
+    /// Whether a SpEL condition decides which events of the type it gets.
+    pub conditional: bool,
 }
 
 pub struct Events {
@@ -40,7 +43,7 @@ pub struct Events {
 }
 
 /// `Events.typeOf`: the class a node makes or gives, other than `Object`.
-fn type_of<'f>(flow: &'f MethodFlow, at: usize) -> Option<&'f str> {
+fn type_of(flow: &MethodFlow, at: usize) -> Option<&str> {
     let insn = flow.insn(at)?;
     let kind = match &insn.operand {
         Operand::Type(desc) if insn.opcode == NEW => (!desc.starts_with('[')).then_some(&**desc),
@@ -58,12 +61,23 @@ fn listener(owner: &Arc<Loaded>, at: usize) -> Option<Listener> {
     let mut events = annotations::strings(Some(annotation), "classes");
     events.extend(annotations::strings(Some(annotation), "value"));
     if events.is_empty() {
-        events
-            .extend(descriptor::arguments(&method.desc).first().and_then(|first| object_name(first)).map(String::from));
+        events.extend(
+            descriptor::arguments(&method.desc)
+                .first()
+                .and_then(|first| object_name(first))
+                .map(String::from),
+        );
     }
     let phase = annotations::enum_value(Some(annotation), "phase");
     let deferred = transactional.is_some() && phase != Some("BEFORE_COMMIT");
-    Some(Listener { owner: owner.clone(), method: at, events, deferred })
+    let conditional = annotations::value(Some(annotation), "condition").is_some();
+    Some(Listener {
+        owner: owner.clone(),
+        method: at,
+        events,
+        deferred,
+        conditional,
+    })
 }
 
 impl Events {
@@ -79,7 +93,7 @@ impl Events {
     pub fn direct(&self, program: &Program, summaries: &Summaries, call: &Call) -> Option<Sum> {
         let target = &call.target;
         let label = || summaries::label(&target.owner, &target.name, &target.desc);
-        if &*target.name == "publishEvent" && program.index.is_subtype(&target.owner, PUBLISHER) {
+        if Events::publishes(program, call) {
             return Some(self.dispatch(program, summaries, call, label()));
         }
         let kind = program.kinds.direct(&target.owner, &target.name, &target.desc);
@@ -88,7 +102,11 @@ impl Events {
             return one(WRITE);
         }
         if kind == Some(MESSAGE_KIND) {
-            return one(if self.after_commit(program, &call.flow) { DEFERRED } else { MESSAGE });
+            return one(if self.after_commit(program, &call.flow) {
+                DEFERRED
+            } else {
+                MESSAGE
+            });
         }
         kind.map(|_| Sum::default())
     }
@@ -102,12 +120,7 @@ impl Events {
 
     fn dispatch(&self, program: &Program, summaries: &Summaries, call: &Call, label: String) -> Sum {
         let mut found = Sum::default();
-        let Some(event) = self.event_type(call) else { return found };
-        for listener in &self.listeners {
-            let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
-            if !program.index.is_subtype_of_any(&event, &events) {
-                continue;
-            }
+        for listener in self.receiving(program, call) {
             let (owner, method) = (&listener.owner.class.name, listener.owner.method(listener.method));
             let handler = summaries::label(owner, &method.name, &method.desc);
             for (kind, path) in summaries.of(program, owner, &method.name, &method.desc).0 {
@@ -117,7 +130,10 @@ impl Events {
                 }
                 let key = if listener.deferred { DEFERRED.to_string() } else { kind };
                 if !found.contains(&key) {
-                    let full = [label.clone(), handler.clone()].into_iter().chain(path.iter().cloned()).collect();
+                    let full = [label.clone(), handler.clone()]
+                        .into_iter()
+                        .chain(path.iter().cloned())
+                        .collect();
                     found.0.push((key, Rc::new(full)));
                 }
             }
@@ -125,14 +141,35 @@ impl Events {
         found
     }
 
+    /// Whether the call publishes a Spring event.
+    pub fn publishes(program: &Program, call: &Call) -> bool {
+        &*call.target.name == "publishEvent" && program.index.is_subtype(&call.target.owner, PUBLISHER)
+    }
+
+    /// The listeners of the event a `publishEvent` call sends.
+    pub fn receiving<'a>(&'a self, program: &'a Program, call: &Call) -> impl Iterator<Item = &'a Listener> {
+        let event = Self::event_type(call);
+        self.listeners.iter().filter(move |listener| {
+            let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
+            event
+                .as_deref()
+                .is_some_and(|event| program.index.is_subtype_of_any(event, &events))
+        })
+    }
+
     /// The class of the event a `publishEvent` call sends.
-    fn event_type(&self, call: &Call) -> Option<String> {
+    fn event_type(call: &Call) -> Option<String> {
         let flow = &call.flow;
         if flow.call(call.index).is_none() || !flow.analyzed() {
             return None;
         }
         let identity = Origins::new(flow).identity(flow.argument(call.index, 0));
-        if let Some(kind) = identity.terminals.items().iter().find_map(|terminal| type_of(flow, *terminal as usize)) {
+        if let Some(kind) = identity
+            .terminals
+            .items()
+            .iter()
+            .find_map(|terminal| type_of(flow, *terminal as usize))
+        {
             return Some(kind.to_string());
         }
         let parameters = descriptor::arguments(&flow.def().desc);

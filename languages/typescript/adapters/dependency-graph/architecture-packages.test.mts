@@ -1,23 +1,20 @@
 import { cruise, type IFlattenedRuleSet } from 'dependency-cruiser';
 import { ESLint, type Linter } from 'eslint';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import architectureConfig from '../../preset/defaults/dependency-cruiser.config.mts';
-import { strictSyntaxConfigFor as untypedStrictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
-import { resolveLayout as untypedResolveLayout } from '../../preset/layout.mts';
+import { strictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
+import { lintTextOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+import { resolveLayout } from '../../preset/layout.mts';
 import { staticChecks } from '../../preset/quality-checks.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../../preset/architecture/strict-boundary-rules.mts';
 import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
-import { sharedReachPath } from '../typed/static-checks.mts';
+import { sharedReachPath } from '../typed/checks/static-checks.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
-
-const resolveLayout: () => ReturnType<typeof untypedResolveLayout> = untypedResolveLayout;
-const strictSyntaxConfigFor: (layout: ReturnType<typeof untypedResolveLayout>) => unknown[] =
-  untypedStrictSyntaxConfigFor;
 
 function isRuleSet(value: unknown): value is IFlattenedRuleSet {
   return isPlainObject(value) && Array.isArray(value['forbidden']);
@@ -93,7 +90,7 @@ async function architectureViolations() {
     .toSorted();
 }
 
-async function domainSyntaxRules(file: string) {
+async function domainSyntaxRules(file: 'view.ts' | 'total.ts') {
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
@@ -102,8 +99,13 @@ async function domainSyntaxRules(file: string) {
       ...strictSyntaxConfigFor(resolveLayout()).filter(isLinterConfig),
     ],
   });
-  const [result] = await eslint.lintFiles([path.join(root, file)]);
-  return (result?.messages ?? []).map(({ ruleId }) => ruleId);
+  const filename = path.join(root, domain, file);
+  const messages = await lintTextOnEngine(eslint, {
+    cwd: root,
+    code: readFileSync(filename, 'utf8'),
+    filename,
+  });
+  return messages.map(({ ruleId }) => ruleId);
 }
 
 describe('architecture rules on installed packages', () => {
@@ -115,9 +117,7 @@ describe('architecture rules on installed packages', () => {
   });
 
   it('report an installed react in domain/', async () => {
-    expect(await domainSyntaxRules(`${domain}/view.ts`)).toEqual([
-      'nitpicker/no-ui-framework-in-domain',
-    ]);
-    expect(await domainSyntaxRules(`${domain}/total.ts`)).toEqual([]);
+    expect(await domainSyntaxRules('view.ts')).toEqual(['nitpicker/no-ui-framework-in-domain']);
+    expect(await domainSyntaxRules('total.ts')).toEqual([]);
   });
 });

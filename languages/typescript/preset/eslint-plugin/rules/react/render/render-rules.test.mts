@@ -1,6 +1,3 @@
-import { rule as reactNoDirectDom } from './react-no-direct-dom.mts';
-import { rule as reactNoEffectEventHandling } from './react-no-effect-event-handling.mts';
-import { rule as reactNoRandomKey } from './react-no-random-key.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
@@ -19,7 +16,7 @@ function inPanel(body: string) {
   return `export function Panel({ items, onSave, onClose }) { ${body} return <div />; }`;
 }
 
-tester.run('react-no-random-key', reactNoRandomKey, {
+tester.run('react-no-random-key', {
   valid: [
     '<li key={item.id} />',
     '<li key="static" />',
@@ -105,7 +102,7 @@ tester.run('react-no-random-key', reactNoRandomKey, {
   ],
 });
 
-tester.run('react-no-direct-dom', reactNoDirectDom, {
+tester.run('react-no-direct-dom', {
   valid: [
     inPanel('const ref = useRef(null); const focus = () => ref.current?.focus();'),
     inPanel('const rect = ref.current.getBoundingClientRect();'),
@@ -245,7 +242,7 @@ tester.run('react-no-direct-dom', reactNoDirectDom, {
 const DATA_STATE = 'const [data, setData] = useState(); ';
 const REACTING = 'useEffect(() => { onSave(data); }, [data]);';
 
-tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
+tester.run('react-no-effect-event-handling', {
   valid: [
     inPanel('useEffect(() => { onSave(); }, []);'),
     inPanel('useEffect(() => { save(); }, [items]);'),
@@ -392,4 +389,48 @@ tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
       { messageId: 'effectEvent', data: { name: 'onChange' } },
     ),
   ],
+});
+
+tester.run('react-no-effect-event-handling with owners it cannot name', {
+  valid: [
+    "import { handler } from './handlers'; export default ({ done }) => { const forward = handler; useEffect(() => { if (done) { forward(); } }, [done]); };",
+    'function useThing(done) { const held = useRef(...parts); useEffect(() => { if (done) { held.current(); } }, [done]); }',
+    'function useThing(done) { const forward = make(); useEffect(() => { if (done) { forward(); } }, [done]); }',
+  ].map((code) => valid(code)),
+  invalid: [],
+});
+
+tester.run('react-no-effect-event-handling in custom hooks', {
+  valid: [
+    'function useThing(done, notify) { useEffect(() => { if (done) { notify(); } }, [done]); }',
+    'const useThing = (done, notify) => { useEffect(() => { if (done) { notify(); } }, [done]); };',
+    'function useThing(props) { const { done, notify } = props; useEffect(() => { if (done) { notify(); } }, [done]); }',
+    'function useThing(done) { const { notify } = useContext(Actions); useEffect(() => { if (done) { notify(); } }, [done]); }',
+  ].map((code) => valid(code)),
+  invalid: [
+    'export default (done, notify) => { useEffect(() => { if (done) { notify(); } }, [done]); };',
+    'function Thing(props) { const { done, notify } = props; useEffect(() => { if (done) { notify(); } }, [done]); }',
+  ].map((code) => invalid(code, { messageId: 'effectEvent' })),
+});
+
+tester.run('react-no-direct-dom with a local document', {
+  valid: [valid('const document = makeDocument(); document.getElementById("a");')],
+  invalid: [],
+});
+
+tester.run('react-no-direct-dom: names bound to other values', {
+  valid: [valid(inPanel('const document = [items]; document.querySelector("a");'))],
+  invalid: [],
+});
+
+tester.run('react-no-effect-event-handling: props copied by a call', {
+  valid: [
+    valid(
+      'export function Panel(props) { const { open } = read(props); useEffect(() => { if (open) { toast("x"); } }, [open]); return <div />; }',
+    ),
+    valid(
+      'export default class { render({ open }) { useEffect(() => { if (open) { toast("x"); } }, [open]); } }',
+    ),
+  ],
+  invalid: [],
 });

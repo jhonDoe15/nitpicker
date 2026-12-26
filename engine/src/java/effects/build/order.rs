@@ -28,8 +28,18 @@ pub fn acyclic(needs: &mut [Vec<usize>]) -> Vec<usize> {
 /// An edge of a cycle among the modules that are not placed: the one that leaves the lowest module of the cycle.
 /// Every such module needs another one, so a walk from any of them along first needs comes back on itself.
 fn cut(needs: &[Vec<usize>], placed: &[bool]) -> (usize, usize) {
-    let next = |at: usize| needs[at].iter().copied().find(|home| !placed[*home]).expect("a stuck module needs one");
-    let mut walk = vec![(0..needs.len()).find(|at| !placed[*at]).expect("a module is not placed")];
+    let next = |at: usize| {
+        needs[at]
+            .iter()
+            .copied()
+            .find(|home| !placed[*home])
+            .expect("a stuck module needs one")
+    };
+    let mut walk = vec![
+        (0..needs.len())
+            .find(|at| !placed[*at])
+            .expect("a module is not placed"),
+    ];
     loop {
         let to = next(walk[walk.len() - 1]);
         if let Some(start) = walk.iter().position(|at| *at == to) {
@@ -64,10 +74,16 @@ impl<F: Fn(usize) + Sync> Schedule<'_, F> {
 pub fn run<F: Fn(usize) + Sync>(needs: &[Vec<usize>], work: F) {
     let mut users = vec![Vec::new(); needs.len()];
     for (at, homes) in needs.iter().enumerate() {
-        homes.iter().for_each(|home| users[*home].push(at));
+        for home in homes {
+            users[*home].push(at);
+        }
     }
     let waiting = needs.iter().map(|homes| AtomicUsize::new(homes.len())).collect();
-    let schedule = Schedule { waiting, users, work: &work };
+    let schedule = Schedule {
+        waiting,
+        users,
+        work: &work,
+    };
     rayon::scope(|scope| {
         for at in (0..needs.len()).filter(|at| needs[*at].is_empty()) {
             schedule.start(scope, at);

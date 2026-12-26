@@ -23,7 +23,7 @@ const { createRepository } = useQualityDiffRepositories();
 const anyNumber: unknown = expect.any(Number);
 
 describe('quality diff command-line gate', () => {
-  it('exits zero when the branch introduces no new enforceable findings', () => {
+  it('exits zero when the branch introduces no new enforceable findings', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
@@ -31,7 +31,7 @@ describe('quality diff command-line gate', () => {
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: {},
@@ -67,7 +67,7 @@ fake-quality-analyzer: base=1 head=1 new=0 resolved=0 unchanged=1 changed-metric
 `),
     );
   });
-  it('exits nonzero when the branch introduces a new enforceable finding', () => {
+  it('exits nonzero when the branch introduces a new enforceable finding', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
@@ -79,7 +79,7 @@ fake-quality-analyzer: base=1 head=1 new=0 resolved=0 unchanged=1 changed-metric
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: {},
@@ -94,13 +94,13 @@ fake-quality-analyzer: base=1 head=1 new=0 resolved=0 unchanged=1 changed-metric
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: ${repository.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('Per-tool counts:');
   });
-  it('exits 1 for tests that fail on the head and leads the summary with them', () => {
+  it('exits 1 for tests that fail on the head and leads the summary with them', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': 'export const stable = true;\n',
@@ -124,7 +124,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: { NO_COLOR: '1' },
@@ -143,7 +143,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
       'No new enforceable violations in the checks that ran.',
     ]);
   });
-  it('defers a shard finding exit after writing its report', () => {
+  it('defers a shard finding exit after writing its report', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
@@ -155,7 +155,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: [
         '--base',
@@ -178,7 +178,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     expect(exitCode).toBe(0);
     expect(readJson(repository.root, 'reports/quality/diff/0/new-findings.json')).toHaveLength(1);
   });
-  it('does not fail on a new finding that is merely descriptive', () => {
+  it('does not fail on a new finding that is merely descriptive', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable' })),
@@ -198,7 +198,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
       environment: {},
@@ -213,13 +213,11 @@ Full diagnostics: ${repository.outputRoot}/report.txt
 
 Quality gate summary
 ✓ No new enforceable violations
-Design note for review (not failing): 1 new
-  fake-quality-analyzer/fixture-rule src/main/new.ts:1 Fixture finding (fanIn 3)
 Full diagnostics: ${repository.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('introduced-metric');
   });
-  it('restricts the run to a named analyzer with --analyzer', () => {
+  it('restricts the run to a named analyzer with --analyzer', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -227,7 +225,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: [
         '--base',
@@ -270,7 +268,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
       },
     ]);
   });
-  it('rejects an unknown --analyzer name instead of silently running everything', () => {
+  it('rejects an unknown --analyzer name instead of silently running everything', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -278,7 +276,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--analyzer', 'does-not-exist'],
       environment: {},
@@ -293,7 +291,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
       `nitpicker failed: Unknown --analyzer: does-not-exist. Known analyzers: fake-quality-analyzer\n`,
     );
   });
-  it('prints a drill-down section for findings matching --rule', () => {
+  it('prints a drill-down section for findings matching --rule', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/stable.ts': findingLine(finding({ identity: 'stable', rule: 'match-me' })),
@@ -307,7 +305,7 @@ Full diagnostics: ${repository.outputRoot}/report.txt
     );
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: [
         '--base',
@@ -329,8 +327,8 @@ Full diagnostics: ${repository.outputRoot}/report.txt
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/match-me: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/match-me]
 Full diagnostics: ${repository.outputRoot}/report.txt
 
 Findings matching --rule match-me:
@@ -342,11 +340,11 @@ fake-quality-analyzer/match-me src/main/new.ts:1 Fixture finding
 fake-quality-analyzer/match-me src/main/stable.ts:1 Fixture finding
 `);
   });
-  it('does not report success before real analyzer adapters are configured', () => {
+  it('does not report success before real analyzer adapters are configured', async () => {
     const output = captureOutput();
     const repository = createRepository({ 'src/service.ts': 'export const service = 1;\n' });
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', 'origin/master'],
       environment: {},

@@ -1,13 +1,14 @@
 import { counterexampleSync } from '../../../logic/sync/decide-sync.mts';
 import { rangeOfTag } from '../../../logic/bitvectors/widths.mts';
-import { logical, not, sameAnswer, term } from '../../../logic/terms.mts';
+import { foldTerm, logical, not, sameAnswer, term } from '../../../logic/terms.mts';
 import { tagOf } from '../widths/typed-dispatch.mts';
 import { conditionTerm } from '../facts.mts';
 import { nodeText } from '../flow/exits.mts';
 import { slipCandidates } from './candidates.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { textOf as valueText } from '../../../values/readers.mts';
-import { present } from '../../../near-duplicates/tree/nodes.mts';
+import { chainEnd } from '../../../traversal.mts';
+import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../../logic/typed/term-types.mts';
 import type {
   Fact,
@@ -29,6 +30,9 @@ const EXPRESSION = 'expression';
 
 const ARITHMETIC_KINDS = new Set(['binary', 'unary', 'conditional', EXPRESSION]);
 const OPTIONS = { nonZeroDivisors: true };
+const LARGEST_GO_SIZE = 2n ** 48n;
+const MEMBER_READ = /\((?!call )(?<field>[\w$]+) (?<owner>[\w$.]+)\)/gu;
+const GO_SIZE_CALL = /\(call free:(?<builtin>len|cap) (?<of>[^()\s]+)\)/gu;
 
 function numberLike(
   text: number | bigint,
@@ -42,8 +46,27 @@ function compared(operator: string, left: Term, right: Term): Term {
 }
 
 function shownInputs(found: string): string {
-  const shown = found.replaceAll(/\b(?:name|member|index|call|this):"(?:bound:)?([^"]*)"/gu, '$1');
+  const named = found.replaceAll(/\b(?:name|member|index|call|this):"(?:bound:)?([^"]*)"/gu, '$1');
+  const shown = membersRead(named).replaceAll(GO_SIZE_CALL, '$<builtin>($<of>)');
   return shown === '' ? 'some inputs' : shown;
+}
+
+function isConstant(root: Term): boolean {
+  return foldTerm<boolean>(root, (node, children) =>
+    children.length === 0 ? node.kind === 'literal' : children.every(Boolean),
+  );
+}
+
+function overflowPhrase(found: string, operands: readonly Term[]): string {
+  const overflows = 'the subtraction overflows';
+  return operands.every(isConstant) ? overflows : `${overflows} for ${shownInputs(found)}`;
+}
+
+function membersRead(found: string): string {
+  return chainEnd(found, (read: string) => {
+    const next = read.replaceAll(MEMBER_READ, '$<owner>.$<field>');
+    return next === read ? undefined : next;
+  });
 }
 
 function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): Query | undefined {
@@ -58,7 +81,7 @@ function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): 
         ),
         phrase: (found: string) =>
           `\`${nodeText(candidate.node, EXPRESSION)}\` does not compare the operands: ` +
-          `the subtraction overflows for ${shownInputs(found)}`,
+          overflowPhrase(found, [left, right]),
         fix: scope.go
           ? 'Compare the operands directly, or use `cmp.Compare`.'
           : 'Compare the operands directly, or use `Integer.compare`/`Long.compare`.',
@@ -80,7 +103,7 @@ function comparerQuery(candidate: Candidate<'comparer'>, scope: FlowScope): Quer
     ]),
     phrase: (found: string) =>
       `\`${nodeText(candidate.node, EXPRESSION)}\` is not a valid comparison result: ` +
-      `the subtraction overflows for ${shownInputs(found)}`,
+      overflowPhrase(found, [left, right]),
     fix: scope.go
       ? 'Return `cmp.Compare(a, b)` instead of the difference.'
       : 'Return `Integer.compare(a, b)` (or `Long.compare`) instead of the difference.',
@@ -132,16 +155,27 @@ function queryOf(candidate: SlipCandidate, scope: FlowScope): Query | undefined 
   }
 }
 
+function sizeBounds(root: Term): Term[] {
+  return foldTerm<Term[]>(root, (node, children) => {
+    const inner = children.flat();
+    return node.model === 'size' && node.bits !== undefined
+      ? [...inner, compared('<=', node, numberLike(LARGEST_GO_SIZE, { bits: 64, signed: true }))]
+      : inner;
+  });
+}
+
 function probed(candidate: SlipCandidate, scan: Scan, facts: readonly Fact[]): Slip[] {
   const query = queryOf(candidate, scan.scope);
   if (query === undefined) {
     return [];
   }
-  const found = counterexampleSync(
-    facts.map(({ term: known }) => known),
-    query.holds,
-    { ...OPTIONS, budget: scan.solver },
-  );
+  const known = facts.map((fact) => fact.term);
+  const bounds = scan.scope.go ? sizeBounds(query.holds) : [];
+  const found = counterexampleSync([...known, ...bounds], query.holds, {
+    ...OPTIONS,
+    sameCalls: bounds.length > 0,
+    budget: scan.solver,
+  });
   return found === undefined
     ? []
     : [{ node: candidate.node, subject: query.phrase(valueText(found)), fix: query.fix }];
@@ -175,7 +209,7 @@ function readsLocal(root: FlowNode, parameters: ReadonlySet<string>): boolean {
 function isApplicable(candidate: SlipCandidate, scan: Scan): boolean {
   const isKnown =
     candidate.kind !== 'remainder' ||
-    (scan.scope.remainders && scan.parameters.has(present(candidate.dividend.value)));
+    (scan.scope.remainders && isOneOf(scan.parameters, candidate.dividend.value));
   return isKnown && !operandsOf(candidate).some((root) => readsLocal(root, scan.parameters));
 }
 

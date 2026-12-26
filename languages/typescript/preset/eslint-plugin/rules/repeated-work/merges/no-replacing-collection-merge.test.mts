@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-replacing-collection-merge.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
@@ -16,7 +15,7 @@ const EXPECTED = [
   [MERGE('all.set', 'all')],
 ];
 
-tester.run('no-replacing-collection-merge', rule, {
+tester.run('no-replacing-collection-merge', {
   valid: cases(`
 export function f(parts: Map<string, string[]>[]) { const all = new Map<string, string[]>();
   for (const part of parts) for (const [key, values] of part) { const e = all.get(key); if (e) e.push(...values);

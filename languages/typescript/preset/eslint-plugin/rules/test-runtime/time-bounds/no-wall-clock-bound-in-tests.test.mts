@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-wall-clock-bound-in-tests.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ const timed = (assertion: string) =>
 const timedPrecise = (assertion: string) =>
   `it("is fast", () => { const start = performance.now(); run(); ${assertion} });`;
 
-tester.run('no-wall-clock-bound-in-tests', rule, {
+tester.run('no-wall-clock-bound-in-tests', {
   valid: [
     timed('expect(Date.now() - start).toBeLessThan(1000);'),
     timed('expect(Date.now() - start).toBeLessThan(5000);'),

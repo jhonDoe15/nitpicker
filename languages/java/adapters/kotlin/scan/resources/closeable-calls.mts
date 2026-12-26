@@ -1,4 +1,7 @@
 import { closingIndex } from '../kotlin-source.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+
+const RESOURCE = 'resource';
 
 export type Segment = { name: string; call: boolean; start: number; qualifier: string | undefined };
 export type Opened = { start: number; end: number };
@@ -103,16 +106,16 @@ export function chainStart(code: string, start: number): number {
       pending.push(segment.start);
     }
   }
-  return pending.at(-1) ?? start;
+  return pending.reduce((_, position) => position, start);
 }
 
 function declaredKinds(code: string): Kinds {
   const kinds: Kinds = new Map();
   for (const [, name = '', type = ''] of code.matchAll(DECLARED_TYPE)) {
-    kinds.set(name, FILE_TYPES.has(type) ? 'file' : 'resource');
+    kinds.set(name, FILE_TYPES.has(type) ? 'file' : RESOURCE);
   }
   for (const [, name = '', value = ''] of code.matchAll(DECLARED_VALUE)) {
-    kinds.set(name, /^(?:File|Path)/.test(value) ? 'file' : 'resource');
+    kinds.set(name, /^(?:File|Path)/.test(value) ? 'file' : RESOURCE);
   }
   const typed = new Set(
     [...code.matchAll(DECLARED_TYPE), ...code.matchAll(DECLARED_VALUE)].map((m) => m.index),
@@ -126,21 +129,21 @@ function declaredKinds(code: string): Kinds {
   return kinds;
 }
 
-function receiverKind(code: string, dot: number, kinds: Kinds): string | undefined {
-  const segment = segmentBefore(code, dot);
-  if (segment === undefined) {
-    return undefined;
+function callKind({ name, qualifier }: Segment): string | undefined {
+  if (
+    FILE_CALLS.has(name) ||
+    (name === 'of' && qualifier === 'Path') ||
+    (name === 'get' && qualifier === 'Paths')
+  ) {
+    return 'file';
   }
+  return RESOURCE_CALLS.has(name) ? RESOURCE : undefined;
+}
+
+function receiverKind(segment: Segment, kinds: Kinds): string | undefined {
   const { name, call, qualifier } = segment;
   if (call) {
-    if (
-      FILE_CALLS.has(name) ||
-      (name === 'of' && qualifier === 'Path') ||
-      (name === 'get' && qualifier === 'Paths')
-    ) {
-      return 'file';
-    }
-    return RESOURCE_CALLS.has(name) ? 'resource' : undefined;
+    return callKind(segment);
   }
   return qualifier === undefined || qualifier === 'this' ? kinds.get(name) : undefined;
 }
@@ -157,7 +160,7 @@ function constructors(code: string): Opened[] {
     const empty = code.slice(match.index + match[0].length, end - 1).trim() === '';
     if (
       /(?:\b(?:fun|class|constructor)\s+|:\s*)$/.test(before) ||
-      (NEEDS_ARGUMENTS.has(match[1] ?? '') && empty)
+      (NEEDS_ARGUMENTS.has(present(match[1])) && empty)
     ) {
       return [];
     }
@@ -193,15 +196,7 @@ export function openedCloseables(code: string): Opened[] {
       DATA_SOURCE_CONNECTION,
       ({ name, call }) => !call && /datasource$/i.test(name),
     ),
-    ...members(
-      code,
-      FILE_MEMBER,
-      (_segment, match) => receiverKind(code, match.index, kinds) === 'file',
-    ),
-    ...members(
-      code,
-      RESOURCE_MEMBER,
-      (_segment, match) => receiverKind(code, match.index, kinds) === 'resource',
-    ),
+    ...members(code, FILE_MEMBER, (segment) => receiverKind(segment, kinds) === 'file'),
+    ...members(code, RESOURCE_MEMBER, (segment) => receiverKind(segment, kinds) === RESOURCE),
   ].toSorted((left, right) => left.start - right.start);
 }

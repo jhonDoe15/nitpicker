@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-orm-schema-sync.mts';
 
 const tester = typescriptRuleTester();
 const sync = (form: string) => [{ messageId: 'schemaSync', data: { form } }];
@@ -12,7 +11,7 @@ const SEQUELIZE = 'import { Sequelize } from "sequelize";';
 const NEST_SEQUELIZE = 'import { SequelizeModule } from "@nestjs/sequelize";';
 const MIKRO = 'import { MikroORM } from "@mikro-orm/postgresql";';
 
-tester.run('no-orm-schema-sync', rule, {
+tester.run('no-orm-schema-sync', {
   valid: [
     `${TYPEORM} export const db = new DataSource({ type: "postgres", synchronize: false, migrationsRun: true, migrations: ["dist/migrations/*.js"] });`,
     `${TYPEORM} export const db = new DataSource({ type: "postgres", entities, migrations });`,
@@ -28,6 +27,7 @@ tester.run('no-orm-schema-sync', rule, {
     `${MIKRO} export async function start(orm) { await orm.migrator.up(); }`,
     `${MIKRO} export async function start(orm) { await orm.schema.ensureDatabase(); }`,
     'export async function start(generator) { await generator.updateSchema(); }',
+    'export class Starter { start() { return this.store.sync(); } }',
     `${TYPEORM} export async function start(db) { await db.runMigrations(); }`,
     `${SEQUELIZE} import { rimraf } from "rimraf"; export const clean = (p) => rimraf.sync(p);`,
     `${SEQUELIZE} const glob = require("glob"); export const files = glob.sync("*.ts");`,
@@ -36,8 +36,33 @@ tester.run('no-orm-schema-sync', rule, {
     `${TYPEORM} export async function start(redisClient) { await redisClient.synchronize(); }`,
     'export const flags = { synchronize: true, items: [] };',
     `${NEST_TYPEORM} export const m = TypeOrmModule.forRootAsync({ useFactory: () => ({ type: "postgres", synchronize: false }) });`,
+    'const [first] = require("typeorm"); export const options = { items: first, synchronize: true };',
+    'const { DataSource: { create }, ...rest } = require("typeorm"); export const flags = { synchronize: true };',
+    `${TYPEORM} import Alias = Space.Member; export const options = { synchronize: true };`,
+    `${TYPEORM} export function start(dataSource) { const run = dataSource; return run.query(); }`,
+    `${SEQUELIZE} let store; export const start = () => store.sync();`,
   ],
   invalid: [
+    flagged(
+      'import { \'Sequelize\' as SQ } from "sequelize"; const db = new SQ(url); export const start = () => db.sync();',
+      'db.sync()',
+    ),
+    flagged(
+      'import orm = require("typeorm"); export const db = new orm.DataSource({ synchronize: true });',
+      'synchronize: true',
+    ),
+    flagged(
+      `${TYPEORM} const ds = createConnection(); export const start = () => ds.synchronize();`,
+      'ds.synchronize()',
+    ),
+    flagged(
+      `${TYPEORM} const ds = await initialize(); export const start = () => ds.synchronize();`,
+      'ds.synchronize()',
+    ),
+    flagged(
+      `${TYPEORM} export const start = (registryOfEveryConfiguredDataSource) => registryOfEveryConfiguredDataSource.primary.synchronize();`,
+      'synchronize()',
+    ),
     flagged(
       `${TYPEORM} export const db = new DataSource({ type: "postgres", synchronize: true });`,
       'synchronize: true',

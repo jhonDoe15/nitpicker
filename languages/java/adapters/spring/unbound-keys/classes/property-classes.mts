@@ -1,7 +1,7 @@
 import { classesIn } from './class-members.mts';
 import { lastArgument, typeParts } from './property-types.mts';
 import { closingIndex } from './source-structure.mts';
-import { appendAll } from '../../typed/shared-views.mts';
+import { appendAll } from '../../../../../../shared/lists/items.mjs';
 import type {
   Binding,
   ClassDeclaration,
@@ -39,7 +39,7 @@ function memberSteps(context: PropertyContext, { key, type, depth }: MemberStep)
     return [];
   }
   if (array) {
-    return [{ key, type: (type ?? '').replace(/\[\s*\]\s*$/u, ''), depth }];
+    return [{ key, type: String(type).replace(/\[\s*\]\s*$/u, ''), depth }];
   }
   if (kind === 'collection') {
     return [{ key, type: lastArgument(argument) || undefined, depth }];
@@ -68,7 +68,7 @@ function classSteps(context: PropertyContext, { prefix, name, depth }: ClassStep
     })),
     ...(declaration.superclass === undefined
       ? []
-      : [{ prefix, name: declaration.superclass.split('.').at(-1) ?? '', depth: depth + 1 }]),
+      : [{ prefix, name: declaration.superclass.replace(/^.*\./su, ''), depth: depth + 1 }]),
   ]);
 }
 
@@ -97,11 +97,7 @@ function bindingsIn({ text, code }: SourceText): Binding[] {
 }
 
 function classIndex(sources: readonly UnboundSource[]): Map<string, ClassDeclaration[]> {
-  const classes = new Map<string, ClassDeclaration[]>();
-  for (const declaration of sources.flatMap(classesIn)) {
-    classes.set(declaration.name, [...(classes.get(declaration.name) ?? []), declaration]);
-  }
-  return classes;
+  return Map.groupBy(sources.flatMap(classesIn), (declaration) => declaration.name);
 }
 
 export function propertyClassKeys(sources: readonly UnboundSource[]): ClassKeys {

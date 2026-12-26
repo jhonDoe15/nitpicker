@@ -1,12 +1,10 @@
-import { rule as noRaisedTestTimeout } from '../../rules/test-runtime/assertions/no-raised-test-timeout.mts';
-import { withoutFixes } from '../../../eslint-config/rule-hints.mts';
-import { typescriptRuleTester, ruleModule } from '../../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 
 const testFile = '/repo/tests/repository.test.ts';
 const lines = (...parts: string[]) => parts.join('\n');
-ruleTester.run('no-raised-test-timeout', withoutFixes(ruleModule(noRaisedTestTimeout)), {
+ruleTester.runWithoutFixes('no-raised-test-timeout', {
   valid: [
     {
       filename: testFile,
@@ -144,4 +142,16 @@ ruleTester.run('no-raised-test-timeout', withoutFixes(ruleModule(noRaisedTestTim
       errors: [{ messageId: 'unknownTimeout' }],
     },
   ],
+});
+
+ruleTester.runWithoutFixes('no-raised-test-timeout on a local helper named like a hook', {
+  valid: [
+    "function before(source, anchor, text) { return source; } before(code, 'a', 'b');",
+    "const after = (source, text) => source + text; const moved = after(code, 'b');",
+  ].map((code) => ({ filename: testFile, code })),
+  invalid: [
+    'before(async () => setup(), 60_000);',
+    "import { beforeEach } from 'vitest'; beforeEach(async () => setup(), 60_000);",
+    "const { before } = require('node:test'); before(async () => setup(), 60_000);",
+  ].map((code) => ({ filename: testFile, code, errors: [{ messageId: 'raisedTimeout' }] })),
 });

@@ -25,7 +25,7 @@ type Lookup = { readonly metadata?: AnalyzerMetadata } & (
   | { readonly kind: 'hit'; readonly report: AnalyzerReport }
 );
 
-export function runBaseWithCache<T extends CachedRun>({
+export async function runBaseWithCache<T extends CachedRun>({
   cache,
   analyzers,
   run,
@@ -34,10 +34,10 @@ export function runBaseWithCache<T extends CachedRun>({
 }: {
   readonly cache: FindingsCache;
   readonly analyzers: readonly unknown[];
-  readonly run: (analyzers: readonly unknown[], checkpoints: Checkpoints) => T;
+  readonly run: (analyzers: readonly unknown[], checkpoints: Checkpoints) => T | Promise<T>;
   readonly resolveContext: MetadataContext;
   readonly onCached?: (count: number) => unknown;
-}): (T | CachedRun) & { readonly metadata: MetadataMap } {
+}): Promise<(T | CachedRun) & { readonly metadata: MetadataMap }> {
   const { cached, metadata: lookedUp } = readCachedReports(cache, analyzers, resolveContext);
   if (cached.size > 0) {
     onCached?.(cached.size);
@@ -49,7 +49,7 @@ export function runBaseWithCache<T extends CachedRun>({
   const ran: CachedRun =
     running.length === 0
       ? { reports: new Map(), timings: new Map(), toolErrors: [] }
-      : run(running, checkpointsOf(cache, running, lookedUp));
+      : await run(running, checkpointsOf(cache, running, lookedUp));
   const result = { ...ran, metadata: mergeMetadata(lookedUp, ran.metadata) };
   recoverCheckpoints(cache, running, { reports: result.reports, metadata: lookedUp });
   for (const analyzer of analyzers) {
@@ -99,8 +99,7 @@ function readCachedReports(
   for (const analyzer of analyzers) {
     const lookup = lookUpCachedReport(cache, analyzer, resolveContext);
     const resolved =
-      lookup.metadata ??
-      (lookup.kind === 'unresolved' ? partialMetadataOf(lookup.error) : undefined);
+      lookup.kind === 'unresolved' ? partialMetadataOf(lookup.error) : lookup.metadata;
     metadata.set(analyzer, { ...metadata.get(analyzer), ...resolved });
     if (lookup.kind === 'hit') {
       cached.set(nameOf(analyzer), lookup.report);

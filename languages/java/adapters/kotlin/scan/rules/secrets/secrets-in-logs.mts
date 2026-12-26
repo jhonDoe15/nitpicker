@@ -5,6 +5,7 @@ import { secretSinks } from './secret-sinks.mts';
 import type { IndexedScan, Literal, Scanned } from '../../typed/scan-shapes.mts';
 import type { Span } from '../../typed/rule-shapes.mts';
 import type { SinkCall } from './secret-sinks.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Named = { name: string | undefined; key: boolean };
 
@@ -53,15 +54,15 @@ const PARSED_NAME =
 const PAIRED_VALUE = /^\s*(to\b|,)\s*([A-Za-z_][\w.?!]*(?:\(\))?)/;
 
 function nameOf(expression: string): string | undefined {
-  const text = (expression.split('?:')[0] ?? '').replaceAll(/\s+/g, '').replace(CONVERTED, '');
+  const text = present(expression.split('?:')[0]).replaceAll(/\s+/g, '').replace(CONVERTED, '');
   if (!CHAIN.test(text)) {
     return undefined;
   }
   const bare = text.replace(/!+$/, '');
   const segments = bare.replace(/\(\)$/, '').split(/[?!]*\./);
-  const name = segments.at(-1);
+  const name = present(segments.at(-1));
   const called = bare.endsWith('()');
-  return (called && !GETTER.test(name ?? '')) || RECEIVER.test(segments[segments.length - 2] ?? '')
+  return (called && !GETTER.test(name)) || RECEIVER.test(segments[segments.length - 2] ?? '')
     ? undefined
     : name;
 }
@@ -86,7 +87,7 @@ function templateNames(literals: Literal[]): Named[] {
     .filter(({ template }) => template)
     .flatMap(({ text }) =>
       [...text.matchAll(TEMPLATE_REFERENCE)].map((match) => ({
-        name: nameOf(match[1] ?? match[2] ?? ''),
+        name: nameOf(present(match[1] ?? match[2])),
         key: false,
       })),
     );
@@ -107,7 +108,7 @@ function pairedKeys(scanned: Scanned, argument: Span, literals: Literal[]): Name
       const paired = PAIRED_VALUE.exec(scanned.code.slice(key.end, argument.end));
       const call = CALL_BEFORE.exec(scanned.code.slice(argument.start, key.start));
       const pairs = paired !== null && (paired[1] === 'to' || KEY_VALUE_CALLS.has(call?.[1] ?? ''));
-      return pairs && !STATUS.test(nameOf(paired[2] ?? '') ?? '');
+      return pairs && !STATUS.test(nameOf(present(paired[2])) ?? '');
     })
     .map(({ text }) => ({ name: text, key: true }));
 }
@@ -167,7 +168,7 @@ export function secretsInLogs(
     );
     return secret === undefined
       ? []
-      : [{ rule: 'SecretInLog', offset: sink.start, subject: secret.name ?? '' }];
+      : [{ rule: 'SecretInLog', offset: sink.start, subject: present(secret.name) }];
   });
 }
 

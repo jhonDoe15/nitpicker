@@ -11,16 +11,3 @@ pub fn port(class: &str) -> Option<Port> {
         _ => return None,
     })
 }
-
-/// A whole number as `java.text.MessageFormat` writes it, with grouping separators.
-pub fn grouped(number: usize) -> String {
-    let digits = number.to_string();
-    let mut out = String::new();
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}

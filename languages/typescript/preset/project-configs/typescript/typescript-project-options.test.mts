@@ -3,21 +3,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  loadTypeScript,
-  preEmitDiagnostics,
-} from '../../../adapters/typecheck/typescript-program.mts';
-import {
-  layoutTransformFor,
-  resolveHeadPolicy,
-  resolveLayoutFor,
-  validateConfig,
-  withHeadCheckoutFacts,
-} from '../test-support/policy-views.mts';
+import { loadTypeScript, preEmitResult } from '../../../adapters/typecheck/typescript-program.mts';
+import { layoutTransformFor } from '../test-support/policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../head-policy.mts';
+import { resolveLayoutFor } from '../../layout.mts';
+import { validateConfig } from '../../../../../core/configuration/validate.mts';
 import type { Policy } from '../test-support/policy-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import { typescriptIgnoredNotices } from '../ignored-notices.mts';
-import { typescriptVersion } from '../../modules/tsconfig-files.mts';
+import { PROJECT_TSCONFIG, typescriptVersion } from '../../modules/tsconfig-files.mts';
 import {
   projectStrictOverrides,
   projectStrictValues,
@@ -88,7 +82,7 @@ function compilerOptionsIn(file: string): Readonly<Record<string, unknown>> {
 
 async function errorCodes(engine: string, configPath: string, root: string) {
   const ts = loadTypeScript(PACKAGE_ROOT);
-  const diagnostics = await preEmitDiagnostics({
+  const { diagnostics } = await preEmitResult({
     ts,
     engine,
     configPath,
@@ -96,7 +90,7 @@ async function errorCodes(engine: string, configPath: string, root: string) {
     projectRoot: root,
     projectNative: undefined,
   });
-  return [...new Set(diagnostics.map(({ code }) => code))].toSorted();
+  return [...new Set(diagnostics.map(({ code }) => code))].toSorted((left, right) => left - right);
 }
 
 const STRICT_ERRORS = [2532, 7006, 7030];
@@ -194,7 +188,7 @@ describe('the project tsconfig compiler options', () => {
   it('are a tool error when the tsconfig is a link that leaves the project', () => {
     const outside = projectWith({ 'shared.json': '{}' });
     const root = projectWith({ 'src/a.ts': SOURCE });
-    symlinkSync(path.join(outside, 'shared.json'), path.join(root, 'tsconfig.json'));
+    symlinkSync(path.join(outside, 'shared.json'), path.join(root, PROJECT_TSCONFIG));
 
     expect(policyFor(['project'], root).tools?.typescript?.['projectConfigError']).toBe(
       'tsconfig.json must stay inside the project',
@@ -251,7 +245,7 @@ describe('the TypeScript precedence setting', () => {
     expect(notices({ tools: { typescript: { precedence: ['nitpicker', 'project'] } } })).toEqual(
       [],
     );
-    expect(notices({ tools: { typescript: { project: 'tsconfig.json' } } })).toEqual([]);
+    expect(notices({ tools: { typescript: { project: PROJECT_TSCONFIG } } })).toEqual([]);
     expect(typescriptIgnoredNotices({ config: {}, projectRoot: relaxedProject('{}') })).toEqual([]);
   });
 

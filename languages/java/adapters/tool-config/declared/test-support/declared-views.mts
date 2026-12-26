@@ -19,7 +19,6 @@ import type { BuildSource } from '../declared-types.mts';
 export function sourceOf(files: Readonly<Record<string, string>>): BuildSource {
   return {
     paths: () => Object.keys(files),
-    readMany: (wanted) =>
-      new Map(wanted.filter((file) => file in files).map((file) => [file, files[file] ?? ''])),
+    readMany: (wanted) => new Map(Object.entries(files).filter(([file]) => wanted.includes(file))),
   };
 }

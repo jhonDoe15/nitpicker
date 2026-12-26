@@ -15,8 +15,8 @@ impl Types {
 
     /// `getTypeAtLocation` of the compiler's node with this handle.
     pub fn type_at_handle(&mut self, handle: &str) -> Option<Type> {
-        let found = self.session.types_at(&[handle.to_string()]);
-        self.answered(found).pop().flatten()
+        let found = self.session.type_at(handle);
+        self.answered(found)
     }
 
     /// Whether some member of the node's type has a `then` property that can be called.
@@ -33,12 +33,23 @@ impl Types {
     }
 
     fn thenable_parts(&mut self, handle: &str) -> bool {
-        let Some(kind) = self.type_at_handle(handle) else { return false };
-        let parts = if kind.flags & type_flags::UNION != 0 { self.parts(&kind).to_vec() } else { vec![kind] };
+        let Some(kind) = self.type_at_handle(handle) else {
+            return false;
+        };
+        let parts = if kind.flags & type_flags::UNION != 0 {
+            self.parts(&kind).to_vec()
+        } else {
+            vec![kind]
+        };
         for part in parts {
             let Some(apparent) = self.apparent(&part) else { continue };
-            let Some(then) = self.property(&apparent, "then") else { continue };
-            let found = self.session.server.type_of_symbol_at(&self.session.project, then.id, handle);
+            let Some(then) = self.property(&apparent, "then") else {
+                continue;
+            };
+            let found = self
+                .session
+                .server
+                .type_of_symbol_at(&self.session.project, then.id, handle);
             let Some(callable) = self.answered(found) else { continue };
             if self.signature_count(&callable, false) > 0 {
                 return true;
@@ -53,6 +64,16 @@ impl Types {
         let symbol = self.answered(found.map(Some)).flatten();
         let resolved = self.session.resolved(symbol);
         let symbol = self.answered(resolved.map(Some)).flatten();
-        symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default()
+        symbol.map_or_default(|symbol| symbol.declarations.clone())
+    }
+
+    pub fn property_declarations_at(&mut self, object: &str, name: &str) -> Vec<String> {
+        let Some(kind) = self.type_at_handle(object).and_then(|kind| self.non_nullable(&kind)) else {
+            return Vec::new();
+        };
+        let found = self.property(&kind, name);
+        let resolved = self.session.resolved(found);
+        let symbol = self.answered(resolved.map(Some)).flatten();
+        symbol.map_or_default(|symbol| symbol.declarations.clone())
     }
 }

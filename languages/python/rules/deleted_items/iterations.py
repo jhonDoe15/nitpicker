@@ -1,10 +1,10 @@
 import ast
-from collections import namedtuple
 
 from checks.common import walk_statements, words_of
+from collections import namedtuple
 from deleted_items.types import item_types, self_attributes, typed_names
 from kinds.index import functions_of
-from security.resolve.scopes import enclosing_class
+from nodes.enclosing import enclosing_class
 from soft_delete.fields import helper_names, mentions
 
 Iteration = namedtuple("Iteration", "item field guarded via node function")
@@ -103,7 +103,7 @@ def iterables(function):
                 yield node, node.args[-1], node
 
 
-def classify(source, typed, helpers, types):
+def classify(source, typed, helpers):
     found = helper_source(source, typed, helpers)
     if found is not None:
         return found[0], True, found[1]
@@ -133,7 +133,7 @@ def iterations_of(context):
             for node, source, region in iterables(function):
                 if names_include_deleted(reference_text(source)):
                     continue
-                verdict = classify(source, typed, helpers, types)
+                verdict = classify(source, typed, helpers)
                 if verdict is None:
                     continue
                 name, narrowed, via = verdict

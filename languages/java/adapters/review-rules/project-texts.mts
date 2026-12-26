@@ -1,19 +1,17 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
-import {
-  blankComments as untypedBlankComments,
-  blankLiterals as untypedBlankLiterals,
-  pathInside as untypedPathInside,
-  sourceFilesUnder as untypedSourceFilesUnder,
-} from './java-sources.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
+import { blankComments, blankLiterals, pathInside, sourceFilesUnder } from './java-sources.mts';
 
 export type TextProject = {
   readonly qualifier: string;
   readonly sourceRoots: readonly string[];
   readonly kotlinSourceRoots: readonly string[];
   readonly resourceRoots: readonly string[];
+  readonly testSourceRoots?: readonly string[] | undefined;
+  readonly kotlinTestSourceRoots?: readonly string[] | undefined;
 };
 
 export type ProjectText = {
@@ -22,22 +20,8 @@ export type ProjectText = {
   readonly named: string;
 };
 
-const projectFilesUnder: (
-  root: string,
-  options: {
-    readonly includeIgnored: boolean;
-    readonly skipDirectory: (directory: unknown, entry: { readonly name: string }) => boolean;
-  },
-) => string[] = untypedProjectFilesUnder;
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
-const blankComments: (text: string) => string = untypedBlankComments;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-const sourceFilesUnder: (root: string, extensions: readonly string[]) => string[] =
-  untypedSourceFilesUnder;
-
 const CODE_EXTENSIONS = new Set(['.java', '.kt']);
-const BINARY_EXTENSIONS = new Set([
+export const BINARY_EXTENSIONS: ReadonlySet<string> = new Set([
   '.class',
   '.jar',
   '.war',
@@ -116,7 +100,7 @@ function routeAliases(file: string, text: string): string {
     return '';
   }
   return [...text.matchAll(ROUTE_ACTION)]
-    .map((match) => `\n${PLAY_CONTROLLERS}${match[1] ?? ''}`)
+    .map(([, action = '']) => `\n${PLAY_CONTROLLERS}${action}`)
     .join('');
 }
 
@@ -135,6 +119,19 @@ function moduleDirectories(projects: readonly TextProject[]): string[] {
   return [...new Set(['', ...projects.map((project) => project.qualifier)])];
 }
 
+export function testRootsOf(
+  project: Pick<TextProject, 'testSourceRoots' | 'kotlinTestSourceRoots'>,
+): string[] {
+  return [...(project.testSourceRoots ?? []), ...(project.kotlinTestSourceRoots ?? [])];
+}
+
+function mainFiles(projectRoot: string, project: TextProject): string[] {
+  const ownFiles = ownFilesOf(projectRoot, testRootsOf(project));
+  return [...project.sourceRoots, ...project.kotlinSourceRoots].flatMap((root) =>
+    filesUnder(pathInside(projectRoot, root)).filter(ownFiles(root)),
+  );
+}
+
 export function readProjectTexts(
   projectRoot: string,
   projects: readonly TextProject[],
@@ -142,14 +139,11 @@ export function readProjectTexts(
   function inProject(relative: string): string {
     return pathInside(projectRoot, relative);
   }
-  const sourceRoots = projects.flatMap((project) => [
-    ...project.sourceRoots,
-    ...project.kotlinSourceRoots,
-  ]);
   const resourceRoots = projects.flatMap((project) => project.resourceRoots);
   const directories = moduleDirectories(projects);
   const files = [
-    ...[...sourceRoots, ...resourceRoots].flatMap((root) => filesUnder(inProject(root))),
+    ...projects.flatMap((project) => mainFiles(projectRoot, project)),
+    ...resourceRoots.flatMap((root) => filesUnder(inProject(root))),
     ...directories.flatMap((directory) => filesUnder(inProject(path.join(directory, WEBAPP_ROOT)))),
     ...directories.flatMap((directory) => filesUnder(inProject(path.join(directory, CONFIG_ROOT)))),
     ...directories.flatMap((directory) => filesIn(inProject(directory || '.'))),
@@ -165,8 +159,9 @@ export function isNamedElsewhere(
   texts: readonly ProjectText[],
   { file, className }: { readonly file: string; readonly className: string },
 ): boolean {
-  const simpleName = className.split('.').at(-1) ?? '';
-  const packageName = className.split('.').slice(0, -1).join('.');
+  const dot = className.lastIndexOf('.');
+  const simpleName = className.slice(dot + 1);
+  const packageName = className.slice(0, Math.max(0, dot));
   const qualified = new RegExp(String.raw`(?<![\w$.])${escapeRegExp(className)}(?!\w)`, 'u');
   const simple = new RegExp(String.raw`(?<![\w$])${escapeRegExp(simpleName)}(?![\w$])`, 'u');
   const sees = new RegExp(

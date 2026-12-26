@@ -1,4 +1,3 @@
-import { rule } from './no-uncleared-shared-mock.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -13,8 +12,9 @@ const shared = (name: string, tests: string, form: string, reset = `${name}.mock
   data: { name, tests, form, reset },
 });
 
-tester.run('no-uncleared-shared-mock', rule, {
+tester.run('no-uncleared-shared-mock', {
   valid: [
+    lines(IMPORTS, 'if (flag) { const send = vi.fn(); }', ...SEND_TESTS),
     lines(
       IMPORTS,
       'const send = vi.fn();',
@@ -57,7 +57,19 @@ tester.run('no-uncleared-shared-mock', rule, {
       "it('a', () => { notify(send); assert.equal(send.mock.callCount(), 1); });",
       "it('b', () => { notify(send); });",
     ),
-    lines(IMPORTS, 'const send = vi.fn();', 'afterEach(vi.restoreAllMocks);', ...SEND_TESTS),
+    lines(IMPORTS, 'const send = vi.fn();', 'afterEach(vi.clearAllMocks);', ...SEND_TESTS),
+    lines(
+      IMPORTS,
+      'const send = vi.fn();',
+      'beforeEach(() => { vi[wrapper](send).mockReset(); });',
+      ...SEND_TESTS,
+    ),
+    lines(
+      IMPORTS,
+      'const send = vi.fn();',
+      "it('a', () => { notify(send); expect().toHaveBeenCalledTimes(1); });",
+      "it('b', () => { notify(send); expect(send.mock[field]).toBe(1); });",
+    ),
     lines(
       IMPORTS,
       'const send = vi.fn();',
@@ -97,6 +109,10 @@ tester.run('no-uncleared-shared-mock', rule, {
     ),
   ],
   invalid: [
+    {
+      code: lines(IMPORTS, 'export const send = vi.fn();', ...SEND_TESTS),
+      errors: [shared('send', '2', 'toHaveBeenCalledTimes')],
+    },
     {
       code: lines(IMPORTS, 'const send = vi.fn();', ...SEND_TESTS),
       errors: [shared('send', '2', 'toHaveBeenCalledTimes')],

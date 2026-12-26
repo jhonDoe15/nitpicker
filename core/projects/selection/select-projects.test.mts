@@ -18,6 +18,7 @@ function project(
 ): PlanProject {
   return {
     path,
+    folder: path,
     absolute: path,
     overlay: undefined,
     repoPath: prefix === '.' ? path : `${prefix}/${path}`,
@@ -239,6 +240,10 @@ describe('toolchain files', () => {
     ['java', 'buildSrc/src/Plugin.kt', true],
     ['java', 'pom.xml', true],
     ['java', 'README.md', false],
+    ['rust', 'Cargo.lock', true],
+    ['rust', '.cargo/config.toml', true],
+    ['rust', 'crates/a/Cargo.toml', false],
+    ['rust', 'package.json', false],
     [undefined, 'yarn.lock', true],
   ])('%s: %s -> %s', (preset, file, expected) => {
     expect(isToolchainFileFor(preset, file)).toBe(expected);
@@ -274,5 +279,14 @@ describe('one folder gated by two presets', () => {
     expect(sharedChoice(['package.json'])).toEqual(['.@typescript']);
     expect(sharedChoice(['pom.xml'])).toEqual(['.@java']);
     expect(sharedChoice(['README.md'])).toEqual(['.@java']);
+  });
+});
+
+describe('toolchain files of a project without a preset', () => {
+  it('are the TypeScript ones', () => {
+    expect([
+      isToolchainFileFor(undefined, 'package.json'),
+      isToolchainFileFor('unknown', 'pyproject.toml'),
+    ]).toEqual([true, false]);
   });
 });

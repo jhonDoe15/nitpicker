@@ -11,26 +11,22 @@ const markers = (text: string): string[] =>
   );
 
 const linksTo = (text: string): string[] =>
-  [...text.matchAll(/\]\((?<target>[^)]*examples\.md)\)/gu)].map(
+  [...text.matchAll(/\]\((?<target>[^)]*examples\.md(?:#[\w-]+)?)\)/gu)].map(
     (match) => match.groups?.['target'] ?? '',
   );
 
 describe('the output blocks of the documentation', () => {
-  it.each(['README.md', 'docs/examples.md'])(
-    'match what the console renderer prints in %s',
-    (file) => {
-      const text = read(file);
-      expect(applyExamples(text), `run npm run gen:checks to update ${file}`).toBe(text);
-    },
-  );
+  it('match what the console renderer prints', () => {
+    const text = read('docs/examples.md');
+    expect(applyExamples(text), 'run npm run gen:checks to update docs/examples.md').toBe(text);
+  });
 
-  it('shows the README sample in the grouped layout, once per rule', () => {
-    const readme = read('README.md');
-    expect(markers(readme)).toEqual(['typescript-failing']);
-    expect(readme.split('\n').filter((line) => line.includes('by area:'))).toEqual([
+  it('shows the failing sample by file and function, with one line for each finding', () => {
+    const sample = EXAMPLE_BLOCKS['typescript-failing']?.text ?? '';
+    expect(sample.split('\n').filter((line) => line.includes('by area:'))).toEqual([
       '  by area: lint 3 · mutation 1',
     ]);
-    expect(readme.match(/If this is intended, add/gu)).toHaveLength(4);
+    expect(sample.match(/^ +line \d+: /gmu)).toHaveLength(4);
   });
 
   it('renders every marker, so none is left unmatched', () => {
@@ -45,8 +41,29 @@ describe('the output blocks of the documentation', () => {
     );
   });
 
+  it('quotes the real message in the README example', () => {
+    const message =
+      /This runs (?:\{\{callee\}\}|`database\.findCustomer\(\)`) once per item of a loop(?=\n|, one query)/g;
+    const rule = read('engine/src/typescript/rules/io_loops/advice.rs');
+
+    expect(new Set(rule.match(message))).toEqual(
+      new Set(['This runs {{callee}} once per item of a loop']),
+    );
+    expect(read('README.md').match(message)).toEqual([
+      'This runs `database.findCustomer()` once per item of a loop',
+    ]);
+  });
+
   it('links the examples page from the README and the usage guide', () => {
-    expect(linksTo(read('README.md'))).toEqual(['docs/examples.md', 'docs/examples.md']);
+    expect(linksTo(read('README.md'))).toEqual(['docs/examples.md#what-it-catches']);
     expect(linksTo(read('docs/usage.md'))).toEqual(['examples.md']);
+  });
+});
+
+describe('a marker without a block', () => {
+  it('is refused', () => {
+    const text = '<!-- example:missing -->\n```console\n$ npx nitpicker\n```';
+
+    expect(() => applyExamples(text)).toThrow('Unknown example block missing');
   });
 });

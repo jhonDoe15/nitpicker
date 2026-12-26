@@ -27,8 +27,10 @@ impl Analysis<'_> {
     }
 
     pub(super) fn alternatives_in(&self, alternatives: &[Id], backward: bool, words: &mut Words) -> FirstConsumed {
-        let items: Vec<FirstConsumed> =
-            alternatives.iter().map(|at| (*self.first_consumed_in(*at, backward, words)).clone()).collect();
+        let items: Vec<FirstConsumed> = alternatives
+            .iter()
+            .map(|at| (*self.first_consumed_in(*at, backward, words)).clone())
+            .collect();
         FirstConsumed::union(&items, self.max())
     }
 
@@ -49,22 +51,41 @@ impl Analysis<'_> {
             Kind::Character | Kind::CharacterSet(_) | Kind::CharacterClass | Kind::ExpressionCharacterClass => {
                 let set = self.set(id);
                 if set.words.is_empty() {
-                    return FirstConsumed { char: set.chars.clone(), exact: true, look: None };
+                    return FirstConsumed {
+                        char: set.chars.clone(),
+                        exact: true,
+                        look: None,
+                    };
                 }
-                let ends = set
-                    .word_sets()
-                    .into_iter()
-                    .filter_map(|word| if backward { word.last().cloned() } else { word.first().cloned() });
+                let ends = set.word_sets().into_iter().filter_map(|word| {
+                    if backward {
+                        word.last().cloned()
+                    } else {
+                        word.first().cloned()
+                    }
+                });
                 let char = ends.fold(set.chars.clone(), |union, end| union.union(&end));
-                let consumed = FirstConsumed { char, exact: true, look: None };
-                if set.has_empty_word() { consumed.optional() } else { consumed }
+                let consumed = FirstConsumed {
+                    char,
+                    exact: true,
+                    look: None,
+                };
+                if set.has_empty_word() {
+                    consumed.optional()
+                } else {
+                    consumed
+                }
             }
             Kind::Quantifier => {
                 if node.max == 0.0 {
                     return FirstConsumed::empty_concat(max);
                 }
                 let first = self.first_consumed_in(node.children[0], backward, words);
-                if node.min == 0.0 { first.optional() } else { (*first).clone() }
+                if node.min == 0.0 {
+                    first.optional()
+                } else {
+                    (*first).clone()
+                }
             }
             Kind::Alternative => {
                 let mut elements: Vec<Id> = node.children.clone();
@@ -73,7 +94,10 @@ impl Analysis<'_> {
                 }
                 let mut next = elements.into_iter();
                 FirstConsumed::concat(
-                    || next.next().map(|element| (*self.first_consumed_in(element, backward, words)).clone()),
+                    || {
+                        next.next()
+                            .map(|element| (*self.first_consumed_in(element, backward, words)).clone())
+                    },
                     max,
                 )
             }
@@ -86,7 +110,11 @@ impl Analysis<'_> {
                 if resolved.exact && resolved.char.size() > 1 {
                     resolved.exact = false;
                 }
-                if is_strict_backreference(self.pattern, id) { resolved } else { resolved.optional() }
+                if is_strict_backreference(self.pattern, id) {
+                    resolved
+                } else {
+                    resolved.optional()
+                }
             }
             _ => FirstConsumed::empty_concat(max),
         }
@@ -94,10 +122,22 @@ impl Analysis<'_> {
 
     fn assertion(&self, id: Id, look: Look, backward: bool, words: &mut Words) -> FirstConsumed {
         let env = self.env;
-        let misdirected = || FirstLook { char: env.all.clone(), edge: true, exact: false }.to_consumed();
+        let misdirected = || {
+            FirstLook {
+                char: env.all.clone(),
+                edge: true,
+                exact: false,
+            }
+            .to_consumed()
+        };
         let word_assertion = |negate: bool| {
             let char = if negate { env.word.negate() } else { env.word.clone() };
-            FirstLook { char, edge: negate, exact: true }.to_consumed()
+            FirstLook {
+                char,
+                edge: negate,
+                exact: true,
+            }
+            .to_consumed()
         };
         let negate = self.pattern.node(id).negate;
         match look {
@@ -117,10 +157,18 @@ impl Analysis<'_> {
                 }
             }
             Look::Start | Look::End if assertion_backward(look) != backward => misdirected(),
-            Look::Start | Look::End if self.flags.multiline => {
-                FirstLook { char: env.line_terminator.clone(), edge: true, exact: true }.to_consumed()
+            Look::Start | Look::End if self.flags.multiline => FirstLook {
+                char: env.line_terminator.clone(),
+                edge: true,
+                exact: true,
             }
-            Look::Start | Look::End => FirstLook { char: env.empty.clone(), edge: true, exact: true }.to_consumed(),
+            .to_consumed(),
+            Look::Start | Look::End => FirstLook {
+                char: env.empty.clone(),
+                edge: true,
+                exact: true,
+            }
+            .to_consumed(),
             _ if assertion_backward(look) != backward => misdirected(),
             _ => self.lookaround(id, backward, words),
         }
@@ -130,20 +178,44 @@ impl Analysis<'_> {
         let node = self.pattern.node(id);
         let alternatives = node.children.clone();
         if !node.negate {
-            return self.alternatives_in(&alternatives, backward, words).to_look().to_consumed();
+            return self
+                .alternatives_in(&alternatives, backward, words)
+                .to_look()
+                .to_consumed();
         }
-        let misdirected = || FirstLook { char: self.env.all.clone(), edge: true, exact: false }.to_consumed();
-        if self.pattern.descendants(id).skip(1).any(|at| matches!(self.pattern.node(at).kind, Kind::Assertion(_))) {
+        let misdirected = || {
+            FirstLook {
+                char: self.env.all.clone(),
+                edge: true,
+                exact: false,
+            }
+            .to_consumed()
+        };
+        if self
+            .pattern
+            .descendants(id)
+            .skip(1)
+            .any(|at| matches!(self.pattern.node(at).kind, Kind::Assertion(_)))
+        {
             return misdirected();
         }
         let first = self.alternatives_in(&alternatives, backward, words);
         let (_, max) = self.length_range_of(&alternatives);
         if first.empty() {
-            return FirstConsumed { char: self.env.empty.clone(), exact: true, look: None };
+            return FirstConsumed {
+                char: self.env.empty.clone(),
+                exact: true,
+                look: None,
+            };
         }
         if !first.exact || max != 1.0 {
             return misdirected();
         }
-        FirstLook { char: first.char.negate(), edge: true, exact: true }.to_consumed()
+        FirstLook {
+            char: first.char.negate(),
+            edge: true,
+            exact: true,
+        }
+        .to_consumed()
     }
 }

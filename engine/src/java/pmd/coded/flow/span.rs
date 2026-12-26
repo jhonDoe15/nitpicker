@@ -126,7 +126,12 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
             return *found;
         }
         let id = self.flow.entries.len() as u32;
-        self.flow.entries.push(Entry { var, node: var.node(), rhs, unbound: kind });
+        self.flow.entries.push(Entry {
+            var,
+            node: var.node(),
+            rhs,
+            unbound: kind,
+        });
         self.index.insert(key, id);
         id
     }
@@ -139,10 +144,10 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
     pub fn assign(&mut self, span: SpanId, var: Sym, rhs: u32, kind: Option<Special>) -> Option<Defs> {
         let entry = self.entry(var, rhs, kind);
         let mut fresh: Defs = Rc::new(vec![entry]);
-        if kind == Some(Special::UnknownCall) {
-            if let Some(previous) = self.spans[span].table.remove(&var) {
-                fresh = merge(&previous, &fresh);
-            }
+        if kind == Some(Special::UnknownCall)
+            && let Some(previous) = self.spans[span].table.remove(&var)
+        {
+            fresh = merge(&previous, &fresh);
         }
         let previous = self.spans[span].table.insert(var, fresh);
         if let Some(previous) = &previous {
@@ -167,7 +172,9 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
     }
 
     pub fn use_var(&mut self, span: SpanId, var: Sym, sink: Option<u32>) {
-        let Some(info) = self.spans[span].table.get(&var).cloned() else { return };
+        let Some(info) = self.spans[span].table.get(&var).cloned() else {
+            return;
+        };
         self.used.extend(info.iter().copied());
         if let Some(sink) = sink {
             self.update_reaching(sink, var, Some(&info));
@@ -185,10 +192,20 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
             return;
         }
         let entries = &self.flow.entries;
-        let initial = info.iter().any(|entry| entries[*entry as usize].unbound == Some(Special::InitialField));
+        let initial = info
+            .iter()
+            .any(|entry| entries[*entry as usize].unbound == Some(Special::InitialField));
         let unbound = info.iter().any(|entry| entries[*entry as usize].unbound.is_some());
-        let set: Vec<u32> = info.iter().copied().filter(|entry| entries[*entry as usize].unbound.is_none()).collect();
-        let fresh = Reaching { set, not_fully_known: initial || unbound, initial_field: initial };
+        let set: Vec<u32> = info
+            .iter()
+            .copied()
+            .filter(|entry| entries[*entry as usize].unbound.is_none())
+            .collect();
+        let fresh = Reaching {
+            set,
+            not_fully_known: initial || unbound,
+            initial_field: initial,
+        };
         match self.flow.reaching.get_mut(&sink) {
             Some(current) => {
                 current.not_fully_known |= fresh.not_fully_known;
@@ -212,7 +229,11 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
         if other == this || self.spans[other].table.is_empty() {
             return this;
         }
-        let incoming: Vec<(Sym, Defs)> = self.spans[other].table.iter().map(|(key, value)| (*key, value.clone())).collect();
+        let incoming: Vec<(Sym, Defs)> = self.spans[other]
+            .table
+            .iter()
+            .map(|(key, value)| (*key, value.clone()))
+            .collect();
         let table = &mut self.spans[this].table;
         for (key, value) in incoming {
             match table.get(&key) {
@@ -226,7 +247,11 @@ impl<'c, 'm, 'a, 't> Pass<'c, 'm, 'a, 't> {
             }
         }
         let (mine, theirs) = (self.spans[this].abrupt, self.spans[other].abrupt);
-        self.spans[this].abrupt = if mine == theirs && mine != Tri::Unknown { mine } else { Tri::Unknown };
+        self.spans[this].abrupt = if mine == theirs && mine != Tri::Unknown {
+            mine
+        } else {
+            Tri::Unknown
+        };
         let targets = self.spans[other].targets.clone();
         add_all(&mut self.spans[this].targets, &targets);
         this

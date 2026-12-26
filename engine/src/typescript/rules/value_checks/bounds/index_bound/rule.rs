@@ -1,8 +1,10 @@
 //! The visitors of `no-index-bound-off-by-one`.
 use super::super::guard::{fill, leaves, text_of};
-use super::forms::{bound_of, chain, is_checked, is_paired, reads, Bound, Kind};
-use crate::typescript::rules::support::view::Node;
+use super::forms::{Bound, Kind, bound_of, is_checked, is_paired, reads};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::redirects::statements_after;
+use crate::typescript::rules::support::nodes::logical_operands;
+use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 const RULE: &str = "no-index-bound-off-by-one";
@@ -21,22 +23,20 @@ impl Env<'_> {
             return;
         }
         let text = text_of(self.source, found.bound);
-        let message = fill(template, &[("text", text), ("index", &found.index), ("owner", &found.owner)]);
+        let message = fill(
+            template,
+            &[("text", text), ("index", &found.index), ("owner", &found.owner)],
+        );
         self.findings.push((found.bound.start(), found.bound.end(), message));
     }
 }
 
-fn following<'v>(node: Node<'v>) -> Vec<Node<'v>> {
-    let Some(parent) = node.parent().filter(|parent| parent.is("BlockStatement") || parent.is("Program")) else { return Vec::new() };
-    let body = parent.nodes("body");
-    let at = body.iter().position(|statement| *statement == node).map_or(0, |at| at + 1);
-    body[at..].to_vec()
-}
-
 fn disjunction<'v>(env: &mut Env, test: Node<'v>, after: &[Node<'v>]) {
-    let parts = chain(test, "||");
+    let parts = logical_operands(test, "||");
     for (at, part) in parts.iter().enumerate() {
-        let Some(found) = bound_of(env.source, *part, Kind::Rejecting) else { continue };
+        let Some(found) = bound_of(env.source, *part, Kind::Rejecting) else {
+            continue;
+        };
         let later: Vec<Node> = parts[at + 1..].iter().chain(after).copied().collect();
         if reads(env.source, &later, &found) && !is_checked(env.source, &found, *part) {
             env.report(&found, REJECTS_TOO_LATE);
@@ -45,15 +45,23 @@ fn disjunction<'v>(env: &mut Env, test: Node<'v>, after: &[Node<'v>]) {
 }
 
 fn conjunction<'v>(env: &mut Env, test: Node<'v>, body: &[Node<'v>]) {
-    let parts = chain(test, "&&");
-    let in_loop = test.parent().is_some_and(|parent| matches!(parent.kind(), "WhileStatement" | "ForStatement"));
+    let parts = logical_operands(test, "&&");
+    let in_loop = test
+        .parent()
+        .is_some_and(|parent| matches!(parent.kind(), "WhileStatement" | "ForStatement"));
     for (at, part) in parts.iter().enumerate() {
-        let Some(found) = bound_of(env.source, *part, Kind::Accepting) else { continue };
+        let Some(found) = bound_of(env.source, *part, Kind::Accepting) else {
+            continue;
+        };
         let later: Vec<Node> = parts[at + 1..].iter().chain(body).copied().collect();
         if !reads(env.source, &later, &found) {
             continue;
         }
-        let checked = if in_loop { is_paired(env.source, &found, *part) } else { is_checked(env.source, &found, *part) };
+        let checked = if in_loop {
+            is_paired(env.source, &found, *part)
+        } else {
+            is_checked(env.source, &found, *part)
+        };
         if !checked {
             env.report(&found, ACCEPTS_TOO_MUCH);
         }
@@ -62,7 +70,10 @@ fn conjunction<'v>(env: &mut Env, test: Node<'v>, body: &[Node<'v>]) {
 
 fn check_logical(env: &mut Env, node: Node) {
     let Some(parent) = node.parent() else { return };
-    if matches!(parent.kind(), "LogicalExpression" | "IfStatement" | "WhileStatement" | "ForStatement") {
+    if matches!(
+        parent.kind(),
+        "LogicalExpression" | "IfStatement" | "WhileStatement" | "ForStatement"
+    ) {
         return;
     }
     match node.text("operator").as_deref() {
@@ -74,13 +85,19 @@ fn check_logical(env: &mut Env, node: Node) {
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let mut env = Env { source: context.file.text, reported: HashSet::new(), findings: Vec::new() };
+    let mut env = Env {
+        source: context.file.text,
+        reported: HashSet::new(),
+        findings: Vec::new(),
+    };
     for node in view.nodes() {
         match node.kind() {
             "IfStatement" => {
-                let (Some(test), Some(consequent)) = (node.node("test"), node.node("consequent")) else { continue };
+                let (Some(test), Some(consequent)) = (node.node("test"), node.node("consequent")) else {
+                    continue;
+                };
                 let guards = node.node("alternate").is_none() && leaves(consequent);
-                let after = if guards { following(node) } else { Vec::new() };
+                let after = if guards { statements_after(node) } else { Vec::new() };
                 disjunction(&mut env, test, &after);
                 conjunction(&mut env, test, &[consequent]);
             }

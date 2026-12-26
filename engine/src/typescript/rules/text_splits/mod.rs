@@ -1,18 +1,17 @@
 //! Rules about cutting text: splits on a separator, cuts at a length, limits counted in the wrong unit. Shared here:
-//! `split-calls.mts` of the ESLint plugin (`splitCallOf`, `unchained`, `constantText`) and the scope text the rules
-//! search for words that show the code already handles the hard case.
+//! the split calls and the scope text the rules search for words that show the code already handles the hard case.
 pub mod byte_count;
-pub mod host_split;
-pub mod line_split;
+pub mod concepts;
 pub mod pair_split;
 pub mod split_limit;
 pub mod surrogate_cut;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant};
-use crate::typescript::rules::signatures::unwrap;
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::test_values::weak::forms::is_number;
 use crate::typescript::rules::urls::values::string_value;
 use oxc_span::Span;
 
@@ -23,7 +22,6 @@ pub struct SplitCall<'v> {
     pub call: Node<'v>,
     pub receiver: Node<'v>,
     pub separator: String,
-    pub limited: bool,
 }
 
 /// `unchained`: the value under assertions, optional chains and `??` / `||` fallbacks.
@@ -46,8 +44,10 @@ pub fn unchained(node: Node) -> Node {
 }
 
 /// `nameOf(member.property)` for a member that is not computed.
-pub fn plain_member<'v>(node: Node<'v>) -> Option<(Node<'v>, String)> {
-    let property = node.node("property").filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
+pub fn plain_member(node: Node<'_>) -> Option<(Node<'_>, String)> {
+    let property = node
+        .node("property")
+        .filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
     let name = property.is("Identifier").then(|| property.name()).flatten()?;
     Some((node.node("object")?, name.into_owned()))
 }
@@ -63,7 +63,11 @@ pub fn split_call_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Spli
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten();
     let separator = string_value(first.and_then(|first| resolve_constant(scopes, Some(first))))?;
-    (arguments.len() <= 2).then(|| SplitCall { call, receiver, separator, limited: arguments.len() > 1 })
+    (arguments.len() <= 2).then_some(SplitCall {
+        call,
+        receiver,
+        separator,
+    })
 }
 
 /// `constantText`.
@@ -79,22 +83,17 @@ pub fn source<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
 /// The text of the innermost function around the node, or of the whole file from its first token: typescript-estree
 /// starts the program after leading comments and a hashbang.
 pub fn scope_text<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
-    let Some(scope) = node.ancestors().find(|ancestor| is_function_node(*ancestor) || ancestor.is("Program")) else { return "" };
+    let Some(scope) = node
+        .ancestors()
+        .find(|ancestor| is_function_node(*ancestor) || ancestor.is("Program"))
+    else {
+        return "";
+    };
     if !scope.is("Program") {
         return source(context, scope);
     }
     let start = scope.nodes("body").first().map_or(scope.end(), Node::start);
     context.text(Span::new(start, scope.end()))
-}
-
-/// Whether a literal's value is that number (`node.value === number`).
-pub fn is_number(node: Option<Node>, number: f64) -> bool {
-    node.is_some_and(|node| node.is("Literal") && node.get("value") == Value::Number(number) && node.get("bigint") == Value::Null)
-}
-
-/// Whether a literal's value is that string.
-pub fn is_string(node: Option<Node>, text: &str) -> bool {
-    node.is_some_and(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)) && string_value(Some(node)).as_deref() == Some(text))
 }
 
 /// The `{ pattern, flags }` of a regular expression literal.

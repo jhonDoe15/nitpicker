@@ -1,7 +1,7 @@
 //! `shared/logic/propositional.mts`: decide by trying every row of a truth table, before any number is looked at.
 use super::Verdict;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
-use crate::typescript::rules::logic_terms::{key, Term};
+use crate::typescript::rules::logic_terms::{Term, key};
 
 const MAX_ROWS: u128 = 4096;
 
@@ -34,9 +34,17 @@ pub fn literal_choice(node: &Term) -> Option<LiteralChoice<'_>> {
         return None;
     }
     let (left, right) = node.pair()?;
-    let (value, literal) = if left.kind == "literal" { (right, left) } else { (left, right) };
+    let (value, literal) = if left.kind == "literal" {
+        (right, left)
+    } else {
+        (left, right)
+    };
     let is_choice = literal.kind == "literal" && value.kind != "literal" && is_side_effect_free(value, false);
-    is_choice.then(|| LiteralChoice { value, literal: literal.value(), equal: node.value() == Some("===") })
+    is_choice.then(|| LiteralChoice {
+        value,
+        literal: literal.value(),
+        equal: node.value() == Some("==="),
+    })
 }
 
 fn position<Item: PartialEq>(items: &mut Vec<Item>, wanted: Item) -> usize {
@@ -59,16 +67,29 @@ impl Table {
 
     fn chosen(&mut self, choice: &LiteralChoice) -> Test {
         let name = format!("value {}", key(choice.value));
-        let value = self.choices.iter().position(|(known, _)| *known == name).unwrap_or_else(|| {
-            self.choices.push((name, Vec::new()));
-            self.choices.len() - 1
-        });
+        let value = self
+            .choices
+            .iter()
+            .position(|(known, _)| *known == name)
+            .unwrap_or_else(|| {
+                self.choices.push((name, Vec::new()));
+                self.choices.len() - 1
+            });
         let literal = position(&mut self.choices[value].1, choice.literal.map(str::to_string));
-        Test::Chosen { value, literal, equal: choice.equal }
+        Test::Chosen {
+            value,
+            literal,
+            equal: choice.equal,
+        }
     }
 
     fn compiled(&mut self, node: &Term) -> Option<Test> {
-        let mut children = node.children.iter().map(|child| self.compiled(child).map(Box::new)).collect::<Option<Vec<Box<Test>>>>()?.into_iter();
+        let mut children = node
+            .children
+            .iter()
+            .map(|child| self.compiled(child).map(Box::new))
+            .collect::<Option<Vec<Box<Test>>>>()?
+            .into_iter();
         if let Some(choice) = literal_choice(node) {
             return Some(self.chosen(&choice));
         }
@@ -91,7 +112,11 @@ impl Table {
     }
 
     fn sizes(&self) -> Vec<usize> {
-        self.atoms.iter().map(|_| 2).chain(self.choices.iter().map(|(_, literals)| literals.len() + 1)).collect()
+        self.atoms
+            .iter()
+            .map(|_| 2)
+            .chain(self.choices.iter().map(|(_, literals)| literals.len() + 1))
+            .collect()
     }
 }
 
@@ -107,7 +132,13 @@ impl Test {
             Test::Not(operand) => !operand.holds(row),
             Test::Both(left, right) => left.holds(row) && right.holds(row),
             Test::Either(left, right) => left.holds(row) || right.holds(row),
-            Test::Choice(test, when_true, when_false) => if test.holds(row) { when_true.holds(row) } else { when_false.holds(row) },
+            Test::Choice(test, when_true, when_false) => {
+                if test.holds(row) {
+                    when_true.holds(row)
+                } else {
+                    when_false.holds(row)
+                }
+            }
             Test::Atom(atom) => row.picks[*atom] == 1,
             Test::Chosen { value, literal, equal } => (row.picks[row.atoms + value] == *literal) == *equal,
         }
@@ -127,14 +158,22 @@ fn picks_of(sizes: &[usize], row: u128) -> Vec<usize> {
 /// The verdict of the truth table, or nothing when the table would have more than 4,096 rows.
 pub fn decide_by_truth_table(conditions: &[Term], query: &Term) -> Option<Verdict> {
     let mut table = Table::default();
-    let path = conditions.iter().map(|condition| table.compiled(condition)).collect::<Option<Vec<Test>>>()?;
+    let path = conditions
+        .iter()
+        .map(|condition| table.compiled(condition))
+        .collect::<Option<Vec<Test>>>()?;
     let asked = table.compiled(query)?;
     let sizes = table.sizes();
-    let rows = sizes.iter().try_fold(1u128, |rows, size| rows.checked_mul(*size as u128).filter(|rows| *rows <= MAX_ROWS))?;
+    let rows = sizes.iter().try_fold(1u128, |rows, size| {
+        rows.checked_mul(*size as u128).filter(|rows| *rows <= MAX_ROWS)
+    })?;
     let (mut can_hold, mut can_fail) = (false, false);
     for row in 0..rows {
         let picks = picks_of(&sizes, row);
-        let row = Row { picks: &picks, atoms: table.atoms.len() };
+        let row = Row {
+            picks: &picks,
+            atoms: table.atoms.len(),
+        };
         if path.iter().all(|condition| condition.holds(&row)) {
             let holds = asked.holds(&row);
             can_hold |= holds;

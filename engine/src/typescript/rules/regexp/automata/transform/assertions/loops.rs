@@ -53,15 +53,28 @@ pub fn out_of_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
             index += 1;
             continue;
         };
-        let Element::Quantifier { alternatives, min, max, lazy, source } = &mut elements[index] else { break };
+        let Element::Quantifier {
+            alternatives,
+            min,
+            max,
+            lazy,
+            source,
+        } = &mut elements[index]
+        else {
+            break;
+        };
         let alternative = &mut alternatives[0];
         let assertion = alternative.elements[at].clone();
         let (asserted, negate) = match &assertion {
-            Element::Assertion { alternatives, negate, .. } => (single_character(alternatives).cloned(), *negate),
+            Element::Assertion {
+                alternatives, negate, ..
+            } => (single_character(alternatives).cloned(), *negate),
             _ => (None, false),
         };
-        let asserted =
-            asserted.map(|chars| if negate { chars.negate() } else { chars }).unwrap_or_else(|| CharSet::empty(0));
+        let asserted = asserted.map_or_else(
+            || CharSet::empty(0),
+            |chars| if negate { chars.negate() } else { chars },
+        );
         let first = of_concat(alternative, behind, ctx.max);
         let accepting = !first.empty && first.char.is_subset_of(&asserted);
         let original = *min;
@@ -91,8 +104,17 @@ pub fn out_of_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
             }
         };
         let replacement = if original == 0.0 {
-            let inner = vec![Concat { elements: replacement, source }];
-            vec![Element::Quantifier { alternatives: inner, min: 0.0, max: 1.0, lazy, source }]
+            let inner = vec![Concat {
+                elements: replacement,
+                source,
+            }];
+            vec![Element::Quantifier {
+                alternatives: inner,
+                min: 0.0,
+                max: 1.0,
+                lazy,
+                source,
+            }]
         } else {
             replacement
         };
@@ -117,9 +139,19 @@ fn prefix_of(concat: &Concat, backward: bool, max: u32) -> Prefix {
         concat.elements.iter().map_while(classes).collect()
     };
     let len = concat.elements.len();
-    let rest = if backward { &concat.elements[..len - chars.len()] } else { &concat.elements[chars.len()..] };
-    let rest = Concat { elements: rest.to_vec(), source: concat.source };
-    Prefix { chars, after: to_look(&of_concat(&rest, backward, max)) }
+    let rest = if backward {
+        &concat.elements[..len - chars.len()]
+    } else {
+        &concat.elements[chars.len()..]
+    };
+    let rest = Concat {
+        elements: rest.to_vec(),
+        source: concat.source,
+    };
+    Prefix {
+        chars,
+        after: to_look(&of_concat(&rest, backward, max)),
+    }
 }
 
 fn disjoint(one: &Prefix, other: &Prefix) -> bool {
@@ -128,7 +160,11 @@ fn disjoint(one: &Prefix, other: &Prefix) -> bool {
         return true;
     }
     let look = |prefix: &Prefix| match prefix.chars.get(shared) {
-        Some(char) => Look { char: char.clone(), edge: false, exact: true },
+        Some(char) => Look {
+            char: char.clone(),
+            edge: false,
+            exact: true,
+        },
         None => prefix.after.clone(),
     };
     let (one, other) = (look(one), look(other));
@@ -162,10 +198,16 @@ fn alternatives_to_element(mut alternatives: Vec<Concat>, source: Span) -> Eleme
 /// `concatToElement`.
 fn concat_to_element(concat: Concat) -> Element {
     if concat.elements.len() == 1 {
-        return concat.elements.into_iter().next().unwrap_or(Element::Unknown { id: String::new(), source: (0, 0) });
+        return concat.elements.into_iter().next().unwrap_or(Element::Unknown {
+            id: String::new(),
+            source: (0, 0),
+        });
     }
     let source = concat.source;
-    Element::Alternation { alternatives: vec![concat], source }
+    Element::Alternation {
+        alternatives: vec![concat],
+        source,
+    }
 }
 
 /// The alternative of the loop to rewrite, whether it goes first, and the position of its assertion.
@@ -178,7 +220,9 @@ fn chosen(alternatives: &[Concat], behind: bool, max: u32) -> Option<(usize, boo
         return Some((last, false, at));
     }
     for index in 1..last {
-        let Some(at) = ending(&alternatives[index], behind, true) else { continue };
+        let Some(at) = ending(&alternatives[index], behind, true) else {
+            continue;
+        };
         if can_reorder(&alternatives[index], &alternatives[..index], max) {
             return Some((index, true, at));
         }
@@ -211,12 +255,26 @@ pub fn rewrite_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
             continue;
         };
         ctx.signal();
-        let Element::Quantifier { alternatives, min, lazy, source, .. } = &mut elements[index] else { break };
+        let Element::Quantifier {
+            alternatives,
+            min,
+            lazy,
+            source,
+            ..
+        } = &mut elements[index]
+        else {
+            break;
+        };
         let (lazy, source) = (*lazy, *source);
         let mut unrolled = Vec::new();
         if *min > 0.0 {
-            let mut copy =
-                Element::Quantifier { alternatives: alternatives.clone(), min: *min, max: *min, lazy: false, source };
+            let mut copy = Element::Quantifier {
+                alternatives: alternatives.clone(),
+                min: *min,
+                max: *min,
+                lazy: false,
+                source,
+            };
             if let Element::Quantifier { .. } = &mut copy {
                 unrolled.push(copy);
             }
@@ -231,7 +289,10 @@ pub fn rewrite_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
         let assertion = alternatives[chosen_at].elements.remove(at);
         let b = alternatives[chosen_at].clone();
         let a_concat = Concat {
-            elements: directed(behind, vec![assertion.clone(), alternatives_to_element(rest.clone(), source)]),
+            elements: directed(
+                behind,
+                vec![assertion.clone(), alternatives_to_element(rest.clone(), source)],
+            ),
             source,
         };
         let mut b_with = b.clone();
@@ -240,16 +301,47 @@ pub fn rewrite_loop(elements: &mut Vec<Element>, behind: bool, ctx: &mut Ctx) {
         } else {
             b_with.elements.insert(0, assertion.clone());
         }
-        let b_star = Element::Quantifier { alternatives: vec![b_with], min: 0.0, max: f64::INFINITY, lazy, source };
-        let inner = Concat {
-            elements: directed(behind, vec![concat_to_element(b.clone()), b_star.clone(), concat_to_element(a_concat)]),
+        let b_star = Element::Quantifier {
+            alternatives: vec![b_with],
+            min: 0.0,
+            max: f64::INFINITY,
+            lazy,
             source,
         };
-        let loop_alternatives = if first { [vec![inner], rest].concat() } else { [rest, vec![inner]].concat() };
-        let prefix =
-            Element::Quantifier { alternatives: loop_alternatives, min: 0.0, max: f64::INFINITY, lazy, source };
-        let tail = Concat { elements: directed(behind, vec![concat_to_element(b), b_star, assertion]), source };
-        let suffix = Element::Quantifier { alternatives: vec![tail], min: 0.0, max: 1.0, lazy, source };
+        let inner = Concat {
+            elements: directed(
+                behind,
+                vec![
+                    concat_to_element(b.clone()),
+                    b_star.clone(),
+                    concat_to_element(a_concat),
+                ],
+            ),
+            source,
+        };
+        let loop_alternatives = if first {
+            [vec![inner], rest].concat()
+        } else {
+            [rest, vec![inner]].concat()
+        };
+        let prefix = Element::Quantifier {
+            alternatives: loop_alternatives,
+            min: 0.0,
+            max: f64::INFINITY,
+            lazy,
+            source,
+        };
+        let tail = Concat {
+            elements: directed(behind, vec![concat_to_element(b), b_star, assertion]),
+            source,
+        };
+        let suffix = Element::Quantifier {
+            alternatives: vec![tail],
+            min: 0.0,
+            max: 1.0,
+            lazy,
+            source,
+        };
         unrolled.push(prefix);
         unrolled.push(suffix);
         elements.splice(index..=index, directed(behind, unrolled));

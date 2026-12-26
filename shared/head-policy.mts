@@ -8,7 +8,15 @@ export const HEAD_POLICY_ENV = 'NITPICKER_POLICY';
 const POLICY_PRESETS: readonly string[] = ['javascript'];
 
 type KeptKey =
-  'react' | 'i18n' | 'preset' | 'tools' | 'duplicates' | 'testConsole' | 'protocols' | 'history';
+  | 'react'
+  | 'i18n'
+  | 'preset'
+  | 'tools'
+  | 'duplicates'
+  | 'testConsole'
+  | 'protocols'
+  | 'history'
+  | 'rules';
 
 export type HeadPolicy = Required<
   Pick<NitpickerConfig, 'exclude' | 'layout' | 'exceptions' | 'thresholds'>
@@ -28,6 +36,7 @@ const KEPT_SETTINGS = [
   'testConsole',
   'protocols',
   'history',
+  'rules',
 ] as const;
 
 function keptSettings(config: NitpickerConfig): Readonly<Record<string, unknown>> {
@@ -49,17 +58,50 @@ export function resolveHeadPolicy(config: NitpickerConfig = {}): HeadPolicy {
   };
 }
 
+function writtenPolicyFile(policy: unknown): {
+  readonly policyFile: string;
+  readonly remove: () => void;
+} {
+  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
+  const policyFile = path.join(directory, 'policy.json');
+  function discard(): void {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  function remove(): void {
+    process.off('exit', discard);
+    discard();
+  }
+  process.once('exit', discard);
+  try {
+    writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
+  } catch (error) {
+    remove();
+    throw error;
+  }
+  return { policyFile, remove };
+}
+
 export function withHeadPolicyFile<Result>(
   policy: unknown,
   operation: (policyFile: string) => Result,
 ): Result {
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
-  const policyFile = path.join(directory, 'policy.json');
+  const { policyFile, remove } = writtenPolicyFile(policy);
   try {
-    writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
     return operation(policyFile);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    remove();
+  }
+}
+
+export async function withHeadPolicyFileAsync<Result>(
+  policy: unknown,
+  operation: (policyFile: string) => Promise<Result>,
+): Promise<Result> {
+  const { policyFile, remove } = writtenPolicyFile(policy);
+  try {
+    return await operation(policyFile);
+  } finally {
+    remove();
   }
 }
 

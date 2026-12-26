@@ -41,7 +41,11 @@ fn parts_of(types: &mut Types, kind: &Type) -> Vec<Type> {
 }
 
 /// What `matcher` finds in the type and in the types it is built from; a match is not searched further.
-pub fn find_in_type<Hit>(types: &mut Types, root: &Type, mut matcher: impl FnMut(&mut Types, &Type) -> Option<Hit>) -> Vec<Hit> {
+pub fn find_in_type<Hit>(
+    types: &mut Types,
+    root: &Type,
+    mut matcher: impl FnMut(&mut Types, &Type) -> Option<Hit>,
+) -> Vec<Hit> {
     let mut seen = HashSet::new();
     let mut found = Vec::new();
     let mut pending = vec![(root.clone(), 0usize)];
@@ -53,12 +57,11 @@ pub fn find_in_type<Hit>(types: &mut Types, root: &Type, mut matcher: impl FnMut
             continue;
         }
         seen.insert(kind.id);
-        match matcher(types, &kind) {
-            Some(hit) => found.push(hit),
-            None => {
-                let parts = parts_of(types, &kind);
-                pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
-            }
+        if let Some(hit) = matcher(types, &kind) {
+            found.push(hit);
+        } else {
+            let parts = parts_of(types, &kind);
+            pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
         }
         if types.refused.is_some() {
             break;
@@ -82,9 +85,13 @@ pub fn type_symbols(types: &mut Types, kind: &Type) -> Vec<Symbol> {
 
 /// The infrastructure types a type is built from.
 pub fn infrastructure_in(types: &mut Types, kind: &Type) -> Vec<Infrastructure> {
-    let mut found = find_in_type(types, kind, |types, candidate| type_symbols(types, candidate).iter().find_map(symbol_infrastructure));
+    let mut found = find_in_type(types, kind, |types, candidate| {
+        type_symbols(types, candidate).iter().find_map(symbol_infrastructure)
+    });
     found.sort_by(|left, right| {
-        compare_utf16(&left.package, &right.package).then_with(|| compare_utf16(&left.name, &right.name)).then(left.is_transport().cmp(&right.is_transport()))
+        compare_utf16(&left.package, &right.package)
+            .then_with(|| compare_utf16(&left.name, &right.name))
+            .then(left.is_transport().cmp(&right.is_transport()))
     });
     found
 }
@@ -94,11 +101,15 @@ pub fn decorator_names(types: &mut Types, declaration: &str, packages: &[&str]) 
     types
         .decorator_origins(declaration)
         .into_iter()
-        .filter(|origin| package_of(&origin.file).is_some_and(|package| packages.iter().any(|name| matches_package(name, &package))))
+        .filter(|origin| {
+            package_of(&origin.file).is_some_and(|package| packages.iter().any(|name| matches_package(name, &package)))
+        })
         .map(|origin| origin.name)
         .collect()
 }
 
 pub fn is_nest_controller(types: &mut Types, declaration: &str) -> bool {
-    decorator_names(types, declaration, &["@nestjs/common"]).iter().any(|name| name == "Controller")
+    decorator_names(types, declaration, &["@nestjs/common"])
+        .iter()
+        .any(|name| name == "Controller")
 }

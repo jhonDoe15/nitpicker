@@ -1,6 +1,6 @@
 import {
-  createGitTemplate as untypedCreateGitTemplate,
-  copyGitTemplate as untypedCopyGitTemplate,
+  createGitTemplate,
+  copyGitTemplate,
 } from '../../../core/diff/git/test-support/git-repository.mts';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -9,22 +9,16 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '../../../core/cli.mts';
 import { maskedDiagnostics } from '../../../core/diff/reporting/test-support/output-expectations.mts';
-import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { type AnalyzerRun, runAnalyzers } from '../../../core/diff/execution/run-analyzers.mts';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import { applyLayout, configuredAnalyzers } from '../preset/diff/configured-analyzers.mts';
 import type { PackageAnalyzer } from '../preset/diff/typed/analyzer-types.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
-  withHeadPolicyFile,
-} from './dependency-graph/typed/head-policy-views.mts';
+import type { ResolvedHeadPolicy } from './dependency-graph/typed/head-policy-views.mts';
+import { withHeadPolicyFileAsync, resolveHeadPolicy } from '../preset/head-policy.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type PresetAnalyzer = PackageAnalyzer;
-
-const createGitTemplate: () => string = untypedCreateGitTemplate;
-const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
-const withDefaultAnalyzerParallelism: <T>(run: () => T) => T = untypedParallelism;
 
 const packageAnalyzers = configuredAnalyzers({});
 // Every runner and tool is pointed at a project whose sources live in `lib/` and whose tests live
@@ -65,8 +59,8 @@ afterAll(() => {
 describe('custom layout and exclude across runners and tools', () => {
   let run: AnalyzerRun;
 
-  beforeAll(() => {
-    run = analyze(ANALYZER_NAMES, fixtureFiles());
+  beforeAll(async () => {
+    run = await analyze(ANALYZER_NAMES, fixtureFiles());
   }, TOOL_TIMEOUT_MS);
 
   it('runs every analyzer without a tool error', () => {
@@ -114,8 +108,8 @@ describe('custom layout and exclude across runners and tools', () => {
     expect(paths.filter((findingPath: string) => findingPath.startsWith('src/'))).toEqual([]);
   });
 
-  it('finds nothing in lib/ and spec/ when the config does not change the layout', () => {
-    const defaultRun = analyze(
+  it('finds nothing in lib/ and spec/ when the config does not change the layout', async () => {
+    const defaultRun = await analyze(
       ['dependency-architecture', 'typescript-typecheck', 'entry-points', 'test-runtime'],
       fixtureFiles(),
       resolveHeadPolicy({}),
@@ -133,10 +127,10 @@ describe('custom layout and exclude across runners and tools', () => {
 });
 
 describe('with many exclude globs', () => {
-  it('keeps the dependency-cruiser exclude pattern short enough for its safety check', () => {
+  it('keeps the dependency-cruiser exclude pattern short enough for its safety check', async () => {
     const exclude = Array.from({ length: 14 }, (_, index) => `lib/generated-${String(index)}/**`);
     const policy = resolveHeadPolicy({ ...customConfig, exclude });
-    const run = analyze(
+    const run = await analyze(
       ['dependency-architecture'],
       fixtureFiles(),
       policy,
@@ -147,11 +141,16 @@ describe('with many exclude globs', () => {
 });
 
 describe('without exclude', () => {
-  it.each(['dependency-architecture', 'typescript-typecheck', 'entry-points', 'prettier-format'])(
+  it.each([
+    ['dependency-architecture', ['lib/legacy/uses-spec.ts']],
+    ['typescript-typecheck', ['lib/legacy/assertion.ts', 'lib/legacy/types.ts']],
+    ['entry-points', ['lib/legacy/bypass.ts']],
+    ['prettier-format', ['lib/legacy/format.ts']],
+  ])(
     'reports the same %s violations from lib/legacy, so the exclusions above are what hides them',
-    (name) => {
+    async (name, hidden) => {
       const layoutOnly = resolveHeadPolicy({ layout: customConfig.layout });
-      const withoutExclude = analyze(
+      const withoutExclude = await analyze(
         [name],
         fixtureFiles(),
         layoutOnly,
@@ -159,14 +158,14 @@ describe('without exclude', () => {
       );
 
       expect(withoutExclude.toolErrors).toEqual([]);
-      expect(findingPaths(withoutExclude, name).filter(isExcludedPath)).not.toEqual([]);
+      expect(findingPaths(withoutExclude, name).filter(isExcludedPath)).toEqual(hidden);
     },
   );
 });
 
 describe('custom layout and exclude for tools that need project dependencies', () => {
-  it('limits knip dead-code analysis to the custom roots and skips excluded files', () => {
-    const run = analyze(['dead-code'], {
+  it('limits knip dead-code analysis to the custom roots and skips excluded files', async () => {
+    const run = await analyze(['dead-code'], {
       ...fixtureFiles(),
       'package.json': readPackageFile('package.json'),
       'package-lock.json': readPackageFile('package-lock.json'),
@@ -191,8 +190,8 @@ describe('custom layout and exclude for tools that need project dependencies', (
     expect(paths.filter(isExcludedPath)).toEqual([]);
   });
 
-  it('measures coverage and CRAP over the custom roots without running excluded tests', () => {
-    const run = analyze(['coverage', 'crap'], {
+  it('measures coverage and CRAP over the custom roots without running excluded tests', async () => {
+    const run = await analyze(['coverage', 'crap'], {
       'lib/greet.ts':
         'export function greet(name: string): string {\n  return name.length > 0 ? `Hello, ${name}` : "Hello";\n}\n',
       'spec/greet.test.ts':
@@ -220,7 +219,7 @@ describe('custom layout through the command line', () => {
     gitTemplateRoot = createGitTemplate();
   });
 
-  it('reads layout and exclude from nitpicker.config.json for a full snapshot run', () => {
+  it('reads layout and exclude from nitpicker.config.json for a full snapshot run', async () => {
     const projectRoot = createGitProject(
       {
         ...fixtureFiles(),
@@ -229,7 +228,7 @@ describe('custom layout through the command line', () => {
       gitTemplateRoot,
     );
     const chunks: string[] = [];
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--analyzer', 'dependency-architecture', '--output', 'out'],
       currentProjectRoot: projectRoot,
       stdout: { write: (text) => chunks.push(text) },
@@ -243,9 +242,9 @@ describe('custom layout through the command line', () => {
         '',
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
-        '  dependency-architecture/no-production-to-test: lib/live/uses-spec.ts must not depend on spec/helper.ts.',
-        '    lib/live/uses-spec.ts',
-        '    If this is intended, add {"rule":"no-production-to-test","paths":["lib/live/uses-spec.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+        '  lib/live/uses-spec.ts',
+        '    lib/live/uses-spec.ts must not depend on spec/helper.ts. [dependency-architecture/no-production-to-test]',
+        '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
         'By analyzer:',
         '  dependency-architecture: 1 enforceable, 0 descriptive',
         'Ran only: dependency-architecture. Run nitpicker without --analyzer before you finish.',
@@ -416,30 +415,32 @@ function violations(directory: string): Record<string, string> {
   };
 }
 
-function analyze(
+async function analyze(
   names: string[],
   files: Record<string, string>,
   policy: ResolvedHeadPolicy = customPolicy,
   analyzers: readonly PresetAnalyzer[] = customAnalyzers,
-): AnalyzerRun {
+): Promise<AnalyzerRun> {
   const projectRoot = createProject(files);
   // The tools are independent, so they run side by side as they do for a user.
-  return withDefaultAnalyzerParallelism(() =>
-    withHeadPolicyFile(policy, (headPolicyFile) =>
-      runAnalyzers({
-        analyzers: analyzers.filter((analyzer) => names.includes(analyzer.name)),
-        projectRoot,
-        policyRoot: projectRoot,
-        toolRoot: packageRoot,
-        liveProjectRoot: packageRoot,
-        snapshot: 'head',
-        baselineRoot: undefined,
-        baselineMovesFile: undefined,
-        mutationScope: undefined,
-        logRoot: undefined,
-        runTasks: undefined,
-        headPolicyFile,
-      }),
+  return await withDefaultAnalyzerParallelism(() =>
+    withHeadPolicyFileAsync(
+      policy,
+      async (headPolicyFile) =>
+        await runAnalyzers({
+          analyzers: analyzers.filter((analyzer) => names.includes(analyzer.name)),
+          projectRoot,
+          policyRoot: projectRoot,
+          toolRoot: packageRoot,
+          liveProjectRoot: packageRoot,
+          snapshot: 'head',
+          baselineRoot: undefined,
+          baselineMovesFile: undefined,
+          mutationScope: undefined,
+          logRoot: undefined,
+          runTasks: undefined,
+          headPolicyFile,
+        }),
     ),
   );
 }
@@ -467,7 +468,8 @@ function createGitProject(files: Record<string, string>, templateRoot: string): 
   const git = (...arguments_: string[]) =>
     execFileSync('git', arguments_, {
       cwd: projectRoot,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      timeout: 10_000,
+      env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     });
   copyGitTemplate(templateRoot, projectRoot);
   git('config', 'user.name', 'Layout Fixture');

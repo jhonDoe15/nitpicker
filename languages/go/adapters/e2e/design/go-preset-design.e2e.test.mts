@@ -4,11 +4,11 @@ import {
   commitBranch,
   createWorkspace,
   gate,
-  goRepository,
+  committedRepository,
   removeWorkspace,
   toolErrors,
-} from '../test-support/go-e2e-support.mts';
-import type { GateResult } from '../test-support/go-e2e-support.mts';
+} from '../../../../../core/test-support/gate-repository.mts';
+import type { GateResult } from '../../../../../core/test-support/gate-repository.mts';
 import { BASE_FILES } from './test-support/base-fixtures.mts';
 import { SCENARIOS } from './test-support/scenarios.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
@@ -30,7 +30,7 @@ describe.skipIf(!goE2eEnabled)('Go preset design rules end to end', () => {
   let repository: string;
   beforeAll(() => {
     workspace = createWorkspace();
-    repository = goRepository(workspace, BASE_FILES);
+    repository = committedRepository(workspace, BASE_FILES);
     for (const { branch, files } of SCENARIOS) {
       commitBranch(repository, branch, files);
     }
@@ -39,8 +39,8 @@ describe.skipIf(!goE2eEnabled)('Go preset design rules end to end', () => {
     removeWorkspace(workspace);
   });
 
-  it.each(SCENARIOS)('$title', ({ branch, expected }) => {
-    const result = gate(repository, branch);
+  it.each(SCENARIOS)('$title', async ({ branch, expected }) => {
+    const result = await gate(repository, branch);
     expect(toolErrors(result)).toEqual([]);
     expect(designFindings(result)).toEqual(expected);
   });

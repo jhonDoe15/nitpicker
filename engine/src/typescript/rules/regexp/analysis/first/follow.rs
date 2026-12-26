@@ -50,9 +50,7 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
         let state = self.ops.enter(id, state, backward);
         let into = self.ops.continue_into(id, &state);
         let node = self.pattern.node(id).clone();
-        let state = if !into {
-            state
-        } else {
+        let state = if into {
             match node.kind {
                 Kind::Assertion(look @ (Look::Lookahead | Look::Lookbehind)) => {
                     let inner = look == Look::Lookbehind;
@@ -80,13 +78,19 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
                 Kind::Quantifier => self.enter(node.children[0], state, backward),
                 _ => state,
             }
+        } else {
+            state
         };
         self.ops.leave(id, state)
     }
 
     fn alternative(&mut self, id: Id, mut state: S, backward: bool) -> S {
         let elements = self.pattern.children(id).to_vec();
-        let ordered: Vec<Id> = if backward { elements.into_iter().rev().collect() } else { elements };
+        let ordered: Vec<Id> = if backward {
+            elements.into_iter().rev().collect()
+        } else {
+            elements
+        };
         for element in ordered {
             state = self.enter(element, state, backward);
             if !self.ops.continue_after(element, &state) {
@@ -98,22 +102,34 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
 
     fn next_of(&mut self, id: Id, state: &S) -> Next {
         let pattern = self.pattern;
-        let Some(parent) = pattern.parent(id) else { return Next::End };
+        let Some(parent) = pattern.parent(id) else {
+            return Next::End;
+        };
         if !self.ops.continue_after(id, state) {
             return Next::Stop;
         }
         let held = pattern.node(parent);
         if held.kind == Kind::Quantifier {
             let after = self.next_of(parent, state);
-            return if held.max <= 1.0 { after } else { Next::Repeat(parent, Box::new(after)) };
+            return if held.max <= 1.0 {
+                after
+            } else {
+                Next::Repeat(parent, Box::new(after))
+            };
         }
         let elements = pattern.children(parent);
         let index = elements.iter().position(|element| *element == id).unwrap_or(0);
-        let next = if self.backward { index.checked_sub(1) } else { Some(index + 1) };
+        let next = if self.backward {
+            index.checked_sub(1)
+        } else {
+            Some(index + 1)
+        };
         if let Some(&next) = next.and_then(|at| elements.get(at)) {
             return Next::Element(next);
         }
-        let Some(holder) = pattern.parent(parent) else { return Next::End };
+        let Some(holder) = pattern.parent(parent) else {
+            return Next::End;
+        };
         match pattern.node(holder).kind {
             Kind::Pattern => Next::End,
             Kind::Assertion(_) if !self.ops.continue_outside(holder, self.backward) => Next::End,
@@ -143,10 +159,17 @@ impl<S: Clone, O: Ops<S>> Walk<'_, '_, S, O> {
 
 /// `followPaths(start, "next", initial, ops, direction)`.
 pub fn follow_after<S: Clone, O: Ops<S>>(pattern: &Pattern, start: Id, initial: S, ops: &mut O, backward: bool) -> S {
-    let mut walk = Walk { pattern, ops, backward, state: std::marker::PhantomData };
+    let mut walk = Walk {
+        pattern,
+        ops,
+        backward,
+        state: std::marker::PhantomData,
+    };
     let mut start = start;
     if pattern.node(start).kind == Kind::Alternative {
-        let Some(parent) = pattern.parent(start) else { return initial };
+        let Some(parent) = pattern.parent(start) else {
+            return initial;
+        };
         match pattern.node(parent).kind {
             Kind::Pattern => return initial,
             Kind::Assertion(_) if !walk.ops.continue_outside(parent, backward) => return initial,
@@ -171,7 +194,12 @@ pub fn follow_entering<S: Clone, O: Ops<S>>(
         };
         return follow_entering(pattern, if backward { last } else { first }, initial, ops, backward);
     }
-    let mut walk = Walk { pattern, ops, backward, state: std::marker::PhantomData };
+    let mut walk = Walk {
+        pattern,
+        ops,
+        backward,
+        state: std::marker::PhantomData,
+    };
     let state = walk.enter(start, initial, backward);
     walk.after(start, state)
 }

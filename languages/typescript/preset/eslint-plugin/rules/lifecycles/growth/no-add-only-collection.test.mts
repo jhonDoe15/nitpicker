@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-add-only-collection.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -9,9 +8,10 @@ const inClass = (body: string) => ({ filename, code: `class SessionService { ${b
 const factory = (body: string) => ({ filename, code: `function createSessions() { ${body} }` });
 const bad = (build: Build, body: string) => ({ ...build(body), errors: [{ messageId: 'grows' }] });
 
-tester.run('no-add-only-collection', rule, {
+tester.run('no-add-only-collection', {
   valid: [
     { filename, code: 'class Collector { parts = []; add(x) { this.parts.push(x); } }' },
+    { filename, code: 'export default class { parts = []; add(x) { this.parts.push(x); } }' },
     inClass(
       'map = new Map(); open(id) { this.map.set(id, 1); } reset() { const { map } = this; map.clear(); }',
     ),
@@ -53,6 +53,18 @@ tester.run('no-add-only-collection', rule, {
       filename,
       code: 'const registry = new Map(); export function add(id) { registry.set(id, 1); }',
     },
+    factory(
+      'const seen = new Set(); function mark(id) { seen.add(id); } function close() {} expose(mark);',
+    ),
+    factory(
+      'let cursor; const seen = new Set(); return { dispose() { seen.clear(); }, mark(id) { seen.add(id); } };',
+    ),
+    inClass('items = []; add(x) { this.items.push(x); } reset() { this.items.length = 0; }'),
+    inClass(
+      'runs = new Map(); start(id) { this.runs[id] = 1; } stop(id) { delete this.runs[id]; }',
+    ),
+    inClass('runs: Registry; start(id) { this.runs.set(id, 1); }'),
+    inClass('map = new Map(); open(id) { this.map = new Map(); this.map.set(id, 1); }'),
   ],
   invalid: [
     bad(inClass, 'map = new Map<string, number>(); open(id: string) { this.map.set(id, 1); }'),
@@ -72,5 +84,26 @@ tester.run('no-add-only-collection', rule, {
       factory,
       'const seen = new Set(); return { mark: (id) => { seen.add(id); }, dispose() {} };',
     ),
+    {
+      ...factory(
+        'const seen = new Set(); return [function (id) { seen.add(id); }, { dispose() {} }];',
+      ),
+      errors: [{ messageId: 'grows', data: { name: 'seen', adder: 'a callback', bound: 'size' } }],
+    },
+    bad(inClass, 'runs = new Map(); start(id) { this.runs[id] = 1; return this.runs[id]; }'),
+    bad(inClass, 'items!: string[]; add(x: string) { this.items.push(x); }'),
+    bad(
+      inClass,
+      'map?: Map<string, number> = new Map(); open(id: string) { this.map!.set(id, 1); }',
+    ),
   ],
+});
+
+tester.run('no-add-only-collection in a function expression that has a name', {
+  valid: [],
+  invalid: ['function', 'function boot'].map((head) => ({
+    filename,
+    code: `export const start = ${head}() { const seen = new Map(); return { add(id) { seen.set(id, 1); }, close() {} }; };`,
+    errors: [{ messageId: 'grows' }],
+  })),
 });

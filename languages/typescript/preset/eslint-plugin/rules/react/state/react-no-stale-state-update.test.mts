@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-stale-state-update.mts';
 
 const tester = createReactRuleTester();
 
@@ -23,7 +22,7 @@ function invalid(body: string, messageId: 'afterAwait' | 'repeated', state: stri
   return { filename, code: inPanel(body), errors: [{ messageId, data: { state, setter } }] };
 }
 
-tester.run('react-no-stale-state-update', rule, {
+tester.run('react-no-stale-state-update', {
   valid: [
     'const run = async () => { await api.save(); setPage((current) => current + 1); };',
     'const run = async () => { setPage(page + 1); await api.save(); };',
@@ -112,4 +111,22 @@ tester.run('react-no-stale-state-update', rule, {
       'items',
     ),
   ],
+});
+
+tester.run('react-no-stale-state-update outside a function', {
+  valid: [
+    {
+      filename,
+      code: "import { useState } from 'react'; const [page, setPage] = useState(0); setPage(page + 1); setPage(page + 1);",
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('react-no-stale-state-update with unusual state pairs', {
+  valid: [
+    valid('let pair; const run = () => { pair(page + 1); pair(page + 2); };'),
+    valid('const [{ a }, setPair] = useState({ a: 1 }); const run = () => { setPair({ a }); };'),
+  ],
+  invalid: [],
 });

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
 
 const IMPORT = 'import pMap from "p-map";\n';
 
@@ -19,7 +18,7 @@ function unchanged(code: string) {
   return { code: `${IMPORT}${code}`, errors: [{ messageId: 'unbounded' as const }] };
 }
 
-typescriptRuleTester().run('pMap concurrency suggestion', rule, {
+typescriptRuleTester().run('unbounded-fan-out: pMap concurrency suggestion', {
   valid: [
     `${IMPORT}export const load = (ids: string[]) => pMap(ids, (id) => fetch(id), { ...base });`,
     `${IMPORT}export const load = (ids: string[]) => pMap(ids, (id) => fetch(id), options);`,

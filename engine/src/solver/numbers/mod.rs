@@ -13,17 +13,27 @@ pub struct Rational {
 }
 
 impl Rational {
-    pub fn new(numerator: BigInt, denominator: BigInt) -> Rational {
-        let divisor = numerator.gcd(&denominator);
-        let sign = if denominator.is_negative() { -BigInt::one() } else { BigInt::one() };
+    pub fn new(numerator: &BigInt, denominator: &BigInt) -> Rational {
+        let divisor = numerator.gcd(denominator);
+        let sign = if denominator.is_negative() {
+            -BigInt::one()
+        } else {
+            BigInt::one()
+        };
         if divisor.is_zero() {
             return Rational::zero();
         }
-        Rational { numerator: &numerator / &divisor * &sign, denominator: &denominator / &divisor * &sign }
+        Rational {
+            numerator: numerator / &divisor * &sign,
+            denominator: denominator / &divisor * &sign,
+        }
     }
 
     pub fn zero() -> Rational {
-        Rational { numerator: BigInt::zero(), denominator: BigInt::one() }
+        Rational {
+            numerator: BigInt::zero(),
+            denominator: BigInt::one(),
+        }
     }
 
     pub fn one() -> Rational {
@@ -31,11 +41,17 @@ impl Rational {
     }
 
     pub fn whole(value: i64) -> Rational {
-        Rational { numerator: BigInt::from(value), denominator: BigInt::one() }
+        Rational {
+            numerator: BigInt::from(value),
+            denominator: BigInt::one(),
+        }
     }
 
     pub fn of_integer(value: BigInt) -> Rational {
-        Rational { numerator: value, denominator: BigInt::one() }
+        Rational {
+            numerator: value,
+            denominator: BigInt::one(),
+        }
     }
 
     /// A number written as `-?digits(.digits)?`.
@@ -44,7 +60,11 @@ impl Rational {
         let digits: BigInt = format!("{whole}{fraction}").parse().ok()?;
         let scale = num_traits::pow(BigInt::from(10), fraction.len());
         let negative_zero = whole.starts_with('-') && digits.is_zero();
-        Some(if negative_zero { Rational::zero() } else { Rational::new(digits, scale) })
+        Some(if negative_zero {
+            Rational::zero()
+        } else {
+            Rational::new(&digits, &scale)
+        })
     }
 
     pub fn is_zero(&self) -> bool {
@@ -80,11 +100,17 @@ impl Rational {
     }
 
     pub fn neg(&self) -> Rational {
-        Rational { numerator: -&self.numerator, denominator: self.denominator.clone() }
+        Rational {
+            numerator: -&self.numerator,
+            denominator: self.denominator.clone(),
+        }
     }
 
     pub fn add(&self, other: &Rational) -> Rational {
-        Rational::new(&self.numerator * &other.denominator + &other.numerator * &self.denominator, &self.denominator * &other.denominator)
+        Rational::new(
+            &(&self.numerator * &other.denominator + &other.numerator * &self.denominator),
+            &(&self.denominator * &other.denominator),
+        )
     }
 
     pub fn sub(&self, other: &Rational) -> Rational {
@@ -92,11 +118,17 @@ impl Rational {
     }
 
     pub fn mul(&self, other: &Rational) -> Rational {
-        Rational::new(&self.numerator * &other.numerator, &self.denominator * &other.denominator)
+        Rational::new(
+            &(&self.numerator * &other.numerator),
+            &(&self.denominator * &other.denominator),
+        )
     }
 
     pub fn div(&self, other: &Rational) -> Rational {
-        Rational::new(&self.numerator * &other.denominator, &self.denominator * &other.numerator)
+        Rational::new(
+            &(&self.numerator * &other.denominator),
+            &(&self.denominator * &other.numerator),
+        )
     }
 }
 

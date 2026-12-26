@@ -9,6 +9,9 @@ import { captureOutput } from '../reporting/test-support/output-capture.mts';
 import { analyzer, useShardFixtures, writeShard } from './test-support/shard-fixtures.mts';
 import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createFixture } = useShardFixtures();
 
@@ -44,8 +47,8 @@ describe('quality shard aggregation command', () => {
     expect(output.stdoutText).toEqual(`
 Quality gate summary
 ✖ 1 new enforceable violation
-  only/example: example finding
-    src/main/example.ts
+  src/main/example.ts
+    example finding [only/example]
 Full diagnostics: ${fixture.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('Per-tool counts:');

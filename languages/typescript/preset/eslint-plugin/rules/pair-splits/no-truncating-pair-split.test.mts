@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-truncating-pair-split.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,8 +6,11 @@ function flagged(code: string, separator = ':') {
   return { code, errors: [{ messageId: 'truncatedPair', data: { separator } }] };
 }
 
-tester.run('no-truncating-pair-split', rule, {
+tester.run('no-truncating-pair-split', {
   valid: [
+    'export const artifact = (row: Row) => row.coordinates.split(":")[1];',
+    'export const artifact = (coordinates: string) => coordinates.split(":")[1];',
+    'let parts: string[]; parts = text.split(":");',
     'export const [key, ...rest] = text.split(":");',
     'export const [a, b, c] = text.split(":");',
     'export const [first] = text.split(":");',
@@ -35,9 +37,16 @@ tester.run('no-truncating-pair-split', rule, {
     'export function scope(parts: string[]) { return parts[1].startsWith("--scope=") ? parts[1].split("=")[1] : ""; }',
   ],
   invalid: [
+    flagged('export const [group, name] = coordinates.split(":");'),
+    flagged('export const v = (coordinateParam: string) => coordinateParam.split(":")[1];'),
+    flagged('export const w = (arg: string) => arg.replace("--coordinates", "").split(":")[1];'),
     flagged('export const on = (row: string) => row.split("=")[1] ?? "";', '='),
     flagged(
       'export function f(a: string, b: string) { return a.startsWith("x=") ? b.split("=")[1] : ""; }',
+      '=',
+    ),
+    flagged(
+      'export function f(a: string) { return a.startsWith("--") ? a.split("=")[1] : ""; }',
       '=',
     ),
     flagged(

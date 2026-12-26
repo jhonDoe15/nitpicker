@@ -1,24 +1,10 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
-import {
-  firstString,
-  type CallChain,
-  type ChainStep,
-  type OrmKind,
-  type OrmSite,
-} from './chains.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { stringValue } from '../../security/security-values.mts';
+import { calleeNameOf } from '../../typed/syntax-views.mts';
+import { firstString, type CallChain, type ChainStep, type OrmSite } from './chains.mts';
 import { tableKey } from './table-names.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
-
-const INSERT = 'insert';
-const UPDATE = 'update';
-const DELETE = 'delete';
-const WRITE = 'write';
-const DRIZZLE = 'drizzle';
-const KYSELY = 'kysely';
-const TYPEORM = 'typeorm';
 
 const CLIENT_WORDS = new Set([
   'db',
@@ -30,33 +16,24 @@ const CLIENT_WORDS = new Set([
   'connection',
   'conn',
   'transaction',
-  KYSELY,
+  'kysely',
   'prisma',
-  DRIZZLE,
-]);
-const KYSELY_WRITE_STARTS = new Set([
-  'insertInto',
-  'updateTable',
-  'deleteFrom',
-  'replaceInto',
-  'mergeInto',
+  'drizzle',
 ]);
 const KNEX_WRITES = new Set([
-  INSERT,
-  UPDATE,
+  'insert',
+  'update',
   'del',
-  DELETE,
+  'delete',
   'upsert',
   'truncate',
   'increment',
   'decrement',
 ]);
 export const KNEX_TABLE_STEPS: ReadonlySet<string> = new Set(['table', 'from', 'into']);
-const DRIZZLE_WRITES = new Set([INSERT, UPDATE, DELETE]);
 export const DRIZZLE_READS: ReadonlySet<string> = new Set(['select', 'selectDistinct']);
 export const DRIZZLE_FIND: ReadonlySet<string> = new Set(['findFirst', 'findMany']);
-const QUERY_BUILDER_WRITES = new Set([INSERT, UPDATE, DELETE, 'softDelete', 'restore']);
-const QUERY_BUILDER_TABLES = new Set(['into', 'from', UPDATE]);
+const QUERY_BUILDER_WRITES = new Set(['insert', 'update', 'delete', 'softDelete', 'restore']);
 const QUERY_BUILDER_READS = new Set([
   'getMany',
   'getOne',
@@ -67,148 +44,90 @@ const QUERY_BUILDER_READS = new Set([
   'getExists',
   'getOneOrFail',
 ]);
-const QUERY_BUILDER_FROM = new Set(['from']);
 const REPOSITORY_WORDS = new Set(['repository', 'repo']);
 
-type Recognizer = (chain: CallChain, kind: OrmKind) => OrmSite | undefined;
-
 export function isClientName(name: string | undefined): boolean {
-  return typeof name === 'string' && wordsOf(name).some((word) => CLIENT_WORDS.has(word));
+  return name !== undefined && wordsOf(name).some((word) => CLIENT_WORDS.has(word));
 }
 
 export function stepIn(names: ReadonlySet<string>, step: ChainStep | undefined): boolean {
   return step?.name !== undefined && names.has(step.name);
 }
 
-function isTableArgument(node: TSESTree.Node | undefined): boolean {
-  return (
-    node?.type === AST_NODE_TYPES.Identifier ||
-    (node?.type === AST_NODE_TYPES.MemberExpression && !node.computed)
-  );
+function callsOneOf(steps: readonly ChainStep[], names: ReadonlySet<string>): boolean {
+  return steps.some((step) => step.args !== undefined && stepIn(names, step));
 }
 
-function tableOfArgument(node: TSESTree.Node | undefined): string | undefined {
-  if (node?.type === AST_NODE_TYPES.Identifier) {
-    return tableKey(node.name);
-  }
-  if (node?.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const { property } = node;
-  const named =
-    property.type === AST_NODE_TYPES.Identifier ||
-    property.type === AST_NODE_TYPES.PrivateIdentifier;
-  return tableKey(named ? property.name : undefined);
+function fromArgument(steps: readonly ChainStep[]): TSESTree.Node | undefined {
+  return steps.find((step) => step.name === 'from' && step.args?.[0] !== undefined)?.args?.[0];
 }
 
-function kysely({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
+function kysely({ steps }: CallChain): OrmSite | undefined {
   const start = steps.find((step) => step.args !== undefined && step.name === 'selectFrom');
-  const write = steps.find((step) => stepIn(KYSELY_WRITE_STARTS, step));
-  const step = kind === WRITE ? write : start;
-  return step === undefined ? undefined : { orm: KYSELY, table: tableKey(firstString(step.args)) };
+  return start === undefined ? undefined : { table: tableKey(firstString(start.args)) };
 }
 
-function drizzle({ root, steps }: CallChain, kind: OrmKind): OrmSite | undefined {
-  const names = kind === WRITE ? DRIZZLE_WRITES : DRIZZLE_READS;
-  const index = steps.findIndex((step) => stepIn(names, step) && step.args !== undefined);
-  const previous = steps[index - 1];
-  const owner = index <= 0 ? root : previous?.name;
-  if (index === -1 || !isClientName(owner) || (index > 0 && previous?.args !== undefined)) {
+function stepBefore({ root, steps }: CallChain, index: number): ChainStep | undefined {
+  return index === 0 ? { name: root, args: undefined } : steps[index - 1];
+}
+
+function drizzle(chain: CallChain): OrmSite | undefined {
+  const { steps } = chain;
+  const index = steps.findIndex((step) => stepIn(DRIZZLE_READS, step) && step.args !== undefined);
+  const client = stepBefore(chain, index);
+  if (client?.args !== undefined || !isClientName(client?.name)) {
     return undefined;
   }
-  if (kind === WRITE) {
-    const [table] = steps[index]?.args ?? [];
-    return isTableArgument(table) ? { orm: DRIZZLE, table: tableOfArgument(table) } : undefined;
-  }
-  const from = steps
-    .slice(index)
-    .find((step) => step.name === 'from' && (step.args?.length ?? 0) > 0);
-  return from === undefined ? undefined : { orm: DRIZZLE, table: tableOfArgument(from.args?.[0]) };
+  const from = fromArgument(steps.slice(index));
+  return from === undefined ? undefined : { table: tableKey(calleeNameOf(from)) };
 }
 
 function drizzleFind({ steps }: CallChain): OrmSite | undefined {
   const index = steps.findIndex((step) => step.name === 'query' && step.args === undefined);
-  const method = steps[index + 2];
-  const isFind = index !== -1 && stepIn(DRIZZLE_FIND, method) && method?.args !== undefined;
-  return isFind ? { orm: DRIZZLE, table: tableKey(steps[index + 1]?.name) } : undefined;
+  const [, table, method] = index === -1 ? [] : steps.slice(index);
+  const isFind = method?.args !== undefined && stepIn(DRIZZLE_FIND, method);
+  return isFind ? { table: tableKey(table?.name) } : undefined;
 }
 
-function knexTable(steps: readonly ChainStep[]): string | undefined {
-  const step = steps.find(
-    (each) =>
-      each.args !== undefined &&
-      firstString(each.args) !== undefined &&
-      (stepIn(KNEX_TABLE_STEPS, each) || isClientName(each.name)),
-  );
-  return step === undefined ? undefined : tableKey(firstString(step.args));
+function knex({ steps }: CallChain): OrmSite | undefined {
+  const named = steps
+    .filter((step) => stepIn(KNEX_TABLE_STEPS, step) || isClientName(step.name))
+    .map((step) => firstString(step.args))
+    .find((name) => name !== undefined);
+  const table = tableKey(named);
+  return table === undefined || callsOneOf(steps, KNEX_WRITES) ? undefined : { table };
 }
 
-function knex({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
-  const writes = steps.some((step) => step.args !== undefined && stepIn(KNEX_WRITES, step));
-  const table = knexTable(steps);
-  const matches = kind === WRITE ? writes : !writes;
-  return table !== undefined && matches ? { orm: 'knex', table } : undefined;
+function entityTable(node: TSESTree.Node | undefined): string | undefined {
+  const isEntity = node?.type === AST_NODE_TYPES.Identifier && /^[A-Z]/u.test(node.name);
+  return isEntity ? tableKey(node.name) : undefined;
 }
 
-function builderOwnerTable(steps: readonly ChainStep[], index: number): string | undefined {
-  const owner = steps[index - 1]?.name ?? '';
-  const repository = wordsOf(owner).some((word) => REPOSITORY_WORDS.has(word));
-  return repository ? tableKey(owner) : undefined;
+function ownerTable(owner = ''): string | undefined {
+  return wordsOf(owner).some((word) => REPOSITORY_WORDS.has(word)) ? tableKey(owner) : undefined;
 }
 
-function queryBuilderTable(
-  steps: readonly ChainStep[],
-  index: number,
-  names: ReadonlySet<string>,
-): string | undefined {
-  const named = steps.find((step) => stepIn(names, step) && (step.args?.length ?? 0) > 0);
-  const [first] = steps[index]?.args ?? [];
-  const isEntity = first?.type === AST_NODE_TYPES.Identifier && /^[A-Z]/u.test(first.name);
-  const table =
-    named === undefined
-      ? tableOfArgument(isEntity ? first : undefined)
-      : tableOfArgument(named.args?.[0]);
-  return table ?? builderOwnerTable(steps, index);
+function queryBuilderTable(chain: CallChain, index: number): string | undefined {
+  const { steps } = chain;
+  const from = fromArgument(steps);
+  return from === undefined
+    ? (entityTable(steps[index]?.args?.[0]) ?? ownerTable(stepBefore(chain, index)?.name))
+    : (tableKey(calleeNameOf(from)) ?? tableKey(stringValue(from)));
 }
 
-function queryBuilder({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
+function queryBuilder(chain: CallChain): OrmSite | undefined {
+  const { steps } = chain;
   const index = steps.findIndex((step) => step.name === 'createQueryBuilder');
-  const last = steps.at(-1)?.name;
-  const write = steps.findIndex(
-    (step) => stepIn(QUERY_BUILDER_WRITES, step) && step.args !== undefined,
-  );
-  if (index === -1) {
-    return undefined;
-  }
-  if (kind === 'read') {
-    const isRead = last !== undefined && QUERY_BUILDER_READS.has(last) && write === -1;
-    const table = isRead ? queryBuilderTable(steps, index, QUERY_BUILDER_FROM) : undefined;
-    return table === undefined ? undefined : { orm: TYPEORM, table };
-  }
-  const executes = last === 'execute';
-  return write > index && executes
-    ? { orm: TYPEORM, table: queryBuilderTable(steps, index, QUERY_BUILDER_TABLES) }
-    : undefined;
+  const isRead =
+    index !== -1 &&
+    stepIn(QUERY_BUILDER_READS, steps.at(-1)) &&
+    !callsOneOf(steps, QUERY_BUILDER_WRITES);
+  const table = isRead ? queryBuilderTable(chain, index) : undefined;
+  return table === undefined ? undefined : { table };
 }
 
-const BUILDERS: readonly (readonly [string, Recognizer])[] = [
-  [KYSELY, kysely],
-  [DRIZZLE, drizzle],
-  [DRIZZLE, drizzleFind],
-  ['knex', knex],
-  [TYPEORM, queryBuilder],
-];
-
-export function builderSite(
-  chain: CallChain,
-  kind: OrmKind,
-  orms: readonly string[],
-): OrmSite | undefined {
-  for (const [orm, recognize] of BUILDERS) {
-    const site = orms.includes(orm) ? recognize(chain, kind) : undefined;
-    if (site !== undefined) {
-      return site;
-    }
-  }
-  return undefined;
+export function builderSite(chain: CallChain): OrmSite | undefined {
+  return (
+    kysely(chain) ?? drizzle(chain) ?? drizzleFind(chain) ?? queryBuilder(chain) ?? knex(chain)
+  );
 }

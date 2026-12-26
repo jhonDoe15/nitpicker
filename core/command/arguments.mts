@@ -19,12 +19,6 @@ type CommandOptions = Record<BooleanOption, boolean> &
 
 export type ParsedArguments = CommandOptions & Omit<DrillDownOptions, 'remainingArguments'>;
 
-const closestSuggestion: (
-  argument: string,
-  candidates: readonly string[],
-  fallback: string,
-) => string = didYouMean;
-
 const FLAGS = new Map<string, { readonly property: BooleanOption; readonly value: boolean }>([
   ['--all', { property: 'all', value: true }],
   ['--details', { property: 'details', value: true }],
@@ -42,7 +36,7 @@ const VALUES = new Map<string, ValueOption>([
   ['--output', 'outputRoot'],
   ['--verify', 'verify'],
 ]);
-const SUBCOMMANDS = ['aggregate', 'base', 'cache', 'init', 'projects', 'show'];
+const SUBCOMMANDS = ['aggregate', 'base', 'cache', 'doctor', 'init', 'projects', 'show'];
 
 export const COMPARISON_OPTIONS = [...FLAGS.keys(), ...VALUES.keys(), ...DRILL_DOWN_OPTIONS];
 
@@ -56,10 +50,7 @@ function unknownArgument(argument: string): Error {
       `Unknown argument: ${argument}. A subcommand goes first, as in nitpicker ${argument}. ${HELP_POINTER}`,
     );
   }
-  const candidates = argument.startsWith('-')
-    ? COMPARISON_OPTIONS
-    : [...SUBCOMMANDS, ...COMPARISON_OPTIONS];
-  return unknownArgumentError(argument, candidates, HELP_POINTER);
+  return unknownArgumentError(argument, COMPARISON_OPTIONS, HELP_POINTER);
 }
 
 function readFlag(options: CommandOptions, argument: string): boolean {
@@ -71,7 +62,7 @@ function readFlag(options: CommandOptions, argument: string): boolean {
 }
 
 export function missingPathHint(argument: string): string {
-  const suggestion = closestSuggestion(argument, [...SUBCOMMANDS, ...COMPARISON_OPTIONS], '');
+  const suggestion = didYouMean(argument, [...SUBCOMMANDS, ...COMPARISON_OPTIONS], '');
   return suggestion === '' ? '' : `${suggestion} ${HELP_POINTER}`;
 }
 
@@ -121,16 +112,23 @@ function remainingOptions(commandArguments: readonly string[]): CommandOptions {
   return options;
 }
 
+function validateVerify({ verify, fix }: ParsedArguments): void {
+  if (verify === undefined) {
+    return;
+  }
+  if (!fix) {
+    throw new Error('--verify only works with --fix: use nitpicker --fix --verify full');
+  }
+  if (!VERIFY_MODES.includes(verify)) {
+    throw new Error(`--verify takes ${VERIFY_MODES.join(' or ')}, not ${verify}`);
+  }
+}
+
 function validateFixOptions(options: ParsedArguments): void {
   if (options.dryRun && !options.fix) {
     throw new Error('--dry-run only works with --fix: use nitpicker --fix --dry-run');
   }
-  if (options.verify !== undefined && !options.fix) {
-    throw new Error('--verify only works with --fix: use nitpicker --fix --verify full');
-  }
-  if (options.verify !== undefined && !VERIFY_MODES.includes(options.verify)) {
-    throw new Error(`--verify takes ${VERIFY_MODES.join(' or ')}, not ${options.verify}`);
-  }
+  validateVerify(options);
   const unnamed = options.fix ? options.ruleFilters.filter((rule) => !EXACT_RULE.test(rule)) : [];
   if (unnamed.length > 0) {
     throw new Error(
@@ -162,7 +160,12 @@ function validateModes(options: ParsedArguments): void {
     );
   }
   validateFixOptions(options);
-  if (!options.all) return;
+  if (options.all) {
+    validateWholeProject(options);
+  }
+}
+
+function validateWholeProject(options: ParsedArguments): void {
   if (options.fix && options.ruleFilters.length === 0) {
     throw new Error(
       '--fix --all rewrites the whole project, so it needs the rule to fix: use nitpicker --fix --all --rule <tool/rule>',
@@ -177,7 +180,9 @@ function validateModes(options: ParsedArguments): void {
     [options.deferExit, '--defer-exit'],
   ];
   for (const [selected, argument] of conflicts) {
-    if (selected) throw new Error(`--all cannot be combined with ${argument}`);
+    if (selected) {
+      throw new Error(`--all cannot be combined with ${argument}`);
+    }
   }
 }
 

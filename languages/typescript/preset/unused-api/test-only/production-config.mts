@@ -1,7 +1,9 @@
+import { isInsideRoot } from '../../layout/source-root/root-paths.mts';
 import path from 'node:path';
 import { storyGlobs } from '../../eslint-config/scope-support.mts';
 import { fieldsOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { type ProductionLayout, globMatcher, toPosix } from './typed/layout-views.mts';
+import type { ProductionLayout } from './typed/layout-views.mts';
+import { globMatcher, toPosix } from '../../layout.mts';
 import type { KnipConfig } from './typed/knip-types.mts';
 
 const TEST_RUNNER_CONFIG = /^(?:vitest|jest|\.mocharc)/u;
@@ -33,7 +35,7 @@ const TEST_SUPPORT_GLOBS = [
 ];
 
 function isProductionEntry(pattern: string, layout: ProductionLayout): boolean {
-  const underTestRoot = layout.testRoots.some((root) => pattern.startsWith(`${root}/`));
+  const underTestRoot = layout.testRoots.some((root) => isInsideRoot(pattern, root));
   return !(
     underTestRoot ||
     TEST_RUNNER_CONFIG.test(path.posix.basename(pattern)) ||

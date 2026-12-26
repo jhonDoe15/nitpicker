@@ -1,13 +1,15 @@
+import type { PresetId } from '../../languages/presets.mts';
+
 export type Enforcement = boolean | 'partial' | 'own-tool' | 'reported';
 
-export type LanguageColumns = Readonly<Record<string, Enforcement | undefined>>;
+export type LanguageColumns = Readonly<Partial<Record<PresetId, Enforcement>>>;
 
 export type RuleEntry = {
   readonly id: string;
   readonly check: string;
   readonly limit: string;
   readonly enforcedBy?: LanguageColumns;
-  readonly notApplicable?: Readonly<Record<string, string>>;
+  readonly notApplicable?: Readonly<Partial<Record<PresetId, string>>>;
   readonly reportOnly?: true;
 };
 

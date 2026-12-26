@@ -1,4 +1,6 @@
 import type { Literal, ParsedArguments } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
+import { BLOCK_COMMENT } from '../../../patterns/text-patterns.mts';
 
 type MaskState = { braces: number; parens: number };
 
@@ -19,7 +21,6 @@ const DEPTH: Readonly<Record<string, number>> = {
   ']': -1,
 };
 const NON_NEWLINE = /[^\n]/gu;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 const SLASH_COMMENT = /^[ \t]*\/\/[^\n]*/gmu;
 const HASH_COMMENT = /^[ \t]*#[^\n]*/gmu;
 
@@ -34,7 +35,7 @@ export function blankComments(text: string, { hash }: { hash: boolean } = { hash
 }
 
 export function closingIndex(text: string, open: number): number {
-  const opener = text[open] ?? '';
+  const opener = text.charAt(open);
   const closer = PAIRS[opener];
   let depth = 0;
   for (const token of text.slice(open).matchAll(BRACKET_TOKEN)) {
@@ -75,14 +76,7 @@ const QUOTED_START = /^\s*["'/]/u;
 const TRUE = 'true';
 const FALSE = 'false';
 
-function literalValue(raw: string): Literal {
-  const text = raw.trim().replace(CLASS_LITERAL, '');
-  if (NUMBER.test(text)) {
-    return Number(text);
-  }
-  if (text === TRUE || text === FALSE) {
-    return text === TRUE;
-  }
+function quotedValue(text: string): Literal {
   const string = STRING_LITERAL.exec(text);
   if (string === null) {
     return REGEX_LITERAL.exec(text)?.[1];
@@ -91,13 +85,24 @@ function literalValue(raw: string): Literal {
   return (double ?? single)?.replaceAll('\\\\', '\\') ?? rawDouble ?? rawSingle;
 }
 
+function literalValue(raw: string): Literal {
+  const text = raw.trim().replace(CLASS_LITERAL, '');
+  if (NUMBER.test(text)) {
+    return Number(text);
+  }
+  if (text === TRUE || text === FALSE) {
+    return text === TRUE;
+  }
+  return quotedValue(text);
+}
+
 export function parseArguments(text: string): ParsedArguments {
   const named = new Map<string, Literal>();
   const positional: Literal[] = [];
   for (const { text: part } of splitTopLevel(text)) {
     const assignment = QUOTED_START.test(part) ? undefined : (ASSIGNMENT.exec(part) ?? undefined);
     if (assignment !== undefined) {
-      named.set(assignment[1] ?? '', literalValue(part.slice(assignment[0].length)));
+      named.set(textOf(assignment[1]), literalValue(part.slice(assignment[0].length)));
     } else if (part.trim() !== '') {
       positional.push(literalValue(part));
     }

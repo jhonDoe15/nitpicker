@@ -4,7 +4,8 @@ import {
 } from '../../../preset/eslint-plugin/rules/queries/soft-delete/columns.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { automaticTables } from './automatic-filters.mts';
-import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import { lazyMeasure } from '../parsing/lazy-measure.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { readEvidence as ReadEvidence } from './read-evidence.mts';
 
 const MIN_READS = 5;
@@ -76,7 +77,7 @@ function tally(counts: Counts): {
       automatic.add(table);
     } else if (kind === 'read') {
       reads.set(table, (reads.get(table) ?? 0) + count);
-    } else if (kind !== undefined) {
+    } else {
       addGuard(guards, guardOf(table, type, name ?? ''), count);
     }
   }
@@ -87,13 +88,10 @@ function followedFilters(counts: Counts): string[] {
   const { reads, guards, automatic } = tally(counts);
   return [...guards]
     .filter(([table]) => !(automatic.has('all') || automatic.has(table)))
-    .flatMap(([table, byIdentity]) =>
-      [...byIdentity]
-        .filter(
-          ([, forms]) =>
-            (reads.get(table) ?? 0) >= MIN_READS &&
-            forms.total / (reads.get(table) ?? 0) >= MIN_SHARE,
-        )
+    .flatMap(([table, byIdentity]) => {
+      const total = reads.get(table) ?? 0;
+      return [...byIdentity]
+        .filter(([, forms]) => total >= MIN_READS && forms.total / total >= MIN_SHARE)
         .map(([identity, forms]) => {
           const [spelling] = [...forms.spellings].reduce((best, entry) =>
             entry[1] > best[1] ? entry : best,
@@ -102,6 +100,6 @@ function followedFilters(counts: Counts): string[] {
             table,
             identity.startsWith('col:') ? { column: spelling } : { helper: spelling },
           );
-        }),
-    );
+        });
+    });
 }

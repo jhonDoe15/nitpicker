@@ -1,4 +1,4 @@
-import { readPythonDependencies } from '../../libraries/typed/dependency-views.mts';
+import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
 import type { DetectedLibraries, Libraries, PackageTable } from './typed/library-types.mts';
 import {
   DATABASES,
@@ -28,11 +28,6 @@ function declared(
   { runtime, development }: { runtime: readonly string[]; development: readonly string[] },
 ): string[] {
   return [...new Set([...foundIn(table, runtime), ...foundIn(table, development)])];
-}
-
-export function dependencyNames(projectRoot: string): Set<string> {
-  const { runtime, development } = readPythonDependencies(projectRoot);
-  return new Set([...runtime, ...development]);
 }
 
 export function detectLibraries(projectRoot: string): DetectedLibraries {

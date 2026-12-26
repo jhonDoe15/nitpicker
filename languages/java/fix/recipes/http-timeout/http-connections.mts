@@ -1,5 +1,7 @@
 import type { Source } from '../source/java-source.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { enclosingOpen } from '../../../adapters/kotlin/scan/kotlin-source.mts';
+import { matchingOpenParen } from '../kotlin/shared/kotlin-scan.mts';
 import { resolves, type Found } from './http-calls.mts';
 
 const URL_TYPE = { simple: 'URL', fqn: 'java.net.URL' };
@@ -14,6 +16,9 @@ const DECLARATION = new RegExp(
     .join(''),
   'gmu',
 );
+
+const TYPE_HEADER = /(?<![\w.])(?:class|interface|enum|record)\s+\w[^;{}]*$/u;
+const CREATED_TYPE = /\bnew\s+[\w.]+\s*(?:<[^(){};]*>\s*)?$/u;
 
 type Use = {
   readonly code: string;
@@ -31,6 +36,17 @@ function usedOnlyThroughCalls({ code, name, from, to }: Use): boolean {
   return uses.every(({ index }) => /^\s*\./u.test(code.slice(from + index + name.length, to)));
 }
 
+function isField(code: string, offset: number): boolean {
+  const header = code.slice(0, enclosingOpen(code, offset)).trimEnd();
+  if (TYPE_HEADER.test(header)) {
+    return true;
+  }
+  return (
+    header.endsWith(')') &&
+    CREATED_TYPE.test(header.slice(0, matchingOpenParen(header, header.length - 1)))
+  );
+}
+
 export function connectionFixes(source: Source): Found[] {
   const connection = { simple: 'HttpURLConnection', fqn: 'java.net.HttpURLConnection' };
   if (!(resolves(source, connection) && resolves(source, URL_TYPE))) {
@@ -45,11 +61,11 @@ export function connectionFixes(source: Source): Found[] {
     const typed = new RegExp(String.raw`\bURL\s+${escapeRegExp(receiver)}\b`, 'u').test(
       source.code,
     );
-    const body = method === undefined ? '' : source.code.slice(method.open, method.close);
     const settled =
       method !== undefined &&
       typed &&
-      !body.includes('setReadTimeout') &&
+      !isField(source.code, found.index) &&
+      !source.code.slice(method.open, method.close).includes('setReadTimeout') &&
       usedOnlyThroughCalls({ code: source.code, name, from: end, to: method.close });
     return settled
       ? [

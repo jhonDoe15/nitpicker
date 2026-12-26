@@ -6,7 +6,7 @@ import {
   javascriptAnalyzers,
 } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
 import { withoutCrossToolOverlaps, withoutSharedCrossToolOverlaps } from './cross-tool.mts';
-import { CROSS_TOOL_OVERLAPS, overlapTools } from './pairs.mts';
+import { CROSS_TOOL_OVERLAPS } from './pairs.mts';
 
 type Found = {
   tool: string;
@@ -154,6 +154,32 @@ describe('withoutCrossToolOverlaps', () => {
   });
 });
 
+describe('work that goes on after its timeout', () => {
+  const abandoned = finding(
+    'eslint-lint',
+    'nitpicker/timeout-abandons-operation',
+    7,
+    'm',
+    undefined,
+    5,
+  );
+  const outlived = finding('structure', 'work-outlives-timeout', 7, 'm', undefined, 5);
+
+  it('is reported once, by the rule that already fails the build', () => {
+    const result = withoutCrossToolOverlaps(run(abandoned, outlived));
+
+    expect(keptBy(result, 'eslint-lint')).toEqual([abandoned]);
+    expect(keptBy(result, 'structure')).toEqual([]);
+  });
+
+  it('stays reported where only the rule that knows helpers finds it', () => {
+    const helped = finding('structure', 'work-outlives-timeout', 9, 'm', undefined, 5);
+
+    expect(keptBy(withoutCrossToolOverlaps(run(abandoned, helped)), 'structure')).toEqual([helped]);
+    expect(keptBy(withoutCrossToolOverlaps(run(outlived)), 'structure')).toEqual([outlived]);
+  });
+});
+
 describe('analyzers whose findings overlap', () => {
   it.each([
     ['typescript', configuredAnalyzers],
@@ -161,7 +187,11 @@ describe('analyzers whose findings overlap', () => {
   ])('are planned into one shard in the %s preset', (_name, analyzersOf) => {
     const analyzers = analyzersOf({});
     const names = new Set(analyzers.map(({ name }) => name));
-    expect(overlapTools().every((tool) => names.has(tool))).toBe(true);
+    const overlapTools = CROSS_TOOL_OVERLAPS.flatMap(({ primary, secondary }) => [
+      primary.tool,
+      secondary.tool,
+    ]);
+    expect(overlapTools.every((tool) => names.has(tool))).toBe(true);
     const sharing = [2, 3, 4].flatMap((shardCount) => {
       const shards = planAnalyzerShards(analyzers, shardCount);
       return CROSS_TOOL_OVERLAPS.map(({ primary, secondary }) =>
@@ -223,5 +253,16 @@ describe('withoutSharedCrossToolOverlaps', () => {
     });
 
     expect(newFindings).toEqual([]);
+  });
+});
+
+describe('a shared comparison without tool errors', () => {
+  it('treats every tool with findings as run', () => {
+    const run = { reports: new Map([['eslint-errors', { findings: [SILENT] }]]) };
+
+    expect(withoutSharedCrossToolOverlaps({ baseRun: run, headRun: run })).toEqual({
+      baseRun: run,
+      headRun: run,
+    });
   });
 });

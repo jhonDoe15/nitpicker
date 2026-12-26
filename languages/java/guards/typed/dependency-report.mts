@@ -1,4 +1,3 @@
-import { referencedNames, usesArchive } from '../../builds/classes/class-references.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 export type Build = 'gradle' | 'maven';
@@ -27,11 +26,12 @@ export type DependencyFinding = {
   readonly classification: string;
 };
 
-export const referenced: (classDirectories: readonly string[]) => ReadonlySet<string> =
-  referencedNames;
-export const archiveUsed: (archive: string, names: ReadonlySet<string>) => boolean = usesArchive;
+type ParsedEntry = Entry & { readonly archivePaths: readonly string[] };
+export type ParsedReport = Omit<DependencyReport, 'declared'> & {
+  readonly declared: readonly ParsedEntry[];
+};
 
-function entryOf(value: unknown): Entry {
+function entryOf(value: unknown): ParsedEntry {
   return {
     group: textOf(fieldOf(value, 'group')),
     name: textOf(fieldOf(value, 'name')),
@@ -42,7 +42,7 @@ function entryOf(value: unknown): Entry {
   };
 }
 
-export function reportOf(value: unknown): DependencyReport {
+export function reportOf(value: unknown): ParsedReport {
   const classDirectories = fieldOf(value, 'classDirectories');
   const buildFile = fieldOf(value, 'buildFile');
   return {

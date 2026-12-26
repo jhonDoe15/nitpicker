@@ -6,12 +6,13 @@
 //! branches of `select!`, the fields of `tracing` macros and `#[instrument(..)]`, and the `{name}`
 //! captures of format strings (see `format`).
 mod format;
+mod select;
 mod shapes;
+mod shared;
 mod tokens;
 
 use crate::engine::source::SourceFile;
-use std::cell::RefCell;
-use std::rc::Rc;
+pub use select::{Arm, select_arms};
 use tree_sitter::Node as TsNode;
 
 pub const ROOT: u32 = u32::MAX;
@@ -23,6 +24,8 @@ pub struct Node {
     pub end: usize,
     pub parent: u32,
     pub children: Vec<u32>,
+    /// Whether some child stands in a field; a list of items or statements may hold thousands of children and none.
+    fields: bool,
     /// The anonymous tokens of the node that say what it does: operators and keywords, punctuation left out.
     pub marks: String,
 }
@@ -36,7 +39,8 @@ pub struct RustTree {
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];
 const DROPPED: &[&str] = &["line_comment", "block_comment", "empty_statement"];
-static GRAMMAR: std::sync::LazyLock<tree_sitter::Language> = std::sync::LazyLock::new(|| tree_sitter_rust::LANGUAGE.into());
+static GRAMMAR: std::sync::LazyLock<tree_sitter::Language> =
+    std::sync::LazyLock::new(|| tree_sitter_rust::LANGUAGE.into());
 
 /// The kind of a node, kept as long as the grammar is.
 pub fn kind(node: TsNode) -> &'static str {
@@ -74,7 +78,11 @@ fn statement(tree: &tree_sitter::Tree) -> Option<TsNode<'_>> {
     let function = tree.root_node().named_child(0)?;
     let statement = function.child_by_field_name("body")?.named_child(0)?;
     let wrapped = statement.kind() == "expression_statement";
-    if wrapped { statement.named_child(0) } else { Some(statement) }
+    if wrapped {
+        statement.named_child(0)
+    } else {
+        Some(statement)
+    }
 }
 
 /// The array expression of a tree `macro_arguments` gave.
@@ -106,10 +114,21 @@ impl Builder<'_> {
         let id = self.nodes.len() as u32;
         let (start, end) = span;
         let children = Vec::new();
-        self.nodes.push(Node { kind, field, start, end, parent, children, marks: String::new() });
+        self.nodes.push(Node {
+            kind,
+            field,
+            start,
+            end,
+            parent,
+            children,
+            fields: false,
+            marks: String::new(),
+        });
         self.last.push(id);
         if parent != ROOT {
-            self.nodes[parent as usize].children.push(id);
+            let outer = &mut self.nodes[parent as usize];
+            outer.children.push(id);
+            outer.fields |= field.is_some();
         }
         id
     }
@@ -175,11 +194,17 @@ impl Builder<'_> {
             return;
         };
         let id = self.add(tokens, field, parent, outer);
-        if crate::engine::source::children(array).iter().any(|child| child.kind() == ";") {
+        if crate::engine::source::children(array)
+            .iter()
+            .any(|child| child.kind() == ";")
+        {
             self.nodes[id as usize].marks = "repeat".into();
         }
         let mut cursor = array.walk();
-        for element in array.named_children(&mut cursor).filter(|element| !DROPPED.contains(&element.kind())) {
+        for element in array
+            .named_children(&mut cursor)
+            .filter(|element| !DROPPED.contains(&element.kind()))
+        {
             self.visit(element, None, id, shift);
         }
         self.close(id);
@@ -189,10 +214,21 @@ impl Builder<'_> {
 impl RustTree {
     pub fn of(file: &SourceFile) -> RustTree {
         let (nodes, last) = (Vec::new(), Vec::new());
-        let mut builder = Builder { text: &file.text, nodes, last, format: None };
+        let mut builder = Builder {
+            text: &file.text,
+            nodes,
+            last,
+            format: None,
+        };
         builder.visit(file.tree.root_node(), None, ROOT, 0);
-        let lines = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
-        RustTree { nodes: builder.nodes, last: builder.last, lines }
+        let lines = std::iter::once(0)
+            .chain(file.text.match_indices('\n').map(|(at, _)| at + 1))
+            .collect();
+        RustTree {
+            nodes: builder.nodes,
+            last: builder.last,
+            lines,
+        }
     }
 
     /// Line and column, both from 1, of a byte offset; the column counts UTF-16 units, as findings give them.
@@ -205,20 +241,6 @@ impl RustTree {
     pub fn source<'t>(&self, text: &'t str, id: u32) -> &'t str {
         let node = &self.nodes[id as usize];
         text.get(node.start..node.end.max(node.start)).unwrap_or_default()
-    }
-
-    /// The tree of a file, built once for every rule that checks it: the runner checks one file at a time on a
-    /// thread, so the built-in rules and the custom ones reuse the tree the first of them built.
-    pub fn shared(file: &SourceFile) -> Rc<RustTree> {
-        LAST.with(|last| {
-            let mut last = last.borrow_mut();
-            if let Some((_, tree)) = last.as_ref().filter(|(text, _)| *text == file.text) {
-                return tree.clone();
-            }
-            let tree = Rc::new(RustTree::of(file));
-            *last = Some((file.text.clone(), tree.clone()));
-            tree
-        })
     }
 
     pub fn kind(&self, id: u32) -> &'static str {
@@ -236,7 +258,13 @@ impl RustTree {
 
     /// The first child in the field `name`, as tree-sitter's `child_by_field_name` gives it.
     pub fn field(&self, id: u32, name: &str) -> Option<u32> {
-        self.children(id).iter().copied().find(|child| self.nodes[*child as usize].field == Some(name))
+        if !self.nodes[id as usize].fields {
+            return None;
+        }
+        self.children(id)
+            .iter()
+            .copied()
+            .find(|child| self.nodes[*child as usize].field == Some(name))
     }
 
     /// The operator or keyword tokens of a node: the `==` of a comparison, the `+=` of a compound assignment.
@@ -248,9 +276,4 @@ impl RustTree {
     pub fn below(&self, id: u32) -> std::ops::RangeInclusive<u32> {
         id..=self.last[id as usize]
     }
-}
-
-thread_local! {
-    /// The text of the file whose tree was built last on this thread, with that tree.
-    static LAST: RefCell<Option<(String, Rc<RustTree>)>> = const { RefCell::new(None) };
 }

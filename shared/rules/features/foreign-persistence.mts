@@ -1,10 +1,11 @@
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
-import { reexportSteps } from '../facts/fact-graph.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
+import { reexportSteps } from '../facts/graph/fact-graph.mts';
 import { featureFinding, productionImports, sortedBy } from './feature-boundaries.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactImport, FactModule } from '../facts/typed/fact-types.mts';
-import type { ReexportStep } from '../facts/fact-graph.mts';
+import type { ReexportStep } from '../facts/graph/fact-graph.mts';
 import type { FeatureContext, RoleLike, RoleOf } from './typed/role-types.mts';
 
 type Hit = ReexportStep & { readonly via: readonly string[] };
@@ -29,7 +30,7 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
 function reexportIndex(imports: readonly FactImport[]): Map<string, FactImport[]> {
   const index = new Map<string, FactImport[]>();
   for (const record of productionImports(imports).filter(({ reexport }) => reexport === true)) {
-    index.set(record.from, [...(index.get(record.from) ?? []), record]);
+    addToGroup(index, record.from, record);
   }
   return index;
 }
@@ -74,7 +75,8 @@ function persistentTargets(
 }
 
 function featureName(role: RoleLike): string {
-  return (role.directory ?? '').split('/').at(-1) ?? '';
+  const directory = present(role.directory);
+  return directory.slice(directory.lastIndexOf('/') + 1);
 }
 
 function isForeign(source: RoleLike, target: RoleLike): boolean {
@@ -140,7 +142,7 @@ export function foreignPersistenceFindings(
             target,
             source: featureName(context.roleOf(importer)),
             feature: featureName(context.roleOf(target)),
-            kind: kind === undefined ? undefined : KIND_WORDS[kind],
+            kind: KIND_WORDS[present(kind)],
             via: via.length === 0 ? '' : ` through ${via.join(', ')}`,
           },
         },

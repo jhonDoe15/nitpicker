@@ -1,3 +1,5 @@
+import type { ModuleReport } from '../builds/typed/java-manifest.mts';
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -20,19 +22,19 @@ import {
 } from '../adapters/gradle-reports/report-modules.mts';
 import { ingestSarif, prepareSarif } from '../../../shared/ingest/sarif.mts';
 import { checkstyleFindings } from '../adapters/reporting/format-findings.mts';
-import { sourceLocator } from '../adapters/reporting/kotlin-reports.mts';
+import { sourceLocator } from '../adapters/source-locator/source-locator.mts';
 import { applyRuleMessages } from '../messages/rule-messages.mts';
 import { readSarifReport } from '../adapters/reporting/sarif/sarif-reports.mts';
 import { readPmdReport } from '../adapters/reporting/sarif/engine/pmd-engine-findings.mts';
 import { readGuardFindings } from './index.mts';
-import { coveredByCpd } from './cpd-duplicates.mts';
+import { coveredByCpd, readCpdFindings } from './cpd-duplicates.mts';
 import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
 import { readErrorProneFindings } from '../adapters/errorprone/java-errorprone.mts';
-import { readCpdFindings } from './cpd-duplicates.mts';
 import { readLintFindings } from './javac-lint.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
+import { errorProneInputs } from './test-support/errorprone-inputs.mts';
 
 type GuardRow = {
   readonly tool: string;
@@ -46,12 +48,11 @@ type GuardRow = {
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const fixtures = path.join(import.meta.dirname, '..', 'adapters', 'fixtures');
-const untypedHint: (rule: string, file: string) => string = exceptionHint;
 
 function optionalGetMessage(file: string): string {
   return (
     'Use orElseThrow(), orElse(...), map or ifPresent instead of Optional.get(). ' +
-    untypedHint('pmd/OptionalGet', file)
+    exceptionHint('pmd/OptionalGet', file)
   );
 }
 
@@ -159,50 +160,41 @@ function reportBaseOf(root: string): string {
 
 function guardFindings(root: string): GuardRow[] {
   const reportBase = reportBaseOf(root);
-  const reported = callUntyped(readReportModules, reportBase, 'java');
-  const modules = listOf(fieldOf(reported, 'modules'));
-  const manifest = fieldOf(reported, 'manifest');
-  const applied = callUntyped(
-    applyRuleMessages,
-    [
-      ...modules.flatMap((module) => moduleGuardFindings(root, module)),
-      ...listOf(
-        callUntyped(readDuplicateFindings, reportBase, {
-          projectRoot: root,
-          skip: callUntyped(coveredByCpd, modules, root),
-        }),
-      ),
-    ],
-    { testRoots: fieldOf(manifest, 'testSourceRoots') },
-  );
-  return listOf(applied).map(rowOf);
+  const { modules } = readReportModules(reportBase, 'java');
+  const applied = applyRuleMessages([
+    ...modules.flatMap((module) => moduleGuardFindings(root, module)),
+    ...readDuplicateFindings(reportBase, {
+      projectRoot: root,
+      skip: coveredByCpd(modules, root),
+    }),
+  ]);
+  return applied.map(rowOf);
 }
 
-function moduleGuardFindings(projectRoot: string, module: unknown): unknown[] {
-  const manifest = fieldOf(module, 'manifest');
-  const reportRoot = textOf(fieldOf(module, 'reportRoot'));
+function moduleGuardFindings(projectRoot: string, module: ModuleReport): JavaFinding[] {
+  const { manifest, reportRoot } = module;
   const context = {
     projectRoot,
     reportRoot,
     roots: [projectRoot],
     manifest,
-    sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
-    module: { moduleDir: fieldOf(module, 'dir') },
-    locate: callUntyped(sourceLocator, projectRoot, [
-      ...textsOf(fieldOf(manifest, 'sourceRoots')),
-      ...textsOf(fieldOf(manifest, 'testSourceRoots')),
+    sourceRoots: manifest.sourceRoots ?? [],
+    module: { moduleDir: module.dir },
+    locate: sourceLocator(projectRoot, [
+      ...(manifest.sourceRoots ?? []),
+      ...(manifest.testSourceRoots ?? []),
     ]),
-    mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, 'java'),
+    mainCheckstyle: readMainCheckstyle(projectRoot, module, 'java'),
   };
-  const pmd = callUntyped(prepareSarif, readPmdReport(reportRoot, readSarifReport), {
+  const pmd = prepareSarif(readPmdReport(reportRoot, readSarifReport), {
     ...context,
     identityKey: (result: unknown) => fieldOf(fieldOf(result, 'message'), 'text'),
   });
   return [
-    ...listOf(fieldOf(callUntyped(ingestSarif, pmd, { tool: 'pmd' }), 'findings')),
-    ...listOf(callUntyped(checkstyleFindings, context)),
+    ...ingestSarif(pmd, { tool: 'pmd' }).findings,
+    ...checkstyleFindings(context),
     ...readGuardFindings(context),
-    ...listOf(callUntyped(readCouplingFindings, reportRoot, context)),
+    ...readCouplingFindings(reportRoot, context),
   ];
 }
 
@@ -266,10 +258,7 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
       ['nitpickerJava', ...UNRELATED_TASKS.flatMap((task) => ['-x', task])],
       (root) => [`-Pnitpicker.reportDir=${reportBaseOf(root)}`],
     );
-    const manifest = fieldOf(
-      callUntyped(readReportModules, reportBaseOf(guardsRoot), 'java'),
-      'manifest',
-    );
+    const manifest = readReportModules(reportBaseOf(guardsRoot), 'java').manifest;
     callUntyped(runJavaDuplicates, guardsRoot, { reportRoot: reportBaseOf(guardsRoot), manifest });
     modesRoot = gradleTasks('guards-compile-modes', [
       'nitpickerLint',
@@ -317,23 +306,33 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
     }
 
     expect(
-      ['plugged', 'preview', 'modular', 'outside', 'lombok'].flatMap((module) => lint(module)),
+      ['plugged', 'preview', 'modular', 'outside', 'lombok', 'captured'].flatMap((module) =>
+        lint(module),
+      ),
     ).toEqual([
       'plugged/src/main/java/plugged/Names.java:7 rawtypes',
       'preview/src/main/java/preview/Names.java:7 rawtypes',
       'modular/src/main/java/modular/shapes/Shape.java:10 rawtypes',
       'outside/src/main/java/outside/Names.java:7 rawtypes',
       'lombok/src/main/java/fluent/Item.java:18 rawtypes',
+      'captured/src/main/java/captured/Names.java:7 rawtypes',
+      'captured/src/main/java/captured/Quiet.java:8 rawtypes',
     ]);
   });
 
+  it('reads the javac lint from the compile that ran, and from javac for the file that suppresses', () => {
+    const capture = path.join(modesRoot, 'captured', 'build', 'nitpicker-lint', 'capture');
+
+    expect(existsSync(path.join(capture, 'compileJava.executed'))).toBe(true);
+    const log = readFileSync(path.join(capture, 'compileJava.log'), 'utf8');
+    expect(log.split('\n').some((line) => line.includes('Names.java:7'))).toBe(true);
+  });
+
   it('reads the coupling of a module whose descriptor requires a jar module', () => {
-    const findings = listOf(
-      callUntyped(readCouplingFindings, path.join(modesRoot, 'modular', 'build', 'nitpicker'), {
-        projectRoot: modesRoot,
-        sourceRoots: ['modular/src/main/java'],
-      }),
-    );
+    const findings = readCouplingFindings(path.join(modesRoot, 'modular', 'build', 'nitpicker'), {
+      projectRoot: modesRoot,
+      sourceRoots: ['modular/src/main/java'],
+    });
 
     expect(
       findings
@@ -367,23 +366,18 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
   it('runs Error Prone on a module whose sealed interface permits classes in another package', () => {
     const module = path.join(modesRoot, 'modular');
     const reportRoot = path.join(module, 'build', 'nitpicker');
-    const lines = readFileSync(path.join(reportRoot, 'errorprone', 'main.args'), 'utf8').split(
-      '\n',
+    const { sources, modulePath } = errorProneInputs(
+      path.join(reportRoot, 'errorprone', 'main.args'),
     );
-    const modulePath = lines[lines.indexOf('--module-path') + 1] ?? '';
 
-    expect(lines).toContain(path.join(module, 'src', 'main', 'java', 'module-info.java'));
-    expect(modulePath.split(path.delimiter).map((entry) => path.basename(entry))).toEqual([
-      'commons-lang3-3.17.0.jar',
-    ]);
+    expect(sources).toContain(path.join(module, 'src', 'main', 'java', 'module-info.java'));
+    expect(modulePath.map((entry) => path.basename(entry))).toEqual(['commons-lang3-3.17.0.jar']);
     expect(
-      listOf(
-        callUntyped(readErrorProneFindings, {
-          reportRoot,
-          roots: [modesRoot],
-          lintedRoots: ['modular/src/main/java'],
-        }),
-      ).map(lineLabel),
+      readErrorProneFindings({
+        reportRoot,
+        roots: [modesRoot],
+        lintedRoots: ['modular/src/main/java'],
+      }).map(lineLabel),
     ).toEqual([]);
   });
 

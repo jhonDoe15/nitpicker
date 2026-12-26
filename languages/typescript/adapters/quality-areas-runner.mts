@@ -1,5 +1,5 @@
 import { QUALITY_AREA_RUNNERS } from './quality-areas/registry.mts';
-import { readLayout } from './typed/head-policy.mts';
+import { readLayout } from '../preset/head-policy.mts';
 import type {
   AreaReport,
   AreaResult,
@@ -7,10 +7,10 @@ import type {
   TextOutput,
 } from './quality-areas/typed/area-types.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { type AdapterOutput, isInvokedModule, writeAdapterReport } from './typed/static-checks.mts';
+import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-output.mts';
+import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
-import { hasProjectTests } from './test-runners/test-run.mts';
-import type { Finding } from './static-checks/shared.mts';
+import { hasProjectTests } from './test-runners/selection/project-test-files.mts';
 import {
   BASE_TEST_RESULTS_VARIABLE,
   TEST_RESULTS_VARIABLE,
@@ -56,17 +56,13 @@ export async function runQualityAreaReport(options: QualityAreaOptions): Promise
     : { ...result, findings: applyAreaExceptions(result.findings) };
 }
 
-export async function runQualityArea(options: QualityAreaOptions): Promise<readonly Finding[]> {
-  return (await runQualityAreaReport(options)).findings;
-}
-
 export function hostedRun(
   args: readonly string[],
   output: AdapterOutput,
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
   return writeAdapterReport(
-    'Quality area adapter failed',
+    { failurePrefix: 'Quality area adapter failed', args },
     () =>
       runQualityAreaReport({
         ...parseArguments(args, environment),

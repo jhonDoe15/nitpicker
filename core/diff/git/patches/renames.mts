@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { RepositoryChanges } from './changes.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 type Votes = Map<string, Map<string, number>>;
 type Scope = { readonly baseProjectPath: string; readonly headProjectPath: string };
@@ -31,11 +32,10 @@ function recordVotes(
 }
 
 function mostVotedDestination(destinations: ReadonlyMap<string, number>): string {
-  const [winner] = [...destinations].sort(
-    ([leftTo, leftVotes], [rightTo, rightVotes]) =>
-      rightVotes - leftVotes || leftTo.localeCompare(rightTo),
+  const [winner] = [...destinations].reduce((best, candidate) =>
+    (best[1] - candidate[1] || candidate[0].localeCompare(best[0])) < 0 ? candidate : best,
   );
-  return winner?.[0] ?? '';
+  return winner;
 }
 
 function movedPrefixes(
@@ -73,7 +73,7 @@ export function mapDirectory(directory: string, moves: ReadonlyMap<string, strin
   const moved = ancestors.find((candidate) => moves.has(candidate));
   return moved === undefined
     ? directory
-    : joinPath(moves.get(moved) ?? '', directory.slice(moved.length).replace(/^\//, ''));
+    : joinPath(present(moves.get(moved)), directory.slice(moved.length).replace(/^\//, ''));
 }
 
 function joinPath(directory: string, rest: string): string {

@@ -43,6 +43,21 @@ describe('repeated-policy-decision', () => {
     );
   });
 
+  it('needs two places that ask a yes or no question', () => {
+    const group = [['card', 'paypal']];
+    const asked = decider('src/a.ts', group);
+    const selected = ['src/pay/method.ts', 'src/c.ts'].map((file) =>
+      decider(file, group, { selects: true }),
+    );
+    expect(designRun(decisions([asked, ...selected]), 'repeated-policy-decision')).toEqual([]);
+
+    const again = decisions([asked, decider('src/b.ts', group), ...selected]);
+    const [finding] = designRun(again, 'repeated-policy-decision');
+    expect(finding?.message.split(' If this')[0]).toBe(
+      '4 decisions over PaymentMethod treat `card` and `paypal` as one case: src/a.ts:7, src/b.ts:7, src/c.ts:7, src/pay/method.ts:7. That grouping is a rule of its own: give PaymentMethod one function that answers it, and call it from each place.',
+    );
+  });
+
   it.each([
     ['one case per arm', [['card'], ['paypal'], ['invoice']], [['card'], ['paypal']]],
     ['different groupings', [['card', 'paypal']], [['card', 'invoice']]],
@@ -52,14 +67,14 @@ describe('repeated-policy-decision', () => {
     expect(designRun(facts, 'repeated-policy-decision')).toEqual([]);
   });
 
-  it('names the decision next to the type that already answers it', () => {
+  it('asks for one function and only suggests the decision next to the type', () => {
     const facts = decisions([
       decider('src/pay/method.ts', [['card', 'paypal']]),
       decider('src/receipts/text.ts', [['paypal', 'card']]),
     ]);
     const [finding] = designRun(facts, 'repeated-policy-decision');
     expect(finding?.message.split(': ').at(-1)?.split('. If this')[0]).toBe(
-      'decide already answers it next to PaymentMethod; call it from the other places',
+      'give PaymentMethod one function that answers it, and call it from each place, or call decide if answering it is all that does',
     );
   });
 

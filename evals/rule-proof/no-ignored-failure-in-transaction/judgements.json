@@ -1,0 +1,110 @@
+{
+  "1c5536bdbed4": {
+    "verdict": "true",
+    "reason": "The customer name is read with a fallback for any error. When that read fails, the new group and its members are gone although the handler answers with them."
+  },
+  "6f4896d7d1c1": {
+    "verdict": "true",
+    "reason": "The same name read with a fallback, after the group and its members were updated in the transaction."
+  },
+  "08c9e803a29e": {
+    "verdict": "true",
+    "reason": "The failed insert goes on a list and the loop goes on, so every part the answer lists as created is lost. The fix puts each item in a savepoint."
+  },
+  "b15d10101bfc": {
+    "verdict": "true",
+    "reason": "A failed detail read is told as a missing part, and the parts inserted before it are lost while the answer lists them as created."
+  },
+  "e20bfb74ca79": {
+    "verdict": "true",
+    "reason": "A database failure of one item goes on the list of failures and the others are answered as passed, but none is kept."
+  },
+  "aee791afc00f": {
+    "verdict": "true",
+    "reason": "A database failure of one item goes on the list of failures and the others are answered as submitted, but none is kept."
+  },
+  "93442767ef1c": {
+    "verdict": "other",
+    "reason": "The savepoint of the fix is released before this detail read, so a failure of the read still loses every part."
+  },
+  "fa69d4b8267c": {
+    "verdict": "true",
+    "reason": "A failed tag insert is only logged. The event row is lost with it and save answers Success."
+  },
+  "55736fc66e05": {
+    "verdict": "true",
+    "reason": "The item is inserted before. A failed tag insert is dropped and the created item is not kept."
+  },
+  "0acfb07bc398": {
+    "verdict": "true",
+    "reason": "The item is inserted before. A failed link insert is dropped and the created item is not kept."
+  },
+  "fb40e7aae441": {
+    "verdict": "true",
+    "reason": "The imported item and the row status are written before. When the timestamp update fails, both are lost and Ok(item_id) is returned."
+  },
+  "9669f45a6fd7": {
+    "verdict": "true",
+    "reason": "The row is written before. When the timestamp update fails, it is lost and Ok is returned."
+  },
+  "4fcd4ecea923": {
+    "verdict": "true",
+    "reason": "The row is written before. When the timestamp update fails, it is lost and Ok is returned."
+  },
+  "286ab4189e79": {
+    "verdict": "true",
+    "reason": "A failed title update is dropped, so the description and the preview are lost and the job counts as done."
+  },
+  "4c04cb0b4cb4": {
+    "verdict": "true",
+    "reason": "A failed description update is dropped, so the title and the preview are lost and the job counts as done."
+  },
+  "7e9c15ed1465": {
+    "verdict": "true",
+    "reason": "A failed preview insert is dropped, so the title and the description are lost and the job counts as done."
+  },
+  "8178605de29c": {
+    "verdict": "true",
+    "reason": "The route and the task are inserted before. When marking the mention fails, both are lost and the log says that the task is queued."
+  },
+  "4df99f3fa0a4": {
+    "verdict": "debatable",
+    "reason": "The transaction is lost as the rule says, but a comment says that this is meant when the event was deleted. Any other failure is dropped too."
+  },
+  "8c624a8da408": {
+    "verdict": "debatable",
+    "reason": "The same function: the comment covers the deleted event, not another failure."
+  },
+  "b65f69e18cd4": {
+    "verdict": "true",
+    "reason": "Turning the triggers back on is only logged when it fails. The whole restore is lost and the number of restored rows is returned."
+  },
+  "911a9d40ad74": {
+    "verdict": "true",
+    "reason": "A failed check of one song reads as false and the loop goes on, so the cover and the songs before it are lost and the log says that the cover is set."
+  },
+  "9d4cf0dba57b": {
+    "verdict": "true",
+    "reason": "A failed update of one song is only logged, so the cover and the other songs are lost and the log says that the cover is set."
+  },
+  "e0a7b5e58e3e": {
+    "verdict": "true",
+    "reason": "The old session is ended before. When the insert of the new one fails, that is dropped and the credential is returned as if the refresh had worked."
+  },
+  "3e8433ca83c0": {
+    "verdict": "true",
+    "reason": "A comment calls the failure non-fatal, but the link written before is lost and the answer holds it."
+  },
+  "7654c4352a54": {
+    "verdict": "true",
+    "reason": "A comment calls the failure non-fatal, but the unlink before it is undone and the answer is 204."
+  },
+  "79b23c6339a4": {
+    "verdict": "true",
+    "reason": "The event insert logs its failure and goes on in the transaction of its caller, so the claim it is about is lost while create_claim answers with it."
+  },
+  "76490c4c36b2": {
+    "verdict": "true",
+    "reason": "The new order of the items is written before. When the timestamp update fails, the order is lost and Ok is returned."
+  }
+}

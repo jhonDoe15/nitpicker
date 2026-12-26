@@ -1,39 +1,10 @@
 //! Error Prone checks hardened against the false positives of #3900: each case pairs the shape that is no longer
 //! reported with a twin that still is. These depart from Error Prone on purpose (see the known differences in
 //! docs/java-preset/error-prone-and-nullaway.md).
-use std::path::PathBuf;
-use std::process::Command;
+#[path = "support/errorprone_lines.rs"]
+mod errorprone_lines;
 
-fn lines(check: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<u64> {
-    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{check}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    for (name, source) in files {
-        let path = root.join(name);
-        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
-        std::fs::write(path, source).expect("write");
-    }
-    let out = root.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .arg(&root)
-        .args(["--rules", "_ErrorProne", "--out"])
-        .arg(&out)
-        .args(["--errorprone-only", check])
-        .args(flags)
-        .status()
-        .expect("engine runs");
-    assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
-    let _ = std::fs::remove_dir_all(&root);
-    let mut found: Vec<u64> = report["findings"]
-        .as_array()
-        .expect("findings")
-        .iter()
-        .filter(|finding| finding["rule"] == check)
-        .map(|finding| finding["line"].as_u64().expect("line"))
-        .collect();
-    found.sort_unstable();
-    found
-}
+use errorprone_lines::lines;
 
 const BDD: &str = "package org.mockito;
 
@@ -103,7 +74,11 @@ class T {
 
 #[test]
 fn return_value_ignored_skips_bdd_verification_probes_and_lazy_loads() {
-    let found = lines("ReturnValueIgnored", &[("org/mockito/BDDMockito.java", BDD), ("e/T.java", RETURNS)], &[]);
+    let found = lines(
+        "ReturnValueIgnored",
+        &[("org/mockito/BDDMockito.java", BDD), ("e/T.java", RETURNS)],
+        &[],
+    );
     assert_eq!(found, vec![33, 37, 38, 39, 44, 48, 49, 52]);
 }
 
@@ -138,7 +113,10 @@ class Block {
 
 #[test]
 fn explicit_array_for_varargs_skips_calls_the_unrolled_fix_would_break() {
-    assert_eq!(lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]), vec![17, 19, 20, 21, 22, 23]);
+    assert_eq!(
+        lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]),
+        vec![17, 19, 20, 21, 22, 23]
+    );
 }
 
 const BUFFERS: &str = "package e;
@@ -179,7 +157,14 @@ class Base {
 
 #[test]
 fn byte_buffer_backing_array_follows_one_same_file_helper() {
-    assert_eq!(lines("ByteBufferBackingArray", &[("e/T.java", BUFFERS), ("e/Base.java", BASE)], &[]), vec![13, 14, 19, 24]);
+    assert_eq!(
+        lines(
+            "ByteBufferBackingArray",
+            &[("e/T.java", BUFFERS), ("e/Base.java", BASE)],
+            &[]
+        ),
+        vec![13, 14, 19, 24]
+    );
 }
 
 const STAPLER: &str = "package org.kohsuke.stapler;
@@ -236,7 +221,10 @@ class Settings {
 
 #[test]
 fn unused_method_skips_xstream_hooks_annotation_named_and_stapler_methods() {
-    let files = [("org/kohsuke/stapler/StaplerRequest.java", STAPLER), ("e/Settings.java", UNUSED)];
+    let files = [
+        ("org/kohsuke/stapler/StaplerRequest.java", STAPLER),
+        ("e/Settings.java", UNUSED),
+    ];
     assert_eq!(lines("UnusedMethod", &files, &[]), vec![18, 20, 27, 34, 39, 44]);
 }
 
@@ -266,7 +254,10 @@ class T {
 
 #[test]
 fn java_util_date_skips_dates_handed_to_date_parameters() {
-    assert_eq!(lines("JavaUtilDate", &[("e/T.java", DATES)], &[]), vec![14, 15, 16, 17, 20, 21]);
+    assert_eq!(
+        lines("JavaUtilDate", &[("e/T.java", DATES)], &[]),
+        vec![14, 15, 16, 17, 20, 21]
+    );
 }
 
 const MOCKITO: &str = "package org.mockito;
@@ -351,5 +342,135 @@ class T {
 
 #[test]
 fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
-    assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
+    assert_eq!(
+        lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]),
+        vec![16, 17, 18, 22, 26]
+    );
+}
+
+const CHARSET: &str = r#"package e;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+
+class T {
+  static final String GREETING = "hello";
+  static final String JOINED = "a" + "b";
+  static final String ACCENT = "caf\u00e9";
+  static final String DYNAMIC = System.getProperty("key");
+  String field = "plain";
+
+  byte[] literal() { return "plain payload".getBytes(); }
+  byte[] constant() { return GREETING.getBytes(); }
+  byte[] joined() { return JOINED.getBytes(); }
+  byte[] block() {
+    return """
+        text
+        """.getBytes();
+  }
+  byte[] accent() { return ACCENT.getBytes(); }
+  byte[] accentLiteral() { return "caf\u00e9".getBytes(); }
+  byte[] variable(String s) { return s.getBytes(); }
+  byte[] nonFinal() { return field.getBytes(); }
+  byte[] dynamic() { return DYNAMIC.getBytes(); }
+  byte[] concat(String s) { return ("a" + s).getBytes(); }
+  String wrapped() { return new String("plain".getBytes()); }
+  String sliced() { return new String("plain".getBytes(), 0, 3); }
+  String external(byte[] bytes) { return new String(bytes); }
+  String wrappedAccent() { return new String("caf\u00e9".getBytes()); }
+  InputStream stream() { return new ByteArrayInputStream("plain".getBytes()); }
+  static final boolean FLAG = true;
+  final String instance = "abc";
+  byte[] instanceBytes() { return instance.getBytes(); }
+  byte[] ternary() { return (FLAG ? "a" : "b").getBytes(); }
+  byte[] ternaryParam(boolean q) { return (q ? "a" : "b").getBytes(); }
+  byte[] octal() { return "\377".getBytes(); }
+  byte[] local() { final String local = "x"; return local.getBytes(); }
+  com.google.protobuf.ByteString protobufLiteral() { return com.google.protobuf.ByteString.copyFrom("x".getBytes()); }
+  com.google.protobuf.ByteString protobufVariable(String s) { return com.google.protobuf.ByteString.copyFrom(s.getBytes()); }
+}
+"#;
+
+#[test]
+fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
+    assert_eq!(
+        lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]),
+        vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]
+    );
+}
+
+const JACKSON: [(&str, &str); 4] = [
+    (
+        "com/fasterxml/jackson/annotation/JsonProperty.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonProperty { String value(); }",
+    ),
+    (
+        "com/fasterxml/jackson/annotation/JsonIgnore.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonIgnore {}",
+    ),
+    (
+        "com/fasterxml/jackson/annotation/JsonAnyGetter.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonAnyGetter {}",
+    ),
+    (
+        "com/fasterxml/jackson/databind/annotation/JsonSerialize.java",
+        "package com.fasterxml.jackson.databind.annotation; public @interface JsonSerialize {}",
+    ),
+];
+
+const MIXIN: &str = "package e;
+
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+
+class Provider {
+  Object register() { return NetworkMixIn.class; }
+
+  private abstract static class NetworkMixIn {
+    @JsonProperty(\"mcc\") abstract Integer getCountry();
+    @JsonIgnore abstract String getCarrier();
+    @JsonAnyGetter abstract Object getOthers();
+    @JsonSerialize abstract Object getTowers();
+    abstract String getPlain();
+    @Deprecated abstract String getOld();
+  }
+
+  private static class JsonHelper {
+    private String spare() { return \"\"; }
+  }
+
+  Object helper = new JsonHelper();
+}
+";
+
+#[test]
+fn unused_method_skips_methods_that_jackson_reads_by_their_annotation() {
+    let mut files = JACKSON.to_vec();
+    files.push(("e/Provider.java", MIXIN));
+    assert_eq!(lines("UnusedMethod", &files, &[]), vec![16, 17, 21]);
+}
+
+#[test]
+fn unused_method_reads_the_package_of_a_jackson_annotation_and_reports_the_rest() {
+    let source = "package e;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import tools.jackson.databind.annotation.JsonSerialize;
+
+class Order {
+  @JsonSerialize private Object getTotal() { return null; }
+  @com.fasterxml.jackson.annotation.JsonAnyGetter private Object getOthers() { return null; }
+  @JsonIgnore private Order(int spare) {}
+  @JsonNaming private Object getName() { return null; }
+  Order() {}
+  @interface JsonNaming {}
+}
+";
+    let mut files = JACKSON.to_vec();
+    let newer = "package tools.jackson.databind.annotation; public @interface JsonSerialize {}";
+    files.push(("tools/jackson/databind/annotation/JsonSerialize.java", newer));
+    files.push(("e/Order.java", source));
+    assert_eq!(lines("UnusedMethod", &files, &[]), vec![9, 10]);
 }

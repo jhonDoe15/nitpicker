@@ -1,29 +1,27 @@
-import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
-
-type Finding = Readonly<Record<string, unknown>>;
+import type { JavaFinding } from '../../typed/java-values.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 export const IGNORED_RESULT_FLOOD = 20;
 const RULE = 'CheckReturnValue';
 const IGNORED_CALL = /^The result of `((?:[\w$]+\.)*[A-Za-z_$][\w$]*\([^`]*\))` must be used/u;
 
-function ignoredCall(finding: Finding, isTest: (file: string) => boolean): string | undefined {
-  if (finding['rule'] !== RULE || !isTest(textOf(finding['path']))) {
+function ignoredCall(finding: JavaFinding, isTest: (file: string) => boolean): string | undefined {
+  if (finding.rule !== RULE || !isTest(finding.path)) {
     return undefined;
   }
-  return IGNORED_CALL.exec(textOf(finding['message']))?.[1];
+  return IGNORED_CALL.exec(textOf(finding.message))?.[1];
 }
 
-function lineOf(finding: Finding): number {
-  const line = fieldOf(finding['location'], 'line');
-  return typeof line === 'number' ? line : 0;
+function lineOf(finding: JavaFinding): number {
+  return finding.location?.line ?? 0;
 }
 
-function before(left: Finding, right: Finding): boolean {
-  const paths = textOf(left['path']).localeCompare(textOf(right['path']), 'en');
+function before(left: JavaFinding, right: JavaFinding): boolean {
+  const paths = left.path.localeCompare(right.path, 'en');
   return paths < 0 || (paths === 0 && lineOf(left) < lineOf(right));
 }
 
-function summary(call: string, others: number): Pick<Finding, 'message' | 'allowedForm'> {
+function summary(call: string, others: number): { message: string; allowedForm: string } {
   const allowedForm =
     'Annotate the method with @CanIgnoreReturnValue (com.google.errorprone.annotations) when the call ' +
     'itself is the checked action, or use the results.';
@@ -36,11 +34,11 @@ function summary(call: string, others: number): Pick<Finding, 'message' | 'allow
 }
 
 export function withGroupedTestCalls(
-  findings: readonly Finding[],
+  findings: readonly JavaFinding[],
   isTest: (file: string) => boolean,
-): Finding[] {
+): JavaFinding[] {
   const calls = findings.map((finding) => ignoredCall(finding, isTest));
-  const first = new Map<string, Finding>();
+  const first = new Map<string, JavaFinding>();
   const counts = new Map<string, number>();
   for (const [index, call] of calls.entries()) {
     const finding = findings[index];
@@ -52,7 +50,7 @@ export function withGroupedTestCalls(
   }
   return findings.flatMap((finding, index) => {
     const call = calls[index];
-    const count = call === undefined ? 0 : (counts.get(call) ?? 0);
+    const count = call === undefined ? 0 : Number(counts.get(call));
     if (call === undefined || count < IGNORED_RESULT_FLOOD) {
       return [finding];
     }

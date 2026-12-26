@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../python-tools.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { COVERAGE_REPORT, test as runTests } from '../../test-runs/test-step.mts';
+import { COVERAGE_REPORT, test as runTests } from '../../execution/test-step.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 
 const pythonE2eEnabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
@@ -63,6 +63,39 @@ describe.skipIf(!pythonE2eEnabled)('coverage with the project config end to end'
     for (const root of roots.splice(0)) {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('reports the unmeasured files of folders without __init__.py, except the omitted ones', () => {
+    const projectRoot = temporaryRoot();
+    const reportRoot = temporaryRoot();
+    writeFiles(projectRoot, {
+      'pyproject.toml': '[tool.coverage.run]\nomit = ["src/shop/skipped.py"]\n',
+      'src/shop/core.py': CORE,
+      'src/shop/held.py': CORE,
+      'src/shop/skipped.py': CORE,
+      'src/shop/broken.py': 'def broken(:\n',
+      'tests/test_core.py': TEST,
+    });
+    const context = createToolContext({
+      projectRoot,
+      liveRoot: projectRoot,
+      settings: { environment, sourceRoots: ['src'], testRunner: 'pytest' },
+      reportRoot,
+      policyRoot: projectRoot,
+      toolPrecedence: { coverage: ['project', 'nitpicker'] },
+    });
+    runTests(context);
+    const report = parseJson(readFileSync(path.join(reportRoot, COVERAGE_REPORT), 'utf8'));
+
+    expect(
+      Object.entries(fieldsOf(fieldOf(report, 'files'))).map(([file, data]) => [
+        file,
+        fieldOf(data, 'missing_lines'),
+      ]),
+    ).toEqual([
+      ['src/shop/core.py', [6]],
+      ['src/shop/held.py', [1, 2, 5, 6]],
+    ]);
   });
 
   function measured(

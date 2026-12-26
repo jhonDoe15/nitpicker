@@ -1,23 +1,18 @@
-import { bracketGroups as untypedBracketGroups } from '../../../../shared/conventions/lines.mts';
+import { bracketGroups } from '../../../../shared/conventions/lines.mts';
+import { COMMENT_LINE } from '../../../../shared/patterns/text-patterns.mts';
 
 type BracketGroup = { opener: string; inner: string[]; closer: string };
-
-const bracketGroups: (
-  lines: string[],
-  patterns: { opener: RegExp; closer: RegExp },
-) => BracketGroup[] = untypedBracketGroups;
 
 const IMPORT = /^import\s+(\S+)/gm;
 const DEFAULT_ON_DEMAND = /^(?:java\.util|kotlinx\.android\.synthetic(?:\.[\w.]+)?)\.\*+$/;
 const CALL_OPENER = /[\w>]\(\s*(?:\/\/.*)?$/;
 const CALL_CLOSER = /^\s*\)/;
 const KEYWORD_LINE = /^\s*(?:\}\s*)?(?:else\s+)?(?:if|while|for|when|catch)\b/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 const TRAILING_COMMENT = /\s+\/\/.*$/;
 const MIN_LISTS = 2;
 
 export function wildcardImports(text: string): string | undefined {
-  const imports = [...text.matchAll(IMPORT)].map((match) => match[1] ?? '');
+  const imports = [...text.matchAll(IMPORT)].map((match) => String(match[1]));
   if (imports.length === 0) {
     return undefined;
   }

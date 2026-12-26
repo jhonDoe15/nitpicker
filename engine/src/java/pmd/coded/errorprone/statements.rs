@@ -1,7 +1,7 @@
 //! Error prone rules about statements in loops and singleton getters.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::design::paths::{Symbol, local, symbol};
-use crate::java::pmd::coded::hit;
+use crate::java::pmd::coded::{hit, next_sibling};
 
 fn nth_ancestor(ctx: &Ctx, id: u32, at: usize) -> Option<u32> {
     ctx.ancestors(id).nth(at)
@@ -49,24 +49,22 @@ pub fn avoid_branching_statement_as_last_in_loop(ctx: &Ctx, out: &mut Vec<Hit>) 
 }
 
 fn field_target(ctx: &Ctx, target: Option<u32>) -> bool {
-    target.filter(|target| matches!(ctx.name(*target), "VariableAccess" | "FieldAccess")).is_some_and(|target| {
-        match symbol(ctx, target) {
+    target
+        .filter(|target| matches!(ctx.name(*target), "VariableAccess" | "FieldAccess"))
+        .is_some_and(|target| match symbol(ctx, target) {
             Some(Symbol::Declared(variable)) => ctx.flag(variable, "Field"),
             Some(Symbol::Field(..)) => true,
             None => false,
-        }
-    })
-}
-
-fn next_sibling(ctx: &Ctx, id: u32) -> Option<u32> {
-    let siblings = ctx.kids(ctx.parent(id)?);
-    let at = siblings.iter().position(|kid| *kid == id)?;
-    siblings.get(at + 1).copied()
+        })
 }
 
 fn chained_assignment(ctx: &Ctx, write: u32) -> bool {
-    let Some(next) = next_sibling(ctx, write) else { return false };
-    let parent = ctx.parent(write).filter(|parent| ctx.is(*parent, "AssignmentExpression"));
+    let Some(next) = next_sibling(ctx, write) else {
+        return false;
+    };
+    let parent = ctx
+        .parent(write)
+        .filter(|parent| ctx.is(*parent, "AssignmentExpression"));
     if ctx.is(next, "ConstructorCall") {
         let Some(right) = parent else { return false };
         let Some(left) = ctx.parent(right).filter(|left| ctx.is(*left, "AssignmentExpression")) else {
@@ -86,7 +84,9 @@ fn chained_assignment(ctx: &Ctx, write: u32) -> bool {
 }
 
 fn double_assignment(ctx: &Ctx, access: u32) -> bool {
-    let Some(method) = ctx.enclosing(access, &["MethodDeclaration"]) else { return false };
+    let Some(method) = ctx.enclosing(access, &["MethodDeclaration"]) else {
+        return false;
+    };
     let target = symbol(ctx, access);
     ctx.descendants(method).into_iter().any(|other| {
         ctx.is(other, "VariableAccess")
@@ -103,11 +103,16 @@ pub fn singleton_class_returning_new_instance(ctx: &Ctx, out: &mut Vec<Hit>) {
         if ctx.is_void(method) || ctx.text(method, "Name") != "getInstance" {
             continue;
         }
-        let returns: Vec<u32> =
-            ctx.descendants(method).into_iter().filter(|at| ctx.is(*at, "ReturnStatement")).collect();
-        let creates = returns
-            .iter()
-            .any(|statement| ctx.descendants(*statement).into_iter().any(|at| ctx.is(at, "ConstructorCall")));
+        let returns: Vec<u32> = ctx
+            .descendants(method)
+            .into_iter()
+            .filter(|at| ctx.is(*at, "ReturnStatement"))
+            .collect();
+        let creates = returns.iter().any(|statement| {
+            ctx.descendants(*statement)
+                .into_iter()
+                .any(|at| ctx.is(at, "ConstructorCall"))
+        });
         let locals = returns.iter().any(|statement| {
             ctx.kids_named(*statement, "VariableAccess")
                 .any(|access| local(ctx, access) && !double_assignment(ctx, access))

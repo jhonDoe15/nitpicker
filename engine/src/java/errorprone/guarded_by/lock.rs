@@ -1,6 +1,7 @@
 //! Lock expressions (Error Prone's `GuardedByExpression`), the locks held at a point, and the message for an access.
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use std::rc::Rc;
 
 /// Where a local variable or parameter is declared; parameters of methods in other files by method and position.
@@ -13,9 +14,22 @@ pub enum LocalKey {
 /// The symbol a select expression picks: a field, a method, or the outer instance of a class.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Member {
-    Field { owner: String, name: String, kind: Type, is_static: bool },
-    Method { owner: String, name: String, parameters: Vec<Type>, returns: Type, is_static: bool },
-    Outer { owner: String },
+    Field {
+        owner: String,
+        name: String,
+        kind: Type,
+        is_static: bool,
+    },
+    Method {
+        owner: String,
+        name: String,
+        parameters: Vec<Type>,
+        returns: Type,
+        is_static: bool,
+    },
+    Outer {
+        owner: String,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -23,7 +37,12 @@ pub enum Lock {
     This,
     Class(String),
     Type(String),
-    Local { key: LocalKey, name: String, parameter: bool, kind: Option<Type> },
+    Local {
+        key: LocalKey,
+        name: String,
+        parameter: bool,
+        kind: Option<Type>,
+    },
     Select(Rc<Lock>, Member),
     Error(String),
 }
@@ -63,7 +82,10 @@ impl Member {
         }
     }
     pub fn is_static(&self) -> bool {
-        matches!(self, Member::Field { is_static: true, .. } | Member::Method { is_static: true, .. })
+        matches!(
+            self,
+            Member::Field { is_static: true, .. } | Member::Method { is_static: true, .. }
+        )
     }
     pub fn is_outer(&self) -> bool {
         matches!(self, Member::Outer { .. })
@@ -122,7 +144,11 @@ impl Lock {
                         current = next;
                         through_this = matches!(**current, Lock::This);
                     }
-                    if through_this { format!("{}.this", simple_name(owner)) } else { format!("{}.this$0", base.show()) }
+                    if through_this {
+                        format!("{}.this", simple_name(owner))
+                    } else {
+                        format!("{}.this$0", base.show())
+                    }
                 }
                 Member::Method { name, .. } => format!("{}.{name}()", base.show()),
                 Member::Field { name, .. } => format!("{}.{name}", base.show()),
@@ -130,7 +156,6 @@ impl Lock {
         }
     }
 }
-
 
 const READ_WRITE_LOCK: &str = "java.util.concurrent.locks.ReadWriteLock";
 
@@ -220,29 +245,40 @@ fn through_this(guard: &Lock) -> bool {
 pub fn message(guard: &Lock, held: &Held) -> String {
     let mut text = String::new();
     if let Some(enclosing) = outer_instance(guard).filter(|_| !through_this(guard)) {
-        let Lock::Select(base, member) = &*enclosing else { return text };
+        let Lock::Select(base, member) = &*enclosing else {
+            return text;
+        };
         if guard == &*enclosing {
-            text.push_str(&format!("Access should be guarded by enclosing instance '{}' of '{}', which is not accessible in this scope", class_display(member.owner()), base.show()));
+            let _ = write!(
+                text,
+                "Access should be guarded by enclosing instance '{}' of '{}', which is not accessible in this scope",
+                class_display(member.owner()),
+                base.show()
+            );
         } else {
             let sym = match guard {
                 Lock::Select(_, member) => member.symbol_text(),
                 other => other.show(),
             };
-            text.push_str(&format!("Access should be guarded by '{sym}' in enclosing instance '{}' of '{}', which is not accessible in this scope", class_display(member.owner()), base.show()));
+            let _ = write!(
+                text,
+                "Access should be guarded by '{sym}' in enclosing instance '{}' of '{}', which is not accessible in this scope",
+                class_display(member.owner()),
+                base.show()
+            );
         }
         if held.len() > 0 {
-            text.push_str(&format!("; instead found: '{}'", held.listed()));
+            let _ = write!(text, "; instead found: '{}'", held.listed());
         }
         return text;
     }
-    text.push_str(&format!("This access should be guarded by '{}'", guard.show()));
+    let _ = write!(text, "This access should be guarded by '{}'", guard.show());
     if matches!(guard, Lock::Error(_)) {
         text.push_str(", which could not be resolved");
     } else if held.len() == 0 {
         text.push_str(", which is not currently held");
     } else {
-        text.push_str(&format!("; instead found: '{}'", held.listed()));
+        let _ = write!(text, "; instead found: '{}'", held.listed());
     }
     text
 }
-

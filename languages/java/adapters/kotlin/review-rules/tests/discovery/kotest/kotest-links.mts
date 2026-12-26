@@ -6,6 +6,7 @@ type Links = { helpers: Map<string, Span[]>; factories: Factory[] };
 import { functionsOf } from '../functions.mts';
 import { closeOf, remembered } from '../text-scan.mts';
 import { statementStart } from '../hosts.mts';
+import { addToGroup } from '../../../../../../../../shared/lists/lists.mts';
 
 const FACTORY_STYLES =
   'funSpec|stringSpec|shouldSpec|describeSpec|behaviorSpec|freeSpec|wordSpec|featureSpec|expectSpec';
@@ -22,7 +23,7 @@ function isRegistrationHelper(fn: FunctionInfo): boolean {
 function helpersOf(functions: FunctionInfo[]): Map<string, Span[]> {
   const helpers = new Map<string, Span[]>();
   for (const fn of functions.filter(isRegistrationHelper)) {
-    helpers.set(fn.name, [...(helpers.get(fn.name) ?? []), fn.body]);
+    addToGroup(helpers, fn.name, fn.body);
   }
   return helpers;
 }
@@ -60,7 +61,7 @@ function linksOf({ scanned }: KotestView): Links {
 }
 
 function includedRanges(links: Links, { args, open }: { args: string; open: number }): Span[] {
-  const name = INCLUDED.exec(args.split(',').at(-1) ?? '')?.[1];
+  const name = INCLUDED.exec(args.slice(args.lastIndexOf(',') + 1))?.[1];
   return links.factories
     .filter(
       (factory) =>

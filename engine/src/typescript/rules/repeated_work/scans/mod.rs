@@ -1,6 +1,7 @@
-//! `no-repeated-keyed-scan`, `no-filtered-positional-pairing` and `keyed-reads.mts`: a collection read by key, and
-//! whether a part of the code reads what changes from pass to pass.
+//! A collection read by key, and whether a part of the code reads what changes from pass to pass.
+pub mod filled;
 pub mod filtered;
+pub mod guards;
 pub mod key_loops;
 pub mod keyed_scan;
 pub mod pairing;
@@ -21,7 +22,11 @@ pub struct KeyedRead<'v> {
 fn without_fallback(node: Node) -> Node {
     let value = plain(node);
     let fallback = value.is("LogicalExpression") && matches!(value.text("operator").as_deref(), Some("??" | "||"));
-    if fallback { value.node("left").map_or(value, plain) } else { value }
+    if fallback {
+        value.node("left").map_or(value, plain)
+    } else {
+        value
+    }
 }
 
 fn direct_read(node: Node) -> Option<KeyedRead> {
@@ -31,7 +36,10 @@ fn direct_read(node: Node) -> Option<KeyedRead> {
         return None;
     }
     let member = called_member(value).filter(|member| member_name(*member).as_deref() == Some("get"))?;
-    Some(KeyedRead { map: member.node("object")?, key: arguments[0]? })
+    Some(KeyedRead {
+        map: member.node("object")?,
+        key: arguments[0]?,
+    })
 }
 
 /// `keyedRead`: `map.get(key)`, directly or through a `const`.
@@ -52,20 +60,27 @@ fn declared_within(scopes: &Scopes, node: Node, area: Node) -> bool {
 }
 
 fn changes_within(scopes: &Scopes, node: Node, area: Node) -> bool {
-    let Some(symbol) = variable_of(scopes, node) else { return false };
+    let Some(symbol) = variable_of(scopes, node) else {
+        return false;
+    };
     let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    scopes.references(symbol).iter().any(|reference| reference.write && !names.contains(&reference.identifier) && area.contains(reference.identifier))
+    scopes.references(symbol).iter().any(|reference| {
+        reference.write && !names.contains(&reference.identifier) && area.contains(reference.identifier)
+    })
 }
 
 /// `readsLoopState`: a name declared in the loop outside the read, or one the loop writes.
 pub fn reads_loop_state(scopes: &Scopes, read: Node, repeat: Node) -> bool {
     some_node(read, &mut |identifier| {
         identifier.is("Identifier")
-            && ((declared_within(scopes, identifier, repeat) && !declared_within(scopes, identifier, read)) || changes_within(scopes, identifier, repeat))
+            && ((declared_within(scopes, identifier, repeat) && !declared_within(scopes, identifier, read))
+                || changes_within(scopes, identifier, repeat))
     })
 }
 
 /// `isRepeatingKey`: a key worked out from the loop's state, read from a collection that stays the same.
 pub fn is_repeating_key(scopes: &Scopes, read: &KeyedRead, repeat: Node) -> bool {
-    !plain(read.key).is("Identifier") && invariant_in(scopes, read.map, repeat) && reads_loop_state(scopes, read.key, repeat)
+    !plain(read.key).is("Identifier")
+        && invariant_in(scopes, read.map, repeat)
+        && reads_loop_state(scopes, read.key, repeat)
 }

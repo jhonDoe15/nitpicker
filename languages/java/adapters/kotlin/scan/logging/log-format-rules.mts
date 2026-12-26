@@ -1,10 +1,11 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   LOG_FORMAT_ARGUMENTS,
   LOG_EXCEPTION_FIRST,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
-import { templatePieces } from '../security/sql-values.mts';
+import { templatePieces } from '../security/sql-templates.mts';
 import {
   IDENTIFIER,
   declaredTypes,
@@ -16,7 +17,9 @@ import { messageFormat, printfFormat, wrongConversion } from './log-formats.mts'
 import type { Scanned, Literal } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type { Checked, FormatCall, FormatValue, ParsedFormat } from './log-format-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
+const JBOSS = 'jboss';
 const LOG_FORMAT_MESSAGES = {
   [LOG_FORMAT_ARGUMENTS]:
     "Pass one argument per placeholder, in the method's own syntax: `%s` for printf methods (JBoss Logging `infof`, Log4j 2 `printf` and formatter loggers), `{0}` for MessageFormat methods (JBoss Logging `infov`, `java.util.logging` `log`), with `''` for an apostrophe there. Keep the format a constant, not a string template. Otherwise values are dropped or the call throws.",
@@ -44,11 +47,11 @@ const KINDS = [
   },
 ];
 
-export function operands(code: string, { start, end }: Span): Span[] {
+export function operands(scanned: Scanned, { start, end }: Span): Span[] {
   const parts: Span[] = [];
   let depth = 0;
   let from = start;
-  for (const { index, 0: mark } of code.slice(start, end).matchAll(/[()[\]{}+]/gu)) {
+  for (const { index, 0: mark } of scanned.code.slice(start, end).matchAll(/[()[\]{}+]/gu)) {
     if (mark === '+' && depth === 0) {
       parts.push({ start: from, end: start + index });
       from = start + index + 1;
@@ -59,11 +62,15 @@ export function operands(code: string, { start, end }: Span): Span[] {
   return [...parts, { start: from, end }];
 }
 
+function isText<Piece extends object>(piece: Piece): piece is Extract<Piece, { text: string }> {
+  return 'text' in piece;
+}
+
 function literalValue(literal: Literal): FormatValue {
   const pieces = templatePieces(literal);
-  return pieces.some((piece) => 'expression' in piece)
-    ? { dynamic: true, template: true }
-    : { text: pieces.map((piece) => ('text' in piece ? piece.text : '')).join('') };
+  return pieces.every(isText)
+    ? { text: pieces.map(({ text }) => text).join('') }
+    : { dynamic: true, template: true };
 }
 
 function constantValue(scanned: Scanned, name: string): FormatValue {
@@ -95,7 +102,7 @@ function operandValue(scanned: Scanned, operand: Span): FormatValue {
 }
 
 function formatValue(scanned: Scanned, part: Span): FormatValue {
-  const values = operands(scanned.code, part).map((operand) => operandValue(scanned, operand));
+  const values = operands(scanned, part).map((operand) => operandValue(scanned, operand));
   if (values.length === 1 && values[0]?.dynamic === true && values[0].template !== true) {
     return { unknown: true };
   }
@@ -104,7 +111,7 @@ function formatValue(scanned: Scanned, part: Span): FormatValue {
   }
   return values.some(({ unknown }) => unknown === true)
     ? { unknown: true }
-    : { text: values.map(({ text }) => text ?? '').join('') };
+    : { text: values.map(({ text }) => textOf(text)).join('') };
 }
 
 function argumentKind(code: string, text: string): string | undefined {
@@ -126,7 +133,7 @@ function julValues(scanned: Scanned, call: FormatCall): string[] | undefined {
     return [];
   }
   if (ARRAY_OF.test(parameter)) {
-    const open = scanned.code.indexOf('(', call.restParts[0]?.start ?? 0);
+    const open = scanned.code.indexOf('(', Number(call.restParts[0]?.start));
     return splitArguments(scanned.code, open).parts.map(({ start, end }) =>
       scanned.source.slice(start, end).trim(),
     );
@@ -144,7 +151,7 @@ function valuesOf(scanned: Scanned, call: FormatCall): string[] | undefined {
   if (call.api === 'jul') {
     return julValues(scanned, call);
   }
-  return !call.formats && call.rest.length === 1 && isThrowable(code, call.rest[0] ?? '')
+  return !call.formats && call.rest.length === 1 && isThrowable(code, present(call.rest[0]))
     ? []
     : call.rest;
 }
@@ -154,27 +161,42 @@ function countMismatch({ code, call, values }: Checked, parsed: ParsedFormat): b
   if (call.api === 'log4j' && !call.formats && values.length === 0) {
     return parsed.conversions.length > 0;
   }
-  const trailing =
+  const plain = call.api === JBOSS ? values.filter((text) => !isThrowable(code, text)) : values;
+  return (
+    values.length !== required &&
+    plain.length !== required &&
+    !trailingThrowable({ code, call, values }, required)
+  );
+}
+
+function trailingThrowable({ code, call, values }: Checked, required: number): boolean {
+  return (
     call.api === 'log4j' &&
     values.length === required + 1 &&
-    isThrowable(code, values.at(-1) ?? '');
-  const plain = call.api === 'jboss' ? values.filter((text) => !isThrowable(code, text)) : values;
-  return values.length !== required && plain.length !== required && !trailing;
+    isThrowable(code, textOf(values.at(-1)))
+  );
 }
 
 function mismatched(checked: Checked, text: string): boolean {
   const { code, call, values } = checked;
   const parsed = call.printf ? printfFormat(text) : messageFormat(text);
-  const formats = !call.printf || call.formats || values.length > 0;
   return (
-    (formats && parsed.malformed) ||
-    (values.length > 0 && parsed.otherSyntax) ||
+    wrongSyntax(checked, parsed) ||
     countMismatch(checked, parsed) ||
-    parsed.conversions.some(
-      ({ argument, conversion }) =>
-        values[argument - 1] !== undefined &&
-        wrongConversion(conversion, argumentKind(code, values[argument - 1] ?? '')),
-    )
+    wrongArgument(code, values, parsed)
+  );
+}
+
+function wrongSyntax({ call, values }: Checked, { malformed, otherSyntax }: ParsedFormat): boolean {
+  const formats = !call.printf || call.formats || values.length > 0;
+  return (formats && malformed) || (values.length > 0 && otherSyntax);
+}
+
+function wrongArgument(code: string, values: string[], { conversions }: ParsedFormat): boolean {
+  return conversions.some(
+    ({ argument, conversion }) =>
+      values[argument - 1] !== undefined &&
+      wrongConversion(conversion, argumentKind(code, textOf(values[argument - 1]))),
   );
 }
 
@@ -183,7 +205,7 @@ function argumentsFinding(scanned: Scanned, call: FormatCall): boolean {
   if (value.dynamic === true) {
     return (
       literalsIn(scanned, call.format.start, call.format.end).length > 0 &&
-      (call.api === 'jboss' || !CONCATENATION_COVERED.has(call.method))
+      (call.api === JBOSS || !CONCATENATION_COVERED.has(call.method))
     );
   }
   const values = valuesOf(scanned, call);
@@ -199,7 +221,7 @@ export function logFormatArguments(scanned: Scanned): { rule: string; offset: nu
     ...(argumentsFinding(scanned, call)
       ? [{ rule: LOG_FORMAT_ARGUMENTS, offset: call.start }]
       : []),
-    ...(call.api === 'jboss' && call.rest.some((text) => isThrowable(scanned.code, text))
+    ...(call.api === JBOSS && call.rest.some((text) => isThrowable(scanned.code, text))
       ? [{ rule: LOG_EXCEPTION_FIRST, offset: call.start }]
       : []),
   ]);

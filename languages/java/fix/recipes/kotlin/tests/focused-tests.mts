@@ -1,5 +1,5 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex } from '../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { KotlinEdit, ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 const RULE = 'FocusedTest';
@@ -9,8 +9,7 @@ const FOCUSED_CALL = /(?<![\w.])f(test|context|describe|it|should|given)(?=\s*\(
 type Mark = { readonly start: number; readonly end: number; readonly edit: KotlinEdit };
 
 function extent(code: string, from: number): number {
-  const open = code.indexOf('(', from);
-  const close = open === -1 ? code.length : closingIndex(code, open);
+  const close = closingIndex(code, code.indexOf('(', from));
   const lambda = /^\s*\{/u.exec(code.slice(close + 1));
   return lambda === null ? close : closingIndex(code, close + lambda[0].length);
 }

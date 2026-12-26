@@ -1,0 +1,14 @@
+{
+  "b5f40aaaaf8f": {
+    "verdict": "true",
+    "reason": "The web application depends on the module that declares the same controller, so two copies are on one class path; the next commit deleted this copy as a duplicated class."
+  },
+  "6f1653326e37": {
+    "verdict": "unrelated",
+    "reason": "Asks for a null-marking annotation; says nothing about a second copy."
+  },
+  "a9f3914013e2": {
+    "verdict": "debatable",
+    "reason": "The 1.13 connector depends on the shared module and ships its own older copy of this class, with other behaviour. Two copies are on one class path, as reported, but the connector seems to shadow the shared one on purpose."
+  }
+}

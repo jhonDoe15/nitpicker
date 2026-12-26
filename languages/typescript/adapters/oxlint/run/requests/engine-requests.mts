@@ -16,6 +16,7 @@ export type EngineRequests = {
   readonly isTypedOnEngine: (ruleId: string) => boolean;
   readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
   readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
+  readonly isTypescriptEslintRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly conditionsHold: NodeReplay['conditionsHold'];
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
@@ -41,6 +42,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isTypedOnEngine',
     'isTestingLibraryRuleOnEngine',
     'isReactXRuleOnEngine',
+    'isTypescriptEslintRuleOnEngine',
     'conditionsHold',
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
@@ -162,6 +164,11 @@ export function thirdPartyRulesOnEngine(
   requests: EngineRequests,
 ): string[] {
   return [
+    ...namespaceRulesOnEngine(
+      groups,
+      '@typescript-eslint/',
+      requests.isTypescriptEslintRuleOnEngine,
+    ),
     ...regexpRulesOnEngine(groups, requests),
     ...functionalRulesOnEngine(groups, requests),
     ...jsxA11yRulesOnEngine(groups, requests),
@@ -170,4 +177,31 @@ export function thirdPartyRulesOnEngine(
     ...requests.formatjsRulesOnEngine(groups),
     ...browserTestRulesOnEngine(groups, requests),
   ];
+}
+
+type Setting = readonly [string, unknown];
+
+/** Only the engine has nitpicker's own rules, so options that it does not know are an error. */
+export function assertKnownOptions(
+  settings: readonly Setting[],
+  runsOnEngine: (entry: Setting) => boolean,
+): void {
+  const refused = settings.find((entry) => !runsOnEngine(entry));
+  if (refused !== undefined) {
+    const [ruleId, setting] = refused;
+    throw new Error(
+      `nitpicker's engine does not know these options of ${ruleId}: ${JSON.stringify(setting)}`,
+    );
+  }
+}
+
+/** The core rules and the rules of nitpicker's plugin that the groups enable. */
+export function pluginRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { engineRuleName, runsOnEngine }: Pick<EngineRequests, 'engineRuleName' | 'runsOnEngine'>,
+): string[] {
+  const settings = groups.flatMap((group) => Object.entries(group.rules));
+  const named = settings.filter(([ruleId]) => engineRuleName(ruleId) !== ruleId);
+  assertKnownOptions(named, runsOnEngine);
+  return [...new Set(named.map(([ruleId]) => ruleId))];
 }

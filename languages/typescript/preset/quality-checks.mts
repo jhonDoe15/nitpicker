@@ -197,7 +197,7 @@ function typeAndArchitectureChecksFor(layout: ResolvedLayout): QualityCheck[] {
         'languages/typescript/preset/architecture/domain-packages.mjs',
         'languages/typescript/preset/architecture/strict-layout.mjs',
         'languages/typescript/preset/architecture/cruiser/strict-cruiser-config.mjs',
-        'languages/typescript/preset/coupling/feature-layout.mjs',
+        'languages/typescript/preset/coupling/features/feature-layout.mjs',
         TSCONFIG_QUALITY_FILE,
         'languages/typescript/adapters/dependency-graph/project-config/dependency-cruiser-layers.mjs',
         'languages/typescript/adapters/dependency-graph/project-config/graph-layer.mjs',
@@ -229,7 +229,7 @@ function standardsChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       configurationFiles: [
         'languages/typescript/preset/coding-standards/check.mjs',
         'languages/typescript/preset/coding-standards/lint/policy-lint.mjs',
-        'languages/typescript/adapters/oxlint/oxlint-plan.mjs',
+        'languages/typescript/preset/coding-standards/lint/engine-lint.mjs',
         'languages/typescript/adapters/eslint-wrapper.config.mjs',
         'languages/typescript/preset/eslint-config/policies/coding-standards.config.mjs',
         ...POLICY_FILES,
@@ -271,6 +271,7 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.production,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 4,
+      colocatedWith: [ESLINT_LINT],
       configurationFiles: STRUCTURE_CHECK_FILES,
     },
   ];

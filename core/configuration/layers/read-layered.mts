@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME, SCHEMA_KEY, configError } from '../../../shared/config.mts';
-import { withCanonicalRules as untypedCanonicalRules } from '../../../shared/exceptions/validation.mts';
-import { withKotlinRuleAliases as untypedKotlinAliases } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
+import { withCanonicalRules } from '../../../shared/exceptions/validation.mts';
 import type {
   ConfigLayer,
   ConfigSettings,
@@ -12,20 +11,12 @@ import type {
 import { isPlainObject, messageOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { SUPPORTED_PRESETS, validateConfig, validateKeys } from '../validate.mts';
 import { inheritedLayers } from './inherited.mts';
-import { readLayers as untypedReadLayers } from './layers.mts';
-import { mergeLayers as untypedMergeLayers, settingsOf as untypedSettingsOf } from './merge.mts';
-import { validateProjects as untypedValidateProjects } from './settings.mts';
+import { readLayers } from './layers.mts';
+import { mergeLayers, settingsOf } from './merge.mts';
+import { validateProjects } from './settings.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
-const withCanonicalRules: (config: unknown) => unknown = untypedCanonicalRules;
-const withKotlinRuleAliases: (config: unknown) => unknown = untypedKotlinAliases;
-const readLayers: (
-  configPath: string,
-  options?: { readonly repositoryRoot?: string | undefined },
-) => readonly ConfigLayer[] = untypedReadLayers;
-const mergeLayers: (configs: readonly ConfigSettings[]) => ConfigSettings = untypedMergeLayers;
-const settingsOf: (config: unknown) => ConfigSettings = untypedSettingsOf;
-const validateProjects: (projects: unknown, presets: readonly string[]) => void =
-  untypedValidateProjects;
+const withKotlinRuleAliases: (config: unknown) => unknown = DESCRIPTORS.java.kotlin.withRuleAliases;
 
 type LabeledLayer = { readonly label: string; readonly config: unknown };
 type CheckedLayer = LabeledLayer & { readonly settings: ConfigSettings };
@@ -36,9 +27,12 @@ export type LayeredOptions = {
 };
 
 function relabel(error: unknown, label: string): Error {
-  return new Error(messageOf(error).replace(`${CONFIG_FILE_NAME}: `, `${label}: `), {
-    cause: error,
-  });
+  return new Error(
+    messageOf(error).replace(`${CONFIG_FILE_NAME}: `, () => `${label}: `),
+    {
+      cause: error,
+    },
+  );
 }
 
 function checkLayer(layer: LabeledLayer): void {
@@ -60,6 +54,14 @@ function withExcludes(merged: ConfigSettings, overlay: ProjectOverlay | undefine
     return merged;
   }
   return { ...merged, exclude: [...new Set([...textsOf(merged['exclude']), ...overlay.exclude])] };
+}
+
+function withNestedProjects(
+  config: NitpickerConfig,
+  overlay: ProjectOverlay | undefined,
+): NitpickerConfig {
+  const nested = overlay?.exclude?.map((glob) => glob.replace(/\/\*\*$/u, '')) ?? [];
+  return nested.length === 0 ? config : { ...config, nestedProjects: nested };
 }
 
 function withOverlay(merged: ConfigSettings, overlay: ProjectOverlay | undefined): ConfigSettings {
@@ -174,8 +176,9 @@ export function readLayeredConfig(
   });
   const layers = [...checkedLayers(inherited.layers), ...own];
   const merged = withOverlay(mergeLayers(layers.map(({ settings }) => settings)), overlay);
-  return validateMerged(
+  const config = validateMerged(
     withExcludes(withInheritedPreset(merged, inherited.preset), overlay),
     layers,
   );
+  return withNestedProjects(config, overlay);
 }

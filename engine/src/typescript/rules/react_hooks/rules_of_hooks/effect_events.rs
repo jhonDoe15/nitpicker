@@ -28,12 +28,22 @@ fn effect_event_name(declarator: Node) -> Option<Node> {
 /// scope binds to a `useEffectEvent(...)` call.
 pub fn record<'s>(scopes: &Scopes<'_, 's>, tree: Tree, function: Node<'s>, found: &mut HashSet<u32>) {
     for declarator in function.subtree().filter(|node| node.is("VariableDeclarator")) {
-        let Some(name) = effect_event_name(declarator) else { continue };
+        let Some(name) = effect_event_name(declarator) else {
+            continue;
+        };
         let from = tree.scope_of(name);
         if from.kind != Kind::Function || from.block != function {
             continue;
         }
-        let Some(symbol) = scopes.variable_named(name) else { continue };
-        found.extend(scopes.references(symbol).iter().filter(|reference| reference.identifier != name).map(|reference| reference.identifier.index));
+        let Some(symbol) = scopes.variable_named(name) else {
+            continue;
+        };
+        found.extend(
+            scopes
+                .references(symbol)
+                .iter()
+                .filter(|reference| reference.identifier != name)
+                .map(|reference| reference.identifier.index),
+        );
     }
 }

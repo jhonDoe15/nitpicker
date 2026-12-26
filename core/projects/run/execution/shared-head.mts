@@ -2,13 +2,13 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
-import {
-  type HeadCommit,
-  gradleHeadCone,
-} from '../../../../languages/java/catalog/discovery/head-cone.mts';
+import { listCheckoutForRun } from '../../../../shared/project-files/project-files.mts';
 import type { CliOptions } from '../../../cli-context.mts';
 import type { MonorepoCli, PlanProject, ProjectRow } from '../../project-types.mts';
 import type { RunContext, SharedBase } from './project-rows.mts';
+import { DESCRIPTORS, type HeadCommit } from '../../../languages/descriptors.mts';
+
+const { gradleHeadCone } = DESCRIPTORS.java.discovery;
 
 type Rows = readonly ProjectRow[] | Promise<readonly ProjectRow[]>;
 type Added = {
@@ -22,10 +22,6 @@ type Checkout = {
   readonly directoryName: string;
   readonly cone?: readonly string[] | undefined;
 };
-
-const captured: (repositoryRoot: string, headSha: string) => string = captureWorkingTree;
-const addWorktree: (repositoryRoot: string, request: Omit<Checkout, 'repositoryRoot'>) => Added =
-  addTemporaryWorktree;
 
 async function releasedWhenSettled(
   pending: Promise<readonly ProjectRow[]>,
@@ -48,10 +44,13 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 
 export function sharedCheckout(
   { repositoryRoot, ...request }: Checkout,
-  context: RunContext,
+  context: {
+    readonly cli: Pick<MonorepoCli, 'stderr'>;
+    readonly add?: typeof addTemporaryWorktree;
+  },
   run: (added: Added) => Rows,
 ): Rows {
-  const added = addWorktree(repositoryRoot, request);
+  const added = (context.add ?? addTemporaryWorktree)(repositoryRoot, request);
   function release(): void {
     const warning = added.remove();
     if (warning !== undefined) {
@@ -59,6 +58,7 @@ export function sharedCheckout(
     }
   }
   try {
+    listCheckoutForRun(added.worktreeRoot);
     return releasedAfter(run(added), release);
   } catch (error) {
     release();
@@ -93,7 +93,7 @@ export function withSharedHead(
   if (context.cli.options.staged || sharers.length < 2 || headSha === undefined) {
     return run(context);
   }
-  const commitSha = captured(repositoryRoot, headSha);
+  const commitSha = captureWorkingTree(repositoryRoot, headSha);
   const cone = sharedCone({ repositoryRoot, commitSha }, sharers, context.cli);
   return sharedCheckout(
     { repositoryRoot, commitSha, directoryName: 'head', cone },

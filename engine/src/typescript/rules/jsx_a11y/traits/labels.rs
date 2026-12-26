@@ -3,22 +3,19 @@
 use super::state::is_hidden;
 use crate::typescript::rules::jsx_a11y::props::extract::text_of;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
-use crate::typescript::rules::jsx_a11y::props::{Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_name, prop_value};
+use crate::typescript::rules::jsx_a11y::props::{
+    Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_name, prop_value,
+};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 
 /// The message components of react-intl and react-i18next, which render translated text. Not in
 /// eslint-plugin-jsx-a11y-x, which takes them for controls under the preset's `[A-Z]*` control pattern.
 const MESSAGE_COMPONENTS: [&str; 3] = ["FormattedMessage", "FormattedHTMLMessage", "Trans"];
 const PUNCTUATION: [char; 9] = [',', '.', '?', '¿', '!', '‽', '¡', ';', ':'];
 
-/// `\s` of a JavaScript regular expression, which `trim` removes too.
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_space)
 }
 
 /// `minimatch(name, pattern)` for a plain name or the preset's `[A-Z]*`.
@@ -29,7 +26,7 @@ pub fn matches_pattern(name: &str, pattern: &str) -> bool {
     }
 }
 
-fn opening<'v>(element: Node<'v>) -> Result<Node<'v>, Unsure> {
+fn opening(element: Node<'_>) -> Result<Node<'_>, Unsure> {
     element.node("openingElement").ok_or(Unsure)
 }
 
@@ -52,17 +49,26 @@ pub fn has_accessible_child(element: Node) -> Result<bool, Unsure> {
             return Ok(true);
         }
     }
-    has_any_prop(&opening(element)?.nodes("attributes"), &["dangerouslySetInnerHTML", "children"])
+    has_any_prop(
+        &opening(element)?.nodes("attributes"),
+        &["dangerouslySetInnerHTML", "children"],
+    )
 }
 
 /// `standardizeSpaceAndCase`.
 fn standardized(text: &str) -> String {
-    let stripped: String = js_trim(text).chars().filter(|character| !PUNCTUATION.contains(character)).collect();
+    let stripped: String = js_trim(text)
+        .chars()
+        .filter(|character| !PUNCTUATION.contains(character))
+        .collect();
     let characters: Vec<char> = stripped.chars().collect();
     let mut collapsed = String::with_capacity(stripped.len());
     let mut at = 0;
     while at < characters.len() {
-        let run = characters[at..].iter().take_while(|character| is_js_space(**character)).count();
+        let run = characters[at..]
+            .iter()
+            .take_while(|character| is_space(**character))
+            .count();
         if run > 1 {
             collapsed.push(' ');
             at += run;
@@ -123,7 +129,8 @@ fn has_labelling_prop(opening: Node, extra: &[&str]) -> Result<bool, Unsure> {
             return Ok(true);
         }
         let name = prop_name(attribute)?;
-        let labelling = ["alt", "aria-label", "aria-labelledby"].contains(&name.as_str()) || extra.contains(&name.as_str());
+        let labelling =
+            ["alt", "aria-label", "aria-labelledby"].contains(&name.as_str()) || extra.contains(&name.as_str());
         if labelling && trimmed_truthy(&prop_value(Some(Prop::Attribute(attribute)))?) {
             return Ok(true);
         }
@@ -132,7 +139,9 @@ fn has_labelling_prop(opening: Node, extra: &[&str]) -> Result<bool, Unsure> {
 }
 
 fn is_component_name(name: &str) -> bool {
-    name.chars().next().is_some_and(|first| first.len_utf16() > 1 || first.to_uppercase().eq(std::iter::once(first)))
+    name.chars()
+        .next()
+        .is_some_and(|first| first.len_utf16() > 1 || first.to_uppercase().eq(std::iter::once(first)))
 }
 
 /// `mayHaveAccessibleLabel`, with no extra labelling props, and a message component taken for text.

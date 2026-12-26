@@ -27,6 +27,24 @@ const CODING_STANDARDS = {
   typescript: [CODING_STANDARDS_TOOL],
   javascript: [CODING_STANDARDS_TOOL],
 };
+type ManifestRow = readonly [rule: string, summary: string, why: string, allowed: string];
+
+const MANIFEST_ROWS: readonly ManifestRow[] = [
+  [
+    'unused-dependency',
+    'A dependency in the project manifest that no code imports.',
+    'Unused dependencies add install time and attack surface.',
+    'Remove it from the manifest (in Go, run `go mod tidy`).',
+  ],
+  [
+    'unlisted-dependency',
+    'A package that code imports but the project manifest does not list.',
+    'An import that works only because another package pulls it in breaks when that package changes.',
+    'Add it to the project dependencies, in a dev group for tests and tooling (in Go, run `go mod tidy`).',
+  ],
+];
+const EXCEPTIONS_KEY = 'exceptions';
+const CHECKS_PAGE = 'checks';
 const CHECKS_DOCS: readonly DocsLink[] = [{ label: 'Checks catalog', path: 'spec/checks.md' }];
 
 const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
@@ -34,7 +52,7 @@ const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
     'files',
     'Unused file.',
     'Nothing imports the file, and no entry point, test or configuration reaches it.',
-    'Delete the file, or import it where it is needed.',
+    'Delete the file, or import it where it is needed. Name a file that is loaded by its path at run time in `layout.entryPoints`.',
   ],
   [
     'exports',
@@ -81,12 +99,12 @@ function deadCodeEntry([rule, summary, why, allowed, narrowing = {}]: DeadCodeRo
   return ruleEntry({
     tool: DEAD_CODE_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: TYPESCRIPT_AND_JAVASCRIPT,
     summary,
     why,
     allowed,
-    exception: { key: 'exceptions', rule, ...narrowing },
+    exception: { key: EXCEPTIONS_KEY, rule, ...narrowing },
     docs: CHECKS_DOCS,
   });
 }
@@ -102,7 +120,7 @@ function codingStandardsEntry([
   return ruleEntry({
     tool: CODING_STANDARDS_TOOL,
     rule,
-    page: 'checks',
+    page: CHECKS_PAGE,
     analyzers: CODING_STANDARDS,
     summary,
     why,
@@ -110,9 +128,27 @@ function codingStandardsEntry([
     ...(pattern === undefined
       ? {}
       : { pattern, barePattern: true, samples: [`coding-standards/${String(sample)}`] }),
-    exception: { key: 'exceptions', rule },
+    exception: { key: EXCEPTIONS_KEY, rule },
     docs: CHECKS_DOCS,
   });
+}
+
+function manifestEntry([rule, summary, why, allowed]: ManifestRow): RuleEntry {
+  return ruleEntry({
+    tool: 'dependencies',
+    rule,
+    page: CHECKS_PAGE,
+    analyzers: { python: ['python'], go: ['go'] },
+    summary,
+    why,
+    allowed,
+    exception: { key: EXCEPTIONS_KEY, rule, presetKeys: { python: 'python.exceptions' } },
+    docs: CHECKS_DOCS,
+  });
+}
+
+export function manifestCheckEntries(): RuleEntry[] {
+  return MANIFEST_ROWS.map(manifestEntry);
 }
 
 export function typescriptCheckEntries(): RuleEntry[] {

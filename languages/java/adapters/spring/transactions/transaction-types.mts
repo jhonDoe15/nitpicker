@@ -1,3 +1,5 @@
+import type { JavaManifest } from '../../../builds/typed/java-manifest.mts';
+
 export type TransactionOptions = {
   readonly projectRoot: string;
   readonly roots: readonly string[];
@@ -5,11 +7,8 @@ export type TransactionOptions = {
 
 export type RootsContext = {
   readonly projectRoot: string;
-  readonly allSourceRoots?: readonly string[];
-  readonly manifest?: {
-    readonly sourceRoots?: readonly string[];
-    readonly kotlinSourceRoots?: readonly string[];
-  };
+  readonly allSourceRoots?: readonly string[] | undefined;
+  readonly manifest?: Pick<JavaManifest, 'sourceRoots' | 'kotlinSourceRoots'> | undefined;
 };
 
 export type RootsInput = Omit<RootsContext, 'projectRoot'>;
@@ -37,6 +36,7 @@ export type CallState = {
   readonly kotlin: boolean;
   crossed: boolean;
   method: string | undefined;
+  readonly proxied: (header: string, annotated: string) => boolean;
 };
 
 export type SiteInput = {
@@ -46,6 +46,7 @@ export type SiteInput = {
   readonly reference: boolean;
   readonly call: CallMatcher;
   readonly kotlin: boolean;
+  readonly proxied: (header: string, annotated: string) => boolean;
 };
 
 export type MethodName = {

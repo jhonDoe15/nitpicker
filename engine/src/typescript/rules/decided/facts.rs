@@ -1,9 +1,9 @@
 //! `facts.mts` and `solve-facts.mts`: a condition as a term, what it tells when it held or failed, which earlier
 //! facts bear on a query, and the fact that decides it.
-use super::built::{any, has_models, model_reason, not, rebuilt, to_built, Built};
-use super::scan::{inside, Scan};
-use crate::solver::facts::solve_facts;
+use super::built::{Built, any, has_models, model_reason, not, rebuilt, to_built};
+use super::scan::{Scan, inside};
 use crate::solver::Verdict;
+use crate::solver::facts::solve_facts;
 use crate::typescript::rules::logic_terms::{Term, ValueModel};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::type_flags;
@@ -25,7 +25,9 @@ const REASON_TRIES: usize = 6;
 const DEFAULT_REASON: &str = "the conditions before it decide it together";
 
 fn names_of(root: &Built, names: &mut HashSet<String>) {
-    if root.kind() == "name" && let Some(value) = root.value() {
+    if root.kind() == "name"
+        && let Some(value) = root.value()
+    {
         names.insert(value.to_string());
     }
     for child in &root.children {
@@ -43,7 +45,13 @@ pub fn fact_of_term(raw: Built, holds: bool, reason: Option<String>) -> Fact {
     names_of(&raw, &mut names);
     let reads = reads_members(&raw);
     let built = if holds { raw } else { not(raw) };
-    Rc::new(Known { term: built.term(), built, names, reads_members: reads, reason })
+    Rc::new(Known {
+        term: built.term(),
+        built,
+        names,
+        reads_members: reads,
+        reason,
+    })
 }
 
 fn is_relation(node: Node) -> bool {
@@ -69,7 +77,9 @@ pub fn relevant_facts(facts: &[Fact], names: &HashSet<String>) -> Vec<Fact> {
     let mut reached = names.clone();
     let mut kept = vec![false; facts.len()];
     loop {
-        let joined: Vec<usize> = (0..facts.len()).filter(|index| !kept[*index] && facts[*index].names.iter().any(|name| reached.contains(name))).collect();
+        let joined: Vec<usize> = (0..facts.len())
+            .filter(|index| !kept[*index] && facts[*index].names.iter().any(|name| reached.contains(name)))
+            .collect();
         for index in &joined {
             kept[*index] = true;
         }
@@ -80,7 +90,12 @@ pub fn relevant_facts(facts: &[Fact], names: &HashSet<String>) -> Vec<Fact> {
             break;
         }
     }
-    let chosen: Vec<Fact> = facts.iter().enumerate().filter(|(index, _)| kept[*index]).map(|(_, known)| Rc::clone(known)).collect();
+    let chosen: Vec<Fact> = facts
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| kept[*index])
+        .map(|(_, known)| Rc::clone(known))
+        .collect();
     let skip = chosen.len().saturating_sub(MAX_FACTS);
     chosen.into_iter().skip(skip).collect()
 }
@@ -94,14 +109,20 @@ pub fn verdict_of(facts: &[Fact], query: &Built) -> Option<bool> {
     decided(solved(&terms, &query.term()))
 }
 
-/// `decidingFact`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
+/// `decidingFactWithin`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
 pub fn deciding_fact(facts: &[Fact], query: &Built, verdict: bool) -> (Option<String>, Option<Fact>) {
     let wanted = if verdict { Verdict::True } else { Verdict::False };
     let term = query.term();
-    if let Some(reason) = model_reason(query) && solved(&[], &term) == wanted {
+    if let Some(reason) = model_reason(query)
+        && solved(&[], &term) == wanted
+    {
         return (Some(reason.to_string()), None);
     }
-    let found = facts.iter().rev().take(REASON_TRIES).find(|known| solved(&[&known.term], &term) == wanted);
+    let found = facts
+        .iter()
+        .rev()
+        .take(REASON_TRIES)
+        .find(|known| solved(&[&known.term], &term) == wanted);
     match found {
         Some(known) => (known.reason.clone(), Some(Rc::clone(known))),
         None => (None, None),
@@ -116,7 +137,11 @@ impl<'s> Scan<'s, '_> {
     /// Order comparisons whose operands are not both numbers, by range.
     fn untyped_comparisons(&self, node: Node) -> HashSet<(u32, u32)> {
         let number = |side: Option<Node>| side.is_some_and(|side| self.is_typed(side, type_flags::NUMBER_LIKE));
-        inside(node).into_iter().filter(|child| is_relation(*child) && !(number(child.node("left")) && number(child.node("right")))).map(|child| (child.start(), child.end())).collect()
+        inside(node)
+            .into_iter()
+            .filter(|child| is_relation(*child) && !(number(child.node("left")) && number(child.node("right"))))
+            .map(|child| (child.start(), child.end()))
+            .collect()
     }
 
     /// `baseTerm`: order comparisons that are not over numbers become named atoms, then the value models and the
@@ -142,11 +167,19 @@ impl<'s> Scan<'s, '_> {
                 rebuilt
             })
         };
-        let unsteady: HashSet<(u32, u32)> = self.unsteady_reads(node).iter().map(|read| (read.start(), read.end())).collect();
+        let unsteady: HashSet<(u32, u32)> = self
+            .unsteady_reads(node)
+            .iter()
+            .map(|read| (read.start(), read.end()))
+            .collect();
         rebuilt(&modelled, &mut |current, children| {
             let rebuilt = current.with_children(children);
             let is_unsteady = current.kind() == "member" && unsteady.contains(&current.range.unwrap_or((0, 0)));
-            if is_unsteady { Built::new("call", None, vec![rebuilt]).with_range(current.range) } else { rebuilt }
+            if is_unsteady {
+                Built::new("call", None, vec![rebuilt]).with_range(current.range)
+            } else {
+                rebuilt
+            }
         })
     }
 
@@ -162,7 +195,13 @@ impl<'s> Scan<'s, '_> {
         let mut names = HashSet::new();
         names_of(&raw, &mut names);
         let built = if holds { condition } else { not(condition) };
-        Rc::new(Known { term: built.term(), built, names, reads_members: reads_members(&raw), reason })
+        Rc::new(Known {
+            term: built.term(),
+            built,
+            names,
+            reads_members: reads_members(&raw),
+            reason,
+        })
     }
 
     /// The names a condition's fact is about: `fact(node, ...).names`.
@@ -174,6 +213,9 @@ impl<'s> Scan<'s, '_> {
     }
 
     pub fn model_tags(&self, root: Node<'s>) -> std::collections::HashMap<(u32, u32), ValueModel> {
-        inside(root).into_iter().filter_map(|node| self.model_of(node).map(|model| ((node.start(), node.end()), model))).collect()
+        inside(root)
+            .into_iter()
+            .filter_map(|node| self.model_of(node).map(|model| ((node.start(), node.end()), model)))
+            .collect()
     }
 }

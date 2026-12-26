@@ -5,19 +5,27 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { POLICY_FILES } from '../../checks/policy-files.mts';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { strictEslintRuleIds } from '../policy/strict-rule-ids.mts';
-import { isStrictRule } from '../../strict-rules.mts';
+import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import type { ResolvedLayout } from '../typed/config-types.mts';
-import { resolveHeadPolicy } from '../typed/policy-views.mts';
-import { i18nOffRules, i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
+import { i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { i18nScopeConfigFor, isI18nProject } from './i18n-scope.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
-const resolveLayout: (layout?: { readonly sourceRoots?: string[] }) => ResolvedLayout =
-  untypedResolveLayout;
+const i18nOffRules = [
+  'blocklist-elements',
+  'enforce-id',
+  'enforce-message-types',
+  'enforce-plural-rules',
+  'no-camel-case',
+  'no-emoji',
+  'no-id',
+  'no-literal-string-in-object',
+  'prefer-formatted-message',
+];
 
 const layout = resolveLayout();
 const { linterConfigFor } = usePresetConfig('i18n');
@@ -133,16 +141,16 @@ describe('the rule decisions', () => {
   });
 
   it('holds every enabled rule to the strict gate without listing it among the always-on rules', () => {
-    expect(i18nRuleIds).not.toHaveLength(0);
-    expect(i18nOffRules).not.toHaveLength(0);
-    expect(i18nRuleIds.filter((id) => !isStrictRule(id))).toEqual([]);
+    expect(i18nRuleIds.filter((id) => id === 'formatjs/no-offset')).toEqual(['formatjs/no-offset']);
+    expect(i18nOffRules.filter((id) => id === 'no-emoji')).toEqual(['no-emoji']);
+    expect(i18nRuleIds.filter((id) => !isTypescriptStrictRule(id))).toEqual([]);
     expect(i18nRuleIds.filter((id) => strictEslintRuleIds.includes(id))).toEqual([]);
-    expect(i18nOffRules.filter((name) => isStrictRule(`formatjs/${name}`))).toEqual([]);
+    expect(i18nOffRules.filter((name) => isTypescriptStrictRule(`formatjs/${name}`))).toEqual([]);
   });
 
   it('runs every rule as an error', () => {
     const names = Object.keys(i18nRules);
-    expect(names).not.toHaveLength(0);
+    expect(names.filter((name) => name === 'no-offset')).toEqual(['no-offset']);
     expect(names.map((name) => [name, [settingOf(name)].flat()[0]])).toEqual(
       names.map((name) => [name, 'error']),
     );
@@ -222,7 +230,7 @@ describe('the i18n scope config', () => {
     const repositoryRoot = path.resolve(import.meta.dirname, '../../../../..');
 
     const files = [...sources, 'languages/typescript/preset/eslint-config/scope-support.mjs'];
-    expect(sources).not.toHaveLength(0);
+    expect(sources).toHaveLength(5);
     expect(files.filter((file) => !POLICY_FILES.includes(file))).toEqual([]);
     expect(
       files.filter(
@@ -264,7 +272,7 @@ describe('the preset config', () => {
   it('turns the i18n scope on when package.json lists react-intl', async () => {
     const config = await presetConfigFor({ manifest: intlManifest });
 
-    expect(i18nRuleIds).not.toHaveLength(0);
+    expect(i18nRuleIds.filter((id) => id === 'formatjs/no-offset')).toEqual(['formatjs/no-offset']);
     expect(i18nRuleIds.filter((id) => !ruleIdsOf(config).has(id))).toEqual([]);
   });
 

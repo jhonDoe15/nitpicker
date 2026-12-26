@@ -10,6 +10,10 @@ Nothing is silently skipped and nothing throws. The one exception is a head that
 each `e: file:line:column` error of kotlinc (or javac) is a `build/compile-error` finding at its
 line (exit 1), with one `kotlin/compile-failed-skipped` notice that the other checks did not run.
 
+A group of nitpicker's own Kotlin source checks that fails on a bug in nitpicker is one
+`kotlin/internal-error` tool error that names the group. A run over the whole project still lists the
+findings of the other checks; a comparison skips the Kotlin analyzer, as for any tool error.
+
 **A base whose tests fail (decision).** Failing tests are not a Gradle failure on the base when the
 fresh test reports of a `Test` task name them. The base runs with `--continue`, then once more
 with `-Pnitpicker.testsFailed=<project dirs>`: the init script disables every checked test task, the per-task PIT, the aggregate PIT and JaCoCo of the

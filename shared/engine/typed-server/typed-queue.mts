@@ -1,35 +1,14 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
-import { type Environment, definedEntries } from '../../processes/environment.mts';
+import { definedEntries } from '../../processes/environment.mts';
+import type { Semaphore } from '../../processes/memory/memory-lease.mts';
+import { whileHolds } from '../../traversal.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
-
-type Job = { readonly socket: Socket; readonly line: string };
-
-type Running = { readonly job: Job; readonly timer: NodeJS.Timeout };
-
-export type Engine = {
-  readonly child: ChildProcessWithoutNullStreams;
-  pending: string;
-  readonly release: () => void;
-};
-
-export type State = {
-  queue: readonly Job[];
-  running: Running | undefined;
-  engine: Engine | undefined;
-  closed: boolean;
-};
-
-export type Served = {
-  readonly state: State;
-  readonly binary: string;
-  readonly arguments: readonly string[];
-  readonly environment: Environment;
-  readonly limitMs: number;
-  readonly reserve?: (() => () => void) | undefined;
-};
+import { type Job, numbered, takeLiveJob, withLiveJob } from './typed-jobs.mts';
+import { watchSize } from './size/size-watch.mts';
+import type { Engine, Running, Served, State } from './typed-state.mts';
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });
@@ -39,33 +18,42 @@ function reply(socket: Socket, line: string): void {
   socket.end(`${line}\n`);
 }
 
-function finish(served: Served, line: string | undefined): void {
-  const { state } = served;
-  const { running } = state;
-  if (running === undefined) {
-    return;
-  }
+function finish(served: Served, running: Running, line: string | undefined): void {
   clearTimeout(running.timer);
-  state.running = undefined;
+  running.release();
+  served.state.running.delete(running.id);
   if (line === undefined) {
     running.job.socket.destroy();
   } else {
     reply(running.job.socket, line);
   }
-  next(served);
 }
 
-function stopEngine(served: Served, line: string | undefined): void {
+export function withdrawAsking(state: State): void {
+  state.asking?.abort();
+  state.asking = undefined;
+}
+
+function stopEngine(served: Served, timedOut: number | undefined, line: string | undefined): void {
   const { state } = served;
   const { engine } = state;
   state.engine = undefined;
   engine?.child.kill();
-  finish(served, line);
+  for (const running of [...state.running.values()]) {
+    finish(served, running, running.id === timedOut ? line : undefined);
+  }
+  next(served);
 }
 
-function isAnswer(line: string): boolean {
+function answeredId(line: string): number | undefined {
   const answer = valueOr(() => parseJson(line), undefined);
-  return typeof fieldOf(answer, 'status') === 'number';
+  const id = fieldOf(answer, 'id');
+  return typeof fieldOf(answer, 'status') === 'number' && typeof id === 'number' ? id : undefined;
+}
+
+function answeredRun({ running }: State, line: string): Running | undefined {
+  const id = answeredId(line);
+  return [...running.values()].find((call) => call.id === id);
 }
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
@@ -81,19 +69,42 @@ function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
       if (served.state.engine !== engine) {
         return;
       }
-      if (isAnswer(line)) {
-        finish(served, line);
-      } else {
-        stopEngine(served, undefined);
+      const running = answeredRun(served.state, line);
+      if (running === undefined) {
+        stopEngine(served, undefined, undefined);
+        return;
       }
+      finish(served, running, line);
+      next(served);
     }
   };
 }
 
 function stopIfCurrent(served: Served, engine: Engine): void {
   if (served.state.engine === engine) {
-    stopEngine(served, undefined);
+    stopEngine(served, undefined, undefined);
   }
+}
+
+function heldByCalls({ running }: State): number {
+  return [...running.values()].reduce((sum, { megabytes }) => sum + megabytes, 0);
+}
+
+function reserved(served: Served, pid: number | undefined): () => void {
+  const reservation = served.reserve?.();
+  if (reservation === undefined) {
+    return noRelease;
+  }
+  const { measure } = served;
+  return measure === undefined
+    ? reservation.release
+    : watchSize({
+        pid,
+        reservation,
+        measure,
+        everyMs: served.sampleMs,
+        heldByCalls: () => heldByCalls(served.state),
+      });
 }
 
 function startedEngine(served: Served): Engine {
@@ -102,7 +113,7 @@ function startedEngine(served: Served): Engine {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  const engine: Engine = { child, pending: '', release: served.reserve?.() ?? noRelease };
+  const engine: Engine = { child, pending: '', release: reserved(served, child.pid) };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', readAnswers(served, engine));
   child.stderr.resume();
@@ -118,44 +129,130 @@ function startedEngine(served: Served): Engine {
   return engine;
 }
 
-function takeLiveJob(state: State): Job | undefined {
-  const index = state.queue.findIndex(({ socket }) => !socket.destroyed);
-  const job = state.queue[index];
-  state.queue = index < 0 ? [] : state.queue.slice(index + 1);
-  return job;
-}
-
 function enqueue(state: State, job: Job): void {
   state.queue = [...state.queue, job];
 }
 
-function limitTimer(served: Served): NodeJS.Timeout {
+function limitTimer(served: Served, id: number): NodeJS.Timeout {
   const timer = setTimeout(() => {
     const limit = `the typed checks took longer than ${String(served.limitMs / 1000)} seconds`;
-    stopEngine(served, answerLine(1, limit));
+    stopEngine(served, id, answerLine(1, limit));
   }, served.limitMs);
   timer.unref();
   return timer;
 }
 
-function next(served: Served): void {
+type Lease = { readonly release: () => void; readonly megabytes: number };
+
+function dispatch(served: Served, job: Job, { release, megabytes }: Lease): void {
   const { state } = served;
-  if (state.running !== undefined || state.closed) {
+  const line = numbered(job.line, state.lastId + 1);
+  if (line === undefined) {
+    release();
+    reply(job.socket, answerLine(2, 'a typed job is a JSON object'));
     return;
   }
-  const job = takeLiveJob(state);
-  if (job === undefined) {
-    return;
-  }
+  state.lastId += 1;
   const engine = state.engine ?? startedEngine(served);
   state.engine = engine;
-  state.running = { job, timer: limitTimer(served) };
-  engine.child.stdin.write(`${job.line}\n`);
+  state.running.set(state.lastId, {
+    id: state.lastId,
+    job,
+    timer: limitTimer(served, state.lastId),
+    release,
+    megabytes,
+  });
+  engine.child.stdin.write(`${line}\n`);
+}
+
+function hasLiveJob(state: State): boolean {
+  return state.queue.some(({ socket }) => !socket.destroyed);
+}
+
+function granted(served: Served, asking: AbortController, release: () => void): void {
+  const { state } = served;
+  if (state.asking === asking) {
+    state.asking = undefined;
+  }
+  const job =
+    asking.signal.aborted || state.closed || state.running.size >= served.room.calls
+      ? undefined
+      : takeLiveJob(state);
+  if (job === undefined) {
+    release();
+  } else {
+    dispatch(served, job, { release, megabytes: served.room.megabytes });
+  }
+}
+
+async function roomGranted(served: Served, memory: Semaphore): Promise<boolean> {
+  const { state } = served;
+  if (state.asking !== undefined) {
+    return false;
+  }
+  const asking = new AbortController();
+  state.asking = asking;
+  let release: () => void;
+  try {
+    release = await memory.acquire(served.room.megabytes, asking.signal);
+  } catch {
+    if (state.asking === asking) {
+      state.asking = undefined;
+    }
+    return false;
+  }
+  granted(served, asking, release);
+  return true;
+}
+
+function hasRoomForJob({ state, room }: Served): boolean {
+  return !state.closed && state.running.size < room.calls && hasLiveJob(state);
+}
+
+function dispatchedUntilRoomIsNeeded(served: Served): Semaphore | undefined {
+  const { state, room } = served;
+  for (const current of whileHolds(served, hasRoomForJob)) {
+    if (state.running.size > 0 && room.memory !== undefined) {
+      return room.memory;
+    }
+    withLiveJob(state, (job) => {
+      dispatch(current, job, { release: noRelease, megabytes: 0 });
+    });
+  }
+  if (!hasLiveJob(state)) {
+    withdrawAsking(state);
+  }
+  return undefined;
+}
+
+async function askForRoom(served: Served, first: Semaphore): Promise<void> {
+  const asks = [first];
+  for (const memory of asks) {
+    if (!(await roomGranted(served, memory))) {
+      return;
+    }
+    const again = dispatchedUntilRoomIsNeeded(served);
+    if (again !== undefined) {
+      asks.push(again);
+    }
+  }
+}
+
+function next(served: Served): void {
+  const memory = dispatchedUntilRoomIsNeeded(served);
+  if (memory !== undefined) {
+    void askForRoom(served, memory);
+  }
 }
 
 function leave(served: Served, socket: Socket): void {
-  if (served.state.running?.job.socket === socket) {
-    stopEngine(served, undefined);
+  const { running } = served.state;
+  const alone =
+    running.size === 1 && [...running.values()].some(({ job }) => job.socket === socket);
+  if (alone) {
+    stopEngine(served, undefined, undefined);
+  } else if (!hasLiveJob(served.state)) {
+    withdrawAsking(served.state);
   }
 }
 

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { futuresWithoutException as untypedFuturesWithoutException } from './future-completions.mts';
-
-const futuresWithoutException: Check<Ruled> = untypedFuturesWithoutException;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { futuresWithoutException } from './future-completions.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);
@@ -77,6 +75,18 @@ describe('futuresWithoutException', () => {
     [
       'a class property used as a latch',
       'class Gate {\n    private val ready = CompletableDeferred<Unit>()\n\n    fun onReady() {\n        ready.complete(Unit)\n    }\n\n    suspend fun await() = ready.await()\n}\n',
+    ],
+  ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+});
+
+describe('a builder or a future with nothing to settle', () => {
+  it.each([
+    ['an import of a builder at the end of a file', 'import kotlin.coroutines.suspendCoroutine\n'],
+    [
+      'a future built from another value',
+      'fun f(client: Client) {\n    val reply = CompletableFuture<String>(client)\n    client.onReply { reply.complete(it) }\n}\n',
     ],
   ])('passes %s', (_name, source) => {
     expect(lines(source)).toEqual([]);

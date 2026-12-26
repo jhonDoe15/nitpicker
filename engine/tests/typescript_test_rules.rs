@@ -1,14 +1,15 @@
-//! The test-quality and test-assertion rules on the engine against what their ESLint-plugin rules report for the same
-//! files. The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rules>`, run from the folder of
-//! `no-test-helpers-in-source` for that rule, so the paths it sees are the file names, and with the files of
-//! `no-interval-polling-in-tests` read from a copy outside any `tests/fixtures` folder, which that rule skips. The files
-//! of `integration-test-uses-approved-harness` are read from a copy under `test/integration/`, where that rule looks.
+//! The test-quality and test-assertion rules on the engine against what the ESLint version of the rules reported for
+//! the same files. `no-test-helpers-in-source` runs from its own folder, so the paths it sees are the file names, and
+//! the files of `no-interval-polling-in-tests` are read from a copy outside any `tests/fixtures` folder, which that
+//! rule skips. The files of `integration-test-uses-approved-harness` are read from a copy under `test/integration/`,
+//! where that rule looks.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 31] = [
+const RULES: [&str; 34] = [
     "bounded-container-teardown",
     "container-pause-requires-finally-unpause",
     "fake-timers-require-restore",
@@ -33,6 +34,9 @@ const RULES: [&str; 31] = [
     "no-test-helpers-in-source",
     "no-test-retry",
     "no-uncleared-shared-mock",
+    "no-undefined-orm-filter",
+    "no-unhandled-request-passthrough",
+    "no-moving-image-in-tests",
     "no-uninjectable-delay",
     "no-unowned-async-assertion",
     "no-unpinned-assertion",
@@ -61,19 +65,29 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 fn listed(fixtures: &Path) -> Vec<String> {
     let mut lines = Vec::new();
     for rule in RULES {
-        let mut names: Vec<String> =
-            std::fs::read_dir(fixtures.join(rule)).expect("rule fixtures").map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(fixtures.join(rule))
+            .expect("rule fixtures")
+            .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
         let setting = |name: &str| match rule {
             PATH_RULE => format!("\t{rule}.path={name}"),
             INTEGRATION_RULE => format!("\t{rule}.integration=true"),
-            TIMEOUT_RULE if name.contains(".e2e.") => format!("\t{rule}.test-ceiling=180000\t{rule}.hook-ceiling=300000"),
+            TIMEOUT_RULE if name.contains(".e2e.") => {
+                format!("\t{rule}.test-ceiling=180000\t{rule}.hook-ceiling=300000")
+            }
             TIMEOUT_RULE => format!("\t{rule}.test-ceiling=10000\t{rule}.hook-ceiling=10000"),
             PROCESS_TIMEOUT_RULE => format!("\t{rule}.timeout=10000"),
             STUB_RULE => format!("\t{rule}.globals=true\t{rule}.envs=true"),
             _ => String::new(),
         };
-        lines.extend(names.iter().map(|name| format!("{}\t{rule}/{name}{}", fixtures.join(rule).join(name).display(), setting(name))));
+        lines.extend(names.iter().map(|name| {
+            format!(
+                "{}\t{rule}/{name}{}",
+                fixtures.join(rule).join(name).display(),
+                setting(name)
+            )
+        }));
     }
     lines
 }
@@ -84,12 +98,23 @@ fn test_rules_report_what_the_eslint_rules_report() {
     let fixtures = root.join("fixtures").join("typescript-test-rules");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-test-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", &RULES.join(","), "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-test-rules.json")).expect("expected")).expect("json");
-    let reporting: std::collections::BTreeSet<String> = expected.iter().filter_map(|row| row[1].as_str()).map(str::to_string).collect();
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
+    let expected: Vec<Row> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("typescript-test-rules.json")).expect("expected"),
+    )
+    .expect("json");
+    let reporting: std::collections::BTreeSet<String> = expected
+        .iter()
+        .filter_map(|row| row[1].as_str())
+        .map(str::to_string)
+        .collect();
     assert_eq!(sorted(found), sorted(expected));
     assert_eq!(reporting.len(), RULES.len(), "every rule reports in the fixtures");
 }

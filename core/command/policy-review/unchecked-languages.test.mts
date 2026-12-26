@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  temporaryRootMaker,
-  writeFiles,
-} from '../../../languages/java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker, writeFiles } from '../../test-support/temporary-roots.mts';
 import { uncheckedLanguageNotices } from './unchecked-languages.mts';
 
 const makeRoot = temporaryRootMaker('unchecked-languages-');
@@ -90,6 +87,16 @@ describe('uncheckedLanguageNotices', () => {
     ];
 
     expect(notices(quiet, { preset: 'java', exclude: ['scripts/**'] })).toEqual([]);
+  });
+
+  it('names several project folders together', () => {
+    const root = projectRoot({ 'a/package.json': '{}', 'b/package.json': '{}' });
+
+    expect(notices(['b/x.ts', 'a/y.ts'], { preset: 'java', root })).toEqual([
+      '2 changed TypeScript files are in a language the java preset does not check, so nothing checks them: ' +
+        'a/y.ts, b/x.ts. To check them, list those folders in "projects" of nitpicker.config.json, ' +
+        'for example "projects": [".", "a", "b"]; to leave them unchecked, list them in "exclude" in nitpicker.config.json.',
+    ]);
   });
 
   it('lists three files and counts the rest', () => {

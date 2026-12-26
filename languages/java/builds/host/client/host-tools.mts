@@ -1,13 +1,13 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { locateBinary } from '../../../maven/programs/probe/java-probe-cache.mts';
 import { hostsDirectory } from '../config/host-config.mts';
 import { dispatchToHost, onlyPlainOptions } from './host-client.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
-type ToolOptions = Parameters<JavaSpawn>[2] & { readonly stdoutFile?: string };
+export type ToolOptions = Parameters<JavaSpawn>[2] & { readonly stdoutFile?: string };
 
 const HOSTED_PROVIDERS = new Set(['javac', 'jdeps']);
 const WINDOWS_SUFFIX = /\.exe$/u;
@@ -96,26 +96,40 @@ function argumentFileTokens(args: readonly string[]): string[] | undefined {
     : parsed.flat().filter((t) => t !== undefined);
 }
 
+function providerOf(command: string): { name: string; java: string } | undefined {
+  const name = path.basename(command).replace(WINDOWS_SUFFIX, '');
+  const binary = HOSTED_PROVIDERS.has(name) ? locateBinary(command) : undefined;
+  if (binary === undefined) {
+    return undefined;
+  }
+  const java = path.join(path.dirname(binary), 'java');
+  return existsSync(java) ? { name, java } : undefined;
+}
+
+function servable(options: ToolOptions): boolean {
+  const stdout = Array.isArray(options.stdio) ? options.stdio[1] : undefined;
+  return (
+    onlyPlainOptions(options, ['stdio', 'stdoutFile']) &&
+    (typeof stdout !== 'number' || options.stdoutFile !== undefined)
+  );
+}
+
 function hostedProvider(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> | undefined {
-  const name = path.basename(command).replace(WINDOWS_SUFFIX, '');
-  const binary = HOSTED_PROVIDERS.has(name) ? locateBinary(command) : undefined;
-  const java = binary === undefined ? undefined : path.join(path.dirname(binary), 'java');
-  const stdout = Array.isArray(options.stdio) ? options.stdio[1] : undefined;
+): SpawnResult | undefined {
+  const provider = providerOf(command);
   const fileTokens = argumentFileTokens(args);
   if (
+    provider === undefined ||
     fileTokens === undefined ||
-    !onlyPlainOptions(options, ['stdio', 'stdoutFile']) ||
-    java === undefined ||
-    !existsSync(java) ||
     typeof options.cwd !== 'string' ||
-    (typeof stdout === 'number' && options.stdoutFile === undefined)
+    !servable(options)
   ) {
     return undefined;
   }
+  const { name, java } = provider;
   return dispatchToHost({
     java,
     jvmArgs: [],
@@ -125,6 +139,8 @@ function hostedProvider(
     checked: [...args, ...fileTokens],
     timeout: options.timeout,
     label: name,
+    waitWhenBusy: true,
+    pooled: false,
   });
 }
 
@@ -132,7 +148,7 @@ export function hostedToolRun(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> | undefined {
+): SpawnResult | undefined {
   return hostsDirectory() === undefined ? undefined : hostedProvider(command, args, options);
 }
 
@@ -140,6 +156,6 @@ export function hostedToolSpawn(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> {
+): SpawnResult {
   return hostedToolRun(command, args, options) ?? spawnSync(command, [...args], options);
 }

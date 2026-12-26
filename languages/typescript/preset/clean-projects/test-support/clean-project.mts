@@ -12,9 +12,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll } from 'vitest';
-import { containedPath as untypedContainedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { runCli } from '../../../../../core/cli.mts';
-import type { ExitCode } from '../../../../../core/cli-context.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -22,17 +21,11 @@ import {
   parseJson,
   textOf,
 } from '../../../../../shared/values/readers.mts';
-import { withDefaultAnalyzerParallelism as untypedWithDefaultAnalyzerParallelism } from '../../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import {
-  copyGitTemplate as untypedCopyGitTemplate,
-  createGitTemplate as untypedCreateGitTemplate,
+  copyGitTemplate,
+  createGitTemplate,
 } from '../../../../../core/diff/git/test-support/git-repository.mts';
-
-const withDefaultAnalyzerParallelism: <Result>(run: () => Result) => Result =
-  untypedWithDefaultAnalyzerParallelism;
-export const createGitTemplate: () => string = untypedCreateGitTemplate;
-const containedPath: (root: string, name: string) => string = untypedContainedPath;
-const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const GIT_TIMEOUT_MS = 30_000;
@@ -109,21 +102,22 @@ export function useCleanProjects(environment: NodeJS.ProcessEnv): {
   };
 }
 
-export function runNitpicker(
+export async function runNitpicker(
   root: string,
   argumentsList: readonly string[],
-): { exitCode: ExitCode; stdoutText: string; stderrText: string } {
+): Promise<{ exitCode: number; stdoutText: string; stderrText: string }> {
   let stdoutText = '';
   let stderrText = '';
-  const exitCode = withDefaultAnalyzerParallelism(() =>
-    runCli({
-      arguments_: argumentsList,
-      environment: { NO_COLOR: '1' },
-      currentProjectRoot: root,
-      stdout: { write: (text: string) => (stdoutText += text) },
-      stderr: { write: (text: string) => (stderrText += text) },
-      progress: { write: () => undefined },
-    }),
+  const exitCode = await withDefaultAnalyzerParallelism(
+    async () =>
+      await runCli({
+        arguments_: argumentsList,
+        environment: { NO_COLOR: '1' },
+        currentProjectRoot: root,
+        stdout: { write: (text: string) => (stdoutText += text) },
+        stderr: { write: (text: string) => (stderrText += text) },
+        progress: { write: () => undefined },
+      }),
   );
   return { exitCode, stdoutText, stderrText };
 }
@@ -132,15 +126,17 @@ export function readReport(root: string, ...segments: string[]): unknown {
   return parseJson(readFileSync(containedPath(root, path.join(...segments)), 'utf8'));
 }
 
-export function runSnapshot(
+export async function runSnapshot(
   root: string,
   extraArguments: readonly string[] = [],
-): ReturnType<typeof runNitpicker> & {
-  readonly summary: unknown;
-  readonly toolErrors: unknown;
-  readonly findings: unknown;
-} {
-  const result = runNitpicker(root, [
+): Promise<
+  Awaited<ReturnType<typeof runNitpicker>> & {
+    readonly summary: unknown;
+    readonly toolErrors: unknown;
+    readonly findings: unknown;
+  }
+> {
+  const result = await runNitpicker(root, [
     '--all',
     '--output',
     path.join(root, 'reports/snapshot'),

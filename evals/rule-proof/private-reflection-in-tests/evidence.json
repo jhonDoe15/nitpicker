@@ -1,0 +1,149 @@
+{
+  "id": "private-reflection-in-tests",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "halo-thumbnail-seeded: not checked: application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered)"
+  ],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "halo-thumbnail-cache",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "15dafae83396",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java",
+          "line": 902,
+          "message": "This test reaches the private `thumbnailCache` of DefaultThumbnailService by reflection, so DefaultThumbnailService cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "135b339ca996",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java",
+          "line": 907,
+          "message": "This test reaches the private `attachmentPermalinkIndex` of DefaultThumbnailService by reflection, so DefaultThumbnailService cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "seata-console",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "f3dd8d5e52e2",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/security/AuthenticationBehaviorTest.java",
+          "line": 113,
+          "message": "This test reaches the private `password` of CustomUserDetailsServiceImpl by reflection, so CustomUserDetailsServiceImpl cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f7f53e17a58",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/utils/JwtTokenUtilsTest.java",
+          "line": 41,
+          "message": "This test reaches the private `secretKey` of JwtTokenUtils by reflection, so JwtTokenUtils cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "73b529650475",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/utils/JwtTokenUtilsTest.java",
+          "line": 47,
+          "message": "This test reaches the private `secretKey` of JwtTokenUtils by reflection, so JwtTokenUtils cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "01a9b910aebb",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/utils/JwtTokenUtilsTest.java",
+          "line": 58,
+          "message": "This test reaches the private `secretKey` of JwtTokenUtils by reflection, so JwtTokenUtils cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "610e5801c70d",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/utils/JwtTokenUtilsTest.java",
+          "line": 58,
+          "message": "This test reaches the private `secretKey` of JwtTokenUtils by reflection, so JwtTokenUtils cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "abb2cef2f3c3",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "console/src/test/java/org/apache/seata/console/utils/JwtTokenUtilsTest.java",
+          "line": 91,
+          "message": "This test reaches the private `secretKey` of JwtTokenUtils by reflection, so JwtTokenUtils cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "halo-thumbnail-seeded",
+      "kind": "seeded",
+      "total": 3,
+      "findings": [
+        {
+          "key": "afd3a1ef7e17",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java",
+          "line": 69,
+          "message": "This test reaches the private `inProgress` of DefaultLocalThumbnailService by reflection, so DefaultLocalThumbnailService cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "15dafae83396",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java",
+          "line": 902,
+          "message": "This test reaches the private `thumbnailCache` of DefaultThumbnailService by reflection, so DefaultThumbnailService cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        },
+        {
+          "key": "135b339ca996",
+          "rule": "ReflectionOnPrivateMemberInTest",
+          "file": "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java",
+          "line": 907,
+          "message": "This test reaches the private `attachmentPermalinkIndex` of DefaultThumbnailService by reflection, so DefaultThumbnailService cannot change behind its interface. Test it through a method callers use, or move the hidden logic into a class of its own with its own interface.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": [
+        "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered)"
+      ]
+    }
+  ]
+}

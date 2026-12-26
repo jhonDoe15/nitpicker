@@ -1,32 +1,32 @@
 //! Small pieces of tree shape that checks on calls and declarations share.
 use super::Context;
-use crate::engine::source::{ancestor, named_children};
+pub use crate::java::helpers::arguments;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
 
-/// The arguments of a call or class creation, without comments.
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// javac puts a method call at its opening parenthesis.
 pub fn open_paren(call: Node) -> usize {
-    call.child_by_field_name("arguments").map_or(call.start_byte(), |list| list.start_byte())
+    call.child_by_field_name("arguments")
+        .map_or(call.start_byte(), |list| list.start_byte())
 }
 
 pub fn new_keyword(creation: Node) -> usize {
-    crate::engine::source::children(creation).into_iter().find(|part| part.kind() == "new").map_or(creation.start_byte(), |new| new.start_byte())
+    first_of_kind(creation, "new")
 }
 
-pub fn name_text<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
+/// Where the first child of the kind starts, or the node itself without one.
+pub fn first_of_kind(node: Node, kind: &str) -> usize {
+    crate::engine::source::children(node)
+        .into_iter()
+        .find(|part| part.kind() == kind)
+        .map_or(node.start_byte(), |part| part.start_byte())
 }
 
-/// The method or constructor around a node, crossing class bodies.
-pub fn enclosing_method(node: Node) -> Option<Node> {
-    ancestor(node, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"])
+pub fn name_text<'f>(context: &'f Context, named: Node) -> &'f str {
+    named
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name))
 }
 
 pub fn enclosing_class(context: &Context, node: Node) -> Option<String> {
@@ -48,7 +48,7 @@ pub fn is_exactly(context: &Context, expression: Node, class: &str) -> Option<bo
     }
 }
 
-pub fn only_argument<'t>(call: Node<'t>) -> Option<Node<'t>> {
+pub fn only_argument(call: Node<'_>) -> Option<Node<'_>> {
     match arguments(call).as_slice() {
         [only] => Some(*only),
         _ => None,
@@ -56,13 +56,18 @@ pub fn only_argument<'t>(call: Node<'t>) -> Option<Node<'t>> {
 }
 
 fn token_of(node: Node, kind: &str) -> Option<usize> {
-    crate::engine::source::children(node).into_iter().find(|part| part.kind() == kind).map(|part| part.start_byte())
+    crate::engine::source::children(node)
+        .into_iter()
+        .find(|part| part.kind() == kind)
+        .map(|part| part.start_byte())
 }
 
 /// javac's preferred position of an expression: where its diagnostic points.
 pub fn preferred(node: Node) -> usize {
     let at = match node.kind() {
-        "binary_expression" | "assignment_expression" | "unary_expression" => node.child_by_field_name("operator").map(|operator| operator.start_byte()),
+        "binary_expression" | "assignment_expression" | "unary_expression" => node
+            .child_by_field_name("operator")
+            .map(|operator| operator.start_byte()),
         "update_expression" => token_of(node, "++").or_else(|| token_of(node, "--")),
         "ternary_expression" => token_of(node, "?"),
         "method_invocation" => Some(open_paren(node)),

@@ -45,3 +45,13 @@ describe('outsideRootsNotices', () => {
     expect(outsideRootsNotices(['lib/a.ts'], { exclude: ['lib/**'] })).toEqual([]);
   });
 });
+
+describe('outsideRootsNotices without a configured layout', () => {
+  it('uses the default roots when there is no head policy', () => {
+    expect(outsideRootsNotices(['src/a.ts', 'lib/b.ts'], undefined)).toHaveLength(1);
+  });
+
+  it('covers every file when the project root is a source root', () => {
+    expect(outsideRootsNotices(['lib/b.ts'], { layout: { sourceRoots: ['.'] } })).toEqual([]);
+  });
+});

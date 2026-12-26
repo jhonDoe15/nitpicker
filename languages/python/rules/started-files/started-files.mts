@@ -1,14 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import {
-  depthFirst,
-  readTextIfExists,
-  shellCommands,
-  workflowCommands,
-  type CommandNode,
-} from './typed/started-views.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
+import { readTextIfExists } from '../../../../shared/filesystem.mts';
+import { shellCommands } from '../../../../shared/started-files/shell-commands.mts';
+import { workflowCommands } from '../../../../shared/started-files/workflow-commands.mts';
+import type { CommandNode } from './typed/started-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { tomlTable } from '../../adapters/configuration/project-files.mts';
+import { ASSIGNMENT_PREFIX } from '../../../../shared/patterns/text-patterns.mts';
 
 const PYPROJECT = 'pyproject.toml';
 const WORKFLOWS = '.github/workflows';
@@ -17,7 +16,6 @@ const LAUNCHERS = new Set(['uv', 'poetry', 'pipenv', 'pdm', 'hatch']);
 const PYTHON = /^(?:python3?(?:\.\d+)?|py)$/u;
 const MODULE_NAME = /^[A-Za-z_][\w.]*$/u;
 const UNRESOLVED = /[$*{}`]/u;
-const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
 const DESCRIPTIVE_KEYS = new Set(['description', 'help', 'name', 'version', 'readme', 'license']);
 
 function workflowTexts(projectRoot: string): string[] {
@@ -49,7 +47,7 @@ function commandStrings(root: unknown): string[] {
 }
 
 function afterLauncher(tokens: readonly string[]): readonly string[] {
-  const first = tokens.findIndex((token) => !ASSIGNMENT.test(token));
+  const first = tokens.findIndex((token) => !ASSIGNMENT_PREFIX.test(token));
   const rest = first < 0 ? [] : tokens.slice(first);
   const launcher = LAUNCHERS.has(rest[0] ?? '') && rest[1] === 'run';
   return launcher ? rest.slice(2) : rest;

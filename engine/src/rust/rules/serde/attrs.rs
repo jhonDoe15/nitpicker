@@ -55,12 +55,22 @@ impl Attributes {
         self.serde.iter().any(|entry| entry.key == key)
     }
 
+    pub fn aliases(&self) -> impl Iterator<Item = &str> {
+        self.serde
+            .iter()
+            .filter(|entry| entry.key == "alias")
+            .filter_map(|entry| entry.value.as_deref())
+    }
+
     /// The value of a `#[serde(..)]` entry as deserializing reads it: `key = ".."`, or the
     /// `deserialize` part of `key(serialize = "..", deserialize = "..")`.
     pub fn value(&self, key: &str) -> Option<&str> {
         let entry = self.serde.iter().find(|entry| entry.key == key)?;
         let split = entry.inner.iter().find(|inner| inner.key == "deserialize");
-        entry.value.as_deref().or_else(|| split.and_then(|inner| inner.value.as_deref()))
+        entry
+            .value
+            .as_deref()
+            .or_else(|| split.and_then(|inner| inner.value.as_deref()))
     }
 }
 
@@ -102,23 +112,41 @@ pub fn entries(text: &str) -> Vec<Entry> {
         start = at + 1;
     }
     items.push(&text[start..]);
-    items.into_iter().filter(|item| !item.trim().is_empty()).map(entry).collect()
+    items
+        .into_iter()
+        .filter(|item| !item.trim().is_empty())
+        .map(entry)
+        .collect()
 }
 
 fn entry(item: &str) -> Entry {
-    let mark = outer(item).into_iter().find(|(_, character)| matches!(*character, '=' | '('));
+    let mark = outer(item)
+        .into_iter()
+        .find(|(_, character)| matches!(*character, '=' | '('));
     let key = |end: usize| item[..end].trim().to_string();
     match mark {
         Some((at, '=')) => {
             let value = item[at + 1..].trim();
             let unquoted = value.strip_prefix('"').and_then(|value| value.strip_suffix('"'));
             let value = Some(unquoted.unwrap_or(value).to_string());
-            Entry { key: key(at), value, inner: Vec::new() }
+            Entry {
+                key: key(at),
+                value,
+                inner: Vec::new(),
+            }
         }
         Some((at, _)) => {
             let close = item.rfind(')').filter(|close| *close > at).unwrap_or(item.len());
-            Entry { key: key(at), value: None, inner: entries(&item[at + 1..close]) }
+            Entry {
+                key: key(at),
+                value: None,
+                inner: entries(&item[at + 1..close]),
+            }
         }
-        None => Entry { key: key(item.len()), value: None, inner: Vec::new() },
+        None => Entry {
+            key: key(item.len()),
+            value: None,
+            inner: Vec::new(),
+        },
     }
 }

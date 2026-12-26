@@ -64,12 +64,14 @@ directory>` or `test-runs/unittest_timings.py <report> discover` (unittest's own
   (`crap-coverage-unknown`). Exit status 5 (no tests collected) is accepted; any other
   non-zero status is a tool error. A snapshot where no test ran has an enforceable
   `python/no-tests-ran` finding: it is new, and so fails, only when the change removed the last
-  tests, and a project that has none on both sides is unaffected. coverage.py 7.6 or newer is
-  needed for the per-function data.
+  tests, and a project that has none on both sides is unaffected. Every production file the
+  project does not omit counts as not covered when no test ran it, also when the tests measured
+  no source file at all; after failing tests, a report without any data is `coverage-failed`.
+  coverage.py 7.6 or newer is needed for the per-function data.
 - **Coverage findings.** The JSON report is ingested by `languages/python/ingest/coverage-reports/coverage-json.mts`:
   `line-coverage` per file (a metric, as for JaCoCo and lcov) and `uncovered-function` for each
-  function none of whose statements ran. Both are descriptive; PY3 turns the same report into CRAP
-  and PY4 into changed-branch coverage (slice 4 below). The JSON also carries the per-line branch data
+  function none of whose statements ran. Both are descriptive; slice 3 turns the same report into CRAP
+  and slice 4 into changed-branch coverage. The JSON also carries the per-line branch data
   (`executed_branches`, `missing_branches`) those slices need, which is why it was chosen over lcov.
   Paths are made project-relative.
 - **Tool failures.** Anything that goes wrong on either snapshot becomes a `tool-error` finding with
@@ -86,4 +88,4 @@ directory>` or `test-runs/unittest_timings.py <report> discover` (unittest's own
   exits 2 when nothing new failed and no head test failed (failing head tests exit 1), and a snapshot with a tool error is not compared, as for Java; the other analyzer is.
 - **Not included.** Multi-project
   repositories are analyzed one project root at a time. On Windows, CI runs a sample project
-  ([compatibility](compatibility.md)). Mutation testing there needs WSL (see slice 6).
+  ([compatibility](../compatibility.md)). Mutation testing there needs WSL (see slice 6).

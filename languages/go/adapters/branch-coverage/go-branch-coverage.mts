@@ -1,9 +1,7 @@
-import { blockAt, blockStartingIn } from '../typed/go-readers.mts';
-import {
-  branchCoverageFindings,
-  formatAgnosticText,
-  hashIdentity,
-} from '../typed/shared-readers.mts';
+import { blockAt, blockStartingIn } from './coverage-profile.mts';
+import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
+import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
+import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
 import type {
   Arm,
   Branch,
@@ -18,7 +16,8 @@ const TOOL = 'coverage';
 const LABEL_LIMIT = 60;
 
 function shortLabel(label: string) {
-  return label.length > LABEL_LIMIT ? `${label.slice(0, LABEL_LIMIT)}…` : label;
+  const points = Array.from(label);
+  return points.length > LABEL_LIMIT ? `${points.slice(0, LABEL_LIMIT).join('')}…` : label;
 }
 
 type KnownArm = { label: string; count: number; fellThrough: number };

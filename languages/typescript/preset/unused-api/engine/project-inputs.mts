@@ -1,13 +1,14 @@
 import path from 'node:path';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { olderDefaults } from '../../../adapters/typecheck/project-defaults/older-defaults.mts';
 import { optionOverrides } from '../../../typescript-api/typescript7-options.mts';
 import type { ProgramInputs } from '../program.mts';
 import type { ContextLayout, FileInfo } from '../typed/context-types.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';
 import { fileEntry, isOwnablePath } from '../context.mts';
 
-type FileInput = Pick<FileInfo, 'path' | 'role' | 'packageDir' | 'insideProject'> & {
+type FileInput = Pick<FileInfo, 'role' | 'packageDir'> & {
   readonly ownable: boolean;
 };
 
@@ -54,6 +55,13 @@ function typescript7Options(options: ProgramInputs['options']): Readonly<Record<
   };
 }
 
+function wholeDiskRoot(
+  rootDir: string | undefined,
+  projectRoot: string,
+): Readonly<Record<string, string>> {
+  return rootDir === undefined ? { rootDir: path.parse(path.resolve(projectRoot)).root } : {};
+}
+
 export function engineProjectConfig(
   { parsed, options, rootNames }: ProgramInputs,
   { configPath, projectRoot }: { readonly configPath: string; readonly projectRoot: string },
@@ -61,13 +69,15 @@ export function engineProjectConfig(
   return {
     extends: path.resolve(configPath),
     compilerOptions: {
+      ...olderDefaults(configPath, options),
       noEmit: true,
       allowJs: true,
       checkJs: false,
       skipLibCheck: true,
       types: [],
-      typeRoots: ts.getEffectiveTypeRoots(options, ts.sys) ?? [],
+      typeRoots: [...new Set(ts.getEffectiveTypeRoots(options, ts.sys))],
       ...(parsed.options.jsx === undefined ? { jsx: 'react-jsx' } : {}),
+      ...wholeDiskRoot(options.rootDir, projectRoot),
       paths: absolutePaths(options.paths ?? {}, pathsBaseOf(options, projectRoot)),
       ...typescript7Options(options),
     },
@@ -91,13 +101,11 @@ export function engineFiles({
     ]),
   );
   const input = Object.fromEntries(
-    [...entries].map(([fileName, { path: file, role, packageDir, insideProject }]) => [
+    [...entries].map(([fileName, { role, packageDir }]) => [
       fileName,
       {
-        path: file,
         role,
         packageDir,
-        insideProject,
         ownable: isOwnablePath(entries.get(fileName), layout),
       },
     ]),

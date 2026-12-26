@@ -8,7 +8,7 @@ import {
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
-import { fakeJvmTools } from '../../../../core/fix/test-support/tool-views.mts';
+import { fakeJvmTools } from '../test-support/fake-jvm-tools.mts';
 import type { FileMap } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
@@ -33,7 +33,7 @@ const BASE_OPTIONS = {
   selectedRules: undefined,
 } as const;
 
-function fixTopic(
+async function fixTopic(
   base: FileMap,
   changes: FileMap,
   config: unknown,
@@ -42,7 +42,7 @@ function fixTopic(
   const repository = createGitRepository(base, { baseRef: 'base' });
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, changes);
-  const result = fixWorkingTree({
+  const result = await fixWorkingTree({
     ...BASE_OPTIONS,
     repositoryRoot: repository.root,
     projectRoot: repository.root,
@@ -65,8 +65,8 @@ function fixTopic(
 }
 
 describe('--fix runs the JVM recipes before the formatter', () => {
-  it.each(Object.entries(BUILDS))('fixes lowercase long suffixes on %s', (_, build) => {
-    const { result, read } = fixTopic(
+  it.each(Object.entries(BUILDS))('fixes lowercase long suffixes on %s', async (_, build) => {
+    const { result, read } = await fixTopic(
       build,
       { [`${JAVA}/New.java`]: 'class  New { long a = 1l; String s = "2l"; }\n' },
       { preset: 'java' },
@@ -80,8 +80,8 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       notes: [`google-java-format rewrote ${JAVA}/New.java`],
     });
   });
-  it('ends a Kotlin file with a line break and leaves Java long suffixes to the java preset', () => {
-    const { result, read } = fixTopic(
+  it('ends a Kotlin file with a line break and leaves Java long suffixes to the java preset', async () => {
+    const { result, read } = await fixTopic(
       BUILDS.gradle,
       { [`${KT}/New.kt`]: 'class New', [`${JAVA}/J.java`]: 'class J { long a = 1l; }\n' },
       { preset: 'kotlin' },
@@ -95,7 +95,7 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       `${KT}/New.kt:1 detekt/detekt.style.NewLineAtEndOfFile (kotlin-final-newline)`,
     ]);
   });
-  it.each(Object.entries(BUILDS))('applies the Kotlin source recipes on %s', (_, build) => {
+  it.each(Object.entries(BUILDS))('applies the Kotlin source recipes on %s', async (_, build) => {
     const source = [
       'package demo',
       '',
@@ -108,7 +108,11 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       '}',
       '',
     ].join('\n');
-    const { result, read } = fixTopic(build, { [`${KT}/New.kt`]: source }, { preset: 'kotlin' });
+    const { result, read } = await fixTopic(
+      build,
+      { [`${KT}/New.kt`]: source },
+      { preset: 'kotlin' },
+    );
 
     const lines = read(`${KT}/New.kt`)
       .split('\n')
@@ -132,8 +136,8 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       `${KT}/New.kt:3 detekt/detekt.style.MayBeConst (kotlin-may-be-const)`,
     ]);
   });
-  it('fixes nothing in a file outside the source sets', () => {
-    const { result, read } = fixTopic(
+  it('fixes nothing in a file outside the source sets', async () => {
+    const { result, read } = await fixTopic(
       BUILDS.gradle,
       { 'scripts/Tool.java': 'class Tool { long a = 1l; }\n' },
       { preset: 'java' },
@@ -144,12 +148,12 @@ describe('--fix runs the JVM recipes before the formatter', () => {
   });
   it.each(Object.entries(BUILDS))(
     'runs the Spring recipes on changed config files only when the rule is selected (%s)',
-    (_, build) => {
+    async (_, build) => {
       const name = 'src/main/resources/application.yml';
       const text = 'spring:\n  jpa:\n    hibernate:\n      ddl-auto: update\n';
       const files = { [name]: text, [`${JAVA}/New.java`]: 'class  New {}\n' };
-      const untouched = fixTopic(build, files, { preset: 'java' });
-      const fixed = fixTopic(
+      const untouched = await fixTopic(build, files, { preset: 'java' });
+      const fixed = await fixTopic(
         build,
         files,
         { preset: 'kotlin' },
@@ -166,9 +170,9 @@ describe('--fix runs the JVM recipes before the formatter', () => {
   );
   it.each(Object.entries(BUILDS))(
     'deletes a doc comment that restates the name on %s',
-    (_, build) => {
+    async (_, build) => {
       const source = 'class New {\n    /** Gets the id. */\n    int getId() { return 1; }\n}\n';
-      const { result, read } = fixTopic(
+      const { result, read } = await fixTopic(
         build,
         { [`${JAVA}/New.java`]: source },
         { preset: 'java' },
@@ -180,8 +184,8 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       ]);
     },
   );
-  it('deletes a KDoc that restates the name in a Kotlin project', () => {
-    const { result, read } = fixTopic(
+  it('deletes a KDoc that restates the name in a Kotlin project', async () => {
+    const { result, read } = await fixTopic(
       BUILDS.gradle,
       { [`${KT}/New.kt`]: 'class New {\n    /** The id. */\n    val id = 1\n}\n' },
       { preset: 'kotlin' },
@@ -192,10 +196,10 @@ describe('--fix runs the JVM recipes before the formatter', () => {
       `${KT}/New.kt:2 facts/doc-comment-content (kotlin-restating-doc-comment)`,
     ]);
   });
-  it('untracks a committed .env only when its rule is selected, even with no changed file', () => {
+  it('untracks a committed .env only when its rule is selected, even with no changed file', async () => {
     const base = { ...BUILDS.gradle, '.env': 'TOKEN=abc\n' };
-    const plain = fixTopic(base, {}, { preset: 'java' });
-    const selected = fixTopic(
+    const plain = await fixTopic(base, {}, { preset: 'java' });
+    const selected = await fixTopic(
       base,
       {},
       { preset: 'java' },

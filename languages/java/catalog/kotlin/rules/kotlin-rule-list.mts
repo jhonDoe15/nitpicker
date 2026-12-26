@@ -1,4 +1,5 @@
 import { JAVA_SIZE_RULES } from '../../../../../shared/project-rules/size-rules.mts';
+import { rulesReportedBy } from '../../../../../shared/exceptions/presets/preset-rules.mts';
 import { SHARED_EXCEPTION_RULES } from '../../../../../shared/policy.mts';
 import { EFFECTS_RULE_NAMES } from '../../rules/effects-rule-names.mts';
 import {
@@ -111,7 +112,7 @@ export const KOTLIN_EXCEPTION_RULES: string[] = [
   ...new Set([
     ...SOURCE_RULE_IDS,
     ...SPRING_CONFIG_RULE_IDS,
-    ...SHARED_EXCEPTION_RULES,
+    ...rulesReportedBy('kotlin', SHARED_EXCEPTION_RULES),
     ...JAVA_SIZE_RULES,
     `${TEST_RUNTIME_TOOL}/slow-test`,
     CONSOLE_EXCEPTION_RULE,

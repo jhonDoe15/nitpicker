@@ -3,7 +3,7 @@ import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { newFindings, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import { linkSentence } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
@@ -29,7 +29,7 @@ const BROKEN_CONTRACT = [
 ].join('\n');
 
 describe('nitpicker with "preset": "python" and its architecture checks', () => {
-  it('fails when a new import makes a stable package depend on a less stable one', () => {
+  it('fails when a new import makes a stable package depend on a less stable one', async () => {
     const modules = Object.fromEntries(
       [
         'base/__init__',
@@ -49,14 +49,14 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       'src/other/o.py': [from('feature', 'a')],
     };
     const root = pythonRepository({ ...modules, 'import-scan.json': scan(feature) });
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
     writeFiles(root, {
       'import-scan.json': scan({ ...feature, 'src/base/core.py': [from('other', 'o')] }),
       'src/base/core.py': 'from other import o\n',
     });
     commit(root, 'depend on the volatile package');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newFindings(result, 'stability-direction')).toEqual([
@@ -73,7 +73,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       },
     ]);
   });
-  it('fails on a new broken import-linter contract when the project has contracts', () => {
+  it('fails on a new broken import-linter contract when the project has contracts', async () => {
     const root = pythonRepository({
       '.importlinter': '[importlinter]\nroot_package = demo\n',
       'lint-imports.txt': 'Contracts: 1 kept, 0 broken.\n',
@@ -81,7 +81,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     writeFiles(root, { 'lint-imports.txt': BROKEN_CONTRACT });
     commit(root, 'break the contract');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newFindings(result, 'contract-broken')).toEqual([
@@ -96,10 +96,11 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
         exceptionList: 'python.exceptions',
         classification: 'enforceable',
         location: { line: 4 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });
-  it('skips import-linter when the config turns it off', () => {
+  it('skips import-linter when the config turns it off', async () => {
     const root = pythonRepository({
       '.importlinter': '[importlinter]\nroot_package = demo\n',
       'nitpicker.config.json': '{ "preset": "python", "python": { "importLinter": false } }\n',
@@ -107,14 +108,14 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     writeFiles(root, { 'lint-imports.txt': BROKEN_CONTRACT });
     commit(root, 'break the contract');
 
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
   });
-  it('reports an import-linter run that checked nothing as a tool error', () => {
+  it('reports an import-linter run that checked nothing as a tool error', async () => {
     const root = pythonRepository({ '.importlinter': '[importlinter]\nroot_package = demo\n' });
     writeFiles(root, { 'lint-imports.txt': 'Could not find .importlinter.\n' });
     commit(root, 'make the tool fail');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode).toBe(2);
     expect(result.json('tool-errors.json')).toEqual([
@@ -127,7 +128,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       },
     ]);
   });
-  it('fails on a new package cycle and a new import of a package the project does not list', () => {
+  it('fails on a new package cycle and a new import of a package the project does not list', async () => {
     const from = (module: string, ...names: readonly string[]) => ({ level: 0, module, names });
     const scan = (imports: object) => `${JSON.stringify(imports)}\n`;
     const root = pythonRepository({
@@ -146,7 +147,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       }),
       'import-scan.json': scan({ 'src/orders/service.py': [from('billing', 'invoice')] }),
     });
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
     writeFiles(root, {
       'import-scan.json': scan({
         'src/orders/service.py': [from('billing', 'invoice')],
@@ -155,7 +156,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     });
     commit(root, 'import back and add yaml');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newFindings(result, 'package-cycle').map((entry) => fieldOf(entry, 'path'))).toEqual([
@@ -180,7 +181,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       },
     ]);
   });
-  it('fails on a new import of a module that does not exist', () => {
+  it('fails on a new import of a module that does not exist', async () => {
     const scan = (imports: object) => `${JSON.stringify(imports)}\n`;
     const root = pythonRepository({
       'src/billing/__init__.py': '',
@@ -197,7 +198,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
       }),
       'import-scan.json': scan({ 'src/billing/invoice.py': [] }),
     });
-    expect(run(root).exitCode).toBe(0);
+    expect((await run(root)).exitCode).toBe(0);
     writeFiles(root, {
       'import-scan.json': scan({
         'src/billing/invoice.py': [
@@ -208,7 +209,7 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     });
     commit(root, 'import a module that was never written');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newFindings(result, 'unresolved-import')).toEqual([

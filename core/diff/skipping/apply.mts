@@ -70,10 +70,6 @@ function emptyRun(): AnalyzerRun {
   };
 }
 
-function reportsOf({ reports }: RunReports): ReadonlyMap<string, unknown> {
-  return reports instanceof Map ? reports : new Map();
-}
-
 export function carryBaseReports<Run extends RunReports>({
   baseRun,
   headRun,
@@ -89,22 +85,22 @@ export function carryBaseReports<Run extends RunReports>({
     return { analyzers, headRun };
   }
   const skipped = new Set<unknown>(skipPlan.skipped);
-  const carried = new Map([...reportsOf(baseRun)].filter(([name]) => skipped.has(name)));
+  const carried = new Map([...baseRun.reports].filter(([name]) => skipped.has(name)));
   const carriedNames = new Set<unknown>(carried.keys());
   const compared = analyzers.filter(
     (analyzer) => !skipped.has(nameOf(analyzer)) || carriedNames.has(nameOf(analyzer)),
   );
   return {
     analyzers: compared,
-    headRun: { ...headRun, reports: new Map([...reportsOf(headRun), ...carried]) },
+    headRun: { ...headRun, reports: new Map([...headRun.reports, ...carried]) },
   };
 }
 
-export function runUnlessSkipped(
+export async function runUnlessSkipped(
   analyzers: readonly unknown[],
   skipPlan: SkipPlan,
-  run: (runnable: readonly unknown[]) => AnalyzerRun,
-): AnalyzerRun {
+  run: (runnable: readonly unknown[]) => Promise<AnalyzerRun>,
+): Promise<AnalyzerRun> {
   const runnable = withoutSkipped(analyzers, skipPlan);
-  return runnable.length === 0 ? emptyRun() : run(runnable);
+  return runnable.length === 0 ? emptyRun() : await run(runnable);
 }

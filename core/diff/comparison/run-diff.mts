@@ -3,7 +3,6 @@ import { partialRunField as partialRunOf } from '../reporting/partial-run/partia
 import { runStamp } from '../reporting/run-stamp/run-stamp.mts';
 import path from 'node:path';
 import { resolveComparison, captureWorkingTree, hasSameTree } from '../git/repository/git.mts';
-import { withHeadPolicyFile } from '../../../languages/typescript/preset/head-policy.mts';
 import { withMovesFile } from '../git/patches/moves-file.mts';
 import { withComparisonKeys } from '../cache/keys/comparison-keys.mts';
 import { finishResume, resumeDirectory } from '../cache/resume/resume-cache.mts';
@@ -13,18 +12,20 @@ import {
   combineAnalyzerReports,
   noChangesReport,
 } from './results.mts';
-import {
-  headResumePlace,
-  quickScoped,
-  runCached,
-  runHeadAnalyzers,
-  toolRoot,
-} from './quick/head-run.mts';
+import { headResumePlace, quickScoped, runCached, runHeadAnalyzers } from './quick/head-run.mts';
+import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { type Comparison, readSnapshotLayout, withSnapshotRoots } from './snapshots/layout.mts';
 import { withPreparedDependencies } from './snapshots/dependencies.mts';
 import { type AnalyzerRun, analyzerRunOptions, runAnalyzers } from '../execution/run-analyzers.mts';
 import type { ComparisonRun } from './base-red/compare-analyzers.mts';
-import { carried, planOf, runnableOf, stopsEarly, unlessSkipped } from './snapshots/skips.mts';
+import {
+  skipPlanOf,
+  withoutSkipped,
+  endsEarly,
+  runUnlessSkipped,
+  carryBaseReports,
+} from '../skipping/apply.mts';
+import { baselineOf, runWithoutProject } from './snapshots/new-project/new-project.mts';
 import type { CaptureHead } from './snapshots/run-types.mts';
 import type { Checkpoints } from '../execution/tasks.mts';
 import type {
@@ -37,41 +38,36 @@ import type {
 } from './snapshots/diff-types.mts';
 import { fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { entriesOf } from '../../../shared/values/findings.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 export type { DiffOptions } from './snapshots/diff-types.mts';
-
-const sameTree: (repositoryRoot: string, left: string, right: string) => boolean = hasSameTree;
-const captureTree: CaptureHead = captureWorkingTree;
-type ReportPlace = { readonly projectPath: string; readonly repositoryRoot: string };
-const writeReports: (outputRoot: string, report: DiffReport, location: ReportPlace) => unknown =
-  writeDiffReports;
-const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => T) => T =
-  withHeadPolicyFile;
-const stampOf: (request: {
-  readonly projectRoot: string;
-  readonly outputRoot: string;
-}) => Readonly<Record<string, unknown>> = runStamp;
-export function runQualityDiff(options: DiffOptions): DiffReport {
+const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => Promise<T>) => Promise<T> =
+  typescriptRuntime.withHeadPolicyFileAsync;
+export async function runQualityDiff(options: DiffOptions): Promise<DiffReport> {
   const settings = withDefaults(options);
   const startedAt = Date.now();
-  const stamp = stampOf({ ...settings, projectRoot: settings.headProjectRoot });
+  const stamp = runStamp({ ...settings, projectRoot: settings.headProjectRoot });
   const comparison = resolveSnapshots(settings);
-  const report = sameTree(settings.repositoryRoot, comparison.mergeBaseSha, comparison.headSha)
+  const report = hasSameTree(settings.repositoryRoot, comparison.mergeBaseSha, comparison.headSha)
     ? noChangesReport({ ...settings, comparison, startedAt })
-    : compareChanges(settings, comparison, startedAt);
+    : await compareChanges(settings, comparison, startedAt);
   report.summary.elapsedMs = Date.now() - startedAt;
   const projectPath = settings.projectRelativePath;
   Object.assign(report.summary, stamp, partialRunOf(settings.partialRun), {
     projectPath: projectPath.replaceAll(path.sep, '/'),
   });
   const location = { projectPath, repositoryRoot: settings.repositoryRoot };
-  writeReports(settings.outputRoot, report, location);
+  writeDiffReports(settings.outputRoot, report, location);
   const resumed = headResumePlace(settings, comparison);
   finishResume(resumed === undefined ? undefined : resumeDirectory(resumed), report.toolErrors);
   return report;
 }
 
-function compareChanges(settings: Settings, comparison: Comparison, startedAt: number): DiffReport {
+function compareChanges(
+  settings: Settings,
+  comparison: Comparison,
+  startedAt: number,
+): Promise<DiffReport> {
   const layout = readSnapshotLayout(settings, comparison);
   return withSnapshotRoots({ settings, comparison, layout }, (roots) =>
     compareSnapshots({ settings, comparison, layout, roots, startedAt }),
@@ -92,7 +88,7 @@ function withDefaults(options: DiffOptions): Settings {
     headProjectRoot:
       options.headProjectRoot ?? path.join(options.repositoryRoot, options.projectRelativePath),
     includeWorkingTree: options.includeWorkingTree === true,
-    captureHead: isCapture(options.captureHead) ? options.captureHead : captureTree,
+    captureHead: isCapture(options.captureHead) ? options.captureHead : captureWorkingTree,
     additionalToolErrors: entriesOf(options.additionalToolErrors),
     configOverrides: listOf(options.configOverrides),
     headPolicy: given(options.headPolicy, {}),
@@ -127,11 +123,11 @@ function resolvedBaseSetup({ settings, layout, roots }: SnapshotContext): BaseSe
   };
 }
 
-function compareSnapshots(context: SnapshotContext): DiffReport {
+async function compareSnapshots(context: SnapshotContext): Promise<DiffReport> {
   const { settings, roots, comparison, startedAt } = context;
-  const skipPlan = planOf(settings, comparison);
+  const skipPlan = skipPlanOf(settings, comparison);
   const baseSetup = resolvedBaseSetup(context);
-  if (stopsEarly(skipPlan)) {
+  if (endsEarly(skipPlan)) {
     return allSkippedReport({
       ...settings,
       comparison,
@@ -140,14 +136,14 @@ function compareSnapshots(context: SnapshotContext): DiffReport {
     });
   }
   const setupContext = { ...context, baseSetup, skipPlan };
-  return withPreparedDependencies(
-    runnableOf(settings.analyzers, skipPlan),
-    { ...roots, liveProjectRoot: settings.headProjectRoot, toolRoot },
+  return await withPreparedDependencies(
+    withoutSkipped(settings.analyzers, skipPlan),
+    { ...roots, liveProjectRoot: settings.headProjectRoot, toolRoot: PACKAGE_ROOT },
     () => runWithPolicyFiles(setupContext),
   );
 }
 
-function runWithPolicyFiles(context: PolicyContext): DiffReport {
+function runWithPolicyFiles(context: PolicyContext): Promise<DiffReport> {
   const { settings, baseSetup } = context;
   return withPolicyFile(settings.headPolicy, (headPolicyFile) =>
     withBasePolicyFile(
@@ -167,20 +163,20 @@ function withBasePolicyFile<T>(
     readonly headPolicy: unknown;
     readonly headPolicyFile: unknown;
   },
-  operation: (file: unknown) => T,
-): T {
+  operation: (file: unknown) => Promise<T>,
+): Promise<T> {
   return JSON.stringify(basePolicy) === JSON.stringify(headPolicy)
     ? operation(headPolicyFile)
     : withPolicyFile(basePolicy, operation);
 }
 
-function runAndCombine(context: RunContext): DiffReport {
+async function runAndCombine(context: RunContext): Promise<DiffReport> {
   const { settings, comparison, layout, startedAt, baseSetup } = context;
-  const baseRun = runBaseSide(context);
-  const ranHead = withMovesFile(layout.moves.files, (baselineMovesFile) =>
+  const baseRun = await runBaseSide(context);
+  const ranHead = await withMovesFile(layout.moves.files, (baselineMovesFile) =>
     runHeadAnalyzers(context, baselineMovesFile),
   );
-  const { analyzers, headRun } = carried({
+  const { analyzers, headRun } = carryBaseReports({
     analyzers: settings.analyzers,
     baseRun,
     headRun: ranHead,
@@ -221,14 +217,14 @@ function runBaseAnalyzers(
   context: RunContext,
   baseAnalyzers: readonly unknown[],
   checkpoints?: Checkpoints,
-): AnalyzerRun {
+): Promise<AnalyzerRun> {
   const { settings, roots, basePolicyFile } = context;
-  return unlessSkipped(baseAnalyzers, context.skipPlan, (analyzersToRun) =>
+  return runUnlessSkipped(baseAnalyzers, context.skipPlan, (analyzersToRun) =>
     runAnalyzers({
       analyzers: analyzersToRun,
       projectRoot: roots.baseProjectRoot,
       policyRoot: roots.headSnapshotRoot,
-      toolRoot,
+      toolRoot: PACKAGE_ROOT,
       liveProjectRoot: settings.headProjectRoot,
       headPolicyFile: basePolicyFile,
       snapshot: 'base',
@@ -241,9 +237,14 @@ function runBaseAnalyzers(
   );
 }
 
-function runBaseSide(context: RunContext): ComparisonRun {
+function runBaseSide(context: RunContext): Promise<ComparisonRun> {
   const { settings, comparison, layout, roots, baseSetup } = context;
   const analyzers = quickScoped(settings, layout, listOf(baseSetup.analyzers));
+  if (baselineOf(roots.baseProjectRoot) === undefined) {
+    return runUnlessSkipped(analyzers, context.skipPlan, (runnable) =>
+      Promise.resolve(runWithoutProject(runnable)),
+    );
+  }
   if (settings.cacheStore === undefined) {
     return runBaseAnalyzers(context, analyzers);
   }

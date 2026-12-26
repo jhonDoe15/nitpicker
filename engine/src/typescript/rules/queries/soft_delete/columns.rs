@@ -5,9 +5,27 @@ use crate::typescript::rules::secrets::words::words_of;
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub const COLUMN_NAMES: &str = "deleted_?at|is_?deleted|deleted|archived(?:_?at)?|is_?archived|visibility|is_?visible|hidden|is_?hidden";
-const HELPER_WORDS: [&str; 9] = ["deleted", "undeleted", "visible", "visibility", "active", "archived", "trashed", "alive", "live"];
-const ACKNOWLEDGED: [&str; 6] = ["withDeleted", "onlyDeleted", "includeDeleted", "withTrashed", "onlyTrashed", "unscoped"];
+pub const COLUMN_NAMES: &str =
+    "deleted_?at|is_?deleted|deleted|archived(?:_?at)?|is_?archived|visibility|is_?visible|hidden|is_?hidden";
+const HELPER_WORDS: [&str; 9] = [
+    "deleted",
+    "undeleted",
+    "visible",
+    "visibility",
+    "active",
+    "archived",
+    "trashed",
+    "alive",
+    "live",
+];
+const ACKNOWLEDGED: [&str; 6] = [
+    "withDeleted",
+    "onlyDeleted",
+    "includeDeleted",
+    "withTrashed",
+    "onlyTrashed",
+    "unscoped",
+];
 const SEPARATOR: &str = "__";
 const HELPER_PART: &str = "helper";
 
@@ -39,7 +57,11 @@ pub fn is_acknowledgement(name: Option<&str>) -> bool {
 
 /// `isHelperName`.
 pub fn is_helper_name(name: Option<&str>) -> bool {
-    name.is_some_and(|name| !is_column(Some(name)) && !is_acknowledgement(Some(name)) && words_of(name).iter().any(|word| HELPER_WORDS.contains(&word.as_str())))
+    name.is_some_and(|name| {
+        !is_column(Some(name))
+            && !is_acknowledgement(Some(name))
+            && words_of(name).iter().any(|word| HELPER_WORDS.contains(&word.as_str()))
+    })
 }
 
 /// `columnKey`.
@@ -54,22 +76,22 @@ pub fn filters_by_table(entries: &[String]) -> Vec<(String, TableFilter)> {
         let mut parts = entry.split(SEPARATOR);
         let table = parts.next().unwrap_or_default().to_string();
         let rest: Vec<&str> = parts.collect();
-        let index = match tables.iter().position(|(known, _)| *known == table) {
-            Some(index) => index,
-            None => {
-                tables.push((table, TableFilter::default()));
-                tables.len() - 1
-            }
+        let helper = rest.first() == Some(&HELPER_PART) && rest.len() > 1;
+        let name = rest[usize::from(helper)..].join(SEPARATOR);
+        if name.is_empty() {
+            continue;
+        }
+        let index = if let Some(index) = tables.iter().position(|(known, _)| *known == table) {
+            index
+        } else {
+            tables.push((table, TableFilter::default()));
+            tables.len() - 1
         };
         let found = &mut tables[index].1;
-        if rest.first() == Some(&HELPER_PART) && rest.len() > 1 {
-            let helper = rest[1..].join(SEPARATOR);
-            if !found.helpers.contains(&helper) {
-                found.helpers.push(helper);
-            }
-        } else if !rest.is_empty() {
-            let column = rest.join(SEPARATOR);
-            set_column(&mut found.columns, column_key(&column), column);
+        if !helper {
+            set_column(&mut found.columns, column_key(&name), name);
+        } else if !found.helpers.contains(&name) {
+            found.helpers.push(name);
         }
     }
     tables

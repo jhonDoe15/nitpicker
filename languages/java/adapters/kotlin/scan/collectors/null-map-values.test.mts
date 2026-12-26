@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { kotlinSourceRules as untypedKotlinSourceRules } from './null-map-values.mts';
-
-const kotlinSourceRules: { main: Check<Ruled>[] } = untypedKotlinSourceRules;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { kotlinSourceRules } from './null-map-values.mts';
 
 function found(lines: string[]) {
   const source = `class Tags(private val rows: List<Row>) {\n${lines.join('\n')}\n}\n`;
@@ -155,5 +153,23 @@ describe('NullMapValue', () => {
     ['the Kotlin toMap', ['fun from() = rows.map { it.id to it.note }.toMap()']],
   ])('allows %s', (_name, lines) => {
     expect(found(lines)).toEqual([]);
+  });
+});
+
+describe('collectors with unusual value arguments', () => {
+  it.each([
+    [
+      'a filtered value lambda whose own block can give null',
+      'rows.stream().filter { it.note != null }.collect(Collectors.toMap({ it.id }, { it.note?.let { n -> n.ifEmpty { null } } }))',
+      [2],
+    ],
+    ['a toMap with no value argument', 'rows.stream().collect(Collectors.toMap({ it.id }))', []],
+    [
+      'a grouping collector, which takes its classifier first',
+      'rows.stream().collect(Collectors.groupingBy({ it.note }))',
+      [],
+    ],
+  ])('judges %s', (_name, line, expected) => {
+    expect(found([`fun from() = ${line}`]).map(([, at]) => at)).toEqual(expected);
   });
 });

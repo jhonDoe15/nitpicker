@@ -1,10 +1,12 @@
 //! `no-undefined-only-env-check`: an environment variable tested only for `undefined`, which counts an empty value
 //! as set, and outside composition roots a `??` or destructuring default that keeps an empty value.
 use super::env_reads::{EnvReads, bare, key_name};
-use super::{first_argument, is_null_literal, name, string_value};
+use super::{first_argument, is_null_literal, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
+use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-undefined-only-env-check";
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
@@ -12,7 +14,7 @@ const OWN_CHECKS: [&str; 2] = ["hasOwn", "hasOwnProperty"];
 const TRIMS: [&str; 3] = ["trim", "trimStart", "trimEnd"];
 
 fn operator(node: Node) -> String {
-    node.text("operator").map(|operator| operator.into_owned()).unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 fn is_absent(node: Node) -> bool {
@@ -27,11 +29,17 @@ fn is_harmless_fallback(node: Node) -> bool {
 }
 
 fn joins_conditions(node: Option<Node>) -> bool {
-    node.is_some_and(|node| (node.is("LogicalExpression") && matches!(operator(node).as_str(), "&&" | "||")) || (node.is("UnaryExpression") && operator(node) == "!"))
+    node.is_some_and(|node| {
+        (node.is("LogicalExpression") && matches!(operator(node).as_str(), "&&" | "||"))
+            || (node.is("UnaryExpression") && operator(node) == "!")
+    })
 }
 
 fn condition_root(node: Node) -> Node {
-    std::iter::once(node).chain(node.ancestors()).find(|current| !joins_conditions(current.parent())).unwrap_or(node)
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|current| !joins_conditions(current.parent()))
+        .unwrap_or(node)
 }
 
 fn leaves_of(root: Node) -> Vec<Node> {
@@ -54,8 +62,13 @@ fn leaves_of(root: Node) -> Vec<Node> {
 
 fn trimmed_value(node: Node) -> Option<Node> {
     let plain = bare(node);
-    let callee = plain.node("callee").filter(|callee| plain.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
-    TRIMS.contains(&name(callee.node("property")).as_str()).then(|| callee.node("object")).flatten()
+    let callee = plain
+        .node("callee")
+        .filter(|callee| plain.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
+    TRIMS
+        .contains(&name_or_empty(callee.node("property")).as_str())
+        .then(|| callee.node("object"))
+        .flatten()
 }
 
 fn untrimmed(node: Node) -> Node {
@@ -73,7 +86,11 @@ struct Check<'r, 'a, 'v, 's> {
 impl<'v> Check<'_, '_, 'v, '_> {
     fn typeof_subject(&self, node: Node<'v>) -> Option<String> {
         let plain = bare(node);
-        if plain.is("UnaryExpression") && operator(plain) == "typeof" { plain.node("argument").and_then(|argument| self.env.subject(argument)) } else { None }
+        if plain.is("UnaryExpression") && operator(plain) == "typeof" {
+            plain.node("argument").and_then(|argument| self.env.subject(argument))
+        } else {
+            None
+        }
     }
 
     fn compared_subject(&self, node: Node<'v>) -> Option<String> {
@@ -90,18 +107,28 @@ impl<'v> Check<'_, '_, 'v, '_> {
     }
 
     fn own_check_subject(&self, node: Node<'v>) -> Option<String> {
-        let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-        let method = name(callee.node("property"));
+        let callee = node
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+        let method = name_or_empty(callee.node("property"));
         if !OWN_CHECKS.contains(&method.as_str()) {
             return None;
         }
         let arguments = node.list("arguments");
         let first = first_argument(node);
         let second = arguments.get(1).copied().flatten();
-        if callee.node("object").is_some_and(|object| self.env.is_env_object(object)) && method == "hasOwnProperty" {
+        if callee
+            .node("object")
+            .is_some_and(|object| self.env.is_env_object(object))
+            && method == "hasOwnProperty"
+        {
             return string_value(first);
         }
-        if first.is_some_and(|first| self.env.is_env_object(first)) { string_value(second) } else { None }
+        if first.is_some_and(|first| self.env.is_env_object(first)) {
+            string_value(second)
+        } else {
+            None
+        }
     }
 
     fn measured_subject(&self, node: Node<'v>) -> Option<String> {
@@ -110,14 +137,28 @@ impl<'v> Check<'_, '_, 'v, '_> {
 
     fn length_subject(&self, node: Node<'v>) -> Option<String> {
         let plain = bare(node);
-        let length = plain.is("MemberExpression") && !plain.flag("computed") && name(plain.node("property")) == "length";
-        if length { plain.node("object").and_then(|object| self.measured_subject(object)) } else { None }
+        let length = plain.is("MemberExpression")
+            && !plain.flag("computed")
+            && name_or_empty(plain.node("property")) == "length";
+        if length {
+            plain.node("object").and_then(|object| self.measured_subject(object))
+        } else {
+            None
+        }
     }
 
     fn comparison_subject(&self, node: Node<'v>) -> Option<String> {
         let sides: Vec<Node> = node.node("left").into_iter().chain(node.node("right")).collect();
-        if let Some(empty) = sides.iter().copied().find(|side| string_value(Some(*side)).as_deref() == Some("")) {
-            return sides.iter().copied().find(|side| *side != empty).and_then(|other| self.measured_subject(other));
+        if let Some(empty) = sides
+            .iter()
+            .copied()
+            .find(|side| string_value(Some(*side)).as_deref() == Some(""))
+        {
+            return sides
+                .iter()
+                .copied()
+                .find(|side| *side != empty)
+                .and_then(|other| self.measured_subject(other));
         }
         sides.iter().find_map(|side| self.length_subject(*side))
     }
@@ -127,9 +168,16 @@ impl<'v> Check<'_, '_, 'v, '_> {
         let callee = plain.node("callee").filter(|_| plain.is("CallExpression"));
         if let Some(callee) = callee.filter(|callee| callee.is("Identifier")) {
             let argument = first_argument(plain);
-            return if name(Some(callee)) == "Boolean" { argument.and_then(|argument| self.env.subject(argument)) } else { None };
+            return if name_or_empty(Some(callee)) == "Boolean" {
+                argument.and_then(|argument| self.env.subject(argument))
+            } else {
+                None
+            };
         }
-        let receiver = callee.filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object")).and_then(|object| self.measured_subject(object));
+        let receiver = callee
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"))
+            .and_then(|object| self.measured_subject(object));
         if receiver.is_some() {
             return receiver;
         }
@@ -140,15 +188,21 @@ impl<'v> Check<'_, '_, 'v, '_> {
     }
 
     fn tests_emptiness(&self, node: Node<'v>, subject: &str) -> bool {
-        leaves_of(condition_root(node)).into_iter().any(|leaf| leaf != node && self.emptiness_subject(leaf).as_deref() == Some(subject))
+        leaves_of(condition_root(node))
+            .into_iter()
+            .any(|leaf| leaf != node && self.emptiness_subject(leaf).as_deref() == Some(subject))
     }
 }
 
 fn message(id: &str, name: &str) -> String {
     if id == "undefinedOnly" {
-        format!("Test `{name}` for a value, not only for `undefined`: `{name}=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.{name})`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.")
+        format!(
+            "Test `{name}` for a value, not only for `undefined`: `{name}=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.{name})`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here."
+        )
     } else {
-        format!("Write `process.env.{name} || fallback`: `{name}=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here.")
+        format!(
+            "Write `process.env.{name} || fallback`: `{name}=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here."
+        )
     }
 }
 
@@ -166,13 +220,19 @@ pub fn check(context: &mut Context) {
     };
     for node in view.nodes() {
         match node.kind() {
-            "BinaryExpression" if EQUALITY.contains(&operator(node).as_str()) => report(node, check.compared_subject(node), "undefinedOnly"),
-            "BinaryExpression" if operator(node) == "in" && node.node("right").is_some_and(|right| env.is_env_object(right)) => {
+            "BinaryExpression" if EQUALITY.contains(&operator(node).as_str()) => {
+                report(node, check.compared_subject(node), "undefinedOnly");
+            }
+            "BinaryExpression"
+                if operator(node) == "in" && node.node("right").is_some_and(|right| env.is_env_object(right)) =>
+            {
                 report(node, string_value(node.node("left")), "undefinedOnly");
             }
             "CallExpression" => report(node, check.own_check_subject(node), "undefinedOnly"),
             "LogicalExpression" | "AssignmentExpression" if operator(node) == "??" || operator(node) == "??=" => {
-                let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { continue };
+                let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+                    continue;
+                };
                 let logical = node.is("LogicalExpression") == (operator(node) == "??");
                 if logical && !(is_harmless_fallback(right) || root) {
                     report(node, env.subject(left), "nullishFallback");
@@ -180,11 +240,23 @@ pub fn check(context: &mut Context) {
             }
             "VariableDeclarator" if !root => {
                 let pattern = node.node("id").filter(|id| id.is("ObjectPattern"));
-                let Some(pattern) = pattern.filter(|_| node.node("init").is_some_and(|init| env.is_env_object(init))) else { continue };
+                let Some(pattern) = pattern.filter(|_| node.node("init").is_some_and(|init| env.is_env_object(init)))
+                else {
+                    continue;
+                };
                 for property in pattern.nodes("properties") {
-                    let value = property.node("value").filter(|value| property.is("Property") && value.is("AssignmentPattern"));
-                    if value.and_then(|value| value.node("right")).is_some_and(|right| !is_harmless_fallback(right)) {
-                        report(property, key_name(property.flag("computed"), property.node("key")), "nullishFallback");
+                    let value = property
+                        .node("value")
+                        .filter(|value| property.is("Property") && value.is("AssignmentPattern"));
+                    if value
+                        .and_then(|value| value.node("right"))
+                        .is_some_and(|right| !is_harmless_fallback(right))
+                    {
+                        report(
+                            property,
+                            key_name(property.flag("computed"), property.node("key")),
+                            "nullishFallback",
+                        );
                     }
                 }
             }

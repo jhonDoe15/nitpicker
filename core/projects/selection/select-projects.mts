@@ -4,12 +4,13 @@ import { isToolchainFileFor } from './toolchain-files.mts';
 import { presetChecksFile } from '../plan/preset-languages.mts';
 import type { DependencyGraph } from './dependencies/graph.mts';
 import type { PlanProject, ProjectSelection } from '../project-types.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Projects = readonly PlanProject[];
 type Claim = { readonly project: string; readonly own?: true; readonly reason?: string };
 type ToolchainContext = { readonly owner: PlanProject | undefined; readonly prefix: string };
 type Touch = { readonly owned: number; readonly reasons: readonly string[] };
-export type ToolchainImpact = (file: string) => ReadonlyMap<string, string> | undefined;
+type ToolchainImpact = (file: string) => ReadonlyMap<string, string> | undefined;
 type ClaimContext = {
   readonly projects: Projects;
   readonly prefix: string;
@@ -97,6 +98,19 @@ function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 }
 
+function isOutsideProjects(context: ClaimContext, file: string, claims: readonly Claim[]): boolean {
+  const weighed = context.impactOf?.(file) !== undefined;
+  return claims.length === 0 && !weighed && isInside(file, context.prefix);
+}
+
+function addClaim(touched: Map<string, Touch>, { project, own, reason }: Claim): void {
+  const entry = touched.get(project) ?? { owned: 0, reasons: [] };
+  touched.set(project, {
+    owned: entry.owned + (own === true ? 1 : 0),
+    reasons: own === true || reason === undefined ? entry.reasons : [...entry.reasons, reason],
+  });
+}
+
 function touchedBy(context: ClaimContext & { readonly changed: readonly string[] }): {
   readonly touched: Map<string, Touch>;
   readonly outside: string[];
@@ -105,28 +119,24 @@ function touchedBy(context: ClaimContext & { readonly changed: readonly string[]
   const outside: string[] = [];
   for (const file of context.changed) {
     const claims = claimsOn(context, file);
-    const weighed = context.impactOf?.(file) !== undefined;
-    if (claims.length === 0 && !weighed && isInside(file, context.prefix)) {
+    if (isOutsideProjects(context, file, claims)) {
       outside.push(file);
     }
-    for (const { project, own, reason } of claims) {
-      const entry = touched.get(project) ?? { owned: 0, reasons: [] };
-      touched.set(project, {
-        owned: entry.owned + (own === true ? 1 : 0),
-        reasons: own === true || reason === undefined ? entry.reasons : [...entry.reasons, reason],
-      });
+    for (const claim of claims) {
+      addClaim(touched, claim);
     }
   }
   return { touched, outside };
 }
 
-function reasonOf({ owned, reasons }: Touch): string | undefined {
-  return owned > 0 ? plural(owned, 'changed file') : reasons[0];
+function reasonOf({ owned, reasons }: Touch): string {
+  return owned > 0 ? plural(owned, 'changed file') : present(reasons[0]);
 }
 
 function unknownRequests(projects: Projects, requested: readonly string[]): void {
   const known = projects.map(({ path: project }) => project);
-  const unknown = requested.filter((project) => !known.includes(project));
+  const listed = new Set(known);
+  const unknown = requested.filter((project) => !listed.has(project));
   if (unknown.length > 0) {
     throw new Error(
       `--project names ${unknown.join(', ')}, which is not a project of this repository. Projects: ${known.join(', ')}`,
@@ -144,7 +154,7 @@ function changedSelection(
   return projects.map(({ path: project, configError }) => {
     const touch = touched.get(project);
     if (touch !== undefined) {
-      return withReason({ path: project, selected: true }, reasonOf(touch));
+      return { path: project, selected: true, reason: reasonOf(touch) };
     }
     if (configError !== undefined) {
       return { path: project, selected: true, reason: 'its config has an error' };
@@ -154,10 +164,6 @@ function changedSelection(
       ? { path: project, selected: false, reason: 'no changed files' }
       : { path: project, selected: true, reason: `depends on ${dependency}` };
   });
-}
-
-function withReason(entry: ProjectSelection, reason: string | undefined): ProjectSelection {
-  return reason === undefined ? entry : { ...entry, reason };
 }
 
 export function selectProjects({

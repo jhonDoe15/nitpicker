@@ -161,7 +161,7 @@ impl Set {
 
     pub fn or(&self, other: &Set) -> Set {
         let mut runs: Vec<(i128, i128)> = self.0.iter().chain(&other.0).copied().collect();
-        runs.sort();
+        runs.sort_unstable();
         let mut joined: Vec<(i128, i128)> = Vec::new();
         for (low, high) in runs {
             match joined.last_mut() {
@@ -194,7 +194,8 @@ impl Set {
 }
 
 /// How SpotBugs prints a constant: an ASCII code from 32 to 127 with its character (not for a `long`), a number
-/// above 128 with its hex form, and `L` on a `long` that does not fit an `int`. A `char` prints as its character literal when it has one.
+/// above 128 with its hex form, and `L` on a `long` that does not fit an `int`. A `char` prints as its character
+/// literal when it has one.
 pub fn shown(kind: Kind, value: i128) -> String {
     if kind == Kind::Char {
         let quoted = match value {
@@ -223,7 +224,7 @@ pub fn shown(kind: Kind, value: i128) -> String {
 /// The fact SpotBugs states: `name op value`, a `boolean` as `== true` or `== false`.
 pub fn fact(name: &str, kind: Kind, op: Op, value: i128) -> String {
     if kind == Kind::Boolean {
-        let truth = matches!((op, value), (Op::Ne, 0) | (Op::Eq, 1) | (Op::Gt, 0) | (Op::Ge, 1));
+        let truth = matches!((op, value), (Op::Ne | Op::Gt, 0) | (Op::Eq | Op::Ge, 1));
         return format!("{name} == {truth}");
     }
     format!("{name} {} {}", op.text(), shown(kind, value))

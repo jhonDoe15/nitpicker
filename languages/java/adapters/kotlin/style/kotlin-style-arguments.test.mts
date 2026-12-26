@@ -7,12 +7,8 @@ import { textsOf } from '../../../../../shared/values/readers.mts';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
 import { fakeGradleRun } from '../../test-support/in-process-gradle.mts';
 import { kotlinProjects } from '../test-support/kotlin-project.mts';
-import {
-  kotlinGradleArguments,
-  kotlinStyleFile,
-  resolveKotlinTools,
-} from '../test-support/kotlin-tools-views.mts';
-import type { ToolOptions } from '../test-support/kotlin-tools-views.mts';
+import { kotlinGradleArguments, kotlinStyleFile, resolveKotlinTools } from '../kotlin-tools.mts';
+import type { ToolOptions } from '../typed/kotlin-tool-types.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);
@@ -90,6 +86,17 @@ describe('what runs without the project', () => {
 });
 
 describe('what runs with the project listed', () => {
+  it('finds the formatter after a glob string that looks like the start of a comment', () => {
+    const root = project({
+      'build.gradle.kts':
+        'include("**/*.kt")\nplugins { id("org.jlleitschuh.gradle.ktlint") }\n/* end */\n',
+    });
+
+    expect(kotlinGradleArguments(root, {})).toEqual(
+      kotlinGradleArguments(project({ 'build.gradle.kts': 'ktlint' }), {}),
+    );
+  });
+
   it('puts the .editorconfig files of the head checkout into the ktlint style file, nested ones included, with the followed values last', () => {
     const base = project({ 'build.gradle.kts': 'ktlint', '.editorconfig': 'indent_size = 2\n' });
     const head = project({
@@ -276,6 +283,7 @@ describe('the Gradle hand-off', () => {
           argument.startsWith('-Pnitpicker.reportDir=') ||
           argument.startsWith('-Pnitpicker.node=') ||
           argument.startsWith('-Pnitpicker.toolHosts=') ||
+          argument.startsWith('-Pnitpicker.engineSessions=') ||
           argument.startsWith('-Pnitpicker.pit.deadline=')
         ),
     );

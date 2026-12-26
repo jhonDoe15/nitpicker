@@ -1,17 +1,22 @@
-import { rmSync } from 'node:fs';
+import { globSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { logicRuleHints, logicRuleIds } from './logic-rule-hints.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
+import { resolveLayout } from '../../layout.mts';
+import { linterConfigs } from '../typed/config-types.mts';
+import { logicConfigFor } from './logic-rules.mts';
+import { logicRuleHints } from './logic-rule-hints.mts';
 
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
+const logicRuleIds = Object.keys(logicRuleHints);
 
 type Findings = ReturnType<typeof normalizeEslintResults>;
 
@@ -172,9 +177,31 @@ function findingsOf(root: string, results: unknown): Findings {
   return normalizeEslintResults({ value: results, projectRoot: root, analyzerName: 'eslint-lint' });
 }
 
-async function eslintFindings(root: string) {
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'policy.mjs') });
-  return findingsOf(root, await eslint.lintFiles(PATTERNS));
+function logicConfig(root: string, { javascript = false } = {}) {
+  const layout = resolveLayout({}, [], javascript ? { javascript: true } : {});
+  const files = [...layout.sourceGlobs, ...layout.testGlobs];
+  const parserOptions = { project: './tsconfig.json', tsconfigRootDir: root };
+  return linterConfigs(
+    applyJavascriptDialect(logicConfigFor(files, parserOptions), {
+      preset: javascript ? 'javascript' : 'typescript',
+    }),
+  );
+}
+
+async function eslintFindings(root: string, preset = {}) {
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: logicConfig(root, preset),
+  });
+  const results = [];
+  for (const file of globSync(PATTERNS, { cwd: root })) {
+    const filePath = path.join(root, file);
+    const code = readFileSync(filePath, 'utf8');
+    const messages = await lintTextOnEngine(eslint, { cwd: root, code, filename: filePath });
+    results.push({ filePath, messages });
+  }
+  return findingsOf(root, results);
 }
 
 async function oxlintFindings(root: string) {
@@ -252,7 +279,7 @@ describe('logic rules in the JavaScript preset', () => {
     );
     const [fromOxlint, fromEslint] = await Promise.all([
       oxlintFindings(root),
-      eslintFindings(root),
+      eslintFindings(root, { javascript: true }),
     ]);
     expect(located(fromEslint)).toEqual(expected);
     expect(located(fromOxlint)).toEqual(expected);

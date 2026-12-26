@@ -1,10 +1,11 @@
-//! `async-contexts.mts`, the request handler half: functions registered on a framework instance and Nest routes.
+//! Functions registered on a framework instance and Nest routes.
 use super::families::{FRAMEWORK_MODULES, NEST_DECORATORS, ROUTE_METHODS};
 use crate::typescript::rules::module_values::Bindings;
 use crate::typescript::rules::runtime::function_values::function_of;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 fn chain_step(node: Node) -> Option<Node> {
@@ -30,32 +31,52 @@ fn chain_root(node: Node) -> Option<Node> {
 }
 
 fn root_name(node: Node) -> String {
-    chain_root(node).and_then(|root| root.name()).map(|name| name.into_owned()).unwrap_or_default()
+    chain_root(node)
+        .and_then(|root| root.name())
+        .map_or_default(Cow::into_owned)
 }
 
 fn declared_type(identifier: Node) -> Option<Node> {
-    if !matches!(identifier.kind(), "Identifier" | "ObjectPattern" | "ArrayPattern" | "RestElement") {
+    if !matches!(
+        identifier.kind(),
+        "Identifier" | "ObjectPattern" | "ArrayPattern" | "RestElement"
+    ) {
         return None;
     }
     let annotation = identifier.node("typeAnnotation")?.node("typeAnnotation")?;
-    annotation.node("typeName").filter(|_| annotation.is("TSTypeReference")).and_then(chain_root)
+    annotation
+        .node("typeName")
+        .filter(|_| annotation.is("TSTypeReference"))
+        .and_then(chain_root)
 }
 
 fn is_framework_instance(scopes: &Scopes, receiver: Node, names: &HashSet<String>) -> bool {
     let Some(root) = chain_root(receiver) else { return false };
     let definitions = defs(scopes, root);
-    let Some(definition) = definitions.first() else { return false };
-    if definition.kind == DefKind::Variable && let Some(init) = definition.node.node("init") {
+    let Some(definition) = definitions.first() else {
+        return false;
+    };
+    if definition.kind == DefKind::Variable
+        && let Some(init) = definition.node.node("init")
+    {
         return names.contains(&root_name(init));
     }
     definition.kind == DefKind::Parameter
-        && names.contains(&declared_type(definition.name).and_then(|root| root.name()).map(|name| name.into_owned()).unwrap_or_default())
+        && names.contains(
+            &declared_type(definition.name)
+                .and_then(|root| root.name())
+                .map_or_default(Cow::into_owned),
+        )
 }
 
 fn is_route_call(scopes: &Scopes, call: Node, names: &HashSet<String>) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
     member_name(callee).is_some_and(|name| ROUTE_METHODS.contains(&name.as_str()))
-        && callee.node("object").is_some_and(|object| is_framework_instance(scopes, object, names))
+        && callee
+            .node("object")
+            .is_some_and(|object| is_framework_instance(scopes, object, names))
 }
 
 /// `routeHandlers`: the functions passed to the route methods of framework instances, as indexes of their nodes.
@@ -74,12 +95,25 @@ pub fn route_handlers<'v>(scopes: &Scopes<'_, 'v>, calls: &[Node<'v>], names: &H
 
 /// `frameworkNames`: the names a file binds to the web frameworks.
 pub fn framework_names(program: Node, bindings: &Bindings) -> HashSet<String> {
-    let mut names: HashSet<String> = bindings.named.keys().chain(bindings.namespaces.iter()).cloned().collect();
+    let mut names: HashSet<String> = bindings
+        .named
+        .keys()
+        .chain(bindings.namespaces.iter())
+        .cloned()
+        .collect();
     for statement in program.nodes("body") {
         let from_framework = statement.is("ImportDeclaration")
-            && statement.node("source").and_then(|source| source.text("value")).is_some_and(|value| FRAMEWORK_MODULES.contains(&value.as_ref()));
+            && statement
+                .node("source")
+                .and_then(|source| source.text("value"))
+                .is_some_and(|value| FRAMEWORK_MODULES.contains(&value.as_ref()));
         if from_framework {
-            names.extend(statement.nodes("specifiers").into_iter().filter_map(|specifier| specifier.node("local")?.name().map(|name| name.into_owned())));
+            names.extend(
+                statement
+                    .nodes("specifiers")
+                    .into_iter()
+                    .filter_map(|specifier| specifier.node("local")?.name().map(Cow::into_owned)),
+            );
         }
     }
     names
@@ -87,13 +121,23 @@ pub fn framework_names(program: Node, bindings: &Bindings) -> HashSet<String> {
 
 fn decorator_name(decorator: Node) -> Option<String> {
     let expression = decorator.node("expression")?;
-    let callee = if expression.is("CallExpression") { expression.node("callee")? } else { expression };
-    callee.is("Identifier").then(|| callee.name().map(|name| name.into_owned())).flatten()
+    let callee = if expression.is("CallExpression") {
+        expression.node("callee")?
+    } else {
+        expression
+    };
+    callee
+        .is("Identifier")
+        .then(|| callee.name().map(Cow::into_owned))
+        .flatten()
 }
 
 /// `isNestHandler`: a method decorated with one of the route decorators of `@nestjs/common`.
 pub fn is_nest_handler(function: Node, nest_bindings: &Bindings) -> bool {
-    let Some(method) = function.parent().filter(|method| method.is("MethodDefinition") && method.node("value") == Some(function)) else {
+    let Some(method) = function
+        .parent()
+        .filter(|method| method.is("MethodDefinition") && method.node("value") == Some(function))
+    else {
         return false;
     };
     method.nodes("decorators").into_iter().any(|decorator| {

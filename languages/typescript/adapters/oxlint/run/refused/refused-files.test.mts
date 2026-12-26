@@ -28,9 +28,9 @@ describe('files no parser accepts', () => {
       row('missing.ts', '!parse'),
     ];
 
-    expect([...(await refusedByEveryParser('/project', findings, read))]).toEqual([
-      'map.sourcemap.js',
-    ]);
+    expect(await refusedByEveryParser('/project', findings, read)).toEqual(
+      new Map([['map.sourcemap.js', 'refused']]),
+    );
   });
 
   it('reads no file when the engine parsed every file', async () => {
@@ -43,9 +43,9 @@ describe('files no parser accepts', () => {
     expect(refused.size).toBe(0);
   });
 
-  it('says why no rule that needs types runs on the file', () => {
+  it('says why none of our own rules runs on the file', () => {
     expect(refusedLine('map.sourcemap.js')).toBe(
-      'nitpicker: map.sourcemap.js does not parse, so no rule that needs types runs on it\n',
+      "nitpicker: map.sourcemap.js does not parse, so none of nitpicker's own rules runs on it\n",
     );
   });
 });

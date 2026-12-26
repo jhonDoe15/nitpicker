@@ -11,9 +11,11 @@ type LockedRun = {
   readonly projectKey?: string | undefined;
 };
 
+const LOCK_HASH_LENGTH = 12;
+
 export function resolveRunLockPath(projectRoot: string, projectKey?: string): string {
   const identity = projectKey === undefined ? projectRoot : `${projectRoot}@${projectKey}`;
-  const name = `nitpicker-run-${createHash('sha256').update(identity).digest('hex').slice(0, 12)}.lock`;
+  const name = `nitpicker-run-${createHash('sha256').update(identity).digest('hex').slice(0, LOCK_HASH_LENGTH)}.lock`;
   return path.resolve(projectRoot, runGit(projectRoot, ['rev-parse', '--git-path', name]).trim());
 }
 
@@ -24,22 +26,22 @@ export function describeRunInProgress(holder: number): string {
   return `nitpicker: ${message}\n`;
 }
 
-export function withRunLock<Result>(
+export async function withRunLock<Result>(
   {
     projectRoot,
     stderr,
     projectKey,
     lockPath = resolveRunLockPath(projectRoot, projectKey),
   }: LockedRun,
-  operation: () => Result,
-): Result | number {
+  operation: () => Result | Promise<Result>,
+): Promise<Result | number> {
   const lock = acquireFileLock(lockPath);
   if (!lock.acquired) {
     stderr.write(describeRunInProgress(lock.holder));
     return 2;
   }
   try {
-    return operation();
+    return await operation();
   } finally {
     lock.release();
   }

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 import { runTests } from './cargo-tests.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 
@@ -9,23 +9,31 @@ const temporaryRoot = temporaryRootMaker('rust-tests-');
 
 type Replies = (args: readonly string[]) => ProcessResult;
 
-function contextOf(reply: Replies): { context: RustContext; calls: string[] } {
+function contextOf(reply: Replies): {
+  context: RustContext;
+  calls: string[];
+  incremental: ReadonlySet<string | undefined>;
+} {
   const root = temporaryRoot();
   const calls: string[] = [];
-  const spawn: Spawn = (program, args) => {
+  const incremental = new Set<string | undefined>();
+  const spawn: Spawn = (program, args, { env }) => {
     calls.push([program, ...args].join(' '));
+    incremental.add(env?.['CARGO_INCREMENTAL']);
     return reply(args);
   };
   return {
     context: {
       projectRoot: root,
-      environment: {},
+      liveRoot: root,
+      environment: { CARGO_INCREMENTAL: '1' },
       spawn,
       timeoutMs: 1000,
       targetDirectory: root,
       snapshot: 'head',
     },
     calls,
+    incremental,
   };
 }
 
@@ -50,6 +58,17 @@ function reportWriter(args: readonly string[]): ProcessResult {
 }
 
 describe('runTests', () => {
+  it('builds without incremental data, whatever the project asks for', () => {
+    const { context, incremental } = contextOf((args) => {
+      writeFileSync(path.join(context.targetDirectory, 'nextest-junit.xml'), '<testsuites/>');
+      return reportWriter(args);
+    });
+
+    runTests(context, workspaceOf(context));
+
+    expect([...incremental]).toEqual(['0']);
+  });
+
   it('runs cargo test under coverage when nextest is missing, then writes the JSON report', () => {
     const { context, calls } = contextOf((args) => {
       if (args[0] === 'nextest') {
@@ -71,6 +90,7 @@ describe('runTests', () => {
       coverage: '{"data":[{"functions":[]}]}',
     });
     expect(calls.slice(2)).toEqual([
+      'cargo llvm-cov clean --workspace',
       'cargo llvm-cov test --no-report --workspace --no-fail-fast',
       `cargo llvm-cov report --json --output-path ${path.join(context.targetDirectory, 'coverage.json')}`,
     ]);
@@ -96,7 +116,7 @@ describe('runTests', () => {
       branchCoverage: true,
       coverage: '{"data":[{"functions":[]}]}',
     });
-    expect(calls[2]).toBe(
+    expect(calls[3]).toBe(
       [
         'cargo llvm-cov nextest --no-report --workspace --branch --no-fail-fast --no-tests=pass',
         `--tool-config-file nitpicker:${path.join(context.targetDirectory, 'nitpicker-nextest.toml')}`,
@@ -109,7 +129,9 @@ describe('runTests', () => {
     const { context } = contextOf((args) =>
       args[1] === 'test'
         ? { status: 101, stdout: '', stderr: 'error: could not compile `shop`' }
-        : MISSING,
+        : args[0] === 'nextest'
+          ? MISSING
+          : OK,
     );
 
     expect(runTests(context, workspaceOf(context))).toEqual({
@@ -141,6 +163,26 @@ describe('runTests', () => {
     });
 
     expect(() => runTests(context, workspaceOf(context))).toThrow('stack overflow');
+  });
+
+  it('has no coverage for a crate without a single function', () => {
+    const { context } = contextOf((args) => {
+      if (args[0] === 'nextest') {
+        return MISSING;
+      }
+      return args[1] === 'report'
+        ? {
+            status: 1,
+            stdout: '',
+            stderr: "error: failed to load coverage: 'deps/top-06': no coverage data found",
+          }
+        : OK;
+    });
+
+    const run = runTests(context, workspaceOf(context));
+
+    expect(run.built).toBe(true);
+    expect(run.coverage).toBeUndefined();
   });
 
   it('fails when the coverage report cannot be written', () => {
@@ -189,6 +231,6 @@ describe('runTests', () => {
 
     runTests(context, { workspaceRoot: path.join(context.projectRoot, 'crate'), packages: [] });
 
-    expect(calls[2]).toBe('cargo llvm-cov test --no-report --no-fail-fast');
+    expect(calls[3]).toBe('cargo llvm-cov test --no-report --no-fail-fast');
   });
 });

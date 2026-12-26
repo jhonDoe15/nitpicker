@@ -1,14 +1,14 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  runEngineSync,
-  type EngineLog,
-  type EngineRun,
-} from '../../../../../shared/engine/engine-run.mts';
-import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
+import type { EngineLog } from '../../../../../shared/engine/engine-run.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
-import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
 import { messageOf } from '../../../../../shared/values/readers.mts';
+import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
+import {
+  NO_ENGINE_REASON,
+  noJdkReason,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
+import { loadFailure, type LoadCheck, type LoadCheckPlan } from './load/pmd-load-check.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -17,8 +17,6 @@ import {
   type Split,
   type SplitPlan,
 } from './pmd-splits.mts';
-
-export type LoadCheck = (java: string, argumentList: readonly string[]) => EngineRun;
 
 type StopPlan = SplitPlan & LoadCheckPlan;
 export type EngineStop = {
@@ -32,7 +30,7 @@ const SHOWN_HAND_BACKS = 3;
 
 export const ENGINE_FALLBACK = 'pmd-engine-fallback.txt';
 
-export function logFallback(
+function logFallback(
   reportDir: string,
   log: EngineLog | undefined,
   reasons: readonly string[],
@@ -47,7 +45,7 @@ export function logFallback(
   }
 }
 
-/** Every ruleset for PMD, as when the engine is off; the reasons, if any, go to the log in one line. */
+/** Every ruleset for PMD, for a module the engine hands back; the reasons, if any, go to the log in one line. */
 export function fellBack(
   { rulesets, reportDir }: { readonly rulesets: readonly string[]; readonly reportDir: string },
   log: EngineLog | undefined,
@@ -77,8 +75,8 @@ function loadStop(
 }
 
 /**
- * What stops the engine from answering before it starts: the reasons to log, an empty list to stay
- * quiet (nothing for the engine to run), or undefined to go on.
+ * What stops the engine from answering before it starts, once it is known to be there: the reasons to
+ * log, an empty list to stay quiet (nothing for the engine to run), or undefined to go on.
  *
  * PMD drops a ruleset it rejects (an unknown property, priority 9, a bad pattern) and still runs the
  * others, with only stderr to say so. A rule the engine answers from such a file would report where PMD
@@ -90,14 +88,19 @@ export function stopBeforeEngine({
   rules,
   loadCheck,
 }: EngineStop): readonly string[] | undefined {
-  const { splits, unsplit } = found;
-  if (unsplit.length > 0 || !wholeRunOnEngine(plan, splits)) {
-    return [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)];
-  }
-  if (rules.length === 0 || !engineReadsJdk(plan.javaHome)) {
-    return [];
-  }
-  return loadStop(plan, splits, loadCheck);
+  return (
+    projectStop(plan, found) ?? (rules.length === 0 ? [] : loadStop(plan, found.splits, loadCheck))
+  );
+}
+
+/** The project's rulesets that keep every ruleset on PMD, wherever the engine stands; undefined when none. */
+export function projectStop(
+  plan: SplitPlan,
+  { splits, unsplit }: EngineSplits,
+): string[] | undefined {
+  return unsplit.length > 0 || !wholeRunOnEngine(plan, splits)
+    ? [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)]
+    : undefined;
 }
 
 /** The rules the engine handed back, as one log reason; undefined when it answered every rule. */
@@ -115,47 +118,12 @@ export function handBackReason(rows: readonly EngineFinding[]): string | undefin
     : `the engine handed back ${withMore(shown, Math.max(0, names.length - SHOWN_HAND_BACKS))}`;
 }
 
-const LOAD_CHECK_REPORT = 'pmd-load-check.txt';
-const LOAD_CHECK_FILES = 'pmd-load-check-files.txt';
-const ERROR_LINE = 'ERROR';
-
-export function loadCheckJava(javaHome: string): string {
-  return path.join(javaHome, 'bin', 'java');
-}
-
-export function spawnedLoadCheck(java: string, argumentList: readonly string[]): EngineRun {
-  return runEngineSync(argumentList, { binary: java, timeoutMs: TOOL_TIMEOUT_MS });
-}
-
-function loadFailure(
-  { reportDir, javaHome, pmdClasspath }: LoadCheckPlan,
-  rulesets: readonly string[],
-  check: LoadCheck,
+export function unavailableReason(
+  plan: { readonly javaHome: string },
+  binary: string | undefined,
 ): string | undefined {
-  const report = path.join(reportDir, LOAD_CHECK_REPORT);
-  const files = path.join(reportDir, LOAD_CHECK_FILES);
-  writeFileSync(files, '');
-  try {
-    const { status, stderr } = check(loadCheckJava(javaHome), [
-      ...['-cp', pmdClasspath.join(path.delimiter), 'net.sourceforge.pmd.cli.PmdCli', 'check'],
-      ...['--no-cache', '--no-progress', '--format', 'text', '--report-file', report],
-      ...['--rulesets', rulesets.join(','), '--file-list', files],
-    ]);
-    if (status === 0) {
-      return undefined;
-    }
-    const line =
-      stderr.split('\n').find((text) => text.includes(ERROR_LINE)) ??
-      `exit status ${String(status)}`;
-    return `PMD does not load ${rulesets.join(', ')}: ${line.trim()}`;
-  } finally {
-    rmSync(report, { force: true });
-    rmSync(files, { force: true });
+  if (binary === undefined) {
+    return NO_ENGINE_REASON;
   }
+  return engineReadsJdk(plan.javaHome) ? undefined : noJdkReason(plan.javaHome);
 }
-
-type LoadCheckPlan = {
-  readonly reportDir: string;
-  readonly javaHome: string;
-  readonly pmdClasspath: readonly string[];
-};

@@ -6,8 +6,9 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { truthinessRuleOptions } from '../../../eslint-config/truthiness/truthiness-rules.mts';
-import { rule } from './strict-boolean-expressions.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('strict-boolean-expressions');
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-truthiness-')));
 writeFileSync(
@@ -41,7 +42,7 @@ const config: Linter.Config[] = [
       parser: tseslint.parser,
       parserOptions: { project: './tsconfig.json', tsconfigRootDir: root },
     },
-    plugins: { nitpicker: { rules: { 'strict-boolean-expressions': ruleModule(rule) } } },
+    plugins: { nitpicker: { rules: { 'strict-boolean-expressions': rule } } },
     rules: { 'nitpicker/strict-boolean-expressions': ['error', truthinessRuleOptions] },
   },
 ];
@@ -82,6 +83,7 @@ const allowed = [
   'export function find(masks: number[], flags: number) { return masks.find((mask) => flags & mask); }',
   'export function keep(items: unknown[], test: any) { return items.filter(test); }',
   'export function run(value: unknown) { return value ? 1 : 2; }',
+  'export function run(user?: { id: number }) { return user?.id || 0; }',
   'export function run(a: number | undefined, b: boolean) { return (b && a) || 0; }',
   'export function run(user: { id: number }) { if (user) { return 1; } return 2; }',
   'export function run(none: undefined) { return none ? 1 : 2; }',

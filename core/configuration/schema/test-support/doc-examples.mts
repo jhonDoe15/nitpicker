@@ -3,8 +3,7 @@ import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { SCHEMA_KEY } from '../../../../shared/config.mts';
 import { KEYS } from '../../validate.mts';
-import { isPlainObject } from '../../views/config-views.mts';
-import { parseJson } from '../../../../shared/values/readers.mts';
+import { parseJson, isPlainObject } from '../../../../shared/values/readers.mts';
 
 type DocumentedConfig = {
   readonly file: string;

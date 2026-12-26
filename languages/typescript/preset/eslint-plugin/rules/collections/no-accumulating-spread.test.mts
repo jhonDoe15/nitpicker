@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-accumulating-spread.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/ledger.ts';
@@ -8,7 +7,7 @@ function at(messageId: string, line: number, column: number, endColumn: number) 
   return { messageId, line, column, endLine: line, endColumn };
 }
 
-tester.run('no-accumulating-spread', rule, {
+tester.run('no-accumulating-spread', {
   valid: [
     'export const byId = (xs: readonly Row[]) => Object.fromEntries(xs.map((x) => [x.id, x]));',
     'export const all = (xs: readonly (readonly number[])[]) => xs.flatMap((x) => x);',
@@ -47,8 +46,16 @@ tester.run('no-accumulating-spread', rule, {
     'let out = [];\nconst reset = () => { out = []; };\nfor (const x of xs) {\n  out = [...out, x];\n}',
     'let out = [];\nfor (const x of xs) {\n  out = [...out, x];\n  out += 1;\n}',
     'let out = [];\nfor (const x of xs) {\n  out = [...out, x];\n}\n[out] = [[]];',
+    'xs[1]((acc, x) => [...acc, x], [])',
+    'xs[method]((acc, x) => [...acc, x], [])',
+    'xs[`re${kind}`]((acc, x) => [...acc, x], [])',
+    'class Sum { #reduce(fn, start) {} run() { this.#reduce((acc, x) => [...acc, x], []); } }',
+    'reduce((acc, x) => [...acc, x], [])',
   ].map((code) => ({ filename, code })),
   invalid: [
+    { code: "xs['reduce']((acc, x) => [...acc, x], [])", errors: [at('reduceArray', 1, 27, 33)] },
+    { code: 'xs[`reduce`]((acc, x) => [...acc, x], [])', errors: [at('reduceArray', 1, 27, 33)] },
+    { code: '(xs?.reduce)((acc, x) => [...acc, x], [])', errors: [at('reduceArray', 1, 27, 33)] },
     {
       code: 'export const byId = (xs: readonly Row[]) =>\n  xs.reduce((acc, x) => ({ ...acc, [x.id]: x }), {});',
       errors: [at('reduceObject', 2, 28, 34)],
@@ -130,7 +137,7 @@ tester.run('no-accumulating-spread', rule, {
 
 const domain = '/repo/src/main/features/billing/domain/totals.ts';
 
-tester.run('no-accumulating-spread in domain/', rule, {
+tester.run('no-accumulating-spread in domain/', {
   valid: [{ filename: domain, code: 'xs.reduce((acc, x) => [...acc, x].slice(-3), [])' }],
   invalid: [
     {

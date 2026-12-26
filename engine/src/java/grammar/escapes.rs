@@ -20,14 +20,22 @@ fn units(text: &str) -> Vec<Unit> {
     let mut backslashes = 0usize;
     let mut at = 0;
     while at < raw.len() {
-        if raw[at] == b'\\' && backslashes % 2 == 0 && raw.get(at + 1) == Some(&b'u') {
+        if raw[at] == b'\\' && backslashes.is_multiple_of(2) && raw.get(at + 1) == Some(&b'u') {
             let mut digits = at + 1;
             while raw.get(digits) == Some(&b'u') {
                 digits += 1;
             }
-            let value = raw.get(digits..digits + 4).and_then(|hex| std::str::from_utf8(hex).ok()).and_then(|hex| u16::from_str_radix(hex, 16).ok());
+            let value = raw
+                .get(digits..digits + 4)
+                .and_then(|hex| std::str::from_utf8(hex).ok())
+                .and_then(|hex| u16::from_str_radix(hex, 16).ok());
             if let Some(value) = value.filter(|_| raw[digits..digits + 4].iter().all(u8::is_ascii_hexdigit)) {
-                out.push(Unit { value, start: at, end: digits + 4, escaped: true });
+                out.push(Unit {
+                    value,
+                    start: at,
+                    end: digits + 4,
+                    escaped: true,
+                });
                 backslashes = 0;
                 at = digits + 4;
                 continue;
@@ -35,7 +43,12 @@ fn units(text: &str) -> Vec<Unit> {
         }
         backslashes = if raw[at] == b'\\' { backslashes + 1 } else { 0 };
         let width = text[at..].chars().next().map_or(1, char::len_utf8);
-        out.push(Unit { value: if width == 1 { u16::from(raw[at]) } else { 0xffff }, start: at, end: at + width, escaped: false });
+        out.push(Unit {
+            value: if width == 1 { u16::from(raw[at]) } else { 0xffff },
+            start: at,
+            end: at + width,
+            escaped: false,
+        });
         at += width;
     }
     out
@@ -57,69 +70,133 @@ enum State {
 /// The rewrites: the byte span and what it becomes, as many bytes long; and whether an escaped line break ends a
 /// `//` comment, which the grammar cannot see (the code after it reads as part of the comment).
 fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
-    let mut out = Vec::new();
-    let mut cut = false;
-    let mut state = State::Code;
+    let mut reader = Reader {
+        units,
+        out: Vec::new(),
+        cut: false,
+        state: State::Code,
+    };
     let mut at = 0;
-    let pair = |first: &Unit, second: &Unit, plain: &[u8; 2], last: bool| {
+    while at < units.len() {
+        at += match reader.state {
+            State::Code => reader.code(at),
+            State::Line => reader.line(at),
+            State::Block => reader.block(at),
+            State::Quoted(quote) => reader.quoted(at, quote),
+            State::TextBlock => reader.text_block(at),
+        };
+    }
+    (reader.out, reader.cut)
+}
+
+/// Each step reads the unit at a place in one state and gives how many units it took.
+struct Reader<'u> {
+    units: &'u [Unit],
+    out: Vec<(usize, usize, Vec<u8>)>,
+    cut: bool,
+    state: State,
+}
+
+impl Reader<'_> {
+    fn is(&self, at: usize, byte: u8) -> bool {
+        is(self.units.get(at), byte)
+    }
+
+    fn is_line_end(&self, at: usize) -> bool {
+        self.is(at, b'\n') || self.is(at, b'\r')
+    }
+
+    fn quotes(&self, at: usize) -> bool {
+        (at..at + 3).all(|at| self.is(at, b'"'))
+    }
+
+    /// Writes a comment delimiter plainly, at the edge of its span, when it holds an escape.
+    fn delimiter(&mut self, at: usize, plain: [u8; 2], last: bool) {
+        let (first, second) = (&self.units[at], &self.units[at + 1]);
+        if !first.escaped && !second.escaped {
+            return;
+        }
         let length = second.end - first.start;
         let mut bytes = vec![b' '; length];
         let from = if last { length - 2 } else { 0 };
-        bytes[from..from + 2].copy_from_slice(plain);
-        (first.start, second.end, bytes)
-    };
-    while at < units.len() {
-        let (here, next) = (&units[at], units.get(at + 1));
-        let escaped_pair = here.escaped || next.is_some_and(|next| next.escaped);
-        match state {
-            State::Code if is(Some(here), b'/') && (is(next, b'*') || is(next, b'/')) => {
-                let next = &units[at + 1];
-                if escaped_pair {
-                    out.push(pair(here, next, if next.value == u16::from(b'*') { b"/*" } else { b"//" }, false));
-                }
-                state = if next.value == u16::from(b'*') { State::Block } else { State::Line };
-                at += 2;
-                continue;
-            }
-            State::Code if is(Some(here), b'"') && is(next, b'"') && is(units.get(at + 2), b'"') => {
-                state = State::TextBlock;
-                at += 3;
-                continue;
-            }
-            State::Code if is(Some(here), b'"') || is(Some(here), b'\'') => state = State::Quoted(here.value as u8),
-            State::Code if here.escaped => {
-                if let Some(character) = u8::try_from(here.value).ok().filter(|byte| b"([{,)]};".contains(byte)) {
-                    let mut bytes = vec![b' '; here.end - here.start];
-                    let place = if b"([{,".contains(&character) { 0 } else { bytes.len() - 1 };
-                    bytes[place] = character;
-                    out.push((here.start, here.end, bytes));
-                }
-            }
-            State::Line if is(Some(here), b'\n') || is(Some(here), b'\r') => {
-                cut |= here.escaped;
-                state = State::Code;
-            }
-            State::Block if is(Some(here), b'*') && is(next, b'/') => {
-                if escaped_pair {
-                    out.push(pair(here, &units[at + 1], b"*/", true));
-                }
-                state = State::Code;
-                at += 2;
-                continue;
-            }
-            State::Quoted(_) if is(Some(here), b'\\') => at += 1,
-            State::Quoted(quote) if is(Some(here), quote) || is(Some(here), b'\n') || is(Some(here), b'\r') => state = State::Code,
-            State::TextBlock if is(Some(here), b'\\') => at += 1,
-            State::TextBlock if is(Some(here), b'"') && is(next, b'"') && is(units.get(at + 2), b'"') => {
-                state = State::Code;
-                at += 3;
-                continue;
-            }
-            _ => {}
-        }
-        at += 1;
+        bytes[from..from + 2].copy_from_slice(&plain);
+        self.out.push((first.start, second.end, bytes));
     }
-    (out, cut)
+
+    fn code(&mut self, at: usize) -> usize {
+        if self.is(at, b'/') && self.is(at + 1, b'*') {
+            self.delimiter(at, *b"/*", false);
+            self.state = State::Block;
+            return 2;
+        }
+        if self.is(at, b'/') && self.is(at + 1, b'/') {
+            self.delimiter(at, *b"//", false);
+            self.state = State::Line;
+            return 2;
+        }
+        if self.quotes(at) {
+            self.state = State::TextBlock;
+            return 3;
+        }
+        if self.is(at, b'"') || self.is(at, b'\'') {
+            self.state = State::Quoted(self.units[at].value as u8);
+        } else if self.units[at].escaped {
+            self.separator(at);
+        }
+        1
+    }
+
+    fn separator(&mut self, at: usize) {
+        let here = &self.units[at];
+        let character = u8::try_from(here.value).ok().filter(|byte| b"([{,)]};".contains(byte));
+        let Some(character) = character else { return };
+        let mut bytes = vec![b' '; here.end - here.start];
+        let place = if b"([{,".contains(&character) {
+            0
+        } else {
+            bytes.len() - 1
+        };
+        bytes[place] = character;
+        self.out.push((here.start, here.end, bytes));
+    }
+
+    fn line(&mut self, at: usize) -> usize {
+        if self.is_line_end(at) {
+            self.cut |= self.units[at].escaped;
+            self.state = State::Code;
+        }
+        1
+    }
+
+    fn block(&mut self, at: usize) -> usize {
+        if !self.is(at, b'*') || !self.is(at + 1, b'/') {
+            return 1;
+        }
+        self.delimiter(at, *b"*/", true);
+        self.state = State::Code;
+        2
+    }
+
+    fn quoted(&mut self, at: usize, quote: u8) -> usize {
+        if self.is(at, b'\\') {
+            return 2;
+        }
+        if self.is(at, quote) || self.is_line_end(at) {
+            self.state = State::Code;
+        }
+        1
+    }
+
+    fn text_block(&mut self, at: usize) -> usize {
+        if self.is(at, b'\\') {
+            return 2;
+        }
+        if !self.quotes(at) {
+            return 1;
+        }
+        self.state = State::Code;
+        3
+    }
 }
 
 /// Whether a `//` comment of the file ends at an escaped line break (`\u000a`, `\u000d`).

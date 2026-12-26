@@ -156,3 +156,45 @@ describe('partly shared statement runs', () => {
     expect(present(finding.run).every(({ start, end }) => start <= end)).toBe(true);
   });
 });
+
+describe('several shared runs', () => {
+  const OTHER = `
+    const entry = cache.read(name, options.region);
+    const value = unpack(entry.body, options.format);
+    metrics.count(value, name, entry.age);
+    trace.add(value, entry.body, options.region, name);`;
+  const source = (first: string, second: string) =>
+    functions(
+      `\n    prepare(request);${first}\n    reject(request);${second}\n    return 1;`,
+      `\n    log(name);${first}\n    while (options.busy) { wait(); }${second}\n    return 2;`,
+    );
+
+  it.each([
+    ['the longer run comes first', `${RUN}\n    audit.close(token, name);`, OTHER],
+    ['the longer run comes last', OTHER, `${RUN}\n    audit.close(token, name);`],
+  ])('reports the run that shares the most when %s', (_case, first, second) => {
+    expect(provedSource(source(first, second)).verdict).toBe('partial-run');
+  });
+});
+
+describe('statement runs that only match out of step', () => {
+  const run = (...steps: number[]): string => {
+    const calls = steps.map(
+      (step) => `\n    audit.record(request.headers, request.id, options.user, ${String(step)});`,
+    );
+    return `${calls.join('')}\n    send(options.target, request.id, name, options.user);`;
+  };
+  const around = (first: number[], second: number[]): string =>
+    functions(
+      `\n    prepare(request);${run(...first)}\n    return options.subject;`,
+      `\n    if (options.strict) { reject(request, 'strict'); }${run(...second)}\n    return options.issuer;`,
+    );
+
+  it('declines a run whose statements line up one place apart', () => {
+    expect(proveSource(around([1, 2], [2, 3]))).toBeUndefined();
+  });
+
+  it('finds the run when the same statements line up in step', () => {
+    expect(provedSource(around([1, 2], [1, 2])).verdict).toBe('partial-run');
+  });
+});

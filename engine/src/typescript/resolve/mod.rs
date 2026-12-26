@@ -1,12 +1,15 @@
 //! Module resolution as the TypeScript compiler does it for a bundler, the modules a file names, and a bounded walk
 //! over the files reachable from one. Shared by every check that follows imports.
+mod builtin;
 mod compiler;
 mod named;
-mod side;
+pub(crate) mod side;
 
-pub use side::{note_unread, take_unread, with_side_parsed};
+pub use builtin::is_builtin;
+pub use side::{is_config, note_unread, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
+use compiler::json::Json;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -14,8 +17,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 const CONFIG_NAMES: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
 /// The modules Node.js builds in, as `builtinModules` lists them.
-const BUILTINS: &str = "_http_agent _http_client _http_common _http_incoming _http_outgoing _http_server _stream_duplex \
-_stream_passthrough _stream_readable _stream_transform _stream_wrap _stream_writable _tls_common \
+const BUILTINS: &str = "_http_agent _http_client _http_common _http_incoming _http_outgoing _http_server \
+_stream_duplex _stream_passthrough _stream_readable _stream_transform _stream_wrap _stream_writable _tls_common \
 _tls_wrap assert async_hooks buffer child_process cluster console constants crypto dgram \
 diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks \
 process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url \
@@ -33,6 +36,53 @@ pub struct Modules {
     sources: Mutex<HashMap<PathBuf, Option<Arc<Vec<String>>>>>,
 }
 
+/// The `paths` of a config that takes nothing from another file, as absolute paths in the order JavaScript gives the
+/// keys, or `None` when the config may read otherwise than the compiler reads it.
+pub fn mapped_paths(config: &Path) -> Option<Vec<(String, Vec<String>)>> {
+    let options = config::configured(&compiler::paths::slashes(&config.to_string_lossy()));
+    if options.unsure.is_some() {
+        return None;
+    }
+    let Some(mapping) = options.paths else {
+        return Some(Vec::new());
+    };
+    let base = options.base_url.or(options.paths_base_path)?;
+    let absolute = |target: &str| compiler::paths::absolute(target, &base);
+    let targets = |key: &str| match mapping.get(key) {
+        Some(Json::List(items)) => items.iter().map(|item| item.text().map(absolute)).collect(),
+        _ => None,
+    };
+    mapping
+        .keys()
+        .into_iter()
+        .map(|key| Some((key.to_string(), targets(key)?)))
+        .collect()
+}
+
+/// The configs a build may follow instead of the `tsconfig.json` beside them.
+const BUILD_CONFIGS: [&str; 2] = ["tsconfig.app.json", "tsconfig.build.json"];
+
+/// Whether the nearest `tsconfig.json` of a file, up to `root`, turns strict null checks on.
+pub fn strict_null_checks(file: &Path, root: &Path) -> Option<bool> {
+    let mut beside = Vec::new();
+    let mut folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
+    let config = folders.find_map(|folder| {
+        beside.extend(
+            BUILD_CONFIGS
+                .iter()
+                .map(|name| folder.join(name))
+                .filter(|config| config.exists()),
+        );
+        Some(folder.join(CONFIG_NAMES[0])).filter(|config| config.exists())
+    })?;
+    let said = |config: &Path| compiler::strictness::null_checks(&compiler::paths::slashes(&config.to_string_lossy()));
+    let own = said(&config)?;
+    beside
+        .iter()
+        .all(|one| said(one).is_none_or(|other| other == own))
+        .then_some(own)
+}
+
 /// How far `Modules::reaches` follows imports.
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -40,7 +90,7 @@ pub struct Limits {
     pub files: usize,
 }
 
-fn pattern_matches(pattern: &str, specifier: &str) -> bool {
+pub(in crate::typescript) fn pattern_matches(pattern: &str, specifier: &str) -> bool {
     match pattern.split_once('*') {
         None => specifier == pattern,
         Some(("", "")) => false,
@@ -68,9 +118,11 @@ fn is_package_specifier(specifier: &str) -> bool {
     !name.is_empty() && name.chars().all(is_word) && !specifier.starts_with("node:") && !builtin
 }
 
-fn is_declaration(file: &Path) -> bool {
+pub fn is_declaration(file: &Path) -> bool {
     let name = file.to_string_lossy();
-    [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| name.ends_with(ending))
+    [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .any(|ending| name.ends_with(ending))
 }
 
 fn is_installed(file: &Path) -> bool {
@@ -108,17 +160,23 @@ impl Modules {
     /// The one instance of a run, so that every file shares what was resolved and read.
     pub fn shared() -> &'static Modules {
         static SHARED: OnceLock<Modules> = OnceLock::new();
-        SHARED.get_or_init(|| Modules { nearest: Mutex::new(HashMap::new()), sources: Mutex::new(HashMap::new()) })
+        SHARED.get_or_init(|| Modules {
+            nearest: Mutex::new(HashMap::new()),
+            sources: Mutex::new(HashMap::new()),
+        })
     }
 
     fn project(file: Option<&Path>) -> Arc<Project> {
         let options =
-            file.map(|file| config::configured(&compiler::paths::slashes(&file.to_string_lossy()))).unwrap_or_default();
-        Arc::new(Project { options, answers: Mutex::default() })
+            file.map_or_default(|file| config::configured(&compiler::paths::slashes(&file.to_string_lossy())));
+        Arc::new(Project {
+            options,
+            answers: Mutex::default(),
+        })
     }
 
     /// The nearest project, unless its config may read otherwise than the compiler reads it: then the file being
-    /// linted goes back to the JavaScript rules.
+    /// linted is not checked.
     fn usable(&self, directory: &Path) -> Option<Arc<Project>> {
         let project = self.nearest(directory);
         match &project.options.unsure {
@@ -134,14 +192,21 @@ impl Modules {
         if let Some(known) = self.nearest.lock().expect("lock").get(directory) {
             return known.clone();
         }
-        let found =
-            match (CONFIG_NAMES.iter().map(|name| directory.join(name)).find(|file| file.exists()), directory.parent())
-            {
-                (Some(file), _) => Self::project(Some(&file)),
-                (None, Some(parent)) => self.nearest(parent),
-                (None, None) => Self::project(None),
-            };
-        self.nearest.lock().expect("lock").insert(directory.to_path_buf(), found.clone());
+        let found = match (
+            CONFIG_NAMES
+                .iter()
+                .map(|name| directory.join(name))
+                .find(|file| file.exists()),
+            directory.parent(),
+        ) {
+            (Some(file), _) => Self::project(Some(&file)),
+            (None, Some(parent)) => self.nearest(parent),
+            (None, None) => Self::project(None),
+        };
+        self.nearest
+            .lock()
+            .expect("lock")
+            .insert(directory.to_path_buf(), found.clone());
         found
     }
 
@@ -160,6 +225,21 @@ impl Modules {
         (!is_installed(&found) && !is_declaration(&found)).then_some(found)
     }
 
+    /// Whether the compiler keeps an import of `file` that nothing uses. A config it may read otherwise says nothing.
+    pub fn keeps_unused_imports(&self, file: &Path) -> bool {
+        let project = file.parent().map(|directory| self.nearest(directory));
+        project.is_some_and(|project| project.options.unsure.is_none() && project.options.keeps_unused_imports)
+    }
+
+    /// Whether `resolveModuleSpecifier` calls `specifier` a package whose source is not in this repository.
+    pub fn names_library(&self, specifier: &str, containing: &Path) -> bool {
+        let Some(project) = containing.parent().and_then(|directory| self.usable(directory)) else {
+            return false;
+        };
+        let local = specifier.starts_with('.') || Path::new(specifier).is_absolute() || project.is_pattern(specifier);
+        !local && is_package_specifier(specifier) && self.followed(specifier, containing).is_none()
+    }
+
     /// What `resolveModuleSpecifier` calls a file: what the compiler resolves for a name that is relative, matches a
     /// `paths` pattern or may go through `baseUrl`, unless the compiler calls it an external library.
     pub fn project_file(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
@@ -167,7 +247,10 @@ impl Modules {
         if !project.may_be_file(specifier) {
             return None;
         }
-        project.resolved(specifier, containing).filter(|(_, external)| !external).map(|(file, _)| file)
+        project
+            .resolved(specifier, containing)
+            .filter(|(_, external)| !external)
+            .map(|(file, _)| file)
     }
 
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.
@@ -175,7 +258,10 @@ impl Modules {
         let known = self.sources.lock().expect("lock").get(file).cloned();
         let found = known.unwrap_or_else(|| {
             let found = named::scanned(file).map(Arc::new);
-            self.sources.lock().expect("lock").insert(file.to_path_buf(), found.clone());
+            self.sources
+                .lock()
+                .expect("lock")
+                .insert(file.to_path_buf(), found.clone());
             found
         });
         if found.is_none() {
@@ -196,14 +282,22 @@ impl Modules {
             if depth > 0 && wanted(&file) {
                 return true;
             }
-            let named = if depth == 0 { Arc::new(first.to_vec()) } else { self.sources(&file) };
+            let named = if depth == 0 {
+                Arc::new(first.to_vec())
+            } else {
+                self.sources(&file)
+            };
             let mut fresh: Vec<PathBuf> = Vec::new();
             for target in named.iter().filter_map(|specifier| self.followed(specifier, &file)) {
                 if !visited.contains(&target) && !fresh.contains(&target) {
                     fresh.push(target);
                 }
             }
-            let room = if depth < limits.depth { limits.files.saturating_sub(visited.len()) } else { 0 };
+            let room = if depth < limits.depth {
+                limits.files.saturating_sub(visited.len())
+            } else {
+                0
+            };
             if fresh.len() > room {
                 return false;
             }

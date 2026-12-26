@@ -4,7 +4,7 @@ import { buildFlags } from '../build/go-vet.mts';
 import { ANY_STATUS, execute, failure, run } from '../execution/go-process.mts';
 import { blockAt, parseCoverProfile } from '../branch-coverage/coverage-profile.mts';
 import { pathInside } from '../../../../shared/filesystem.mts';
-import { parseEventLines, parseTestEvents } from '../tests/test-events.mts';
+import { parseEventLines, parseTestEvents } from '../test-output/test-events.mts';
 import type { CoverProfile, GoContext, ProcessResult, RunContext } from '../go-types.mts';
 import type { Baseline, Mutant, Packages, Testers } from './mutation-types.mts';
 
@@ -127,11 +127,12 @@ function statusOf(result: ProcessResult) {
   if (result.status === 0) {
     return 'Survived';
   }
-  const events = parseTestEvents(result.stdout ?? '');
+  const output = result.stdout ?? '';
+  const events = parseTestEvents(output);
   if (events.buildFailures.length > 0 || events.events === 0) {
     return 'CompileError';
   }
-  return (result.stdout ?? '').includes(TIMED_OUT) ? 'Timeout' : 'Killed';
+  return output.includes(TIMED_OUT) ? 'Timeout' : 'Killed';
 }
 
 function inside(root: string, relative: string) {

@@ -1,9 +1,18 @@
-//! The color forms of `color-text.mts`: hex colors, function colors and Tailwind arbitrary values, each matched the
-//! way the original regular expression matches it.
-use super::text::{at, before, exact_word, folded_word, is_digit, is_hex, is_word, skip_spaces, until, Text};
+//! Hex colors, function colors and Tailwind arbitrary values, each matched the way the original regular expression
+//! matches it.
+use super::text::{Text, at, before, exact_word, folded_word, is_digit, is_hex, is_word, skip_spaces, until};
 
 const FUNCTION_NAMES: [&str; 9] = ["rgba", "rgb", "hsla", "hsl", "hwb", "lab", "lch", "oklab", "oklch"];
-const COLOR_SPACES: [&str; 8] = ["srgb", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz-d50", "xyz-d65", "xyz"];
+const COLOR_SPACES: [&str; 8] = [
+    "srgb",
+    "display-p3",
+    "a98-rgb",
+    "prophoto-rgb",
+    "rec2020",
+    "xyz-d50",
+    "xyz-d65",
+    "xyz",
+];
 
 fn is_dash(code: u32) -> bool {
     code == u32::from(b'-')
@@ -22,7 +31,9 @@ fn closing(text: Text, index: usize) -> Option<usize> {
 /// `FUNCTION_FORMS` at `index` with the `iu` flags: where the color ends.
 pub fn function_form(text: Text, index: usize) -> Option<usize> {
     for name in FUNCTION_NAMES {
-        let Some(end) = folded_word(text, index, name) else { continue };
+        let Some(end) = folded_word(text, index, name) else {
+            continue;
+        };
         if at(text, end) != Some(u32::from(b'(')) {
             continue;
         }
@@ -65,7 +76,8 @@ fn hex_run(text: Text, index: usize) -> Option<usize> {
 }
 
 fn hex_start_allowed(text: Text, index: usize) -> bool {
-    !before(text, index).is_some_and(|code| is_word(code, false) || matches!(char::from_u32(code), Some('&' | '#' | '/' | '-')))
+    !before(text, index)
+        .is_some_and(|code| is_word(code, false) || matches!(char::from_u32(code), Some('&' | '#' | '/' | '-')))
 }
 
 /// `(?<![\w&#/-])(#HEX(?![\w-]))`, and with `selector_free` also `(?![^;}]*\{)`: the first hex color in the text.
@@ -89,7 +101,11 @@ fn is_class_character(code: u32) -> bool {
 pub fn arbitrary_value(text: Text) -> Option<(usize, usize)> {
     let mut run_end = vec![0; text.len() + 1];
     for index in (0..text.len()).rev() {
-        run_end[index] = if is_class_character(text[index]) { run_end[index + 1].max(index + 1) } else { index };
+        run_end[index] = if is_class_character(text[index]) {
+            run_end[index + 1].max(index + 1)
+        } else {
+            index
+        };
     }
     (0..text.len()).find_map(|start| {
         if before(text, start).is_some_and(|code| is_word(code, true)) {

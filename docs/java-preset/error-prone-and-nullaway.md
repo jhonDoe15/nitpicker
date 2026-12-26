@@ -7,11 +7,11 @@ Part of the [Java preset guide](../java-preset.md).
   ones Maven compiles as test sources with build-helper's `add-test-source`) a second time with javac and Error Prone 2.50.0 (Apache 2.0) as its
   plugin, plus NullAway 0.14.2 (Uber, MIT), an Error Prone plugin for null safety. The task lives
   in `languages/java/gradle/errorprone/` (`error-prone.gradle`, applied by the init script to
-  every `java` project, and `ErrorProneReport.java`). It uses the classpath, annotation processors,
+  every `java` project, and the program in `report/`, `nitpicker.errorprone.ErrorProneReport`). It uses the classpath, annotation processors,
   compiler arguments and encoding of `compileJava` and of each test source set's compile task, writes classes only to
   the throwaway `build/nitpicker/errorprone/`, and leaves the regular compile and the consumer
-  build alone. javac runs in its own JVM through `ErrorProneReport.java` in single-file source
-  mode, which writes every diagnostic to `build/nitpicker/errorprone.json`. Error Prone and
+  build alone. javac runs in its own JVM through `ErrorProneReport`, which Gradle and Maven compile once per JDK
+  and source text into a cache folder, and which writes every diagnostic to `build/nitpicker/errorprone.json`. Error Prone and
   NullAway resolve from a detached configuration with their versions pinned in the init script's
   map, so a dependency-management plugin of the project cannot move them. A compile error in this
   second compile fails the task with javac's errors (a `tool-error` on the CLI path); it never
@@ -90,7 +90,7 @@ Part of the [Java preset guide](../java-preset.md).
   takes (`--add-exports`, `--add-modules`, `--add-reads`); `--add-opens`, a runtime option, is
   dropped and so never changes the level. Argument files are
   written as UTF-8.
-- **Maven.** Maven builds run the same `ErrorProneReport.java` from `languages/java/maven/errorprone/`
+- **Maven.** Maven builds run the same `ErrorProneReport` from `languages/java/maven/errorprone/`
   after `mvn test`. The compiler settings come from the effective POM (`help:effective-pom`), so
   parents, `pluginManagement`, imported BOMs (Spring Boot's parent among them) and `${...}`
   properties are already resolved; the `default-compile` execution's configuration wins over the
@@ -229,7 +229,7 @@ Part of the [Java preset guide](../java-preset.md).
   `annotationProcessor` path, Maven's `annotationProcessorPaths` or classpath), so `@Data`,
   `@Builder`, `@RequiredArgsConstructor`, `@Slf4j` and the rest compile. Lombok gives generated
   members the position of the annotation or field that asked for them. With Lombok on the processor path,
-  `ErrorProneReport.java` parses each file once more without processors and leaves out every Error Prone
+  `ErrorProneReport` parses each file once more without processors and leaves out every Error Prone
   finding whose position only trees the plain parse does not give hold (the trees Lombok added); a
   position a written tree shares, such as a class annotation, keeps its findings. While Error Prone checks a
   file, each member Lombok added and marked (`@lombok.Generated` or `@SuppressWarnings("all")`) sits at a
@@ -299,7 +299,7 @@ Part of the [Java preset guide](../java-preset.md).
   `adapters/errorprone/checks/checks-policy.test.mts` (reviewed versions equal the pinned ones on
   Gradle and Maven, every list names reviewed checks, sorted, and every check turned off, kept on
   the exceptions route or spared in annotated classes is documented below),
-  `maven/errorprone/maven-compiler.test.mjs` and `maven-jdk.test.mjs` (Maven compiler settings,
+  `maven/errorprone/maven-compiler.test.mjs` and `maven/jdk/maven-jdk.test.mjs` (Maven compiler settings,
   processor-path errors, the JDK check), `suppressions/errorprone/errorprone-escapes.test.mts` and
   the inline suppression cases in `suppressions/java-suppressions.test.mts`, and, in
   `npm run test:java`: `adapters/errorprone/error-prone.e2e.test.mts` (an ignored `Future`, ignored results
@@ -327,7 +327,7 @@ Part of the [Java preset guide](../java-preset.md).
   runs it on JDK 25.
 - **Updates across a suspension.** The TypeScript, Python and Kotlin presets report shared state
   updated from a read made before an `await` or a suspend call (see
-  [the matrix](../spec/checks.md#updates-across-a-suspension)). A Java expression cannot suspend, so
+  [the matrix](../../spec/checks.md#updates-across-a-suspension)). A Java expression cannot suspend, so
   that rule has no Java form. The related lost update between threads is covered where one
   statement shows it: `errorprone/NonAtomicVolatileUpdate` (on, as Error Prone enables it by
   default) reports `++`, `--` and compound assignments of a `volatile` field, and SpotBugs, which
@@ -338,7 +338,7 @@ Part of the [Java preset guide](../java-preset.md).
 
 ## Large projects
 
-- **Slices.** `ErrorProneReport.java` splits the sources of each compile into up to
+- **Slices.** `ErrorProneReport` splits the sources of each compile into up to
   `-Dnitpicker.errorprone.workers` slices of about equal size (at least 40 files each) and compiles
   them on that many threads of its one JVM. A slice sees the other slices through the project's
   own compiled classes on its class path, as the Lombok split already does, and keeps its own
@@ -369,7 +369,9 @@ Part of the [Java preset guide](../java-preset.md).
 
 With nitpicker's engine binary for the platform (`engine/README.md`, "In a Java run"), the Error Prone step asks the
 engine first, per source set (one arguments file each), and starts Error Prone only where a check the engine does not
-run may still report. The engine runs:
+run may still report. The sets of a module that share the engine's build-wide settings are answered by one engine
+process (`java-module`), each set with its own settings, class path and findings, exactly as its own call would give
+them. The engine runs:
 
 - NullAway, on main sources only, with `AnnotatedPackages` set to the packages of the module's own classes, as the
   Error Prone run sets it.
@@ -395,14 +397,23 @@ file back for one of its own checks when it cannot answer for that file exactly.
 one of three plans:
 
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
-  `the engine ran every check that can report there`.
-- **narrowed**: Error Prone compiles only the files where a remaining or handed-back check may report, with only those
-  checks on, against the build's own classes. A file the engine cannot read (a syntax error its parser does not
-  accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every check, and the
-  engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
+  `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
+  start Error Prone, `the engine cannot check these files exactly for the checks named, and Error Prone does not start
+for them`, with the files and checks it handed back (see below).
+- **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
+  or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
+  files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its
+  parser does not accept, an engine pass that panics on it, nesting past its depth limit) is handed back with every
+  check, and the engine's findings in the other files are kept. If that compile reports an error, the runner compiles the whole source
   set with the same checks. Every file is compiled when the processor path brings an Error Prone check plugin other
   than NullAway. A check the project turns on under a name Error Prone does not know (a plugin may own it) stays with
-  Error Prone and may report in every file.
+  Error Prone and may report in every file. Turning a check off by name also turns off the checks that carry that
+  name (`CheckReturnValue` and `ReturnValueIgnored` carry each other's), so when no level flags keep only the planned
+  checks, the narrowed compile also runs the checks of the whole run that share a name with them, at the whole run's
+  levels. If even that cannot settle, it runs every check of the whole run on the narrowed files (with Immutable off
+  when the whole run has it off, since a narrowed compile leaves it on). Either way the
+  engine's findings for those checks in the compiled files are dropped and Error Prone reports them, so the findings
+  stay those of a whole run.
 - **whole**: Error Prone compiles every file with every check, and the engine reports nothing for the source set.
   The reasons, as the step writes them:
   - `no engine`: no engine binary for the platform, or `NITPICKER_ENGINE=off`.
@@ -420,23 +431,40 @@ one of three plans:
   - Any error of the engine on the source set, with its text, for example the engine stopping on a source encoding
     it cannot decode as the JDK does.
 
+**Handed-back files do not start Error Prone (#4500).** A file the engine hands back (it cannot answer a check there
+exactly, cannot read the file, knows Error Prone crashes on it, cannot model a Lombok rewrite in it, or a `-Werror`
+recompile decides a suggestion) no longer starts a narrowed Error Prone compile on its own. The source set's plan is
+`none`, and the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
+answer them exactly: those findings are lost, not moved, so a file with a `_LombokRewrite` row gets no Error Prone
+findings at all. The record lists the files and checks under `handedBack`, and the run note names them (the first 10,
+then a count): `Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for
+the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error
+Prone crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does.
+When a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile
+as before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files; it is meant
+for parity work, and `scripts/errorprone-skip/skip-compare.mts` sets it. On the rc.5 Spring Boot run these compiles took
+67 of 1,129 files in 30 source sets, about 290 CPU-s.
+
 The plan of every source set is written to `errorprone-plan.json` beside `errorprone.json` in the module's report
-folder, as `{set, plan, reason, files, of, checks}`: `files` of `of` sources go to Error Prone, `checks` are the
-ones it runs (`*` for all), and for a narrowed plan `reason` lists those checks. The Java analyzer turns each record
-into one note of the run, listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and
-Maven alike, for example `errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks
-the engine does not run: ...`, `Error Prone did not start for test of the project: the engine ran every check that can
-report there.` or `Error Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get
-no note, and notes never fail the run. The engine's findings go
-to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read together.
+folder, as `{set, plan, reason, files, of, checks}` (plus `handedBack: [{file, checks}]` for handed-back files that did
+not start Error Prone): `files` of `of` sources go to Error Prone, `checks` are the ones it runs (`*` for all), and for
+a narrowed plan `reason` lists those checks. A narrowed plan that runs more checks than the engine planned also has
+`planned`, the planned ones, and its note names them. The Java analyzer turns each record into one note of the run,
+listed under `Notes:` in `report.txt` and in `notes` of the `--json` output, on Gradle and Maven alike, for example
+`errorprone (head): Error Prone compiled 73 of 267 files of main of module core for 5 checks the engine does not run:
+...`, `Error Prone did not start for test of the project: the engine ran every check that can report there.` or `Error
+Prone compiled all 40 files of main of module app: no engine.` Source sets with no files get no note, and notes never
+fail the run. The engine's findings go to `errorprone-engine.json`, in the shape of `errorprone.json`, and both are read
+together.
 
 `languages/java/adapters/java-e2e/errorprone-start/` keeps this honest: a default run of the in-repo Spring fixture
 (Gradle) and of the legacy parser fixture (Maven) must plan `none` for every source set, leave `errorprone.json`
-empty, and report the same Error Prone rows as a run with `NITPICKER_ENGINE=off`. A new check or hand-back that
-brings Error Prone back on those fixtures fails it.
+empty, and report the same Error Prone rows as a run with `NITPICKER_ENGINE=off`. A new check or hand-back on those
+fixtures fails it: a hand-back no longer starts Error Prone, but it drops the engine's rows there.
 
-Measured on 2026-12-09 with `nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the
-module's other Java tools (engine built from the same commit):
+Measured on 2026-12-09, before #4500 (the narrowed plans below were hand-backs and remaining checks), with
+`nitpicker --all --quick --analyzer java` on 4 cores, where the step runs beside the module's other Java tools (engine
+built from the same commit):
 
 | Project (Maven) | Plan with the engine                                                     | Error Prone step, engine off | Engine on: engine + Error Prone | Whole run, off / on |
 | --------------- | ------------------------------------------------------------------------ | ---------------------------- | ------------------------------- | ------------------- |
@@ -513,7 +541,10 @@ and every field of a class annotated `@Entity`,
 constructor annotations. A field that a constructor or an instance initializer of its class reads
 (a static field: a static initializer), also inside a lambda or an anonymous class there, is left
 alone, because `final` would need the write to come first; only the plain assignment target is not a
-read. A write in a lambda, a loop, a branch, a `try`, a nested
+read. A field a test source sets by name with `ReflectionTestUtils.setField`,
+`FieldUtils.writeField` or `Whitebox.setInternalState` is left alone too, since `final` would break that test
+(engine only; the name is matched across the run's sources, so a same-named field of another class is left
+alone too). A write in a lambda, a loop, a branch, a `try`, a nested
 class or through another reference leaves the field alone, and a field written by an inner class of the
 same name is matched by name, not by symbol. `--fix` selects the Error Prone fix of
 `FieldCanBeFinal` for it, so `pmd/FieldCanBeFinal` is the rule to select, and a baseline or exception
@@ -661,11 +692,17 @@ preset run over them with overlap resolution off (`findings`: tool, rule, path, 
 of a SpotBugs finding), sorted so a run is reproducible. Do not edit the findings by hand after a
 tool upgrade or a new pair: `npm run gen:overlap-probe` copies the sources into a throwaway Gradle
 project (`adapters/fixtures/gradle-project` with JUnit 4 and JSpecify added), runs the Java preset
-with the pinned tools on it (`collectJavaFindings` with `resolveOverlaps` set to the identity;
-this needs a JDK 21 and Gradle, and takes several minutes) and rewrites the file. `-- --build=maven`
+with the engine and `NITPICKER_SPOTBUGS_JVM=1` on it (`collectJavaFindings` with `resolveOverlaps` set to
+the identity; this needs a JDK 21, Gradle and the engine binary, and takes several minutes) and rewrites the
+file. The SpotBugs rows the engine does not report yet (#4420) are listed in
+`adapters/overlaps/test-support/engine-gaps.mts` and kept from the committed file; once the engine reports
+one, `--check` fails and names it, so it can leave that list. `-- --build=maven`
 runs the same sources as a Maven project (`maven/fixtures/single/pom.xml` with the same two
 dependencies) instead, and `--gradle=<command>` or `--maven=<command>` names another Gradle or Maven.
-The overlap table serves both builds, so both must report the same findings. To probe a new case,
+The overlap table serves both builds, so both must report the same findings. The sources that show
+`DefaultCharset` and `spotbugs/DM_DEFAULT_ENCODING` (`CHARSET_SOURCES` in `probe-run.mts`) run as a project of their own
+for Java 17, because neither is reported for a target release of 18 or later. All others compile for Java 21, because
+`PreferJavaTimeOverload` needs `Thread.sleep(Duration)`, which came with Java 19. To probe a new case,
 add the source file to `sources` first and run the command. `node scripts/gen-overlap-probe.mts
 --check` writes nothing and exits 1 with the added and removed findings when the committed file
 differs from a fresh run; `adapters/java-e2e/overlap-probe.e2e.test.mts` runs the same check for
@@ -785,7 +822,7 @@ The pairs:
 - line: `errorprone/NonOverridingEquals` over `pmd/SuspiciousEqualsMethodName`
 - line: `errorprone/DefaultLocale` over `pmd/SimpleDateFormatNeedsLocale`
 - line: `pmd/MixedTimeUnits` over `errorprone/TimeUnitMismatch`
-- line: `pmd/LegacyCalendarApi` over `pmd/AvoidCalendarDateCreation`, `pmd/SimpleDateFormatNeedsLocale`, `errorprone/DefaultLocale`, `errorprone/DateFormatConstant`, `forbiddenapis/legacy-date-time`
+- line: `pmd/LegacyCalendarApi` over `pmd/AvoidCalendarDateCreation`, `pmd/CostlyObjectPerStep`, `pmd/SimpleDateFormatNeedsLocale`, `errorprone/DefaultLocale`, `errorprone/DateFormatConstant`, `forbiddenapis/legacy-date-time`
 - line: `pmd/DefaultTimeZone` over `forbiddenapis/legacy-date-time`
 - line: `pmd/UnclosedInlineResource` over `spotbugs/OS_OPEN_STREAM`, `spotbugs/ODR_OPEN_DATABASE_RESOURCE`, `spotbugs/OBL_UNSATISFIED_OBLIGATION`
 - line: `pmd/UseLocaleWithCaseConversions` over `errorprone/StringCaseLocaleUsage`
@@ -849,12 +886,45 @@ Known difference: Error Prone and PMD report both in any source they read; the m
 
 ## Known differences from Error Prone
 
-The maintainers decided in #3900 to harden checks against false positives even where the result then differs
-from Error Prone. Each difference below has a fixture and a still-reported twin in
-`engine/tests/errorprone_false_positives.rs`, except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`,
-whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tested in
-`engine/tests/errorprone_concurrency_false_positives.rs`.
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs from Error
+Prone. Each difference below has a fixture and a still-reported twin in `engine/tests/errorprone_false_positives.rs`,
+except `FutureReturnValueIgnored` and `InterruptedExceptionSwallowed`, whose fixtures are in
+`engine/tests/fixtures/errorprone-concurrency` and are tested in
+`engine/tests/errorprone_concurrency_false_positives.rs`. Those of #4929, #4639, #4208, #4199, #4179 and #4110 are
+tested in `engine/tests/errorprone_time_string_false_positives.rs`. The last bullet, on sources that do not compile, has
+no fixture.
 
+- `JavaTimeDefaultTimeZone` (#4065): in test code, `ZonedDateTime.now()` and `OffsetDateTime.now()` are not
+  reported when the value is only stored: it is the whole argument of a Lombok builder setter or of a record
+  component, the class has no method of its own besides accessors, `equals`, `hashCode`, `toString` and builders (a
+  constructor body is not read), the test file never reads the property by a call without arguments, a field access
+  or a method reference, and the method names no `ZoneId`, `ZoneOffset`, `UTC`, `Instant`, `Clock`, `atZone` or
+  `atOffset`. These two types keep the instant, but code under test that takes a date or a clock time out of the
+  stored value is not seen. Still reported: every other type, derived values
+  (`now().plusDays(1)`), locals, a class with logic of its own, and the same shape in main code (`LocalDate` and
+  `LocalDateTime`: see #4929).
+- `JavaTimeDefaultTimeZone` (#4929): `LocalDate.now()` and `LocalDateTime.now()` are not reported in the stored shape
+  above when, on top of its conditions, the object is kept in a local whose every other mention calls an accessor of
+  another property, so that the object is not handed to other code. Constructor and accessor bodies are not read, so
+  one that compares the date with a zoned value is not seen. An object that is passed on, compared or returned stays
+  reported.
+- `DefaultCharset` (#4202): `getBytes()` on a string literal or a compile-time constant whose value is 7-bit ASCII is
+  not reported (#4639: nor on a `final` local, a cast to `String` or a concatenation with a `float` or `double`
+  constant), wherever the call sits, for example as the argument of `ByteString.copyFrom(...)` or
+  `new ByteArrayInputStream(...)`. A constant is a literal, a `final` field whose initializer is one (a `+`
+  concatenation of constants, or a conditional on a constant `boolean`, counts too), read by its simple or qualified
+  name, and a text block is a literal. `new String(...)` is skipped too when its first argument is such a `getBytes()`,
+  as in `new String("plain".getBytes())`. Still reported: `getBytes()` on a variable, on a non-final field, on a
+  non-constant expression and on a literal with a non-ASCII character (`"caf\u00e9"`, `"\377"`). Also still reported:
+  `new String(bytes)` on bytes that come from elsewhere, and readers, writers and `Scanner` or `PrintWriter` wrappers,
+  which are unchanged. The skip assumes an ASCII-compatible default charset: under an EBCDIC default, such as IBM-1047
+  on z/OS, the same literal encodes to other bytes, and the skip hides that difference. On the engine,
+  `spotbugs/DM_DEFAULT_ENCODING` leaves out the same calls (#5139), so the finding does not come back under SpotBugs'
+  name; `--spotbugs-exact` keeps SpotBugs' answer.
+- `DefaultCharset` and `spotbugs/DM_DEFAULT_ENCODING` (#6170): not reported for a module whose target release is 18 or
+  later. Such a module cannot run on an older JDK, and since JDK 18 the default charset is UTF-8 whatever the locale is.
+  A JVM started with another `-Dfile.encoding`, such as `COMPAT` or `ISO-8859-1`, still gets another default; that
+  option is not read, so nothing is reported there.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
@@ -863,8 +933,11 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   reads (`whenComplete((value, failure) -> log(failure))`, a client callback whose `failed(Exception)` reads it). A
   stage such as `thenAccept` with the same guarded lambda stays reported: its future also carries the failure of the
   stage before, which the lambda never sees. So do a narrower catch, a rethrow, a catch that does other work, work
-  outside the `try`, a callback that never reads the failure, other future types completed in the catch, and the
-  launch of a framework job whose base class catches and logs, which the call does not show.
+  outside the `try`, a callback that never reads the failure and other future types completed in the catch. Also not
+  reported: `now()` and `in(..)` as Play's `Job` declares them, since `Job.call()` hands every failure to
+  `onException`, which logs it. A launch stays reported when the job's class, or a superclass below Play's, declares
+  its own `call` or `onException`, and so does the launch of another framework's job: the call does not show that its
+  base class catches and logs.
 - `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
   body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
   `Throwable` is not reported where losing the interrupt costs nothing: the catch's first statement after logging
@@ -879,11 +952,14 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
   asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
   carry no severity of their own, so this ranking lives in the message.
-- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+- `ReturnValueIgnored` (#3890, #4216): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
-  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
-  getter of another object returns a collection or a map, which loads a lazy collection.
+  for what it throws; not a call on a `String`, a stream or an `Optional`), `owner.getItems().size();` where the
+  getter of another object returns a collection or a map (which loads a lazy collection), or lexically inside a lambda
+  or anonymous class passed to an exception-expecting assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`
+  when not chained to `doesNotThrowAnyException()`, and similar, including nested lambdas). Dropped results outside
+  such assertions (including non-final statements in `assertDoesNotThrow`) stay reported.
 - `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
   call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
   `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
@@ -897,16 +973,22 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
   strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
   mapping annotations, nor annotations on fields), and Stapler web methods
-  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept. A method with any annotation
+  of `com.fasterxml.jackson.annotation`, `com.fasterxml.jackson.databind.annotation` or
+  `tools.jackson.databind.annotation` (Jackson 3) is used too, since Jackson finds it through the annotation, also a
+  private one (#6209); Error Prone keeps only `@JsonCreator`, `@JsonProperty`, `@JsonSetter` and `@JsonValue`.
 - `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
   A method of the project's own that takes a `Date` stays reported, since its signature can change.
-- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+- `DirectInvocationOnMock` (#3857, #4215): a field that some place of the file assigns a real object (anything but
   `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
-  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock. Calls inside a
+  lambda or anonymous-class body passed to Mockito's `thenAnswer`, `then`, `doAnswer`, `willAnswer`, `will`, or
+  `AdditionalAnswers.answer`/`answerVoid` are also skipped as answer-time delegation, while direct calls outside the
+  callback (including arguments evaluated while building the answer) stay reported.
 - `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
-  no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
+  no `equals` and has no known subtype declaring or inheriting one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
 - `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
@@ -934,7 +1016,15 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
   holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
   `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
-  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
+  `CompareObjectsWithEquals` has no such skip for boxes and still reports the cached boxes and the null branch.
+- PMD `CompareObjectsWithEquals` (#4279): not reported when one side of `==` or `!=` is `this`, or when the comparison
+  is the shortcut before a value test of the same two variables (`a == b || a.equals(b)`, `compareTo` or
+  `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. Nor is it reported when the
+  type of either side has no `equals` of its own, decided as for `ReferenceEquality` (#3821): `==` and `equals` give
+  the same answer there. A `String` or boxed value, another JDK type that can be extended, a record, an unbounded type
+  variable, a type with a superclass the run cannot read, and an interface with an implementation in the sources that
+  declares or inherits `equals` stay reported. Known limit: a subtype that only a library declares is not seen. PMD
+  itself, when it runs the rule for a module the engine hands back, cannot see any of this and still reports them.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
@@ -948,6 +1038,93 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
+- `ThreadLocalUsage` (#4070, #4446): in a Gradle or Maven run of the whole build, the build index also drops the
+  finding on a final instance field when every creation of its class and subclasses is in a static initializer of the
+  build, or in a constructor of one of them, and each concrete one is used. It keeps it when a module that could use
+  the class is unknown, or the class is published, extends or implements a type from outside the build, carries an
+  annotation other than `@Deprecated`, is named in a string or resource, has its class literal or a constructor
+  reference taken (also in its own code, so a logger built from `A.class` keeps it), or is created anywhere else,
+  also in a lambda of an initializer. Code in tests does not count. Reflection that starts from `getClass()` or from a
+  generic type (a JSON mapper given `List<A>`) is not seen.
+- `MockitoDoSetup` (#4162): `doReturn(...).when(spy).m()` is not reported when the stubbed variable is a Spring spy,
+  declared with `@SpyBean` or `@MockitoSpyBean`, as it already is for `@Spy` and `Mockito.spy(...)`: `when(spy.m())`
+  runs the real method first, which is why `doReturn` exists. Still reported: `doReturn(...).when(mock).m()` on
+  `@Mock`, `@MockBean` and `@MockitoBean` variables.
+- `RecordComponentAccessorAnnotationConflict` (#4204): the constructor check looks at the canonical constructor only,
+  the one whose parameters repeat the record components in name and type (types are the same by text or by the
+  type they resolve to). A secondary constructor, which delegates
+  to the canonical one, never drops the component annotations, and a compact constructor was never reported. Still
+  reported: an explicit canonical constructor in the non-compact form whose parameters lack the annotation.
+- `UnnecessarilyVisible`, `JavaxInjectOnAbstractMethod` and `InjectOnConstructorOfAbstractClass` (#4242): not
+  reported in a class that extends or implements any type of the Gradle API (`org.gradle.*`, for example
+  `DefaultTask`, `Plugin` or a `WorkAction`; a class that itself lives in `org.gradle.*` is not one). Gradle generates a subclass of these classes and injects services
+  through `@Inject` abstract getters and constructors. The skip keys on the class's supertypes, not on the
+  annotation: the three checks still report on Guice, Dagger and JSR-330 classes that are no Gradle types, including
+  a class nested in a Gradle type that is no Gradle type itself. The package-private variant of these members is
+  skipped too, as the maintainers did not verify which visibility Gradle accepts.
+- `UnrecognisedJavadocTag` (#4253): a `{@code}`, `{@link}` or `{@linkplain}` in the doc comment of a field Lombok
+  writes accessors from is no longer reported when the comment parser recognised it. Lombok copies the comment to the
+  generated accessors with every position at the start of the field, so Error Prone cannot match a recognised tag to
+  its place and reports each one. A tag the parser cannot read (a missing closing brace) is still reported, once at
+  the field, and so is one in a field that has no accessors written from it
+  (`engine/tests/fixtures/errorprone-fp/lombok-javadoc`, with the class files javac and Lombok 1.18.36 wrote in
+  `lombok-javadoc-classes`).
+- `UnusedNestedClass` (#4254): a nested class carrying `@Conditional`, or an annotation meta-annotated with
+  `@Conditional` (every `@ConditionalOn...` of Spring Boot), is not reported, as Spring reads the member classes of
+  a nested condition (`AnyNestedCondition`, `AllNestedConditions`, `NoneNestedConditions`) by reflection. An
+  unannotated nested class stays reported, also inside a nested condition: such a helper is no condition.
+- `CheckReturnValue` (#4275): a one-argument method that Lombok wrote and that returns its own class is a fluent
+  method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
+  `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
+  `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
+true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+  hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
+- `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
+  form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
+  (also `Enum.valueOf(Shade.class, text)` and `Shade::valueOf`) or `name()` on one of its values. The public
+  instance fields of a class are spared when a Gson or Jackson mapper binds the class (it, or a class holding it in
+  a field, is passed to `fromJson`, `toJson`, `readValue`, `writeValue`, `writeValueAsString`, `convertValue` and the
+  like, as an argument, a class literal or a `TypeToken` or `TypeReference`), or when the class or one of its fields
+  carries a `com.fasterxml.jackson.annotation` or `com.google.gson.annotations` annotation, unless the field names
+  its written form itself with `@SerializedName`, `@JsonProperty` or `@JsonAlias`. The files of the run are read
+  again, one after the other, the first time a name asks.
+  Still reported: locals, parameters, private fields and methods, static fields, enum constants and public fields
+  with no such use or annotation (`engine/tests/fixtures/errorprone-fp/serialized-names`).
+- `NullAway` (#4174): a `get(key)` on a map is not taken as `@Nullable` in two closed cases. The map is a private
+  final instance field of enum keys, every constructor of the class either calls `this(...)` or fills it, at the top
+  level of its body and before any `return`, with `for (K key : K.values()) field.put(key, <not null>)` (a `new`
+  expression, an array creation, a string literal, a lambda or a call of a factory of `List`, `Set`, `Map`,
+  `Collections`, `EnumSet` or `Arrays`), no `return` comes before the loop, neither the class nor the field carries a
+  Lombok annotation, the key read is of type `K`, and every other use of
+  the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
+  `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
+  the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
+...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+(!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+  entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
+  among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
+  constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).
+- `CheckReturnValue` (#4185): a call that is the sole body of a lambda (expression or single-statement block), or a
+  method reference, passed to `MockedStatic.when` or `MockedStatic.verify` (or `InOrder.verify` with a
+  `MockedStatic.Verification`) is not reported, matching Mockito's `when`/`verify`. Ignored calls in other statements
+  or in multi-statement lambdas stay reported.
+- `DefaultLocale` (#4208): `DateTimeFormatter.ofPattern` is not reported for a constant pattern whose fields all print
+  digits or an offset, and a format string is not reported when its only conversions besides the ones Error Prone
+  allows are `%x` and `%X`. Still reported: text fields (`MMM`, `EEE`, `a`, `G`, `z`), week fields (`Y`, `w`, `e`),
+  a pattern that is no constant, a formatter handed straight to `localizedBy` or `withLocale`, `%d`, `%f`, `%e` and
+  `%S`.
+- `PreferJavaTimeOverload` and `JavaDurationGetSecondsToToSeconds` (#4199): not reported when the project compiles for
+  a release that lacks the suggested method: `Thread.sleep(Duration)` before 19, `TimeUnit.convert(Duration)` before
+  11 and `Duration.toSeconds()` before 9. The level is `--release`, else `--source`.
+- `NullAway` (#4179): `get(true)` and `get(false)` on a map from `Collectors.partitioningBy` with a predicate alone, in
+  place or through a local that is not reassigned, are not `@Nullable`. What an `Optional.filter` lambda proves about
+  its value also holds in the `map`, `flatMap` or `ifPresent` lambda right after it, as NullAway already does for
+  streams.
+- `IdentifierName` (#4110): no new name is suggested or applied when it would start with a digit (`_3Widgets`). The
+  finding stays.
+- Sources that do not compile (#4421): Error Prone runs no check on such a compile and the run says it was skipped.
+  When the engine runs every check that can report there, it still reports on the sources and writes no such note.
+  This needs a source that changed between the build's own compile and nitpicker's.
 
 ## Checks spared in annotated classes
 

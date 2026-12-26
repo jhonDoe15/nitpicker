@@ -1,13 +1,12 @@
 import path from 'node:path';
-import { shellCommands as untypedShellCommands } from '../../../../../shared/started-files/shell-commands.mts';
+import { shellCommands } from '../../../../../shared/started-files/shell-commands.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
+import { ASSIGNMENT_PREFIX } from '../../../../../shared/patterns/text-patterns.mts';
 
 type Found = { entryPoints: string[]; defaultExports: string[] };
 type ScanStep = Found & { skip: number; stop: boolean };
 type Segment = { readonly tokens: readonly string[]; readonly directory: string };
-
-const shellCommands: (command: string, baseDirectory?: string) => Segment[] = untypedShellCommands;
 
 const RUNNERS = new Set([
   'node',
@@ -46,7 +45,6 @@ const VALUE_OPTIONS = new Set([
   '--test-name-pattern',
 ]);
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
-const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
 const UNRESOLVED = /[$*{}`()<>]/u;
 
 function runnerName(token: string): string {
@@ -128,7 +126,7 @@ function scanRunnerArguments(tokens: readonly string[], directory: string): Foun
 }
 
 function scanSegment({ tokens: all, directory }: Segment): Found {
-  const tokens = all.filter((token) => !ASSIGNMENT.test(token));
+  const tokens = all.filter((token) => !ASSIGNMENT_PREFIX.test(token));
   const start = tokens.findIndex((token) => RUNNERS.has(runnerName(token)));
   return start < 0
     ? { entryPoints: [], defaultExports: [] }

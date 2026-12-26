@@ -1,15 +1,15 @@
-import { escapeRegExp } from '../scan/typed/typed-scan.mts';
+import { withoutGradleComments } from '../../../builds/narrowing/gradle-script.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { readInside } from '../../../../../shared/conventions/read-inside.mts';
-import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
-import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { ConventionSource } from '../../../../../core/conventions/typed/convention-types.mts';
 import type { Conventions } from './kotlin-style-files.mts';
 import { KOTLIN_INDENTATION } from '../../../catalog/conventions/kotlin-conventions.mts';
 import { type Formatter, mavenFormatters } from './kotlin-maven-text.mts';
 
-type KotlinFiles = { build: string; formatters: Formatter[]; editorconfig: string };
+export type KotlinFiles = { build: string; formatters: Formatter[]; editorconfig: string };
 type FormatterInput = { build: string; formatters?: Formatter[]; editorconfig: string };
-type MavenFacts = { formatter: string; build: string; ktfmtStyle?: string };
+export type MavenFacts = { formatter: string; build: string; ktfmtStyle?: string };
 
 export const BUILD_FILES = [
   'build.gradle',
@@ -27,11 +27,7 @@ const SPOTLESS_SCRIPT_BLOCK = 'kotlinGradle';
 const BRACE_DELTA: Readonly<Record<string, number>> = { '{': 1, '}': -1 };
 
 function readIfExists(projectRoot: string, relative: string): string {
-  return optionalText(callUntyped(readInside, projectRoot, relative, 'utf8')) ?? '';
-}
-
-function withoutComments(text: string): string {
-  return text.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/(^|\s)\/\/.*$/gm, '$1');
+  return readInside(projectRoot, relative, 'utf8') ?? '';
 }
 
 function blockEnd(text: string, from: number): number {
@@ -61,10 +57,13 @@ function withoutBlocks(text: string, name: string): string {
 }
 
 function gradleText(texts: string[]): string {
-  return withoutBlocks(withoutComments(texts.join('\n')), SPOTLESS_SCRIPT_BLOCK).toLowerCase();
+  return withoutBlocks(
+    withoutGradleComments(texts.join('\n')),
+    SPOTLESS_SCRIPT_BLOCK,
+  ).toLowerCase();
 }
 
-export function kotlinFilesOf(projectRoot: string, effectivePom: string | undefined): KotlinFiles {
+export function kotlinFilesOf(projectRoot: string, effectivePom?: string): KotlinFiles {
   return {
     build: gradleText(BUILD_FILES.map((file) => readIfExists(projectRoot, file))),
     formatters: mavenFormatters(effectivePom),
@@ -154,6 +153,6 @@ export function mavenBuildFacts(files: FormatterInput, configured: string | unde
   };
 }
 
-export function isMavenFacts(facts: unknown): boolean {
+export function isMavenFacts(facts: unknown): facts is MavenFacts {
   return fieldOf(facts, 'build') === MAVEN;
 }

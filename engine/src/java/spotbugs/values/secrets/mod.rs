@@ -11,11 +11,11 @@
 //! The other three report HARD_CODE_PASSWORD at priority 2 on the calling method (`named`): a setter for a password,
 //! a map entry whose key names a password, the passphrase of `JSch.addIdentity`, and a constant compared with a
 //! value named like a password (`equals`).
+mod calls;
 mod equals;
 mod fields;
 mod flow;
 mod named;
-mod calls;
 
 use super::super::{Context, place};
 use crate::java::types::model::Type;
@@ -26,7 +26,9 @@ pub const KEY: &str = "HARD_CODE_KEY";
 pub const PATTERNS: &[&str] = &[PASSWORD, KEY];
 
 /// Parts of a field name that make it suspicious, in any case.
-const SUSPICIOUS: &[&str] = &["pass", "pwd", "psw", "secret", "key", "cipher", "crypt", "des", "aes", "mac", "cert", "sign"];
+const SUSPICIOUS: &[&str] = &[
+    "pass", "pwd", "psw", "secret", "key", "cipher", "crypt", "des", "aes", "mac", "cert", "sign",
+];
 
 pub fn suspicious(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -80,10 +82,16 @@ pub struct Held {
 }
 
 impl Held {
-    pub const NO: Held = Held { hard: Hard::No, origin: Origin::None };
+    pub const NO: Held = Held {
+        hard: Hard::No,
+        origin: Origin::None,
+    };
 
     pub fn plain(hard: Hard) -> Held {
-        Held { hard, origin: Origin::None }
+        Held {
+            hard,
+            origin: Origin::None,
+        }
     }
 
     /// The value of a local over two paths: hard-coded only when both are.
@@ -94,7 +102,11 @@ impl Held {
             (Hard::Null, Hard::Null) => Hard::Null,
             _ => Hard::No,
         };
-        let origin = if self.origin == other.origin { self.origin.clone() } else { Origin::None };
+        let origin = if self.origin == other.origin {
+            self.origin.clone()
+        } else {
+            Origin::None
+        };
         Held { hard, origin }
     }
 }
@@ -105,7 +117,9 @@ pub fn secrets<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
     }
     let summaries = fields::Summaries::of(context);
     for class in declared {
-        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { continue };
+        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+            continue;
+        };
         let marked = flow::visit(context, &summaries, &own, *class);
         report_fields(context, &own, *class, &marked);
         named::named(context, &own, *class);
@@ -118,10 +132,30 @@ fn report_fields(context: &Context, own: &str, class: Node, marked: &[(String, S
     if named.is_empty() {
         return;
     }
-    let Some(body) = class.child_by_field_name("body").or_else(|| crate::engine::source::children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(body) = class.child_by_field_name("body").or_else(|| {
+        crate::engine::source::children(class)
+            .into_iter()
+            .find(|part| part.kind() == "class_body")
+    }) else {
+        return;
+    };
     let members = place::members(body);
-    let first = super::super::lombok::compiled(context, own).and_then(|compiled| compiled.first_line()).or_else(|| super::super::classes::lines::class_first(context, own, class, &members));
+    let first = super::super::lombok::compiled(context, own)
+        .and_then(crate::java::types::compiled::CompiledClass::first_line)
+        .or_else(|| super::super::classes::lines::class_first(context, own, class, &members));
     let Some(first) = first else { return };
-    let (pattern, message) = if named.iter().any(|(_, _, kind)| *kind == Kind::Chars) { (PASSWORD, "Hard coded password found") } else { (KEY, "Hard coded cryptographic key found") };
-    context.report_listed(pattern, class, first, message.to_string(), place::class(context, own), 2, Vec::new());
+    let (pattern, message) = if named.iter().any(|(_, _, kind)| *kind == Kind::Chars) {
+        (PASSWORD, "Hard coded password found")
+    } else {
+        (KEY, "Hard coded cryptographic key found")
+    };
+    context.report_listed(
+        pattern,
+        class,
+        first,
+        message.to_string(),
+        place::class(context, own),
+        2,
+        Vec::new(),
+    );
 }

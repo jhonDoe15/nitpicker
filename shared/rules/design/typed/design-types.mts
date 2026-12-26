@@ -1,4 +1,4 @@
-import type { Finding } from '../../../values/findings.mts';
+import type { RuleFinding } from '../../finding-parts.mts';
 
 export type DesignField = {
   readonly name: string;
@@ -21,6 +21,8 @@ export type DesignCall = {
   readonly cleanup?: true | false;
   readonly branch?: readonly string[] | undefined;
   readonly mutation?: string | undefined;
+  readonly run?: string | undefined;
+  readonly statement?: string | undefined;
 };
 
 type DesignForwardHop = { readonly target: string; readonly position: number };
@@ -37,6 +39,7 @@ export type DesignDecision = {
   readonly groups: readonly (readonly string[])[];
   readonly line: number;
   readonly otherwise?: true | false;
+  readonly selects?: true | false;
 };
 
 type DesignRead = {
@@ -62,6 +65,7 @@ export type DesignType = {
   readonly fields?: readonly DesignField[];
   readonly supertypes?: readonly string[] | undefined;
   readonly cases?: readonly string[] | undefined;
+  readonly adorned?: true | false;
   readonly published?: true | false;
   readonly references?: readonly string[] | undefined;
 };
@@ -73,11 +77,14 @@ export type DesignCallable = {
   readonly line: number;
   readonly kind: string;
   readonly exported: boolean;
+  readonly packaged?: true | false;
   readonly owner?: string | undefined;
   readonly entry?: true | false;
   readonly published?: true | false;
+  readonly refuses?: true | false;
   readonly params?: readonly DesignParam[];
   readonly returns?: string | undefined;
+  readonly generics?: string | undefined;
   readonly forward?: DesignForward | undefined;
   readonly calls?: readonly DesignCall[];
   readonly paramUses?: readonly DesignParamUse[];
@@ -101,16 +108,7 @@ export type DesignIndex = {
   }) => boolean;
 };
 
-type DesignFindingInput = {
-  readonly rule: string;
-  readonly path: string;
-  readonly identity: string;
-  readonly symbol?: string | undefined;
-  readonly line?: number | undefined;
-  readonly message: string;
-};
-
-export type DesignFinding = (input: DesignFindingInput) => Finding[];
+export type DesignFinding = RuleFinding;
 
 export type ProtocolContract = {
   readonly type: string;

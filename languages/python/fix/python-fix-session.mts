@@ -1,18 +1,17 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { failure } from '../adapters/execution/python-process.mts';
+import { failure } from '../adapters/execution/processes/python-process.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { SpawnResult } from '../adapters/execution/typed/process-types.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
+import { fixSpawn, runFixCommand } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { toolPrecedenceOf } from '../../../core/fix/tool-steps/tool-precedence.mts';
 import {
-  fixSpawn,
-  runFixCommand,
-  toolPrecedenceOf,
   trackTemporaryPath,
   untrackTemporaryPath,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/tooling/temporary-files.mts';
 import { createToolContext } from '../adapters/python-tools.mts';
 
 export type ProbeInvocation = { operation?: string };

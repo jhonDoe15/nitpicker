@@ -1,12 +1,12 @@
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { insideProject } from '../../../../libraries/project-files.mts';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import {
-  trackTemporaryPath as untypedTrack,
+  trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../../../core/tooling/temporary-files.mts';
-import { execute } from '../../python-process.mts';
+import { execute } from '../../processes/python-process.mts';
 import { environmentError } from '../environment-error.mts';
 import { declaredManagedEnvironment } from '../managed.mts';
 import { INSTALL_HINTS, missingToolError } from '../install-hints.mts';
@@ -30,8 +30,8 @@ import type {
   PlannedSteps,
 } from '../typed/environment-types.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../../../shared/messages/troubleshooting.mts';
+import { writeLines } from '../../../../../../shared/filesystem.mts';
 
-const trackTemporaryPath: (target: string) => string = untypedTrack;
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
 const MESSAGE_TAIL = 1500;
 const DIRECT_LAUNCHER: Launcher = {
@@ -75,9 +75,11 @@ function requirementsPlan(
     label: 'pip',
     steps: () => {
       const { lines, constraints } = safeRequirements(projectRoot, names);
-      const scratch = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-base-')));
+      const scratch = trackTemporaryPath(
+        mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-base-')),
+      );
       const requirementsFile = path.join(scratch, 'requirements.txt');
-      writeFileSync(requirementsFile, `${lines.join('\n')}\n`);
+      writeLines(requirementsFile, lines, (line) => line);
       return {
         steps: pipSteps({ projectRoot, requirementsFile, constraints }),
         cleanup: () => {
@@ -105,7 +107,7 @@ function failure(step: InstallStep, result: SpawnResult, projectRoot: string): E
       TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,
     );
   }
-  const output = `${result.stderr}${result.stdout}`.trim().slice(-MESSAGE_TAIL);
+  const output = [result.stderr, result.stdout].join('').trim().slice(-MESSAGE_TAIL);
   return environmentError(
     `${step.command.join(' ')} failed for the base snapshot ${projectRoot} (${result.error?.message ?? `exit ${String(result.status)}`}): ${output || 'no output'}. The base needs its own environment because its dependency files differ from the head's (${INSTALL_HINTS[step.kind]})`,
     TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,

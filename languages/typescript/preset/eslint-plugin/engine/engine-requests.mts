@@ -60,32 +60,6 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/prefer-user-event-setup',
 ]);
 
-export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
-  'nitpicker/bounded-container-teardown',
-  'nitpicker/container-pause-requires-finally-unpause',
-  'nitpicker/fake-timers-require-restore',
-  'nitpicker/hermetic-git-in-tests',
-  'nitpicker/no-accumulator-concat',
-  'nitpicker/no-comments',
-  'nitpicker/no-disabled-tls-verification',
-  'nitpicker/no-falsy-default',
-  'nitpicker/no-io-in-loop',
-  'nitpicker/no-lazy-relation-in-loop',
-  'nitpicker/no-orm-query-logging',
-  'nitpicker/no-raised-test-timeout',
-  'nitpicker/no-test-retry',
-  'nitpicker/no-unused-dom-environment',
-  'nitpicker/no-whole-rows-for-one-value',
-  'nitpicker/preserve-error-cause',
-  'nitpicker/require-readable-spacing',
-  'nitpicker/require-test-process-timeout',
-  'nitpicker/shorter-boolean-logic',
-  'nitpicker/simpler-boolean-logic',
-  'nitpicker/strict-boolean-expressions',
-  'nitpicker/structured-catch-logging',
-  'nitpicker/test-tsconfig-pins-lib-and-types',
-]);
-
 export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
   'no-dupe-args',
   'no-octal',
@@ -93,14 +67,18 @@ export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
   'preserve-caught-error',
 ]);
 
-const CORE_RULE_PREFIX = 'eslint/';
+export const ENGINE_TYPESCRIPT_ESLINT_RULES: ReadonlySet<string> = new Set([
+  '@typescript-eslint/no-unused-private-class-members',
+]);
 
-export function fixesOnEngine(ruleId: string): boolean {
-  return ENGINE_FIX_RULES.has(ruleId);
-}
+const CORE_RULE_PREFIX = 'eslint/';
 
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
+}
+
+export function isTypescriptEslintRuleOnEngine([ruleId]: readonly [string, unknown]): boolean {
+  return ENGINE_TYPESCRIPT_ESLINT_RULES.has(ruleId);
 }
 
 function pluginRuleName(ruleId: string): string | undefined {

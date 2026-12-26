@@ -1,16 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import type { JavaFinding } from '../../typed/java-values.mts';
+import { readOptional } from '../../../../../shared/filesystem.mts';
 import { TOOL_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { JAVA_FORMATTER_TOOLS } from '../../style/java-style.mts';
 
-type ToolSkipped = {
-  readonly tool: string;
-  readonly rule: string;
-  readonly path: string;
-  readonly identity: string;
-  readonly classification: string;
-  readonly message: string;
-};
 type Ran = { readonly tool: string; readonly rule: string };
 
 export const ERROR_PRONE_SKIPPED = 'errorprone-skipped.txt';
@@ -18,13 +10,12 @@ export const FORMAT_SKIPPED = 'format-skipped.txt';
 export const CHECKSTYLE_SKIPPED = 'checkstyle-skipped.txt';
 export const STRUCTURE_SKIPPED = 'structure-skipped.txt';
 export const DETEKT_SKIPPED = 'detekt-skipped.txt';
+export const DETEKT_CRASHED = 'detekt-crashed.txt';
+const RULE_CRASHED_RULE = 'rule-crashed';
+const DETEKT = 'detekt';
 
 function reasonIn(reportRoot: string, file: string): string | undefined {
-  const full = path.resolve(reportRoot, file);
-  if (!full.startsWith(path.resolve(reportRoot) + path.sep)) {
-    return undefined;
-  }
-  return existsSync(full) ? readFileSync(full, 'utf8').trim() : undefined;
+  return readOptional(reportRoot, file)?.trim();
 }
 
 export function skippedFiles(reportRoot: string): Set<string> {
@@ -35,7 +26,7 @@ export function skippedFiles(reportRoot: string): Set<string> {
   );
 }
 
-function toolSkipped(tool: string, message: string): ToolSkipped {
+function toolSkipped(tool: string, message: string): JavaFinding {
   return {
     tool,
     rule: TOOL_SKIPPED_RULE,
@@ -46,6 +37,19 @@ function toolSkipped(tool: string, message: string): ToolSkipped {
   };
 }
 
+function crashedRules(reportRoot: string, where: string): JavaFinding[] {
+  const reason = reasonIn(reportRoot, DETEKT_CRASHED);
+  return reason === undefined
+    ? []
+    : [
+        {
+          ...toolSkipped(DETEKT, `In ${where}, ${reason}; every other detekt rule ran.`),
+          rule: RULE_CRASHED_RULE,
+          identity: `${RULE_CRASHED_RULE}:${where}`,
+        },
+      ];
+}
+
 export function skippedToolFindings({
   reportRoot,
   javaStyle,
@@ -53,8 +57,8 @@ export function skippedToolFindings({
 }: {
   reportRoot: string;
   javaStyle: string;
-  moduleDir?: string;
-}): ToolSkipped[] {
+  moduleDir?: string | undefined;
+}): JavaFinding[] {
   const where = moduleDir === '' || moduleDir === '.' ? 'the project' : `module ${moduleDir}`;
   const { tool, label } = JAVA_FORMATTER_TOOLS[javaStyle] ?? JAVA_FORMATTER_TOOLS.google;
   const reports: readonly (readonly [string, string, string])[] = [
@@ -63,14 +67,15 @@ export function skippedToolFindings({
     [CHECKSTYLE_SKIPPED, 'checkstyle', 'Checkstyle'],
     [STRUCTURE_SKIPPED, 'structure', 'The structure metrics'],
     [STRUCTURE_SKIPPED, 'crap', 'CRAP'],
-    [DETEKT_SKIPPED, 'detekt', 'detekt'],
+    [DETEKT_SKIPPED, DETEKT, DETEKT],
   ];
-  return reports.flatMap(([file, name, title]) => {
+  const skipped = reports.flatMap(([file, name, title]) => {
     const reason = reasonIn(reportRoot, file);
     return reason === undefined
       ? []
       : [toolSkipped(name, `${title} did not run in ${where}: ${reason}.`)];
   });
+  return [...skipped, ...crashedRules(reportRoot, where)];
 }
 
 type Snapshots<Finding extends Ran> = {

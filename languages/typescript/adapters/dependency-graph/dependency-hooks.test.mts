@@ -1,17 +1,17 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { resolveDependencyHook } from './dependency-hooks.mts';
-import { installDependencies } from './package-managers/install.mts';
+import { installDependencies } from './dependency-install/install.mts';
 import {
   installFakeManagers,
   installOnlyEnv,
-} from './package-managers/test-support/fake-managers.mts';
+} from './dependency-install/test-support/fake-package-binaries.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../test-support/link-sentence.mts';
-import { explainedError } from './typed/outside-views.mts';
+import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 
 const git = useGitFixtures();
 const { temporaryRoot } = git;
@@ -31,7 +31,7 @@ function repositoryWith(files: Record<string, string>): string {
 }
 
 function useFakeManagers() {
-  const binDirectory = installFakeManagers(temporaryRoot('fake-managers-'));
+  const binDirectory = installFakeManagers(temporaryRoot('fake-package-binaries-'));
   vi.stubEnv('PATH', `${binDirectory}${path.delimiter}${process.env['PATH'] ?? ''}`);
 }
 
@@ -281,12 +281,55 @@ describe('dependency hook install', () => {
     expect(existsSync(path.join(projectRoot, 'fake-install-call.json'))).toBe(false);
   });
 
+  it('says a base without a lockfile cannot be installed', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'fake-failure.txt': 'npm error code EUSAGE\n' });
+
+    const installed = installDependencies({ name: 'npm', root: projectRoot }, 'linux');
+
+    expect(installed.ok).toBe(false);
+    expect(installed.detail).toBe(
+      'the base has no lockfile (package-lock.json or npm-shrinkwrap.json), and the base is ' +
+        'installed from its lockfile only. Commit the lockfile to the base branch, or compare ' +
+        'with a base that has one.',
+    );
+  });
+
+  it('keeps the failure npm gave when it is not about the lockfile', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'fake-failure.txt': 'npm error code ECONNREFUSED\n' });
+
+    const installed = installDependencies({ name: 'npm', root: projectRoot }, 'linux');
+
+    expect(installed.detail).toBe('npm error code ECONNREFUSED');
+  });
+
   it('does not install on native Windows', () => {
     expect(() => installDependencies({ name: 'npm', root: '/project' }, 'win32')).toThrow(
       new Error(
         "Failed to install merge-base dependencies: installing the base dependencies is not supported on native Windows (Node refuses to start the package managers' .cmd shims without a shell). Run nitpicker in WSL. " +
           linkSentence('windowsAndWsl'),
       ),
+    );
+  });
+
+  it('refuses dependencies that the install left as a link', () => {
+    useFakeManagers();
+    const projectRoot = projectWith({ 'pnpm-lock.yaml': '' });
+    const binaries = temporaryRoot('linking-package-binaries-');
+    writeFiles(binaries, { pnpm: '#!/bin/sh\nln -s . node_modules\n' });
+    chmodSync(path.join(binaries, 'pnpm'), 0o755);
+    vi.stubEnv('PATH', `${binaries}${path.delimiter}${process.env['PATH'] ?? ''}`);
+
+    expect(() => resolveDependencyHook().install(projectRoot)).toThrow(
+      new Error('Installed merge-base dependencies are not a regular directory'),
+    );
+    expect(existsSync(path.join(projectRoot, 'node_modules'))).toBe(false);
+  });
+
+  it('knows no hook for another language', () => {
+    expect(() => resolveDependencyHook('cobol')).toThrow(
+      new Error('No dependency preparation hook for language: cobol'),
     );
   });
 

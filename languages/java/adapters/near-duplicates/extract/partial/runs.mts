@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Span } from '../../extract-types.mts';
-import { statementWindows } from '../../jvm-views.mts';
+import { statementWindows } from '../../../../../../shared/fix/recipes/extract/windows.mts';
 import { field, namedChildren, present, required } from '../syntax.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 

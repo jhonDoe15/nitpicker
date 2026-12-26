@@ -2,12 +2,13 @@
 //! instead of a compiler of the call's own. The call lints with its untyped rules itself, hands the files its typed
 //! rules run on to the server, and gets their findings back in the answer; when no server answers, it opens its own
 //! compiler as before.
+use super::sessions;
 use super::types::Types;
 use crate::engine::finding::Finding;
 use crate::typescript::rules::support::fixes::{Offered, Resolved};
 use crate::typescript::rules::{self, Listed, Reported};
 use crate::typescript::strings::Halves;
-use crate::typescript::typed::serve::{self, Answer, Kept};
+use crate::typescript::typed::serve::{self, Answer, Kept, absolute};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::path::Path;
@@ -43,7 +44,19 @@ fn shared_settings(files: &[&Listed]) -> (Vec<ServedFile>, Vec<Vec<String>>) {
 
 /// The files of a served call with their settings again, or the index no settings list has.
 fn with_settings(files: Vec<ServedFile>, lists: &[Vec<String>]) -> Result<Vec<Listed>, usize> {
-    files.into_iter().map(|(path, display, index)| lists.get(index).map(|settings| Listed { path, display, settings: settings.clone() }).ok_or(index)).collect()
+    files
+        .into_iter()
+        .map(|(path, display, index)| {
+            lists
+                .get(index)
+                .map(|settings| Listed {
+                    path,
+                    display,
+                    settings: settings.clone(),
+                })
+                .ok_or(index)
+        })
+        .collect()
 }
 
 /// A finding as the server sends it back, every field of `Reported` kept.
@@ -66,26 +79,96 @@ struct Sent {
 }
 
 fn sent(reported: Reported) -> Sent {
-    let Reported { finding, end, conditions, offered, halves } = reported;
-    let Finding { file, line, column, rule, message, symbol, priority, arguments, end: finding_end } = finding;
-    Sent { file, line, column, rule, message, symbol, priority, arguments, finding_end, end, conditions, fix: offered.fix, suggest: offered.suggest, halves }
+    let Reported {
+        finding,
+        end,
+        conditions,
+        offered,
+        halves,
+    } = reported;
+    let Finding {
+        file,
+        line,
+        column,
+        rule,
+        message,
+        symbol,
+        priority,
+        arguments,
+        end: finding_end,
+    } = finding;
+    Sent {
+        file,
+        line,
+        column,
+        rule,
+        message,
+        symbol,
+        priority,
+        arguments,
+        finding_end,
+        end,
+        conditions,
+        fix: offered.fix,
+        suggest: offered.suggest,
+        halves,
+    }
 }
 
 fn received(sent: Sent) -> Reported {
-    let Sent { file, line, column, rule, message, symbol, priority, arguments, finding_end, end, conditions, fix, suggest, halves } = sent;
-    let finding = Finding { file, line, column, rule, message, symbol, priority, arguments, end: finding_end };
-    Reported { finding, end, conditions, offered: Offered { fix, suggest }, halves }
-}
-
-fn absolute(path: &str) -> String {
-    std::path::absolute(path).ok().and_then(|path| path.to_str().map(String::from)).unwrap_or_else(|| path.to_string())
+    let Sent {
+        file,
+        line,
+        column,
+        rule,
+        message,
+        symbol,
+        priority,
+        arguments,
+        finding_end,
+        end,
+        conditions,
+        fix,
+        suggest,
+        halves,
+    } = sent;
+    let finding = Finding {
+        file,
+        line,
+        column,
+        rule,
+        message,
+        symbol,
+        priority,
+        arguments,
+        end: finding_end,
+    };
+    Reported {
+        finding,
+        end,
+        conditions,
+        offered: Offered { fix, suggest },
+        halves,
+    }
 }
 
 /// What the server answered for the typed rules: their findings, or why it gives no types (the project does not load
 /// there, or the call ran past the server's time limit). `None` when no server answered or it failed some other way;
 /// the call then runs the typed rules itself.
-pub fn forward(address: &str, (compiler, project): (&Path, &str), selected: &[&str], files: &[&Listed]) -> Option<Result<Vec<Reported>, String>> {
-    let args = ["--compiler".to_string(), absolute(&compiler.to_string_lossy()), "--project".to_string(), absolute(project), "--rules".to_string(), selected.join(",")];
+pub fn forward(
+    address: &str,
+    (compiler, project): (&Path, &str),
+    selected: &[&str],
+    files: &[&Listed],
+) -> Option<Result<Vec<Reported>, String>> {
+    let args = [
+        "--compiler".to_string(),
+        absolute(&compiler.to_string_lossy()),
+        "--project".to_string(),
+        absolute(project),
+        "--rules".to_string(),
+        selected.join(","),
+    ];
     let (files, settings) = shared_settings(files);
     let job = serde_json::json!({ "command": COMMAND, "args": args, "files": files, "settings": settings });
     let answer = serve::forward_job(address, &job).ok()?;
@@ -100,23 +183,24 @@ pub fn forward(address: &str, (compiler, project): (&Path, &str), selected: &[&s
     }
 }
 
-/// The typed rules' findings: from the run's shared server when one answers at `server`, else against a
-/// compiler of this call's own. Without the compiler's types each file gets a `!types` row.
-pub fn findings(files: &[&Listed], selection: &rules::Selection, (compiler, project): (&Path, &str), server: Option<&str>) -> Vec<Reported> {
+/// The typed rules' findings: from the run's shared server when one answers at `server`, else against up to
+/// `sessions` compilers of this call's own. Without the compiler's types each file gets a `!types` row.
+pub fn findings(
+    files: &[&Listed],
+    selection: &rules::Selection,
+    (compiler, project): (&Path, &str),
+    (server, sessions): (Option<&str>, usize),
+) -> Vec<Reported> {
     if files.is_empty() {
         return Vec::new();
     }
-    let types = match server.and_then(|address| forward(address, (compiler, project), selection.names(), files)) {
-        Some(Ok(findings)) => return findings,
-        Some(Err(reason)) => Err(reason),
-        None => Types::open(compiler, project).map_err(|reason| format!("types unavailable: {reason}")),
-    };
-    match types {
-        Ok(types) => rules::typed_findings(files, selection, &RefCell::new(types)),
-        Err(reason) => {
+    match server.and_then(|address| forward(address, (compiler, project), selection.names(), files)) {
+        Some(Ok(findings)) => findings,
+        Some(Err(reason)) => {
             eprintln!("{reason}");
-            rules::without_types(files, "the TypeScript 7 compiler did not open the project")
+            rules::without_types(files, selection.names(), sessions::NOT_OPENED)
         }
+        None => sessions::findings(files, selection, (compiler, project), sessions),
     }
 }
 
@@ -134,18 +218,34 @@ fn parse(args: &[String]) -> Result<Call, String> {
         match name.as_str() {
             "--compiler" => compiler = Some(std::path::PathBuf::from(value)),
             "--project" => project = Some(value),
-            "--rules" => rules = Some(value.split(',').filter(|name| !name.is_empty()).map(String::from).collect::<Vec<_>>()),
+            "--rules" => {
+                rules = Some(
+                    value
+                        .split(',')
+                        .filter(|name| !name.is_empty())
+                        .map(String::from)
+                        .collect::<Vec<_>>(),
+                );
+            }
             other => return Err(format!("unknown argument {other}")),
         }
     }
     match (compiler, project, rules) {
-        (Some(compiler), Some(project), Some(rules)) if !rules.is_empty() => Ok(Call { compiler, project, rules }),
+        (Some(compiler), Some(project), Some(rules)) if !rules.is_empty() => Ok(Call {
+            compiler,
+            project,
+            rules,
+        }),
         _ => Err("a served typescript-lint call needs --compiler, --project and --rules".to_string()),
     }
 }
 
 /// Runs the typed rules of a forwarded call on the kept server, which is kept again afterwards.
-pub fn answer(args: &[String], (files, settings): (Vec<ServedFile>, Vec<Vec<String>>), kept: &mut Option<Kept>) -> Answer {
+pub fn answer(
+    args: &[String],
+    (files, settings): (Vec<ServedFile>, Vec<Vec<String>>),
+    kept: &mut Option<Kept>,
+) -> Answer {
     let started = Instant::now();
     let call = match parse(args) {
         Ok(call) => call,
@@ -164,13 +264,24 @@ pub fn answer(args: &[String], (files, settings): (Vec<ServedFile>, Vec<Vec<Stri
         Err(error) => return Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     };
     let types = RefCell::new(Types::on(session));
-    let findings = rules::typed_findings(&listed.iter().collect::<Vec<_>>(), &selection, &types);
+    let findings = rules::typed::sessions::typed_findings(&listed.iter().collect::<Vec<_>>(), &selection, &types);
     let session = types.into_inner().into_session();
     let counts = serde_json::to_string(&session.counts()).unwrap_or_default();
     *kept = Some(Kept::of(&call.compiler, session));
-    let stderr = format!("{} typed files, {} findings; {:.0} ms; {counts}", listed.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
+    let stderr = format!(
+        "{} typed files, {} findings; {:.0} ms; {counts}",
+        listed.len(),
+        findings.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
     let findings: Vec<Sent> = findings.into_iter().map(sent).collect();
-    Answer { status: 0, stderr, report: None, findings: Some(serde_json::to_value(findings).expect("json")) }
+    Answer {
+        status: 0,
+        stderr,
+        report: None,
+        findings: Some(serde_json::to_value(findings).expect("json")),
+        id: None,
+    }
 }
 
 #[cfg(test)]

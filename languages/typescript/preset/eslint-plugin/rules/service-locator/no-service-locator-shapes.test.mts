@@ -1,11 +1,7 @@
-import { ESLint, type Linter } from 'eslint';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
+import { ESLint } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { strictConfig as untypedStrictConfig } from '../../../eslint-config/strict.mts';
-import { locatorListeners, rule, type LocatorScope } from './no-service-locator.mts';
-import { rootFileMatcher } from './root-files.mts';
+import { strictPresetConfig } from '../../../eslint-config/strict.mts';
+import { defaultResolvedLayout } from '../../../layout.mts';
 import {
   MAIL,
   createLocatorProject,
@@ -14,7 +10,6 @@ import {
   wrapper,
 } from './test-support/locator-project.mts';
 
-const ts = typescriptApi();
 const { write, tester, typed, remove } = createLocatorProject();
 afterAll(remove);
 
@@ -69,7 +64,7 @@ const AWILIX = "import { createContainer } from 'awilix';\nconst c = createConta
 const TSYRINGE =
   "import { container, instanceCachingFactory, predicateAwareClassFactory } from 'tsyringe';\n";
 
-tester.run('no-service-locator registration factories', rule, {
+tester.run('no-service-locator registration factories', {
   valid: [
     typed(
       `${TSYRINGE}export const wire = () => container.register('a', { useFactory: instanceCachingFactory((c) => c.resolve('b')) });`,
@@ -119,7 +114,7 @@ tester.run('no-service-locator registration factories', rule, {
   ],
 });
 
-tester.run('no-service-locator lookup methods used as values', rule, {
+tester.run('no-service-locator lookup methods used as values', {
   valid: [],
   invalid: [
     typed(
@@ -168,7 +163,7 @@ tester.run('no-service-locator lookup methods used as values', rule, {
   ],
 });
 
-tester.run('no-service-locator helpers of every shape', rule, {
+tester.run('no-service-locator helpers of every shape', {
   valid: [typed(`${FROM_SHAPES}export const m = [new Holder().fixed, new Built()];`)],
   invalid: [
     typed(
@@ -207,20 +202,6 @@ tester.run('no-service-locator helpers of every shape', rule, {
   ],
 });
 
-function scopeFor(code: string, options: LocatorScope['options'] = []): LocatorScope {
-  const source = ts.createSourceFile('src/orders.ts', code, ts.ScriptTarget.Latest);
-  const host = ts.createCompilerHost({});
-  host.getSourceFile = (fileName) => (fileName === 'src/orders.ts' ? source : undefined);
-  const program = ts.createProgram(['src/orders.ts'], { noLib: true, types: [] }, host);
-  return {
-    filename: 'src/orders.ts',
-    options,
-    program,
-    tsNodeOf: () => source,
-    report: () => undefined,
-  };
-}
-
 function severityOf(config: unknown): unknown {
   if (typeof config !== 'object' || config === null || !('rules' in config)) {
     return undefined;
@@ -233,66 +214,12 @@ function severityOf(config: unknown): unknown {
   return Array.isArray(entry) ? entry.at(0) : undefined;
 }
 
-function pythonEntryStems() {
-  const roots = readFileSync(
-    path.resolve(import.meta.dirname, '../../../../../python/rules/environment/roots.py'),
-    'utf8',
-  );
-  const block = /ENTRY_STEMS = \{([^}]*)\}/u.exec(roots)?.at(1);
-  if (block === undefined) {
-    throw new Error('ENTRY_STEMS is missing from roots.py');
-  }
-  return [...block.matchAll(/"([^"]+)"/gu)].map(([, stem]) => stem ?? '');
-}
-
-function isConfigs(value: unknown): value is Linter.Config[] {
-  return Array.isArray(value);
-}
-
-function strictConfig(): Linter.Config[] {
-  const configs: unknown = untypedStrictConfig({});
-  if (!isConfigs(configs)) {
-    throw new TypeError('strictConfig did not return a flat config array.');
-  }
-  return configs;
-}
-
-describe('no-service-locator options and scope', () => {
-  it('names the option when the composition root pattern is not a regular expression', () => {
-    const message =
-      'nitpicker/no-service-locator: the "compositionRootPattern" option "(" is not a valid regular expression (Invalid regular expression: /(?:(?:^|/)(?:main/(?:(?:main|server|composition-root)\\.[cm]?[jt]sx?|composition-root/.+)|src/(?:main|server|composition-root)\\.[cm]?[jt]sx?)$)|(?:()/: Unterminated group). Fix the pattern in the rule options.';
-
-    expect(() => locatorListeners(scopeFor('', [{ compositionRootPattern: '(' }]))).toThrow(
-      message,
-    );
-  });
-
-  it('skips the whole-program work when no file imports a container library', () => {
-    expect(Object.keys(locatorListeners(scopeFor("import { get } from 'lodash';")))).toEqual([]);
-    expect(
-      Object.keys(locatorListeners(scopeFor("import { container } from 'tsyringe';"))),
-    ).toEqual([
-      'CallExpression',
-      'NewExpression',
-      'MemberExpression',
-      'ObjectPattern > Property',
-      'Identifier',
-    ]);
-  });
-
-  it('treats the entry files Python treats as composition roots as roots, outside domain/', () => {
-    const matches = rootFileMatcher(undefined);
-    const stems = pythonEntryStems().filter((stem) => stem !== '__main__');
-
-    expect(stems.filter((stem) => !matches(`/p/src/${stem}.ts`))).toEqual([]);
-    expect([matches('/p/src/features/orders/domain/app.ts'), matches('/p/src/orders.ts')]).toEqual([
-      false,
-      false,
-    ]);
-  });
-
+describe('the scope of no-service-locator', () => {
   it('runs on production sources only, not on tests', async () => {
-    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: strictConfig() });
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: strictPresetConfig(defaultResolvedLayout, {}),
+    });
     const severity = async (file: string) => severityOf(await eslint.calculateConfigForFile(file));
 
     expect([await severity('src/orders.ts'), await severity('src/orders.test.ts')]).toEqual([

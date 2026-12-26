@@ -27,7 +27,7 @@ type MavenOptions = {
 
 const OK: Reply = { status: 0, stdout: '', stderr: '' };
 const CHECKS_ARGUMENT_COUNT = 3;
-const REPORT_PROGRAM = 'ErrorProneReport';
+const REPORT_PROGRAM = 'nitpicker.errorprone.ErrorProneReport';
 
 function pomFor(root: string): string {
   const build = [
@@ -50,7 +50,7 @@ export function optionOf(args: readonly string[], prefix: string): string | unde
 
 export function tokensOf(file: string): string[] {
   return readFileSync(file, 'utf8')
-    .split('\n')
+    .split(/\r?\n/u)
     .filter((line) => line !== '')
     .map((token) =>
       token
@@ -77,7 +77,7 @@ function errorProneRun(invocation: FakeInvocation, patch: PatchHooks | undefined
   const report = tokens[at + 1] ?? '';
   const flags = tokens
     .slice(at + CHECKS_ARGUMENT_COUNT)
-    .flatMap((file) => readFileSync(file, 'utf8').split('\n'))
+    .flatMap((file) => readFileSync(file, 'utf8').split(/\r?\n/u))
     .filter((line) => line.startsWith('--errorprone-flag='))
     .map((line) => line.slice('--errorprone-flag='.length));
   const location = requiredOption(flags, '-XepPatchLocation:');

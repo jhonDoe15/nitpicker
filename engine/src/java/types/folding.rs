@@ -1,24 +1,68 @@
 //! Constant folding of operator chains without recursion: a chain thousands of operators long is folded once, each
 //! operator kept in a table, however deep the chain and however many of its levels are asked about.
-use crate::java::fields::Fields;
+use super::constant::TEXT_RANGE;
 use super::constant::{Constant, infix};
 use super::expr::unwrap;
 use super::scope::Resolver;
+use crate::java::fields::Fields;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 
 /// The folded value of each node of a chain, by node id.
-pub type Folded<V> = RefCell<HashMap<usize, Option<V>>>;
+pub type Folded<V> = RefCell<rustc_hash::FxHashMap<usize, Option<V>>>;
 
 /// A string value: the text of a shared buffer between two offsets.
 pub type Piece = (Rc<RefCell<String>>, usize, usize);
 
+/// What is left to do for a chain of `+`: read an operand, or note the text of one whose operands are read, which
+/// starts at that place of the buffer.
+enum Step<'t> {
+    Enter(Node<'t>),
+    Leave(Node<'t>, Option<usize>),
+}
+
+/// The text of the operands read so far.
+#[derive(Default)]
+struct Joined {
+    buffer: Option<Rc<RefCell<String>>>,
+    /// Where the text starts in the buffer, when that is the text of an earlier chain.
+    first: usize,
+}
+
+impl Joined {
+    fn length(&self) -> Option<usize> {
+        self.buffer.as_ref().map(|buffer| buffer.borrow().len())
+    }
+
+    /// Adds an operand, unless the text gets too long.
+    fn add(&mut self, (piece, start, end): Piece) -> bool {
+        if let Some(buffer) = &self.buffer {
+            let text = piece.borrow()[start..end].to_string();
+            if buffer.borrow().len() + text.len() > TEXT_RANGE {
+                return false;
+            }
+            buffer.borrow_mut().push_str(&text);
+        } else if piece.borrow().len() == end {
+            self.first = start;
+            self.buffer = Some(piece);
+        } else {
+            let text = piece.borrow()[start..end].to_string();
+            self.buffer = Some(Rc::new(RefCell::new(text)));
+        }
+        true
+    }
+}
+
 /// Folds `top` and the operators under it that `step` asks about, deepest first, with a stack instead of recursion.
 /// `step` folds one node from the values of its operands; when an operand is a node of the chain not yet folded,
 /// `step` hands it back, it is folded, and `step` runs again for the node. `inner` tells the nodes of the chain.
-pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node<'t>) -> bool, step: impl Fn(Node<'t>) -> Result<Option<V>, Node<'t>>) -> Option<V> {
+pub fn fold<'t, V: Clone>(
+    top: Node<'t>,
+    folded: &Folded<V>,
+    inner: impl Fn(Node<'t>) -> bool,
+    step: impl Fn(Node<'t>) -> Result<Option<V>, Node<'t>>,
+) -> Option<V> {
     let mut stack = vec![top];
     while let Some(&node) = stack.last() {
         if folded.borrow().contains_key(&node.id()) {
@@ -30,7 +74,11 @@ pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node
                 folded.borrow_mut().insert(node.id(), value);
                 stack.pop();
             }
-            Err(operand) if inner(operand) && !folded.borrow().contains_key(&operand.id()) && operand.id() != node.id() => stack.push(operand),
+            Err(operand)
+                if inner(operand) && !folded.borrow().contains_key(&operand.id()) && operand.id() != node.id() =>
+            {
+                stack.push(operand);
+            }
             Err(_) => {
                 folded.borrow_mut().insert(node.id(), None);
                 stack.pop();
@@ -42,7 +90,12 @@ pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node
 
 /// The value of `operand` when it is folded already or is not a node of the chain (then `outside` gives it), or
 /// the node to fold first.
-pub fn operand<'t, V: Clone>(operand: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node<'t>) -> bool, outside: impl FnOnce(Node<'t>) -> Option<V>) -> Result<Option<V>, Node<'t>> {
+pub fn operand<'t, V: Clone>(
+    operand: Node<'t>,
+    folded: &Folded<V>,
+    inner: impl Fn(Node<'t>) -> bool,
+    outside: impl FnOnce(Node<'t>) -> Option<V>,
+) -> Result<Option<V>, Node<'t>> {
     if !inner(operand) {
         return Ok(outside(operand));
     }
@@ -56,19 +109,21 @@ fn binary(node: Node) -> bool {
     node.kind() == "binary_expression"
 }
 
-impl<'a> Resolver<'a> {
+impl Resolver<'_> {
     pub(super) fn folded_number(&self, expression: Node) -> Option<Constant> {
         fold(expression, &self.numbers, binary, |node| {
             let value = |side: &'static str| match node.field(side) {
                 Some(side) => operand(unwrap(side), &self.numbers, binary, |side| self.constant_number(side)),
                 None => Ok(None),
             };
-            let Some(operator) = node.field("operator") else { return Ok(None) };
+            let Some(operator) = node.field("operator") else {
+                return Ok(None);
+            };
             let operator = self.file.text_of(operator);
             let Some(right) = value("right")? else { return Ok(None) };
             let Some(left) = value("left")? else { return Ok(None) };
             Ok(match infix(operator, left, right) {
-                Ok(Some(Constant::Bool(_))) | Ok(None) | Err(_) => None,
+                Ok(Some(Constant::Bool(_)) | None) | Err(_) => None,
                 Ok(Some(value)) => Some(value),
             })
         })
@@ -76,13 +131,21 @@ impl<'a> Resolver<'a> {
 
     pub(super) fn folded_boolean<'t>(&self, expression: Node<'t>) -> Option<bool> {
         fold(expression, &self.booleans, binary, |node| {
-            let Some(operator) = node.field("operator") else { return Ok(None) };
+            let Some(operator) = node.field("operator") else {
+                return Ok(None);
+            };
             let operator = self.file.text_of(operator);
-            if !matches!(operator, "&&" | "&" | "||" | "|" | "^" | "!=" | "==" | "<" | "<=" | ">" | ">=") {
+            if !matches!(
+                operator,
+                "&&" | "&" | "||" | "|" | "^" | "!=" | "==" | "<" | "<=" | ">" | ">="
+            ) {
                 return Ok(None);
             }
-            let (Some(left), Some(right)) = (node.field("left"), node.field("right")) else { return Ok(None) };
-            let truth = |side: Node<'t>| operand(unwrap(side), &self.booleans, binary, |side| self.constant_boolean(side));
+            let (Some(left), Some(right)) = (node.field("left"), node.field("right")) else {
+                return Ok(None);
+            };
+            let truth =
+                |side: Node<'t>| operand(unwrap(side), &self.booleans, binary, |side| self.constant_boolean(side));
             if let (Some(left), Some(right)) = (truth(left)?, truth(right)?) {
                 return Ok(match operator {
                     "&&" | "&" => Some(left && right),
@@ -95,8 +158,12 @@ impl<'a> Resolver<'a> {
             if !matches!(operator, "<" | "<=" | ">" | ">=" | "==" | "!=") {
                 return Ok(None);
             }
-            let Some(left) = self.constant_number(left) else { return Ok(None) };
-            let Some(right) = self.constant_number(right) else { return Ok(None) };
+            let Some(left) = self.constant_number(left) else {
+                return Ok(None);
+            };
+            let Some(right) = self.constant_number(right) else {
+                return Ok(None);
+            };
             Ok(match infix(operator, left, right) {
                 Ok(Some(Constant::Bool(value))) => Some(value),
                 _ => None,
@@ -116,16 +183,18 @@ impl<'a> Resolver<'a> {
                 break;
             }
             walked.push(spine);
-            if spine.field("right").is_some_and(|right| right.kind() == "string_literal") {
+            if spine
+                .field("right")
+                .is_some_and(|right| right.kind() == "string_literal")
+            {
                 found = Some(true);
                 break;
             }
-            match spine.field("left") {
-                Some(left) => spine = left,
-                None => {
-                    found = None;
-                    break;
-                }
+            if let Some(left) = spine.field("left") {
+                spine = left;
+            } else {
+                found = None;
+                break;
             }
         }
         let mut spines = self.spines.borrow_mut();
@@ -137,7 +206,10 @@ impl<'a> Resolver<'a> {
 
     /// Whether `node` is a `+` of a string chain.
     fn plus(&self, node: Node) -> bool {
-        binary(node) && node.field("operator").is_some_and(|operator| self.file.text_of(operator) == "+")
+        binary(node)
+            && node
+                .field("operator")
+                .is_some_and(|operator| self.file.text_of(operator) == "+")
     }
 
     /// The value of a `+` chain of strings. The leaves of the chain under `top` are read left to right until one is
@@ -153,12 +225,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn fold_string(&self, top: Node) {
-        enum Step<'t> {
-            Enter(Node<'t>),
-            Leave(Node<'t>, Option<usize>),
-        }
-        let mut buffer: Option<Rc<RefCell<String>>> = None;
-        let mut first = 0;
+        let mut joined = Joined::default();
         let mut stack = vec![Step::Enter(top)];
         while let Some(step) = stack.pop() {
             match step {
@@ -167,38 +234,20 @@ impl<'a> Resolver<'a> {
                         self.strings.borrow_mut().insert(node.id(), None);
                         break;
                     };
-                    stack.push(Step::Leave(node, buffer.as_ref().map(|buffer| buffer.borrow().len())));
+                    stack.push(Step::Leave(node, joined.length()));
                     stack.push(Step::Enter(unwrap(right)));
                     stack.push(Step::Enter(unwrap(left)));
                 }
                 Step::Enter(node) => {
-                    let known = self.strings.borrow().get(&node.id()).cloned();
-                    let piece = match known {
-                        Some(known) => known,
-                        None => self.constant_string(node).map(|text| {
-                            let end = text.len();
-                            (Rc::new(RefCell::new(text)), 0, end)
-                        }),
-                    };
-                    let Some((piece, start, end)) = piece else { break };
-                    match &buffer {
-                        Some(buffer) => {
-                            let text = piece.borrow()[start..end].to_string();
-                            buffer.borrow_mut().push_str(&text);
-                        }
-                        None if piece.borrow().len() == end => {
-                            first = start;
-                            buffer = Some(piece);
-                        }
-                        None => {
-                            buffer = Some(Rc::new(RefCell::new(piece.borrow()[start..end].to_string())));
-                        }
+                    if !self.piece(node).is_some_and(|piece| joined.add(piece)) {
+                        break;
                     }
                 }
                 Step::Leave(node, start) => {
-                    let buffer = buffer.clone().expect("a + has read its operands");
+                    let buffer = joined.buffer.clone().expect("a + has read its operands");
                     let end = buffer.borrow().len();
-                    self.strings.borrow_mut().insert(node.id(), Some((buffer, start.unwrap_or(first), end)));
+                    let text = (buffer, start.unwrap_or(joined.first), end);
+                    self.strings.borrow_mut().insert(node.id(), Some(text));
                 }
             }
         }
@@ -208,5 +257,15 @@ impl<'a> Resolver<'a> {
             }
         }
         self.strings.borrow_mut().entry(top.id()).or_insert(None);
+    }
+
+    /// The text of an operand that is not a `+` still to be read.
+    fn piece(&self, node: Node) -> Option<Piece> {
+        let known = self.strings.borrow().get(&node.id()).cloned();
+        known.unwrap_or_else(|| {
+            let text = self.constant_string(node)?;
+            let end = text.len();
+            Some((Rc::new(RefCell::new(text)), 0, end))
+        })
     }
 }

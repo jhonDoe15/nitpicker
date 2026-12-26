@@ -128,3 +128,16 @@ describe('minimumOf', () => {
     expect(minimumOf(undefined)).toBeUndefined();
   });
 });
+
+describe('a supported Vitest major without a peer table', () => {
+  it('fits, since no installed package can rule it out', () => {
+    expect(
+      chooseVitest({
+        supported: '^9.0.0',
+        peers: PEERS,
+        versionOf: () => asExact('1.0.0'),
+        addCommand: 'npm i',
+      }),
+    ).toEqual({ kind: 'fits', vitest: 'vitest', coverage: '@vitest/coverage-v8' });
+  });
+});

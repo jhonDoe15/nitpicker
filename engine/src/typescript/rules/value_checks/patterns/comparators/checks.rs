@@ -1,6 +1,6 @@
-//! `missing-checks.mts`: tests that treat a missing left side and a missing right side alike.
+//! Tests that treat a missing left side and a missing right side alike.
 use super::outcomes::{Comparator, is_non_zero_number, leaves};
-use crate::typescript::rules::signatures::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
 
@@ -38,25 +38,29 @@ fn comparison_operand<'v>(node: Node<'v>, operators: &[&str]) -> Option<Node<'v>
     }
 }
 
-fn missing_operand(node: Node) -> Option<Node> {
+pub fn missing_operand(node: Node) -> Option<Node> {
     if node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!") {
         return node.node("argument");
     }
-    if node.is("BinaryExpression") { comparison_operand(node, &["==", "==="]) } else { None }
+    if node.is("BinaryExpression") {
+        comparison_operand(node, &["==", "==="])
+    } else {
+        None
+    }
 }
 
-fn present_operand(node: Node) -> Option<Node> {
+pub fn present_operand(node: Node) -> Option<Node> {
     if !node.is("BinaryExpression") {
         return if node.is("UnaryExpression") { None } else { Some(node) };
     }
     comparison_operand(node, &["!=", "!=="])
 }
 
-fn or_arms(node: Node) -> Vec<Node> {
+pub fn or_arms(node: Node) -> Vec<Node> {
     logical_arms(node, "||")
 }
 
-fn and_arms(node: Node) -> Vec<Node> {
+pub fn and_arms(node: Node) -> Vec<Node> {
     logical_arms(node, "&&")
 }
 
@@ -72,7 +76,7 @@ fn logical_arms<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
 fn covers_both_sides(nodes: &[Node], operand_of: fn(Node) -> Option<Node>, comparator: &Comparator) -> bool {
     let mut sides = HashSet::new();
     for node in nodes {
-        let names = operand_of(*node).map(names_in).unwrap_or_default();
+        let names = operand_of(*node).map_or_default(names_in);
         let (left, right) = (names.contains(&comparator.left), names.contains(&comparator.right));
         if left != right {
             sides.insert(if left { &comparator.left } else { &comparator.right });
@@ -92,7 +96,13 @@ pub fn tests_present_both_sides(test: Node, comparator: &Comparator) -> bool {
 pub fn is_side_independent(node: Option<Node>, comparator: &Comparator) -> bool {
     let Some(node) = node else { return false };
     let value = unwrap(node, ASSERTION_FORMS);
-    let inner = if value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-") { value.node("argument").unwrap_or(value) } else { value };
+    let inner = if value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-") {
+        value.node("argument").unwrap_or(value)
+    } else {
+        value
+    };
     let names = names_in(inner);
-    !names.contains(&comparator.left) && !names.contains(&comparator.right) && (is_non_zero_number(value) || inner.is("Identifier"))
+    !names.contains(&comparator.left)
+        && !names.contains(&comparator.right)
+        && (is_non_zero_number(value) || inner.is("Identifier"))
 }

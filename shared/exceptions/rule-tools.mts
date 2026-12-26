@@ -1,3 +1,4 @@
+import type { PresetId } from '../languages/presets.mts';
 import { DEAD_CODE_RULES, FUNCTION_STRUCTURE_LIMITS, RULE_IDS } from '../policy.mts';
 import {
   CHANGE_HISTORY_TOOL,
@@ -6,6 +7,7 @@ import {
   PACKAGE_RULE_IDS,
 } from '../project-rules/hygiene-rules.mts';
 import { SIZE_RULE_IDS } from '../project-rules/size-rules.mts';
+import { DESIGN_RULE_IDS } from '../project-rules/design/design-rules.mts';
 import { DOMAIN_RULE_IDS } from '../project-rules/domain/domain-rules.mts';
 
 const STRUCTURE_TOOL = 'structure';
@@ -91,10 +93,43 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.integerSlip, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.shorterCondition, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.exportedNameCollision, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.parallelModules, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.repeatedKeyTable, [STRUCTURE_TOOL, FACTS_TOOL]],
+  [RULE_IDS.repeatedFormat, [STRUCTURE_TOOL]],
+  [RULE_IDS.restatedList, [STRUCTURE_TOOL]],
+  [RULE_IDS.secondLibrary, [STRUCTURE_TOOL]],
+  [RULE_IDS.helperCopy, [STRUCTURE_TOOL]],
+  [RULE_IDS.restatedSchema, [STRUCTURE_TOOL]],
+  [RULE_IDS.repeatedHookLogic, [STRUCTURE_TOOL]],
+  [RULE_IDS.repeatedBlock, [STRUCTURE_TOOL]],
+  [RULE_IDS.repeatedCondition, [STRUCTURE_TOOL]],
+  [RULE_IDS.repeatedConversion, [STRUCTURE_TOOL]],
+  [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
+  [RULE_IDS.undefinedClientEnv, [STRUCTURE_TOOL]],
+  [RULE_IDS.serverActionWithoutAuth, [STRUCTURE_TOOL]],
+  [RULE_IDS.stalePropCopy, [STRUCTURE_TOOL]],
+  [RULE_IDS.lossyJsonType, [STRUCTURE_TOOL]],
+  [RULE_IDS.failedReadAsEmpty, [STRUCTURE_TOOL]],
+  [RULE_IDS.rescannedStreamText, [STRUCTURE_TOOL]],
+  [RULE_IDS.workOutlivesTimeout, [STRUCTURE_TOOL]],
+  [RULE_IDS.unchangedSearchInLoop, [STRUCTURE_TOOL]],
+  [RULE_IDS.skippedRequestValidation, [STRUCTURE_TOOL]],
+  [RULE_IDS.overwrittenOptionalSpread, [STRUCTURE_TOOL]],
+  [RULE_IDS.overwrittenMerge, [STRUCTURE_TOOL]],
+  [RULE_IDS.unroundedCents, [STRUCTURE_TOOL]],
+  [RULE_IDS.ignoredFalsyValue, [STRUCTURE_TOOL]],
+  [RULE_IDS.paymentAmountFromRequest, [STRUCTURE_TOOL]],
+  [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
+  [RULE_IDS.unreadSetting, [STRUCTURE_TOOL]],
+  [RULE_IDS.libraryCopy, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],
   [RULE_IDS.javascriptInTypescriptProject, [STRUCTURE_TOOL]],
+  ...Object.values(DESIGN_RULE_IDS).map((rule): [string, string[]] => [
+    rule,
+    [STRUCTURE_TOOL, FACTS_TOOL],
+  ]),
   [RULE_IDS.docCommentContent, [FACTS_TOOL]],
   ...CODING_STANDARDS_RULES.map((rule): [string, string[]] => [rule, [CODING_STANDARDS_TOOL]]),
   ...DEPENDENCY_RULES.map((rule): [string, string[]] => [rule, ['dependency-architecture']]),
@@ -142,7 +177,7 @@ const JVM_ANALYZER_TOOLS = [
   FACTS_TOOL,
 ];
 
-export const PRESET_TOOLS: Readonly<Record<string, readonly string[]>> = {
+export const PRESET_TOOLS: Readonly<Record<PresetId, readonly string[]>> = {
   typescript: TYPESCRIPT_TOOLS,
   javascript: TYPESCRIPT_TOOLS,
   java: JVM_ANALYZER_TOOLS,

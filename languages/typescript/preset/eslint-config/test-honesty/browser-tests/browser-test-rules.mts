@@ -1,8 +1,11 @@
 import type { Rule } from 'eslint';
-import cypress from 'eslint-plugin-cypress';
-import playwright from 'eslint-plugin-playwright';
 import { replayedByEngine } from '../../../eslint-plugin/replay/engine-replay.mts';
-import { ruleNamed, withHint, withoutFixes } from '../../typed/rule-views.mts';
+import { ruleNamed } from '../../typed/rule-views.mts';
+import { withHint, withoutFixes } from '../../rule-hints.mts';
+import { policyPlugin } from '../../registry/policy-plugins.mts';
+
+const cypress = policyPlugin('eslint-plugin-cypress');
+const playwright = policyPlugin('eslint-plugin-playwright');
 
 type SourceCode = Rule.RuleContext['sourceCode'];
 type Hints = Readonly<Record<string, string>>;

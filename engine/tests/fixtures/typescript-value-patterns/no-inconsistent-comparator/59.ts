@@ -1,0 +1,1 @@
+rows.sort((a, b) => (flags.a !== flags.b ? 1 : a.v - b.v));

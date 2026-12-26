@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-dropped-delegate-result.mts';
 
 const project = typedTsProject('nitpicker-dropped-delegate-');
 const errors = [{ messageId: 'droppedDelegateResult' as const }];
@@ -12,6 +11,8 @@ const HEADER = [
   'declare const maybe: { update(x: number): undefined };',
   'declare const loose: { update: any };',
   'declare const holder: { load(): Promise<number>; clear(): Promise<void> };',
+  'interface Selfish { then(onfulfilled: (value: Selfish) => void): void }',
+  'declare const selfish: { update(x: number): Selfish };',
   '',
 ].join('\n');
 
@@ -20,7 +21,7 @@ function typed(body: string, extension: 'ts' | 'js' = 'ts') {
   return { filename: project.write(code, extension), code };
 }
 
-project.tester.run('no-dropped-delegate-result with types', rule, {
+project.tester.run('no-dropped-delegate-result with types', {
   valid: [
     typed('class A { update(x: number) { names.update(x); } }'),
     typed('class A { update(x: number) { maybe.update(x); } }'),
@@ -36,6 +37,7 @@ project.tester.run('no-dropped-delegate-result with types', rule, {
     { ...typed('class A { update(x: number) { loose.update(x); } }'), errors },
     { ...typed('class A { async load() { await holder.load(); } }'), errors },
     { ...typed('class A { load() { holder.load(); } }'), errors },
+    { ...typed('class A { update(x: number) { selfish.update(x); } }'), errors },
     {
       ...typed(
         'class Base { update(x) { return x; } }\nclass B extends Base { update(x) { super.update(x); } }',
@@ -46,7 +48,7 @@ project.tester.run('no-dropped-delegate-result with types', rule, {
   ],
 });
 
-project.tester.run('no-dropped-delegate-result skips library declarations', rule, {
+project.tester.run('no-dropped-delegate-result skips library declarations', {
   valid: [
     typed('class Stack<T> { private items: T[] = []; push(item: T) { this.items.push(item); } }'),
     typed(

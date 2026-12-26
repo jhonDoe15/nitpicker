@@ -16,7 +16,11 @@ type SubjectOwner = {
   readonly label: string;
   readonly cases: readonly string[] | undefined;
 };
-type DecisionSite = { readonly callable: DesignCallable; readonly line: number };
+type DecisionSite = {
+  readonly callable: DesignCallable;
+  readonly line: number;
+  readonly asks: boolean;
+};
 type DecisionEntry = {
   readonly subject: string;
   readonly owner: SubjectOwner;
@@ -27,6 +31,7 @@ type DecisionEntry = {
 const RULE = DESIGN_RULE_IDS.repeatedPolicyDecision;
 const MIN_GROUP = 2;
 const MIN_MODULES = 2;
+const MIN_QUESTIONS = 2;
 
 function subjectOwner(subject: string, index: DesignIndex): SubjectOwner | undefined {
   const type = index.type(subject);
@@ -60,7 +65,7 @@ function callableGroups(
       subject: decision.subject,
       owner,
       group,
-      site: { callable, line: decision.line },
+      site: { callable, line: decision.line, asks: decision.selects !== true },
     }));
   });
 }
@@ -70,7 +75,7 @@ function decisionSites(index: DesignIndex): DecisionEntry[] {
   for (const { subject, owner, group, site } of index.callables.flatMap((callable) =>
     callableGroups(callable, index),
   )) {
-    const key = `${subject}\0${group.join('\0')}`;
+    const key = JSON.stringify([subject, ...group]);
     const entry: DecisionEntry = sites.get(key) ?? { subject, owner, group, sites: [] };
     entry.sites.push(site);
     sites.set(key, entry);
@@ -87,13 +92,12 @@ function suggestion(
   sites: readonly DecisionSite[],
   index: DesignIndex,
 ): string {
-  const home = sites.find(({ callable }) => callable.file === owner.type.file);
-  if (home !== undefined) {
-    const answer = `${displayName(home.callable, index)} already answers it next to ${owner.type.name}`;
-    return `${answer}; call it from the other places`;
-  }
   const form = owner.type.kind === 'enum' ? 'function' : 'method or function';
-  return `give ${owner.type.name} one ${form} that answers it, and call it from each place`;
+  const advice = `give ${owner.type.name} one ${form} that answers it, and call it from each place`;
+  const home = sites.find(({ callable, asks }) => asks && callable.file === owner.type.file);
+  return home === undefined
+    ? advice
+    : `${advice}, or call ${displayName(home.callable, index)} if answering it is all that does`;
 }
 
 export function repeatedPolicyDecisionFindings(
@@ -102,6 +106,7 @@ export function repeatedPolicyDecisionFindings(
 ): Finding[] {
   return decisionSites(index)
     .filter(({ sites }) => new Set(sites.map(({ callable }) => callable.file)).size >= MIN_MODULES)
+    .filter(({ sites }) => sites.filter(({ asks }) => asks).length >= MIN_QUESTIONS)
     .flatMap(({ subject, owner, group, sites }) => {
       const ordered = sites.toSorted(
         (left, right) =>

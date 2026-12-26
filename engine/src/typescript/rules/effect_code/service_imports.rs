@@ -24,7 +24,7 @@ fn message(name: &str, capability: &str, source: &str) -> String {
 
 /// `path.resolve(path.dirname(importer), specifier)`, made lexically normal as Node does.
 fn resolved(importer: &str, specifier: &str) -> String {
-    let directory = Path::new(importer).parent().map(Path::to_path_buf).unwrap_or_default();
+    let directory = Path::new(importer).parent().map_or_default(Path::to_path_buf);
     let joined = std::path::absolute(directory.join(specifier)).unwrap_or_else(|_| directory.join(specifier));
     let mut normal = PathBuf::new();
     for part in joined.components() {
@@ -46,7 +46,11 @@ fn candidates(importer: &str, specifier: &str) -> Vec<String> {
         .iter()
         .map(|extension| format!("{base}{extension}"))
         .chain(SOURCE_FOR_COMPILED.iter().map(|extension| format!("{stem}{extension}")))
-        .chain(INDEX_FILES.iter().map(|file| Path::new(&base).join(file).to_string_lossy().into_owned()))
+        .chain(
+            INDEX_FILES
+                .iter()
+                .map(|file| Path::new(&base).join(file).to_string_lossy().into_owned()),
+        )
         .collect()
 }
 
@@ -57,8 +61,12 @@ fn has_extension(file: &str) -> bool {
 }
 
 fn module_text(importer: &str, specifier: &str) -> Option<String> {
-    let found = candidates(importer, specifier).into_iter().find(|file| has_extension(file) && Path::new(file).is_file())?;
-    std::fs::read(found).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    let found = candidates(importer, specifier)
+        .into_iter()
+        .find(|file| has_extension(file) && Path::new(file).is_file())?;
+    std::fs::read(found)
+        .ok()
+        .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
 }
 
 fn provides_layer_for(text: &str, capability: &str) -> bool {
@@ -68,7 +76,11 @@ fn provides_layer_for(text: &str, capability: &str) -> bool {
 /// The imported name and the capability of a value specifier named like `makeX`.
 fn constructor_import(specifier: Node) -> Option<(String, String)> {
     let is_value = specifier.is("ImportSpecifier") && specifier.text("importKind").as_deref() != Some("type");
-    let name = specifier.node("imported").filter(|imported| is_value && imported.is("Identifier"))?.name()?.into_owned();
+    let name = specifier
+        .node("imported")
+        .filter(|imported| is_value && imported.is("Identifier"))?
+        .name()?
+        .into_owned();
     let capability = CONSTRUCTOR.captures(&name)?.get(1)?.as_str().to_string();
     Some((name, capability))
 }
@@ -77,18 +89,27 @@ pub fn check(context: &mut Context) {
     if TEST_FILE.is_match(context.file.path) {
         return;
     }
-    let Some(program) = effect_program(context, RULE) else { return };
+    let Some(program) = effect_program(context, RULE) else {
+        return;
+    };
     let importer = context.file.path;
     let mut found = Vec::new();
     for declaration in program.subtree().filter(|node| node.is("ImportDeclaration")) {
-        let Some(source) = declaration.node("source").and_then(|source| source.text("value")) else { continue };
+        let Some(source) = declaration.node("source").and_then(|source| source.text("value")) else {
+            continue;
+        };
         if !source.starts_with('.') || declaration.text("importKind").as_deref() == Some("type") {
             continue;
         }
         let text = module_text(importer, &source);
         for specifier in declaration.nodes("specifiers") {
-            let Some((name, capability)) = constructor_import(specifier) else { continue };
-            if text.as_deref().is_some_and(|text| provides_layer_for(text, &capability)) {
+            let Some((name, capability)) = constructor_import(specifier) else {
+                continue;
+            };
+            if text
+                .as_deref()
+                .is_some_and(|text| provides_layer_for(text, &capability))
+            {
                 found.push((specifier.start(), specifier.end(), message(&name, &capability, &source)));
             }
         }

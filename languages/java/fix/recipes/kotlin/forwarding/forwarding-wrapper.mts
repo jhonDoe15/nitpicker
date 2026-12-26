@@ -1,9 +1,10 @@
 import type { RecipeFix } from '../../../../../../core/fix/typed/fix-types.mts';
-import { lineAt } from '../shared/kotlin-scan.mts';
+import { lineAt } from '../../../../../../shared/conventions/lines.mts';
 import { renamePlan, shapeOf, squashed } from '../shims/function-rename.mts';
-import type { Forwarded } from '../shims/function-rename.mts';
+import type { Forwarded, Shape } from '../shims/function-rename.mts';
 import { projectRecipe } from '../shims/source-index.mts';
 import type { Source } from '../shims/source-index.mts';
+import { captured } from '../shared/captured.mts';
 
 const RULE = { tool: 'pmd', rule: 'StaticForwardingWrapper' };
 const SKIPPED_NAMES = new Set(['main', 'valueOf', 'fromString', 'of', 'from', 'invoke', 'copy']);
@@ -16,17 +17,23 @@ type Head = {
   readonly modifier: string | undefined;
 };
 
+function isPureForwarder(shape: Shape, name: string): boolean {
+  return (
+    squashed(shape.argumentText) === squashed(shape.names.join(',')) &&
+    shape.target !== name &&
+    (shape.returned || !shape.block) &&
+    !SKIPPED_NAMES.has(name) &&
+    !COPY_PREFIX.test(shape.target)
+  );
+}
+
 function forwarderAt(source: Source, { start, name, modifier }: Head): Forwarded | undefined {
-  const { code } = source.scanned;
-  const shape = shapeOf(code, code.indexOf('(', start));
-  const skipped = SKIPPED_NAMES.has(name) || COPY_PREFIX.test(shape?.target ?? '');
-  const hidden = modifier === 'private' || modifier === 'internal';
-  const forwards =
-    shape !== undefined && squashed(shape.argumentText) === squashed(shape.names.join(','));
-  if (shape === undefined || skipped || !forwards || shape.target === name || !hidden) {
+  if (modifier !== 'private' && modifier !== 'internal') {
     return undefined;
   }
-  if (shape.block && !shape.returned) {
+  const { code } = source.scanned;
+  const shape = shapeOf(code, code.indexOf('(', start));
+  if (shape === undefined || !isPureForwarder(shape, name)) {
     return undefined;
   }
   return {
@@ -42,7 +49,7 @@ function forwarderAt(source: Source, { start, name, modifier }: Head): Forwarded
 
 function fixesIn(sources: readonly Source[], source: Source): RecipeFix[] {
   return [...source.scanned.code.matchAll(HEAD)].flatMap((match): RecipeFix[] => {
-    const head = { start: match.index, name: match[2] ?? '', modifier: match[1]?.trim() };
+    const head = { start: match.index, name: captured(match, 2), modifier: match[1]?.trim() };
     const forwarded = forwarderAt(source, head);
     const edits =
       forwarded === undefined

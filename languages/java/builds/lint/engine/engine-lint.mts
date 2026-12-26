@@ -1,27 +1,36 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 import {
-  runEngineSync,
+  startEngine,
   writtenFile,
   type EngineEnvironment,
   type EngineStart,
 } from '../../../../../shared/engine/engine-run.mts';
+import { buildCallLaunch } from '../../../../../shared/engine/module/module-launch.mts';
 import { isEngineReport } from '../../../../../shared/engine/report/engine-report.mts';
 import {
   fieldOf,
   listOf,
+  numberOr,
   parseJson,
   textOf,
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
-import { lintCompatible, lintCompiler } from '../javac-options.mts';
-import { lombokPath, MAIN_CATEGORIES } from '../lint-arguments.mts';
-import { posix } from '../lint-staging.mts';
+import { lintCompatible, lintCompiler } from '../../javac/javac-options.mts';
+import { lombokVersionOf } from '../../spotbugs/spotbugs-lombok-version.mts';
+import { lombokPath } from '../lint-arguments.mts';
+import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
+import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
-export type EngineLint = { readonly warnings: string; readonly handed: readonly string[] };
+export type EngineLint = {
+  readonly warnings: string;
+  readonly handed: readonly string[];
+  readonly needed: readonly string[];
+};
 export type EngineLintHooks = {
   readonly environment: EngineEnvironment;
   readonly run?: EngineStart;
@@ -29,32 +38,34 @@ export type EngineLintHooks = {
 };
 
 const RULE = '_JavacLint';
+const CAST = 'cast';
+const NEEDED_CAST = 'needed-cast';
 const NOT_ANSWERED = 'not-answered';
 const WORK = 'engine-lint';
 const REPORT = 'report.json';
 const ENGINE_TIMEOUT_MS = 15 * 60 * 1000;
 const FILES = 'files.txt';
 const CLASSPATH = 'classpath.txt';
-const MATCHED_JAVAC = 21;
-const ON_BY_DEFAULT = ['dep-ann', 'strictfp', 'synchronization', 'removal'];
-const JAVA_VERSION = /^JAVA_VERSION="(?:1\.)?(\d+)/mu;
+const MATCHED_JAVAC: ReadonlySet<number> = new Set([17, 21, 25]);
 
-function javacHome(javac: string): string | undefined {
-  return path.isAbsolute(javac) && existsSync(javac)
-    ? path.dirname(path.dirname(realpathSync(javac)))
-    : undefined;
+function matchedJavac(): string {
+  const majors = [...MATCHED_JAVAC].map(String);
+  return `${majors.slice(0, -1).join(', ')} and ${String(majors.at(-1))}`;
 }
 
-function javacMajor(home: string): number | undefined {
-  const release = path.join(home, 'release');
-  const version = JAVA_VERSION.exec(existsSync(release) ? readFileSync(release, 'utf8') : '')?.[1];
-  return version === undefined ? undefined : Number(version);
+function inBuildSession(log: EngineLintHooks['log']): EngineStart {
+  return (argumentList, { binary, environment, timeoutMs = ENGINE_TIMEOUT_MS }) => {
+    const launch = buildCallLaunch((args, how) => startEngine(args, { ...how, timeoutMs }), {
+      write: log,
+    });
+    return launch(argumentList, { binary, environment })();
+  };
 }
 
-function lintedCategories(plan: LintPlan): ReadonlySet<string> {
-  const option =
-    typeof plan['lintCategories'] === 'string' ? plan['lintCategories'] : MAIN_CATEGORIES;
-  return new Set([...option.replace(/^-Xlint:/u, '').split(','), ...ON_BY_DEFAULT]);
+function lacksLombokClasses(plan: LintPlan): boolean {
+  return (
+    lombokPath(plan).length > 0 && filesEndingWith([plan.classDirectory], '.class').length === 0
+  );
 }
 
 export function engineLintReason(plan: LintPlan): string | undefined {
@@ -63,12 +74,12 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     return `it cannot read the JDK of ${plan.javac}`;
   }
   const major = javacMajor(home);
-  if (major !== MATCHED_JAVAC) {
+  if (major === undefined || !MATCHED_JAVAC.has(major)) {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
-    return `the lint compile runs ${runs}, and the engine matches javac ${String(MATCHED_JAVAC)}`;
+    return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
-  if (lombokPath(plan).length > 0) {
-    return 'Lombok runs in the lint compile';
+  if (lacksLombokClasses(plan)) {
+    return 'Lombok runs in the lint compile, and there are no class files with what it writes';
   }
   const unsupported = unsupportedArgument(lintCompatible(lintCompiler(plan).args));
   return unsupported === undefined
@@ -76,10 +87,26 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     : `the compiler option ${unsupported} can change what javac reports`;
 }
 
-function warningLine(plan: LintPlan, finding: unknown): string {
+function warningLine(
+  plan: LintPlan,
+  finding: unknown,
+  category = textOf(fieldOf(finding, 'rule')),
+): string {
   const file = textOf(posix(path.relative(plan.reportRoot, textOf(fieldOf(finding, 'file')))));
   const line = String(fieldOf(finding, 'line'));
-  return `${file}:${line}: warning: [${textOf(fieldOf(finding, 'rule'))}] ${textOf(fieldOf(finding, 'message'))}\n`;
+  return `${file}:${line}: warning: [${category}] ${textOf(fieldOf(finding, 'message'))}`;
+}
+
+function lombokArguments(plan: LintPlan): string[] {
+  const lombok = lombokPath(plan);
+  if (lombok.length === 0) {
+    return [];
+  }
+  const version = lombokVersionOf(lombok);
+  return [
+    ...['--lombok', '--classes', plan.classDirectory],
+    ...(version === undefined ? [] : ['--lombok-version', version]),
+  ];
 }
 
 function engineArguments(
@@ -97,6 +124,7 @@ function engineArguments(
     ...engineLevel(lintCompiler(plan)),
     ...['--encoding', plan.compiler.encoding ?? 'UTF-8'],
     ...['--jdk', home],
+    ...lombokArguments(plan),
     ...['--out', path.join(work, REPORT)],
   ];
 }
@@ -109,19 +137,27 @@ function handedFile(categories: ReadonlySet<string>, handBack: unknown): string[
     : [];
 }
 
-function answered(plan: LintPlan, report: unknown, sources: ReadonlySet<string>): EngineLint {
-  const categories = lintedCategories(plan);
+function answered(
+  plan: LintPlan,
+  report: unknown,
+  { sources, home }: { sources: ReadonlySet<string>; home: string },
+): EngineLint {
+  const categories = lintedCategories(plan, numberOr(javacMajor(home), 0));
   const handed = new Set(
     listOf(fieldOf(report, 'handBacks'))
       .flatMap((entry) => handedFile(categories, entry))
       .filter((file) => sources.has(file)),
   );
-  const warnings = listOf(fieldOf(report, 'findings'))
+  const findings = listOf(fieldOf(report, 'findings'));
+  const warnings = findings
     .filter((row) => categories.has(textOf(fieldOf(row, 'rule'))))
     .filter((row) => !handed.has(textOf(fieldOf(row, 'file'))))
-    .map((row) => warningLine(plan, row))
+    .map((row) => `${warningLine(plan, row)}\n`)
     .join('');
-  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)) };
+  const needed = findings
+    .filter((row) => fieldOf(row, 'rule') === NEEDED_CAST)
+    .map((row) => warningLine(plan, row, CAST));
+  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)), needed };
 }
 
 type EngineCall = {
@@ -153,7 +189,7 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
     );
     return undefined;
   }
-  return answered(plan, parsed, new Set(sources));
+  return answered(plan, parsed, { sources: new Set(sources), home });
 }
 
 /**
@@ -164,7 +200,7 @@ function ran(plan: LintPlan, sources: readonly string[], call: EngineCall): Engi
 export function engineLint(
   plan: LintPlan,
   sources: readonly string[],
-  { environment, log, run = runEngineSync }: EngineLintHooks,
+  { environment, log, run = inBuildSession(log) }: EngineLintHooks,
 ): EngineLint | undefined {
   const binary = findEngine(environment);
   if (binary === undefined || sources.length === 0) {

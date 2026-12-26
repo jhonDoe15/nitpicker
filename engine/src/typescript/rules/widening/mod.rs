@@ -3,13 +3,14 @@
 //! type predicate called on a value TypeScript already knows to be of the predicate's type.
 mod annotations;
 mod predicates;
+mod uses;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
-use annotations::{Widening, bare, has_written_keys, is_empty_collection, widening_kind};
+use annotations::{Widening, bare, has_written_keys, is_empty_collection, is_literal_value, widening_kind};
 use std::cell::RefCell;
 
 const RULE: &str = "no-known-value-widening";
@@ -43,14 +44,20 @@ impl<'s> Widened<'_, '_, 's> {
         }
         let Some(name) = value.name() else { return false };
         let symbol = self.scopes.find_by_name(&name, value);
-        symbol.and_then(|symbol| self.scopes.defs(symbol).into_iter().next()).is_some_and(|definition| definition.kind == DefKind::ImportBinding)
+        symbol
+            .and_then(|symbol| self.scopes.defs(symbol).into_iter().next())
+            .is_some_and(|definition| definition.kind == DefKind::ImportBinding)
     }
 
     fn has_known_type(&self, value: Node) -> bool {
         if self.is_imported_name(value) || is_empty_collection(value) {
             return false;
         }
-        let found = self.types.borrow_mut().type_at(value.start(), value.end());
+        let mut types = self.types.borrow_mut();
+        if !types.asks_types() {
+            return is_literal_value(value);
+        }
+        let found = types.type_at(value.start(), value.end());
         found.is_some_and(|kind| kind.flags & OPEN == 0)
     }
 
@@ -62,24 +69,51 @@ impl<'s> Widened<'_, '_, 's> {
     }
 
     fn is_assign_target(&self, identifier: Node) -> bool {
-        let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else { return false };
-        parent.list("arguments").first().copied().flatten() == Some(identifier) && parent.node("callee").is_some_and(|callee| self.text_of(callee) == "Object.assign")
+        let Some(parent) = identifier.parent().filter(|parent| parent.is("CallExpression")) else {
+            return false;
+        };
+        parent.list("arguments").first().copied().flatten() == Some(identifier)
+            && parent
+                .node("callee")
+                .is_some_and(|callee| self.text_of(callee) == "Object.assign")
     }
 
-    fn uses_open_keys(&self, id: Node) -> bool {
-        let Some(symbol) = self.scopes.variable_named(id) else { return false };
-        self.scopes.references(symbol).into_iter().any(|reference| {
-            let identifier = reference.identifier;
-            let member = identifier.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
-            let opens_keys = member.is_some_and(|member| {
-                Self::is_written_member(member) || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
-            });
-            opens_keys || (identifier.is("Identifier") && self.is_assign_target(identifier))
-        })
+    fn opens_keys_at(&self, identifier: Node) -> bool {
+        let member = identifier
+            .parent()
+            .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
+        let opens_keys = member.is_some_and(|member| {
+            Self::is_written_member(member)
+                || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
+        });
+        opens_keys || (identifier.is("Identifier") && self.is_assign_target(identifier))
     }
 
-    fn dictionary_holds(&self, declarator: Node, id: Node, init: Node) -> bool {
-        let exported = declarator.parent().and_then(|declaration| declaration.parent()).is_some_and(|holder| holder.is("ExportNamedDeclaration"));
+    fn uses_open_keys(&self, id: Node<'s>) -> bool {
+        let mut names = vec![id];
+        let mut index = 0;
+        while index < names.len() {
+            let symbol = self.scopes.variable_named(names[index]);
+            index += 1;
+            for reference in symbol.into_iter().flat_map(|symbol| self.scopes.references(symbol)) {
+                if self.opens_keys_at(reference.identifier) {
+                    return true;
+                }
+                if let Some(alias) = uses::alias_of(reference.identifier)
+                    && !names.contains(&alias)
+                {
+                    names.push(alias);
+                }
+            }
+        }
+        false
+    }
+
+    fn dictionary_holds(&self, declarator: Node, id: Node<'s>, init: Node) -> bool {
+        let exported = declarator
+            .parent()
+            .and_then(|declaration| declaration.parent())
+            .is_some_and(|holder| holder.is("ExportNamedDeclaration"));
         !exported && has_written_keys(init) && !self.uses_open_keys(id)
     }
 
@@ -88,25 +122,35 @@ impl<'s> Widened<'_, '_, 's> {
         let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
         let annotation = id.node("typeAnnotation")?;
         let kind = widening_kind(annotation.node("typeAnnotation")?)?;
-        let constant = declarator.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+        let constant = declarator
+            .parent()
+            .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
         let init = declarator.node("init").filter(|_| constant)?;
         let holds = match kind {
             Widening::Dictionary => self.dictionary_holds(declarator, id, init),
             Widening::Opaque => self.has_known_type(init),
         };
-        holds.then_some((kind, id, annotation))
+        (holds && !self.is_needed_by_use(id, init)).then_some((kind, id, annotation))
     }
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let widened = Widened { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let widened = Widened {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("VariableDeclarator")
             && let Some((kind, id, annotation)) = widened.widened(node)
         {
-            let written = annotation.node("typeAnnotation").map_or("", |written| widened.text_of(bare(written)));
+            let written = annotation
+                .node("typeAnnotation")
+                .map_or("", |written| widened.text_of(bare(written)));
             let message = widened_message(kind, &id.name().unwrap_or_default(), written);
             found.push((annotation.start(), annotation.end(), message));
         }

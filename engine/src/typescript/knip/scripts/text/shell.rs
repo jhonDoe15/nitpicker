@@ -50,7 +50,11 @@ pub(super) const RESERVED: [&str; 22] = [
 /// The simple command starting at `tokens[start]` and the index after it; `None` when a reserved word stands where
 /// its name would be.
 pub(super) fn simple_command(tokens: &[Token], start: usize) -> Option<(Command, usize)> {
-    let mut command = Command { name: None, prefix: Vec::new(), suffix: Vec::new() };
+    let mut command = Command {
+        name: None,
+        prefix: Vec::new(),
+        suffix: Vec::new(),
+    };
     let mut index = start;
     loop {
         let word = match tokens.get(index) {
@@ -77,7 +81,9 @@ pub(super) fn simple_command(tokens: &[Token], start: usize) -> Option<(Command,
 
 pub(super) fn is_name(text: &str) -> bool {
     let mut chars = text.chars();
-    chars.next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+    chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
@@ -150,7 +156,7 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
             }
             '>' | '<' => {
                 let length = match (c, next) {
-                    ('<', Some('(')) | ('>', Some('(')) => return None,
+                    ('<' | '>', Some('(')) => return None,
                     ('<', Some('<')) => 3,
                     ('<', Some('>' | '&')) | ('>', Some('>' | '&' | '|')) => 2,
                     _ => 1,
@@ -177,7 +183,12 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
             }
             '{' | '}' if next.is_none_or(|c| matches!(c, ' ' | '\t' | '\n' | '&' | '|' | ';' | ')')) => {
                 let text = c.to_string();
-                tokens.push(Token::Word(Word { value: text.clone(), text, scripts: Vec::new(), assign: None }));
+                tokens.push(Token::Word(Word {
+                    value: text.clone(),
+                    text,
+                    scripts: Vec::new(),
+                    assign: None,
+                }));
                 index += 1;
             }
             _ => {
@@ -251,7 +262,10 @@ fn here_delimiter(chars: &[char], start: usize) -> Option<(String, usize)> {
             '\'' | '"' => {
                 let close = chars[at + 1..].iter().position(|&other| other == c)? + at + 1;
                 let inner = &chars[at + 1..close];
-                if !inner.iter().all(|&c| word::plain(c) && (c == '\'' || !matches!(c, '\\' | '$' | '`'))) {
+                if !inner
+                    .iter()
+                    .all(|&c| word::plain(c) && (c == '\'' || !matches!(c, '\\' | '$' | '`')))
+                {
                     return None;
                 }
                 delimiter.extend(inner);
@@ -281,7 +295,10 @@ fn here_document_end(chars: &[char], start: usize, delimiter: &str, strip: bool)
     let delimiter: Vec<char> = delimiter.chars().collect();
     let mut at = start;
     while at < chars.len() {
-        let end = chars[at..].iter().position(|&c| c == '\n').map_or(chars.len(), |offset| at + offset);
+        let end = chars[at..]
+            .iter()
+            .position(|&c| c == '\n')
+            .map_or(chars.len(), |offset| at + offset);
         let mut line = at;
         if strip {
             line += chars[at..end].iter().take_while(|&&c| c == '\t').count();

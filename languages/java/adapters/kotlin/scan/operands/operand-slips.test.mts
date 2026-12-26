@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Messaged,
-  type Subjected,
-  lineOf,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
-import {
-  mainOperandSlips as untypedMainOperandSlips,
-  testOperandSlips as untypedTestOperandSlips,
-} from './operand-slips.mts';
-
-const mainOperandSlips: Check<Subjected & Messaged> = untypedMainOperandSlips;
-const testOperandSlips: Check<Subjected & Messaged> = untypedTestOperandSlips;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { mainOperandSlips, testOperandSlips } from './operand-slips.mts';
 
 const COPY = 'One side was probably copied: fix the operand that was meant to differ.';
 const IMPOSSIBLE =
@@ -129,6 +117,9 @@ describe('mainOperandSlips', () => {
     ['an implied bound', 'return a > 5 && a > 3', [implied('a > 3', 'a > 5')]],
     ['a covered equality', 'return a == 1 || a >= 1', [covered('a == 1', 'a >= 1')]],
     ['a constant on the left', 'return 3 > a && a > 5', [IMPOSSIBLE]],
+    ['hexadecimal bounds', 'return a < 0x3 && a > 0b101', [IMPOSSIBLE]],
+    ['decimal bounds', 'return x < 1.5 && x > 2e3', [IMPOSSIBLE]],
+    ['long bounds with separators', 'return a < 1_000L && a > 2_000L', [IMPOSSIBLE]],
     ['a negative constant', 'return a < -2 && a > -1', [IMPOSSIBLE]],
   ])('reports %s', (_, body, messages) => {
     expect(found(inFunction(body))).toEqual(messages.map((message) => [2, message]));
@@ -140,6 +131,12 @@ describe('mainOperandSlips', () => {
     ['equalities with different literal types', 'return t == 5 || t != 5L'],
     ['a Float constant', 'return x > 0.5f && x > 0.25f'],
     ['different operands', 'return a < 3 && b > 5'],
+    ['an integer beyond exact range', 'return a == 99999999999999999999 && a == 1'],
+    ['ordered strings', 'return s < "a" && s > "b"'],
+    ['a template constant', 'return s == "$s" && s == "b"'],
+    ['an escaped constant', 'return s == "\\n" && s == "b"'],
+    ['a negated name', 'return a == -b && a == 1'],
+    ['a character constant', "return s == 'a' && s == 'b'"],
   ])('leaves %s alone', (_, body) => {
     expect(found(inFunction(body))).toEqual([]);
   });
@@ -192,5 +189,21 @@ describe('testOperandSlips', () => {
       [2, twice('a > 0', '&&')],
       [3, IMPOSSIBLE],
     ]);
+  });
+});
+
+describe('operands that are no constant or no stable value', () => {
+  it.each([
+    'a == 2 && a == b + 1',
+    'a == 2 && a == f()',
+    'a == 1 && a == "1"',
+    's == "x" && s == -"y"',
+    'f().count += f().count + 1',
+  ])('reports nothing in %s', (body) => {
+    expect(found(inFunction(body))).toEqual([]);
+  });
+
+  it('compares a value named by the first token of a file', () => {
+    expect(found('a == a').map(([line]) => line)).toEqual([1]);
   });
 });

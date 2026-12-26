@@ -2,6 +2,7 @@
 use super::host::Tree;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 pub struct Estree<'f> {
     pub view: &'f View,
@@ -15,12 +16,22 @@ fn scalar(view: &View, value: Value) -> Option<String> {
     match value {
         Value::Bool(flag) => Some(flag.to_string()),
         Value::Number(number) => Some(number.to_string()),
-        Value::Text(..) => view.text(value).map(|text| text.into_owned()),
+        Value::Text(..) => view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }
 
 impl<'f> Estree<'f> {
+    fn keys(&self, node: u32, holds: impl Fn(Value) -> bool) -> Option<Vec<String>> {
+        let node = self.at(node)?;
+        Some(
+            node.fields()
+                .filter(|(_, value)| holds(*value))
+                .map(|(key, _)| key.to_string())
+                .collect(),
+        )
+    }
+
     fn at(&self, node: u32) -> Option<Node<'f>> {
         let view: &'f View = self.view;
         let found = (node < view.size()).then(|| view.at(node))?;
@@ -31,7 +42,18 @@ impl<'f> Estree<'f> {
         let typed = |index: u32| (!self.view.at(index).kind().is_empty()).then_some(index);
         match value {
             Value::Node(index) => typed(index).into_iter().collect(),
-            Value::List(..) => self.view.items(value).iter().filter_map(|item| if let Value::Node(index) = item { typed(*index) } else { None }).collect(),
+            Value::List(..) => self
+                .view
+                .items(value)
+                .iter()
+                .filter_map(|item| {
+                    if let Value::Node(index) = item {
+                        typed(*index)
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -60,7 +82,11 @@ impl Tree for Estree<'_> {
 
     fn parent(&self, node: u32) -> Option<Option<u32>> {
         let node = self.at(node)?;
-        Some(node.ancestors().find(|parent| !parent.kind().is_empty()).map(|parent| parent.index))
+        Some(
+            node.ancestors()
+                .find(|parent| !parent.kind().is_empty())
+                .map(|parent| parent.index),
+        )
     }
 
     fn children(&self, node: u32) -> Option<Vec<u32>> {
@@ -74,7 +100,18 @@ impl Tree for Estree<'_> {
         for (_, value) in self.at(node)?.fields() {
             match value {
                 Value::Node(index) => out.extend(Some(index).filter(typed)),
-                Value::List(..) => out.extend(view.items(value).iter().filter_map(|item| if let Value::Node(index) = item { Some(*index) } else { None }).filter(typed)),
+                Value::List(..) => out.extend(
+                    view.items(value)
+                        .iter()
+                        .filter_map(|item| {
+                            if let Value::Node(index) = item {
+                                Some(*index)
+                            } else {
+                                None
+                            }
+                        })
+                        .filter(typed),
+                ),
                 _ => {}
             }
         }
@@ -87,15 +124,21 @@ impl Tree for Estree<'_> {
     }
 
     fn fields(&self, node: u32) -> Option<Vec<String>> {
-        let node = self.at(node)?;
-        Some(node.fields().filter(|(_, value)| !self.typed(*value).is_empty()).map(|(key, _)| key.to_string()).collect())
+        self.keys(node, |value| !self.typed(value).is_empty())
     }
 
     fn field_of(&self, node: u32) -> Option<Option<String>> {
         self.at(node)?;
-        let Some(Some(parent)) = self.parent(node) else { return Some(None) };
+        let Some(Some(parent)) = self.parent(node) else {
+            return Some(None);
+        };
         let parent = self.view.at(parent);
-        Some(parent.fields().find(|(_, value)| self.typed(*value).contains(&node)).map(|(key, _)| key.to_string()))
+        Some(
+            parent
+                .fields()
+                .find(|(_, value)| self.typed(*value).contains(&node))
+                .map(|(key, _)| key.to_string()),
+        )
     }
 
     fn attribute(&self, node: u32, key: &str) -> Option<Option<String>> {
@@ -103,8 +146,7 @@ impl Tree for Estree<'_> {
     }
 
     fn attribute_keys(&self, node: u32) -> Option<Vec<String>> {
-        let node = self.at(node)?;
-        Some(node.fields().filter(|(_, value)| scalar(self.view, *value).is_some()).map(|(key, _)| key.to_string()).collect())
+        self.keys(node, |value| scalar(self.view, value).is_some())
     }
 
     fn imported_as(&self, node: u32) -> Option<(String, String)> {

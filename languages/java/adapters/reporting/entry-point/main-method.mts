@@ -1,6 +1,6 @@
 import { mainMethodLines } from '../../review-rules/source-declarations.mts';
-import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type MainMethods = { readonly ranges: readonly (readonly number[])[]; readonly lines: string[] };
 type ReadSource = (file: string) => string | undefined;
@@ -13,7 +13,7 @@ const ENTRY_POINT_RULES = new Set([
 const PRINT_STACK_TRACE = /\.printStackTrace\(\s*\)/u;
 
 function mainMethodsOf(text: string): MainMethods {
-  const ranges = listOf(callUntyped(mainMethodLines, text)).map((range) =>
+  const ranges = mainMethodLines(text).map((range) =>
     listOf(range).map((line) => numberOr(line, 0)),
   );
   return { ranges, lines: text.split('\n') };
@@ -27,10 +27,10 @@ function ruleKey(finding: unknown): string {
   return `${textOf(fieldOf(finding, 'tool'))}/${textOf(fieldOf(finding, 'rule'))}`;
 }
 
-export function withoutMainMethodFindings(
-  findings: readonly unknown[],
+export function withoutMainMethodFindings<Finding>(
+  findings: readonly Finding[],
   readSource: ReadSource,
-): unknown[] {
+): Finding[] {
   const mains = new Map<string, MainMethods | undefined>();
   function mainsOf(file: string): MainMethods | undefined {
     if (!mains.has(file)) {
@@ -45,7 +45,7 @@ export function withoutMainMethodFindings(
     if (typeof line !== 'number' || found === undefined || !inRanges(found, line)) {
       return false;
     }
-    const printed = PRINT_STACK_TRACE.test(found.lines[line - 1] ?? '');
+    const printed = PRINT_STACK_TRACE.test(present(found.lines[line - 1]));
     return !(fieldOf(finding, 'rule') === 'SystemOut' && printed);
   }
   return findings.filter(

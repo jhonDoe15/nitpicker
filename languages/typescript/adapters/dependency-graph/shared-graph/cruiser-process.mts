@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   checkoutModulePath,
   checkoutModuleUrl,
@@ -18,21 +18,19 @@ type TextOutput = { write(text: string): unknown };
 type ParsedLine =
   { readonly kind: 'parsed'; readonly value: unknown } | { readonly kind: 'malformed-json' };
 
-const STDERR_DESCRIPTOR = 2;
-
 export const STDERR_OUTPUT: TextOutput = {
   write(text: string): void {
-    writeFileSync(STDERR_DESCRIPTOR, text);
+    process.stderr.write(text);
   },
 };
 
 export const SKIPPED_FILE_MARKER = 'nitpicker-dependency-cruiser-skipped-file ';
 
-const REGISTER_HOOKS = checkoutModuleUrl(
+export const REGISTER_HOOKS = checkoutModuleUrl(
   pathToFileURL(path.join(import.meta.dirname, '..', 'cruiser-hooks', 'register.mjs')),
 ).href;
 
-const GRAPH_ENTRY = checkoutModulePath(
+export const GRAPH_ENTRY = checkoutModulePath(
   path.join(import.meta.dirname, '../graph-entry/graph-entry.mjs'),
 );
 
@@ -49,20 +47,32 @@ export function cruiserNodeArguments(): string[] {
   return ['--import', REGISTER_HOOKS];
 }
 
-export function withGraphRequest<Result>(
+function writtenRequest(request: GraphEntryRequest, directory: string): string {
+  const treeSeed = path.join(directory, 'tree.jsonl');
+  const seeded = Object.keys(seedRepositoryTree(request.projectRoot, treeSeed)).length > 0;
+  const requestFile = path.join(directory, 'request.json');
+  writeFileSync(requestFile, JSON.stringify({ ...request, ...(seeded ? { treeSeed } : {}) }));
+  return requestFile;
+}
+
+function requestDirectory(): string {
+  return trackTemporaryPath(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-graph-')));
+}
+
+function removeRequestDirectory(directory: string): void {
+  rmSync(directory, { recursive: true, force: true });
+  untrackTemporaryPath(directory);
+}
+
+export async function withGraphRequestFile<Result>(
   request: GraphEntryRequest,
-  run: (spawnArguments: string[]) => Result,
-): Result {
-  const directory = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-')));
+  run: (requestFile: string) => Promise<Result>,
+): Promise<Result> {
+  const directory = requestDirectory();
   try {
-    const treeSeed = path.join(directory, 'tree.jsonl');
-    const seeded = Object.keys(seedRepositoryTree(request.projectRoot, treeSeed)).length > 0;
-    const requestFile = path.join(directory, 'request.json');
-    writeFileSync(requestFile, JSON.stringify({ ...request, ...(seeded ? { treeSeed } : {}) }));
-    return run([...cruiserNodeArguments(), GRAPH_ENTRY, requestFile]);
+    return await run(writtenRequest(request, directory));
   } finally {
-    rmSync(directory, { recursive: true, force: true });
-    untrackTemporaryPath(directory);
+    removeRequestDirectory(directory);
   }
 }
 

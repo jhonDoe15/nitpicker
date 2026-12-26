@@ -3,6 +3,7 @@ import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkRealPath } from './real-paths.mts';
 import type { Claim, RecipeEdit, LooseEdit, Snapshot } from '../../typed/edit-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type CheckSettings = {
   readonly projectRoot: string;
@@ -51,23 +52,31 @@ function checkPaths(edit: LooseEdit, { projectRoot, accepts }: CheckSettings): v
   }
 }
 
+type Range = { readonly start: number; readonly end: number };
+
+function isRange(range: { readonly start: unknown; readonly end: unknown }): range is Range {
+  const { start, end } = range;
+  return (
+    typeof start === 'number' &&
+    typeof end === 'number' &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    start <= end
+  );
+}
+
 function checkReplace(edit: LooseEdit, { snapshot }: CheckSettings): void {
-  const { start, end } = edit;
+  const range = { start: edit.start, end: edit.end };
   const name = textOf(edit.path);
   if (typeof edit.text !== 'string' || !snapshot.isRead(name)) {
     fail(`a replace edit on ${name} needs text and a file the plan read`);
   }
-  if (
-    typeof start !== 'number' ||
-    typeof end !== 'number' ||
-    !Number.isInteger(start) ||
-    !Number.isInteger(end) ||
-    start < 0 ||
-    start > end
-  ) {
-    fail(`edit range ${textOf(start)}-${textOf(end)} in ${name} is not a range`);
+  if (!isRange(range)) {
+    fail(`edit range ${textOf(range.start)}-${textOf(range.end)} in ${name} is not a range`);
   }
-  if (end > (snapshot.read(name) ?? '').length) {
+  const { start, end } = range;
+  if (end > textOf(snapshot.read(name)).length) {
     fail(`edit range ${String(start)}-${String(end)} is past the end of ${name}`);
   }
 }
@@ -157,7 +166,7 @@ function claimsOf(edits: readonly LooseEdit[]): Map<string, Claim[]> {
   for (const edit of edits) {
     for (const name of pathsOf(edit)) {
       const key = textOf(name);
-      claims.set(key, [...(claims.get(key) ?? []), claimOf(edit)]);
+      addToGroup(claims, key, claimOf(edit));
     }
   }
   return claims;
@@ -170,6 +179,14 @@ function conflicts(
   return [...claims].some(([name, ranges]) =>
     ranges.some((range) => (taken.get(name) ?? []).some((other) => overlaps(range, other, false))),
   );
+}
+
+function take(taken: Map<string, Claim[]>, claims: ReadonlyMap<string, Claim[]>): void {
+  for (const [name, ranges] of claims) {
+    for (const range of ranges) {
+      addToGroup(taken, name, range);
+    }
+  }
 }
 
 function selfOverlapping(claims: ReadonlyMap<string, Claim[]>): boolean {
@@ -251,9 +268,7 @@ export function acceptFixes<Entry extends PlannedEntry>(
       skipped.push(entry);
       continue;
     }
-    for (const [name, ranges] of claims) {
-      taken.set(name, [...(taken.get(name) ?? []), ...ranges]);
-    }
+    take(taken, claims);
     accepted.push(entry);
   }
   return { accepted, skipped };

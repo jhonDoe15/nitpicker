@@ -4,16 +4,17 @@ import path from 'node:path';
 import { ingestRulesReport } from '../../ingest/rules-report.mts';
 import {
   RULES_REPORT,
-  checkRules,
+  beginRules,
   readAllowances,
   readRegexSites,
   readTestFiles,
 } from '../../adapters/analysis/python-ast-rules.mts';
-import { ruffFindings, typeFindings } from '../../adapters/python-reports.mts';
+import { ruffFindings } from '../../adapters/python-reports.mts';
+import { typeFindings } from '../../adapters/typed/report/report-ingest.mts';
 import { RUFF_REPORT, lint } from '../../adapters/python-tools.mts';
 import { TYPES_REPORT, typeCheck } from '../../adapters/python-types.mts';
 import { applyRuleHints } from '../rule-hints.mts';
-import { detectLibraries, type DEFAULT_LIBRARIES } from '../libraries/project-libraries.mts';
+import { detectLibraries } from '../libraries/project-libraries.mts';
 import { pytestStyle } from '../libraries/pytest-style.mts';
 import { toolContext } from './python-rule-scripts.mts';
 import type { ToolContext } from '../../adapters/typed/context/tool-context-types.mts';
@@ -27,14 +28,6 @@ export type RuleVerdict = {
 };
 type Side = 'banned' | 'allowed';
 type Collector = (context: ToolContext, roots: readonly string[]) => IngestedFinding[];
-
-const readTests: (reportRoot: string) => readonly string[] = readTestFiles;
-const readLibraries: (root: string) => typeof DEFAULT_LIBRARIES = detectLibraries;
-const styleOf: (root: string) => object = pytestStyle;
-const withHints: (
-  findings: IngestedFinding[],
-  libraries: typeof DEFAULT_LIBRARIES,
-) => IngestedFinding[] = applyRuleHints;
 const readJson: (text: string) => unknown = JSON.parse;
 const readTypeReport: (text: string) => {
   checker: 'mypy' | 'pyright' | 'basedpyright';
@@ -53,17 +46,17 @@ function read(reportRoot: string, name: string): string {
 
 const COLLECTORS: Record<string, Collector> = {
   ruff: (context, roots) => {
-    checkRules(context);
+    beginRules(context)();
     lint(context);
     return ruffFindings(readJson(read(context.reportRoot, RUFF_REPORT)), {
       roots,
       projectRoot: context.projectRoot,
-      testFiles: readTests(context.reportRoot),
+      testFiles: readTestFiles(context.reportRoot),
       ...readAllowances(context.reportRoot),
     });
   },
   'python-rules': (context) => {
-    checkRules(context);
+    beginRules(context)();
     return [
       ...ingestRulesReport(read(context.reportRoot, RULES_REPORT)),
       ...ingestRulesReport(readRegexSites(context.reportRoot)),
@@ -103,8 +96,8 @@ function collectFindings({ fixture, tool }: RuleCaseInput, side: Side): Ingested
     if (collect === undefined) {
       throw new Error(`Unknown tool ${tool}`);
     }
-    const libraries = { ...readLibraries(projectRoot), pytestStyle: styleOf(projectRoot) };
-    return withHints(collect(context, [projectRoot]), libraries);
+    const libraries = { ...detectLibraries(projectRoot), pytestStyle: pytestStyle(projectRoot) };
+    return applyRuleHints(collect(context, [projectRoot]), libraries);
   } finally {
     rmSync(projectRoot, { recursive: true, force: true });
     rmSync(reportRoot, { recursive: true, force: true });
@@ -140,7 +133,7 @@ export function createRuleChecker(): (testCase: RuleCaseInput) => RuleVerdict {
   const remembered = new Map<string, IngestedFinding[]>();
 
   function findingsFor(testCase: RuleCaseInput, side: Side): IngestedFinding[] {
-    const key = `${testCase.tool}/${testCase.fixture}/${side}`;
+    const key = JSON.stringify([testCase.tool, testCase.fixture, side]);
     const known = remembered.get(key);
     if (known !== undefined) {
       return known;

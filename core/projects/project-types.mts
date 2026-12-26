@@ -10,16 +10,20 @@ export type ProjectEntry = {
   readonly origin?: unknown;
   readonly workspace?: string;
   readonly later?: true;
+  readonly detectedPreset?: string;
 };
 
 export type WorkspaceMember = {
   readonly path: string;
   readonly origin: string;
+  readonly detectedPreset?: string;
+  readonly workspace?: string;
 };
 
 export type WorkspaceDeclaration = {
   readonly declared: boolean;
   readonly members: readonly WorkspaceMember[];
+  readonly presets?: readonly string[];
 };
 
 export type DetectedProjects = {
@@ -46,12 +50,13 @@ export type PlanContext = {
 export type Inspection = {
   readonly files: readonly string[];
   readonly undeclared?: readonly WorkspaceMember[];
+  readonly unchecked?: readonly string[];
   readonly plan?: MonorepoPlan;
 };
 
 export type PlanProject = {
   readonly path: string;
-  readonly folder?: string;
+  readonly folder: string;
   readonly absolute: string;
   readonly repoPath: string;
   readonly origin?: unknown;
@@ -72,6 +77,7 @@ export type MonorepoPlan = {
   readonly source: 'declared' | 'detected';
   readonly projects: readonly PlanProject[];
   readonly undeclared: readonly WorkspaceMember[];
+  readonly unchecked?: readonly string[];
   readonly submodules?: readonly string[];
 };
 
@@ -123,4 +129,5 @@ export type Comparison = {
   readonly base?: ConfiguredCli['sharedBase'];
   readonly mergeBaseSha?: string;
   readonly basePlan?: MonorepoPlan | undefined;
+  readonly basePlanProblem?: string | undefined;
 };

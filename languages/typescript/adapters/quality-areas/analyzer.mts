@@ -1,9 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mutationScopeArguments } from '../../../../core/tooling/runner-arguments.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
 const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'quality-areas-runner.mjs'),
@@ -43,6 +41,7 @@ type QualityAreaAnalyzerSettings = {
   readonly reportedTools?: readonly string[] | undefined;
   readonly shardWeight?: number | undefined;
   readonly publishesModuleImports?: true | undefined;
+  readonly colocatedWith?: readonly string[] | undefined;
 };
 
 type OptionalRoots = {
@@ -87,10 +86,12 @@ export function createQualityAreaAnalyzer({
   reportedTools = [],
   shardWeight = 1,
   publishesModuleImports,
+  colocatedWith,
 }: QualityAreaAnalyzerSettings): QualityAreaAnalyzer {
   return {
     name,
     publishesModuleImports: publishesModuleImports ?? false,
+    ...(colocatedWith === undefined ? {} : { colocatedWith }),
     version,
     configurationHash,
     exclusions,

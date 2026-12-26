@@ -6,6 +6,7 @@ import {
 } from '../../review-rules/java-sources.mts';
 import { bodyClosing } from '../proxies/java-declarations.mts';
 import type { EntityColumns, PersistentClass } from './query-types.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 const PERSISTENT_CLASS =
   /@(?:[\w.]*\.)?(?:Entity|Embeddable|MappedSuperclass)\b(?:\s*\([^()]*\))?[^{;]*?\bclass\s+([A-Za-z_$][\w$]*)/gu;
@@ -19,7 +20,7 @@ const GETTER = /\b((?:get|is)\p{Lu}[\w$]*)\s*\(\s*\)/gu;
 
 function withoutNested(text: string, pattern: RegExp, replacement: string): string {
   const depth = text.split('').filter((character) => character === '(' || character === '<');
-  return [...depth, ''].reduce((current) => current.replaceAll(pattern, replacement), text);
+  return [...depth, ''].reduce((current) => current.replaceAll(pattern, () => replacement), text);
 }
 
 function withoutAnnotations(text: string): string {
@@ -39,8 +40,7 @@ function topLevelParts(text: string): string[] {
     if (depth === 0 && character === ',') {
       parts.push('');
     } else {
-      const last = parts.length - 1;
-      parts[last] = `${parts[last] ?? ''}${depth === 0 ? character : ' '}`;
+      parts.push(`${String(parts.pop())}${depth === 0 ? character : ' '}`);
     }
   }
   return parts;
@@ -51,7 +51,7 @@ function fields(declaration: string): [string, string][] {
     return [];
   }
   const parts = topLevelParts(withoutGenerics(withoutAnnotations(declaration))).map((part) =>
-    (part.split('=')[0] ?? '').trim(),
+    String(part.split('=')[0]).trim(),
   );
   const plain = parts.join(',');
   if (plain === '' || plain.includes('(') || plain.includes('{') || SKIPPED_FIELD.test(plain)) {
@@ -62,8 +62,8 @@ function fields(declaration: string): [string, string][] {
   if (match === null) {
     return [];
   }
-  const type = (match[1] ?? '').split('.').at(-1) ?? '';
-  return [match[2] ?? '', ...others.map((name) => name.trim())].map((name): [string, string] => [
+  const type = String(match[1]).replace(/^.*\./su, '');
+  return [String(match[2]), ...others.map((name) => name.trim())].map((name): [string, string] => [
     name,
     type,
   ]);
@@ -75,9 +75,9 @@ function classesIn(text: string): PersistentClass[] {
     const body = open < 0 ? '' : text.slice(open + 1, bodyClosing(text, open));
     const members = blankBlockBodies(body);
     return {
-      name: match[1] ?? '',
+      name: String(match[1]),
       fields: new Map(members.split(/[;}]/u).flatMap((declaration) => fields(declaration))),
-      getters: [...members.matchAll(GETTER)].map((getter) => getter[1] ?? ''),
+      getters: [...members.matchAll(GETTER)].map((getter) => String(getter[1])),
     };
   });
 }
@@ -125,7 +125,7 @@ function persistentClasses(
   );
   return new Map(
     files
-      .flatMap((file) => classesIn(readJavaSource(file) ?? ''))
+      .flatMap((file) => classesIn(textOf(readJavaSource(file))))
       .map((declared): [string, PersistentClass] => [declared.name, declared]),
   );
 }
@@ -138,6 +138,6 @@ export function entityColumns(projectRoot: string, roots: readonly string[]): En
       getters.every((getter) => !computed.has(getter)) &&
       [...classes.values()].some((declared) => walks(classes, declared, getters)),
     isColumnOf: (type, getter) =>
-      !computed.has(getter) && walks(classes, classes.get(type.split('.').at(-1) ?? ''), [getter]),
+      !computed.has(getter) && walks(classes, classes.get(type.replace(/^.*\./su, '')), [getter]),
   };
 }

@@ -1,13 +1,12 @@
 import { configError } from '../../shared/config.mts';
 import { KEYS } from './validate.mts';
 import { readLayeredConfig } from './layers/read-layered.mts';
-import {
-  rejectMissingBuildFiles,
-  rejectUndeclaredPreset,
-  rejectUnreadableSources,
-} from './project-checks/project-check-views.mts';
-import { listNames, rejectMissingConfiguredBuild } from './views/config-views.mts';
-import { textsOf } from '../../shared/values/readers.mts';
+import { rejectMissingConfiguredBuild } from './views/config-views.mts';
+import { rejectMissingBuildFiles } from './project-checks/project-markers.mts';
+import { rejectUndeclaredPreset } from './project-checks/preset-detection.mts';
+import { rejectUnreadableSources } from './project-checks/project-config.mts';
+import { listNames } from '../../shared/messages/messages.mts';
+import { textsOf, listOf, textOf } from '../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../shared/values/config-types.mts';
 
 export type ConfigReadOptions = {
@@ -49,7 +48,7 @@ export function describeConfigOverrides(config: NitpickerConfig): string[] {
 
 function describeOverride(config: NitpickerConfig, key: string): string[] {
   return key === 'exceptions'
-    ? (config.exceptions ?? []).map(describeException)
+    ? listOf(config.exceptions).map(describeException)
     : [`${key}: ${JSON.stringify(config[key])}`];
 }
 
@@ -77,7 +76,7 @@ function turnedOffByDependency(
   const causes = new Map<string, string>(disabled.map((name) => [name, name]));
   for (const name of causes.keys()) {
     for (const dependent of dependentsOf(name, analyzers)) {
-      causes.set(dependent, causes.get(dependent) ?? causes.get(name) ?? name);
+      causes.set(dependent, textOf(causes.get(dependent) ?? causes.get(name)));
     }
   }
   return causes;

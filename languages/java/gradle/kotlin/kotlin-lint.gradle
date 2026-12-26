@@ -6,6 +6,19 @@ def relative = { File file -> analysisRoot.toPath().relativize(file.toPath()).to
 def silencing = ~/^-(?:nowarn|Werror|Xsuppress-warning|Xwarning-level|Xreport-all-warnings|Xrender-internal-diagnostic-names)\b.*/
 def quoted = { String argument -> '"' + argument.replace('\\', '\\\\').replace('"', '\\"') + '"' }
 
+def compilerJar = ~/kotlin-compiler-(?:embeddable-)?\d.*\.jar/
+
+def lintCompiler = {
+    try {
+        def own = configurations.findByName('kotlinCompilerClasspath')?.files
+        if (own?.any { it.name ==~ compilerJar }) {
+            return own
+        }
+    } catch (Exception ignored) {
+    }
+    configurations.nitpickerKotlinCompiler
+}
+
 def projectCompilerArguments = { String compileTask ->
     def arguments = []
     def compile = tasks.findByName(compileTask)
@@ -45,14 +58,18 @@ def projectCompilerArguments = { String compileTask ->
 def registerLint = { Map lint ->
     tasks.register(lint.task, JavaExec) {
         group = 'nitpicker'
-        classpath = configurations.nitpickerKotlinCompiler
+        classpath = files(lintCompiler)
         mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
         ignoreExitValue = true
         workingDir = analysisRoot
         dependsOn lint.dependencies
         def log = new ByteArrayOutputStream()
         def report = reportDir.map { it.file(lint.report) }
+        def written = { int code, String output ->
+            report.get().asFile.text = groovy.json.JsonOutput.toJson([exitCode: code, output: output])
+        }
         onlyIf { !lint.present().isEmpty() }
+        gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors -> written(status, output + errors) }, [0])
         doFirst {
             reportDir.get().asFile.mkdirs()
             standardOutput = log
@@ -61,10 +78,7 @@ def registerLint = { Map lint ->
             try {
                 libraries = lint.libraries().findAll { it.exists() }
             } catch (Exception failure) {
-                report.get().asFile.text = groovy.json.JsonOutput.toJson([
-                    exitCode: 1,
-                    output  : "error: the class path could not be resolved: ${failure.message}".toString(),
-                ])
+                written(1, "error: the class path could not be resolved: ${failure.message}".toString())
                 throw new org.gradle.api.tasks.StopExecutionException()
             }
             def classes = new File(temporaryDir, 'classes')
@@ -78,12 +92,7 @@ def registerLint = { Map lint ->
             argumentFile.text = arguments.collect { quoted(it.toString()) + '\n' }.join('')
             args("@${argumentFile.absolutePath}".toString())
         }
-        doLast {
-            report.get().asFile.text = groovy.json.JsonOutput.toJson([
-                exitCode: executionResult.get().exitValue,
-                output  : log.toString('UTF-8'),
-            ])
-        }
+        doLast { written(executionResult.get().exitValue, log.toString('UTF-8')) }
     }
 }
 

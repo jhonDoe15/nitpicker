@@ -10,9 +10,19 @@ fn logged_call(statement: Node) -> Option<Node> {
         return None;
     }
     let expression = unwrap(statement.node("expression")?);
-    let call = if expression.is("AwaitExpression") { unwrap(expression.node("argument")?) } else { expression };
-    let level = if call.is("CallExpression") { log_level(call) } else { None };
-    level.filter(|level| FAILURE_LEVELS.contains(&level.as_str())).map(|_| call)
+    let call = if expression.is("AwaitExpression") {
+        unwrap(expression.node("argument")?)
+    } else {
+        expression
+    };
+    let level = if call.is("CallExpression") {
+        log_level(call)
+    } else {
+        None
+    };
+    level
+        .filter(|level| FAILURE_LEVELS.contains(&level.as_str()))
+        .map(|_| call)
 }
 
 fn is_caught(node: Node, references: &[Node]) -> bool {
@@ -21,29 +31,48 @@ fn is_caught(node: Node, references: &[Node]) -> bool {
 
 fn carries_cause(property: Node, references: &[Node]) -> bool {
     let Some(key) = property.node("key") else { return false };
-    let named = if key.is("Identifier") { key.name().as_deref() == Some("cause") } else { key.is("Literal") && key.text("value").as_deref() == Some("cause") };
-    property.is("Property") && !property.flag("computed") && named && property.node("value").is_some_and(|value| is_caught(value, references))
+    let named = if key.is("Identifier") {
+        key.name().as_deref() == Some("cause")
+    } else {
+        key.is("Literal") && key.text("value").as_deref() == Some("cause")
+    };
+    property.is("Property")
+        && !property.flag("computed")
+        && named
+        && property.node("value").is_some_and(|value| is_caught(value, references))
 }
 
 fn wraps_caught(argument: Node, references: &[Node]) -> bool {
     let value = unwrap(argument);
-    references.contains(&value) || (value.is("ObjectExpression") && value.nodes("properties").into_iter().any(|property| carries_cause(property, references)))
+    references.contains(&value)
+        || (value.is("ObjectExpression")
+            && value
+                .nodes("properties")
+                .into_iter()
+                .any(|property| carries_cause(property, references)))
 }
 
 fn rethrows(statement: Node, references: &[Node]) -> bool {
     if !statement.is("ThrowStatement") {
         return false;
     }
-    let Some(argument) = statement.node("argument") else { return false };
+    let Some(argument) = statement.node("argument") else {
+        return false;
+    };
     let thrown = unwrap(argument);
     if thrown.is("NewExpression") || thrown.is("CallExpression") {
-        return thrown.nodes("arguments").into_iter().any(|argument| wraps_caught(argument, references));
+        return thrown
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| wraps_caught(argument, references));
     }
     references.contains(&thrown)
 }
 
 fn mentions_caught(call: Node, references: &[Node]) -> bool {
-    references.iter().any(|reference| reference.start() >= call.start() && reference.end() <= call.end())
+    references
+        .iter()
+        .any(|reference| reference.start() >= call.start() && reference.end() <= call.end())
 }
 
 pub fn check(context: &mut Context) {
@@ -51,10 +80,14 @@ pub fn check(context: &mut Context) {
     let mut found: Vec<(u32, u32)> = Vec::new();
     for handler in view.nodes().filter(|node| node.is("CatchClause")) {
         let references = caught_references(scopes, handler);
-        let statements = handler.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+        let statements = handler.node("body").map_or_default(|body| body.nodes("body"));
         let call = statements.iter().enumerate().find_map(|(index, statement)| {
             let call = logged_call(*statement)?;
-            (mentions_caught(call, &references) && statements[index + 1..].iter().any(|later| rethrows(*later, &references))).then_some(call)
+            (mentions_caught(call, &references)
+                && statements[index + 1..]
+                    .iter()
+                    .any(|later| rethrows(*later, &references)))
+            .then_some(call)
         });
         if let Some(call) = call {
             found.push((call.start(), call.end()));

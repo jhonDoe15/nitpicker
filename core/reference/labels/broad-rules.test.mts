@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { referenceLinks } from '../../../shared/reference/store.mts';
 import { broadRuleIds } from './entry-labels.mts';
+import { isBroadGoRule } from '../../../languages/go/catalog/go-broad-rules.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 
 type Entry = { readonly id: string; readonly labels: readonly string[]; readonly tier: string };
 
-const links: () => { index(): unknown } = referenceLinks;
-
 function entriesOf(): Entry[] {
-  return listOf(fieldOf(links().index(), 'entries')).map((entry) => ({
+  return listOf(fieldOf(referenceLinks().index(), 'entries')).map((entry) => ({
     id: textOf(fieldOf(entry, 'id')),
     labels: textsOf(fieldOf(entry, 'labels')),
     tier: textOf(fieldOf(entry, 'tier') ?? ''),
@@ -30,8 +29,10 @@ describe('the broad rule table', () => {
 
   it('marks no other entry broad', () => {
     const broad = broadRuleIds();
-    expect(
-      [...entries.values()].filter((entry) => entry.tier === 'broad' && !broad.has(entry.id)),
-    ).toEqual([]);
+    const marked = [...entries.values()].filter(({ id, tier }) => {
+      const [tool = '', rule = ''] = id.split('/');
+      return tier === 'broad' && !broad.has(id) && !isBroadGoRule(tool, rule);
+    });
+    expect(marked).toEqual([]);
   });
 });

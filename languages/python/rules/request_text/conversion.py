@@ -13,9 +13,10 @@ from contracts.web import (
 from django_models.graph import project_graph
 from django_models.lookups import resolve_lookup
 from django_models.origin import model_of_class, queryset_model, terminal_call
-from security.resolve.scopes import enclosing_class
+from nodes.enclosing import enclosing_class
 from security.support import exempt
 from signatures.annotations import FUNCTION_TYPES, members_of
+from smells.leaving import always_leaves
 
 RULE = "unchecked-request-conversion"
 GUARDED = True
@@ -89,7 +90,6 @@ ROUTE_CONVERTER = re.compile(r"<(?:(\w+):)?(\w+)>")
 TYPED_CONVERTERS = {"uuid", "int", FLOAT_NAME}
 DIGIT_CHECKS = {"isdigit", "isdecimal", "isnumeric"}
 REGEX_CHECKS = {"match", "fullmatch"}
-EXIT_NODES = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 URL_PATH_CALLS = {"path", "django.urls.path"}
 
 
@@ -469,17 +469,14 @@ def is_negative_check(test, target_text, allow_digits):
     return False
 
 
-def block_exits(statements):
-    return bool(statements) and isinstance(statements[-1], EXIT_NODES)
-
-
-def has_early_exit_guard(statement, block, target_text, allow_digits):
+def has_early_exit_guard(place, target_text, allow_digits, context):
+    statement, block = place
     for sibling in block:
         if sibling is statement:
             return False
         if (
             isinstance(sibling, ast.If)
-            and block_exits(sibling.body)
+            and always_leaves(sibling.body, context)
             and is_negative_check(sibling.test, target_text, allow_digits)
         ):
             return True
@@ -520,8 +517,8 @@ def is_prechecked(node, target, allow_digits, context):
             break
         child, current = current, context.parents.get(id(current))
     return any(
-        has_early_exit_guard(stmt, block, target_text, allow_digits)
-        for stmt, block in enclosing_blocks(node, context)
+        has_early_exit_guard(place, target_text, allow_digits, context)
+        for place in enclosing_blocks(node, context)
     )
 
 

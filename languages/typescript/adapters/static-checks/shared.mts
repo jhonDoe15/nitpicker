@@ -1,16 +1,13 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { spawnSyncWithOutputFile, toolBinaryPath, toolNameForPath } from '../typed/tooling.mts';
-import { statSync } from 'node:fs';
-import path from 'node:path';
+import { toolBinaryPath } from '../typed/tooling.mts';
+import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
+import { toolNameForPath } from '../../../../core/tooling/tool-resolution.mts';
 import { type StaticCheckOptions, normalizedRelativePath } from './arguments.mts';
-import { createHash } from 'node:crypto';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { policyPath } from './policy/policy-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
 
 export { projectFile } from './project-files/project-file.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 
@@ -64,24 +61,4 @@ export function runNodeTool({
 export function policyFile(options: StaticCheckOptions, relativePath: string): string {
   const normalizedPath = normalizedRelativePath(relativePath, relativePath);
   return policyPath(options.policyRoot, relativePath, normalizedPath);
-}
-
-export function policyPath(
-  policyRoot: string,
-  relativePath: string,
-  resolved = relativePath,
-): string {
-  const root = path.resolve(policyRoot);
-  const filePath = checkoutModulePath(path.resolve(root, resolved));
-  if (!filePath.startsWith(root + path.sep)) {
-    throw new Error(`Policy path must stay within the policy root: ${relativePath}`);
-  }
-  if (!statSync(filePath).isFile()) {
-    throw new Error(`Policy path is not a regular file: ${relativePath}`);
-  }
-  return filePath;
-}
-
-export function hash(value: string): string {
-  return createHash('sha256').update(value).digest('hex').slice(0, 24);
 }

@@ -15,9 +15,9 @@ pub(in crate::java::spotbugs) mod values;
 use super::idioms::{Compiled, compiled};
 use super::taint::lines::line as invoke_line;
 use super::{Context, place};
-use algorithms::Use;
 use crate::engine::finding::Finding;
 use crate::java::types::expr::{Binding, unwrap};
+use algorithms::Use;
 use summary::{Des, Fields, Waiting};
 use tree_sitter::Node;
 use values::{Held, held, loaded};
@@ -40,8 +40,21 @@ pub const PATTERNS: &[&str] = &[
     material::STATIC_IV,
 ];
 
-const MARKS: &[&str] = &["getInstance", "DigestUtils", "toHexString", "NullCipher", "SymmetricEncryptionConfig", "Encryptor", "MessageDigest", "IvParameterSpec"];
-const CALLS: &[&str] = &["method_invocation", "object_creation_expression", "explicit_constructor_invocation"];
+const MARKS: &[&str] = &[
+    "getInstance",
+    "DigestUtils",
+    "toHexString",
+    "NullCipher",
+    "SymmetricEncryptionConfig",
+    "Encryptor",
+    "MessageDigest",
+    "IvParameterSpec",
+];
+const CALLS: &[&str] = &[
+    "method_invocation",
+    "object_creation_expression",
+    "explicit_constructor_invocation",
+];
 const CODEC: &str = "org.apache.commons.codec.digest.DigestUtils";
 
 /// The algorithm name use of a call, and the argument or fixed name that gives the name.
@@ -53,11 +66,19 @@ fn algorithm<'t>(context: &Context, own: &str, node: Node<'t>) -> Option<(Use, R
         return None;
     }
     let name = context.text(node.child_by_field_name("name")?);
-    if !matches!(name, "getInstance" | "getDigest") && !name.starts_with("md") && !name.starts_with("sha") && !name.starts_with("getMd") && !name.starts_with("getSha") {
+    if !matches!(name, "getInstance" | "getDigest")
+        && !name.starts_with("md")
+        && !name.starts_with("sha")
+        && !name.starts_with("getMd")
+        && !name.starts_with("getSha")
+    {
         return None;
     }
     let call = context.resolver.resolve_call(node)?;
-    let first = || node.child_by_field_name("arguments").and_then(|arguments| arguments.named_child(0));
+    let first = || {
+        node.child_by_field_name("arguments")
+            .and_then(|arguments| arguments.named_child(0))
+    };
     let used = match (call.declaring.as_str(), name) {
         ("java.security.MessageDigest", "getInstance") => Use::Digest,
         ("java.security.Signature", "getInstance") => Use::Signature,
@@ -81,7 +102,13 @@ fn algorithm<'t>(context: &Context, own: &str, node: Node<'t>) -> Option<(Use, R
 fn patterns_of(used: Use) -> &'static [&'static str] {
     match used {
         Use::Digest | Use::Signature => &[algorithms::MD5, algorithms::SHA1],
-        Use::Cipher | Use::KeyGenerator => &[algorithms::INTEGRITY, algorithms::ECB, algorithms::ORACLE, algorithms::DES, algorithms::RSA],
+        Use::Cipher | Use::KeyGenerator => &[
+            algorithms::INTEGRITY,
+            algorithms::ECB,
+            algorithms::ORACLE,
+            algorithms::DES,
+            algorithms::RSA,
+        ],
         Use::Protocol | Use::ReturnsObjects | Use::MaxAge => super::tls::values::patterns_of(used),
     }
 }
@@ -90,7 +117,9 @@ fn patterns_of(used: Use) -> &'static [&'static str] {
 fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &Fields) {
     let mut lines: Vec<(usize, Node<'a>, Vec<(Use, Held)>, Vec<Des>)> = Vec::new();
     for node in method.nodes.iter().copied().filter(|node| CALLS.contains(&node.kind())) {
-        let Some((used, given)) = algorithm(context, own, node) else { continue };
+        let Some((used, given)) = algorithm(context, own, node) else {
+            continue;
+        };
         let value = match given {
             Ok(argument) => held(context, argument),
             Err(fixed) => Held::Text(fixed.to_string()),
@@ -99,7 +128,14 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
         if let (Use::Cipher | Use::KeyGenerator, Ok(argument)) = (used, given) {
             match &value {
                 // A local gives DES_USAGE what its stores load (`loaded`), not the text they add up to (`w += "S"`).
-                Held::Text(_) if unwrap(argument).kind() == "identifier" && matches!(context.resolver.binding(unwrap(argument), context.text(unwrap(argument))), Some(Binding::Local(_))) => {}
+                Held::Text(_)
+                    if unwrap(argument).kind() == "identifier"
+                        && matches!(
+                            context
+                                .resolver
+                                .binding(unwrap(argument), context.text(unwrap(argument))),
+                            Some(Binding::Local(_))
+                        ) => {}
                 Held::Text(text) => des.push(Des::Text(text.clone())),
                 Held::Field(key) => des.push(Des::Field(key.clone(), own.to_string())),
                 Held::Unknown => {}
@@ -122,7 +158,11 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
             .flat_map(|(used, _)| patterns_of(*used).iter())
             .filter_map(|pattern| context.finding_listed(pattern, at, line, String::new(), place.clone(), Vec::new()))
             .collect();
-        let waiting = Waiting { calls, des, findings: skeletons };
+        let waiting = Waiting {
+            calls,
+            des,
+            findings: skeletons,
+        };
         if waiting.calls.iter().any(|(_, value)| matches!(value, Held::Field(_))) {
             fields.wait(waiting);
             continue;
@@ -138,14 +178,24 @@ pub fn crypto<'a>(context: &Context<'a>, declared: &[Node<'a>], fields: &Fields)
         return;
     }
     fields.note(context);
-    if !MARKS.iter().chain(super::tls::values::MARKS).any(|mark| context.file.text.contains(mark)) {
+    if !MARKS
+        .iter()
+        .chain(super::tls::values::MARKS)
+        .any(|mark| context.file.text.contains(mark))
+    {
         return;
     }
     for class in declared.iter().copied() {
-        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { continue };
+        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+            continue;
+        };
         let methods = compiled(context, &own, class);
-        let body = class.child_by_field_name("body").or_else(|| crate::engine::source::children(class).into_iter().find(|part| part.kind() == "class_body"));
-        let members = body.map(place::members).unwrap_or_default();
+        let body = class.child_by_field_name("body").or_else(|| {
+            crate::engine::source::children(class)
+                .into_iter()
+                .find(|part| part.kind() == "class_body")
+        });
+        let members = body.map_or_default(place::members);
         for method in &methods {
             calls(context, &own, method, fields);
         }

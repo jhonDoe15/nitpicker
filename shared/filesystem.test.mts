@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { filesEndingWith, pathInside, readBoundedText, readTextIfExists } from './filesystem.mts';
+import {
+  isStrictlyInside,
+  filesEndingWith,
+  filesUnder,
+  pathInside,
+  readBoundedText,
+  readJsonFile,
+  readTextIfExists,
+} from './filesystem.mts';
 
 describe('pathInside', () => {
   it('resolves a path inside the root and refuses one that leaves it', () => {
@@ -19,6 +27,18 @@ describe('pathInside', () => {
       undefined,
       path.join(root, '..cache/a.ts'),
     ]);
+  });
+});
+
+describe('isStrictlyInside', () => {
+  it.each([
+    ['/p/a', true],
+    ['/p/..well-known', true],
+    ['/p', false],
+    ['/', false],
+    ['/q', false],
+  ])('says whether %s is below /p', (candidate, inside) => {
+    expect(isStrictlyInside(path.resolve('/p'), path.resolve(candidate))).toBe(inside);
   });
 });
 
@@ -67,6 +87,58 @@ describe('readTextIfExists', () => {
       expect(readTextIfExists(path.join(root, 'missing.txt'))).toBe('');
       expect(() => readTextIfExists(root)).toThrow(
         'EISDIR: illegal operation on a directory, read',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('filesUnder', () => {
+  it('skips a folder that vanishes after its parent lists it and keeps walking the rest', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'files-under-vanish-'));
+    try {
+      const scratch = path.join(root, 'a/scratch');
+      mkdirSync(path.join(scratch, 'report'), { recursive: true });
+      writeFileSync(path.join(root, 'a/One.ts'), '');
+      writeFileSync(path.join(scratch, 'report/Two.ts'), '');
+
+      const found = [
+        ...filesUnder(root, {
+          skipDirectory: (absolute) => {
+            if (absolute === scratch) {
+              rmSync(scratch, { recursive: true, force: true });
+            }
+            return false;
+          },
+        }),
+      ];
+
+      expect(found).toEqual([path.join(root, 'a/One.ts')]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('throws when the root itself cannot be read', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'files-under-root-'));
+    try {
+      expect(() => [...filesUnder(path.join(root, 'missing'))]).toThrow('ENOENT');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('readJsonFile', () => {
+  it('reports a cut-off file as a syntax error that names it', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'read-json-'));
+    try {
+      const file = path.join(root, 'report.json');
+      writeFileSync(file, '{"classes":');
+
+      expect(() => readJsonFile(file)).toThrow(
+        new SyntaxError(`${file} is not valid JSON, so it cannot be read`),
       );
     } finally {
       rmSync(root, { recursive: true, force: true });

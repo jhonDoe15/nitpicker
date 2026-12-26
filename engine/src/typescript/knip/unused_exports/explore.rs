@@ -24,12 +24,37 @@ fn has_only_ns_refs(file: &Maps) -> bool {
 }
 
 fn joined(first: &str, rest: &[&str]) -> String {
-    std::iter::once(first).chain(rest.iter().copied()).collect::<Vec<_>>().join(".")
+    std::iter::once(first)
+        .chain(rest.iter().copied())
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// `isReferenced`: whether `id` of `file` is imported, and the first entry file the walk passed through.
 pub(super) fn is_referenced(graph: &Graph, file: &Path, id: &str, traverse_entries: bool) -> (bool, Option<PathBuf>) {
-    let mut walk = Referenced { graph, traverse_entries, seen: HashSet::new(), referenced: false, entry: None };
+    referenced(graph, file, id, traverse_entries, false)
+}
+
+/// `isReferenced` of an enum member (`traverseEntries` and `treatStarAtEntryAsReferenced`).
+pub(super) fn is_member_referenced(graph: &Graph, file: &Path, id: &str) -> bool {
+    referenced(graph, file, id, true, true).0
+}
+
+fn referenced(
+    graph: &Graph,
+    file: &Path,
+    id: &str,
+    traverse_entries: bool,
+    star_at_entry: bool,
+) -> (bool, Option<PathBuf>) {
+    let mut walk = Referenced {
+        graph,
+        traverse_entries,
+        star_at_entry,
+        seen: HashSet::new(),
+        referenced: false,
+        entry: None,
+    };
     walk.down(file, id, false);
     (walk.referenced, walk.entry)
 }
@@ -37,6 +62,7 @@ pub(super) fn is_referenced(graph: &Graph, file: &Path, id: &str, traverse_entri
 struct Referenced<'w, 'g> {
     graph: &'w Graph<'g>,
     traverse_entries: bool,
+    star_at_entry: bool,
     seen: HashSet<PathBuf>,
     referenced: bool,
     entry: Option<PathBuf>,
@@ -51,7 +77,7 @@ impl<'g> Referenced<'_, 'g> {
         sources.iter().any(|source| self.down(source, id, via_star))
     }
 
-    /// `walkDown` without `treatStarAtEntryAsReferenced`, which only the member checks set.
+    /// `walkDown`; `treatStarAtEntryAsReferenced` applies only when `star_at_entry` is set, as for enum members.
     fn down(&mut self, path: &Path, id: &str, via_star: bool) -> bool {
         let is_entry = self.graph.entries.contains(path);
         if is_entry && self.entry.is_none() {
@@ -65,8 +91,14 @@ impl<'g> Referenced<'_, 'g> {
         }
         let parts: Vec<&str> = id.split('.').collect();
         let (identifier, rest) = (parts[0], &parts[1..]);
+        if self.star_at_entry && is_entry && via_star && !rest.is_empty() {
+            self.referenced = true;
+            return self.complete();
+        }
         let imported_by: &'g HashMap<PathBuf, Maps> = self.graph.imported_by;
-        let Some(file) = imported_by.get(path).filter(|_| !identifier.is_empty()) else { return false };
+        let Some(file) = imported_by.get(path).filter(|_| !identifier.is_empty()) else {
+            return false;
+        };
         if !self.referenced && self.direct(path, file, identifier, id) {
             self.referenced = true;
             if self.complete() {
@@ -74,8 +106,15 @@ impl<'g> Referenced<'_, 'g> {
             }
         }
         if !self.referenced {
-            let aliases = file.import_as.get(identifier).into_iter().flat_map(|aliases| aliases.keys());
-            if aliases.into_iter().any(|alias| file.refs.contains(&joined(alias, rest))) {
+            let aliases = file
+                .import_as
+                .get(identifier)
+                .into_iter()
+                .flat_map(|aliases| aliases.keys());
+            if aliases
+                .into_iter()
+                .any(|alias| file.refs.contains(&joined(alias, rest)))
+            {
                 self.referenced = true;
             }
             if self.complete() {
@@ -116,13 +155,19 @@ impl<'g> Referenced<'_, 'g> {
         if followed {
             return true;
         }
-        file.re_export_ns.iter().any(|(namespace, sources)| self.follow(sources, &format!("{namespace}.{id}"), true))
+        file.re_export_ns
+            .iter()
+            .any(|(namespace, sources)| self.follow(sources, &format!("{namespace}.{id}"), true))
     }
 
     /// `hasDirectReference`: an opaque or loader import, or the name imported and used.
     fn direct(&self, path: &Path, file: &Maps, identifier: &str, id: &str) -> bool {
         let loader = file.import.contains_key(LOADER);
-        let has_default = self.graph.exports.get(path).is_some_and(|names| names.contains("default"));
+        let has_default = self
+            .graph
+            .exports
+            .get(path)
+            .is_some_and(|names| names.contains("default"));
         let opaque = (file.import.contains_key(OPAQUE) || (loader && !has_default)) && !has_only_ns_refs(file);
         let used = identifier == id || file.refs.contains(id);
         let imported = file.import.contains_key(identifier) || file.import_as.contains_key(identifier);
@@ -130,10 +175,19 @@ impl<'g> Referenced<'_, 'g> {
     }
 }
 
+/// `hasStrictlyEnumReferences`: the enum is only ever used whole, never through one of its members.
+pub(super) fn has_strictly_enum_references(file: &Maps, identifier: &str) -> bool {
+    let member = format!("{identifier}.");
+    file.refs.contains(identifier) && !file.refs.iter().any(|reference| reference.starts_with(&member))
+}
+
 /// `hasStrictlyNsReferences`: whether `id` of `file` is only reached through a namespace import that is used whole,
 /// and the namespace.
 pub(super) fn has_strictly_ns_references(graph: &Graph, file: &Path, id: &str) -> (bool, Option<String>) {
-    let mut walk = Strict { graph, seen: HashSet::new() };
+    let mut walk = Strict {
+        graph,
+        seen: HashSet::new(),
+    };
     walk.down(file, graph.imported_by.get(file), id)
 }
 

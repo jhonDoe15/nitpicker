@@ -1,5 +1,5 @@
-//! `query-sites.mts` and `project-index.mts`: ORM reads and writes filtered by an object literal, and the owner
-//! fields the project's queries on each model carry.
+//! ORM reads and writes filtered by an object literal, and the owner fields the project's queries on each model
+//! carry.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{descendants, key_name, member_name};
 use crate::typescript::rules::program_index::{each_file, percent, project_sources};
@@ -9,12 +9,37 @@ use crate::typescript::types::tables::kind as k;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const OWNER_WORDS: &str = "organization|org|environment|team|user|subscriber|tenant|project|workspace|account|owner|customer|company|creator";
+const OWNER_WORDS: &str =
+    "organization|org|environment|team|user|subscriber|tenant|project|workspace|account|owner|customer|company|creator";
 const METHODS: [&str; 16] = [
-    "find", "findOne", "findFirst", "findUnique", "findFirstOrThrow", "findUniqueOrThrow", "findOneOrFail", "findOneBy", "findOneAndUpdate",
-    "findOneAndDelete", "update", "updateOne", "updateMany", "delete", "deleteOne", "deleteMany",
+    "find",
+    "findOne",
+    "findFirst",
+    "findUnique",
+    "findFirstOrThrow",
+    "findUniqueOrThrow",
+    "findOneOrFail",
+    "findOneBy",
+    "findOneAndUpdate",
+    "findOneAndDelete",
+    "update",
+    "updateOne",
+    "updateMany",
+    "delete",
+    "deleteOne",
+    "deleteMany",
 ];
-const OPTION_KEYS: [&str; 9] = ["data", "select", "include", "orderBy", "order", "take", "skip", "cursor", "relations"];
+const OPTION_KEYS: [&str; 9] = [
+    "data",
+    "select",
+    "include",
+    "orderBy",
+    "order",
+    "take",
+    "skip",
+    "cursor",
+    "relations",
+];
 const COMBINATORS: [&str; 7] = ["AND", "OR", "NOT", "$and", "$or", "$nor", "$not"];
 const WHERE: &str = "where";
 const MIN_QUERIES: usize = 5;
@@ -23,7 +48,12 @@ const TEST_FOLDERS: &str = "test|tests|__tests__|__mocks__|test-support|e2e|fixt
 
 static OWNER: LazyLock<Regex> = LazyLock::new(|| js_pattern(&format!("^_?(?:{OWNER_WORDS})(?:_?id)?$"), true));
 static ID: LazyLock<Regex> = LazyLock::new(|| js_pattern("(?:^|_)id$|Id$|^uuid$", false));
-pub static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| js_pattern(&format!(r"(?:^|/)(?:{TEST_FOLDERS})/|\.(?:test|spec|e2e-spec)\.[^/]+$"), false));
+pub static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| {
+    js_pattern(
+        &format!(r"(?:^|/)(?:{TEST_FOLDERS})/|\.(?:test|spec|e2e-spec)\.[^/]+$"),
+        false,
+    )
+});
 
 pub fn is_owner_field(name: &str) -> bool {
     OWNER.is_match(&Folded::of(name).text)
@@ -56,7 +86,10 @@ fn entries_of(filter: &At) -> Option<Vec<Entry>> {
         let assigned = property.is(k::PROPERTY_ASSIGNMENT);
         let shorthand = property.is(k::SHORTHAND_PROPERTY_ASSIGNMENT);
         let name = property.child("name").filter(|_| assigned || shorthand);
-        let key = name.as_ref().and_then(key_name).filter(|key| !COMBINATORS.contains(&key.as_str()))?;
+        let key = name
+            .as_ref()
+            .and_then(key_name)
+            .filter(|key| !COMBINATORS.contains(&key.as_str()))?;
         let value = if assigned { property.child("initializer") } else { name };
         entries.push(Entry { name: key, value });
     }
@@ -64,7 +97,11 @@ fn entries_of(filter: &At) -> Option<Vec<Entry>> {
 }
 
 fn assigned_key(property: &At) -> Option<String> {
-    if property.is(k::PROPERTY_ASSIGNMENT) { property.child("name").as_ref().and_then(key_name) } else { None }
+    if property.is(k::PROPERTY_ASSIGNMENT) {
+        property.child("name").as_ref().and_then(key_name)
+    } else {
+        None
+    }
 }
 
 fn filter_of(argument: &At) -> Option<At> {
@@ -72,10 +109,17 @@ fn filter_of(argument: &At) -> Option<At> {
         return None;
     }
     let properties = argument.listed("properties");
-    if let Some(found) = properties.iter().find(|property| assigned_key(property).as_deref() == Some(WHERE)) {
-        return found.child("initializer").filter(|value| value.is(k::OBJECT_LITERAL_EXPRESSION));
+    if let Some(found) = properties
+        .iter()
+        .find(|property| assigned_key(property).as_deref() == Some(WHERE))
+    {
+        return found
+            .child("initializer")
+            .filter(|value| value.is(k::OBJECT_LITERAL_EXPRESSION));
     }
-    let options = properties.iter().any(|property| OPTION_KEYS.contains(&assigned_key(property).unwrap_or_default().as_str()));
+    let options = properties
+        .iter()
+        .any(|property| OPTION_KEYS.contains(&assigned_key(property).unwrap_or_default().as_str()));
     (!options).then(|| argument.clone())
 }
 
@@ -87,12 +131,24 @@ fn model_of(receiver: &At) -> Option<String> {
 }
 
 fn site_of(node: &At) -> Option<Site> {
-    let callee = node.child("expression").filter(|callee| node.is(k::CALL_EXPRESSION) && callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
+    let callee = node
+        .child("expression")
+        .filter(|callee| node.is(k::CALL_EXPRESSION) && callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
     let model = callee.child("expression").as_ref().and_then(model_of);
-    let entries = node.listed("arguments").first().and_then(filter_of).as_ref().and_then(entries_of)?;
+    let entries = node
+        .listed("arguments")
+        .first()
+        .and_then(filter_of)
+        .as_ref()
+        .and_then(entries_of)?;
     let method = member_name(&callee).unwrap_or_default();
     let model = model.filter(|_| METHODS.contains(&method.as_str()))?;
-    Some(Site { call: node.clone(), model: model.to_lowercase(), label: model, entries })
+    Some(Site {
+        call: node.clone(),
+        model: model.to_lowercase(),
+        label: model,
+        entries,
+    })
 }
 
 /// `sitesIn`.
@@ -108,10 +164,14 @@ pub struct Index {
 
 impl Index {
     fn add(&mut self, site: &Site) {
-        let at = self.models.iter().position(|(model, ..)| *model == site.model).unwrap_or_else(|| {
-            self.models.push((site.model.clone(), 0, Vec::new()));
-            self.models.len() - 1
-        });
+        let at = self
+            .models
+            .iter()
+            .position(|(model, ..)| *model == site.model)
+            .unwrap_or_else(|| {
+                self.models.push((site.model.clone(), 0, Vec::new()));
+                self.models.len() - 1
+            });
         let (_, total, fields) = &mut self.models[at];
         *total += 1;
         for entry in site.entries.iter().filter(|entry| is_owner_field(&entry.name)) {
@@ -125,11 +185,17 @@ impl Index {
 
     /// `conventionsOf`: the fields at least three in four of the model's queries carry, with their share.
     pub fn conventions(&self, model: &str) -> Vec<(String, u32)> {
-        let Some((_, total, fields)) = self.models.iter().find(|(known, ..)| known == model) else { return Vec::new() };
+        let Some((_, total, fields)) = self.models.iter().find(|(known, ..)| known == model) else {
+            return Vec::new();
+        };
         if *total < MIN_QUERIES {
             return Vec::new();
         }
-        fields.iter().filter(|(_, _, count)| *count as f64 / *total as f64 >= MIN_SHARE).map(|(_, name, count)| (name.clone(), percent(*count, *total))).collect()
+        fields
+            .iter()
+            .filter(|(_, _, count)| *count as f64 / *total as f64 >= MIN_SHARE)
+            .map(|(_, name, count)| (name.clone(), percent(*count, *total)))
+            .collect()
     }
 }
 

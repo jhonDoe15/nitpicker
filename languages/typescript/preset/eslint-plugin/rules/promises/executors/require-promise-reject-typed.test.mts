@@ -1,6 +1,4 @@
 import { typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule as deadlineRule } from './promise-wait-deadline.mts';
-import { rule } from './require-promise-reject.mts';
 
 const PRELUDE = [
   'interface ErrnoException extends Error { code?: string }',
@@ -21,7 +19,7 @@ const { tester, typed } = typedCaseProject<Errors>({
   header: `${PRELUDE}\n`,
 });
 
-tester.run('require-promise-reject (typed)', rule, {
+tester.run('require-promise-reject (typed)', {
   valid: [
     typed(
       'export const read = (p: string) => new Promise<string>((resolve, reject) => readFile(p, (failure, data) => (failure ? reject(failure) : resolve(data))));',
@@ -49,7 +47,7 @@ tester.run('require-promise-reject (typed)', rule, {
   ],
 });
 
-tester.run('promise-wait-deadline (typed)', deadlineRule, {
+tester.run('promise-wait-deadline (typed)', {
   valid: [
     typed(
       'export const read = (input: FileStream) => new Promise((resolve, reject) => { input.on("end", resolve); input.on("error", reject); });',
@@ -61,4 +59,16 @@ tester.run('promise-wait-deadline (typed)', deadlineRule, {
       [{ messageId: 'noDeadline', data: { receiver: 'peer' } }],
     ),
   ],
+});
+
+tester.run('require-promise-reject: callbacks without parameters', {
+  valid: [
+    typed(
+      'export const ask = (q: string) => new Promise<void>((resolve, reject) => { server.close(reject); rl.question(q, () => resolve()); });',
+    ),
+    typed(
+      'declare const loose: any; export const ask = () => new Promise<void>((resolve, reject) => { server.close(reject); loose.ask(() => resolve()); });',
+    ),
+  ],
+  invalid: [],
 });

@@ -1,10 +1,13 @@
 import type { ESLint, Linter } from 'eslint';
-import vitest from '@vitest/eslint-plugin';
-import jest from 'eslint-plugin-jest';
 import globals from 'globals';
 import { RUNNER_NAMES, TEST_RUNNERS } from '../../test-runner/runners.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { nodeTestPlugin } from './node-test-plugin.mts';
+import { policyPlugin, policySharedConfig } from '../registry/policy-plugins.mts';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
+
+const VITEST_RECOMMENDED = '@vitest/eslint-plugin/recommended';
+const jest = policyPlugin('eslint-plugin-jest');
 
 export type RunnerLintConfig = {
   readonly plugins: Readonly<Record<string, ESLint.Plugin>>;
@@ -90,8 +93,6 @@ const NAMESPACES: Readonly<Record<string, string>> = {
   mocha: MOCHA,
 };
 
-export const RUNNER_RULE_NAMESPACES = Object.values(NAMESPACES);
-
 const RUNNER_MODULES: Readonly<Record<string, string>> = {
   vitest: 'vitest',
   jest: '@jest/globals',
@@ -135,13 +136,29 @@ function withAssertions(runner: string, rules: Linter.RulesRecord): Linter.Rules
   };
 }
 
+type GlobalAccess = boolean | 'readonly' | 'writable';
+
+function isGlobalAccess(value: unknown): value is GlobalAccess {
+  return typeof value === 'boolean' || value === 'readonly' || value === 'writable';
+}
+
+function globalsOf(value: unknown): Readonly<Record<string, GlobalAccess>> {
+  return Object.fromEntries(
+    Object.entries(fieldsOf(value)).filter((entry): entry is [string, GlobalAccess] =>
+      isGlobalAccess(entry[1]),
+    ),
+  );
+}
+
 function vitestConfig(): RunnerParts {
   return {
-    plugins: vitest.configs.recommended.plugins,
-    globals: vitest.configs.env.languageOptions.globals,
+    plugins: { vitest: policyPlugin('@vitest/eslint-plugin') },
+    globals: globalsOf(
+      policySharedConfig('@vitest/eslint-plugin/env').languageOptions?.['globals'],
+    ),
     settings: {},
     rules: {
-      ...vitest.configs.recommended.rules,
+      ...policySharedConfig(VITEST_RECOMMENDED).rules,
       'vitest/expect-expect': ['error', { assertFunctionNames: ASSERTION_NAMES['vitest'] }],
       'vitest/no-conditional-in-test': 'error',
       'vitest/valid-expect': ['error', { maxArgs: 2 }],
@@ -225,9 +242,7 @@ export function testRunnerLintConfig(
       [`${String(NAMESPACES[runner])}/expect-expect`]: [
         'error',
         {
-          assertFunctionNames: [
-            ...new Set([...(ASSERTION_NAMES[runner] ?? []), ...assertionHelpers]),
-          ],
+          assertFunctionNames: [...new Set([ASSERTION_NAMES[runner], assertionHelpers].flat())],
         },
       ],
     },

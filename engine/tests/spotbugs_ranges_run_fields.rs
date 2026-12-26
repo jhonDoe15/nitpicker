@@ -16,7 +16,8 @@ fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -32,14 +33,14 @@ fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String)> {
 
 #[test]
 fn package_private_fields_with_initializer_are_followed() {
-    let java = r#"
+    let java = r"
 public class A {
     int[] wide = new int[3];
     protected int[] narrow = {1, 2};
     int field() { return wide[5]; }
     int sub() { return narrow[2]; }
 }
-"#;
+";
     let found = run("own_file", &[("A.java", java)]);
     let lines: Vec<u64> = found.iter().map(|(_, line, _)| *line).collect();
     assert_eq!(lines, vec![5, 6], "{found:?}");
@@ -47,17 +48,17 @@ public class A {
 
 #[test]
 fn a_store_in_another_file_stops_the_field_being_followed() {
-    let a = r#"
+    let a = r"
 public class A {
     int[] wide = new int[3];
     int field() { return wide[5]; }
 }
-"#;
-    let b = r#"
+";
+    let b = r"
 public class B {
     void grow(A a) { a.wide = new int[10]; }
 }
-"#;
+";
     let found = run("other_file_store", &[("A.java", a), ("B.java", b)]);
     assert!(found.is_empty(), "{found:?}");
     let found = run("other_file_read_only", &[("A.java", a)]);

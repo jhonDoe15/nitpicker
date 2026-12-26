@@ -1,10 +1,13 @@
-//! `simplerForms` of `shared/logic/simplify/simpler-forms.mts`: normalize a term with the simpler rewrites, factor
-//! negations out of `&&`/`||` chains, repeat, and list the parts that changed with their printed simpler form.
+//! Normalize a term with the simpler rewrites, factor negations out of `&&`/`||` chains, repeat, and list the parts
+//! that changed with their printed simpler form.
 use super::factoring::factor_negations;
-use super::statements::{rewrite_block, same_range, STATEMENT_REWRITES};
+use super::statements::{STATEMENT_REWRITES, rewrite_block, same_range};
+use crate::typescript::rules::logic_terms::normalize::child_context;
 use crate::typescript::rules::logic_terms::print::print;
-use crate::typescript::rules::logic_terms::rewrites::{boolean_ternary, double_negation, flipped, negated_boolean_literal, negated_ternary};
-use crate::typescript::rules::logic_terms::{is_boolean_valued, is_statement, key, Term};
+use crate::typescript::rules::logic_terms::rewrites::{
+    boolean_ternary, double_negation, flipped, negated_boolean_literal, negated_ternary,
+};
+use crate::typescript::rules::logic_terms::{Term, is_boolean_valued, is_statement, key};
 
 type Range = Option<(u32, u32)>;
 
@@ -54,39 +57,47 @@ fn expression_rewrite(node: &Term, boolean_context: bool) -> Option<(&'static st
     negated.map(|result| ("negated-condition", result))
 }
 
-fn child_context(node: &Term, index: usize, boolean_context: bool) -> bool {
-    match node.kind {
-        "if" => index == 0,
-        "unary" => node.value() == Some("!"),
-        "logical" => node.value() != Some("??") && boolean_context,
-        "conditional" => index == 0 || boolean_context,
-        _ => false,
-    }
-}
-
 fn rewrite_once(node: Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {
     if node.kind == "block" {
-        let found = STATEMENT_REWRITES.iter().find_map(|name| rewrite_block(name, &node).map(|found| (*name, found)));
-        let Some((rewrite, (result, range))) = found else { return node };
+        let found = STATEMENT_REWRITES
+            .iter()
+            .find_map(|name| rewrite_block(name, &node).map(|found| (*name, found)));
+        let Some((rewrite, (result, range))) = found else {
+            return node;
+        };
         applied.push(Applied { rewrite, range });
         return result;
     }
     if is_statement(&node) {
         return node;
     }
-    let Some((rewrite, result)) = expression_rewrite(&node, boolean_context) else { return node };
-    applied.push(Applied { rewrite, range: node.range });
+    let Some((rewrite, result)) = expression_rewrite(&node, boolean_context) else {
+        return node;
+    };
+    applied.push(Applied {
+        rewrite,
+        range: node.range,
+    });
     result
 }
 
 fn rewrite_pass(node: &Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {
-    let children = node.children.iter().enumerate().map(|(index, child)| rewrite_pass(child, child_context(node, index, boolean_context), applied)).collect();
+    let children = node
+        .children
+        .iter()
+        .enumerate()
+        .map(|(index, child)| rewrite_pass(child, child_context(node, index, boolean_context), applied))
+        .collect();
     rewrite_once(with_children(node, children), boolean_context, applied)
 }
 
 /// `withChildren`: the node with other children, the rest of it kept.
 pub fn with_children(node: &Term, children: Vec<Term>) -> Term {
-    Term { children, value: node.value.clone(), ..*node }
+    Term {
+        children,
+        value: node.value.clone(),
+        ..*node
+    }
 }
 
 /// `normalize` with the simpler rewrites, for an expression or a block.
@@ -120,7 +131,11 @@ fn same_places(before: &Term, after: &Term) -> bool {
     before.kind == after.kind
         && before.value == after.value
         && before.children.len() == after.children.len()
-        && before.children.iter().zip(&after.children).all(|(left, right)| same_range(left.range, right.range))
+        && before
+            .children
+            .iter()
+            .zip(&after.children)
+            .all(|(left, right)| same_range(left.range, right.range))
 }
 
 /// `differences`: the smallest parts of `after` that changed, in the order a breadth-first walk meets them.
@@ -135,7 +150,11 @@ fn differences<'t>(before: &'t Term, after: &'t Term) -> Vec<&'t Term> {
         }
         if left.kind == "block" && right.kind == "block" {
             for child in &right.children {
-                match left.children.iter().find(|original| same_range(original.range, child.range)) {
+                match left
+                    .children
+                    .iter()
+                    .find(|original| same_range(original.range, child.range))
+                {
                     Some(original) => pending.push((original, child)),
                     None => found.push(child),
                 }
@@ -154,7 +173,17 @@ fn compact(node: &Term) -> Term {
         return node.clone();
     }
     let elided = Term::new("block", None, vec![Term::new("statement", Some("…"), Vec::new())]);
-    let children = node.children.iter().map(|child| if child.kind == "block" { elided.clone() } else { child.clone() }).collect();
+    let children = node
+        .children
+        .iter()
+        .map(|child| {
+            if child.kind == "block" {
+                elided.clone()
+            } else {
+                child.clone()
+            }
+        })
+        .collect();
     with_children(node, children)
 }
 
@@ -164,8 +193,16 @@ pub fn simpler_forms(root: &Term, boolean_context: bool) -> Vec<Found> {
         .into_iter()
         .filter_map(|node| {
             let range = node.range?;
-            let negations = applied.iter().filter(|applied| applied.rewrite == "negated-condition" && same_range(applied.range, node.range)).count();
-            Some(Found { range, term: node.clone(), form: print(&compact(node)), swapped: negations % 2 == 1 })
+            let negations = applied
+                .iter()
+                .filter(|applied| applied.rewrite == "negated-condition" && same_range(applied.range, node.range))
+                .count();
+            Some(Found {
+                range,
+                term: node.clone(),
+                form: print(&compact(node)),
+                swapped: negations % 2 == 1,
+            })
         })
         .collect()
 }

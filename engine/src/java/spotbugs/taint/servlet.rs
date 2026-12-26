@@ -22,7 +22,12 @@ const RESPONSES: &[&str] = &[
 
 const CLASS_BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "annotation_type_body"];
 
-const DECLARATIONS: &[&str] = &["class_declaration", "record_declaration", "enum_declaration", "interface_declaration"];
+const DECLARATIONS: &[&str] = &[
+    "class_declaration",
+    "record_declaration",
+    "enum_declaration",
+    "interface_declaration",
+];
 
 fn response(kind: Option<Type>) -> bool {
     kind.is_some_and(|kind| matches!(kind, Type::Class(..)) && RESPONSES.contains(&kind.erased().name().as_str()))
@@ -37,20 +42,38 @@ fn variable(context: &Context, holder: Node, declarator: Option<Node>) -> Option
     if holder.kind() == "enhanced_for_statement" {
         return None;
     }
-    declarator.or(Some(holder)).and_then(|node| node.child_by_field_name("value")).and_then(|value| context.resolver.type_of(value))
+    declarator
+        .or(Some(holder))
+        .and_then(|node| node.child_by_field_name("value"))
+        .and_then(|value| context.resolver.type_of(value))
 }
 
 fn declares_response(context: &Context, node: Node) -> bool {
     match node.kind() {
-        "field_declaration" | "local_variable_declaration" => declarators(node).into_iter().any(|declarator| response(variable(context, node, Some(declarator)))),
+        "field_declaration" | "local_variable_declaration" => declarators(node)
+            .into_iter()
+            .any(|declarator| response(variable(context, node, Some(declarator)))),
         "formal_parameter" | "resource" | "enhanced_for_statement" => response(variable(context, node, None)),
-        "instanceof_expression" if node.child_by_field_name("name").is_some() => response(node.child_by_field_name("right").and_then(|kind| context.resolver.type_node(kind))),
-        "type_pattern" => response(children(node).into_iter().find(|part| part.kind() != "identifier" && part.is_named()).and_then(|kind| context.resolver.type_node(kind))),
+        "instanceof_expression" if node.child_by_field_name("name").is_some() => response(
+            node.child_by_field_name("right")
+                .and_then(|kind| context.resolver.type_node(kind)),
+        ),
+        "type_pattern" => response(
+            children(node)
+                .into_iter()
+                .find(|part| part.kind() != "identifier" && part.is_named())
+                .and_then(|kind| context.resolver.type_node(kind)),
+        ),
         "lambda_expression" => {
-            let Some(parameters) = node.child_by_field_name("parameters") else { return false };
+            let Some(parameters) = node.child_by_field_name("parameters") else {
+                return false;
+            };
             let names: Vec<Node> = match parameters.kind() {
                 "identifier" => vec![parameters],
-                "inferred_parameters" => children(parameters).into_iter().filter(|part| part.kind() == "identifier").collect(),
+                "inferred_parameters" => children(parameters)
+                    .into_iter()
+                    .filter(|part| part.kind() == "identifier")
+                    .collect(),
                 _ => Vec::new(),
             };
             (0..names.len()).any(|position| response(context.resolver.inferred_parameter(node, position)))
@@ -61,13 +84,21 @@ fn declares_response(context: &Context, node: Node) -> bool {
 
 /// Whether a class (or a record's header, or an anonymous class) declares a variable of a servlet response type.
 pub fn answers(context: &Context, class: Node) -> bool {
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    let mut pending: Vec<Node> = class.child_by_field_name("parameters").into_iter().chain(body).collect();
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let mut pending: Vec<Node> = class
+        .child_by_field_name("parameters")
+        .into_iter()
+        .chain(body)
+        .collect();
     while let Some(node) = pending.pop() {
         if declares_response(context, node) {
             return true;
         }
-        if (CLASS_BODIES.contains(&node.kind()) && Some(node) != body) || (DECLARATIONS.contains(&node.kind()) && node != class) {
+        if (CLASS_BODIES.contains(&node.kind()) && Some(node) != body)
+            || (DECLARATIONS.contains(&node.kind()) && node != class)
+        {
             continue;
         }
         if node.kind() == "method_declaration" && node.child_by_field_name("body").is_none() {

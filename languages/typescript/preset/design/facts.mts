@@ -3,7 +3,7 @@ import { ts } from './syntax/typed.mts';
 import { callableFact } from './callables/callable-facts.mts';
 import { constantNamesOf, moduleReferences } from './callables/calls/references.mts';
 import { collectCallbackSites, collectNamedSites } from './callables/sites.mts';
-import { globMatcher } from '../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher } from '../layout.mts';
 import { moduleFacts, ownedFiles } from './project.mts';
 import { type PublicSurface, publicSurface } from './publication.mts';
 import { collectTypes, typeFact } from './types/declarations.mts';
@@ -20,7 +20,7 @@ import type { DesignContext, DesignLayout, Frameworks } from './typed/views.mts'
 import type { PackagesInfo } from '../unused-api/workspace/workspace-types.mts';
 
 function projectModuleTest(options: TypeScript.CompilerOptions): (specifier: string) => boolean {
-  const patterns = Object.keys(options.paths ?? {}).map((pattern) =>
+  const patterns = Object.keys({ ...options.paths }).map((pattern) =>
     pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
   );
   return (specifier: string) =>

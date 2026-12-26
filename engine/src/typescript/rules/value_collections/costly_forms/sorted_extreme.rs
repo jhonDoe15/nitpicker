@@ -7,7 +7,10 @@ use crate::typescript::rules::support::view::{Node, Value};
 
 fn is_index_zero(property: Node) -> bool {
     let value = unwrapped(property);
-    number_value(Some(value)) == Some(0.0) || (value.is("Literal") && matches!(value.get("value"), Value::Text(..)) && value.text("value").as_deref() == Some("0"))
+    number_value(Some(value)) == Some(0.0)
+        || (value.is("Literal")
+            && matches!(value.get("value"), Value::Text(..))
+            && value.text("value").as_deref() == Some("0"))
 }
 
 fn is_first_element_read(member: Node) -> bool {
@@ -23,12 +26,19 @@ fn is_first_element_read(member: Node) -> bool {
 
 fn takes_end(call: Node) -> bool {
     let outer = outer_of(call);
-    if let Some(declarator) = outer.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(outer)) {
-        let Some(id) = declarator.node("id").filter(|id| id.is("ArrayPattern")) else { return false };
+    if let Some(declarator) = outer
+        .parent()
+        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(outer))
+    {
+        let Some(id) = declarator.node("id").filter(|id| id.is("ArrayPattern")) else {
+            return false;
+        };
         let elements = id.list("elements");
         return elements.len() == 1 && !elements[0].is_some_and(|element| element.is("RestElement"));
     }
-    let Some(method) = method_call_on(call) else { return false };
+    let Some(method) = method_call_on(call) else {
+        return false;
+    };
     if let Some(member) = method.member {
         return is_first_element_read(member);
     }
@@ -38,6 +48,9 @@ fn takes_end(call: Node) -> bool {
     if matches!(name, Some("pop" | "shift")) {
         return arguments.is_empty();
     }
+    if name.is_none() && called_member(called).is_some_and(is_first_element_read) {
+        return true;
+    }
     let position = number_value(arguments.first().copied().flatten());
     name == Some("at") && arguments.len() == 1 && matches!(position, Some(value) if value == 0.0 || value == -1.0)
 }
@@ -46,7 +59,9 @@ fn sorts_shared_array<'v>(scopes: &Scopes<'_, 'v>, member: Node<'v>, call: Node<
     if member_name(member).as_deref() != Some("sort") {
         return false;
     }
-    let Some(receiver) = member.node("object").map(unwrapped) else { return false };
+    let Some(receiver) = member.node("object").map(unwrapped) else {
+        return false;
+    };
     if receiver.is("Identifier") {
         return is_read_after_sort(scopes, receiver, call);
     }

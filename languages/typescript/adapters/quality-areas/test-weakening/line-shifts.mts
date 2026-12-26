@@ -1,5 +1,6 @@
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import { diffAgainstBase } from '../runners/mutation-scope.mts';
+import { diffAgainstBase } from '../runners/scope/mutation-scope.mts';
+import { DIFF_SECTION_START } from '../../../../../shared/patterns/text-patterns.mts';
 
 export type Hunk = {
   readonly baseCount: number;
@@ -20,7 +21,7 @@ function hunksOf(section: string): Hunk[] {
 
 export function parseLineShifts(diff: string): Map<string, Hunk[]> {
   return new Map(
-    diff.split(/^(?=diff --git )/mu).flatMap((section): [string, Hunk[]][] => {
+    diff.split(DIFF_SECTION_START).flatMap((section): [string, Hunk[]][] => {
       const filePath = TARGET_PATH.exec(section)?.[1];
       return filePath === undefined || filePath === '/dev/null'
         ? []

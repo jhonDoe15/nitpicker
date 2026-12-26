@@ -5,9 +5,9 @@ import {
   gate,
   newFindings,
   removeWorkspace,
-  rustRepository,
+  committedRepository,
   toolErrors,
-} from './test-support/rust-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   CRATE_FILES,
   FAILING_PRICE,
@@ -28,7 +28,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset tests, coverage, mutation and depe
 
   beforeAll(() => {
     workspace = createWorkspace();
-    crate = rustRepository(workspace, CRATE_FILES);
+    crate = committedRepository(workspace, CRATE_FILES);
     commitBranch(crate, 'failing', { 'src/price.rs': FAILING_PRICE });
     commitBranch(crate, 'uncovered', {
       'src/lib.rs': 'pub mod price;\npub mod rounding;\n',
@@ -46,14 +46,14 @@ describe.skipIf(!rustE2eEnabled)('Rust preset tests, coverage, mutation and depe
   });
 
   it('fails a change whose test fails', async () => {
-    const result = gate(crate, 'failing');
+    const result = await gate(crate, 'failing');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual(['tests/tests-failed .']);
   });
 
   it('fails a change with code no test runs, and its mutants', async () => {
-    const result = gate(crate, 'uncovered');
+    const result = await gate(crate, 'uncovered');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
@@ -66,7 +66,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset tests, coverage, mutation and depe
   });
 
   it('fails a change whose test lets a mutant survive', async () => {
-    const result = gate(crate, 'weak');
+    const result = await gate(crate, 'weak');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);
@@ -76,7 +76,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset tests, coverage, mutation and depe
   });
 
   it('fails a new vulnerable dependency, a new unused one and a new git source', async () => {
-    const result = gate(crate, 'dependencies');
+    const result = await gate(crate, 'dependencies');
 
     expect(await result.exitCode).toBe(1);
     expect(toolErrors(result)).toEqual([]);

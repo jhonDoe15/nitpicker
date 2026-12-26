@@ -6,6 +6,7 @@ use super::guice::annotations;
 use super::keep::{VARIABLES, should_keep};
 use super::nodes::{is_variable_use, name_position};
 use super::positions::arguments;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::{Binding, Receiver};
@@ -14,7 +15,8 @@ use tree_sitter::Node;
 
 const LIST: &str = "com.google.common.collect.ImmutableList";
 const BUILDER: &str = "com.google.common.collect.ImmutableList.Builder";
-const MESSAGE: &str = "This private static ImmutableList is only used for contains, containsAll or isEmpty checks; prefer ImmutableSet.";
+const MESSAGE: &str =
+    "This private static ImmutableList is only used for contains, containsAll or isEmpty checks; prefer ImmutableSet.";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Usage {
@@ -30,8 +32,17 @@ struct Candidate<'t> {
     usage: Usage,
 }
 
-fn members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
-    children(body).into_iter().flat_map(|part| if part.kind() == "enum_body_declarations" { children(part) } else { vec![part] }).collect()
+fn members(body: Node<'_>) -> Vec<Node<'_>> {
+    children(body)
+        .into_iter()
+        .flat_map(|part| {
+            if part.kind() == "enum_body_declarations" {
+                children(part)
+            } else {
+                vec![part]
+            }
+        })
+        .collect()
 }
 
 fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
@@ -46,9 +57,10 @@ fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
         "field_access" => {
             let object = node.child_by_field_name("object")?;
             let name = context.text(node.child_by_field_name("field")?);
-            let owner = match context.resolver.receiver(object)? {
-                Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-                _ => return None,
+            let (Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) =
+                context.resolver.receiver(object)?
+            else {
+                return None;
             };
             let (info, field) = context.resolver.index.field(&owner, name)?;
             Some((info.name.clone(), field.name.clone()))
@@ -57,18 +69,21 @@ fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
     }
 }
 
-fn mark(candidates: &mut [Candidate], key: &Option<(String, String)>, usage: Usage) {
+fn mark(candidates: &mut [Candidate], key: Option<&(String, String)>, usage: Usage) {
     let Some(key) = key else { return };
-    if let Some(found) = candidates.iter_mut().find(|candidate| candidate.key == *key) {
-        if found.usage != Usage::Disallowed {
-            found.usage = usage;
-        }
+    if let Some(found) = candidates.iter_mut().find(|candidate| candidate.key == *key)
+        && found.usage != Usage::Disallowed
+    {
+        found.usage = usage;
     }
 }
 
 fn allowed_call(context: &Context, call: Node) -> bool {
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
-    instance_on_exact_class(context, call, LIST, &["contains", "containsAll", "isEmpty"]) && matches!(name, "contains" | "containsAll" | "isEmpty")
+    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
+        return false;
+    };
+    instance_on_exact_class(context, call, LIST, &["contains", "containsAll", "isEmpty"])
+        && matches!(name, "contains" | "containsAll" | "isEmpty")
 }
 
 fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
@@ -81,9 +96,11 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
             }
             if let Some(object) = node.child_by_field_name("object") {
                 let key = reference_key(context, object);
-                let is_candidate = key.as_ref().is_some_and(|key| candidates.iter().any(|candidate| candidate.key == *key));
+                let is_candidate = key
+                    .as_ref()
+                    .is_some_and(|key| candidates.iter().any(|candidate| candidate.key == *key));
                 if is_candidate && allowed_call(context, node) {
-                    mark(candidates, &key, Usage::Allowed);
+                    mark(candidates, key.as_ref(), Usage::Allowed);
                 } else {
                     scan(context, object, candidates);
                 }
@@ -91,13 +108,15 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
             return;
         }
         "field_access" => {
-            mark(candidates, &reference_key(context, node), Usage::Disallowed);
+            mark(candidates, reference_key(context, node).as_ref(), Usage::Disallowed);
             if let Some(object) = node.child_by_field_name("object") {
                 scan(context, object, candidates);
             }
             return;
         }
-        "identifier" if is_variable_use(node) => mark(candidates, &reference_key(context, node), Usage::Disallowed),
+        "identifier" if is_variable_use(node) => {
+            mark(candidates, reference_key(context, node).as_ref(), Usage::Disallowed);
+        }
         _ => {}
     }
     for child in children(node) {
@@ -107,8 +126,14 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
     }
 }
 
-fn type_name_node<'t>(kind: Node<'t>) -> Option<Node<'t>> {
-    if kind.kind() == "generic_type" { named_children(kind).into_iter().find(|part| !part.kind().ends_with("comment")) } else { Some(kind) }
+fn type_name_node(kind: Node<'_>) -> Option<Node<'_>> {
+    if kind.kind() == "generic_type" {
+        named_children(kind)
+            .into_iter()
+            .find(|part| !part.kind().ends_with("comment"))
+    } else {
+        Some(kind)
+    }
 }
 
 fn conversion(context: &Context, declaration: Node, declarator: Node) -> Option<Fix> {
@@ -127,7 +152,8 @@ fn conversion(context: &Context, declaration: Node, declarator: Node) -> Option<
     if instance_on_exact_class(context, value, BUILDER, &["build"]) {
         let mut current = value.child_by_field_name("object");
         while let Some(receiver) = current {
-            let builder_method = receiver.kind() == "method_invocation" && instance_on_exact_class(context, receiver, BUILDER, &["add", "addAll"]);
+            let builder_method = receiver.kind() == "method_invocation"
+                && instance_on_exact_class(context, receiver, BUILDER, &["add", "addAll"]);
             if !builder_method {
                 break;
             }
@@ -146,28 +172,53 @@ fn conversion(context: &Context, declaration: Node, declarator: Node) -> Option<
             None => {}
         }
     }
-    Some(fix.and(value.start_byte(), value.end_byte(), format!("ImmutableSet.copyOf({})", context.text(value))))
+    Some(fix.and(
+        value.start_byte(),
+        value.end_byte(),
+        format!("ImmutableSet.copyOf({})", context.text(value)),
+    ))
 }
 
 pub fn immutable_set_for_contains(context: &Context, node: Node) {
-    if !matches!(node.kind(), "class_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(
+        node.tag(),
+        "class_declaration" | "enum_declaration" | "record_declaration"
+    ) {
         return;
     }
-    let Some(body) = node.child_by_field_name("body") else { return };
-    let Some(owner) = context.resolver.scope.names.get(&node.id()).cloned() else { return };
+    let Some(body) = node.child_by_field_name("body") else {
+        return;
+    };
+    let Some(owner) = context.resolver.scope.names.get(&node.id()).cloned() else {
+        return;
+    };
     let mut candidates: Vec<Candidate> = Vec::new();
-    for member in members(body).into_iter().filter(|member| member.kind() == "field_declaration") {
+    for member in members(body)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration")
+    {
         let listed = has_modifier(member, "static") && has_modifier(member, "private") && has_modifier(member, "final");
-        let typed = member.child_by_field_name("type").is_some_and(|kind| matches!(context.resolver.type_node(kind), Some(Type::Class(name, _)) if name == LIST));
-        let excluded = annotations(context, member).iter().any(|(_, name)| matches!(name.rsplit('.').next(), Some("Bind" | "Inject")))
+        let typed = member
+            .child_by_field_name("type")
+            .is_some_and(|kind| matches!(context.resolver.type_node(kind), Some(Type::Class(name, _)) if name == LIST));
+        let excluded = annotations(context, member)
+            .iter()
+            .any(|(_, name)| matches!(name.rsplit('.').next(), Some("Bind" | "Inject")))
             || super::hierarchy::has_annotation(context, member, "Bind")
             || super::hierarchy::has_annotation(context, member, "Inject");
         if !listed || !typed || excluded || should_keep(context, member, VARIABLES) {
             continue;
         }
         for declarator in declarators(member) {
-            let Some(name) = declarator.child_by_field_name("name") else { continue };
-            candidates.push(Candidate { declarator, declaration: member, key: (owner.clone(), context.text(name).to_string()), usage: Usage::Never });
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            candidates.push(Candidate {
+                declarator,
+                declaration: member,
+                key: (owner.clone(), context.text(name).to_string()),
+                usage: Usage::Never,
+            });
         }
     }
     if candidates.is_empty() {
@@ -186,6 +237,12 @@ pub fn immutable_set_for_contains(context: &Context, node: Node) {
         }
     }
     if let Some(variable) = first {
-        context.report_fixed("ImmutableSetForContains", variable, name_position(variable), MESSAGE, &[fix]);
+        context.report_fixed(
+            "ImmutableSetForContains",
+            variable,
+            name_position(variable),
+            MESSAGE,
+            &[fix],
+        );
     }
 }

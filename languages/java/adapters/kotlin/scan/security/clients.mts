@@ -2,9 +2,11 @@ import {
   HTTP_WITHOUT_TIMEOUT,
   UNSAFE_DESERIALIZATION,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, enclosingOpen, inImport } from '../kotlin-source.mts';
+import { onlyLimitedAnswers } from '../limits/request-answers.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const REQUEST_BUILDER = /\bHttpRequest\s*\.\s*newBuilder\s*\(/g;
 const CHAINED_CALL = /^\s*\??\.\s*([A-Za-z_]\w*)\s*(?:<[^<>()]*>\s*)?\(/;
@@ -62,8 +64,8 @@ export function chainedCalls(code: string, open: number): ChainedCall[] {
     const close = closingIndex(code, at);
     const next = CHAINED_CALL.exec(code.slice(close + 1));
     if (next !== null) {
-      const gap = /^\s*/.exec(next[0])?.[0] ?? '';
-      calls.push({ name: next[1] ?? '', dot: close + 1 + gap.length, gap });
+      const gap = present(/^\s*/.exec(next[0]))[0];
+      calls.push({ name: present(next[1]), dot: close + 1 + gap.length, gap });
       opens.push(close + next[0].length);
     }
   }
@@ -92,7 +94,7 @@ function copiesRequest(code: string, match: RegExpExecArray): boolean {
 
 function requestsWithoutTimeout(code: string): number[] {
   return untimedBuilds(code, REQUEST_BUILDER, ['timeout'])
-    .filter((match) => !copiesRequest(code, match))
+    .filter((match) => !(copiesRequest(code, match) || onlyLimitedAnswers(code, match.index)))
     .map(({ index }) => index);
 }
 

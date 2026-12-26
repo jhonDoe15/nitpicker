@@ -1,3 +1,5 @@
+import { inheritanceDepth } from '../../../../shared/rules/size/class-limits.mts';
+
 type ClassEntry = {
   readonly name: string;
   readonly file: string;
@@ -6,7 +8,7 @@ type ClassEntry = {
 
 type FileEntry = { readonly package: string; readonly imports: readonly string[] };
 
-type ClassReport = {
+export type ClassReport = {
   readonly classes: readonly ClassEntry[];
   readonly files: Readonly<Record<string, FileEntry>>;
 };
@@ -20,23 +22,9 @@ export function inheritanceDepths(report: ClassReport): Map<ClassEntry, number> 
   return new Map(
     report.classes.map((entry) => [
       entry,
-      depthOf(entry, (child) => resolve(report, byName, child)),
+      inheritanceDepth(entry, (child) => resolve(report, byName, child)),
     ]),
   );
-}
-
-function depthOf(
-  entry: ClassEntry,
-  parentOf: (child: ClassEntry) => ClassEntry | undefined,
-): number {
-  const chain = [entry];
-  for (const current of chain) {
-    const parent = current.extends === undefined ? undefined : parentOf(current);
-    if (parent !== undefined && !chain.includes(parent)) {
-      chain.push(parent);
-    }
-  }
-  return chain.filter((link) => link.extends !== undefined).length;
 }
 
 function fileOf(report: ClassReport, entry: ClassEntry): FileEntry {
@@ -53,7 +41,7 @@ function resolve(
   entry: ClassEntry,
 ): ClassEntry | undefined {
   const file = fileOf(report, entry);
-  const written = entry.extends ?? '';
+  const written = String(entry.extends);
   const [first = '', ...rest] = written.split('.');
   const suffix = rest.length === 0 ? '' : `.${rest.join('.')}`;
   const candidates = [

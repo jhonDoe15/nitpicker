@@ -2,14 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HEAD_POLICY_ENV, withHeadPolicyFileAsync } from '../../../../../shared/head-policy.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  resolveHeadPolicy,
-  withHeadCheckoutFacts,
-  withHeadPolicyFile,
-} from '../../test-runners/typed/head-policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
 import { runDeadCode } from '../runners/repository.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { HeadPolicyFile } from '../../../preset/typed/head-policy-types.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
@@ -52,9 +49,9 @@ function createProject(
   return root;
 }
 
-function deadCode(root: string, policy: HeadPolicyFile): Finding[] {
-  return withHeadPolicyFile(policy, (policyFile) => {
-    vi.stubEnv('NITPICKER_POLICY', policyFile);
+function deadCode(root: string, policy: HeadPolicyFile): Promise<Finding[]> {
+  return withHeadPolicyFileAsync(policy, (policyFile) => {
+    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
     return runDeadCode(
       testOptions({
         projectRoot: root,
@@ -62,6 +59,7 @@ function deadCode(root: string, policy: HeadPolicyFile): Finding[] {
         liveProjectRoot: PACKAGE_ROOT,
         analyzerName: 'dead-code',
         kind: 'dead-code',
+        environment: process.env,
       }),
     );
   });
@@ -95,50 +93,52 @@ describe('knip project config precedence', () => {
       ['nitpicker', 'project'],
       ['exports extra', 'src/unused.ts'],
     ],
-  ])('runs the pinned knip with %j', (precedence, expected) => {
+  ])('runs the pinned knip with %j', async (precedence, expected) => {
     const root = createProject({ ...SOURCES, 'knip.json': JSON.stringify(PROJECT_KNIP) });
     const policy = resolveHeadPolicy(knipConfig(precedence), root);
-    expect(reported(deadCode(root, policy))).toEqual(expected);
+    expect(reported(await deadCode(root, policy))).toEqual(expected);
   });
 
-  it('reads the report when a config file knip loads prints to stdout', () => {
+  it('reads the report when a config file knip loads prints to stdout', async () => {
     const manifest = { ...MANIFEST, devDependencies: { '@playwright/test': '1.0.0' } };
     const config =
       "console.log('[dotenv@17.2.2] injecting env (0) from .env');\nexport default {};\n";
     const root = createProject({ ...SOURCES, 'playwright.config.ts': config }, manifest);
-    expect(reported(deadCode(root, resolveHeadPolicy({}, root)))).toEqual([
+    expect(reported(await deadCode(root, resolveHeadPolicy({}, root)))).toEqual([
       ...NITPICKER_ONLY,
       'unused-dependency @playwright/test',
     ]);
   });
 
-  it('lays the project config over the JavaScript preset', () => {
+  it('lays the project config over the JavaScript preset', async () => {
     const sources = Object.fromEntries(
       Object.entries(SOURCES).map(([name, text]) => [name.replace(/\.ts$/u, '.js'), text]),
     );
     const config = { ...PROJECT_KNIP, entry: ['src/plugin.js'], project: ['!src/generated/**'] };
     const root = createProject({ ...sources, 'knip.json': JSON.stringify(config) });
-    function javascript(precedence: string[]): string[] {
+    async function javascript(precedence: string[]): Promise<string[]> {
       return reported(
-        deadCode(root, resolveHeadPolicy(knipConfig(precedence, 'javascript'), root)),
+        await deadCode(root, resolveHeadPolicy(knipConfig(precedence, 'javascript'), root)),
       );
     }
-    expect(javascript(['nitpicker'])).toEqual(
+    expect(await javascript(['nitpicker'])).toEqual(
       NITPICKER_ONLY.map((file) => file.replace(/\.ts$/u, '.js')),
     );
-    expect(javascript(['project', 'nitpicker'])).toEqual(['src/unused.js']);
+    expect(await javascript(['project', 'nitpicker'])).toEqual(['src/unused.js']);
   });
 
-  it('never applies the knip key in package.json without the opt-in (guard canary for knip bumps)', () => {
+  it('never applies the knip key in package.json without the opt-in (guard canary for knip bumps)', async () => {
     const manifest = { ...MANIFEST, knip: { rules: { files: 'off', exports: 'off' } } };
     const root = createProject(SOURCES, manifest);
-    expect(reported(deadCode(root, resolveHeadPolicy({}, root)))).toEqual([...NITPICKER_ONLY]);
+    expect(reported(await deadCode(root, resolveHeadPolicy({}, root)))).toEqual([
+      ...NITPICKER_ONLY,
+    ]);
     const optedIn = resolveHeadPolicy(knipConfig(['project', 'nitpicker']), root);
     expect(fieldAt(optedIn, 'tools', 'knip', 'projectConfig')).toEqual(manifest.knip);
-    expect(reported(deadCode(root, optedIn))).toEqual([]);
+    expect(reported(await deadCode(root, optedIn))).toEqual([]);
   });
 
-  it('loads a TypeScript config with regular expressions from the head checkout', () => {
+  it('loads a TypeScript config with regular expressions from the head checkout', async () => {
     const manifest = { ...MANIFEST, dependencies: { 'left-pad': '1.3.0' } };
     const config = [
       "import type { KnipConfig } from 'knip';",
@@ -151,15 +151,15 @@ describe('knip project config precedence', () => {
     expect(fieldAt(policy, 'tools', 'knip', 'projectConfig', 'ignoreDependencies')).toEqual([
       { $nitpickerRegExp: ['^left-', 'u'] },
     ]);
-    expect(reported(deadCode(root, policy))).toEqual(
+    expect(reported(await deadCode(root, policy))).toEqual(
       NITPICKER_ONLY.filter((item) => item !== 'src/plugin.ts'),
     );
-    expect(reported(deadCode(root, resolveHeadPolicy({}, root)))).toEqual(
+    expect(reported(await deadCode(root, resolveHeadPolicy({}, root)))).toEqual(
       [...NITPICKER_ONLY, 'unused-dependency left-pad'].toSorted(),
     );
   });
 
-  it('carries the per-workspace configs and keeps nitpicker on the root workspace', () => {
+  it('carries the per-workspace configs and keeps nitpicker on the root workspace', async () => {
     const manifest = { ...MANIFEST, workspaces: ['packages/*'] };
     const workspaceKnip = {
       workspaces: {
@@ -177,26 +177,26 @@ describe('knip project config precedence', () => {
       },
       manifest,
     );
-    function files(precedence: string[]): string[] {
-      return reported(deadCode(root, resolveHeadPolicy(knipConfig(precedence), root))).filter(
+    async function files(precedence: string[]): Promise<string[]> {
+      return reported(await deadCode(root, resolveHeadPolicy(knipConfig(precedence), root))).filter(
         (entry) => !entry.startsWith('exports '),
       );
     }
-    expect(files(['nitpicker'])).toEqual([
+    expect(await files(['nitpicker'])).toEqual([
       'packages/lib/src/tool.ts',
       'src/generated/gen.ts',
       'src/legacy/old.ts',
       'src/plugin.ts',
       'src/unused.ts',
     ]);
-    expect(files(['project', 'nitpicker'])).toEqual([
+    expect(await files(['project', 'nitpicker'])).toEqual([
       'src/generated/gen.ts',
       'src/plugin.ts',
       'src/unused.ts',
     ]);
   });
 
-  it('applies the head config to the base snapshot', () => {
+  it('applies the head config to the base snapshot', async () => {
     const head = createProject({ ...SOURCES, 'knip.json': JSON.stringify(PROJECT_KNIP) });
     const base = createProject({ ...SOURCES, 'knip.json': '{}' });
     const headPolicy = resolveHeadPolicy(knipConfig(['project', 'nitpicker']), head);
@@ -205,31 +205,33 @@ describe('knip project config precedence', () => {
       headPolicy,
     );
     expect(fieldAt(basePolicy, 'tools', 'knip')).toEqual(fieldAt(headPolicy, 'tools', 'knip'));
-    expect(reported(deadCode(base, basePolicy))).toEqual(['src/unused.ts']);
+    expect(reported(await deadCode(base, basePolicy))).toEqual(['src/unused.ts']);
     const notOptedIn = withHeadCheckoutFacts(resolveHeadPolicy({}, undefined), headPolicy);
-    expect(reported(deadCode(base, notOptedIn))).toEqual([...NITPICKER_ONLY]);
+    expect(reported(await deadCode(base, notOptedIn))).toEqual([...NITPICKER_ONLY]);
   });
 
-  it('keeps the knip key out when the project root is reached through a symlink', () => {
+  it('keeps the knip key out when the project root is reached through a symlink', async () => {
     const root = createProject(SOURCES, { ...MANIFEST, knip: { ignore: ['src/**'] } });
     const linked = path.join(mkdtempSync(path.join(tmpdir(), 'nitpicker-knip-link-')), 'app');
     roots.push(path.dirname(linked));
     symlinkSync(root, linked);
-    expect(reported(deadCode(linked, resolveHeadPolicy({}, linked)))).toEqual([...NITPICKER_ONLY]);
+    expect(reported(await deadCode(linked, resolveHeadPolicy({}, linked)))).toEqual([
+      ...NITPICKER_ONLY,
+    ]);
   });
 
-  it('fails the dead-code check when the opted-in config is missing or malformed', () => {
+  it('fails the dead-code check when the opted-in config is missing or malformed', async () => {
     const root = createProject(SOURCES);
-    expect(() => deadCode(root, resolveHeadPolicy(knipConfig(['project']), root))).toThrow(
+    await expect(deadCode(root, resolveHeadPolicy(knipConfig(['project']), root))).rejects.toThrow(
       '"tools.knip.precedence" lists "project" but a knip config (knip.json',
     );
     writeFileSync(path.join(root, 'knip.json'), '{ "entry": [');
-    expect(() => deadCode(root, resolveHeadPolicy(knipConfig(['project']), root))).toThrow(
+    await expect(deadCode(root, resolveHeadPolicy(knipConfig(['project']), root))).rejects.toThrow(
       "Could not read the project's knip config (knip.json)",
     );
   });
 
-  it('never reads the temporary config files other analyzers write into the package root', () => {
+  it('never reads the temporary config files other analyzers write into the package root', async () => {
     const temporary = "import './src/unused.ts';\nexport default {};\n";
     const config = { entry: ['*.config.mjs'] };
     const root = createProject({
@@ -238,7 +240,7 @@ describe('knip project config precedence', () => {
       '.nitpicker-diff-dependency-cruiser-1-a.config.mjs': temporary,
     });
     const policy = resolveHeadPolicy(knipConfig(['nitpicker', 'project']), root);
-    expect(reported(deadCode(root, policy))).toEqual([
+    expect(reported(await deadCode(root, policy))).toEqual([
       'exports extra',
       'src/generated/gen.ts',
       'src/legacy/old.ts',

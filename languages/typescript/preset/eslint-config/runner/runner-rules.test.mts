@@ -1,7 +1,7 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { nodeTestPlugin } from './node-test-plugin.mts';
-import { RUNNER_RULE_NAMESPACES, testRunnerLintConfig } from './runner-rules.mts';
+import { testRunnerLintConfig } from './runner-rules.mts';
 
 function lint(runner: string, code: string) {
   const config = testRunnerLintConfig(runner);
@@ -39,10 +39,6 @@ function contextOf(value: object): Rule.RuleContext {
 }
 
 describe('the test file rules follow the runner', () => {
-  it('names one namespace per runner', () => {
-    expect(RUNNER_RULE_NAMESPACES).toEqual(['vitest', 'jest', 'node-test', 'mocha']);
-  });
-
   it.each([
     ['vitest', "it('a', () => {});", 'vitest/expect-expect'],
     ['jest', "it('a', () => {});", 'jest/expect-expect'],
@@ -194,5 +190,11 @@ describe('the test file rules follow the runner', () => {
     expect(() => wrapped?.create(contextOf(context))).toThrow(
       'The wrapped lint object lost its shape.',
     );
+  });
+});
+
+describe('the runner lint config', () => {
+  it('rejects a runner it does not know', () => {
+    expect(() => testRunnerLintConfig('ava')).toThrow('Unknown test runner: ava');
   });
 });

@@ -1,7 +1,5 @@
-import type { Finding } from '../static-checks/shared.mts';
-import type { CruiseReport } from './static-checks.mts';
+import type { CruiseReport } from './checks/static-checks.mts';
 import type { Layout } from './head-policy.mts';
-import { toEntryPointDiffFindings as untypedToEntryPointDiffFindings } from '../entry-points.mts';
 
 type PublicAlternativeBypass = {
   readonly source: string;
@@ -10,7 +8,7 @@ type PublicAlternativeBypass = {
   readonly dependencyKind: string;
 };
 
-export type EntryPointReport = {
+type EntryPointReport = {
   readonly publicAlternativeBypasses: readonly PublicAlternativeBypass[];
 };
 
@@ -19,9 +17,6 @@ export type AnalyzeEntryPoints = (
   sourceRoot: string,
   options: { readonly layout: Layout },
 ) => EntryPointReport;
-
-export const toEntryPointDiffFindings: (report: EntryPointReport) => Finding[] =
-  untypedToEntryPointDiffFindings;
 
 function isAnalyzer(value: unknown): value is AnalyzeEntryPoints {
   return typeof value === 'function';

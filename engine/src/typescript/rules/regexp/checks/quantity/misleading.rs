@@ -25,13 +25,17 @@ fn start_quantifiers(analysis: &Analysis, id: Id, backward: bool, found: &mut Ve
             if backward {
                 elements.reverse();
             }
-            if let Some(first) = elements.into_iter().find(|element| !is_empty(pattern, *element, analysis.flags)) {
+            if let Some(first) = elements
+                .into_iter()
+                .find(|element| !is_empty(pattern, *element, analysis.flags))
+            {
                 start_quantifiers(analysis, first, backward, found);
             }
         }
-        Kind::Group => {
-            node.children.iter().for_each(|alternative| start_quantifiers(analysis, *alternative, backward, found))
-        }
+        Kind::Group => node
+            .children
+            .iter()
+            .for_each(|alternative| start_quantifiers(analysis, *alternative, backward, found)),
         Kind::Quantifier => {
             found.push(id);
             if node.max == 1.0 {
@@ -62,7 +66,9 @@ struct Trading<'a, 'p> {
 
 impl Ops<CharSet> for Trading<'_, '_> {
     fn join(&mut self, states: Vec<CharSet>) -> CharSet {
-        states.iter().fold(self.analysis.empty(), |union, state| union.union(state))
+        states
+            .iter()
+            .fold(self.analysis.empty(), |union, state| union.union(state))
     }
 
     fn enter(&mut self, id: Id, state: CharSet, _backward: bool) -> CharSet {
@@ -70,7 +76,10 @@ impl Ops<CharSet> for Trading<'_, '_> {
         if node.kind == Kind::Quantifier && node.min != node.max {
             let intersection = single_repeated(self.analysis, id).intersect(&state);
             if !intersection.is_empty() {
-                self.found.push(Trader { quantifier: id, intersection });
+                self.found.push(Trader {
+                    quantifier: id,
+                    intersection,
+                });
             }
         }
         state
@@ -108,7 +117,9 @@ pub fn check(run: &mut Run) {
 fn starts(run: &mut Run, parser: &RefCell<Parser>, group: Id) {
     let backward = matches_backward(run.pattern, group);
     for quantifier in starts_of(&run.analysis, group, backward) {
-        let Some(dependencies) = can_simplify(&run.analysis, parser, quantifier) else { return };
+        let Some(dependencies) = can_simplify(&run.analysis, parser, quantifier) else {
+            return;
+        };
         let cause = cause(run, &dependencies);
         let fix = replacement(&run.analysis, quantifier).unwrap_or_else(|| {
             run.refused = true;
@@ -142,7 +153,10 @@ fn ends(run: &mut Run, group: Id) {
         if repeated.is_empty() {
             continue;
         }
-        let mut trading = Trading { analysis: &run.analysis, found: Vec::new() };
+        let mut trading = Trading {
+            analysis: &run.analysis,
+            found: Vec::new(),
+        };
         follow_after(run.pattern, quantifier, repeated, &mut trading, backward);
         let traders = trading.found;
         for trader in traders {

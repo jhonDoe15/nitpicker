@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import { fakePythonTools } from '../test-support/fake-python-fix.mts';
 import type { FakePythonTools } from '../test-support/fake-python-fix.mts';
+import { fixOptions } from '../../../../core/fix/test-support/fix-options.mts';
 import {
-  fixOptions,
   fixtureGit,
   useGitFixtures,
-  writeFiles,
-} from '../test-support/git-fixtures.mts';
-import type { GitRepository } from '../test-support/git-fixtures.mts';
+} from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import type { GitRepository } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { reviewCodesSelected } from '../typed/fix-views.mts';
 import { REVIEW_CODES } from '../../catalog/rules/review-rules.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
@@ -155,7 +155,7 @@ function topic(source: string) {
   return repository;
 }
 
-function fix(repository: GitRepository, tools: FakePythonTools, selectedRules: string[]) {
+async function fix(repository: GitRepository, tools: FakePythonTools, selectedRules: string[]) {
   return fixWorkingTree(
     fixOptions({
       repositoryRoot: repository.root,
@@ -169,20 +169,20 @@ function fix(repository: GitRepository, tools: FakePythonTools, selectedRules: s
 }
 
 describe('--fix with reviewed ruff rules', () => {
-  it('runs only the safe pass when no review rule is selected', () => {
+  it('runs only the safe pass when no review rule is selected', async () => {
     const repository = topic('x = 1\n');
     const tools = fakePythonTools();
 
-    fix(repository, tools, ['ruff/F401']);
+    await fix(repository, tools, ['ruff/F401']);
 
     expect(tools.callsOf('ruff-fix')).toHaveLength(1);
     expect(tools.callsOf('ruff-fix')[0]?.args).not.toContain('--unsafe-fixes');
   });
-  it('adds an unsafe pass limited to the selected review rules', () => {
+  it('adds an unsafe pass limited to the selected review rules', async () => {
     const repository = topic('x = 1\n');
     const tools = fakePythonTools();
 
-    fix(repository, tools, ['ruff/T201', 'ruff/E712', 'ruff/F401']);
+    await fix(repository, tools, ['ruff/T201', 'ruff/E712', 'ruff/F401']);
 
     const [safe, review] = tools.callsOf('ruff-fix');
     expect(safe?.args.includes('--unsafe-fixes')).toBe(false);
@@ -192,7 +192,7 @@ describe('--fix with reviewed ruff rules', () => {
     ).toEqual(['--select', 'E712,T201']);
     expect(review?.args.slice(-2)).toEqual(['--stdin-filename=a.py', '-']);
   });
-  it('feeds the output of the safe pass into the review pass and writes the result', () => {
+  it('feeds the output of the safe pass into the review pass and writes the result', async () => {
     const repository = topic('v = x == True\n');
     const tools = fakePythonTools({
       lintEdit: (_file, source) => {
@@ -201,7 +201,7 @@ describe('--fix with reviewed ruff rules', () => {
       },
     });
 
-    const result = fix(repository, tools, ['ruff/E712']);
+    const result = await fix(repository, tools, ['ruff/E712']);
 
     expect(readFileSync(path.join(repository.root, 'a.py'), 'utf8')).toBe('w = x\n');
     expect(result.fixedFiles).toEqual(['a.py']);

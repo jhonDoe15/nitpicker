@@ -21,17 +21,14 @@ type CommandInput = {
   readonly acceptedStatuses: readonly number[];
   readonly environment?: NodeJS.ProcessEnv | undefined;
   readonly input?: string | undefined;
-  readonly shell?: true | undefined;
+  readonly shell?: boolean | string | undefined;
   readonly timeout?: number | undefined;
 };
 
-const withoutNoise: (text: string) => string = withoutJvmNoise;
-const withoutEscapes: (text: string) => string = withoutAnsi;
-
-type ExecuteFixCommand = (invocation: FixInvocation) => unknown;
+export type ExecuteFixCommand = (invocation: FixInvocation) => unknown;
 
 export function failureText(result: FailedResult): string {
-  const detail = withoutNoise(result.stderr ?? '').trim();
+  const detail = withoutJvmNoise(result.stderr ?? '').trim();
   return result.error?.message ?? (detail || `exit ${String(result.status)}`);
 }
 
@@ -136,7 +133,7 @@ export function fixerError(
     tool,
     snapshot: 'fix',
     message: textOf(
-      withTroubleshooting(withoutEscapes(messageOf(error)), TROUBLESHOOTING_ANCHORS.fixersFail),
+      withTroubleshooting(withoutAnsi(messageOf(error)), TROUBLESHOOTING_ANCHORS.fixersFail),
     ),
   };
 }

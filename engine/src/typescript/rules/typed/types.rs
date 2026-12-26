@@ -1,13 +1,15 @@
 //! What a typed rule asks the compiler, for the file being linted: the type of a node, the parts of a union,
 //! a property, the owner of a declaration. Answers are kept for the run; the first error of the server ends it.
 use super::offsets::Utf16;
+use crate::typescript::types::ahead::Ahead;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -22,6 +24,7 @@ pub struct Types {
     answers: HashMap<(&'static str, u64), serde_json::Value>,
     files: HashMap<String, FileKind>,
     located: HashMap<(u32, u32), Option<Type>>,
+    ahead: Ahead,
     /// Verdicts a rule keeps for the run, by a key of its own; type ids stay valid for the whole session.
     pub kept: HashMap<String, bool>,
     /// The `Model.init(...)` calls of each model file by model name, so a file is walked once, not per loaded variable.
@@ -30,6 +33,12 @@ pub struct Types {
     pub(crate) stores: HashMap<std::any::TypeId, Box<dyn std::any::Any>>,
     /// The first question of this file the server could not answer: the file goes back to the plugin rules.
     pub refused: Option<String>,
+    /// Whether no types are known: every question then has the answer "unknown", and none refuses the file.
+    blind: bool,
+    /// Whether a rule that asks waits for the typed pass.
+    defers: bool,
+    /// Whether a question about a type was asked since `forget_questions`.
+    asked: bool,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -45,7 +54,8 @@ struct IndexInfo {
 }
 
 pub fn compiler_path(path: &str) -> String {
-    let absolute = std::path::absolute(path).map(|absolute| absolute.to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_string());
+    let absolute =
+        std::path::absolute(path).map_or_else(|_| path.to_string(), |absolute| absolute.to_string_lossy().into_owned());
     absolute.replace('\\', "/")
 }
 
@@ -57,7 +67,65 @@ impl Types {
     /// The rules' questions against a session that is open already.
     pub fn on(session: Session) -> Types {
         let program = session.files.iter().cloned().collect();
-        Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None }
+        Types {
+            session,
+            program,
+            file: String::new(),
+            offsets: Utf16::of(""),
+            apparent: HashMap::new(),
+            parts: HashMap::new(),
+            owners: HashMap::new(),
+            answers: HashMap::new(),
+            files: HashMap::new(),
+            located: HashMap::new(),
+            ahead: Ahead::default(),
+            kept: HashMap::new(),
+            sequelize_inits: HashMap::new(),
+            stores: HashMap::new(),
+            refused: None,
+            blind: false,
+            defers: false,
+            asked: false,
+        }
+    }
+
+    /// Answers for a file outside every TypeScript project: no type of it is known.
+    pub fn blind(path: &str, text: &str) -> Types {
+        Types {
+            file: compiler_path(path),
+            offsets: Utf16::of(text),
+            blind: true,
+            ..Types::on(Session::absent())
+        }
+    }
+
+    /// The same for the untyped pass of a run with a compiler, where a rule that asks gives no answer yet.
+    pub fn deferring(path: &str, text: &str) -> Types {
+        Types {
+            defers: true,
+            ..Types::blind(path, text)
+        }
+    }
+
+    /// Whether the rule that ran since `forget_questions` is to run again where the compiler answers.
+    pub fn is_deferred(&self) -> bool {
+        self.defers && self.asked
+    }
+
+    /// The state of the pass, for the code that runs the rules; a rule calls `asks_types`.
+    pub fn is_blind(&self) -> bool {
+        self.blind
+    }
+
+    /// Whether questions have answers here. A rule that asks counts as one that needs types, so in the untyped pass
+    /// it is left to the typed pass.
+    pub fn asks_types(&mut self) -> bool {
+        self.asked = true;
+        !self.blind
+    }
+
+    pub fn forget_questions(&mut self) {
+        self.asked = false;
     }
 
     /// The session, for the next project of a shared server.
@@ -76,6 +144,7 @@ impl Types {
         }
         self.file = file;
         self.located.clear();
+        self.ahead.restart();
         self.offsets = Utf16::of(text);
         self.refused = None;
         true
@@ -83,16 +152,18 @@ impl Types {
 
     pub(crate) fn answered<T: Default>(&mut self, answer: Result<T, String>) -> T {
         answer.unwrap_or_else(|error| {
+            self.asked = true;
             if crate::engine::settings::debugging("trace") {
                 eprintln!("{}: {}", self.file, error.lines().next().unwrap_or_default());
             }
-            self.refused.get_or_insert(error);
+            self.refuse(&error);
             T::default()
         })
     }
 
     /// `getTypeAtLocation` of the compiler's node with this extent (byte offsets of the engine's tree).
     pub fn type_at(&mut self, start: u32, end: u32) -> Option<Type> {
+        self.asked = true;
         if let Some(known) = self.located.get(&(start, end)) {
             return known.clone();
         }
@@ -104,12 +175,19 @@ impl Types {
     }
 
     fn type_of_extent(&mut self, start: u32, end: u32) -> Option<Type> {
+        if self.blind {
+            return None;
+        }
         let file = self.file.clone();
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let handle = self.session.handle(&file, None, start, end);
         let handle = self.answered(handle)?;
-        let found = self.session.types_at(&[handle]);
-        self.answered(found).pop().flatten()
+        if self.ahead.is_due() {
+            let asked = self.session.types_ahead(&file);
+            self.answered(asked);
+        }
+        let found = self.session.type_at(&handle);
+        self.answered(found)
     }
 
     pub fn apparent(&mut self, kind: &Type) -> Option<Rc<Type>> {
@@ -132,7 +210,8 @@ impl Types {
         if let Some(known) = self.parts.get(&kind.id) {
             return Rc::clone(known);
         }
-        let found: Result<Option<Vec<Type>>, String> = self.session.ask("getTypesOfType", json!({ "objectId": kind.id }));
+        let found: Result<Option<Vec<Type>>, String> =
+            self.session.ask("getTypesOfType", json!({ "objectId": kind.id }));
         let found = Rc::new(self.answered(found).unwrap_or_default());
         if self.refused.is_none() {
             self.parts.insert(kind.id, Rc::clone(&found));
@@ -146,7 +225,12 @@ impl Types {
     }
 
     /// A question about one type, asked once for the run.
-    pub(crate) fn about<T: DeserializeOwned + Default>(&mut self, method: &'static str, kind: u64, parameters: serde_json::Value) -> T {
+    pub(crate) fn about<T: DeserializeOwned + Default>(
+        &mut self,
+        method: &'static str,
+        kind: u64,
+        parameters: serde_json::Value,
+    ) -> T {
         if let Some(known) = self.answers.get(&(method, kind)) {
             return serde_json::from_value(known.clone()).unwrap_or_default();
         }
@@ -184,9 +268,19 @@ impl Types {
         found.unwrap_or_default().iter().any(|info| !info.readonly)
     }
 
+    pub fn has_index(&mut self, kind: &Type) -> bool {
+        let found: Option<Vec<IndexInfo>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
+        found.is_some_and(|infos| !infos.is_empty())
+    }
+
     pub fn signature_count(&mut self, kind: &Type, construct: bool) -> usize {
-        let method = if construct { "getSignaturesOfType:construct" } else { "getSignaturesOfType" };
-        let found: Option<Vec<serde_json::Value>> = self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(construct) }));
+        let method = if construct {
+            "getSignaturesOfType:construct"
+        } else {
+            "getSignaturesOfType"
+        };
+        let found: Option<Vec<serde_json::Value>> =
+            self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(construct) }));
         found.map_or(0, |signatures| signatures.len())
     }
 
@@ -202,11 +296,14 @@ impl Types {
 
     /// Whether the file of a declaration is a default library file.
     pub fn file_kind(&mut self, declaration: &str) -> FileKind {
-        let Some((_, _, path)) = parse_handle(declaration) else { return FileKind::default() };
+        let Some((_, _, path)) = parse_handle(declaration) else {
+            return FileKind::default();
+        };
         if let Some(known) = self.files.get(path) {
             return *known;
         }
-        let found: Result<Option<FileKind>, String> = self.session.ask("getSourceFileMetadata", json!({ "file": path }));
+        let found: Result<Option<FileKind>, String> =
+            self.session.ask("getSourceFileMetadata", json!({ "file": path }));
         let found = self.answered(found).unwrap_or_default();
         if self.refused.is_none() {
             self.files.insert(path.to_string(), found);
@@ -221,11 +318,17 @@ impl Types {
 
     /// Leaves the file to the ESLint-plugin rule when a question has no trustworthy answer.
     pub fn refuse(&mut self, reason: &str) {
-        self.refused.get_or_insert_with(|| reason.to_string());
+        if !self.blind {
+            self.refused.get_or_insert_with(|| reason.to_string());
+        }
     }
 
     /// The compiler's name for the node of this kind and extent (byte offsets of the engine's tree).
     pub fn handle_at(&mut self, kind: Option<u32>, start: u32, end: u32) -> Option<String> {
+        self.asked = true;
+        if self.blind {
+            return None;
+        }
         let file = self.file.clone();
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let handle = self.session.handle(&file, kind, start, end);
@@ -240,13 +343,10 @@ impl Types {
 
     /// The same for a call or `new` expression of any file of the program, by its handle.
     pub fn resolved_declaration_of(&mut self, call: &str) -> Option<String> {
-        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": call }));
-        self.answered(found)?.declaration
+        self.resolved_signature(call)?.declaration
     }
 
-    /// The names of a signature declaration's leading plain parameters, `this` left out, up to the first rest
-    /// or destructured one; `None` for a documentation comment's signature or one outside the project's sources.
-    pub fn leading_parameters(&mut self, declaration: &str) -> Option<Vec<String>> {
+    pub fn leading_parameters(&mut self, declaration: &str) -> Option<Vec<(String, String)>> {
         let (index, _, path) = parse_handle(declaration)?;
         if is_declaration_file(path) || path.contains("/node_modules/") || self.file_kind(declaration).default_library {
             return None;
@@ -258,11 +358,18 @@ impl Types {
         }
         let mut names = Vec::new();
         for parameter in table.listed(index, "parameters") {
-            let name = table.child(parameter, "name").filter(|name| table.kind(*name) == kind::IDENTIFIER);
-            let Some(name) = name.filter(|_| table.child(parameter, "dotDotDotToken").is_none()) else { break };
+            let name = table
+                .child(parameter, "name")
+                .filter(|name| table.kind(*name) == kind::IDENTIFIER);
+            let Some(name) = name.filter(|_| table.child(parameter, "dotDotDotToken").is_none()) else {
+                break;
+            };
             let text = table.text(name).unwrap_or_default();
             if text != "this" {
-                names.push(text.into_owned());
+                let annotation = table
+                    .child(parameter, "type")
+                    .map_or("", |annotation| table.node_text(annotation));
+                names.push((text.into_owned(), annotation.to_string()));
             }
         }
         Some(names)
@@ -276,7 +383,10 @@ impl Types {
         let (index, _, path) = parse_handle(declaration)?;
         let table = self.session.table(path);
         let table = self.answered(table.map(Some))?;
-        let found = table.parent(index).and_then(|parent| table.child(parent, "name")).and_then(|name| table.text(name).map(|text| text.into_owned()));
+        let found = table
+            .parent(index)
+            .and_then(|parent| table.child(parent, "name"))
+            .and_then(|name| table.text(name).map(Cow::into_owned));
         self.owners.insert(declaration.to_string(), found.clone());
         found
     }

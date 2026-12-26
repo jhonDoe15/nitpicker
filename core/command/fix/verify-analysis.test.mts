@@ -2,11 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT as packageRoot } from '../../tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { runTasksInProcess } from '../../diff/execution/test-support/in-process-analyzers.mts';
 import { fixAnalysis } from './verify-analysis.mts';
-
-const PACKAGE_ROOT: string = packageRoot;
 
 type Roots = {
   readonly projectRoot: string;
@@ -66,11 +64,11 @@ afterEach(() => {
 });
 
 describe('--fix verification analysis', () => {
-  it('analyzes a generated copy of the project as a head snapshot', () => {
+  it('analyzes a generated copy of the project as a head snapshot', async () => {
     const live = projectWithSource();
     const seen: Call[] = [];
 
-    verifyWith(live, seen);
+    await verifyWith(live, seen);
 
     const call = seen[0] ?? {
       projectRoot: '',
@@ -94,13 +92,40 @@ describe('--fix verification analysis', () => {
       copyExistedDuringRun: true,
     });
   });
-  it('removes the copy after the analysis and leaves the project untouched', () => {
+  it('removes the copy after the analysis and leaves the project untouched', async () => {
     const live = projectWithSource();
     const seen: Call[] = [];
 
-    verifyWith(live, seen);
+    await verifyWith(live, seen);
 
     expect(existsSync(path.dirname(seen[0]?.projectRoot ?? ''))).toBe(false);
     expect(readFileSync(path.join(live, 'src/a.ts'), 'utf8')).toBe('export const a = 1;\n');
+  });
+  it('names an error without a tool after the analyzer', async () => {
+    const verify = fixAnalysis({
+      options: { quick: true, analyzerNames: [] },
+      currentProjectRoot: projectWithSource(),
+      analyzers: [recordingAnalyzer([])],
+      runTasks: () => Promise.resolve({ errors: [{ message: 'lost' }] }),
+      headPolicy: { exclude: [], conventions: {} },
+    });
+    const analysis = await verify({
+      tools: ['typescript-typecheck'],
+      files: ['src/a.ts'],
+      mode: 'narrow',
+    });
+
+    expect(analysis.errors).toEqual(['analyzer: lost']);
+  });
+  it('fails a narrow verification when no analyzer list was given', async () => {
+    const verify = fixAnalysis({
+      options: { quick: true, analyzerNames: [] },
+      currentProjectRoot: projectWithSource(),
+      headPolicy: {},
+    });
+
+    await expect(
+      verify({ tools: ['typescript-typecheck'], files: ['src/a.ts'], mode: 'narrow' }),
+    ).rejects.toThrow(new Error('no analyzer reports the fixed rules'));
   });
 });

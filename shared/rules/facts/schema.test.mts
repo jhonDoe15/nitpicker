@@ -1,9 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isRecord, oneOf, shapeProblem } from './checks.mts';
-import { readFactsFile, validateFacts } from './schema.mts';
+import { isRecord, oneOf, shapeProblem } from './shape/checks.mts';
+import { validateFacts } from './schema.mts';
 import { factFixture } from './test-support/fact-fixtures.mts';
 
 const definition = {
@@ -65,7 +62,7 @@ describe('facts schema', () => {
     (file) => {
       expect(() => validateFacts({ modules: [{ file, role: 'production' }] })).toThrow(
         new TypeError(
-          `facts.modules[0].file is ${JSON.stringify(file)}: paths are project-relative with "/" separators, without "./", ".." or a trailing "/"; see "Facts schema" in docs/internals.md`,
+          `facts.modules[0].file is ${JSON.stringify(file)}: paths are project-relative with "/" separators, without "./", ".." or a trailing "/"; see "Facts schema" in docs/internals/shared/facts.md`,
         ),
       );
     },
@@ -101,7 +98,7 @@ describe('facts schema', () => {
       validateFacts({ modules: [{ file: 'a.py', role: 'production' }], ...lists }),
     ).toThrow(
       new TypeError(
-        `${problem}, which is not in facts.modules: list that file in modules, or leave the ${noun} out; see "Facts schema" in docs/internals.md`,
+        `${problem}, which is not in facts.modules: list that file in modules, or leave the ${noun} out; see "Facts schema" in docs/internals/shared/facts.md`,
       ),
     );
   });
@@ -117,19 +114,6 @@ describe('facts schema', () => {
     };
 
     expect(validateFacts(facts)).toBe(facts);
-  });
-
-  it('reads and checks a facts file', () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'facts-'));
-    try {
-      const file = path.join(directory, 'facts.json');
-      writeFileSync(file, JSON.stringify({ definitions: [definition] }));
-      expect(readFactsFile(file)).toEqual({ definitions: [definition] });
-      writeFileSync(file, JSON.stringify({ definitions: [{ ...definition, name: '' }] }));
-      expect(() => readFactsFile(file)).toThrow('facts.definitions[0].name is ""');
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
   });
 });
 

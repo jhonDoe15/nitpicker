@@ -17,6 +17,8 @@ on:
       - 'languages/java/adapters/reuse/**'
       - 'languages/java/adapters/near-duplicates/tree/**'
       - 'shared/engine/**'
+      - 'shared/engine-checks/**'
+      - 'shared/library-behaviours/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
       - 'shared/logic/**'
@@ -63,18 +65,31 @@ jobs:
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/engine.yml' });
 
   # Builds the engine and compares its findings on the Java fixtures with the findings PMD gave for
-  # the same rules (engine/tests/expected). The JDK supplies the class files the type index reads.
+  # the same rules (engine/tests/expected). The JDK supplies the class files the type index reads. JDK 17 and 25
+  # are installed next to the default 21 for the javac lint comparison (JAVA_HOME_17_X64, JAVA_HOME_25_X64).
   engine:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The release profile uses fat LTO with one codegen unit. Building the engine and every test binary
+    # that way takes too much time and memory, so this job skips cross-crate LTO. It does not use 'off':
+    # without LTO inside a crate the plugin interpreter overflows its stack.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      # Unused code, imports and other compiler warnings fail the build.
+      RUSTFLAGS: -D warnings
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
-          java-version: 21
+          verify-signature: true
+          java-version: |
+            17
+            25
+            21
       # The checks that need types ask the TypeScript 7 compiler of the installed packages.
       - uses: actions/setup-node@v7.1.0
         with:
@@ -82,13 +97,38 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts
-      # Shipped binaries use fat LTO with one codegen unit (engine-binaries.yml). Building every test binary that way
-      # runs several whole-crate compiles at once near the runner's memory limit, so tests skip cross-crate LTO.
+      # The crates the engine depends on, stored by the first run that built them. The engine and its
+      # tests compile on every run.
+      - id: crates
+        uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-test-crates-v2-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: Formatting of the engine
+        run: rustup component add rustfmt && cargo fmt --check
+        working-directory: engine
+      # One after the other: each compile needs about 10 GB at its peak, and the runner has 16 GB.
+      - name: Build the engine
+        run: cargo build --release --locked
+        working-directory: engine
+      - name: Build the tests of the engine
+        run: cargo test --release --locked --no-run
+        working-directory: engine
+      # Stored before the tests run, so a run that is cancelled or fails in them still leaves the
+      # crates for the next one. Pull requests never add entries.
+      - uses: actions/cache/save@v5.1.0
+        if: ${{ github.event_name != 'pull_request' && steps.crates.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-test-crates-v2-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
       - run: cargo test --release --locked
         working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       # The same tests the Node checks pass, with the checks answered by the engine built above.
       - name: Typed checks through the engine
         run: >-
@@ -105,6 +145,21 @@ jobs:
         env:
           NITPICKER_STRUCTURE_ENGINE: required
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
+      # The other TypeScript tests take whichever answers, so both are pinned here.
+      - name: Unused code checks through the engine
+        run: >-
+          npx vitest run --config vitest.config.mts
+          languages/typescript/adapters/quality-areas/knip
+          languages/typescript/preset/unused-api/integration/test-only-exports.test.mts
+        env:
+          NITPICKER_DEAD_CODE_ENGINE: required
+      - name: Unused code checks through knip
+        run: >-
+          npx vitest run --config vitest.config.mts
+          languages/typescript/adapters/quality-areas/knip
+          languages/typescript/preset/unused-api/integration/test-only-exports.test.mts
+        env:
+          NITPICKER_DEAD_CODE_ENGINE: 'off'
       - name: Java reuse facts through the engine
         run: npx vitest run --config vitest.config.mts languages/java/adapters/reuse languages/java/adapters/near-duplicates
         env:
@@ -115,7 +170,7 @@ jobs:
         env:
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
       - name: Fact-rule solver questions through the engine
-        run: npx vitest run --config vitest.config.mts shared/logic/sync shared/rules/decided shared/rules/shorter shared/rules/facts
+        run: npx vitest run --config vitest.config.mts shared/logic shared/near-duplicates/proof shared/rules/decided shared/rules/shorter shared/rules/facts
         env:
           NITPICKER_SOLVER_ENGINE: required
 

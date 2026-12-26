@@ -3,8 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../shared/values/readers.mts';
-import { DUPLICATES_TOOL } from '../../../core/tooling/jscpd/run-jscpd.mts';
-import { jscpdVersion } from './test-support/views/tools-test-views.mts';
+import { DUPLICATES_TOOL, jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
 import { PYTEST_PROBE } from './execution/python-test-runner.mts';
 import { MUTMUT_VERSION_PROBE } from './mutation/python-mutation.mts';
 import { stubCallsLog } from './test-support/runs/calls-log.mts';
@@ -166,6 +165,25 @@ describe('Python analyzer', () => {
       PYTHON_ANALYZER_NAME,
       '--project-root',
       '/snapshot',
+      '--live-root',
+      '/live',
+    ]);
+  });
+
+  it('hands the mutation scope to the mutation part only', () => {
+    const context = {
+      projectRoot: '/snapshot',
+      liveProjectRoot: '/live',
+      toolRoot: '/tool',
+      baselineMovesFile: undefined,
+      mutationScope: ['src/a.py'],
+    };
+
+    expect(createMutationAnalyzer().createInvocation(context).args.slice(-2)).toEqual([
+      '--mutation-scope',
+      '["src/a.py"]',
+    ]);
+    expect(createPythonAnalyzer().createInvocation(context).args.slice(-2)).toEqual([
       '--live-root',
       '/live',
     ]);

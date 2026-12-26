@@ -1,16 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { readOptional } from '../../../../shared/filesystem.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
+import type { TestRunTime, TestTimeLimits } from './slow-test-rules.mts';
+import type { Layout } from '../typed/head-policy.mts';
+import { exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
 import {
-  type TestRunTime,
-  type TestTimeLimits,
-  exceptionMatcher,
   slowestRuns,
   slowTestBudget,
   slowTestFindings,
   slowTestLimits,
-} from './slow-test-rules.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../typed/head-policy.mts';
+} from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
+import { readHeadPolicy, readLayout } from '../../preset/head-policy.mts';
 import type { Finding } from '../static-checks/shared.mts';
 import type { TestOptions, TestReport } from '../test-runners/typed/runner-types.mts';
 import { type TestCall, testCallsOf } from './test-calls.mts';
@@ -32,17 +32,14 @@ type Retime = (
 
 const SLOW_TEST_TOOL = 'test-runtime';
 
-function readOptional(root: string | undefined, file: string): string | undefined {
-  const absolute = root === undefined ? undefined : path.join(root, file);
-  return absolute !== undefined && existsSync(absolute)
-    ? readFileSync(absolute, 'utf8')
-    : undefined;
-}
-
 function matchedCalls(file: string, text: string, name: string): TestCall[] {
   const matched = testCallsOf(file, text).filter((call) => call.matcher.test(name));
   const named = matched.filter((call) => !call.dynamic);
   return named.length > 0 ? named : matched;
+}
+
+function callKey({ key, text }: TestCall): string {
+  return JSON.stringify([key, text]);
 }
 
 function isEdited({
@@ -58,17 +55,15 @@ function isEdited({
     return true;
   }
   const matched = matchedCalls(run.file, head, run.name);
-  if (matched.length === 0 || matched.every((call) => call.fileLevel)) {
+  if (matched.every((call) => call.fileLevel)) {
     return head !== base;
   }
-  const baseCalls = testCallsOf(run.file, base);
-  return matched.some(
-    (call) => !baseCalls.some((old) => old.key === call.key && old.text === call.text),
-  );
+  const baseCalls = new Set(testCallsOf(run.file, base).map(callKey));
+  return matched.some((call) => !baseCalls.has(callKey(call)));
 }
 
 function slowRuns(
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   { options, limits, exceptions, layout }: SlowTestSettings,
 ): TestRunTime[] {
   const budget = slowTestBudget(limits);
@@ -113,7 +108,7 @@ function findingsFor(run: TestRunTime, { options, limits, layout }: SlowTestSett
 
 export async function readSlowTestFindings(
   options: TestOptions,
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   retime: Retime = retimeWithoutCoverage,
 ): Promise<Finding[]> {
   if (options.snapshot === 'base') {

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-pipe-dropping-errors.mts';
 
 const tester = typescriptRuleTester();
 const FS =
@@ -10,7 +9,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'dropsErrors' as const }] };
 }
 
-tester.run('no-pipe-dropping-errors', rule, {
+tester.run('no-pipe-dropping-errors', {
   valid: [
     `${FS} export function run(a, b) { fs.createReadStream(a).pipe(fs.createWriteStream(b)); }`,
     `${FS} export function run(a, b) { pipeline(fs.createReadStream(a), fs.createWriteStream(b), done); }`,
@@ -62,4 +61,28 @@ tester.run('no-pipe-dropping-errors', rule, {
       "import * as fs from 'fs'; export const run = (bucket, sink) => bucket.file('x').createReadStream().pipe(sink).on('finish', done);",
     ),
   ],
+});
+
+const run = (body: string) => `${FS} export function run(a, res) { ${body} }`;
+
+tester.run('no-pipe-dropping-errors with unusual stream expressions', {
+  valid: [
+    run('const mid = fs.createReadStream(a).pipe(); mid.pipe(res).on("finish", done);'),
+    run('const input = new (pick())(a); input.pipe(res).on("finish", done);'),
+    run('const input = new Unknown(a); input.pipe(res).on("finish", done);'),
+    run('fs.createReadStream(a).pipe(res)[method]("finish", done);'),
+    run('fs.createReadStream(a).pipe(res).listen;'),
+    run('return fs.createReadStream(a).pipe().pipe(res);'),
+    run('return fs.createReadStream(a).pipe(res).writableEnded;'),
+    run('fs.createReadStream(a).pipe(res)[0]("finish", done);'),
+  ],
+  invalid: [
+    run(
+      'fns[0](); const mid = fs.createReadStream(a).pipe(res); mid.pipe(res).on("finish", done);',
+    ),
+    run(
+      'const input = fs.createReadStream(a); input[method]("error", fail); return input.pipe(createGzip()).pipe(res);',
+    ),
+    'export const run = (a, res) => Readable.from(a).pipe(res).on("finish", done);',
+  ].map((code) => invalid(code)),
 });

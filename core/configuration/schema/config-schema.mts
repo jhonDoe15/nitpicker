@@ -1,13 +1,18 @@
-import { SCHEMA_KEY, THRESHOLD_KEYS, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
+import {
+  SCHEMA_KEY,
+  THRESHOLD_KEYS,
+  TYPESCRIPT_ONLY_KEYS,
+  THRESHOLD_PRESETS,
+} from '../../../shared/config.mts';
 import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
-import { GRADLE_PRESETS } from '../../../languages/java/catalog/gradle-presets.mts';
-import { NATIVE_LINE_LENGTH } from '../../../languages/java/catalog/java-config.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { KEYS, NITPICKER_RULES, SUPPORTED_PRESETS } from '../validate.mts';
 import { HEAD_NAMES } from '../project-checks/project-config.mts';
 import { LAYOUT_KEYS, layoutKeysFor } from '../scopes/layout-settings.mts';
 import * as areas from './area-schemas.mts';
 import * as languageAreas from './languages/language-schemas.mts';
+import * as ruleAreas from './languages/rule-schemas.mts';
 import { conventionProperties, history, protocols, spring } from './setting-schemas.mts';
 import {
   exceptionDefinitions,
@@ -30,9 +35,18 @@ import {
   without,
   type JsonSchema,
 } from './schema-parts.mts';
-import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
-import { toolKeysByPreset, tools, toolsByPreset } from './tools-schema.mts';
+
+const PYTHON = 'python';
+const TYPESCRIPT = 'typescript';
+import type { SchemaTable } from '../views/schema-views.mts';
+import { keysByTool, tools, toolsByPreset } from './tools-schema.mts';
+import { toolSettingKeysOf } from '../tool-settings.mts';
+import { required } from '../../../shared/values/required.mts';
 import { MAX_TIMER_MS, MINUTE_MS } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const GRADLE_PRESETS: readonly string[] = DESCRIPTORS.java.settings.presets;
+const NATIVE_LINE_LENGTH = DESCRIPTORS.java.settings.nativeLineLength;
 
 export const SCHEMA_URL =
   'https://raw.githubusercontent.com/jhonDoe15/nitpicker/main/spec/config.schema.json';
@@ -76,6 +90,7 @@ const TOP_LEVEL: SchemaTable = {
     minItems: 1,
     items: projectPath,
   },
+  rules: ruleAreas.rules,
   analyzerTimeoutMinutes: {
     description:
       'Minutes each named analyzer may run before it is stopped. A deadline is not policy: it leaves the policy hash alone.',
@@ -148,10 +163,10 @@ const TOP_LEVEL: SchemaTable = {
 
 function unavailableKeys(preset: string): string[] {
   return [
-    ...(preset === 'typescript'
+    ...(preset === TYPESCRIPT
       ? []
       : SCOPE_KEYS.filter((key) => preset !== 'javascript' || key !== 'react')),
-    ...(preset === 'python' ? [] : ['python']),
+    ...(preset === PYTHON ? [] : [PYTHON]),
     ...(preset === 'kotlin' ? [] : ['kotlin']),
     ...(preset === 'go' ? [] : ['go']),
     ...(GRADLE_PRESETS.includes(preset) ? [] : ['spring', 'java']),
@@ -177,10 +192,10 @@ const RULE_RESTRICTIONS: SchemaTable = {
 };
 
 function exceptionsFor(preset: string): JsonSchema {
-  if (preset === 'python') {
+  if (preset === PYTHON) {
     return { items: { allOf: [pythonTopLevelRestriction, pathProblemRestriction] } };
   }
-  return ['typescript', 'javascript'].includes(preset)
+  return [TYPESCRIPT, 'javascript'].includes(preset)
     ? {
         items: {
           allOf: typescriptRestrictions,
@@ -195,10 +210,10 @@ function forbidding(key: string, forbidden: readonly string[]): JsonSchema {
 }
 
 function toolRestrictions(preset: string): JsonSchema {
-  const forbidden = forbid(without(toolsByPreset[preset] ?? [], Object.keys(tools.properties)));
-  const narrowed = [...(toolKeysByPreset[preset] ?? [])].flatMap(
+  const forbidden = forbid(without(textsOf(toolsByPreset[preset]), Object.keys(tools.properties)));
+  const narrowed = [...toolSettingKeysOf(preset)].flatMap(
     ([tool, keys]): [string, JsonSchema][] => {
-      const extra = without(keys, Object.keys(tools.properties[tool]?.properties ?? {}));
+      const extra = without(keys, textsOf(keysByTool.get(tool)));
       return extra.length === 0 ? [] : [[tool, { properties: forbid(extra) }]];
     },
   );
@@ -212,51 +227,30 @@ function presetProperties(preset: string): JsonSchema {
     tools: { properties: toolRestrictions(preset) },
     conventions: conventionProperties(conventionDefinitions(preset)),
     exceptions: exceptionsFor(preset),
+    ...ruleAreas.rulesFor(preset),
     ...forbid(unavailableKeys(preset)),
   };
 }
 
 const CO_CHANGE_ON = { coChange: true };
 
-function coChangeOnlyLayout(preset: string): JsonSchema[] {
-  const keys = without(layoutKeysFor(preset), layoutKeysFor(preset, CO_CHANGE_ON));
-  return keys.length === 0
-    ? []
-    : [
-        {
-          if: {
-            not: {
-              required: ['history'],
-              properties: {
-                history: { required: ['coChange'], properties: { coChange: { const: true } } },
-              },
-            },
-          },
-          then: { properties: { layout: { properties: forbid(keys) } } },
-        },
-      ];
-}
-
 function presetBlock(preset: string): JsonSchema {
-  const layoutRules = coChangeOnlyLayout(preset);
   return {
     if:
-      preset === 'typescript'
+      preset === TYPESCRIPT
         ? { properties: { preset: { const: preset } } }
         : { properties: { preset: { const: preset } }, required: ['preset'] },
-    then: {
-      properties: presetProperties(preset),
-      ...(layoutRules.length === 0 ? {} : { allOf: layoutRules }),
-    },
+    then: { properties: presetProperties(preset) },
   };
 }
 
 function topLevelProperties(): JsonSchema {
-  const missing = KEYS.filter((key) => TOP_LEVEL[key] === undefined);
-  if (missing.length > 0) {
-    throw new Error(`The config schema has no entry for ${missing.join(', ')}`);
-  }
-  return Object.fromEntries([SCHEMA_KEY, ...KEYS].map((key) => [key, TOP_LEVEL[key]]));
+  return Object.fromEntries(
+    [SCHEMA_KEY, ...KEYS].map((key) => [
+      key,
+      required(TOP_LEVEL[key], `config schema entry ${key}`),
+    ]),
+  );
 }
 
 export function buildConfigSchema(): JsonSchema {

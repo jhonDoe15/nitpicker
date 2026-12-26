@@ -5,7 +5,10 @@ use std::any::{Any, TypeId};
 
 impl Types {
     pub fn take_store<T: Default + 'static>(&mut self) -> T {
-        self.stores.remove(&TypeId::of::<T>()).and_then(|stored| stored.downcast::<T>().ok()).map(|stored| *stored).unwrap_or_default()
+        self.stores
+            .remove(&TypeId::of::<T>())
+            .and_then(|stored| stored.downcast::<T>().ok())
+            .map_or_default(|stored| *stored)
     }
 
     pub fn put_store<T: 'static>(&mut self, value: T) {

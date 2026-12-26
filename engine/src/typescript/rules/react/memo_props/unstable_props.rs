@@ -12,16 +12,21 @@ const WITHOUT_COMPILER: &str = "without-react-compiler";
 const SKIPPED_PROPS: [&str; 4] = ["", "key", "ref", "children"];
 const BODY_ADVICE: &str = "Pass values that stay the same between renders.";
 const LIST_ADVICE: &str = "Hooks cannot be called in a list callback: pass the item and a handler that stays the same between renders and let the row build the rest, or move the row into its own component that builds these values with the hooks named above.";
-const JS_SPACE: &str = r"[\t\n\x0B\x0C\r \u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
+const JS_SPACE: &str =
+    r"[\t\n\x0B\x0C\r \u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
 
 static HOOK_CALL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"(?-u:\b)use(?:[A-Z][A-Za-z0-9_]*)?{JS_SPACE}*(?:<[^()]*>)?\(")).expect("pattern")
+    Regex::new(&format!(
+        r"(?-u:\b)use(?:[A-Z][A-Za-z0-9_]*)?{JS_SPACE}*(?:<[^()]*>)?\("
+    ))
+    .expect("pattern")
 });
 
 fn stable_form(kind: UnstableKind) -> &'static str {
     match kind {
         UnstableKind::Object => "object: move it to module level or build it with `useMemo`",
         UnstableKind::Array => "array: move it to module level or build it with `useMemo`",
+        UnstableKind::EmptyArray => "array: keep the empty one at module level",
         UnstableKind::Function => "function: wrap it in `useCallback`",
         UnstableKind::Element => "element: build it with `useMemo`",
     }
@@ -34,15 +39,24 @@ fn has_rendered_children(element: Node) -> bool {
 fn attribute_value(attribute: Node) -> Option<Node> {
     let value = attribute.node("value")?;
     if value.is("JSXExpressionContainer") {
-        return value.node("expression").filter(|expression| !expression.is("JSXEmptyExpression"));
+        return value
+            .node("expression")
+            .filter(|expression| !expression.is("JSXEmptyExpression"));
     }
     value.is("JSXElement").then_some(value)
 }
 
 fn own_attributes(opening: Node) -> Vec<Node> {
     let attributes = opening.nodes("attributes");
-    let after = attributes.iter().rposition(|attribute| attribute.is("JSXSpreadAttribute")).map_or(0, |last| last + 1);
-    attributes[after..].iter().copied().filter(|attribute| attribute.is("JSXAttribute")).collect()
+    let after = attributes
+        .iter()
+        .rposition(|attribute| attribute.is("JSXSpreadAttribute"))
+        .map_or(0, |last| last + 1);
+    attributes[after..]
+        .iter()
+        .copied()
+        .filter(|attribute| attribute.is("JSXAttribute"))
+        .collect()
 }
 
 fn unstable_props(scopes: &Scopes, opening: Node, render_functions: &[Node]) -> Vec<(String, UnstableKind)> {
@@ -52,18 +66,35 @@ fn unstable_props(scopes: &Scopes, opening: Node, render_functions: &[Node]) -> 
     own_attributes(opening)
         .into_iter()
         .filter_map(|attribute| {
-            let name = attribute.node("name").filter(|name| name.is("JSXIdentifier")).and_then(|name| name.name()).unwrap_or_default();
-            let value = if SKIPPED_PROPS.contains(&name.as_ref()) { None } else { attribute_value(attribute) }?;
+            let name = attribute
+                .node("name")
+                .filter(|name| name.is("JSXIdentifier"))
+                .and_then(|name| name.name())
+                .unwrap_or_default();
+            let value = if SKIPPED_PROPS.contains(&name.as_ref()) {
+                None
+            } else {
+                attribute_value(attribute)
+            }?;
             Some((name.into_owned(), unstable_kind_of(scopes, value, render_functions)?))
         })
         .collect()
 }
 
-fn is_memo_component(scopes: &Scopes, facts: &Arc<crate::typescript::rules::react::module_values::Facts>, name: Node) -> bool {
-    let Some(Resolved::Value { facts, shape: Shape::Call { callee, argument_count } }) = module_value_of(scopes, facts, name) else {
+fn is_memo_component(
+    scopes: &Scopes,
+    facts: &Arc<crate::typescript::rules::react::module_values::Facts>,
+    name: Node,
+) -> bool {
+    let Some(Resolved::Value {
+        facts,
+        shape: Shape::Call { callee, argument_count },
+    }) = module_value_of(scopes, facts, name)
+    else {
         return false;
     };
-    callee_binding(&facts, &callee).is_some_and(|binding| binding.source == "react" && binding.name == "memo") && argument_count == 1
+    callee_binding(&facts, &callee).is_some_and(|binding| binding.source == "react" && binding.name == "memo")
+        && argument_count == 1
 }
 
 fn can_render_again(context: &Context, component: Node) -> bool {
@@ -75,12 +106,16 @@ pub fn check(context: &mut Context) {
     let facts = std::cell::OnceCell::new();
     let mut found = Vec::new();
     for opening in view.nodes().filter(|node| node.is("JSXOpeningElement")) {
-        let Some(name) = opening.node("name").filter(|name| name.is("JSXIdentifier")) else { continue };
+        let Some(name) = opening.node("name").filter(|name| name.is("JSXIdentifier")) else {
+            continue;
+        };
         if opening.parent().is_some_and(has_rendered_children) {
             continue;
         }
         let chain = render_functions_of(opening);
-        let renders_again = chain.last().is_some_and(|component| can_render_again(context, *component));
+        let renders_again = chain
+            .last()
+            .is_some_and(|component| can_render_again(context, *component));
         let render_functions = if renders_again { chain } else { Vec::new() };
         let unstable = unstable_props(scopes, opening, &render_functions);
         if unstable.is_empty() {
@@ -91,17 +126,30 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let component = name.name().unwrap_or_default();
-        let advice = if render_functions.len() > 1 { LIST_ADVICE } else { BODY_ADVICE };
-        let props: Vec<String> = unstable.iter().map(|(prop, kind)| format!("`{prop}` ({})", stable_form(*kind))).collect();
+        let advice = if render_functions.len() > 1 {
+            LIST_ADVICE
+        } else {
+            BODY_ADVICE
+        };
+        let props: Vec<String> = unstable
+            .iter()
+            .map(|(prop, kind)| format!("`{prop}` ({})", stable_form(*kind)))
+            .collect();
         let text = format!(
-            "`{component}` is wrapped in `memo`, but it is given a new value on every render for {}, so the \
-             comparison never succeeds and `memo` only adds cost. {advice} When the component should render every \
-             time its parent does, remove `memo` from it.",
+            "`{component}` is wrapped in `memo`, but it is given a new value for {} on each render that makes it \
+             (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds \
+             cost. {advice} When the component should render every time its parent does, remove `memo` from it.",
             props.join(", ")
         );
         found.push((opening.start(), opening.end(), text));
     }
     for (start, end, text) in found {
-        context.report_when(RULE, start, Some(end), text, vec![(WITHOUT_COMPILER.to_string(), String::new())]);
+        context.report_when(
+            RULE,
+            start,
+            Some(end),
+            text,
+            vec![(WITHOUT_COMPILER.to_string(), String::new())],
+        );
     }
 }

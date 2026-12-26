@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectJavaReport } from '../../java-diff.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import {
+  NO_ENGINE_REASON,
+  engineNoticeMessage,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
 
 /** The build tool to run, by its command: `{ gradle }` or `{ maven }`. */
 export type BuildCommand = { readonly gradle: string } | { readonly maven: string };
@@ -91,7 +95,13 @@ export function errorProneRun(
   const project = mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-start-'));
   const reportDirectory = mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-start-reports-'));
   cpSync(fixture, project, { recursive: true });
-  const report = collectJavaReport(project, { ...build, policy: {}, reportDirectory, environment });
+  const report = collectJavaReport(project, {
+    ...build,
+    policy: {},
+    reportDirectory,
+    environment,
+    resolveOverlaps: (reported) => reported,
+  });
   return startRunOf(report, { build, project, reportDirectory });
 }
 
@@ -99,4 +109,45 @@ export function removeFolders(runs: readonly Pick<StartRun, 'folders'>[]): void 
   for (const directory of runs.flatMap(({ folders }) => folders)) {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+const ENGINE_DEPARTURES: readonly RegExp[] = [
+  /^InterruptedExceptionSwallowed \S+ This method can throw InterruptedException but declares that it throws /u,
+];
+
+export function withoutEngineDepartures(rows: readonly string[]): string[] {
+  return rows.filter((row) => !ENGINE_DEPARTURES.some((departure) => departure.test(row)));
+}
+
+export function engineOffNotice(unchecked: string, label: string): string {
+  return engineNoticeMessage({
+    step: '',
+    tool: '',
+    unchecked,
+    label,
+    reason: NO_ENGINE_REASON,
+    failed: false,
+  });
+}
+
+export const DESIGN_ENGINE_NOTICES: readonly string[] = [
+  engineOffNotice(
+    'One condition on a Java type, or one conversion between two types, written again',
+    'the check for conditions and conversions written again',
+  ),
+  engineOffNotice('The shallow-module rule', 'another check'),
+  engineOffNotice(
+    [
+      'Regexes, lists and schema types written twice, second libraries, copies of library functions,',
+      'repeated hook logic, repeated blocks, conflicting defaults and unread settings',
+    ].join(' '),
+    'the check for restated formats, lists and schemas, libraries, hook logic, repeated blocks, defaults and unread settings',
+  ),
+];
+
+export function byErrorProne(notes: readonly string[]): [string[], string[]] {
+  return [
+    notes.filter((note) => note.startsWith('Error Prone ')),
+    notes.filter((note) => !note.startsWith('Error Prone ')),
+  ];
 }

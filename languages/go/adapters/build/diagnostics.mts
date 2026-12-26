@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { moduleFileText } from '../execution/go-module.mts';
-import { formatAgnosticText, hash, occurrenceCounter } from '../typed/shared-readers.mts';
+import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
+import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import type { Diagnostic, FindingRow, SourcePosition } from '../go-types.mts';
 
 const POSITION = /^(.+\.go):(\d+)(?::(\d+))?$/u;
@@ -49,13 +50,13 @@ export function diagnosticFindings(
   const seen = new Set();
   return diagnostics.flatMap(
     ({ tool, rule, file, line, column, message, classification = 'enforceable' }) => {
-      const exact = `${tool}\0${rule}\0${file}\0${String(line)}\0${String(column)}\0${message}`;
+      const exact = JSON.stringify([tool, rule, file, line, column, message]);
       if (seen.has(exact)) {
         return [];
       }
       seen.add(exact);
       const subject = hash(`${message.replace(LINE_REFERENCE, '')}\0${sourceLine(file, line)}`);
-      const occurrence = nextOccurrence(`${tool}\0${rule}\0${file}\0${subject}`);
+      const occurrence = nextOccurrence(JSON.stringify([tool, rule, file, subject]));
       return [
         {
           tool,

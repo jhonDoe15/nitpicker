@@ -1,6 +1,6 @@
 import { WRITE_VERB } from '../../transactions/writes.mts';
 import { report, symbolOf } from '../../spring-scopes.mts';
-import { BATCH_WRITES, STANDARD_WRITES } from '../data-types.mts';
+import { BATCH_WRITES, STANDARD_WRITES } from '../../types/data-types.mts';
 import { saveInLoopHelpers } from './saves-in-loop.mts';
 import { loopVariable, oneElement, oneElementSource, queryUpdate } from './updates.mts';
 import {
@@ -127,14 +127,21 @@ function oneElementLocal(view: SpringView, invocation: InvocationFact, text: str
         singleRow(view, invocation, changes[0]);
 }
 
+function batchesOne(view: SpringView, invocation: InvocationFact): boolean {
+  const [only, ...rest] = invocation.arguments;
+  return (
+    only !== undefined &&
+    rest.length === 0 &&
+    (oneElement(only.text) || oneElementLocal(view, invocation, only.text.trim()))
+  );
+}
+
 function batchOfOne(view: SpringView): Reported[] {
   return view.file.invocations
     .filter(
       (invocation) =>
         BATCH_WRITES.has(invocation.name) &&
-        invocation.arguments.length === 1 &&
-        (oneElement(invocation.arguments[0]?.text ?? '') ||
-          oneElementLocal(view, invocation, (invocation.arguments[0]?.text ?? '').trim())) &&
+        batchesOne(view, invocation) &&
         repositoryReceiver(view, invocation) &&
         inLoop(view, invocation.scope),
     )

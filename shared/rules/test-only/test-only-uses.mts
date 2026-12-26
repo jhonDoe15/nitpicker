@@ -1,9 +1,10 @@
-import { groupBy, reexportSteps } from '../facts/fact-graph.mts';
-import { packageLookup, roleLookup } from '../facts/reuse-modules.mts';
+import { groupBy, reexportSteps } from '../facts/graph/fact-graph.mts';
+import { packageLookup, roleLookup } from '../facts/graph/reuse-modules.mts';
 import { NEUTRAL_TEST_ONLY_MESSAGES, testOnlyFindings } from './test-only-judgement.mts';
 import type { Finding } from '../../values/findings.mts';
 import { appendAll } from '../../lists/lists.mts';
-import type { ReexportStep } from '../facts/fact-graph.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
+import type { ReexportStep } from '../facts/graph/fact-graph.mts';
 import type {
   FactDefinition,
   FactImport,
@@ -49,7 +50,7 @@ function recordStep(graph: UseGraph, step: ReexportStep, role: string): Reexport
     addRole(graph.starred, step.file, role);
   }
   if (local !== undefined) {
-    addRole(graph.named, `${step.file}\0${local}`, role);
+    addRole(graph.named, JSON.stringify([step.file, local]), role);
     return [];
   }
   return reexportSteps(graph.reexports.get(step.file) ?? [], step.name);
@@ -59,7 +60,7 @@ function recordUses(graph: UseGraph, start: ReexportStep, role: string): void {
   const seen = new Set<string>();
   const pending = [start];
   for (const step of pending) {
-    const visit = `${step.file}\0${step.name}`;
+    const visit = JSON.stringify([step.file, step.name]);
     if (!seen.has(visit)) {
       seen.add(visit);
       appendAll(pending, recordStep(graph, step, role));
@@ -85,7 +86,7 @@ function usesOf({
     named: new Map<string, Set<string>>(),
   };
   for (const record of imports.filter(({ reexport }) => !reexport)) {
-    const role = record.role ?? 'production';
+    const role = present(record.role);
     addRole(graph.loaded, record.to, role);
     for (const { name } of record.names) {
       recordUses(graph, { file: record.to, name }, role);
@@ -110,7 +111,7 @@ function definitionCandidates(
         entry !== true && (exported || (exportNames ?? []).length > 0),
     )
     .filter(({ name }) =>
-      isTestOnly(new Set([...(graph.named.get(`${file}\0${name}`) ?? []), ...starred])),
+      isTestOnly(new Set([...(graph.named.get(JSON.stringify([file, name])) ?? []), ...starred])),
     )
     .map(({ name, kind, line, exportNames }) => ({
       file,
@@ -145,12 +146,12 @@ export function testOnlyFactFindings(
 ): Finding[] {
   const packageOf = packageLookup(facts.packages);
   const roleOf = roleLookup(facts.modules);
-  const definitions = (facts.definitions ?? []).filter(({ file }) => roleOf(file) !== 'test');
+  const definitions = present(facts.definitions).filter(({ file }) => roleOf(file) !== 'test');
   return testOnlyFindings(
     testOnlyCandidates({
-      modules: facts.modules ?? [],
+      modules: present(facts.modules),
       definitions,
-      imports: facts.imports ?? [],
+      imports: present(facts.imports),
     }),
     {
       analyzerName,

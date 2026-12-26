@@ -1,6 +1,11 @@
 import path from 'node:path';
-import { readSpringConfigFindings } from '../../spring/java-spring.mts';
-import { type Findings, findingsFrom } from '../test-coverage/coverage-findings.mts';
+import { runsJpa } from '../../spring/spring-config-files.mts';
+import type { JpaRoots } from '../../spring/typed/spring-types.mts';
+import { findingsOf, type JavaFinding } from '../../typed/java-values.mts';
+import {
+  type AfterBuildRun,
+  startAfterBuild,
+} from '../../../builds/reuse-ahead/after-build/after-build.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
@@ -19,12 +24,41 @@ function baselineRootOf(options: Options): string | undefined {
     : undefined;
 }
 
-export function springFindings(projectRoot: string, manifest: unknown, options: Options): Findings {
-  return fieldOf(manifest, 'spring') === true
-    ? findingsFrom(readSpringConfigFindings, projectRoot, {
-        ...fieldsOf(manifest),
-        sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
-        baselineRoot: baselineRootOf(options),
-      })
-    : [];
+export function jpaModules(modules: readonly unknown[]): JpaRoots | undefined {
+  const manifests = modules.map((module) => fieldOf(module, 'manifest'));
+  const able = manifests.filter((manifest) => runsJpa(listsOf(manifest, 'springClasspath')));
+  return able.length === manifests.length
+    ? undefined
+    : {
+        sourceRoots: able.flatMap((manifest) =>
+          listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'),
+        ),
+        resourceRoots: able.flatMap((manifest) => listsOf(manifest, 'resourceRoots')),
+      };
+}
+
+export function startSpringFindings(
+  projectRoot: string,
+  {
+    manifest,
+    options,
+    modules = [],
+  }: {
+    readonly manifest: unknown;
+    readonly options: Options;
+    readonly modules?: readonly unknown[];
+  },
+  run?: AfterBuildRun,
+): () => JavaFinding[] {
+  if (fieldOf(manifest, 'spring') !== true) {
+    return () => [];
+  }
+  const given = {
+    ...fieldsOf(manifest),
+    sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
+    baselineRoot: baselineRootOf(options),
+    jpaModules: jpaModules(modules),
+  };
+  const read = startAfterBuild('spring', { projectRoot, options: given }, run);
+  return () => findingsOf(read());
 }

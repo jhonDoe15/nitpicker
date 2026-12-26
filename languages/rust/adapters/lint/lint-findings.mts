@@ -2,14 +2,19 @@ import path from 'node:path';
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import {
+  LIBRARY_ONLY,
   OUTSIDE_ENTRY_POINTS,
   OUTSIDE_TESTS,
   RESTRICTION_ON,
+  RUSTC_ON,
 } from '../../catalog/clippy-lints.mts';
+import { asksForCertain } from '../rules/certain-results/certain-results.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
+import { projectDenials } from './denied-lints.mts';
 import type { Diagnostic, FindingRow, RustSource } from '../rust-types.mts';
 
 const ENTRY_KINDS = new Set(['bin', 'example', 'custom-build']);
+const LIBRARY_KINDS = new Set(['lib', 'rlib', 'dylib', 'cdylib', 'staticlib']);
 const LINE_REFERENCE = /\d+/gu;
 const CLIPPY = 'clippy';
 const CLIPPY_DOCS = 'https://rust-lang.github.io/rust-clippy/stable/index.html';
@@ -24,12 +29,18 @@ function shownMessage({ tool, rule, message }: Diagnostic): string {
       reason === undefined ? `See ${CLIPPY_DOCS}#${rule}` : `The preset turns this on: ${reason}.`;
     return `${message} (clippy::${rule}). ${why} ${EXCEPTION_HINT}`;
   }
-  return tool === 'rustc' ? `${message} (${rule}). See ${RUSTC_DOCS}. ${EXCEPTION_HINT}` : message;
+  if (tool !== 'rustc') {
+    return message;
+  }
+  const reason = RUSTC_ON[rule];
+  const why = reason === undefined ? `See ${RUSTC_DOCS}` : `The preset turns this on: ${reason}`;
+  return `${message} (${rule}). ${why}. ${EXCEPTION_HINT}`;
 }
 
 type Scope = {
   readonly projectRoot: string;
   readonly sources: ReadonlyMap<string, RustSource>;
+  readonly certain: ReadonlySet<string>;
 };
 
 function isEntryPoint(diagnostic: Diagnostic, projectRoot: string): boolean {
@@ -46,9 +57,19 @@ function inTests(diagnostic: Diagnostic, sources: ReadonlyMap<string, RustSource
   return source !== undefined && isTestLine(source, diagnostic.line);
 }
 
-function inScope(diagnostic: Diagnostic, { projectRoot, sources }: Scope): boolean {
+function inLibrary(diagnostic: Diagnostic): boolean {
+  return diagnostic.target?.kinds.some((kind) => LIBRARY_KINDS.has(kind)) === true;
+}
+
+function inScope(diagnostic: Diagnostic, { projectRoot, sources, certain }: Scope): boolean {
+  if (LIBRARY_ONLY.includes(diagnostic.rule)) {
+    return inLibrary(diagnostic);
+  }
   if (diagnostic.tool !== CLIPPY) {
     return true;
+  }
+  if (asksForCertain(diagnostic, certain)) {
+    return false;
   }
   if (OUTSIDE_TESTS.includes(diagnostic.rule) && inTests(diagnostic, sources)) {
     return false;
@@ -65,8 +86,9 @@ function lineText(sources: ReadonlyMap<string, RustSource>, file: string, line: 
 export function lintFindings(diagnostics: readonly Diagnostic[], scope: Scope): FindingRow[] {
   const nextOccurrence = occurrenceCounter();
   const seen = new Set<string>();
+  const isDenied = projectDenials(diagnostics);
   return diagnostics
-    .filter((diagnostic) => inScope(diagnostic, scope))
+    .filter((diagnostic) => isDenied(diagnostic) || inScope(diagnostic, scope))
     .flatMap((diagnostic) => {
       const { tool, rule, file, line, column, message } = diagnostic;
       const exact = JSON.stringify([tool, rule, file, line, column, message]);

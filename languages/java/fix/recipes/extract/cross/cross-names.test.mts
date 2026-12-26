@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { BASE, appliedFiles, filesOf } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
+
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 function plan(files: readonly RecipeSource[], root = '/nonexistent') {
   const { fixes, notes = [] } = recipe.plan({ files, projectRoot: root });
@@ -71,7 +73,7 @@ describe('javaExtractNearDuplicateRecipe resolves the names of two files', () =>
     const config = 'package demo;\n\nclass Config {\n    int Date;\n}\n';
     const after = appliedFiles(files, fixes);
     const result = compileFilesStatus({ 'Adapter.java': BASE, 'Config.java': config, ...after });
-    expect([result.status, result.stderr.replace(/Picked up.*\n/u, '')]).toEqual([0, '']);
+    expect([result.status, result.stderr]).toEqual([0, '']);
   });
 
   it('declines two creators that would share a name and differ in their types', () => {

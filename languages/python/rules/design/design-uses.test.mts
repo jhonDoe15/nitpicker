@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../metrics/python-helpers.mts';
-import { designFacts, factsById } from './test-support/design-harness.mts';
+import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
+import { designFacts, designFactsIn, factsById } from './test-support/design-harness.mts';
 
 const POLICY = 'policy.py';
 const ACCOUNTS = 'accounts.py';
@@ -87,10 +90,36 @@ describe.skipIf(!pythonUsable())('the Python design producer decisions', () => {
   it.each([
     [
       'match_enum',
-      [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 24, otherwise: true }],
+      [
+        {
+          subject: STATUS,
+          groups: [['OPEN', 'PAID'], ['VOID']],
+          line: 24,
+          otherwise: true,
+          selects: true,
+        },
+      ],
     ],
-    ['match_literal', [{ subject: MODE, groups: [['fast'], ['slow', 'off']], line: 34 }]],
-    ['match_field', [{ subject: `${POLICY}#Order.kind`, groups: [['a'], ['b']], line: 58 }]],
+    [
+      'match_literal',
+      [{ subject: MODE, groups: [['fast'], ['slow', 'off']], line: 34, selects: true }],
+    ],
+    [
+      'match_field',
+      [{ subject: `${POLICY}#Order.kind`, groups: [['a'], ['b']], line: 58, selects: true }],
+    ],
+    [
+      'match_answers',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID']], line: 149, otherwise: true }],
+    ],
+    [
+      'match_answers_or_raises',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 166, otherwise: true }],
+    ],
+    [
+      'match_answers_partly',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID']], line: 157, otherwise: true, selects: true }],
+    ],
     [
       'chain_equality',
       [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 66, otherwise: true }],
@@ -163,7 +192,7 @@ describe.skipIf(!pythonUsable())('the Python design producer reads', () => {
           type: CUSTOMER,
           fields: ['active', 'balance', 'name', 'tier'],
           line: 39,
-          decided: ['active', 'balance', 'tier'],
+          decided: ['balance', 'tier'],
         },
       ],
     ],
@@ -227,5 +256,62 @@ describe.skipIf(!pythonUsable())('the Python design producer owned state', () =>
 
     expect(fact.ownFields).toEqual(ownFields);
     expect(fact.returnsField).toEqual(returnsField);
+  });
+});
+
+const STORED = [
+  'return self._tier',
+  'return list(self._items)',
+  'return self._items.copy()',
+  'return cast(str, self._tier)',
+  'return self._tier or "none"',
+  'return self._data["tier"]',
+  'return self._money.value',
+  'value = self._tier; return value',
+  'assert self._tier; return self._tier',
+];
+const COMPUTED = [
+  'return self._balance < 0',
+  'return self._balance + 1',
+  'return not self._tier',
+  'return self._tier.startswith("g")',
+  'return len(self._items)',
+  'return self._balance and self._tier',
+];
+
+function decidedProperties(bodies: readonly string[]): unknown {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-stored-properties-'));
+  const properties = bodies.flatMap((body, at) => [
+    '    @property',
+    `    def p${String(at)}(self):`,
+    `        ${body}`,
+  ]);
+  const checks = bodies.map((_, at) => `    if account.p${String(at)}: pass`);
+  writeFileSync(
+    path.join(root, 'model.py'),
+    ['class Account:', ...properties, '    def charge(self): self._balance = 0'].join('\n'),
+  );
+  writeFileSync(
+    path.join(root, 'policy.py'),
+    ['from model import Account', 'def judge(account: Account):', ...checks].join('\n'),
+  );
+  const judged = designFactsIn(root).callables.find(({ id }) => id === 'policy.py#judge');
+  rmSync(root, { recursive: true, force: true });
+  return judged?.['reads'];
+}
+
+describe.skipIf(!pythonUsable())('which properties are stored state', () => {
+  it('counts a getter, also one that copies, casts or defaults what it returns', () => {
+    const fields = STORED.map((_, at) => `p${String(at)}`);
+
+    expect(decidedProperties(STORED)).toEqual([
+      { type: 'model.py#Account', fields, line: 3, decided: fields },
+    ]);
+  });
+
+  it('does not count a property that computes an answer', () => {
+    const fields = COMPUTED.map((_, at) => `p${String(at)}`);
+
+    expect(decidedProperties(COMPUTED)).toEqual([{ type: 'model.py#Account', fields, line: 3 }]);
   });
 });

@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Scanned,
-  type Subjected,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
-import { foundRuleSubjectLines as found } from '../typed/scan-found.mts';
-import {
-  genericNames as untypedGenericNames,
-  mutableModuleState as untypedMutableModuleState,
-} from './declarations.mts';
-
-const genericNames: (scanned: Scanned, context?: { file: string }) => Subjected[] =
-  untypedGenericNames;
-const mutableModuleState: Check<Subjected> = untypedMutableModuleState;
+import { scanKotlinSource } from '../kotlin-source.mts';
+import { foundRuleSubjectLines as found } from '../typed/test-support/scan-found.mts';
+import { genericNames, mutableModuleState } from './declarations.mts';
 
 describe('mutableModuleState', () => {
   it.each([
@@ -110,6 +98,14 @@ describe('genericNames', () => {
       'a type that implements one with the same ending',
       'package demo.orders\n\nclass OrderCacheHelper : CacheHelper\n',
     ],
+    [
+      'a type that implements a generic one with the same ending',
+      'package demo.orders\n\nclass OrderHelper(run: (Int) -> Int) : CacheHelper<Order, List<Long>>()\n',
+    ],
+    [
+      'a type with a comparison in a default',
+      'package demo.orders\n\nclass OrderHelper(on: Boolean = LIMIT > 0, a: Int) : CacheHelper()\n',
+    ],
     ['a word that only ends in the letters', 'package demo.orders\n\nclass Fulfillment\n'],
     ['a plural framework role', 'package demo.orders\n\nclass TransactionManagers\n'],
     ['a framework role typealias', 'package demo.orders\n\ntypealias LockManager = Foo\n'],
@@ -205,5 +201,18 @@ describe('genericNames', () => {
     const rules = foundIn(file, `package demo\n\n${source}`).map(([rule]) => rule);
 
     expect(rules).not.toContain('GenericFileName');
+  });
+});
+
+describe('a property header or a file name that says nothing', () => {
+  it.each(['var a b = 1\n', 'object Registry {\n    val a b = mutableListOf<Int>()\n}\n'])(
+    'reads no property from %j',
+    (source) => {
+      expect(found(mutableModuleState, source)).toEqual([]);
+    },
+  );
+
+  it('takes a file named only by a version for no generic name', () => {
+    expect(genericNames(scanKotlinSource('class Order\n'), { file: 'V2.kt' })).toEqual([]);
   });
 });

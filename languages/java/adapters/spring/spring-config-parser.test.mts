@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isProfileKey as isProfileKeyUntyped,
-  parseProperties as parsePropertiesUntyped,
-  parseYaml as parseYamlUntyped,
-  relaxKey as relaxKeyUntyped,
-} from './spring-config-parser.mts';
+import { isProfileKey, parseProperties, parseYaml, relaxKey } from './spring-config-parser.mts';
 
 type Entry = {
   readonly key: string;
@@ -13,11 +8,6 @@ type Entry = {
   readonly list: boolean;
 };
 type Documents = { entries: Entry[] }[];
-
-const isProfileKey: (key: string) => boolean = isProfileKeyUntyped;
-const parseProperties: (text: string) => Documents = parsePropertiesUntyped;
-const parseYaml: (text: string) => Documents = parseYamlUntyped;
-const relaxKey: (key: string) => string = relaxKeyUntyped;
 function entry(key: string, value: string, line: number, list = false): Entry {
   return { key, value, line, list };
 }
@@ -405,5 +395,16 @@ describe('isProfileKey', () => {
         'spring.profile',
       ].map(isProfileKey),
     ).toEqual([true, true, true, true, false, false]);
+  });
+});
+
+describe('parseYaml on broken or bare input', () => {
+  it('drops a flow map item without a value and reads past an unclosed quoted key', () => {
+    expect(flat(parseYaml('spring: {lazy, port: 1}\n"server: 2'))).toEqual([
+      [
+        ['spring.port', '1', 1],
+        ['"server', '2', 2],
+      ],
+    ]);
   });
 });

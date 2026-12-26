@@ -1,16 +1,20 @@
 //! The constructors javac adds or fills in: default, anonymous and record constructors, and `super()` calls.
-use super::{Build, parts};
+use super::Build;
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
-use crate::java::types::model::target;
 use crate::java::types::model::Type;
+use crate::java::types::model::target;
 use tree_sitter::Node;
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// A constructor body: javac puts `super();` first when it does not start with `this(...)` or `super(...)`.
     pub fn constructor_body(&mut self, body: Node<'t>, level: usize) {
         self.push(level, "BLOCK", Some(body.start_byte()), Some(body));
         let statements = super::statements(body);
-        if statements.first().is_none_or(|first| first.kind() != "explicit_constructor_invocation") {
+        if statements
+            .first()
+            .is_none_or(|first| first.kind() != "explicit_constructor_invocation")
+        {
             self.super_call(level + 1, Some(body.start_byte()), 0);
         }
         for statement in statements {
@@ -28,7 +32,13 @@ impl<'c, 't> Build<'c, 't> {
     }
 
     /// A constructor javac writes: a method at the class with the parameters and a body calling `super`.
-    pub fn made_constructor(&mut self, level: usize, at: Option<usize>, parameters: &[(usize, usize)], thrown: &[(usize, usize)]) {
+    pub fn made_constructor(
+        &mut self,
+        level: usize,
+        at: Option<usize>,
+        parameters: &[(usize, usize)],
+        thrown: &[(usize, usize)],
+    ) {
         self.push(level, "METHOD", at, None);
         self.push(level + 1, "MODIFIERS", None, None);
         self.null(level + 1);
@@ -60,13 +70,13 @@ impl<'c, 't> Build<'c, 't> {
         }
     }
 
-    pub fn components(&self, record: Node<'t>) -> Vec<Node<'t>> {
-        record.child_by_field_name("parameters").map(parts).unwrap_or_default()
+    pub fn components(record: Node<'t>) -> Vec<Node<'t>> {
+        record.child_by_field_name("parameters").map_or_default(code_children)
     }
 
     /// A record's members start with a field per component; a record without a canonical constructor gets one first.
     pub fn record_members(&mut self, record: Node<'t>, level: usize, at: Option<usize>, items: &[Node<'t>]) {
-        let components = self.components(record);
+        let components = Self::components(record);
         let mut declared = false;
         for item in items {
             match self.is_canonical(*item, &components) {
@@ -119,17 +129,25 @@ impl<'c, 't> Build<'c, 't> {
         if item.kind() == "compact_constructor_declaration" {
             return Some(true);
         }
-        let parameters = item.child_by_field_name("parameters").map(parts).unwrap_or_default();
+        let parameters = item.child_by_field_name("parameters").map_or_default(code_children);
         if item.kind() != "constructor_declaration" || parameters.len() != components.len() {
             return Some(false);
         }
         let shape = |node: Node| -> (Option<Type>, String) {
             let written = super::written_type(node);
-            let mut brackets = node.child_by_field_name("dimensions").map_or(0, |found| self.text(found).matches('[').count());
+            let mut brackets = node
+                .child_by_field_name("dimensions")
+                .map_or(0, |found| self.text(found).matches('[').count());
             brackets += usize::from(children(node).iter().any(|part| part.kind() == "..."));
-            let text: String = written.map_or("", |found| self.text(found)).split_whitespace().collect();
+            let text: String = written
+                .map_or("", |found| self.text(found))
+                .split_whitespace()
+                .collect();
             let kind = written.and_then(|found| self.context.resolver.type_node(found));
-            (kind.map(|kind| (0..brackets).fold(kind, |inner, _| Type::Array(Box::new(inner)))), format!("{text}{}", "[]".repeat(brackets)))
+            (
+                kind.map(|kind| (0..brackets).fold(kind, |inner, _| Type::Array(Box::new(inner)))),
+                format!("{text}{}", "[]".repeat(brackets)),
+            )
         };
         let mut same = true;
         for (one, other) in parameters.iter().zip(components) {
@@ -152,8 +170,13 @@ impl<'c, 't> Build<'c, 't> {
         let record = crate::engine::source::ancestor(method, &["record_declaration"]);
         self.modifiers(method, level + 1, None, &[]);
         self.null(level + 1);
-        for component in record.map(|record| self.components(record)).unwrap_or_default() {
-            self.copied_parameter(component, Some(component.start_byte()), Some(component.start_byte()), level + 1);
+        for component in record.map_or_default(Self::components) {
+            self.copied_parameter(
+                component,
+                Some(component.start_byte()),
+                Some(component.start_byte()),
+                level + 1,
+            );
         }
         self.null(level + 1);
         match method.child_by_field_name("body") {

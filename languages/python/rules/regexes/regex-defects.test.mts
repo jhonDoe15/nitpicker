@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ingestRulesReport } from '../../ingest/rules-report.mts';
-import { withHint } from '../typed/rule-hint-views.mts';
+import { withHint } from '../rule-hints.mts';
 
 function site(pattern: string, flags = '') {
   return {

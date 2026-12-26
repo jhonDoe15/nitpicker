@@ -1,12 +1,24 @@
 //! The syntax helpers the pattern and replacement rules share: unwrapping, constants, string values, operands.
-use crate::typescript::rules::signatures::{name_of, unwrap};
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-const WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
-const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
+const TYPE_WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const MAX_RESOLVE_DEPTH: usize = 8;
 
 /// `unwrapped`: the expression under type assertions and optional chains.
@@ -18,24 +30,16 @@ pub fn unwrapped(node: Node) -> Node {
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         let quasi = node.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
     None
-}
-
-/// `calleeNameOf`: a called name, or the property of a plain member callee.
-pub fn callee_name_of(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    (callee.is("MemberExpression") && !callee.flag("computed")).then(|| name_of(callee.node("property"))).flatten()
 }
 
 /// `operandsOf`: the operands of a chain of one operator, found level by level.
@@ -46,7 +50,8 @@ pub fn operands_of<'v>(root: Node<'v>, operator: &str) -> Vec<Node<'v>> {
     while index < pending.len() {
         let node = pending[index];
         index += 1;
-        let join = (node.is("LogicalExpression") || node.is("BinaryExpression")) && node.text("operator").as_deref() == Some(operator);
+        let join = (node.is("LogicalExpression") || node.is("BinaryExpression"))
+            && node.text("operator").as_deref() == Some(operator);
         match (join, node.node("left"), node.node("right")) {
             (true, Some(left), Some(right)) => pending.extend([left, right]),
             _ => operands.push(node),
@@ -59,12 +64,14 @@ fn unwrap_types(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
 
-fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
+pub fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
     if !node.is("Identifier") || depth > MAX_RESOLVE_DEPTH {
         return None;
     }
     let definitions = scopes.defs(scopes.variable_named(node)?);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let declaration = definition.node.parent()?;
     let constant = definition.kind == DefKind::Variable
         && declaration.text("kind").as_deref() == Some("const")
@@ -101,13 +108,20 @@ struct Picked<'v, T> {
 
 impl<T> Clone for Picked<'_, T> {
     fn clone(&self) -> Self {
-        Picked { lift: self.lift, parts: self.parts.clone() }
+        Picked {
+            lift: self.lift,
+            parts: self.parts.clone(),
+        }
     }
 }
 
 impl<'v, T: Clone> PickedOperands<'v, T> {
     pub fn new(operator: &'static str, pick: fn(Node<'v>) -> Option<T>) -> Self {
-        PickedOperands { operator, pick, known: HashMap::new() }
+        PickedOperands {
+            operator,
+            pick,
+            known: HashMap::new(),
+        }
     }
 
     pub fn of(&mut self, root: Node<'v>) -> Vec<(Node<'v>, T)> {
@@ -123,16 +137,27 @@ impl<'v, T: Clone> PickedOperands<'v, T> {
                 }
                 (Some((left, right)), false) => pending.extend([(node, true), (right, false), (left, false)]),
                 (None, _) => {
-                    let parts = (self.pick)(node).map(|kept| vec![(0, node, kept)]).unwrap_or_default();
-                    self.known.insert(node.index, Picked { lift: 0, parts: Rc::new(parts) });
+                    let parts = (self.pick)(node).map_or_default(|kept| vec![(0, node, kept)]);
+                    self.known.insert(
+                        node.index,
+                        Picked {
+                            lift: 0,
+                            parts: Rc::new(parts),
+                        },
+                    );
                 }
             }
         }
-        self.known[&root.index].parts.iter().map(|(_, node, kept)| (*node, kept.clone())).collect()
+        self.known[&root.index]
+            .parts
+            .iter()
+            .map(|(_, node, kept)| (*node, kept.clone()))
+            .collect()
     }
 
     fn sides(&self, node: Node<'v>) -> Option<(Node<'v>, Node<'v>)> {
-        let join = (node.is("LogicalExpression") || node.is("BinaryExpression")) && node.text("operator").as_deref() == Some(self.operator);
+        let join = (node.is("LogicalExpression") || node.is("BinaryExpression"))
+            && node.text("operator").as_deref() == Some(self.operator);
         join.then(|| node.node("left").zip(node.node("right"))).flatten()
     }
 }
@@ -140,19 +165,38 @@ impl<'v, T: Clone> PickedOperands<'v, T> {
 /// The operands of a node from those of its two sides, one level deeper: level by level, the left side's first.
 fn lifted<'v, T: Clone>(left: Picked<'v, T>, right: Picked<'v, T>) -> Picked<'v, T> {
     match (left.parts.is_empty(), right.parts.is_empty()) {
-        (_, true) => Picked { lift: left.lift + 1, ..left },
-        (true, false) => Picked { lift: right.lift + 1, ..right },
+        (_, true) => Picked {
+            lift: left.lift + 1,
+            ..left
+        },
+        (true, false) => Picked {
+            lift: right.lift + 1,
+            ..right
+        },
         (false, false) => {
-            let depths = |picked: &Picked<'v, T>| picked.parts.iter().map(|(depth, node, kept)| (depth + picked.lift + 1, *node, kept.clone())).collect::<Vec<_>>();
+            let depths = |picked: &Picked<'v, T>| {
+                picked
+                    .parts
+                    .iter()
+                    .map(|(depth, node, kept)| (depth + picked.lift + 1, *node, kept.clone()))
+                    .collect::<Vec<_>>()
+            };
             let (left, right) = (depths(&left), depths(&right));
             let mut parts = Vec::with_capacity(left.len() + right.len());
             let (mut lefts, mut rights) = (left.into_iter().peekable(), right.into_iter().peekable());
             while let (Some(next_left), Some(next_right)) = (lefts.peek(), rights.peek()) {
-                let item = if next_left.0 <= next_right.0 { lefts.next() } else { rights.next() };
+                let item = if next_left.0 <= next_right.0 {
+                    lefts.next()
+                } else {
+                    rights.next()
+                };
                 parts.extend(item);
             }
             parts.extend(lefts.chain(rights));
-            Picked { lift: 0, parts: Rc::new(parts) }
+            Picked {
+                lift: 0,
+                parts: Rc::new(parts),
+            }
         }
     }
 }

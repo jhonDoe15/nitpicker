@@ -32,6 +32,8 @@ const TYPEORM = [
   `  find(options?: FindManyOptions<T>): ${promise('T[]')};`,
   `  findBy(where: FindOptionsWhere<T> | FindOptionsWhere<T>[]): ${promise('T[]')};`,
   `  findOne(options: FindManyOptions<T>): ${promise('T | null')};`,
+  `  findAndCount(options: FindManyOptions<T>): ${promise('[T[], number]')};`,
+  `  findAndCountBy(where: FindOptionsWhere<T>): ${promise('[T[], number]')};`,
   `  findOneBy(where: FindOptionsWhere<T> | FindOptionsWhere<T>[]): ${promise('T | null')};`,
   `  findOneOrFail(options: FindManyOptions<T>): ${promise('T')};`,
   `  delete(criteria: Criteria<T>): ${promise('DeleteResult')};`,
@@ -60,7 +62,7 @@ const TYPEORM = [
   'export declare function OneToMany(type: () => Function, inverse: (value: any) => unknown): PropertyDecorator;',
 ].join('\n');
 
-const MODELS: Record<string, string> = {
+const MODELS = {
   User: '{ id: number; email: string; name: string; teamId: number }',
   Team: '{ id: string; name: string }',
   Doc: '{ id: string; title: string }',

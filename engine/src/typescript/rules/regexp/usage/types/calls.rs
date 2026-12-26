@@ -7,7 +7,7 @@ fn self_of<'v>(typer: &dyn Typer<'v>, this: &Option<Thunk<'v>>) -> Option<Ty<'v>
     this.as_ref().and_then(|this| this(typer))
 }
 
-fn iterable<'v>(item: Thunk<'v>) -> Option<Ty<'v>> {
+fn iterable(item: Thunk<'_>) -> Option<Ty<'_>> {
     Some(Ty::Iterable(Rc::new(item)))
 }
 
@@ -22,7 +22,13 @@ fn lazy_iterate<'v>(this: &Option<Thunk<'v>>) -> Thunk<'v> {
 }
 
 /// `returnType` of a built-in function.
-pub fn call<'v>(kind: Builtin, typer: &dyn Typer<'v>, this: Option<Thunk<'v>>, arguments: &[Option<Thunk<'v>>], construct: bool) -> Option<Ty<'v>> {
+pub fn call<'v>(
+    kind: Builtin,
+    typer: &dyn Typer<'v>,
+    this: Option<Thunk<'v>>,
+    arguments: &[Option<Thunk<'v>>],
+    construct: bool,
+) -> Option<Ty<'v>> {
     let argument = |index: usize| arguments.get(index).cloned().flatten();
     match kind {
         Builtin::Unknown => None,
@@ -41,7 +47,15 @@ pub fn call<'v>(kind: Builtin, typer: &dyn Typer<'v>, this: Option<Thunk<'v>>, a
         Builtin::Concat => {
             let mut parts = vec![this];
             parts.extend(arguments.iter().cloned());
-            Some(array(Rc::new(move |typer| parts.iter().map(|part| self_of(typer, part).and_then(|own| own.iterate(typer))).collect()), false))
+            Some(array(
+                Rc::new(move |typer| {
+                    parts
+                        .iter()
+                        .map(|part| self_of(typer, part).and_then(|own| own.iterate(typer)))
+                        .collect()
+                }),
+                false,
+            ))
         }
         Builtin::ArrayEntries => iterable(Rc::new(move |_| {
             let this = this.clone();
@@ -89,7 +103,9 @@ fn pair_entries<'v>(first: Thunk<'v>, second: Thunk<'v>) -> Option<Ty<'v>> {
 }
 
 fn map_items<'v>(typer: &dyn Typer<'v>, callback: &Option<Thunk<'v>>, this: &Option<Thunk<'v>>) -> Vec<Option<Ty<'v>>> {
-    let Some(function) = callback.as_ref().and_then(|callback| callback(typer)) else { return Vec::new() };
+    let Some(function) = callback.as_ref().and_then(|callback| callback(typer)) else {
+        return Vec::new();
+    };
     let item = lazy_iterate(this);
     vec![function.returns(typer, this.clone(), &[Some(item), Some(fixed(Some(Ty::Num)))], false)]
 }
@@ -104,7 +120,12 @@ fn assigned<'v>(typer: &dyn Typer<'v>, parts: &[Option<Thunk<'v>>]) -> Vec<(Stri
     found
 }
 
-fn construct_call<'v>(statics: Statics, typer: &dyn Typer<'v>, arguments: &[Option<Thunk<'v>>], construct: bool) -> Option<Ty<'v>> {
+fn construct_call<'v>(
+    statics: Statics,
+    typer: &dyn Typer<'v>,
+    arguments: &[Option<Thunk<'v>>],
+    construct: bool,
+) -> Option<Ty<'v>> {
     let first = || arguments.first().cloned().flatten().and_then(|first| first(typer));
     match statics {
         Statics::String => Some(Ty::Str),
@@ -129,7 +150,10 @@ fn map_of<'v>(typer: &dyn Typer<'v>, argument: Option<Ty<'v>>) -> Ty<'v> {
         && let Some(entry @ Ty::Array(_)) = argument.iterate(typer)
     {
         let other = entry.clone();
-        return Ty::Map(Rc::new((Rc::new(move |typer| entry.at(typer, 0)), Rc::new(move |typer| other.at(typer, 1)))));
+        return Ty::Map(Rc::new((
+            Rc::new(move |typer| entry.at(typer, 0)),
+            Rc::new(move |typer| other.at(typer, 1)),
+        )));
     }
     Ty::Map(Rc::new((fixed(None), fixed(None))))
 }

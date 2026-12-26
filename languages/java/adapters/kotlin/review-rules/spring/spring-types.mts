@@ -1,5 +1,10 @@
 import { CONSTRAINT_TYPES } from '../validation/constraint-names.mts';
 
+const REST_CONTROLLER_ANNOTATION = 'RestController';
+const CONTROLLER_ANNOTATION = 'Controller';
+const VALIDATED_ANNOTATION = 'Validated';
+const REST_TEMPLATE_CLASS = 'RestTemplate';
+const REST_CLIENT_CLASS = 'RestClient';
 const SPRING = 'org.springframework';
 const STEREOTYPE = `${SPRING}.stereotype`;
 const WEB = `${SPRING}.web.bind.annotation`;
@@ -21,8 +26,8 @@ export function group(...lists: string[][]): Set<string> {
 }
 
 export const STEREOTYPES = group(
-  inPackage(STEREOTYPE, 'Component', 'Service', 'Repository', 'Controller'),
-  inPackage(WEB, 'RestController', 'ControllerAdvice', 'RestControllerAdvice'),
+  inPackage(STEREOTYPE, 'Component', 'Service', 'Repository', CONTROLLER_ANNOTATION),
+  inPackage(WEB, REST_CONTROLLER_ANNOTATION, 'ControllerAdvice', 'RestControllerAdvice'),
 );
 export const PROPERTY_READERS = group(
   [...STEREOTYPES],
@@ -31,11 +36,11 @@ export const PROPERTY_READERS = group(
   inPackage('org.aspectj.lang.annotation', 'Aspect'),
 );
 export const CONTROLLERS = group(
-  inPackage(STEREOTYPE, 'Controller'),
-  inPackage(WEB, 'RestController'),
+  inPackage(STEREOTYPE, CONTROLLER_ANNOTATION),
+  inPackage(WEB, REST_CONTROLLER_ANNOTATION),
 );
-export const REST_CONTROLLER = group(inPackage(WEB, 'RestController'));
-export const CONTROLLER = group(inPackage(STEREOTYPE, 'Controller'));
+export const REST_CONTROLLER = group(inPackage(WEB, REST_CONTROLLER_ANNOTATION));
+export const CONTROLLER = group(inPackage(STEREOTYPE, CONTROLLER_ANNOTATION));
 export const CONFIGURATION = group(inPackage(CONTEXT, 'Configuration'));
 export const CONFIGURATION_CLASSES = group(
   inPackage(CONTEXT, 'Configuration'),
@@ -60,8 +65,9 @@ export const PERSISTENCE_INJECTION = group(
 );
 export const POST_CONSTRUCT = group(twins('annotation.PostConstruct'));
 export const PRE_DESTROY = group(twins('annotation.PreDestroy'));
-export const SINGLETON_SCOPES = group(
+export const UNSHARED_SCOPES = group(
   inPackage(`${SPRING}.web.context.annotation`, 'RequestScope', 'SessionScope'),
+  inPackage(`${SPRING}.batch.core.configuration.annotation`, 'StepScope', 'JobScope'),
 );
 export const SCOPE = group(inPackage(CONTEXT, 'Scope'));
 export const SYNCHRONIZED = group(['kotlin.jvm.Synchronized']);
@@ -101,7 +107,7 @@ export const PROXIED = group(
   inPackage('io.micrometer.core.annotation', 'Timed', 'Counted'),
   inPackage('io.micrometer.observation.annotation', 'Observed'),
 );
-export const VALIDATED = group(inPackage(`${SPRING}.validation.annotation`, 'Validated'));
+export const VALIDATED = group(inPackage(`${SPRING}.validation.annotation`, VALIDATED_ANNOTATION));
 export const CONSTRAINTS = group(CONSTRAINT_TYPES, twins('validation.Valid'));
 export const CONSTRAINT = group(twins('validation.Constraint'));
 export const ASPECT = group(['org.aspectj.lang.annotation.Aspect']);
@@ -120,7 +126,7 @@ export const SPRING_PRESET_OPEN = group(
   [...STEREOTYPES, ...CONFIGURATION_CLASSES, ...SPRING_TRANSACTIONAL, ...ASYNC],
   inPackage(`${SPRING}.cache.annotation`, 'Cacheable'),
   inPackage(`${SPRING}.boot.test.context`, 'SpringBootTest'),
-  inPackage(`${SPRING}.validation.annotation`, 'Validated'),
+  inPackage(`${SPRING}.validation.annotation`, VALIDATED_ANNOTATION),
 );
 
 export const MAPPINGS = group(
@@ -134,7 +140,7 @@ export const REQUEST_BODY = group(inPackage(WEB, 'RequestBody'));
 export const CROSS_ORIGIN = group(inPackage(WEB, 'CrossOrigin'));
 export const VALID = group(
   twins('validation.Valid'),
-  inPackage(`${SPRING}.validation.annotation`, 'Validated'),
+  inPackage(`${SPRING}.validation.annotation`, VALIDATED_ANNOTATION),
 );
 
 export const BEAN_FACTORIES = group(
@@ -216,21 +222,21 @@ export const JDBC = group(
 export const JOOQ_CONTEXT = group(['org.jooq.DSLContext']);
 export const JOOQ_RECORDS = group(['org.jooq.TableRecord', 'org.jooq.UpdatableRecord']);
 export const HTTP_CLIENTS = group(
-  inPackage(`${SPRING}.web.client`, 'RestTemplate', 'RestOperations', 'RestClient'),
+  inPackage(`${SPRING}.web.client`, REST_TEMPLATE_CLASS, 'RestOperations', REST_CLIENT_CLASS),
   inPackage(`${SPRING}.web.reactive.function.client`, 'WebClient'),
   ['java.net.http.HttpClient'],
 );
-export const REST_TEMPLATE = group(inPackage(`${SPRING}.web.client`, 'RestTemplate'));
+export const REST_TEMPLATE = group(inPackage(`${SPRING}.web.client`, REST_TEMPLATE_CLASS));
 export const REST_OPERATIONS = group(
-  inPackage(`${SPRING}.web.client`, 'RestTemplate', 'RestOperations'),
+  inPackage(`${SPRING}.web.client`, REST_TEMPLATE_CLASS, 'RestOperations'),
 );
-export const REST_CLIENT = group(inPackage(`${SPRING}.web.client`, 'RestClient'));
+export const REST_CLIENT = group(inPackage(`${SPRING}.web.client`, REST_CLIENT_CLASS));
 export const REST_TEMPLATE_BUILDER = group(
   inPackage(`${SPRING}.boot.web.client`, 'RestTemplateBuilder'),
   inPackage(`${SPRING}.boot.restclient`, 'RestTemplateBuilder'),
 );
 export const SPRING_CLIENT_FACTORIES = group(
-  inPackage(`${SPRING}.web.client`, 'RestClient'),
+  inPackage(`${SPRING}.web.client`, REST_CLIENT_CLASS),
   inPackage(`${SPRING}.web.reactive.function.client`, 'WebClient'),
 );
 export const JDK_HTTP_CLIENT = group(['java.net.http.HttpClient']);

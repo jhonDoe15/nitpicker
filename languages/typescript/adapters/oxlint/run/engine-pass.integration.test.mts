@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
@@ -72,9 +73,9 @@ async function reported(engine: string): Promise<string[]> {
 
 describe('plugin rules handed to the engine', () => {
   it.skipIf(process.platform === 'win32')(
-    'replays what the engine found, hands option facts over, and keeps unparsed files on the rules',
+    'replays what the engine found, hands option facts over, and fails on a file only the engine cannot read',
     async () => {
-      const lines = await reported(stub);
+      const { value: lines, failures } = await withEngineNotices(() => reported(stub));
       const silentCatch = lines.filter((line) => line.includes('nitpicker/no-silent-catch'));
       const engineArguments = readFileSync(argumentsFile, 'utf8').split(' ');
 
@@ -94,7 +95,9 @@ describe('plugin rules handed to the engine', () => {
       expect(engineArguments).not.toContain('--testing-library-scope');
       expect(silentCatch).toEqual([
         `first.ts | 2 | 3 | nitpicker/no-silent-catch | ${STUB_MESSAGE}`,
-        expect.stringMatching(/^second\.ts \| 4 \| 5 \| nitpicker\/no-silent-catch \| /u),
+      ]);
+      expect(failures.map(({ message }) => message)).toEqual([
+        "Nitpicker's own lint rules did not run: the engine cannot read src/second.ts (). Rewrite what the engine cannot read as standard JavaScript or TypeScript, or exclude the files.",
       ]);
       expect(lines.filter((line) => line.includes('Unused eslint-disable directive'))).toHaveLength(
         2,
@@ -103,15 +106,17 @@ describe('plugin rules handed to the engine', () => {
   );
 
   it.skipIf(findEngine(process.env) === undefined)(
-    'gets the same report from the engine as from the rules themselves',
+    'reports what the engine found on every file',
     async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        reported(String(findEngine(process.env))),
-        reported('off'),
-      ]);
+      const lines = await reported(String(findEngine(process.env)));
 
-      expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine.filter((line) => line.includes('no-silent-catch'))).toHaveLength(2);
+      expect(lines.map((line) => line.split(' | ').slice(0, 4).join(' '))).toEqual(
+        ['first.ts', 'second.ts'].flatMap((file) => [
+          `${file} 4 5 nitpicker/no-silent-catch`,
+          `${file} 8 1 `,
+          `${file} 9 1 nitpicker/no-production-console`,
+        ]),
+      );
     },
   );
 });
@@ -196,10 +201,12 @@ describe('typed plugin rules handed to the engine', () => {
   );
 });
 
-const booleanPolicy = typedPolicy.replace(
-  "rules: { 'nitpicker/no-mutating-method-in-domain': 'error' }",
-  "rules: { 'nitpicker/simpler-boolean-logic': 'error', 'nitpicker/shorter-boolean-logic': 'error' }",
-);
+const booleanPolicy = typedPolicy
+  .replace("files: ['src/**/*.ts']", "files: ['{src,tools}/**/*.ts']")
+  .replace(
+    "rules: { 'nitpicker/no-mutating-method-in-domain': 'error' }",
+    "rules: { 'nitpicker/simpler-boolean-logic': 'error', 'nitpicker/shorter-boolean-logic': 'error' }",
+  );
 
 const booleanLogic = [
   'export function same(ready: boolean): boolean {',
@@ -207,6 +214,15 @@ const booleanLogic = [
   '}',
   'export function narrower(a: boolean, b: boolean): boolean {',
   '  return (a && b) || (a && !b);',
+  '}',
+].join('\n');
+
+const comparisonLogic = [
+  'export function differs(a: number, b: number): boolean {',
+  '  return !(a === b);',
+  '}',
+  'export function narrower(a: number, b: number): boolean {',
+  '  return (a === 1 && b === 2) || (a === 1 && b !== 2);',
   '}',
 ].join('\n');
 
@@ -219,8 +235,13 @@ describe('boolean-logic rules handed to the engine', () => {
       include: ['src/**/*.ts'],
     }),
     'src/logic.ts': booleanLogic,
+    'tools/logic.ts': comparisonLogic,
   });
   removedAfterAll(booleanRoot);
+  const reported = [
+    '2 | 10 | nitpicker/simpler-boolean-logic',
+    '5 | 10 | nitpicker/shorter-boolean-logic',
+  ];
 
   it.skipIf(findEngine(process.env) === undefined || nativeCompilerPath() === undefined)(
     'run with the types of the file and replay without the residual ESLint pass',
@@ -241,11 +262,24 @@ describe('boolean-logic rules handed to the engine', () => {
         messages.map(({ ruleId, line, column }) => [line, column, ruleId].join(' | ')),
       );
 
-      expect(lines.sort()).toEqual([
-        '2 | 10 | nitpicker/simpler-boolean-logic',
-        '5 | 10 | nitpicker/shorter-boolean-logic',
-      ]);
+      expect(lines.sort()).toEqual(reported);
       expect(staged.flat()).toEqual([]);
+    },
+  );
+
+  it.skipIf(findEngine(process.env) === undefined || nativeCompilerPath() === undefined)(
+    'run without types on a file outside the TypeScript project',
+    async () => {
+      const results = await lintProject({
+        root: booleanRoot,
+        patterns: ['tools/**/*.ts'],
+        projectConfigName: 'tsconfig.json',
+      });
+      const lines = results.flatMap(({ messages }) =>
+        messages.map(({ ruleId, line, column }) => [line, column, ruleId].join(' | ')),
+      );
+
+      expect(lines.sort()).toEqual(reported);
     },
   );
 });
@@ -276,13 +310,11 @@ describe('fixable plugin rules handed to the engine', () => {
   it.skipIf(findEngine(process.env) === undefined)(
     'replays the findings of a rule whose engine rows carry fixes',
     async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        fixingLines(String(findEngine(process.env))),
-        fixingLines('off'),
+      expect(await fixingLines(String(findEngine(process.env)))).toEqual([
+        'noted.ts | 1 | 14 | nitpicker/no-comments',
+        'noted.ts | 2 | 12 | nitpicker/no-comments',
+        'noted.ts | 3 | 1 | nitpicker/no-comments',
       ]);
-
-      expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine).toHaveLength(3);
     },
   );
 });

@@ -13,11 +13,11 @@ import type { JavaClass, JavaProject, JavaSource, ProjectClass } from './member-
 
 type Reference = { name: string; many: boolean };
 type SourceFile = Omit<JavaSource, 'config'>;
+type Named = { name: string; outers: (string | undefined)[] };
 type ClassContext = { source: JavaSource; klass: JavaClass };
 
 const NOT_MAIN = /(?:^|\/)src\/(?!main\/|\w+Main\/)[^/]+\/|^tests?\//u;
 const WILDCARD_IMPORT = /^\s*import\s+([\w.]+)\.\*\s*;/gmu;
-const TYPE_NAME = /[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*/gu;
 const KEYWORDS = new Set(['extends', 'super']);
 const SINGLE_WRAPPERS = new Set(['Optional', 'AtomicReference', 'SoftReference', 'WeakReference']);
 const OPAQUE_WRAPPERS = new Set([
@@ -118,7 +118,7 @@ export function resolveClass(
   { project, source, klass }: ClassContext & { project: JavaProject },
 ): string | undefined {
   const parts = name.replaceAll(/\s+/gu, '').split('.');
-  const first = parts[0] ?? '';
+  const first = String(parts[0]);
   if (ownerChain(klass).some((owner) => owner.typeParameters.includes(first))) {
     return undefined;
   }
@@ -131,9 +131,9 @@ export function resolveClass(
     .find((qualified) => project.classes.has(qualified));
 }
 
-function genericDepths(type: string): Map<number, (string | undefined)[]> {
+function namesByDepth(type: string): Named[] {
   const outer: (string | undefined)[] = [];
-  const depths = new Map<number, (string | undefined)[]>();
+  const found: Named[] = [];
   let last: string | undefined;
   for (const match of type.matchAll(/[<>]|[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*/gu)) {
     if (match[0] === '<') {
@@ -141,28 +141,27 @@ function genericDepths(type: string): Map<number, (string | undefined)[]> {
     } else if (match[0] === '>') {
       outer.pop();
     } else {
-      depths.set(match.index, [...outer]);
-      last = (match[0].split('.').at(-1) ?? '').trim();
+      found.push({ name: match[0], outers: [...outer] });
+      last = String(match[0].split('.').at(-1)).trim();
     }
   }
-  return depths;
+  return found;
 }
 
-function isMany(outer: (string | undefined)[], type: string): boolean {
-  if (outer.length === 0) {
+function isMany({ outers }: Named, type: string): boolean {
+  if (outers.length === 0) {
     return type.endsWith(']');
   }
-  return !(outer.length === 1 && SINGLE_WRAPPERS.has(outer[0] ?? ''));
+  return !(outers.length === 1 && SINGLE_WRAPPERS.has(String(outers[0])));
 }
 
 export function typeReferences(type: string): Reference[] {
-  const depths = genericDepths(type);
-  return [...type.matchAll(TYPE_NAME)]
-    .filter((match) => !KEYWORDS.has(match[0]))
+  return namesByDepth(type)
     .filter(
-      (match) => !(depths.get(match.index) ?? []).some((outer) => OPAQUE_WRAPPERS.has(outer ?? '')),
+      ({ name, outers }) =>
+        !(KEYWORDS.has(name) || outers.some((outer) => OPAQUE_WRAPPERS.has(String(outer)))),
     )
-    .map((match) => ({ name: match[0], many: isMany(depths.get(match.index) ?? [], type) }));
+    .map((named) => ({ name: named.name, many: isMany(named, type) }));
 }
 
 function superclassOf(klass: ProjectClass, project: JavaProject): ProjectClass | undefined {

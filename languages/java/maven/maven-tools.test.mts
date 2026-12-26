@@ -14,7 +14,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readPinnedTools } from '../catalog/java-build.mts';
 import {
-  archunitTool,
   cacheDirectory,
   formatTool,
   publishDirectory,
@@ -58,7 +57,7 @@ afterEach(() => {
   }
 });
 
-function resolvedWith(javaStyle: string, spring = false) {
+function resolvedWith(javaStyle: string) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-tools-')));
   roots.push(root);
   const maven = path.join(root, 'fake-mvn');
@@ -66,15 +65,14 @@ function resolvedWith(javaStyle: string, spring = false) {
   chmodSync(maven, 0o755);
   return Object.keys(
     resolveTools({
+      quick: false,
+      mutationOff: false,
       projectRoot: root,
       maven,
       environment: { XDG_CACHE_HOME: path.join(root, 'cache') },
       pinned,
       launcherVersions: [],
-      extraTools: [
-        ...formatTool(javaStyle, pinned),
-        ...archunitTool(pinned, { runsRules: spring }),
-      ],
+      extraTools: [...formatTool(javaStyle, pinned)],
     }),
   );
 }
@@ -102,26 +100,6 @@ describe('formatTool with a declared version', () => {
     ]);
     expect(formatTool('aosp', pinned, '1.17.0')).toEqual([
       { name: 'format', coordinates: ['com.google.googlejavaformat:google-java-format:1.17.0'] },
-    ]);
-  });
-});
-
-describe('archunitTool', () => {
-  it('asks for the pinned ArchUnit jar only for a build with a module that runs the architecture rules', () => {
-    expect([
-      archunitTool(pinned, { runsRules: true }),
-      archunitTool(pinned, { runsRules: false }),
-    ]).toEqual([
-      [
-        {
-          name: 'archunit',
-          coordinates: [
-            `com.tngtech.archunit:archunit:${String(pinned['archunit'])}`,
-            `org.ow2.asm:asm-analysis:${String(pinned['asm'])}`,
-          ],
-        },
-      ],
-      [],
     ]);
   });
 });
@@ -185,10 +163,6 @@ describe.skipIf(process.platform === 'win32')('resolveTools', () => {
     expect(resolvedWith('google')).toEqual([...common, 'format']);
     expect(resolvedWith('palantir')).toEqual([...common, 'format-palantir']);
     expect(resolvedWith('none')).toEqual(common);
-  });
-
-  it('resolves ArchUnit with the other tools, under its own cache key, when a module uses Spring', () => {
-    expect(resolvedWith('google', true)).toEqual([...common, 'format', 'archunit']);
   });
 });
 
@@ -267,5 +241,81 @@ describe('writeToolsProject', () => {
       pom('pmd', `<dependencies>${dependency}</dependencies>`),
     );
     expect(() => toolPath(directory, '..', 'elsewhere')).toThrow(/is outside/u);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the resolved tool set', () => {
+  function workspaceWith(script: string) {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-tool-set-')));
+    roots.push(root);
+    const maven = path.join(root, 'fake-mvn');
+    writeFileSync(maven, script, { mode: 0o755 });
+    return { root, maven };
+  }
+  const RESOLVES_ITSELF = [
+    '#!/bin/sh',
+    'for argument in "$@"; do case "$argument" in *pom.xml) pom="$argument";; esac; done',
+    'for module in "$(dirname "$pom")"/*/; do printf "%s" "$0" > "${module}classpath.txt"; done',
+  ].join('\n');
+
+  it('is taken from the cache under HOME without running Maven again', () => {
+    const { root, maven } = workspaceWith(RESOLVES_ITSELF);
+    vi.stubEnv('HOME', root);
+    const request = { projectRoot: root, maven, pinned, quick: false, mutationOff: false };
+    const first = resolveTools(request);
+    writeFileSync(maven, '#!/bin/sh\nexit 1\n');
+
+    expect(resolveTools(request)).toEqual(first);
+    expect(first['pmd']).toEqual([maven]);
+  });
+
+  it('leaves out the test tools in a quick run', () => {
+    const { root, maven } = workspaceWith(RESOLVES_ITSELF);
+    const environment = { XDG_CACHE_HOME: path.join(root, 'cache') };
+
+    const tools = Object.keys(
+      resolveTools({
+        mutationOff: false,
+        projectRoot: root,
+        maven,
+        pinned,
+        environment,
+        quick: true,
+      }),
+    );
+
+    expect(tools).toEqual([
+      'pmd',
+      'forbiddenapis',
+      'spotbugs',
+      'spotbugsPlugins',
+      'checkstyle',
+      'errorprone',
+    ]);
+  });
+
+  it('is refused when Maven resolves no jars for a tool', () => {
+    const { root, maven } = workspaceWith('#!/bin/sh\n');
+    const environment = { XDG_CACHE_HOME: path.join(root, 'cache') };
+
+    expect(() =>
+      resolveTools({
+        quick: false,
+        mutationOff: false,
+        projectRoot: root,
+        maven,
+        pinned,
+        environment,
+      }),
+    ).toThrow('Maven resolved no jars for pmd, ');
+  });
+
+  it('asks for XDG_CACHE_HOME when no cache folder can be written', () => {
+    const { maven } = workspaceWith('');
+    vi.stubEnv('TMPDIR', maven);
+
+    expect(() => cacheDirectory('tools', { XDG_CACHE_HOME: maven })).toThrow(
+      'can be written; set XDG_CACHE_HOME',
+    );
   });
 });

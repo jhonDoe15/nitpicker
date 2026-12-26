@@ -5,7 +5,7 @@ import {
   reportedLines,
   writeStubEngine,
 } from '../../test-support/engine-stub.mts';
-import { reactAppProject, replayedOnce } from '../engine-replay/engine-replay.mts';
+import { reactAppProject, replayedOnce } from '../engine-replay/test-support/engine-replay.mts';
 
 const STUB_MESSAGE = 'reported by the stub engine';
 

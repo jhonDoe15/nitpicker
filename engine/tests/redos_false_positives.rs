@@ -13,7 +13,6 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     std::fs::write(dir.join("e").join("Shapes.java"), source).expect("write");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
@@ -21,10 +20,22 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
-    let findings = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == "REDOS");
-    let mut found: Vec<(u64, u64)> = findings.map(|finding| (finding["line"].as_u64().expect("line"), finding["priority"].as_u64().expect("priority"))).collect();
+    let findings = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"] == "REDOS");
+    let mut found: Vec<(u64, u64)> = findings
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["data"]["priority"].as_u64().expect("priority"),
+            )
+        })
+        .collect();
     found.sort_unstable();
     found
 }
@@ -151,10 +162,17 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     let found = redos(SHAPES, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
     assert!(![11, 12, 90, 111].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!(
+        [
+            6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101,
+            102, 103, 104, 105, 106, 107, 108, 109, 110
+        ]
+        .iter()
+        .all(|line| lines.contains(line)),
+        "{found:?}"
+    );
 }
 
-#[test]
 /// The cap lowers the priority only for a pattern `shape.rs` proves linear: `WORDS` and `ACCENTED` (reported because
 /// `é` is past ASCII) took 0.005/0.016/0.094 ms and 0.011/0.020/0.095 ms at 61..2561 characters on JDK 21, while
 /// `LOOPED` took 6/24/102 ms at 19/21/23 characters, about 4x per 2 more, so its 64-character cap stays priority 2.
@@ -162,16 +180,39 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
 fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() {
     let found = redos(SHAPES, &[]);
     let capped = [16, 17, 24, 33, 64, 65, 68, 72, 74, 75, 76, 77];
-    let uncapped = [15, 18, 19, 40, 44, 45, 51, 54, 55, 56, 57, 63, 66, 67, 69, 78, 79, 80, 81, 82, 112];
-    for (line, priority) in capped.iter().map(|line| (*line, 3)).chain(uncapped.iter().map(|line| (*line, 2))) {
-        assert!(found.contains(&(line, priority)), "line {line} at {priority}: {found:?}");
+    let uncapped = [
+        15, 18, 19, 40, 44, 45, 51, 54, 55, 56, 57, 63, 66, 67, 69, 78, 79, 80, 81, 82, 112,
+    ];
+    for (line, priority) in capped
+        .iter()
+        .map(|line| (*line, 3))
+        .chain(uncapped.iter().map(|line| (*line, 2)))
+    {
+        assert!(
+            found.contains(&(line, priority)),
+            "line {line} at {priority}: {found:?}"
+        );
     }
-    assert!(!found.contains(&(57, 3)), "the capped call hides the uncapped one beside it: {found:?}");
-    assert!(!found.contains(&(112, 3)), "an exponential pattern behind a cap: {found:?}");
+    assert!(
+        !found.contains(&(57, 3)),
+        "the capped call hides the uncapped one beside it: {found:?}"
+    );
+    assert!(
+        !found.contains(&(112, 3)),
+        "an exponential pattern behind a cap: {found:?}"
+    );
 }
 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
     let found = redos(SHAPES, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    assert!(
+        [
+            6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97,
+            98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111
+        ]
+        .iter()
+        .all(|line| found.contains(&(*line, 2))),
+        "{found:?}"
+    );
 }

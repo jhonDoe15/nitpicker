@@ -15,7 +15,7 @@ import type {
   DependencyEntry,
   DependencySource,
 } from './typed/dependency-types.mts';
-import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, optionalText } from '../../../shared/values/readers.mts';
 
 const PYPROJECT = 'pyproject.toml';
 const PIPFILE = 'Pipfile';
@@ -34,11 +34,15 @@ type SourceWithFile = DependencySource & { file: string };
 export { isDevelopmentGroup, normalizeRequirementName, requirementName };
 
 function tableEntries(table: unknown, group: string, file: string): DependencyEntry[] {
-  return Object.keys(fieldsOf(table))
-    .filter((name) => name.toLowerCase() !== PYTHON_ENTRY)
-    .map((name) => {
-      const optional = fieldOf(fieldOf(table, name), OPTIONAL) === true;
-      return dependencyEntry(name, optional && group === PRODUCTION ? OPTIONAL : group, file);
+  return Object.entries(fieldsOf(table))
+    .filter(([name]) => name.toLowerCase() !== PYTHON_ENTRY)
+    .map(([name, stated]) => {
+      const optional = fieldOf(stated, OPTIONAL) === true;
+      return dependencyEntry(name, {
+        group: optional && group === PRODUCTION ? OPTIONAL : group,
+        file,
+        versions: optionalText(stated) ?? optionalText(fieldOf(stated, 'version')) ?? '',
+      });
     });
 }
 

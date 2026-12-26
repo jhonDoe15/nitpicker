@@ -1,6 +1,7 @@
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, numberOr, textsOf } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Shard<T> = { readonly analyzers: T[]; weight: number };
 
@@ -9,6 +10,8 @@ type Component<T> = {
   readonly weight: number;
   readonly catalogIndex: number;
 };
+
+const DEPENDENCIES = 'dependencies';
 
 export function planAnalyzerShards<T extends Analyzer>(
   analyzers: readonly T[],
@@ -35,7 +38,7 @@ export function planAnalyzerShards<T extends Analyzer>(
   const catalogOrder = new Map(analyzers.map(({ name }, index) => [name, index]));
   return shards.map(({ analyzers: shardAnalyzers }) =>
     shardAnalyzers.sort(
-      (left, right) => (catalogOrder.get(left.name) ?? 0) - (catalogOrder.get(right.name) ?? 0),
+      (left, right) => present(catalogOrder.get(left.name)) - present(catalogOrder.get(right.name)),
     ),
   );
 }
@@ -49,7 +52,7 @@ export function selectAnalyzerShard<T extends Analyzer>(
   if (!Number.isInteger(shardIndex) || shardIndex < 0 || shardIndex >= shardCount) {
     throw new RangeError(`shardIndex must be an integer between 0 and ${String(shardCount - 1)}`);
   }
-  return shards[shardIndex] ?? [];
+  return present(shards[shardIndex]);
 }
 
 function validateShardCount(shardCount: number): void {
@@ -67,7 +70,7 @@ function validateAnalyzers(analyzers: readonly unknown[]): void {
     names.add(validateAnalyzerEntry(analyzer, names));
   }
   for (const analyzer of analyzers) {
-    const missing = namesOf(analyzer, 'dependencies').find((name) => !names.has(name));
+    const missing = namesOf(analyzer, DEPENDENCIES).find((name) => !names.has(name));
     if (missing !== undefined) {
       throw new Error(
         `Analyzer ${String(fieldOf(analyzer, 'name'))} requires unknown analyzer ${missing}`,
@@ -92,7 +95,7 @@ function dependencyComponents<T extends Analyzer>(analyzers: readonly T[]): Comp
   const neighbors = new Map(analyzers.map(({ name }) => [name, new Set<string>()]));
   for (const analyzer of analyzers) {
     const companions = namesOf(analyzer, 'colocatedWith').filter((name) => neighbors.has(name));
-    for (const dependencyName of [...namesOf(analyzer, 'dependencies'), ...companions]) {
+    for (const dependencyName of [...namesOf(analyzer, DEPENDENCIES), ...companions]) {
       neighbors.get(analyzer.name)?.add(dependencyName);
       neighbors.get(dependencyName)?.add(analyzer.name);
     }
@@ -128,7 +131,7 @@ function collectComponent(
     }
     visited.add(name);
     component.add(name);
-    appendAll(pending, neighbors.get(name) ?? []);
+    appendAll(pending, present(neighbors.get(name)));
   }
   return component;
 }
@@ -137,7 +140,7 @@ function compareComponents(left: Component<unknown>, right: Component<unknown>):
   return right.weight - left.weight || left.catalogIndex - right.catalogIndex;
 }
 
-function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): string {
+function uniqueName(analyzer: unknown, names: ReadonlySet<string>): string {
   const name = fieldOf(analyzer, 'name');
   if (typeof name !== 'string' || name.length === 0) {
     throw new TypeError('Analyzer name must be a non-empty string');
@@ -145,17 +148,20 @@ function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): s
   if (names.has(name)) {
     throw new Error(`Duplicate analyzer: ${name}`);
   }
+  return name;
+}
+
+function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): string {
+  const name = uniqueName(analyzer, names);
   const weight = fieldOf(analyzer, 'shardWeight') ?? 1;
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) {
     throw new TypeError(`${name} shardWeight must be a positive number`);
   }
-  const dependencies = fieldOf(analyzer, 'dependencies');
-  if (dependencies !== undefined && !isNameList(dependencies)) {
-    throw new TypeError(`${name} dependencies must contain non-empty strings`);
-  }
-  const colocatedWith = fieldOf(analyzer, 'colocatedWith');
-  if (colocatedWith !== undefined && !isNameList(colocatedWith)) {
-    throw new TypeError(`${name} colocatedWith must contain non-empty strings`);
+  for (const field of [DEPENDENCIES, 'colocatedWith']) {
+    const value = fieldOf(analyzer, field);
+    if (value !== undefined && !isNameList(value)) {
+      throw new TypeError(`${name} ${field} must contain non-empty strings`);
+    }
   }
   return name;
 }

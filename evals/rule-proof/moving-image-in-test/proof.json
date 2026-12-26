@@ -1,0 +1,226 @@
+{
+  "issue": 4973,
+  "language": "java",
+  "rules": ["MovingImageInTest"],
+  "expect": "Reports a container image in test code with no tag or :latest. No wrong reports.",
+  "cases": [
+    {
+      "name": "error-handler-postgres-latest",
+      "kind": "fix",
+      "repo": "https://github.com/adzubla/blocks-error-handler",
+      "commit": "e462043636a0ea38d42e3c3862e923c85ccb473a",
+      "fixed": "156b7963b0c45479df7837d433081063b9a6ba64",
+      "files": ["src/test/java/com/example/demo/TestcontainersConfiguration.java"],
+      "at": [
+        {
+          "file": "src/test/java/com/example/demo/TestcontainersConfiguration.java",
+          "lines": [15, 15]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        }
+      ]
+    },
+    {
+      "name": "tutorial-postgres-latest",
+      "kind": "fix",
+      "repo": "https://github.com/EdgarEldy/spring-boot-tutorial",
+      "commit": "5079a6a3921634a4fbb5dab35ba0ea44df29d846",
+      "fixed": "4be6b91b3b596ce7a3c96c9231b3fa520c573dab",
+      "files": ["src/test/java/com/edgareldy/springboottutorial/TestcontainersConfiguration.java"],
+      "at": [
+        {
+          "file": "src/test/java/com/edgareldy/springboottutorial/TestcontainersConfiguration.java",
+          "lines": [15, 15]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        }
+      ]
+    },
+    {
+      "name": "idempotency-latest",
+      "kind": "fix",
+      "repo": "https://github.com/lowvisjacket/Idempotency-Spring-Boot-Starter",
+      "commit": "d29bccca8bd3baaade8ddc215c9eba90b0c3cdde",
+      "fixed": "b764fd4f61ceb35e95ed15502e1fa0646b7599c6",
+      "files": [
+        "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java"
+      ],
+      "at": [
+        {
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "lines": [16, 16]
+        },
+        {
+          "file": "src/test/java/io/github/lowvisjacket/idempotency/TestcontainersConfiguration.java",
+          "lines": [22, 22]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        }
+      ]
+    },
+    {
+      "name": "spring-modulith",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-modulith",
+      "commit": "9115f1d89ff292f97c2d5db7f771d3611af9834b",
+      "files": [
+        "spring-modulith-events/spring-modulith-events-amqp/src/test/java/org/springframework/modulith/events/amqp/RabbitEventPublicationIntegrationTests.java",
+        "spring-modulith-events/spring-modulith-events-mongodb/src/test/java/org/springframework/modulith/testapp/Infrastructure.java",
+        "spring-modulith-events/spring-modulith-events-neo4j/src/test/java/org/springframework/modulith/events/neo4j/Neo4jEventPublicationRepositoryTest.java",
+        "spring-modulith-events/spring-modulith-events-neo4j/src/test/java/org/springframework/modulith/events/neo4j/Neo4jIndexInitializerTest.java",
+        "spring-modulith-examples/spring-modulith-example-epr-jdbc/src/test/java/example/ApplicationIntegrationTests.java",
+        "spring-modulith-examples/spring-modulith-example-epr-mongodb/src/test/java/example/ApplicationIntegrationTests.java",
+        "spring-modulith-examples/spring-modulith-example-epr-neo4j/src/test/java/example/ApplicationIntegrationTests.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-mongodb/2.0.5/testcontainers-mongodb-2.0.5.jar",
+          "sha256": "f47872c03f72b3e70fd277b31f6ce4535ff2ee04c62bdc9cb4ffeb61153a8552"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-rabbitmq/2.0.5/testcontainers-rabbitmq-2.0.5.jar",
+          "sha256": "f2b0707c003a3f9e46cee86754568fc946c1ff39aa55ef522964b79c7bcc0362"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-neo4j/2.0.5/testcontainers-neo4j-2.0.5.jar",
+          "sha256": "6a9819a786c2e7bb9c172860d8c66fa79874ed86982f7d9df19a78d59e7dbbe4"
+        }
+      ]
+    },
+    {
+      "name": "testcontainers-modules",
+      "kind": "sample",
+      "repo": "https://github.com/testcontainers/testcontainers-java",
+      "commit": "eed2ad757be0aff4192ac843c9acdc62fba16f81",
+      "files": [
+        "modules/hivemq/src/test/java",
+        "modules/rabbitmq/src/test/java",
+        "modules/postgresql/src/test/java",
+        "modules/mongodb/src/test/java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-mongodb/2.0.5/testcontainers-mongodb-2.0.5.jar",
+          "sha256": "f47872c03f72b3e70fd277b31f6ce4535ff2ee04c62bdc9cb4ffeb61153a8552"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-rabbitmq/2.0.5/testcontainers-rabbitmq-2.0.5.jar",
+          "sha256": "f2b0707c003a3f9e46cee86754568fc946c1ff39aa55ef522964b79c7bcc0362"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-hivemq/2.0.5/testcontainers-hivemq-2.0.5.jar",
+          "sha256": "3c54a83ecf164f8b994e7e4d86ccf0a3a78a6368685626cccc760196b89ed89f"
+        }
+      ]
+    },
+    {
+      "name": "petclinic",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-petclinic",
+      "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "files": ["src/test/java"],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-jdbc/2.0.5/testcontainers-jdbc-2.0.5.jar",
+          "sha256": "0f7fe603a32692c33739cf99d638206f9060ca47615bf0141ca2eb32d33d764a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-database-commons/2.0.5/testcontainers-database-commons-2.0.5.jar",
+          "sha256": "0ebbc62bdcfb315cb840a63fbaa148b455927666d9034b5e5c00009d84c755b0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-postgresql/2.0.5/testcontainers-postgresql-2.0.5.jar",
+          "sha256": "8dbfb2fda977eb813ed1188ce02f098b8b634910eeab220568d54d6bd5b7ce9f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/testcontainers/testcontainers-mysql/2.0.5/testcontainers-mysql-2.0.5.jar",
+          "sha256": "1fafe80953b9b5ef947035b3ee6ae387466f54c401b6f84c6827a1126746d9b5"
+        }
+      ]
+    }
+  ]
+}

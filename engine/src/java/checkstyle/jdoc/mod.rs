@@ -25,9 +25,6 @@ impl Doc<'_> {
             .filter(|node| node.kind == "JAVADOC_BLOCK_TAG")
             .filter_map(|node| node.children.first())
     }
-    pub fn last_line(&self) -> usize {
-        self.comment.line + self.comment.body.matches('\n').count()
-    }
 }
 
 pub fn tag_name(tag: &JNode) -> &str {
@@ -67,8 +64,7 @@ pub fn check_unparsed(doc: &Doc, error: &Error, report: &mut Report) -> bool {
     let Some((line, column, details)) = parse_error(doc, error) else {
         return false;
     };
-    let message =
-        format!("Javadoc comment at column {column} has parse error. Details: {details}");
+    let message = format!("Javadoc comment at column {column} has parse error. Details: {details}");
     for check in TREE_CHECKS {
         report.at(line, None, &source(check), message.clone());
     }
@@ -101,8 +97,7 @@ fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, String)> {
         Error::OpenInlineTag => (
             comment.line + lines.len() - 1,
             lines.last()?.chars().count(),
-            "mismatched input '<EOF>' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG"
-                .to_string(),
+            "mismatched input '<EOF>' expecting JAVADOC_INLINE_TAG_END while parsing INLINE_TAG".to_string(),
         ),
         Error::OpenHtmlComment => (
             comment.line + lines.len() - 1,

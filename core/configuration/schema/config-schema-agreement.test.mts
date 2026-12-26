@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THRESHOLD_KEYS, WHOLE_NUMBER_THRESHOLD_KEYS } from '../../../shared/config.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { LAYOUT_KEYS } from '../scopes/layout-settings.mts';
-import { RULES } from '../views/validation-views.mts';
+import { RULES } from '../../../shared/policy.mts';
 import { toolSettingKeysOf } from '../tool-settings.mts';
 import {
   PRESETS,
@@ -63,6 +63,7 @@ describe('config schema and validator agree', () => {
         go: { buildTags: ['integration'] },
         spring: { roles: { service: ['com.example.UseCase'] } },
         history: { coChange: true, commits: 500 },
+        rules: { 'failed-read-as-empty': { accept: ['log'] } },
         conventions: { 'prettier.quotes': 'single' },
         $schema: './node_modules/nitpicker/spec/config.schema.json',
       };
@@ -73,6 +74,15 @@ describe('config schema and validator agree', () => {
       ).toEqual([]);
     },
   );
+
+  it('on the settings of single rules, valid and invalid, with every preset', () => {
+    const values = [['log'], ['report', 'log'], ['log', 'log'], ['logs'], [], [null], 'log', null];
+    const settings = [...values.map((accept) => ({ accept })), {}, { allow: ['log'] }, true];
+    const configs = settings.flatMap((entry) =>
+      ['failed-read-as-empty', 'file-lines-limit'].map((rule) => ({ rules: { [rule]: entry } })),
+    );
+    expect(presetDisagreements([...configs, { rules: {} }, { rules: [] }])).toEqual([]);
+  });
 
   it('on every threshold, valid and invalid, with every preset', () => {
     const values = [5, 12, 1.5, 0, -3, '5', null, true];
@@ -399,6 +409,9 @@ describe('config schema and validator on exceptions', () => {
     [{ rule: 'formatjs/enforce-id', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'formatjs/enforce-description', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'doc-comment-content', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'integer-slip', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'structure/lossy-json-type', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'unread-setting', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'file-lines-limit', paths: ['a.ts'], reason: 'Because', extra: true }],
   ])('on %j with every preset', (exception) => {
     expect(presetDisagreements([{ exceptions: [exception] }])).toEqual([]);
@@ -418,7 +431,9 @@ describe('config schema and validator on exceptions', () => {
       python: { exceptions: [{ rule, ...entry }] },
     }));
 
-    expect(configs.filter(validatorAccepts).length).toBeGreaterThan(0);
+    expect(configs.filter(validatorAccepts)).toEqual(
+      configs.filter((_config, index) => !['E501', 'S101'].includes(ids[index] ?? '')),
+    );
     expect(wronglyRejected(configs)).toEqual([]);
     expect(
       disagreement({

@@ -1,8 +1,10 @@
 import { readSlowTestFindings } from '../test-times/slow-tests.mts';
 import { readTestConsoleFindings } from '../test-times/console-findings.mts';
 import { readUnrunTestFindings } from './unrun-tests.mts';
-import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
+import type { JavaFinding } from '../typed/java-values.mts';
+import type { ModuleContext } from '../reporting/typed/module-context.mts';
+
+type RunContext = Pick<ModuleContext, 'quick' | 'testTimes' | 'testConsole' | 'manifest'>;
 
 type RunRoots = {
   readonly reportRoot: string;
@@ -11,36 +13,20 @@ type RunRoots = {
 };
 
 export function testRunFindings(
-  context: Readonly<Record<string, unknown>>,
+  { quick, testTimes, testConsole, manifest }: RunContext,
   { reportRoot, projectRoot, testRoots }: RunRoots,
-): unknown[] {
-  if (context['quick'] === true) {
+): JavaFinding[] {
+  if (quick) {
     return [];
   }
-  const testTimes = context['testTimes'];
   return [
-    ...listOf(
-      callUntyped(readSlowTestFindings, {
-        reportRoot,
-        projectRoot,
-        testRoots,
-        ...fieldsOf(testTimes),
-      }),
-    ),
-    ...listOf(
-      callUntyped(
-        readTestConsoleFindings,
-        { reportRoot, projectRoot, testRoots },
-        context['testConsole'],
-      ),
-    ),
-    ...listOf(
-      callUntyped(readUnrunTestFindings, {
-        reportRoot,
-        projectRoot,
-        manifest: context['manifest'],
-        modulePath: fieldOf(testTimes, 'modulePath'),
-      }),
-    ),
+    ...readSlowTestFindings({ reportRoot, projectRoot, testRoots, ...testTimes }),
+    ...readTestConsoleFindings({ reportRoot, projectRoot, testRoots }, testConsole),
+    ...readUnrunTestFindings({
+      reportRoot,
+      projectRoot,
+      manifest,
+      modulePath: testTimes.modulePath,
+    }),
   ];
 }

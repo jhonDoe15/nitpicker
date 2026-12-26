@@ -65,6 +65,17 @@ describe('readErrorProneFindings', () => {
     ]);
   });
 
+  it('keeps the diagnostics of a source folder that is the project folder itself', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      diagnostic(path.join(root, 'demo/A.java')),
+    ]);
+    const options = { reportRoot, roots: [projectRoot], lintedRoots: [''] };
+
+    expect(readErrorProneFindings(options).map((finding) => finding['path'])).toEqual([
+      'demo/A.java',
+    ]);
+  });
+
   it('ends findings of checks that can hit intended code with the exceptions route', () => {
     const { projectRoot, reportRoot } = reportRootWith((root: string) => [
       {
@@ -169,6 +180,17 @@ describe('readErrorProneFindings', () => {
     ]);
   });
 
+  it('reports a truncated report as a tool error instead of crashing', () => {
+    const { projectRoot, reportRoot } = reportRootWith();
+    writeFileSync(path.join(reportRoot, 'errorprone.json'), '[{"file":');
+
+    expect(
+      readErrorProneFindings({ reportRoot, roots: [projectRoot], lintedRoots: ['src'] }).map(
+        (finding) => [finding['rule'], finding['classification']],
+      ),
+    ).toEqual([['unreadable-report', 'tool-error']]);
+  });
+
   it('reports diagnostics on files outside every project root as a tool error', () => {
     const { projectRoot, reportRoot } = reportRootWith((root: string) => [
       diagnostic(path.join(root, 'src/main/java/demo/A.java')),
@@ -190,6 +212,30 @@ describe('readErrorProneFindings', () => {
     expect(fieldOf(findings[1], 'message')).toBe(
       `Error Prone reported 1 file(s) outside the project (${projectRoot}), so their findings ` +
         'cannot be placed: /elsewhere/src/main/java/demo/B.java',
+    );
+  });
+
+  it('leaves out diagnostics on a source folder the manifest names as outside the project', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      diagnostic(path.join(root, 'src/main/java/demo/A.java')),
+      diagnostic(path.join(root, '../shared/src/main/java/demo/B.java')),
+      diagnostic('/elsewhere/src/main/java/demo/C.java'),
+    ]);
+
+    const findings = readErrorProneFindings({
+      reportRoot,
+      roots: [projectRoot],
+      lintedRoots: ['src/main/java'],
+      manifest: { outsideSourceRoots: ['../shared/src/main/java'] },
+    });
+
+    expect(findings.map(({ rule, path: file }) => [rule, file])).toEqual([
+      ['DeadException', 'src/main/java/demo/A.java'],
+      ['unmapped-path', '.'],
+    ]);
+    expect(fieldOf(findings[1], 'message')).toBe(
+      `Error Prone reported 1 file(s) outside the project (${projectRoot}), so their findings ` +
+        'cannot be placed: /elsewhere/src/main/java/demo/C.java',
     );
   });
 

@@ -1,6 +1,8 @@
 import ast
+from collections.abc import Iterator
 
 from checks.common import has_decorator, own_nodes, parameter_names, root_name
+from walking.kept import kept_list
 
 STATIC = "staticmethod"
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -20,10 +22,15 @@ def stored_names(function):
     return names
 
 
+@kept_list
+def declarations(function: ast.AST) -> Iterator[ast.Global | ast.Nonlocal]:
+    return (n for n in own_nodes(function) if isinstance(n, (ast.Global, ast.Nonlocal)))
+
+
 def declared_names(function, kind):
     return {
         name
-        for node in own_nodes(function)
+        for node in declarations(function)
         if isinstance(node, kind)
         for name in node.names
     }

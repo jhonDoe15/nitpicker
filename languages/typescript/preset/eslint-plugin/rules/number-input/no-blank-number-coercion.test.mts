@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-blank-number-coercion.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-blank-number-', { types: [] });
 afterAll(cleanup);
@@ -13,7 +13,7 @@ function found(value: string) {
   return [{ messageId: 'blankNumber', data: { value } }];
 }
 
-tester.run('no-blank-number-coercion', rule, {
+tester.run('no-blank-number-coercion', {
   valid: [
     'export function f() { const raw = process.env.DAYS?.trim(); const value = raw ? Number(raw) : NaN; return ' +
       'Number.isFinite(value) ? value : 0; }',
@@ -85,6 +85,47 @@ tester.run('no-blank-number-coercion', rule, {
     ),
     typed(
       `${HEADER}export function f(text: string) { const n = Number(text); return Number.isInteger(n) ? n : 0; }`,
+      found('text'),
+    ),
+  ],
+});
+
+typescriptRuleTester().run('no-blank-number-coercion without types', {
+  valid: [{ code: 'export const n = Number(input.value);' }],
+  invalid: [],
+});
+
+function parsed(before: string, after = 'return Number.isNaN(n);'): string {
+  return `${HEADER}export function f(text: string, other: number) { ${before} const n = Number(text); ${after} }`;
+}
+
+tester.run('no-blank-number-coercion blank tests and bounds', {
+  valid: [
+    parsed('if (text) { other += 1; }'),
+    parsed('const shown = text ? 1 : 2;'),
+    parsed('const shown = text && other;'),
+    parsed('const shown = text === "";'),
+    parsed('', 'return n <= 0 || Number.isNaN(n);'),
+    parsed('', 'return 0 < n && Number.isFinite(n);'),
+  ].map((code) => typed(code)),
+  invalid: [
+    typed(parsed('const shown = text === "x";'), found('text')),
+    typed(parsed('const shown = other ? text : "";'), found('text')),
+    typed(parsed('', 'log(other, n); return Number.isNaN(n);'), found('text')),
+    typed(parsed('', 'return n < 0 || Number.isNaN(n);'), found('text')),
+    typed(parsed('', 'return n + other > 0 || Number.isNaN(n);'), found('text')),
+    typed(
+      `${HEADER}export function f(text: string) { return isNaN(Number(text)); }`,
+      found('text'),
+    ),
+  ],
+});
+
+tester.run('no-blank-number-coercion: a list pattern without a value', {
+  valid: [],
+  invalid: [
+    typed(
+      'export function f(rows: string[][]) { for (const [text] of rows) { const n = Number(text); if (Number.isNaN(n)) { throw new Error("bad"); } } }',
       found('text'),
     ),
   ],

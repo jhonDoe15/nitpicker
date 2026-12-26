@@ -8,18 +8,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import {
-  childrenAt as childrenAtUntyped,
-  childrenNamed,
-  parseXml,
-  type XmlElement,
-} from '../../../../shared/ingest/report-records.mts';
+import { childrenAt, childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DESIGN_RULES as DESIGN_RULES_UNTYPED } from '../../../../shared/project-rules/design/design-rules.mts';
+import { DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { POOL_PROTOCOL, writeEscape, writePool } from '../design/test-support/escape-sources.mts';
 import { collectJavaFindings } from '../java-diff.mts';
 import { analyzeWithIncludedBuild, GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
@@ -28,8 +23,6 @@ import { pathsOutsideProject } from './test-support/project-paths.mts';
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const fixture = path.join(import.meta.dirname, '..', 'fixtures', 'multi-project');
-const DESIGN_RULES: readonly string[] = DESIGN_RULES_UNTYPED;
-const childrenAt: (element: XmlElement, ...names: string[]) => XmlElement[] = childrenAtUntyped;
 
 function located(findings: readonly JavaFinding[], tool: string, rule: string): string[] {
   return findings

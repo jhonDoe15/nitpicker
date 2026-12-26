@@ -1,23 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../shared/ingest/format-check.mts';
-import { ingestSarif as untypedIngestSarif } from '../../../../shared/ingest/sarif.mts';
+import { ingestFormatCheck } from '../../../../shared/ingest/format-check.mts';
+import { ingestSarif } from '../../../../shared/ingest/sarif.mts';
 import { ONE_WAY_RULE_IDS } from '../kotlin/rules/kotlin-rules.mts';
-import { appendSentence as untypedAppendSentence } from '../../../../shared/messages/exception-sentence.mts';
+import { appendSentence } from '../../../../shared/messages/exception-sentence.mts';
 import { readSarifReport } from './sarif/sarif-reports.mts';
 import type { SarifLog } from '../jpa/jpa-types.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 
-const ingestSarif: (
-  log: SarifLog,
-  options: { readonly tool: string },
-) => { readonly findings: JavaFinding[] } = untypedIngestSarif;
-const ingestFormatCheck: (
-  text: string,
-  options: { readonly tool: string; readonly message: string },
-) => { readonly findings: JavaFinding[] } = untypedIngestFormatCheck;
-const appendSentence: (message: string, sentence: string) => string = untypedAppendSentence;
+type SarifFinding = JavaFinding & { readonly message: string };
 
 const DETEKT_TOOL = 'detekt';
 const DETEKT_REPORT = 'detekt.sarif';
@@ -51,11 +43,11 @@ function readSarif(reportRoot: string, file: string): SarifLog {
   return identifiedBySubject(readSarifReport(path.join(reportRoot, file)));
 }
 
-function withProjectConfigRoute(finding: JavaFinding, advice: unknown): JavaFinding {
+function withProjectConfigRoute(finding: SarifFinding, advice: unknown): JavaFinding {
   const detekt = optionalText(fieldOf(advice, 'detekt'));
   return detekt === undefined || ONE_WAY_RULE_IDS.includes(finding.rule)
     ? finding
-    : { ...finding, message: appendSentence(finding.message ?? '', detekt) };
+    : { ...finding, message: appendSentence(finding.message, detekt) };
 }
 
 export function detektFindings(reportRoot: string, advice: unknown): JavaFinding[] {
@@ -86,7 +78,7 @@ function ktlintFindings(reportRoot: string, advice: unknown): JavaFinding[] {
     (finding) => ({
       ...finding,
       rule: `${KTLINT_PREFIX}${finding.rule}`,
-      message: `${finding.message ?? ''}. ${ktlintAdvice(advice, finding.rule)}`,
+      message: `${finding.message}. ${ktlintAdvice(advice, finding.rule)}`,
     }),
   );
 }

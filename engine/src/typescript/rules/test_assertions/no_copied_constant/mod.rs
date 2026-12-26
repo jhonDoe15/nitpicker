@@ -8,10 +8,11 @@ mod module;
 mod report;
 
 use crate::engine::finding::Finding;
-use crate::typescript::resolve::{Modules, note_unread};
+use crate::typescript::resolve::Modules;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::secrets::words::words_of;
 use graph::{Load, Outcome, leaves};
-use module::{Key, closure, reachable_keys};
+use module::{Key, Value, reachable_keys};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +20,8 @@ const RULE: &str = "no-copied-constant";
 const ROOT: &str = "no-copied-constant.root";
 const PRODUCTION: &str = "production-source";
 const NOT_PRODUCTION: &str = "non-production-source";
+
+const UNDECIDED: &str = "a constant that a test copies has too many possible sources";
 
 struct Pending {
     start: u32,
@@ -28,12 +31,43 @@ struct Pending {
 }
 
 fn root_of(context: &Context) -> PathBuf {
-    context.setting(ROOT).map(PathBuf::from).or_else(|| std::env::current_dir().ok()).unwrap_or_default()
+    context
+        .setting(ROOT)
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_default()
 }
 
 fn conditions_of(asked: &[(String, bool)]) -> Vec<(String, String)> {
     let kind = |production: bool| (if production { PRODUCTION } else { NOT_PRODUCTION }).to_string();
-    asked.iter().map(|(file, production)| (kind(*production), file.clone())).collect()
+    asked
+        .iter()
+        .map(|(file, production)| (kind(*production), file.clone()))
+        .collect()
+}
+
+/// A single lower-case word, such as a preset name, written to a property that no constant holding it is named
+/// after is a coincidence, not a copy.
+fn is_other_concept(candidate: &literals::Candidate, entries: &[graph::Entry]) -> bool {
+    let Value::Text(text) = &candidate.value else {
+        return false;
+    };
+    if !text.chars().all(|character| character.is_ascii_lowercase()) {
+        return false;
+    }
+    let property = candidate
+        .node
+        .parent()
+        .filter(|property| property.is("Property") && property.node("value") == Some(candidate.node));
+    let key = property
+        .filter(|property| !property.flag("computed"))
+        .and_then(|property| property.node("key"))
+        .and_then(|key| key.name());
+    let Some(key) = key else { return false };
+    let wanted = words_of(&key);
+    !entries
+        .iter()
+        .any(|entry| words_of(&entry.name).iter().any(|word| wanted.contains(word)))
 }
 
 pub fn check(context: &mut Context) {
@@ -47,15 +81,15 @@ pub fn check(context: &mut Context) {
         .into_iter()
         .filter_map(|load| {
             let target = Modules::shared().project_file(&load.specifier, containing)?;
-            Some(Load { specifier: load.specifier, names: load.names, whole: load.whole, target })
+            Some(Load {
+                specifier: load.specifier,
+                names: load.names,
+                whole: load.whole,
+                target,
+            })
         })
         .collect();
     if loads.is_empty() {
-        return;
-    }
-    let unread = loads.iter().flat_map(|load| closure(&load.target).iter().filter(|(_, module)| module.unparsed).map(|(file, _)| file.clone()).collect::<Vec<_>>()).next();
-    if let Some(file) = unread {
-        note_unread(&file);
         return;
     }
     let reachable: Vec<HashSet<Key>> = loads.iter().map(|load| reachable_keys(&load.target)).collect();
@@ -79,7 +113,17 @@ pub fn check(context: &mut Context) {
         let Outcome::Leaves(found) = leaves(&root, &own, &key) else {
             let file = context.display().to_string();
             let rule = "!parse".to_string();
-            let finding = Finding { file, line: 1, column: 1, rule, message: String::new(), symbol: None, priority: None, arguments: None, end: None };
+            let finding = Finding {
+                file,
+                line: 1,
+                column: 1,
+                rule,
+                message: UNDECIDED.to_string(),
+                symbol: None,
+                priority: None,
+                arguments: None,
+                end: None,
+            };
             context.findings.push(finding.into());
             return;
         };
@@ -95,7 +139,7 @@ pub fn check(context: &mut Context) {
                     .iter()
                     .take_while(|(start, _, _)| *start < statement.end())
                     .any(|(_, end, name)| *end <= statement.end() && mentioned.contains(name.as_str()));
-                if !named {
+                if !named && !is_other_concept(candidate, &leaf.entries) {
                     pending.push(Pending {
                         start: candidate.node.start(),
                         end: candidate.node.end(),
@@ -109,9 +153,20 @@ pub fn check(context: &mut Context) {
     // Leaves that differ only in the layout answers they ask about can report the same finding twice.
     let mut reported: HashSet<(u32, u32, &str, &[(String, String)])> = HashSet::new();
     for found in &pending {
-        if !reported.insert((found.start, found.end, found.message.as_str(), found.conditions.as_slice())) {
+        if !reported.insert((
+            found.start,
+            found.end,
+            found.message.as_str(),
+            found.conditions.as_slice(),
+        )) {
             continue;
         }
-        context.report_when(RULE, found.start, Some(found.end), found.message.clone(), found.conditions.clone());
+        context.report_when(
+            RULE,
+            found.start,
+            Some(found.end),
+            found.message.clone(),
+            found.conditions.clone(),
+        );
     }
 }

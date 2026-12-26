@@ -1,6 +1,7 @@
 //! `no-listing-order-in-assertions`: a directory listing or glob result compared with an ordered list.
-use super::listing_calls::{ListingBindings, MOCKING_MODULES, is_listing_call, listing_bindings, mocks_listing, name_of};
+use super::listing_calls::{ListingBindings, MOCKING_MODULES, is_listing_call, listing_bindings, mocks_listing};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::is_expect_call;
@@ -31,8 +32,14 @@ fn named(node: Option<Node>, set: &[&str]) -> bool {
 }
 
 fn order_kept_source(value: Node) -> Option<Node> {
-    let callee = value.node("callee").filter(|callee| value.is("CallExpression") && callee.is("MemberExpression"))?;
-    if named(callee.node("property"), &ORDER_KEEPING) { callee.node("object") } else { None }
+    let callee = value
+        .node("callee")
+        .filter(|callee| value.is("CallExpression") && callee.is("MemberExpression"))?;
+    if named(callee.node("property"), &ORDER_KEEPING) {
+        callee.node("object")
+    } else {
+        None
+    }
 }
 
 fn is_listing_value(scopes: &Scopes, bindings: &ListingBindings, node: Node) -> bool {
@@ -47,9 +54,14 @@ fn is_listing_value(scopes: &Scopes, bindings: &ListingBindings, node: Node) -> 
 }
 
 fn is_ordered_list(node: Option<Node>) -> bool {
-    let Some(node) = node.filter(|node| node.is("ArrayExpression")) else { return false };
+    let Some(node) = node.filter(|node| node.is("ArrayExpression")) else {
+        return false;
+    };
     let elements = node.list("elements");
-    elements.len() >= MIN_EXPECTED && elements.iter().all(|element| element.is_some_and(|element| !element.is("SpreadElement")))
+    elements.len() >= MIN_EXPECTED
+        && elements
+            .iter()
+            .all(|element| element.is_some_and(|element| !element.is("SpreadElement")))
 }
 
 fn first(call: Node) -> Option<Node> {
@@ -64,11 +76,17 @@ fn actual_of(call: Node) -> Option<Node> {
     }
     let arguments = call.list("arguments");
     let owned = named(callee.node("property"), &ORDERED_ASSERTS) && named(object, &ASSERT_OWNERS);
-    if owned && is_ordered_list(arguments.get(1).copied().flatten()) { first(call) } else { None }
+    if owned && is_ordered_list(arguments.get(1).copied().flatten()) {
+        first(call)
+    } else {
+        None
+    }
 }
 
 fn is_reordered(identifier: Node) -> bool {
-    let Some(parent) = identifier.parent() else { return false };
+    let Some(parent) = identifier.parent() else {
+        return false;
+    };
     if parent.is("MemberExpression") && parent.node("object") == Some(identifier) {
         return named(parent.node("property"), &REORDERING);
     }
@@ -76,14 +94,26 @@ fn is_reordered(identifier: Node) -> bool {
 }
 
 fn holds_listing(scopes: &Scopes, bindings: &ListingBindings, node: Node) -> bool {
-    let Some(symbol) = super::find_variable(scopes, node) else { return false };
+    let Some(symbol) = super::find_variable(scopes, node) else {
+        return false;
+    };
     let defs = scopes.defs(symbol);
     let [definition] = defs.as_slice() else { return false };
-    let sole = definition.kind == DefKind::Variable && definition.node.is("VariableDeclarator") && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
-    let Some(init) = definition.node.node("init").filter(|_| sole) else { return false };
+    let sole = definition.kind == DefKind::Variable
+        && definition.node.is("VariableDeclarator")
+        && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
+    let Some(init) = definition.node.node("init").filter(|_| sole) else {
+        return false;
+    };
     let references = scopes.references(symbol);
-    let written = references.iter().any(|reference| super::is_write(reference) && reference.identifier != definition.name);
-    !written && is_listing_value(scopes, bindings, init) && !references.iter().any(|reference| super::is_read(reference) && is_reordered(reference.identifier))
+    let written = references
+        .iter()
+        .any(|reference| super::is_write(reference) && reference.identifier != definition.name);
+    !written
+        && is_listing_value(scopes, bindings, init)
+        && !references
+            .iter()
+            .any(|reference| super::is_read(reference) && is_reordered(reference.identifier))
 }
 
 pub fn check(context: &mut Context) {
@@ -92,7 +122,10 @@ pub fn check(context: &mut Context) {
     let mut actuals = Vec::new();
     for node in view.nodes() {
         if node.is("ImportDeclaration") {
-            mocked |= node.node("source").and_then(|source| source.text("value")).is_some_and(|source| MOCKING_MODULES.contains(&source.as_ref()));
+            mocked |= node
+                .node("source")
+                .and_then(|source| source.text("value"))
+                .is_some_and(|source| MOCKING_MODULES.contains(&source.as_ref()));
         }
         if node.is("CallExpression") {
             mocked |= mocks_listing(node);
@@ -107,7 +140,11 @@ pub fn check(context: &mut Context) {
         .into_iter()
         .filter(|(_, actual)| {
             let value = unwrap(*actual);
-            if value.is("Identifier") { holds_listing(scopes, &bindings, value) } else { is_listing_value(scopes, &bindings, value) }
+            if value.is("Identifier") {
+                holds_listing(scopes, &bindings, value)
+            } else {
+                is_listing_value(scopes, &bindings, value)
+            }
         })
         .map(|(call, _)| (call.start(), call.end()))
         .collect();

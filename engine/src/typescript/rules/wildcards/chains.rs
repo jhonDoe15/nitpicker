@@ -1,14 +1,16 @@
-//! `replace-chains.mts` of the pattern rules: chains of `replace` calls, and the calls and names that escape.
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+//! Chains of `replace` calls, and the calls and names that escape.
+
+use crate::typescript::rules::naming::forms::ESCAPE_NAME;
 use crate::typescript::rules::security_values::unwrapped;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
 use std::sync::LazyLock;
 
 const REPLACE_METHODS: [&str; 2] = ["replace", "replaceAll"];
-static ESCAPE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)escape|quote").expect("pattern"));
-static ESCAPING_REPLACEMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$[&0-9]|^[\\!^]{1,2}[%_]$").expect("pattern"));
+static ESCAPING_REPLACEMENT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\$[&0-9]|^[\\!^]{1,2}[%_]$").expect("pattern"));
 
 pub struct Chain<'v> {
     pub replacements: Vec<Option<String>>,
@@ -19,7 +21,9 @@ pub struct Chain<'v> {
 pub fn text_receiver_of<'v>(node: Node<'v>, methods: &[&str]) -> Option<Node<'v>> {
     let callee = node.node("callee")?;
     if callee.is("MemberExpression") {
-        return callee_name_of(callee).filter(|name| methods.contains(&name.as_str())).and(callee.node("object"));
+        return callee_name(callee)
+            .filter(|name| methods.contains(&name.as_str()))
+            .and(callee.node("object"));
     }
     let arguments = node.nodes("arguments");
     let string = callee.is("Identifier") && callee.name().as_deref() == Some("String") && arguments.len() == 1;
@@ -29,8 +33,10 @@ pub fn text_receiver_of<'v>(node: Node<'v>, methods: &[&str]) -> Option<Node<'v>
 /// `replaceReceiver`: a `replace` or `replaceAll` call with two arguments.
 pub fn replace_receiver(node: Node) -> Option<Node> {
     let target = unwrapped(node);
-    let callee = target.node("callee").filter(|callee| target.is("CallExpression") && callee.is("MemberExpression"))?;
-    let named = callee_name_of(callee).is_some_and(|name| REPLACE_METHODS.contains(&name.as_str()));
+    let callee = target
+        .node("callee")
+        .filter(|callee| target.is("CallExpression") && callee.is("MemberExpression"))?;
+    let named = callee_name(callee).is_some_and(|name| REPLACE_METHODS.contains(&name.as_str()));
     (named && target.nodes("arguments").len() == 2).then_some(target)
 }
 
@@ -44,12 +50,17 @@ pub fn replace_chain_at(top: Node) -> Chain {
     let mut current = top;
     loop {
         let Some(call) = replace_receiver(current) else { break };
-        let Some(object) = call.node("callee").and_then(|callee| callee.node("object")) else { break };
+        let Some(object) = call.node("callee").and_then(|callee| callee.node("object")) else {
+            break;
+        };
         replacements.push(replacement_text(call));
         current = object;
     }
     replacements.reverse();
-    Chain { replacements, root: current }
+    Chain {
+        replacements,
+        root: current,
+    }
 }
 
 /// `isChainTop`: no `replace` call is made on the result.
@@ -74,7 +85,8 @@ pub fn is_escaping_call(call: Node) -> bool {
 /// `isEscapeCall`: a call to something named for escaping or quoting.
 pub fn is_escape_call(node: Node) -> bool {
     let target = unwrapped(node);
-    target.is("CallExpression") && ESCAPE_NAME.is_match(&target.node("callee").and_then(callee_name_of).unwrap_or_default())
+    target.is("CallExpression")
+        && ESCAPE_NAME.is_match(&target.node("callee").and_then(callee_name).unwrap_or_default())
 }
 
 /// `isEscapedRoot`.

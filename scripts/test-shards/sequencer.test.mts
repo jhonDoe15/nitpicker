@@ -1,5 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { durationFile } from './duration-profile.mts';
 import { type MeasuredModule, mergeDurations } from './record-durations.mts';
 import {
@@ -55,21 +57,25 @@ describe('enabled end-to-end timing profiles', () => {
       vi.stubEnv('NITPICKER_KOTLIN_E2E', undefined);
       vi.stubEnv('NITPICKER_PYTHON_E2E', undefined);
       vi.stubEnv('NITPICKER_GO_E2E', undefined);
-      const ordinary = readDurations();
+      const ordinary = readDurations(durationFile(process.env));
       vi.stubEnv(`NITPICKER_${language}_E2E`, '1');
-      const enabled = readDurations();
+      const enabled = readDurations(durationFile(process.env));
       expect(enabled).toEqual(readDurations(durationFile({ [`NITPICKER_${language}_E2E`]: '1' })));
       expect(
         [...enabled.values()].every((seconds) => seconds > 0 && Number.isInteger(seconds)),
       ).toBe(true);
       expect(enabled).not.toEqual(ordinary);
       vi.unstubAllEnvs();
-      expect(readDurations()).toEqual(ordinary);
+      expect(readDurations(durationFile(process.env))).toEqual(ordinary);
     },
   );
 });
 
 describe('assignShards', () => {
+  it('gives no files to no shards', () => {
+    expect(assignShards(files, durations, 0)).toEqual([]);
+  });
+
   it('puts every file in exactly one shard', () => {
     const counts = [1, 2, 3, 6];
     const assignments = counts.map((count) => assignShards(files, durations, count));
@@ -95,6 +101,26 @@ describe('assignShards', () => {
     expect(
       heaviestFirst(['z.test.mjs', 'y.test.mjs', 'x.test.mjs'], new Map([['z.test.mjs', 2]])),
     ).toEqual(['z.test.mjs', 'x.test.mjs', 'y.test.mjs']);
+  });
+});
+
+describe('a profile that cannot be used', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-profile-'));
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it.each([
+    { text: '[]', problem: 'must hold an object of seconds by test file' },
+    { text: 'null', problem: 'must hold an object of seconds by test file' },
+    { text: '1', problem: 'must hold an object of seconds by test file' },
+    { text: '{"a.test.mts":"slow"}', problem: 'must hold a number of seconds for a.test.mts' },
+  ])('refuses $text', ({ text, problem }) => {
+    const profile = path.join(folder, 'profile.json');
+    writeFileSync(profile, text);
+
+    expect(() => readDurations(profile)).toThrow(problem);
   });
 });
 
@@ -132,7 +158,11 @@ describe('createDurationSequencer', () => {
   });
 
   it('reads the recorded durations of this repository', () => {
-    expect([...readDurations().values()].every((seconds) => Number.isInteger(seconds))).toBe(true);
+    expect(
+      [...readDurations(durationFile(process.env)).values()].every((seconds) =>
+        Number.isInteger(seconds),
+      ),
+    ).toBe(true);
   });
 });
 

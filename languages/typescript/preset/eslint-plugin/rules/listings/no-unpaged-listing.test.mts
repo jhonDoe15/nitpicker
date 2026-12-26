@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unpaged-listing.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'listing' | 'search', codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-unpaged-listing', rule, {
+ruleTester.run('no-unpaged-listing', {
   valid: cases([
     'for await (const page of paginateListObjectsV2({ client }, { Bucket })) { use(page); }',
     'async function all() { let token; do { const r = await ' +
@@ -30,6 +29,11 @@ ruleTester.run('no-unpaged-listing', rule, {
     "await client.ft.search('idx', '*', options);",
     "await client.search('idx', '*');",
     "await other.ft.query('idx', '*');",
+    "await client.ft.search('idx', '*', { ...options });",
+    "const r = await s3.listObjectsV2({ Bucket, 'MaxKeys': 1 }).promise();",
+    'async function all(token) { const input = { Bucket }; input["ContinuationToken"] = token; ' +
+      'return client.send(new ListObjectsV2Command(input)); }',
+    'async function none() { return !(await s3.listObjectsV2({ Bucket }).promise()).Contents; }',
   ]),
   invalid: [
     ...failing('listing', [
@@ -40,6 +44,7 @@ ruleTester.run('no-unpaged-listing', rule, {
       'const r = await s3.listObjectsV2({ Bucket }).promise();',
       'async function f() { const r = await s3.listObjectsV2({ Bucket }).promise(); return r.Contents; }',
       'async function f() { const input = { Bucket }; return client.send(new ListObjectsV2Command(input)); }',
+      'const r = await s3.listObjectsV2({ Bucket, [keys.prefix]: prefix }).promise();',
     ]),
     ...failing('search', [
       "await client.ft.search('idx', '*');",

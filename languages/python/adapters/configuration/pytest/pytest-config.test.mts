@@ -3,7 +3,6 @@ import {
   DEFAULT_NORECURSEDIRS,
   DEFAULT_PYTHON_FILES,
   readPytestConfig,
-  readPythonFiles,
   shellWords,
 } from './pytest-config.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
@@ -19,14 +18,14 @@ function project(files: Readonly<Record<string, string>>): string {
 
 describe('the files pytest collects', () => {
   it('default to test_*.py and *_test.py', () => {
-    expect(readPythonFiles(project({}))).toEqual(['test_*.py', '*_test.py']);
+    expect(readPytestConfig(project({})).pythonFiles).toEqual(['test_*.py', '*_test.py']);
     expect(DEFAULT_PYTHON_FILES).toEqual(['test_*.py', '*_test.py']);
   });
 
   it('come from pytest.ini', () => {
     const root = project({ 'pytest.ini': '[pytest]\npython_files = check_*.py *_check.py\n' });
 
-    expect(readPythonFiles(root)).toEqual(['check_*.py', '*_check.py']);
+    expect(readPytestConfig(root).pythonFiles).toEqual(['check_*.py', '*_check.py']);
   });
 
   it('come from a list continued over several lines', () => {
@@ -34,7 +33,7 @@ describe('the files pytest collects', () => {
       'pytest.ini': '[pytest]\npython_files =\n    check_*.py\n    tests.py\naddopts = -q\n',
     });
 
-    expect(readPythonFiles(root)).toEqual(['check_*.py', 'tests.py']);
+    expect(readPytestConfig(root).pythonFiles).toEqual(['check_*.py', 'tests.py']);
   });
 
   it('come from pyproject.toml, as a string or a list, in either table', () => {
@@ -48,25 +47,25 @@ describe('the files pytest collects', () => {
       'pyproject.toml': '[tool.pytest]\npython_files = ["native_*.py"]\n',
     });
 
-    expect(readPythonFiles(asString)).toEqual(['check_*.py', 'tests.py']);
-    expect(readPythonFiles(asList)).toEqual(['check_*.py', 'tests.py']);
-    expect(readPythonFiles(native)).toEqual(['native_*.py']);
+    expect(readPytestConfig(asString).pythonFiles).toEqual(['check_*.py', 'tests.py']);
+    expect(readPytestConfig(asList).pythonFiles).toEqual(['check_*.py', 'tests.py']);
+    expect(readPytestConfig(native).pythonFiles).toEqual(['native_*.py']);
   });
 
   it('come from pytest.toml and .pytest.toml', () => {
     const visible = project({ 'pytest.toml': '[pytest]\npython_files = ["own_*.py"]\n' });
     const hidden = project({ '.pytest.toml': '[pytest]\npython_files = ["hidden_*.py"]\n' });
 
-    expect(readPythonFiles(visible)).toEqual(['own_*.py']);
-    expect(readPythonFiles(hidden)).toEqual(['hidden_*.py']);
+    expect(readPytestConfig(visible).pythonFiles).toEqual(['own_*.py']);
+    expect(readPytestConfig(hidden).pythonFiles).toEqual(['hidden_*.py']);
   });
 
   it('come from tox.ini and setup.cfg', () => {
     const tox = project({ 'tox.ini': '[pytest]\npython_files = tox_*.py\n' });
     const setup = project({ 'setup.cfg': '[tool:pytest]\npython_files = setup_*.py\n' });
 
-    expect(readPythonFiles(tox)).toEqual(['tox_*.py']);
-    expect(readPythonFiles(setup)).toEqual(['setup_*.py']);
+    expect(readPytestConfig(tox).pythonFiles).toEqual(['tox_*.py']);
+    expect(readPytestConfig(setup).pythonFiles).toEqual(['setup_*.py']);
   });
 
   it('prefer pytest.toml, pytest.ini, then pyproject.toml, over the other files', () => {
@@ -76,18 +75,18 @@ describe('the files pytest collects', () => {
       'tox.ini': '[pytest]\npython_files = tox_*.py\n',
     };
 
-    expect(readPythonFiles(project(files))).toEqual(['ini_*.py']);
-    expect(readPythonFiles(project({ ...files, 'pytest.ini': '[pytest]\n' }))).toEqual(
+    expect(readPytestConfig(project(files)).pythonFiles).toEqual(['ini_*.py']);
+    expect(readPytestConfig(project({ ...files, 'pytest.ini': '[pytest]\n' })).pythonFiles).toEqual(
       DEFAULT_PYTHON_FILES,
     );
     expect(
-      readPythonFiles(
+      readPytestConfig(
         project({ ...files, 'pytest.toml': '[pytest]\npython_files = ["own_*.py"]\n' }),
-      ),
+      ).pythonFiles,
     ).toEqual(['own_*.py']);
-    expect(readPythonFiles(project({ 'pyproject.toml': files['pyproject.toml'] }))).toEqual([
-      'toml_*.py',
-    ]);
+    expect(
+      readPytestConfig(project({ 'pyproject.toml': files['pyproject.toml'] })).pythonFiles,
+    ).toEqual(['toml_*.py']);
   });
 
   it.each([
@@ -99,7 +98,7 @@ describe('the files pytest collects', () => {
     ['an empty python_files', { 'pytest.ini': '[pytest]\npython_files =\n' }],
     ['another section', { 'tox.ini': '[testenv]\npython_files = x.py\n' }],
   ])('stay the default with %s', (_name, files) => {
-    expect(readPythonFiles(project(files))).toEqual(DEFAULT_PYTHON_FILES);
+    expect(readPytestConfig(project(files)).pythonFiles).toEqual(DEFAULT_PYTHON_FILES);
   });
 });
 
@@ -177,5 +176,23 @@ describe('the rest of the collection settings', () => {
 
   it('split options like a shell', () => {
     expect(shellWords(`-k 'a b' --x="c d" ""`)).toEqual(['-k', 'a b', '--x=c d', '']);
+  });
+});
+
+describe('the config file that wins', () => {
+  it.each([
+    ['a pytest.toml that does not parse', { 'pytest.toml': '[pytest\n' }],
+    ['a pytest.toml whose pytest key is no table', { 'pytest.toml': 'pytest = 5\n' }],
+    ['a pytest.ini without a [pytest] section', { 'pytest.ini': '[other]\n' }],
+  ])('is %s, which ends the search with the defaults', (_, own) => {
+    const root = project({ 'setup.cfg': '[tool:pytest]\npython_files = later_*.py\n', ...own });
+
+    expect(readPytestConfig(root).pythonFiles).toEqual(DEFAULT_PYTHON_FILES);
+  });
+
+  it('reads the root table of a pytest.toml without a [pytest] table', () => {
+    const root = project({ 'pytest.toml': 'python_files = ["root_*.py"]\n' });
+
+    expect(readPytestConfig(root).pythonFiles).toEqual(['root_*.py']);
   });
 });

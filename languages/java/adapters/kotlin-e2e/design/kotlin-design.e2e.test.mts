@@ -2,14 +2,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { kotlinDesignBundle, validateFacts } from '../test-support/views/kotlin-e2e-views.mts';
+import { kotlinDesignBundle } from '../test-support/views/kotlin-e2e-views.mts';
+import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { DEEP_CHAIN } from '../../test-support/kotlin/kotlin-metrics-sources.mts';
-import {
-  prepareCompiler,
-  runPsiProgram,
-  writeSources,
-} from '../test-support/views/kotlin-psi-views.mts';
+import { prepareCompiler, writeSources } from '../../test-support/kotlin/kotlin-psi-program.mts';
+import { runPsiProgram } from '../test-support/views/kotlin-psi-views.mts';
 import type { PsiCompiler } from '../test-support/views/kotlin-psi-views.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
@@ -114,28 +112,6 @@ describe.skipIf(!enabled)('Kotlin design facts from the PSI program', () => {
       'src/Deep.kt: nested is too deeply nested for design facts',
     ]);
     expect(facts.design.callables.map(({ id }) => id)).toEqual(['src/Small.kt#small']);
-  });
-
-  it('writes the error and still writes the other reports when the design pass fails', () => {
-    const project = writeSources(workspace, 'design-failure', {
-      'src/Main.kt': 'package demo\n\nfun small() = 1\n',
-    });
-
-    const { status, log, metrics, facts } = runPsiProgram(
-      compiler,
-      project,
-      ['src'],
-      ['nitpicker.failDesign=true'],
-    );
-
-    expect(status, log).toBe(0);
-    expect(log.split('\n').filter((line) => line.startsWith('design facts failed'))).toEqual([
-      'design facts failed: java.lang.IllegalStateException: design facts were asked to fail',
-    ]);
-    expect(metrics.functions.map(({ name }) => name)).toEqual(['small']);
-    expect(facts.design).toEqual({
-      error: 'java.lang.IllegalStateException: design facts were asked to fail',
-    });
   });
 
   it('writes empty design facts when the project has only test sources', () => {

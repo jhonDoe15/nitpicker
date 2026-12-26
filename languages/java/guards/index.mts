@@ -2,42 +2,42 @@ import { readCpdFindings } from './cpd-duplicates.mts';
 import { readDependencyFindings } from './dependencies.mts';
 import { readForbiddenApiFindings } from './forbidden-apis.mts';
 import { readLintFindings } from './javac-lint.mts';
-import { liesInProject } from '../builds/paths/module-path.mts';
-import { fieldOf, listOf, textsOf } from '../../../shared/values/readers.mts';
-import { callUntyped } from '../adapters/typed/java-values.mts';
+import { liesInProject, type GuardModule } from '../builds/paths/module-path.mts';
+import type { JavaManifest } from '../builds/typed/java-manifest.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
 
-type GuardReports = Readonly<Record<string, unknown>> & {
+type GuardReports = {
   readonly reportRoot: string;
   readonly projectRoot: string;
-  readonly manifest: unknown;
-  readonly module?: unknown;
-  readonly locate: unknown;
+  readonly manifest: JavaManifest;
+  readonly module?: GuardModule | undefined;
+  readonly locate: Parameters<typeof readForbiddenApiFindings>[1]['locate'];
 };
 
-export function readGuardFindings(reports: GuardReports): unknown[] {
-  const { reportRoot, projectRoot, manifest, module, locate } = reports;
-  const sourceRoots = textsOf(fieldOf(manifest, 'sourceRoots'));
-  const findings: readonly unknown[] = [
-    ...listOf(
-      callUntyped(readLintFindings, reportRoot, {
-        projectRoot,
-        sourceRoots,
-        testRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
-        module,
-      }),
-    ),
-    ...listOf(callUntyped(readForbiddenApiFindings, reportRoot, { locate, projectRoot })),
-    ...listOf(
-      callUntyped(readCpdFindings, reportRoot, {
-        projectRoot,
-        sourceRoots,
-        testRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
-        module,
-      }),
-    ),
-    ...listOf(readDependencyFindings(reportRoot)),
+export function readGuardFindings({
+  reportRoot,
+  projectRoot,
+  manifest,
+  module,
+  locate,
+}: GuardReports): JavaFinding[] {
+  const sourceRoots = textsOf(manifest.sourceRoots);
+  const findings: readonly JavaFinding[] = [
+    ...readLintFindings(reportRoot, {
+      projectRoot,
+      sourceRoots,
+      testRoots: manifest.testSourceRoots ?? [],
+      module,
+    }),
+    ...readForbiddenApiFindings(reportRoot, { locate, projectRoot }),
+    ...readCpdFindings(reportRoot, {
+      projectRoot,
+      sourceRoots,
+      testRoots: manifest.testSourceRoots ?? [],
+      module,
+    }),
+    ...readDependencyFindings(reportRoot),
   ];
-  return findings.filter(
-    (finding) => callUntyped(liesInProject, fieldOf(finding, 'path'), module) === true,
-  );
+  return findings.filter((finding) => liesInProject(finding.path, module));
 }

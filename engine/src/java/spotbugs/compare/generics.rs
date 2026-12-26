@@ -28,7 +28,9 @@ impl Walk<'_, '_> {
     pub fn generic_result(&self, node: Node) -> Option<Type> {
         let object = crate::java::types::expr::unwrap(node.child_by_field_name("object")?);
         let name = self.context.text(node.child_by_field_name("name")?);
-        let arguments = node.child_by_field_name("arguments").map_or(0, |list| list.named_child_count());
+        let arguments = node
+            .child_by_field_name("arguments")
+            .map_or(0, |list| list.named_child_count());
         let receiver = self.kind_of(object)?.name();
         let typed = match (name, arguments) {
             ("get", 1) => MAPS.contains(&receiver.as_str()),
@@ -39,16 +41,22 @@ impl Walk<'_, '_> {
         if !typed || !self.declared_arguments(object) {
             return None;
         }
-        self.kind_of(node).filter(|kind| matches!(kind, Type::Class(..) | Type::Array(_)))
+        self.kind_of(node).filter(Type::is_class_or_array)
     }
 
     fn declared_arguments(&self, node: Node) -> bool {
         match node.kind() {
             "identifier" | "field_access" => true,
             "method_invocation" => {
-                let name = node.child_by_field_name("name").map(|name| self.context.text(name)).unwrap_or_default();
-                let Some(object) = node.child_by_field_name("object").map(crate::java::types::expr::unwrap) else { return false };
-                let iterable = self.kind_of(object).is_some_and(|kind| kind.name() == "java.lang.Iterable");
+                let name = node
+                    .child_by_field_name("name")
+                    .map_or_default(|name| self.context.text(name));
+                let Some(object) = node.child_by_field_name("object").map(crate::java::types::expr::unwrap) else {
+                    return false;
+                };
+                let iterable = self
+                    .kind_of(object)
+                    .is_some_and(|kind| kind.name() == "java.lang.Iterable");
                 VIEWS.contains(&name) && !(name == "iterator" && iterable) && self.declared_arguments(object)
             }
             _ => false,

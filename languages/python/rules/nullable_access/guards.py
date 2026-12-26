@@ -1,7 +1,7 @@
 import ast
 
 from checks.common import own_nodes
-from nullable_access.uses import position
+from nodes.positions import position_or_zero
 
 AUTH_ATTRIBUTES = {"is_authenticated", "is_anonymous"}
 GUARD_CALLS = {"isinstance", "bool", "callable", "len"}
@@ -69,11 +69,11 @@ def has_key(tests, key, authenticated):
 
 
 def tested_before(function, receiver, key, authenticated):
-    limit = position(receiver)
+    limit = position_or_zero(receiver)
     for node in own_nodes(function):
         for tested in tested_expressions(node):
             for leaf in leaves(tested):
-                if is_key(leaf, key, authenticated) and position(leaf) < limit:
+                if is_key(leaf, key, authenticated) and position_or_zero(leaf) < limit:
                     return True
     return False
 
@@ -107,9 +107,9 @@ def assignment_targets(node):
 
 
 def reassigned(function, receiver, key):
-    limit = position(receiver)
+    limit = position_or_zero(receiver)
     return any(
-        ast.unparse(target) == key and position(target) < limit
+        ast.unparse(target) == key and position_or_zero(target) < limit
         for node in own_nodes(function)
         for target in assignment_targets(node)
     )

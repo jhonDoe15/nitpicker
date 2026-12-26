@@ -1,5 +1,4 @@
-//! `trackedBindings` of `process-callees.mts`: the subprocess bindings at each node of a walk in the order ESLint
-//! visits nodes.
+//! The subprocess bindings at each node of a walk in the order ESLint visits nodes.
 use crate::typescript::rules::runtime::processes::bindings::{subprocess_bindings, with_promisified};
 use crate::typescript::rules::runtime::processes::callees::promisified_binding;
 use crate::typescript::rules::support::view::Node;
@@ -30,7 +29,7 @@ pub fn tracked<'v>(program: Node<'v>, tracking: Tracking, mut visit: impl FnMut(
         }
         visit(node, &bindings);
         let mut children = node.children();
-        children.sort_by_key(|child| child.start());
+        children.sort_by_key(Node::start);
         pending.extend(children.into_iter().rev());
     }
 }

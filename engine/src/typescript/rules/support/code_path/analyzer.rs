@@ -3,6 +3,7 @@
 use super::segments::{Graph, SegmentId};
 use super::state::{ChoiceKind, Ends, LoopKind, State};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 /// An event of the walk, kept until the walk ends: ESLint runs the analysis over the whole file before any rule
 /// handler, so a handler sees each segment as the finished graph has it.
@@ -25,7 +26,13 @@ pub struct Analyzer<'v> {
     pub bundled: bool,
 }
 
-const LOOPS: [&str; 5] = ["WhileStatement", "DoWhileStatement", "ForStatement", "ForInStatement", "ForOfStatement"];
+const LOOPS: [&str; 5] = [
+    "WhileStatement",
+    "DoWhileStatement",
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+];
 
 fn is_field(parent: Node, key: &str, node: Node) -> bool {
     parent.node(key) == Some(node)
@@ -36,7 +43,8 @@ fn first_of(parent: Node, key: &str, node: Node) -> bool {
 }
 
 fn is_property_definition_value(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("PropertyDefinition") && is_field(parent, "value", node))
+    node.parent()
+        .is_some_and(|parent| parent.is("PropertyDefinition") && is_field(parent, "value", node))
 }
 
 fn logical_kind(operator: &str) -> Option<ChoiceKind> {
@@ -49,21 +57,27 @@ fn logical_kind(operator: &str) -> Option<ChoiceKind> {
 }
 
 fn operator(node: Node) -> String {
-    node.text("operator").map(|text| text.into_owned()).unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 fn handled_logical(node: Node) -> Option<ChoiceKind> {
     let operator = operator(node);
     let logical = node.is("LogicalExpression") && matches!(operator.as_str(), "&&" | "||" | "??");
     let assignment = node.is("AssignmentExpression") && matches!(operator.as_str(), "&&=" | "||=" | "??=");
-    if logical || assignment { logical_kind(&operator) } else { None }
+    if logical || assignment {
+        logical_kind(&operator)
+    } else {
+        None
+    }
 }
 
 /// `isForkingByTrueOrFalse`.
 fn forks_by_truth(node: Node) -> bool {
     let Some(parent) = node.parent() else { return false };
     match parent.kind() {
-        "ConditionalExpression" | "IfStatement" | "WhileStatement" | "DoWhileStatement" | "ForStatement" => is_field(parent, "test", node),
+        "ConditionalExpression" | "IfStatement" | "WhileStatement" | "DoWhileStatement" | "ForStatement" => {
+            is_field(parent, "test", node)
+        }
         "LogicalExpression" => matches!(operator(parent).as_str(), "&&" | "||" | "??"),
         "AssignmentExpression" => matches!(operator(parent).as_str(), "&&=" | "||=" | "??="),
         _ => false,
@@ -79,14 +93,19 @@ fn constant_truth(node: Node) -> Option<bool> {
         Value::Bool(value) => value,
         Value::Number(value) => value != 0.0 && !value.is_nan(),
         Value::Text(start, end, _) => start != end,
-        _ if node.has("bigint") => node.text("bigint").is_some_and(|digits| digits.trim_start_matches(['0', 'x', 'X', 'o', 'O', 'b', 'B', '_']).chars().any(|digit| digit != '0' && digit != '_')),
+        _ if node.has("bigint") => node.text("bigint").is_some_and(|digits| {
+            digits
+                .trim_start_matches(['0', 'x', 'X', 'o', 'O', 'b', 'B', '_'])
+                .chars()
+                .any(|digit| digit != '0' && digit != '_')
+        }),
         _ => !node.is_null_value(),
     })
 }
 
 fn label_of(node: Node) -> Option<String> {
     let parent = node.parent().filter(|parent| parent.is("LabeledStatement"))?;
-    parent.node("label").and_then(|label| label.name()).map(|name| name.into_owned())
+    parent.node("label").and_then(|label| label.name()).map(Cow::into_owned)
 }
 
 fn breakable(kind: &str) -> bool {
@@ -97,12 +116,24 @@ fn breakable(kind: &str) -> bool {
 fn is_identifier_reference(node: Node) -> bool {
     let Some(parent) = node.parent() else { return true };
     match parent.kind() {
-        "LabeledStatement" | "BreakStatement" | "ContinueStatement" | "ArrayPattern" | "RestElement" | "ImportSpecifier" | "ImportDefaultSpecifier"
-        | "ImportNamespaceSpecifier" | "CatchClause" => false,
-        "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "ClassDeclaration" | "ClassExpression" | "VariableDeclarator" => {
-            !is_field(parent, "id", node)
+        "LabeledStatement"
+        | "BreakStatement"
+        | "ContinueStatement"
+        | "ArrayPattern"
+        | "RestElement"
+        | "ImportSpecifier"
+        | "ImportDefaultSpecifier"
+        | "ImportNamespaceSpecifier"
+        | "CatchClause" => false,
+        "FunctionDeclaration"
+        | "FunctionExpression"
+        | "ArrowFunctionExpression"
+        | "ClassDeclaration"
+        | "ClassExpression"
+        | "VariableDeclarator" => !is_field(parent, "id", node),
+        "Property" | "PropertyDefinition" | "MethodDefinition" => {
+            !is_field(parent, "key", node) || parent.flag("computed") || parent.flag("shorthand")
         }
-        "Property" | "PropertyDefinition" | "MethodDefinition" => !is_field(parent, "key", node) || parent.flag("computed") || parent.flag("shorthand"),
         _ => true,
     }
 }
@@ -144,7 +175,7 @@ impl<'v> Analyzer<'v> {
                 self.events.push(Event::SegmentEnd(segment));
             }
         }
-        self.paths.last_mut().expect("code path").current = head.clone();
+        self.paths.last_mut().expect("code path").current.clone_from(&head);
         for at in 0..end {
             if let Some(segment) = head.get(at).copied().filter(|segment| current.get(at) != Some(segment)) {
                 self.graph.mark_used(segment);
@@ -178,12 +209,26 @@ impl<'v> Analyzer<'v> {
     fn preprocess(&mut self, node: Node<'v>, parent: Node<'v>) {
         let (state, graph) = self.state();
         match parent.kind() {
-            "CallExpression" if parent.flag("optional") && first_of(parent, "arguments", node) => state.make_optional_right(graph),
-            "MemberExpression" if parent.flag("optional") && is_field(parent, "property", node) => state.make_optional_right(graph),
-            "LogicalExpression" | "AssignmentExpression" if is_field(parent, "right", node) && handled_logical(parent).is_some() => state.make_logical_right(graph),
-            "ConditionalExpression" | "IfStatement" if is_field(parent, "consequent", node) => state.make_if_consequent(graph),
-            "ConditionalExpression" | "IfStatement" if is_field(parent, "alternate", node) => state.make_if_alternate(graph),
-            "SwitchCase" if first_of(parent, "consequent", node) => state.make_switch_case_body(graph, false, parent.node("test").is_none()),
+            "CallExpression" if parent.flag("optional") && first_of(parent, "arguments", node) => {
+                state.make_optional_right(graph);
+            }
+            "MemberExpression" if parent.flag("optional") && is_field(parent, "property", node) => {
+                state.make_optional_right(graph);
+            }
+            "LogicalExpression" | "AssignmentExpression"
+                if is_field(parent, "right", node) && handled_logical(parent).is_some() =>
+            {
+                state.make_logical_right(graph);
+            }
+            "ConditionalExpression" | "IfStatement" if is_field(parent, "consequent", node) => {
+                state.make_if_consequent(graph);
+            }
+            "ConditionalExpression" | "IfStatement" if is_field(parent, "alternate", node) => {
+                state.make_if_alternate(graph);
+            }
+            "SwitchCase" if first_of(parent, "consequent", node) => {
+                state.make_switch_case_body(graph, false, parent.node("test").is_none());
+            }
             "TryStatement" if is_field(parent, "handler", node) => state.make_catch_block(graph),
             "TryStatement" if is_field(parent, "finalizer", node) => state.make_finally_block(graph),
             "WhileStatement" if is_field(parent, "test", node) => state.make_while_test(graph, constant_truth(node)),
@@ -211,7 +256,10 @@ impl<'v> Analyzer<'v> {
             self.start_path(node);
         }
         let kind = node.kind();
-        if matches!(kind, "Program" | "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock") {
+        if matches!(
+            kind,
+            "Program" | "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock"
+        ) {
             self.start_path(node);
         }
         let (state, graph) = self.state();
@@ -237,7 +285,7 @@ impl<'v> Analyzer<'v> {
             }
             _ if LOOPS.contains(&kind) => state.push_loop(graph, loop_kind(kind), label_of(node)),
             "LabeledStatement" if !node.node("body").is_some_and(|body| breakable(body.kind())) => {
-                let label = node.node("label").and_then(|label| label.name()).map(|name| name.into_owned());
+                let label = node.node("label").and_then(|label| label.name()).map(Cow::into_owned);
                 state.push_break(graph, false, label);
             }
             _ => {}
@@ -248,8 +296,11 @@ impl<'v> Analyzer<'v> {
     /// `processCodePathToExit`.
     fn process_exit(&mut self, node: Node<'v>) {
         let kind = node.kind();
-        if matches!(kind, "BreakStatement" | "ContinueStatement" | "ReturnStatement" | "ThrowStatement") {
-            let label = node.node("label").and_then(|label| label.name()).map(|name| name.into_owned());
+        if matches!(
+            kind,
+            "BreakStatement" | "ContinueStatement" | "ReturnStatement" | "ThrowStatement"
+        ) {
+            let label = node.node("label").and_then(|label| label.name()).map(Cow::into_owned);
             self.forward();
             let (state, graph) = self.state();
             match kind {
@@ -285,7 +336,9 @@ impl<'v> Analyzer<'v> {
                 state.make_first_throwable_path_in_try_or_catch(graph);
                 forward = false;
             }
-            "CallExpression" | "ImportExpression" | "MemberExpression" | "NewExpression" => state.make_first_throwable_path_in_try_or_catch(graph),
+            "CallExpression" | "ImportExpression" | "MemberExpression" | "NewExpression" => {
+                state.make_first_throwable_path_in_try_or_catch(graph);
+            }
             "YieldExpression" if state.bundled => state.make_first_throwable_path_in_try_or_catch(graph),
             "YieldExpression" => state.make_yield(graph),
             _ if LOOPS.contains(&kind) => state.pop_loop(graph),
@@ -306,7 +359,10 @@ impl<'v> Analyzer<'v> {
     /// `postprocess`.
     fn postprocess(&mut self, node: Node<'v>) {
         let kind = node.kind();
-        if matches!(kind, "Program" | "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock") {
+        if matches!(
+            kind,
+            "Program" | "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock"
+        ) {
             self.end_path(node);
         } else if kind == "CallExpression" && node.flag("optional") && node.nodes("arguments").is_empty() {
             let (state, graph) = self.state();

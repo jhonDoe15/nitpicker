@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-slash-only-redirect-guard.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'slashOnly' | 'pathname' = 'slashOnly'
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-slash-only-redirect-guard', rule, {
+tester.run('no-slash-only-redirect-guard', {
   valid: [
     'function safe(callbackUrl) { if (callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")) { ' +
       'return callbackUrl; } return "/"; }',
@@ -23,6 +22,13 @@ tester.run('no-slash-only-redirect-guard', rule, {
     'function f(next) { if (/^\\/(?!\\/)/.test(next)) { redirect(next); } }',
     'function f(next) { if (/^\\/[^/\\\\]/.test(next)) { redirect(next); } }',
     'function f(next) { if (next === "/") { redirect(next); } }',
+    'function f(next) { if (next === other) { redirect(next); } }',
+    'function f(next, ready) { if (ready) if (!next.startsWith("/")) return; redirect(next); }',
+    'function f(next) { if (next.first === "/") { redirect(next); } }',
+    'function f(next) { if (next["a"] === "/") { redirect(next); } }',
+    'function f(next) { if (first(next) === "/") { redirect(next); } }',
+    'function f(next) { if (read.first(next) === "/") { redirect(next); } }',
+    'function f(next) { if (next.startsWith("/")) { getHandler()(next); } }',
     'function f(next) { if (allowed.includes(next)) { redirect(next); } }',
     'function f(next) { if (next.startsWith("https://")) { redirect(next); } }',
     'function f(next) { if (!next.startsWith("/")) { return "/"; } return next.replace(/\\/+/g, ' +
@@ -54,6 +60,7 @@ tester.run('no-slash-only-redirect-guard', rule, {
       'function go(returnTo) { if (!returnTo.startsWith("/")) { return "/"; } return returnTo; }',
     ),
     flagged('function go(next) { if (next[0] === "/") { redirect(next); } }'),
+    flagged('function go(next) { if ("/" === next[0]) { redirect(next); } }'),
     flagged('if (callbackUrl.startsWith("/")) { redirect(callbackUrl); }'),
     flagged('if (!next.startsWith("/")) { throw new Error("x"); } redirect(next);'),
     flagged('function go(next) { if (next.charAt(0) === "/") { router.push(next); } }'),
@@ -74,4 +81,9 @@ tester.run('no-slash-only-redirect-guard', rule, {
       'pathname',
     ),
   ],
+});
+
+tester.run('no-slash-only-redirect-guard: test() on something else than a pattern', {
+  valid: ['function safe(url) { if ("/".test(url)) { return redirect(url); } return "/"; }'],
+  invalid: [],
 });

@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.mutation;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -56,10 +56,10 @@ public final class MutationFacts {
         "exhaustiveLastEntries", branching.exhaustiveLastEntryLines());
   }
 
-  private void scan(PsiElement element, Branching branching, Lambdas lambdas) {
-    branching.visit(element);
-    if (element instanceof KtLambdaExpression) {
-      lambdas.add((KtLambdaExpression) element);
+  private static void scan(PsiElement element, Branching branching, Lambdas lambdas) {
+    element.accept(branching);
+    if (element instanceof KtLambdaExpression lambda) {
+      lambdas.add(lambda);
     }
     for (PsiElement child : element.getChildren()) {
       scan(child, branching, lambdas);

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -22,8 +21,26 @@ function invalid(code: string, errors: ExpectedError[]) {
   return { code, errors: errors.map(([messageId, data]) => expectedError(messageId, data)) };
 }
 
-tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
+tester.run('no-uncoerced-request-input on NestJS handlers', {
   valid: [
+    controller(
+      "@Get() list(@Query('limit', new pipes.ParseIntPipe()) limit: number) { return limit; }",
+    ),
+    controller("@Get() list(@Query('limit', ZodValidationPipe) limit: number) { return limit; }"),
+    controller("@Get() list(@Query('page') page) { return page; }"),
+    controller("@Get() list(@Query('page') page: number | string) { return page; }"),
+    controller("@Get() list(@Query('id') id: UserId) { return id; }"),
+    controller("@Get() list(@Query('mode') mode: 'a' | 'b') { return mode; }"),
+    controller('@Get() list(@Query() query: string) { return query; }'),
+    controller('@Get() list(@Query() query) { return query; }'),
+    controller('@Get() list(@Query() query: UnknownDto) { return query; }'),
+    controller('@Get() list(@Query() query: Listing) { return query; }') +
+      '\ntype Listing = string;',
+    ZOD +
+      controller(
+        '@Get() list(@Query(new ZodValidationPipe(z.string())) query: unknown) { return query; }',
+      ),
+    `${ZOD}class ListDto extends createZodDto(UnknownSchema) {}\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,
     `${VALIDATOR}import { PickType } from '@nestjs/swagger';\nclass BaseDto { @IsInt() page!: number; @IsString() name!: string; }\nclass ListDto extends PickType(BaseDto, ['name'] as const) {}\n` +
       controller('@Get() list(@Query() query: ListDto) { return query; }'),
     `${VALIDATOR}import { Type as As } from 'class-transformer';\nclass ListDto { @As(() => Number) @IsInt() page!: number; }\n` +
@@ -47,6 +64,51 @@ tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
       ),
   ],
   invalid: [
+    invalid(
+      controller(
+        "@Get() list(@(decorators['audit']()) @common.Query('page') skipped: number, @Query('size') size: number | null) { return size; }",
+      ),
+      [['unconverted', { field: 'size' }]],
+    ),
+    invalid(
+      controller(
+        "@Get() list(@Query('a') a: 10 | 20, @Query('b') b: -1 | 1, @Query('c') c: true, @Query('d') d: (number)[], @Query('e') e?: (false | undefined)[]) { return a; }",
+      ),
+      [
+        ['unconverted', { field: 'a' }],
+        ['unconverted', { field: 'b' }],
+        ['unconverted', { field: 'c' }],
+        ['unconverted', { field: 'd', fix: 'new ParseArrayPipe({ items: Number })' }],
+        ['unconverted', { field: 'e' }],
+      ],
+    ),
+    invalid(controller("@Get() list(@Query('since') since: Date) { return since; }"), [
+      ['unconverted', { field: 'since', fix: 'ParseDatePipe' }],
+    ]),
+    invalid(
+      controller(
+        '@Get() list(@Query() query: { [key: string]: unknown; [computed]: number; limit: number }) { return query; }',
+      ),
+      [['unconverted', { field: 'limit' }]],
+    ),
+    invalid(
+      `${VALIDATOR}import { ApiProperty } from '@nestjs/swagger';\nimport { Expose } from 'class-transformer';\nclass ListDto extends models.Base { @ApiProperty() @Expose @IsInt() page!: number; @(custom['loose']()) @IsInt() size!: number; }\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,
+      [['rejected', { field: 'page', form: '@IsInt()' }]],
+    ),
+    invalid(
+      `${VALIDATOR}import { IntersectionType } from '@nestjs/swagger';\nclass A { @IsInt() a!: number; }\nclass B { @IsInt() b!: number; }\nclass ListDto extends IntersectionType(A, B) {}\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,
+      [
+        ['rejected', { field: 'a' }],
+        ['rejected', { field: 'b' }],
+      ],
+    ),
+    invalid(
+      `${VALIDATOR}import { Missing } from './missing';\nclass ListDto extends Missing { @IsInt() page!: number; }\nclass OtherDto extends Mixin(ListDto) { @IsInt() size!: number; }\n${controller('@Get() list(@Query() query: ListDto, @Query() other: OtherDto) { return query; }')}`,
+      [
+        ['rejected', { field: 'page' }],
+        ['rejected', { field: 'size' }],
+      ],
+    ),
     invalid(
       "import { Controller, Query as Q } from '@nestjs/common';\n@Controller() export class A { list(@Q('page') page: number) { return page; } }",
       [['unconverted', { field: 'page' }]],
@@ -142,5 +204,18 @@ tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
       `${ZOD}${controller('@Get() list(@Query(new ZodValidationPipe(z.object({ since: z.date() }))) query: unknown) { return query; }')}`,
       [['rejected', { field: 'since', fix: 'z.coerce.date()' }]],
     ),
+  ],
+});
+
+tester.run('no-uncoerced-request-input: types written in other ways', {
+  valid: [
+    controller("@Get() list(@Query('page') page: (string | undefined)) { return page; }"),
+    `${ZOD}const Schema = z.object({})();\nclass ListDto extends createZodDto(Schema) {}\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,
+    `${controller('@Get() list(@Query() query: Dtos.Listing) { return query; }')}\nnamespace Dtos { export class Listing { page!: number; } }`,
+  ],
+  invalid: [
+    invalid(controller("@Get() list(@Query('size') size: (number | undefined)) { return size; }"), [
+      ['unconverted', { field: 'size' }],
+    ]),
   ],
 });

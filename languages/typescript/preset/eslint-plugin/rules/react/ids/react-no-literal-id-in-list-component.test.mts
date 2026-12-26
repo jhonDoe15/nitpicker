@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterAll } from 'vitest';
 import { temporaryProjects } from '../../../../eslint-config/react/test-support/react-projects.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-literal-id-in-list-component.mts';
 
 const tester = createReactRuleTester();
 const projects = temporaryProjects();
@@ -41,8 +40,9 @@ function inFile(code: string) {
   return { filename, code };
 }
 
-tester.run('react-no-literal-id-in-list-component', rule, {
+tester.run('react-no-literal-id-in-list-component', {
   valid: [
+    `const List = ({ items }) => items.map((item) => <ui.Row key={item.id} item={item} />);`,
     `const Row = ({ item }) => <><label htmlFor="a">A</label><input id="a" /></>;
      const Page = () => <Row item={one} />;`,
     `const Row = ({ item }) => <><label htmlFor="a">A</label><input id="a" /></>;
@@ -120,6 +120,14 @@ tester.run('react-no-literal-id-in-list-component', rule, {
     },
     {
       filename: projectFile('row.tsx', {
+        'row.tsx': row,
+        'list.tsx': `import React from 'react';\n${list}`,
+      }),
+      code: row,
+      errors: [{ messageId: 'literalId', data: { id: 'group-dn' } }],
+    },
+    {
+      filename: projectFile('row.tsx', {
         'row.tsx': defaultRow,
         'list.tsx': `import Item from './row';
 export const L = ({ items }) => items.map((x) => <Item key={x} />);`,
@@ -128,4 +136,66 @@ export const L = ({ items }) => items.map((x) => <Item key={x} />);`,
       errors: [{ messageId: 'literalId', data: { id: 'dn' } }],
     },
   ],
+});
+
+const labelled = `const Row = () => <><label htmlFor="a">A</label><input id="a" /></>;`;
+const listOfRows = 'const List = ({ items }) => items.map((item) => <Row key={item.id} />);';
+
+tester.run('react-no-literal-id-in-list-component with other exports and attributes', {
+  valid: [
+    inFile(`document.getElementById('a'); ${listOfRows}`),
+    inFile(
+      `const Row = () => <><use xlink:href="#a" /><input disabled id="a" /></>; ${listOfRows}`,
+    ),
+    inFile(`const Row = () => <><label htmlFor="a">A</label><input id="a" /></>;
+     const Stack = ({ stack, on }) => stack.map((m) => (on && m.name === 'x' ? <Row key={m.id} /> : null));`),
+    {
+      filename: projectFile('row.tsx', {
+        'row.tsx': labelled,
+        'list.tsx': `import Row from './row';
+export const L = ({ items }) => items.map((x) => <Row key={x} />);`,
+      }),
+      code: `${labelled} export default Other;`,
+    },
+  ],
+  invalid: [
+    'export function Row() { return <><label htmlFor="dn">D</label><input id="dn" /></>; }',
+    'const Row = () => <><label htmlFor="dn">D</label><input id="dn" /></>; export { Row };',
+    'const Row = () => <><label htmlFor="dn">D</label><input id="dn" /></>; export default Row;',
+  ].map((code) => ({
+    filename: projectFile('row.tsx', {
+      'row.tsx': code,
+      'list.tsx': `import ${code.includes('default') ? 'Row' : '{ Row }'} from './row';
+export const L = ({ items }) => items.map((x) => <Row key={x} />);`,
+    }),
+    code,
+    errors: [{ messageId: 'literalId', data: { id: 'dn' } }],
+  })),
+});
+
+const usedBy = (body: string) =>
+  projectFile('row.tsx', {
+    'row.tsx': row,
+    'list.tsx': `import { useMemo } from 'react';\nimport { Row } from './row';\nexport const L = ({ items, kind }) => ${body};`,
+  });
+
+tester.run('react-no-literal-id-in-list-component rendered from other files', {
+  valid: [
+    'useMemo(() => <Row />, [])',
+    "items.map((x) => { if (x.kind === 'a') { return <Row />; } return null; })",
+    "items.map((x) => ((x.kind === 'a' || x.kind === 'b') ? <Row /> : null))",
+    "items.map((x) => (x.on && (x.kind === 'a') ? <Row /> : null))",
+    'build(items, (x) => <Row />)',
+    'Array.of(items, (x) => <Row />)',
+    'items.from(Array, (x) => <Row />)',
+  ].map((body) => ({ filename: usedBy(body), code: row })),
+  invalid: [
+    'Array.from(items, (x) => <Row />)',
+    'items.map((x) => (x.visible ? <Row /> : null))',
+    'items.flatMap((x) => { if (x.a && x.b) { return [<Row />]; } return []; })',
+  ].map((body) => ({
+    filename: usedBy(body),
+    code: row,
+    errors: [{ messageId: 'literalId', data: { id: 'group-dn' } }],
+  })),
 });

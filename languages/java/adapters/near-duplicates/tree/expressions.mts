@@ -42,8 +42,7 @@ function operation(kind: string): Converter {
 }
 
 function argumentsOf(source: Node, context: BaseContext): ShapeNode[] {
-  const list = field(source, 'arguments');
-  return list === undefined ? [] : codeChildren(list).map((argument) => context.get(argument));
+  return codeChildren(required(source, 'arguments')).map((argument) => context.get(argument));
 }
 
 function invocationOf(source: Node, context: BaseContext): PlacedNode {
@@ -142,6 +141,10 @@ export const EXPRESSIONS: Readonly<Record<string, Converter>> = {
   this: (source) => at('this', source),
   super: (source, context) => context.name('super', source),
   field_access: (source, context) => {
+    const type = context.qualified(source.text);
+    if (type !== undefined) {
+      return context.name(type, source);
+    }
     const name = required(source, 'field').text;
     return at({ kind: 'member', value: name, ...context.unstable(name) }, source, [
       context.get(field(source, 'object')),

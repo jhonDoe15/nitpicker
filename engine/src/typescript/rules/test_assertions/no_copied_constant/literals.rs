@@ -2,15 +2,23 @@
 //! identifiers a statement mentions.
 use super::module::Value;
 use super::report::{is_trivial, js_number};
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value as Field, View};
+use std::borrow::Cow;
 
 const PATH_CALLS: [&str; 5] = ["mock", "doMock", "unmock", "importActual", "requireActual"];
 const TEST_FUNCTIONS: [&str; 4] = ["it", "test", "describe", "suite"];
 const MORE_TEST_FUNCTIONS: [&str; 3] = ["context", "specify", "bench"];
 const SKIPPING_PARENTS: [&str; 8] = [
-    "ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression", "ImportAttribute",
-    "TSLiteralType", "TSEnumMember", "TSExternalModuleReference",
+    "ImportDeclaration",
+    "ExportNamedDeclaration",
+    "ExportAllDeclaration",
+    "ImportExpression",
+    "ImportAttribute",
+    "TSLiteralType",
+    "TSEnumMember",
+    "TSExternalModuleReference",
 ];
 
 /// A literal the rule may report: the node it reports (the negation when there is one) and its value.
@@ -37,17 +45,14 @@ fn bind(names: &mut Vec<(String, Vec<String>)>, imported: String, local: String)
 fn literal_text(node: Option<Node>) -> Option<String> {
     let node = node?;
     match node.kind() {
-        "Literal" => node.text("value").map(|text| text.into_owned()),
+        "Literal" => node.text("value").map(Cow::into_owned),
         "TemplateLiteral" if node.nodes("expressions").is_empty() => cooked(node),
         _ => None,
     }
 }
 
 fn cooked(template: Node) -> Option<String> {
-    match template.nodes("quasis").first()?.get("value") {
-        Field::Node(index) => template.view.at(index).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
+    nodes::cooked(*template.nodes("quasis").first()?)
 }
 
 /// `chainRootName`.
@@ -57,19 +62,21 @@ fn chain_root(node: Node) -> Option<String> {
         current = match current.kind() {
             "MemberExpression" => current.node("object")?,
             "CallExpression" => current.node("callee")?,
-            "Identifier" => return current.name().map(|name| name.into_owned()),
+            "Identifier" => return current.name().map(Cow::into_owned),
             _ => return None,
         };
     }
 }
 
-fn first_argument_of<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn first_argument_of(node: Node<'_>) -> Option<Node<'_>> {
     let call = node.parent().filter(|call| call.is("CallExpression"))?;
     (call.list("arguments").first() == Some(&Some(node))).then_some(call)
 }
 
 fn is_test_name(node: Node) -> bool {
-    let Some(call) = first_argument_of(node) else { return false };
+    let Some(call) = first_argument_of(node) else {
+        return false;
+    };
     let root = call.node("callee").and_then(chain_root);
     root.is_some_and(|root| TEST_FUNCTIONS.contains(&root.as_str()) || MORE_TEST_FUNCTIONS.contains(&root.as_str()))
 }
@@ -78,7 +85,9 @@ fn is_path_argument(node: Node) -> bool {
     let Some(call) = first_argument_of(node) else {
         return node.parent().is_some_and(|parent| parent.is("ImportExpression"));
     };
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     match callee.kind() {
         "Identifier" => callee.name().as_deref() == Some("require"),
         "MemberExpression" => callee.node("property").is_some_and(|property| {
@@ -102,20 +111,35 @@ fn is_skipped_position(node: Node) -> bool {
 
 fn candidate_of(node: Node) -> Option<Candidate> {
     if node.is("TemplateLiteral") {
-        let text = node.nodes("expressions").is_empty().then(|| cooked(node).unwrap_or_default())?;
-        return Some(Candidate { node, value: Value::Text(text) });
+        let text = node
+            .nodes("expressions")
+            .is_empty()
+            .then(|| cooked(node).unwrap_or_default())?;
+        return Some(Candidate {
+            node,
+            value: Value::Text(text),
+        });
     }
     if node.has("bigint") || node.has("regex") {
         return None;
     }
     match node.get("value") {
-        Field::Text(..) => Some(Candidate { node, value: Value::Text(node.text("value")?.into_owned()) }),
+        Field::Text(..) => Some(Candidate {
+            node,
+            value: Value::Text(node.text("value")?.into_owned()),
+        }),
         Field::Number(number) => {
             let minus = |parent: &Node| parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("-");
             let negated = node.parent().filter(minus);
             Some(match negated {
-                Some(parent) => Candidate { node: parent, value: Value::Number(-number) },
-                None => Candidate { node, value: Value::Number(number) },
+                Some(parent) => Candidate {
+                    node: parent,
+                    value: Value::Number(-number),
+                },
+                None => Candidate {
+                    node,
+                    value: Value::Number(number),
+                },
             })
         }
         _ => None,
@@ -124,13 +148,15 @@ fn candidate_of(node: Node) -> Option<Candidate> {
 
 fn key_name(key: Node) -> String {
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned()).unwrap_or_default();
+        return key.name().map_or_default(Cow::into_owned);
     }
     match key.get("value") {
         Field::Number(number) => js_number(number),
         Field::Bool(flag) => flag.to_string(),
         Field::Null => "null".to_string(),
-        _ => key.text("value").map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string()),
+        _ => key
+            .text("value")
+            .map_or_else(|| "undefined".to_string(), Cow::into_owned),
     }
 }
 
@@ -145,7 +171,9 @@ fn bound_names(load: Node) -> Vec<(String, Vec<String>)> {
     let Some(declarator) = declarator.filter(|declarator| declarator.node("init") == Some(holder)) else {
         return names;
     };
-    let Some(pattern) = declarator.node("id").filter(|id| id.is("ObjectPattern")) else { return names };
+    let Some(pattern) = declarator.node("id").filter(|id| id.is("ObjectPattern")) else {
+        return names;
+    };
     for property in pattern.nodes("properties") {
         if !property.is("Property") || property.flag("computed") {
             continue;
@@ -156,7 +184,7 @@ fn bound_names(load: Node) -> Vec<(String, Vec<String>)> {
             other => other,
         };
         if let (Some(bound), Some(key)) = (bound.filter(|bound| bound.is("Identifier")), property.node("key")) {
-            bind(&mut names, key_name(key), bound.name().map(|name| name.into_owned()).unwrap_or_default());
+            bind(&mut names, key_name(key), bound.name().map_or_default(Cow::into_owned));
         }
     }
     names
@@ -177,7 +205,11 @@ fn loaded_by_call(node: Node, scopes: &Scopes) -> Option<Loaded> {
     }
     let specifier = literal_text(node.list("arguments").first().copied().flatten())?;
     let names = bound_names(node);
-    Some(Loaded { specifier, whole: names.is_empty(), names })
+    Some(Loaded {
+        specifier,
+        whole: names.is_empty(),
+        names,
+    })
 }
 
 fn loaded_by(node: Node, scopes: &Scopes) -> Option<Loaded> {
@@ -185,14 +217,24 @@ fn loaded_by(node: Node, scopes: &Scopes) -> Option<Loaded> {
         "ImportExpression" => {
             let specifier = literal_text(node.node("source"))?;
             let names = bound_names(node);
-            Some(Loaded { specifier, whole: names.is_empty(), names })
+            Some(Loaded {
+                specifier,
+                whole: names.is_empty(),
+                names,
+            })
         }
         "TSImportEqualsDeclaration" => {
-            let reference = node.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
+            let reference = node
+                .node("moduleReference")
+                .filter(|reference| reference.is("TSExternalModuleReference"))?;
             if node.text("importKind").as_deref() == Some("type") {
                 return None;
             }
-            Some(Loaded { specifier: literal_text(reference.node("expression"))?, names: Vec::new(), whole: true })
+            Some(Loaded {
+                specifier: literal_text(reference.node("expression"))?,
+                names: Vec::new(),
+                whole: true,
+            })
         }
         "CallExpression" => loaded_by_call(node, scopes),
         _ => None,
@@ -201,14 +243,17 @@ fn loaded_by(node: Node, scopes: &Scopes) -> Option<Loaded> {
 
 /// `importedModule`.
 fn imported(statement: Node) -> Option<Loaded> {
-    let specifier = statement.node("source").and_then(|source| source.text("value"))?.into_owned();
+    let specifier = statement
+        .node("source")
+        .and_then(|source| source.text("value"))?
+        .into_owned();
     let specifiers = statement.nodes("specifiers");
     let mut names: Vec<(String, Vec<String>)> = Vec::new();
     let mut whole = specifiers.is_empty();
     for specifier in specifiers {
         let local = || {
             let name = specifier.node("local").and_then(|local| local.name());
-            name.map(|name| name.into_owned()).unwrap_or_default()
+            name.map_or_default(Cow::into_owned)
         };
         match specifier.kind() {
             "ImportNamespaceSpecifier" => whole = true,
@@ -217,13 +262,17 @@ fn imported(statement: Node) -> Option<Loaded> {
                 None => names.push(("default".to_string(), vec![local()])),
             },
             _ if specifier.text("importKind").as_deref() != Some("type") => {
-                let imported = specifier.node("imported").map(key_name).unwrap_or_default();
+                let imported = specifier.node("imported").map_or_default(key_name);
                 bind(&mut names, imported, local());
             }
             _ => {}
         }
     }
-    Some(Loaded { specifier, names, whole })
+    Some(Loaded {
+        specifier,
+        names,
+        whole,
+    })
 }
 
 /// The literals the rule looks at and the modules the file loads: imports first, then loads in source order.
@@ -252,7 +301,9 @@ pub fn collect<'v>(view: &'v View, scopes: &Scopes) -> (Vec<Candidate<'v>>, Vec<
 fn is_statement(node: Node) -> bool {
     node.kind().ends_with("Statement")
         || node.kind().ends_with("Declaration")
-        || node.parent().is_some_and(|parent| parent.is("ArrowFunctionExpression") && parent.node("body") == Some(node))
+        || node
+            .parent()
+            .is_some_and(|parent| parent.is("ArrowFunctionExpression") && parent.node("body") == Some(node))
 }
 
 /// `statementOf`.
@@ -270,7 +321,10 @@ pub fn statement_of(node: Node) -> Node {
 /// Whether the compiler's parent of `node` is a property access: it is the name of a member access, or its object
 /// when that is not wrapped in parentheses, which the compiler keeps as a node of their own.
 fn in_property_access(node: &Node) -> bool {
-    let Some(parent) = node.parent().filter(|parent| parent.is("MemberExpression") && !parent.flag("computed")) else {
+    let Some(parent) = node
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && !parent.flag("computed"))
+    else {
         return false;
     };
     let same = |object: Node| object.start() == node.start() && object.end() == node.end();
@@ -285,7 +339,10 @@ pub fn identifier_tokens(view: &View) -> Vec<(u32, u32, String)> {
         .nodes()
         .filter(|node| node.is("Identifier"))
         .filter(|node| {
-            let in_jsx = || node.ancestors().any(|above| above.is("JSXElement") || above.is("JSXFragment"));
+            let in_jsx = || {
+                node.ancestors()
+                    .any(|above| above.is("JSXElement") || above.is("JSXFragment"))
+            };
             !(in_property_access(node) && in_jsx())
         })
         .filter_map(|node| Some((node.start(), node.end(), node.name()?.into_owned())))

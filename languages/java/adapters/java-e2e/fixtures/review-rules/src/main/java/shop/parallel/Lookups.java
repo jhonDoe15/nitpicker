@@ -99,7 +99,7 @@ public class Lookups {
   }
 
   public List<String> madeSequential(List<String> ids) {
-    return ids.parallelStream().sequential().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList();
+    return ids.parallelStream().sequential().map(id -> rest.getForObject("/quotes/" + id, String.class)).toList(); // violation: IoCallInLoop
   }
 
   public List<String> afterCollect(List<String> ids) {
@@ -116,7 +116,7 @@ public class Lookups {
   }
 
   public HttpClient built(List<String> ids) {
-    ids.parallelStream().forEach(id -> HttpClient.newHttpClient()); // violation: IoCallInLoop, HttpWithoutTimeout
+    ids.parallelStream().forEach(id -> HttpClient.newHttpClient()); // violation: HttpWithoutTimeout, BypassedCollaborator
     return http;
   }
 

@@ -1,7 +1,7 @@
-//! `decoded-sources.mts` of the ESLint plugin: where bytes become text with silent replacement, a lenient UTF-8
-//! `TextDecoder` or a file read as `utf8`.
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+//! Where bytes become text with silent replacement, a lenient UTF-8 `TextDecoder` or a file read as `utf8`.
+
 use crate::typescript::rules::security_values::{defs, member_name, property_named, resolve_constant, unwrapped};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{source, string_value};
@@ -11,9 +11,11 @@ use std::sync::LazyLock;
 const READ_FILE: [&str; 2] = ["readFile", "readFileSync"];
 
 static UTF8: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^utf-?8$").expect("pattern"));
-static TEXT_FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)\.(?:json|md|ts|js|mjs|yml|yaml|toml|txt|html|css)['"`]$|json|config|manifest"#).expect("pattern"));
-static TOOLING_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|/)(?:build|scripts?|tools)/").expect("pattern"));
+static TEXT_FILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)\.(?:json|md|ts|js|mjs|yml|yaml|toml|txt|html|css)['"`]$|json|config|manifest"#).expect("pattern")
+});
+static TOOLING_FILE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|/)(?:build|scripts?|tools)/").expect("pattern"));
 static BASE64_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)base64|atob").expect("pattern"));
 
 #[derive(Clone, PartialEq)]
@@ -24,13 +26,14 @@ pub enum Source {
 
 /// `plainName`: the called name of an unwrapped callee.
 pub fn plain_name(node: Option<Node>) -> String {
-    node.map(unwrapped).and_then(callee_name_of).unwrap_or_default()
+    node.map(unwrapped).and_then(callee_name).unwrap_or_default()
 }
 
 fn is_text_decoder(node: Option<Node>) -> bool {
     node.is_some_and(|node| {
         let callee = node.node("callee");
-        node.is("NewExpression") && callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("TextDecoder"))
+        node.is("NewExpression")
+            && callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("TextDecoder"))
     })
 }
 
@@ -51,7 +54,11 @@ fn is_lenient_utf8<'s>(scopes: &Scopes<'_, 's>, decoder: Node<'s>) -> bool {
 /// `findVariable(...)?.defs.at(0)?.node`'s initializer, when that node is a declarator.
 pub fn initializer_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let node = defs(scopes, identifier).into_iter().next()?.node;
-    if node.is("VariableDeclarator") { node.node("init") } else { None }
+    if node.is("VariableDeclarator") {
+        node.node("init")
+    } else {
+        None
+    }
 }
 
 fn decoder_of<'s>(scopes: &Scopes<'_, 's>, object: Node<'s>) -> Option<Node<'s>> {
@@ -86,7 +93,11 @@ fn buffer_read<'s>(scopes: &Scopes<'_, 's>, text: &str, node: Node<'s>) -> Optio
             let path = arguments.first().copied().filter(|_| arguments.get(1).is_none());
             return path.map(|path| source(text, path).to_string());
         }
-        current = if inner.is("Identifier") { initializer_of(scopes, inner)? } else { return None };
+        current = if inner.is("Identifier") {
+            initializer_of(scopes, inner)?
+        } else {
+            return None;
+        };
     }
 }
 
@@ -102,13 +113,20 @@ impl Origin<'_> {
 
     fn file_source<'s>(&self, scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Source> {
         let arguments = call.nodes("arguments");
-        let path = arguments.first().copied().filter(|_| READ_FILE.contains(&plain_name(call.node("callee")).as_str()))?;
+        let path = arguments
+            .first()
+            .copied()
+            .filter(|_| READ_FILE.contains(&plain_name(call.node("callee")).as_str()))?;
         let text = source(self.text, path).to_string();
-        (utf8_encoding(scopes, arguments.get(1).copied()) && !self.is_authored_text(&text)).then_some(Source::File(text))
+        (utf8_encoding(scopes, arguments.get(1).copied()) && !self.is_authored_text(&text))
+            .then_some(Source::File(text))
     }
 
     fn to_string_source<'s>(&self, scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Source> {
-        let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"))?;
+        let callee = call
+            .node("callee")
+            .map(unwrapped)
+            .filter(|callee| callee.is("MemberExpression"))?;
         if member_name(callee).as_deref() != Some("toString") {
             return None;
         }
@@ -118,18 +136,25 @@ impl Origin<'_> {
     }
 
     fn decode_source<'s>(&self, scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Source> {
-        let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"))?;
+        let callee = call
+            .node("callee")
+            .map(unwrapped)
+            .filter(|callee| callee.is("MemberExpression"))?;
         if member_name(callee).as_deref() != Some("decode") {
             return None;
         }
         let decoder = decoder_of(scopes, callee.node("object")?)?;
         let arguments = call.nodes("arguments");
-        let token = arguments.first().is_some_and(|input| BASE64_TEXT.is_match(source(self.text, *input)));
+        let token = arguments
+            .first()
+            .is_some_and(|input| BASE64_TEXT.is_match(source(self.text, *input)));
         (arguments.len() == 1 && !token && is_lenient_utf8(scopes, decoder)).then_some(Source::Decoder)
     }
 
     /// `decodedSource`.
     pub fn decoded_source<'s>(&self, scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Source> {
-        self.decode_source(scopes, call).or_else(|| self.file_source(scopes, call)).or_else(|| self.to_string_source(scopes, call))
+        self.decode_source(scopes, call)
+            .or_else(|| self.file_source(scopes, call))
+            .or_else(|| self.to_string_source(scopes, call))
     }
 }

@@ -31,16 +31,19 @@ const NAMED_DECLARATIONS = new Set([
   'instanceof_expression',
 ]);
 
+function lambdaBinds(parameters: Node, name: string): boolean {
+  return parameters.type === 'identifier'
+    ? parameters.text === name
+    : parameters.type === 'inferred_parameters' &&
+        parameters.namedChildren.some((child) => child.text === name);
+}
+
 function bindsName(node: Node, name: string): boolean {
   if (NAMED_DECLARATIONS.has(node.type)) {
     return field(node, 'name')?.text === name;
   }
   if (node.type === 'lambda_expression') {
-    const parameters = required(node, 'parameters');
-    return parameters.type === 'identifier'
-      ? parameters.text === name
-      : parameters.type === 'inferred_parameters' &&
-          parameters.namedChildren.some((child) => child.text === name);
+    return lambdaBinds(required(node, 'parameters'), name);
   }
   if (node.type === 'type_pattern' || node.type === 'record_pattern_component') {
     return node.namedChildren.at(-1)?.text === name;
@@ -69,16 +72,17 @@ function isNullCheck(node: Node): boolean {
   ) {
     return false;
   }
-  const other =
-    required(parent, 'left').id === node.id ? required(parent, 'right') : required(parent, 'left');
+  const left = required(parent, 'left');
+  const other = left.id === node.id ? required(parent, 'right') : left;
   return other.type === 'null_literal';
 }
 
 function isFormatArgument(node: Node, method: Node): boolean {
-  const call = parentOf(parentOf(node));
+  const list = parentOf(node);
+  const call = parentOf(list);
   return (
-    parentOf(node).type === 'argument_list' &&
-    parentOf(node).namedChildren.length === 1 &&
+    list.type === 'argument_list' &&
+    list.namedChildren.length === 1 &&
     call.type === 'method_invocation' &&
     required(call, 'name').text === 'format' &&
     formatsDates(method, field(call, 'object'))

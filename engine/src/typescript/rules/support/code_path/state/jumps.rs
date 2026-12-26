@@ -5,7 +5,14 @@ use crate::typescript::rules::support::code_path::segments::{Graph, SegmentId};
 
 impl State {
     pub fn push_switch(&mut self, graph: &mut Graph, has_case: bool, label: Option<String>) {
-        self.switches.push(Switch { has_case, default_segments: None, default_body: None, found_empty_default: false, last_is_default: false, fork_count: 0 });
+        self.switches.push(Switch {
+            has_case,
+            default_segments: None,
+            default_body: None,
+            found_empty_default: false,
+            last_is_default: false,
+            fork_count: 0,
+        });
         self.push_break(graph, true, label);
     }
 
@@ -71,7 +78,14 @@ impl State {
     pub fn push_try(&mut self, graph: &mut Graph, has_finalizer: bool) {
         let returned = has_finalizer.then(|| graph.new_fork(self.fork, false));
         let thrown = graph.new_fork(self.fork, false);
-        self.tries.push(Try { has_finalizer, position: Position::Try, returned, thrown, last_of_try_reachable: false, last_of_catch_reachable: false });
+        self.tries.push(Try {
+            has_finalizer,
+            position: Position::Try,
+            returned,
+            thrown,
+            last_of_try_reachable: false,
+            last_of_catch_reachable: false,
+        });
     }
 
     pub fn pop_try(&mut self, graph: &mut Graph) {
@@ -131,7 +145,7 @@ impl State {
             self.tries.last_mut().expect("try").last_of_try_reachable = graph.is_reachable(fork);
         }
         self.tries.last_mut().expect("try").position = Position::Finally;
-        let returned_list = returned.map(|returned| graph.list(returned).to_vec()).unwrap_or_default();
+        let returned_list = returned.map_or_default(|returned| graph.list(returned).to_vec());
         let thrown_list = graph.list(thrown).to_vec();
         if returned_list.is_empty() && thrown_list.is_empty() {
             return;
@@ -149,13 +163,18 @@ impl State {
 
     /// `getReturnContext`: the innermost try statement whose finally block a return passes through.
     pub(super) fn return_target(&self) -> Leaving {
-        let found = self.tries.iter().rposition(|context| context.has_finalizer && context.position != Position::Finally);
+        let found = self
+            .tries
+            .iter()
+            .rposition(|context| context.has_finalizer && context.position != Position::Finally);
         found.map_or(Leaving::Path, Leaving::Try)
     }
 
     /// `getThrowContext`: the innermost try statement that catches a throw or runs a finally block after it.
     pub(super) fn throw_target(&self) -> Leaving {
-        let found = self.tries.iter().rposition(|context| context.position == Position::Try || (context.has_finalizer && context.position == Position::Catch));
+        let found = self.tries.iter().rposition(|context| {
+            context.position == Position::Try || (context.has_finalizer && context.position == Position::Catch)
+        });
         found.map_or(Leaving::Path, Leaving::Try)
     }
 
@@ -164,7 +183,11 @@ impl State {
         match target {
             Leaving::Try(at) => {
                 let context = &self.tries[at];
-                let fork = if returned { context.returned.expect("returned fork") } else { context.thrown };
+                let fork = if returned {
+                    context.returned.expect("returned fork")
+                } else {
+                    context.thrown
+                };
                 graph.add(fork, segments);
             }
             Leaving::Path => self.ends.add(returned, &segments),
@@ -174,7 +197,10 @@ impl State {
     /// `makeFinal`: the reachable segments the path ends in return.
     pub fn make_final(&mut self, graph: &Graph) {
         let segments = self.current.clone();
-        if segments.first().is_some_and(|segment| graph.segment(*segment).reachable) {
+        if segments
+            .first()
+            .is_some_and(|segment| graph.segment(*segment).reachable)
+        {
             self.ends.add(true, &segments);
         }
     }
@@ -200,7 +226,9 @@ impl State {
         if !graph.is_empty(context.thrown) {
             return;
         }
-        if context.position != Position::Try && (self.bundled || context.position != Position::Catch || !context.has_finalizer) {
+        if context.position != Position::Try
+            && (self.bundled || context.position != Position::Catch || !context.has_finalizer)
+        {
             return;
         }
         let thrown = context.thrown;
@@ -211,7 +239,11 @@ impl State {
 
     pub fn push_break(&mut self, graph: &mut Graph, breakable: bool, label: Option<String>) {
         let broken = graph.new_fork(self.fork, false);
-        self.breaks.push(Break { breakable, label, broken });
+        self.breaks.push(Break {
+            breakable,
+            label,
+            broken,
+        });
     }
 
     pub fn pop_break(&mut self, graph: &mut Graph) -> Break {

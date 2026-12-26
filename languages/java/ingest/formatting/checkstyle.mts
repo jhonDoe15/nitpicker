@@ -1,7 +1,7 @@
 import {
   createIdentityCounter,
-  hashIdentity as untypedHashIdentity,
-  normalizeReportPath as untypedNormalizeReportPath,
+  hashIdentity,
+  normalizeReportPath,
   childrenNamed,
   parseXml,
   type XmlElement,
@@ -10,11 +10,7 @@ import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
 type CheckstyleOptions = { readonly root?: string; readonly tool?: string };
 type Attributes = XmlElement['attrs'];
-
-const identityCounter: () => (identity: string) => string = createIdentityCounter;
-const hashIdentity: (prefix: string, parts: readonly string[]) => string = untypedHashIdentity;
-const normalizeReportPath: (value: string, root: string | undefined) => string | undefined =
-  untypedNormalizeReportPath;
+type ParseErrors = Map<string, Set<string>>;
 
 const CHECKSTYLE = 'checkstyle';
 const ERROR = 'error';
@@ -37,7 +33,10 @@ export function ingestCheckstyle(
   if (report.name !== CHECKSTYLE) {
     throw new TypeError('Checkstyle report root element must be <checkstyle>');
   }
-  const findings = childrenNamed(report, 'file').flatMap((file) => fileFindings(file, options));
+  const parseErrors: ParseErrors = new Map();
+  const findings = childrenNamed(report, 'file').flatMap((file) =>
+    fileFindings(file, options, parseErrors),
+  );
   return { findings };
 }
 
@@ -54,13 +53,17 @@ function errorLocation(attrs: Attributes): { location?: { line: number; column?:
   return { location: { line, ...(column >= 1 ? { column } : {}) } };
 }
 
-function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding[] {
+function fileFindings(
+  file: XmlElement,
+  options: CheckstyleOptions,
+  parseErrors: ParseErrors,
+): JavaFinding[] {
   const filePath = normalizeReportPath(file.attrs['name'] ?? '', options.root);
   if (filePath === undefined) {
     return [];
   }
-  const unique = identityCounter();
-  return onceParseErrors(childrenNamed(file, ERROR)).map((error): JavaFinding => {
+  const unique = createIdentityCounter();
+  return onceParseErrors(file, parseErrors).map((error): JavaFinding => {
     if (error.attrs['source'] === CHECKER) {
       return processingError(filePath, error.attrs['message'] ?? '', options);
     }
@@ -82,16 +85,15 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
   });
 }
 
-function onceParseErrors(errors: readonly XmlElement[]): XmlElement[] {
-  const seen = new Map<string, Set<string>>();
-  return errors.filter(({ attrs }) => {
+function onceParseErrors(file: XmlElement, seen: ParseErrors): XmlElement[] {
+  return childrenNamed(file, ERROR).filter(({ attrs }) => {
     const message = attrs['message'] ?? '';
     if (!JAVADOC_PARSE_ERROR.test(message)) {
       return true;
     }
-    const line = attrs['line'] ?? '';
-    const messages = seen.get(line) ?? new Set<string>();
-    seen.set(line, messages);
+    const place = JSON.stringify([file.attrs['name'], attrs['line']]);
+    const messages = seen.get(place) ?? new Set<string>();
+    seen.set(place, messages);
     if (messages.has(message)) {
       return false;
     }

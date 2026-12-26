@@ -2,8 +2,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
-import { isJavaModule } from './lint-arguments.mts';
-import { temporaryRootMaker, writeFiles } from '../../__tests__/temporary-roots.mts';
+import { lintArguments, isJavaModule } from './lint-arguments.mts';
+import { javaPlan } from './test-support/lint-project.mts';
+import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 
 const temporary = temporaryRootMaker('nitpicker-lint-arguments-');
 
@@ -42,5 +43,20 @@ describe('isJavaModule', () => {
       false,
       false,
     ]);
+  });
+});
+
+describe('lintArguments', () => {
+  it('runs the Lombok jar the build lists as the only annotation processor', () => {
+    const root = temporary();
+    writeFiles(root, { 'lombok-1.18.jar': '', 'other.jar': '' });
+    const lombok = path.join(root, 'lombok-1.18.jar');
+    const plan = javaPlan(root, { classpath: [], processorPath: [lombok] });
+
+    const args = lintArguments(plan, { classes: '/classes', modular: false });
+
+    const at = args.indexOf('-processorpath');
+    expect(args.slice(at, at + 2)).toEqual(['-processorpath', lombok]);
+    expect(args).not.toContain('-proc:none');
   });
 });

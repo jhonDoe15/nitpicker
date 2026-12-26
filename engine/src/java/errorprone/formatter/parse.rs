@@ -51,20 +51,40 @@ fn match_at(chars: &[char], start: usize) -> Option<Matched> {
     let letter = |c: Option<&char>| c.is_some_and(|c| c.is_ascii_alphabetic() || *c == '%');
     let date = matches!(chars.get(at), Some('t' | 'T')) && letter(chars.get(at + 1));
     let conversion = if date { at + 1 } else { at };
-    letter(chars.get(conversion)).then_some(Matched { start, index, flags, width, precision, date, conversion })
+    letter(chars.get(conversion)).then_some(Matched {
+        start,
+        index,
+        flags,
+        width,
+        precision,
+        date,
+        conversion,
+    })
 }
 
 fn bad(spec: &Spec, flags: Flags) -> Result<(), Failure> {
     let found = spec.flags.0 & flags.0;
-    if found == 0 { Ok(()) } else { Err(Failure::Mismatch(Flags(found), spec.conversion)) }
+    if found == 0 {
+        Ok(())
+    } else {
+        Err(Failure::Mismatch(Flags(found), spec.conversion))
+    }
 }
 
 fn missing_width(spec: &Spec, flags: Flags) -> Result<(), Failure> {
-    if spec.width == -1 && spec.flags.0 & flags.0 != 0 { Err(Failure::MissingWidth(spec.text())) } else { Ok(()) }
+    if spec.width == -1 && spec.flags.0 & flags.0 != 0 {
+        Err(Failure::MissingWidth(spec.text()))
+    } else {
+        Ok(())
+    }
 }
 
 fn no_precision(spec: &Spec) -> Result<(), Failure> {
-    if spec.precision != -1 { Err(Failure::Precision(spec.precision)) } else { Ok(()) }
+    if spec.precision == -1 {
+        Ok(())
+    } else {
+        Err(Failure::Precision(spec.precision))
+    }
 }
 
 fn numeric(spec: &Spec) -> Result<(), Failure> {
@@ -77,7 +97,11 @@ fn numeric(spec: &Spec) -> Result<(), Failure> {
 }
 
 fn check(spec: &Spec) -> Result<(), Failure> {
-    let others = Flags::PLUS.with(Flags::SPACE).with(Flags::ZERO).with(Flags::GROUP).with(Flags::PARENTHESES);
+    let others = Flags::PLUS
+        .with(Flags::SPACE)
+        .with(Flags::ZERO)
+        .with(Flags::GROUP)
+        .with(Flags::PARENTHESES);
     if spec.date {
         no_precision(spec)?;
         if !DATE_CONVERSIONS.contains(spec.conversion) {
@@ -102,7 +126,14 @@ fn check(spec: &Spec) -> Result<(), Failure> {
         'd' | 'o' | 'x' => {
             numeric(spec)?;
             no_precision(spec)?;
-            bad(spec, if spec.conversion == 'd' { Flags::ALTERNATE } else { Flags::GROUP })
+            bad(
+                spec,
+                if spec.conversion == 'd' {
+                    Flags::ALTERNATE
+                } else {
+                    Flags::GROUP
+                },
+            )
         }
         'e' | 'f' | 'g' | 'a' => {
             numeric(spec)?;
@@ -125,15 +156,28 @@ fn check(spec: &Spec) -> Result<(), Failure> {
             if spec.width != -1 {
                 return Err(Failure::Width(spec.width));
             }
-            if spec.flags.0 != 0 { Err(Failure::IllegalFlags(spec.flags)) } else { Ok(()) }
+            if spec.flags.0 != 0 {
+                Err(Failure::IllegalFlags(spec.flags))
+            } else {
+                Ok(())
+            }
         }
     }
 }
 
 fn build(chars: &[char], matched: &Matched, jdk: u32) -> Result<Spec, Failure> {
-    let mut spec = Spec { index: 0, flags: Flags(0), width: -1, precision: -1, date: matched.date, conversion: ' ' };
+    let mut spec = Spec {
+        index: 0,
+        flags: Flags(0),
+        width: -1,
+        precision: -1,
+        date: matched.date,
+        conversion: ' ',
+    };
     if let Some((start, end)) = matched.index {
-        spec.index = number(&chars[start..end]).ok_or(Failure::Other("Format argument index: (not representable as int)".into()))?;
+        spec.index = number(&chars[start..end]).ok_or(Failure::Other(
+            "Format argument index: (not representable as int)".into(),
+        ))?;
         if spec.index == 0 {
             return Err(Failure::Other("Illegal format argument index = 0".into()));
         }
@@ -168,8 +212,14 @@ fn build(chars: &[char], matched: &Matched, jdk: u32) -> Result<Spec, Failure> {
         spec.conversion = conversion;
     } else {
         if !CONVERSIONS.contains(conversion) {
-            let dangling = matches!(conversion, 't' | 'T') && matched.conversion > matched.start && matched.conversion + 1 < chars.len();
-            return Err(Failure::Unknown(if dangling && jdk >= 23 { "\0".into() } else { conversion.to_string() }));
+            let dangling = matches!(conversion, 't' | 'T')
+                && matched.conversion > matched.start
+                && matched.conversion + 1 < chars.len();
+            return Err(Failure::Unknown(if dangling && jdk >= 23 {
+                "\0".into()
+            } else {
+                conversion.to_string()
+            }));
         }
         if UPPER.contains(conversion) {
             spec.flags = spec.flags.with(Flags::UPPER);
@@ -183,7 +233,11 @@ fn build(chars: &[char], matched: &Matched, jdk: u32) -> Result<Spec, Failure> {
 /// The first UTF-16 unit of a character as the JDK reports it; a lone high surrogate cannot be written, so `?` stands
 /// for it, as it does when the JDK writes that text out.
 fn unit_text(c: char) -> String {
-    if u32::from(c) > 0xFFFF { "?".into() } else { c.to_string() }
+    if u32::from(c) > 0xFFFF {
+        "?".into()
+    } else {
+        c.to_string()
+    }
 }
 
 /// The specifiers of a format string in order, or the failure the parse throws first.
@@ -193,8 +247,12 @@ pub fn specifiers(text: &str, jdk: u32) -> Result<Vec<Spec>, Failure> {
     let mut at = 0;
     while let Some(offset) = chars[at..].iter().position(|c| *c == '%') {
         let start = at + offset + 1;
-        let Some(&next) = chars.get(start) else { return Err(Failure::Unknown("%".into())) };
-        let Some(matched) = match_at(&chars, start) else { return Err(Failure::Unknown(unit_text(next))) };
+        let Some(&next) = chars.get(start) else {
+            return Err(Failure::Unknown("%".into()));
+        };
+        let Some(matched) = match_at(&chars, start) else {
+            return Err(Failure::Unknown(unit_text(next)));
+        };
         found.push(build(&chars, &matched, jdk)?);
         at = matched.conversion + 1;
     }

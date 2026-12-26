@@ -1,6 +1,7 @@
 import ast
 
-from orm.models import class_assignments, constant, is_django_model, keyword
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments, is_django_model
 
 INSTANCE_TERMINALS = {
     "get",
@@ -17,7 +18,7 @@ INSTANCE_TERMINALS = {
 def is_nullable_django(value):
     if not isinstance(value, ast.Call):
         return False
-    return constant(keyword(value, "null")) is True
+    return constant_value(keyword_value(value, "null")) is True
 
 
 def is_nullable_mapped(annotation):

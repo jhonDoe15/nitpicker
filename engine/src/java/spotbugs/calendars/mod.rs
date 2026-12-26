@@ -14,12 +14,12 @@
 //!   block are left out. Once per method, field and called method with its parameter types (named by the class it
 //!   is called on when that is a class of the run, else by the class declaring it). The place is the field's name
 //!   after the class of the calling method, shown after the class that declares it.
-use super::idioms::{Compiled, compiled};
 use super::dumb::numbers::stores::{local, stores};
+use super::idioms::{Compiled, compiled};
 use super::taint::lines;
 use super::{Context, fields, names};
 use crate::engine::source::{ancestor, children, named_children, walk};
-use crate::java::helpers::{declarators, has_modifier};
+use crate::java::helpers::{class_body, declarators, has_modifier};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -51,14 +51,10 @@ fn unsafe_type(context: &Context, kind: &Type) -> Option<&'static str> {
     index.is_subtype_seen(&name, CALENDAR).then_some(CALENDAR)
 }
 
-fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
-}
-
 /// Whether SpotBugs takes the class for code run by many threads: it has a `synchronized` method or block, or a
 /// `volatile` field. Classes declared inside count on their own.
 fn threaded(context: &Context, class: Node) -> bool {
-    let Some(body) = body_of(class) else { return false };
+    let Some(body) = class_body(class) else { return false };
     let mut found = false;
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -83,32 +79,57 @@ fn threaded(context: &Context, class: Node) -> bool {
 }
 
 fn static_fields(context: &Context, own: &str, class: Node, threaded: bool) {
-    let Some(body) = body_of(class) else { return };
+    let Some(body) = class_body(class) else { return };
     let interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
     let binary = names::binary(context, own);
-    for member in super::place::members(body).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {
+    for member in super::place::members(body)
+        .into_iter()
+        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+    {
         let open = interface || has_modifier(member, "public") || has_modifier(member, "protected");
         if !open || !(interface || has_modifier(member, "static")) {
             continue;
         }
         let loose = !(interface || has_modifier(member, "final")) || has_modifier(member, "protected");
         for declarator in declarators(member) {
-            let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name)) else { continue };
-            let Some((_, field)) = context.resolver.index.field(own, name) else { continue };
-            let Some(kind) = unsafe_type(context, &field.kind) else { continue };
+            let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name)) else {
+                continue;
+            };
+            let Some((_, field)) = context.resolver.index.field(own, name) else {
+                continue;
+            };
+            let Some(kind) = unsafe_type(context, &field.kind) else {
+                continue;
+            };
             let own_type = field.kind.erased().name() == own;
             let base = if kind == FORMAT { 1 } else { 2 };
-            let priority = (base + u8::from(loose) + u8::from(own_type)).saturating_sub(u8::from(threaded)).max(1);
+            let priority = (base + u8::from(loose) + u8::from(own_type))
+                .saturating_sub(u8::from(threaded))
+                .max(1);
             if priority > 2 {
                 continue;
             }
             let qualified = format!("{binary}.{name}");
             let (pattern, message) = if kind == FORMAT {
-                (STATIC_FORMAT, format!("{qualified} is a static field of type {FORMAT}, which isn't thread safe"))
+                (
+                    STATIC_FORMAT,
+                    format!("{qualified} is a static field of type {FORMAT}, which isn't thread safe"),
+                )
             } else {
-                (STATIC_CALENDAR, format!("{qualified} is static field of type {CALENDAR}, which isn't thread safe"))
+                (
+                    STATIC_CALENDAR,
+                    format!("{qualified} is static field of type {CALENDAR}, which isn't thread safe"),
+                )
             };
-            context.report_listed(pattern, declarator, 0, message, format!("member:{qualified}"), priority, vec![qualified]);
+            context.report_listed(
+                pattern,
+                declarator,
+                0,
+                message,
+                format!("member:{qualified}"),
+                priority,
+                vec![qualified],
+            );
         }
     }
 }
@@ -120,10 +141,18 @@ fn static_field(context: &Context, object: Node, depth: usize) -> Option<(String
     match object.kind() {
         "cast_expression" => return static_field(context, object.child_by_field_name("value")?, depth),
         "identifier" if depth < 4 && local(context, object) => {
-            let [store] = stores(context, object, context.text(object))[..] else { return None };
+            let [store] = stores(context, object, context.text(object))[..] else {
+                return None;
+            };
             let value = match store.kind() {
                 "variable_declarator" => store.child_by_field_name("value")?,
-                "assignment_expression" if store.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => store.child_by_field_name("right")?,
+                "assignment_expression"
+                    if store
+                        .child_by_field_name("operator")
+                        .is_some_and(|operator| context.text(operator) == "=") =>
+                {
+                    store.child_by_field_name("right")?
+                }
                 _ => return None,
             };
             return static_field(context, value, depth + 1);
@@ -146,7 +175,9 @@ fn synchronized(context: &Context, method: Node) -> bool {
 
 fn locked(context: &Context, method: &Compiled, call: Node) -> bool {
     let synchronized_method = method.member.kind() == "method_declaration" && synchronized(context, method.member);
-    synchronized_method || ancestor(call, &["synchronized_statement", "lambda_expression", "class_body"]).is_some_and(|around| around.kind() == "synchronized_statement")
+    synchronized_method
+        || ancestor(call, &["synchronized_statement", "lambda_expression", "class_body"])
+            .is_some_and(|around| around.kind() == "synchronized_statement")
 }
 
 fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
@@ -154,28 +185,53 @@ fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
     for method in methods {
         let initializer = method.label.contains(".<static initializer for ");
         let mut seen = HashSet::new();
-        for call in method.nodes.iter().copied().filter(|node| node.kind() == "method_invocation") {
-            let Some(object) = call.child_by_field_name("object") else { continue };
-            let Some((field, declaring, kind)) = static_field(context, object, 0) else { continue };
+        for call in method
+            .nodes
+            .iter()
+            .copied()
+            .filter(|node| node.kind() == "method_invocation")
+        {
+            let Some(object) = call.child_by_field_name("object") else {
+                continue;
+            };
+            let Some((field, declaring, kind)) = static_field(context, object, 0) else {
+                continue;
+            };
             if initializer && declaring == own {
                 continue;
             }
-            let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let name = call
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name));
             if name.starts_with("get") || name == "equals" || locked(context, method, call) {
                 continue;
             }
             let resolved = context.resolver.resolve_call(call);
-            if resolved.as_ref().is_some_and(|found| found.declaring == "java.lang.Object") {
+            if resolved
+                .as_ref()
+                .is_some_and(|found| found.declaring == "java.lang.Object")
+            {
                 continue;
             }
-            let arity = call.child_by_field_name("arguments").map_or(0, |arguments| named_children(arguments).into_iter().filter(|part| !part.kind().ends_with("comment")).count());
-            let descriptor = resolved.as_ref().map_or_else(|| arity.to_string(), |found| format!("{:?}", found.method.parameters));
+            let arity = call.child_by_field_name("arguments").map_or(0, |arguments| {
+                named_children(arguments)
+                    .into_iter()
+                    .filter(|part| !part.kind().ends_with("comment"))
+                    .count()
+            });
+            let descriptor = resolved
+                .as_ref()
+                .map_or_else(|| arity.to_string(), |found| format!("{:?}", found.method.parameters));
             let receiver = context.resolver.type_of(object);
             if receiver.as_ref().and_then(|kind| unsafe_type(context, kind)).is_none() {
                 continue;
             }
-            let receiver = receiver.map(|kind| kind.erased().name()).unwrap_or_default();
-            let owner = if context.project.sources.contains_key(&receiver) { receiver } else { resolved.as_ref().map(|found| found.declaring.clone()).unwrap_or_default() };
+            let receiver = receiver.map_or_default(|kind| kind.erased().name());
+            let owner = if context.project.sources.contains_key(&receiver) {
+                receiver
+            } else {
+                resolved.as_ref().map_or_default(|found| found.declaring.clone())
+            };
             if !seen.insert((field.clone(), owner, name.to_string(), descriptor)) {
                 continue;
             }
@@ -186,8 +242,19 @@ fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
             }
             let pattern = if kind == FORMAT { CALL_FORMAT } else { CALL_CALENDAR };
             let message = format!("Call to method of static {kind} in {}", method.label);
-            let place = format!("member:{binary}.{field}@{}", names::field(context, own, &declaring, &field));
-            context.report_listed(pattern, call, lines::line(context, call), message, place, priority, vec![method.label.clone()]);
+            let place = format!(
+                "member:{binary}.{field}@{}",
+                names::field(context, own, &declaring, &field)
+            );
+            context.report_listed(
+                pattern,
+                call,
+                lines::line(context, call),
+                message,
+                place,
+                priority,
+                vec![method.label.clone()],
+            );
         }
     }
 }
@@ -196,8 +263,18 @@ pub fn calendars<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let declared = TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant");
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
+    let declared = TYPE_DECLARATIONS.contains(&class.kind())
+        || matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    let Some(own) = context
+        .resolver
+        .scope
+        .names
+        .get(&class.id())
+        .cloned()
+        .filter(|_| declared)
+    else {
+        return;
+    };
     let threaded = threaded(context, class);
     static_fields(context, &own, class, threaded);
     let mut any = false;

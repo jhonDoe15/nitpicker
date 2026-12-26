@@ -8,7 +8,10 @@ use super::flow::method::{MethodFlow, Sources};
 use super::flow::origins::Origins;
 use super::flow::program::Program;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ATHROW, GETFIELD, GETSTATIC, GOTO, ICONST_M1, IFEQ, IFNE, IFNONNULL, IFNULL, INVOKESTATIC, IRETURN, NEW, PUTSTATIC,
+    RETURN, SIPUSH,
+};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_FINAL;
 use std::cell::RefCell;
@@ -22,7 +25,9 @@ pub struct Memo<'a> {
 }
 
 fn tests_zero(opcode: i32) -> bool {
-    [IFNULL, IFNONNULL, IFEQ, IFNE].iter().any(|test| i32::from(*test) == opcode)
+    [IFNULL, IFNONNULL, IFEQ, IFNE]
+        .iter()
+        .any(|test| i32::from(*test) == opcode)
 }
 
 fn returns(opcode: i32) -> bool {
@@ -36,7 +41,10 @@ fn pure(flow: &MethodFlow, index: usize, target: usize, skips_when_set: bool) ->
         let joins = |at: usize| flow.jump(at) == Some(target) && !flow.is(at, GOTO);
         return !(index + 1..target).any(joins);
     }
-    let before = (0..target).rev().find(|at| flow.opcode(*at) >= 0).map_or(-1, |at| flow.opcode(at));
+    let before = (0..target)
+        .rev()
+        .find(|at| flow.opcode(*at) >= 0)
+        .map_or(-1, |at| flow.opcode(at));
     before == i32::from(GOTO) || before == i32::from(ATHROW) || returns(before)
 }
 
@@ -46,10 +54,16 @@ fn branch(flow: &MethodFlow, index: usize, target: usize, field: &Member) -> Opt
     if !pure(flow, index, target, skips_when_set) {
         return None;
     }
-    let (from, to) = if skips_when_set { (index + 1, target - 1) } else { (target, flow.len() - 1) };
+    let (from, to) = if skips_when_set {
+        (index + 1, target - 1)
+    } else {
+        (target, flow.len() - 1)
+    };
     let fills = |at: &usize| {
         flow.is(*at, PUTSTATIC)
-            && flow.field(*at).is_some_and(|write| write.owner == field.owner && write.name == field.name)
+            && flow
+                .field(*at)
+                .is_some_and(|write| write.owner == field.owner && write.name == field.name)
     };
     let last = (from..=to).filter(fills).last()?;
     Some((from, if skips_when_set { to } else { last }))
@@ -57,13 +71,17 @@ fn branch(flow: &MethodFlow, index: usize, target: usize, field: &Member) -> Opt
 
 impl<'a> Memo<'a> {
     pub fn new(program: &'a Program) -> Memo<'a> {
-        Memo { program, branches: RefCell::default(), keyed: RefCell::default() }
+        Memo {
+            program,
+            branches: RefCell::default(),
+            keyed: RefCell::default(),
+        }
     }
 
     pub fn guarded(&self, flow: &MethodFlow, index: usize) -> bool {
         let known = self.branches.borrow().get(&flow.id).cloned();
         let ranges = known.unwrap_or_else(|| {
-            let found = Rc::new(self.find(flow));
+            let found = Rc::new(Self::find(flow));
             self.branches.borrow_mut().insert(flow.id, found.clone());
             found
         });
@@ -83,11 +101,17 @@ impl<'a> Memo<'a> {
 
     /// Whether the function object is the one `computeIfAbsent` runs for a key the map does not hold yet.
     pub fn keyed_once(&self, flow: &MethodFlow, lambda: &Use) -> bool {
-        let call = lambda.consumer.filter(|_| lambda.argument == 1).and_then(|at| flow.call(at));
+        let call = lambda
+            .consumer
+            .filter(|_| lambda.argument == 1)
+            .and_then(|at| flow.call(at));
         let keyed = call.is_some_and(|call| {
             &*call.name == "computeIfAbsent" && self.program.index.is_subtype(&call.owner, "java/util/Map")
         });
-        keyed && lambda.consumer.is_some_and(|at| self.lasting(flow, &Origins::new(flow), at))
+        keyed
+            && lambda
+                .consumer
+                .is_some_and(|at| self.lasting(flow, &Origins::new(flow), at))
     }
 
     /// Whether the map the call at `at` reads outlives the loop around it: a field, a parameter, or a map made
@@ -182,7 +206,7 @@ impl<'a> Memo<'a> {
             .is_some_and(|field| field.access & ACC_FINAL != 0)
     }
 
-    fn find(&self, flow: &MethodFlow) -> Vec<(usize, usize)> {
+    fn find(flow: &MethodFlow) -> Vec<(usize, usize)> {
         let mut found = Vec::new();
         if !flow.analyzed() {
             return found;
@@ -197,8 +221,9 @@ impl<'a> Memo<'a> {
                 continue;
             };
             for terminal in origins.identity(Some(tested)).terminals.items() {
-                let read =
-                    flow.field(*terminal as usize).filter(|_| target > index && flow.is(*terminal as usize, GETSTATIC));
+                let read = flow
+                    .field(*terminal as usize)
+                    .filter(|_| target > index && flow.is(*terminal as usize, GETSTATIC));
                 found.extend(read.and_then(|field| branch(flow, index, target, field)));
             }
         }
@@ -238,7 +263,10 @@ fn same(
     let (left, right) = (flow.operands(one), flow.operands(other));
     alike
         && left.len() == right.len()
-        && left.iter().zip(&right).all(|(x, y)| same(flow, origins, Some(x), Some(y), depth + 1))
+        && left
+            .iter()
+            .zip(&right)
+            .all(|(x, y)| same(flow, origins, Some(x), Some(y), depth + 1))
 }
 
 /// Whether the call only reads: a `get` or `is` call, another instance call with no arguments that does not take
@@ -249,7 +277,17 @@ fn reads(flow: &MethodFlow, at: usize) -> bool {
     if flow.is(at, INVOKESTATIC) {
         return name == "valueOf";
     }
-    let takes = ["next", "poll", "pop", "remove", "take", "increment", "decrement", "getAnd", "random"];
+    let takes = [
+        "next",
+        "poll",
+        "pop",
+        "remove",
+        "take",
+        "increment",
+        "decrement",
+        "getAnd",
+        "random",
+    ];
     if takes.iter().any(|start| name.starts_with(start)) || name.ends_with("AndGet") {
         return false;
     }

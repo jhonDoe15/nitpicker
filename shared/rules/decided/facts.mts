@@ -4,10 +4,10 @@ import { not, term } from '../../logic/terms.mts';
 import { escapingNames } from '../../near-duplicates/canonical/effects.mts';
 import { logicTerm } from '../../near-duplicates/proof/terms.mts';
 import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
+import { textOf } from '../../values/readers.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { foldTree } from '../../traversal.mts';
-import { NO_EFFECTS, afterEffectsWith, mergedEffects } from './effect-merge.mts';
-import type { AfterEffects } from './effect-merge.mts';
+import { NO_EFFECTS, mergedEffects } from './effect-merge.mts';
 import { isOpaqueComparison } from './flow/values/opaque.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import type { Memo } from './typed/memo.mts';
@@ -28,6 +28,7 @@ const STATEMENT_TARGETS = new Map<
 ]);
 const SUSPENDING = new Set(['await', 'yield', 'yield from']);
 const OPAQUE_VALUE = /^[a-z_]+:/iu;
+const INERT_VALUE = /^(?:dimensions:(?:\[\])+|(?:method_)?reference:[\w.]*::\w+)$/u;
 const OPAQUE_KINDS = new Set(['statement', 'expression']);
 
 function nameScope(scope: FlowScope): { get(name: string): Term } {
@@ -55,7 +56,8 @@ export function namesOf(node: FlowNode): Set<string> {
   return new Set(
     nodesOf(node)
       .filter(({ kind }) => NAMES.has(kind))
-      .flatMap(({ value }) => (value === undefined ? [] : [value])),
+      .map(({ value }) => value)
+      .filter((value) => value !== undefined),
   );
 }
 
@@ -80,8 +82,12 @@ export function fact(
 }
 
 function isOpaque(node: FlowNode): boolean {
+  const value = textOf(node.value);
   return (
-    OPAQUE_KINDS.has(node.kind) && node.children.length === 0 && OPAQUE_VALUE.test(node.value ?? '')
+    OPAQUE_KINDS.has(node.kind) &&
+    node.children.length === 0 &&
+    OPAQUE_VALUE.test(value) &&
+    !INERT_VALUE.test(value)
   );
 }
 
@@ -176,11 +182,10 @@ export function effectsOf(nodes: readonly (FlowNode | undefined)[], flow: Flow):
   return mergedEffects(kept.map((root) => effectTree(root, flow)));
 }
 
-export const afterEffects: AfterEffects = afterEffectsWith(true);
-
 export function mutableNames(tree: FlowNode): Set<string> {
   const free = nodesOf(tree)
     .filter((node) => node.kind === 'name' && node.binding !== 'bound')
-    .flatMap(({ value }) => (value === undefined ? [] : [value]));
+    .map(({ value }) => value)
+    .filter((value) => value !== undefined);
   return new Set([...free, ...escapingNames(tree)]);
 }

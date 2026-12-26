@@ -1,15 +1,15 @@
+import { ENGINE_ABSENT } from '../../../../shared/engine/notices/engine-notices.mts';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { messageOf, parseJson } from '../../../../shared/values/readers.mts';
 
 export type EffectsModuleRun = {
@@ -39,7 +39,7 @@ function valuesOf(lines: readonly string[], word: string): string[] {
   );
 }
 
-function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
+export function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
   return {
     id,
     main: valuesOf(lines, 'main'),
@@ -75,20 +75,26 @@ function removeReports(modules: readonly EffectsModuleRun[]): void {
  * `failed` marks an engine that ran and broke (it crashed, was killed or wrote no report), which the
  * reader reports as a tool error rather than a note, since every effects finding of the run is lost.
  */
-export function writeUnavailable(output: string, reason: string, failed = false): void {
+export function writeUnavailable(
+  output: string,
+  reason: string,
+  outcome: 'not-run' | 'broken' = 'not-run',
+): void {
   rmSync(output, { force: true });
   const unavailable = `The effects rules did not run: ${reason}`;
-  writeFileSync(output, `${JSON.stringify(failed ? { unavailable, failed } : { unavailable })}\n`);
+  writeFileSync(
+    output,
+    `${JSON.stringify(outcome === 'broken' ? { unavailable, failed: true } : { unavailable })}\n`,
+  );
 }
 
 function notRun(modules: readonly EffectsModuleRun[], reason: string, failed = false): void {
   for (const { output } of modules) {
-    writeUnavailable(output, reason, failed);
+    writeUnavailable(output, reason, failed ? 'broken' : 'not-run');
   }
 }
 
-const NO_ENGINE =
-  'they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const NO_ENGINE = `they run on the nitpicker engine, and it ${ENGINE_ABSENT}`;
 
 /** Waits for an effects run started earlier and leaves every module's `effects.json` written. */
 export type EffectsJoin = () => void;
@@ -104,19 +110,9 @@ type Call = {
   readonly launch: EngineLaunch;
 };
 
-function once(join: EffectsJoin): EffectsJoin {
-  let joined = false;
-  return () => {
-    if (!joined) {
-      joined = true;
-      join();
-    }
-  };
-}
-
 function launched(modules: readonly EffectsModuleRun[], call: Call): EffectsJoin {
   const { binary, javaHome, environment, launch } = call;
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-engine-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-effects-engine-'));
   function failed(error: unknown): void {
     notRun(modules, `the engine failed: ${messageOf(error)}`, true);
   }
@@ -174,16 +170,4 @@ export function startEffectsOnEngine(
   const launch =
     hooks.launch ?? engineLaunch(hooks.run === undefined ? {} : { run: hooks.run }, 'detached');
   return once(launched(modules, { binary, javaHome, environment, launch }));
-}
-
-/** `startEffectsOnEngine` run to its end before it returns, for a caller with nothing to overlap. */
-export function effectsOnEngine(
-  modules: readonly EffectsModuleRun[],
-  context: { readonly javaHome: string; readonly environment: EngineEnvironment },
-  {
-    run = (argumentList, options) =>
-      runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
-  }: { readonly run?: EngineHooks['run'] | undefined } = {},
-): void {
-  startEffectsOnEngine(modules, context, { run })();
 }

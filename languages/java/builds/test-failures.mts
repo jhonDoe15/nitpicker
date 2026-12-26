@@ -12,6 +12,7 @@ import {
   failingTestEntries,
   valuesInMessage,
 } from '../../../shared/rules/failing-tests/failing-tests.mts';
+import { shortened } from '../../../shared/values/text/cut.mts';
 
 export type CaseDetail = {
   readonly name: string;
@@ -27,18 +28,6 @@ export type TestFailure = {
   readonly details?: readonly CaseDetail[];
 };
 type CaseProblem = { readonly problem: XmlElement; readonly flaky: boolean };
-
-const caseProblem: (
-  testCase: XmlElement,
-  options: { readonly flakyPasses: boolean },
-) => CaseProblem | undefined = testCaseProblem;
-const valuesOf: (text: unknown) => {
-  expected?: string | undefined;
-  received?: string | undefined;
-} = valuesInMessage;
-const entriesOf: (failures: readonly CaseDetail[]) => string[] = failingTestEntries;
-const headline: (count: number, consequence: string, where: string) => string = testsFailHeadline;
-const explained: (message: string) => Error = explainedError;
 
 const MAX_LINE_LENGTH = 300;
 const ROOT_MODULE = '.';
@@ -97,7 +86,7 @@ function caseEntry(
       name: where,
       message: cutLine(message),
       ...assertionLocation(problem, className),
-      ...valuesOf(problem.attrs['message']),
+      ...valuesInMessage(problem.attrs['message']),
     },
   };
 }
@@ -110,7 +99,7 @@ export function failedCaseEntries(
   const suites = root.name === 'testsuites' ? childrenNamed(root, 'testsuite') : [root];
   return suites.flatMap((suite) =>
     childrenNamed(suite, 'testcase').flatMap((testCase) => {
-      const found = caseProblem(testCase, { flakyPasses: retriesPass });
+      const found = testCaseProblem(testCase, { flakyPasses: retriesPass });
       return found === undefined ? [] : [caseEntry(suite, testCase, found)];
     }),
   );
@@ -130,7 +119,7 @@ export function freshReports(directory: string, since: number): string[] {
 }
 
 function listedFailures(failures: readonly TestFailure[]): string[] {
-  return entriesOf(
+  return failingTestEntries(
     failures.flatMap(({ tests, details = [] }) =>
       tests.map((test, index) => details[index] ?? { name: test }),
     ),
@@ -138,7 +127,7 @@ function listedFailures(failures: readonly TestFailure[]): string[] {
 }
 
 function cutLine(line: string): string {
-  return line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line;
+  return shortened(line, MAX_LINE_LENGTH, '…');
 }
 
 export function moduleName(directory: string): string {
@@ -152,12 +141,15 @@ function modulesOf(failures: readonly TestFailure[]): string {
 
 export function failingTestsText(failures: readonly TestFailure[], consequence: string): string {
   const count = failures.reduce((total, { tests }) => total + tests.length, 0);
-  return [headline(count, consequence, modulesOf(failures)), ...listedFailures(failures)].join(
-    '\n',
-  );
+  return [
+    testsFailHeadline(count, consequence, modulesOf(failures)),
+    ...listedFailures(failures),
+  ].join('\n');
 }
 
 export function failingTestsError(failures: readonly TestFailure[]): Error {
-  const error = explained(failingTestsText(failures, 'the build stopped, so no other check ran'));
+  const error = explainedError(
+    failingTestsText(failures, 'the build stopped, so no other check ran'),
+  );
   return Object.defineProperty(error, 'failures', { value: failures });
 }

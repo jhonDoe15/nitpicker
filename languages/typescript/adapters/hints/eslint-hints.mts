@@ -1,5 +1,4 @@
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { readLayout } from '../typed/head-policy.mts';
 import { UNUSED_PARAMETER_HINT } from '../../preset/eslint-config/policy/unused-parameters.mts';
 import { immutableTypesParts } from './immutable-types-hint.mts';
 import { directive, hinted, withStatedForm } from './stated-form.mts';
@@ -10,10 +9,12 @@ import {
   type HintInput,
   type HintedFields,
   type Rewriter,
-  definedField,
-  regexpRuleHints,
   withEslintRoute,
 } from './eslint-routes.mts';
+import { readLayout } from '../../preset/head-policy.mts';
+import { definedField } from '../../../../shared/messages/messages.mts';
+import { regexpRuleHints } from '../../preset/eslint-config/regexp/regexp-rules.mts';
+import { DOMAIN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
 type RewriteInput = Parameters<Rewriter>[0];
 
@@ -35,8 +36,6 @@ const JAVASCRIPT_TYPE_SOURCE =
 const JAVASCRIPT_LEGACY_ANY_HINT = `${JAVASCRIPT_TYPE_SOURCE}, or read fields of a legacy \`any\` value through one reader function whose parameter is \`{unknown}\` and that returns a typed object.`;
 
 const JAVASCRIPT_DOMAIN_LEGACY_ANY_HINT = `${JAVASCRIPT_TYPE_SOURCE}: domain/ cannot take \`{unknown}\`, so have adapters/ parse a legacy \`any\` value into a typed object and pass that in.`;
-
-const DOMAIN_PATH = /(?:^|\/)features\/[^/]+\/domain\//u;
 
 const ONLY_THROW_ERROR_TEXT = 'Expected an error object to be thrown.';
 
@@ -91,7 +90,7 @@ function immutableTypesRewrite({ text, node, sourceFile }: RewriteInput): string
 }
 
 function legacyAnyHint(relativePath: string): string {
-  const inDomain = DOMAIN_PATH.test(relativePath);
+  const inDomain = DOMAIN_FOLDER_PATH.test(relativePath);
   if (readLayout().javascript) {
     return inDomain ? JAVASCRIPT_DOMAIN_LEGACY_ANY_HINT : JAVASCRIPT_LEGACY_ANY_HINT;
   }
@@ -188,15 +187,17 @@ const MESSAGE_REWRITERS = new Map<string, Rewriter>([
   ]),
 ]);
 
-function eslintHint({ ruleId, text, relativePath, node, sourceFile }: HintInput): HintedFields {
+export function eslintHint({
+  ruleId,
+  text,
+  relativePath,
+  node,
+  sourceFile,
+}: HintInput): HintedFields {
   const rewrite = MESSAGE_REWRITERS.get(ruleId);
   const rewritten =
     rewrite === undefined ? text : rewrite({ text, relativePath, node, sourceFile });
   return withStatedForm(ruleId, typeof rewritten === 'string' ? { message: rewritten } : rewritten);
-}
-
-export function eslintMessageWithHint(options: HintInput): string {
-  return eslintHint(options).message;
 }
 
 export function routedEslintFields(options: HintInput): HintedFields {

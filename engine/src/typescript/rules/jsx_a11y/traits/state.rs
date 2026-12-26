@@ -60,14 +60,20 @@ pub fn is_hidden(element: &str, attributes: &[Node]) -> Result<bool, Unsure> {
 
 /// `isContentEditable`: a `contentEditable` written as the string literal `"true"`.
 pub fn is_content_editable(attributes: &[Node]) -> Result<bool, Unsure> {
-    let Some(value) = get_prop(attributes, "contentEditable")?.and_then(|prop| prop.value_node()) else { return Ok(false) };
+    let Some(value) = get_prop(attributes, "contentEditable")?.and_then(|prop| prop.value_node()) else {
+        return Ok(false);
+    };
     Ok(value.is("Literal") && text_of(value, "raw")? == "\"true\"")
 }
 
 /// `isNonLiteralProperty`: the prop is there with a value that is not a literal, `undefined` or text.
 pub fn is_non_literal(attributes: &[Node], name: &str) -> Result<bool, Unsure> {
-    let Some(prop) = get_prop(attributes, name)? else { return Ok(false) };
-    let Some(value) = prop.value_node() else { return Ok(false) };
+    let Some(prop) = get_prop(attributes, name)? else {
+        return Ok(false);
+    };
+    let Some(value) = prop.value_node() else {
+        return Ok(false);
+    };
     if value.is("Literal") {
         return Ok(false);
     }

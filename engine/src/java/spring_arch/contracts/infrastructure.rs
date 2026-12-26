@@ -1,6 +1,6 @@
 //! `InfrastructureTypes.java`: whether a type a contract names is persistence or transport.
-use super::super::layers::Roles;
 use super::super::Classes;
+use super::super::layers::Roles;
 
 pub const PERSISTENCE: &str = "persistence";
 pub const TRANSPORT: &str = "transport";

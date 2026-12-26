@@ -47,7 +47,13 @@ pub struct Code<'c, 'a> {
 
 impl<'c, 'a> Code<'c, 'a> {
     pub fn new(context: &'c Context<'a>, is_static: bool) -> Self {
-        Code { context, ops: Vec::new(), frames: Vec::new(), labels: 0, is_static }
+        Code {
+            context,
+            ops: Vec::new(),
+            frames: Vec::new(),
+            labels: 0,
+            is_static,
+        }
     }
 
     pub fn push(&mut self, op: Op<'a>) {
@@ -60,10 +66,10 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     pub(super) fn place(&mut self, label: usize) {
-        if let Some(last) = self.ops.iter().rposition(|op| !matches!(op, Op::Label(_))) {
-            if self.ops[last] == Op::Goto(label) {
-                self.ops.remove(last);
-            }
+        if let Some(last) = self.ops.iter().rposition(|op| !matches!(op, Op::Label(_)))
+            && self.ops[last] == Op::Goto(label)
+        {
+            self.ops.remove(last);
         }
         self.ops.push(Op::Label(label));
     }
@@ -73,7 +79,10 @@ impl<'c, 'a> Code<'c, 'a> {
         match node.kind() {
             "block" | "constructor_body" => named_children(node).into_iter().for_each(|part| self.statement(part)),
             "local_variable_declaration" => {
-                for value in declarators(node).into_iter().filter_map(|declarator| declarator.child_by_field_name("value")) {
+                for value in declarators(node)
+                    .into_iter()
+                    .filter_map(|declarator| declarator.child_by_field_name("value"))
+                {
                     self.value(value);
                     self.push(Op::Other);
                 }
@@ -98,12 +107,11 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.statement_of(field("body"));
                 self.frames.pop();
                 self.place(next);
-                match folds::fixed(self.context, field("condition")) {
-                    Some(true) => self.push(Op::Goto(AWAY)),
-                    _ => {
-                        self.value_of(field("condition"));
-                        self.push(Op::Other);
-                    }
+                if let Some(true) = folds::fixed(self.context, field("condition")) {
+                    self.push(Op::Goto(AWAY));
+                } else {
+                    self.value_of(field("condition"));
+                    self.push(Op::Other);
                 }
                 self.place(end);
             }
@@ -122,7 +130,10 @@ impl<'c, 'a> Code<'c, 'a> {
                 let name = node.named_child(0).map(|name| self.context.text(name).to_string());
                 let end = self.label();
                 self.frames.push(Frame::Jumps(name, end, None));
-                named_children(node).into_iter().skip(1).for_each(|part| self.statement(part));
+                named_children(node)
+                    .into_iter()
+                    .skip(1)
+                    .for_each(|part| self.statement(part));
                 self.frames.pop();
                 self.place(end);
             }
@@ -133,17 +144,16 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.statement_of(field("body"));
                 self.push(Op::Kill);
             }
-            "return_statement" => match node.named_child(0) {
-                Some(value) => {
+            "return_statement" => {
+                if let Some(value) = node.named_child(0) {
                     self.value(value);
                     self.unwind(0);
                     self.push(Op::Other);
-                }
-                None => {
+                } else {
                     self.unwind(0);
                     self.push(Op::Return);
                 }
-            },
+            }
             "break_statement" | "continue_statement" => self.jump(node),
             "throw_statement" => {
                 self.value_of(node.named_child(0));
@@ -187,7 +197,11 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     fn branch(&mut self, node: Node<'a>) {
-        let (condition, then, otherwise) = (node.child_by_field_name("condition"), node.child_by_field_name("consequence"), node.child_by_field_name("alternative"));
+        let (condition, then, otherwise) = (
+            node.child_by_field_name("condition"),
+            node.child_by_field_name("consequence"),
+            node.child_by_field_name("alternative"),
+        );
         match folds::fixed(self.context, condition) {
             Some(true) => self.statement_of(then),
             Some(false) => self.statement_of(otherwise),
@@ -210,7 +224,11 @@ impl<'c, 'a> Code<'c, 'a> {
     /// `while` and `for`: javac tests the condition at the top and jumps back from the bottom.
     fn looped(&mut self, node: Node<'a>, condition: Option<Node<'a>>, init: &[Node<'a>], update: &[Node<'a>]) {
         for part in init {
-            if part.kind() == "local_variable_declaration" { self.statement(*part) } else { self.effect(*part) }
+            if part.kind() == "local_variable_declaration" {
+                self.statement(*part);
+            } else {
+                self.effect(*part);
+            }
         }
         let (end, next) = (self.label(), self.label());
         let endless = condition.is_none() || folds::fixed(self.context, condition) == Some(true);
@@ -224,7 +242,9 @@ impl<'c, 'a> Code<'c, 'a> {
         self.frames.pop();
         self.place(next);
         if body.is_none_or(|body| completes(self.context, body) || has(body, "continue_statement")) {
-            update.iter().for_each(|part| self.effect(*part));
+            for part in update {
+                self.effect(*part);
+            }
             self.push(Op::Goto(AWAY));
         }
         self.place(end);
@@ -232,9 +252,20 @@ impl<'c, 'a> Code<'c, 'a> {
 
     fn attempt(&mut self, node: Node<'a>) {
         let parts = children(node);
-        let catches: Vec<Node> = parts.iter().copied().filter(|part| part.kind() == "catch_clause").collect();
-        let finally = parts.iter().find(|part| part.kind() == "finally_clause").and_then(|clause| named_children(*clause).into_iter().find(|part| part.kind() == "block"));
-        let finally = finally.filter(|block| named_children(*block).iter().any(|part| !part.kind().ends_with("comment")));
+        let catches: Vec<Node> = parts
+            .iter()
+            .copied()
+            .filter(|part| part.kind() == "catch_clause")
+            .collect();
+        let finally = parts
+            .iter()
+            .find(|part| part.kind() == "finally_clause")
+            .and_then(|clause| named_children(*clause).into_iter().find(|part| part.kind() == "block"));
+        let finally = finally.filter(|block| {
+            named_children(*block)
+                .iter()
+                .any(|part| !part.kind().ends_with("comment"))
+        });
         let end = self.label();
         let depth = self.frames.len();
         if let Some(block) = finally {
@@ -278,12 +309,19 @@ impl<'c, 'a> Code<'c, 'a> {
         let selector = node.child_by_field_name("condition");
         self.value_of(selector);
         let kind = selector.and_then(|selector| self.context.resolver.type_of(selector));
-        self.push(if matches!(kind, Some(crate::java::types::model::Type::Primitive(_))) { Op::Other } else { Op::Kill });
+        self.push(if matches!(kind, Some(crate::java::types::model::Type::Primitive(_))) {
+            Op::Other
+        } else {
+            Op::Kill
+        });
         let end = self.label();
         self.frames.push(Frame::Jumps(None, end, None));
-        for part in node.child_by_field_name("body").map(named_children).unwrap_or_default() {
+        for part in node.child_by_field_name("body").map_or_default(named_children) {
             let rule = part.kind() == "switch_rule";
-            for statement in named_children(part).into_iter().filter(|statement| statement.kind() != "switch_label") {
+            for statement in named_children(part)
+                .into_iter()
+                .filter(|statement| statement.kind() != "switch_label")
+            {
                 if rule && !statement.kind().ends_with("statement") && statement.kind() != "block" {
                     self.effect(statement);
                 } else {

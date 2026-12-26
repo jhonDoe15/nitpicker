@@ -1,5 +1,3 @@
-import { rule as noInternalMocks } from '../../rules/test-runtime/assertions/no-internal-module-mocks.mts';
-import { rule as noMockingSubjectUnderTest } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
@@ -7,7 +5,7 @@ const filename = '/repo/src/main/feature/__tests__/feature.test.ts';
 const internal = "'../../logging/logger.js'";
 const lines = (...parts: string[]) => parts.join('\n');
 
-ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
+ruleTester.run('no-internal-module-mocks across runners', {
   valid: [
     "jest.mock('undici');",
     "import { jest } from '@jest/globals'; jest.mock('undici');",
@@ -27,6 +25,9 @@ ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
     `import proxyquire from 'proxyquire'; proxyquire(${internal}, { undici: {} });`,
     "import esmock from 'esmock'; await esmock('../feature.js', { undici: {} });",
     `const sinon = require('sinon'); sinon.stub(${internal}, 'x');`,
+    `const { mock: { fn } } = require('node:test'); fn(${internal});`,
+    `const [first] = require('mock-require'); first(${internal}, {});`,
+    `const runner = require('@jest/globals'); runner.mock(${internal});`,
   ].map((code) => ({ filename, code })),
   invalid: [
     `jest.mock(${internal});`,
@@ -53,10 +54,11 @@ ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
     `const proxyquire = require('proxyquire').noCallThru(); proxyquire.load('../feature.js', { ${internal}: {} });`,
     `import esmock from 'esmock'; await esmock('../feature.js', { ${internal}: {} });`,
     `import esmock from 'esmock'; await esmock.strict('../feature.js', {}, { ${internal}: {} });`,
+    `import proxyquire from 'proxyquire'; proxyquire('../feature.js', { ...stubs, ${internal}: {} });`,
   ].map((code) => ({ filename, code, errors: [{ messageId: 'internalMock' }] })),
 });
 
-ruleTester.run('no-mocking-subject-under-test across runners', noMockingSubjectUnderTest, {
+ruleTester.run('no-mocking-subject-under-test across runners', {
   valid: [
     lines("import { execute } from '../feature.js';", "jest.mock('undici');", 'execute();'),
     lines(

@@ -10,12 +10,21 @@ use std::sync::LazyLock;
 
 const ANONYMOUS: [&str; 2] = ["__type", "__object"];
 const NOT_DATA: u32 = symbol_flags::CLASS | symbol_flags::ENUM | symbol_flags::FUNCTION;
-const OBJECT_FLAGS_TYPE: u32 = type_flags::ANY | type_flags::NULLABLE | type_flags::NEVER | type_flags::OBJECT | type_flags::UNION | type_flags::INTERSECTION;
+const OBJECT_FLAGS_TYPE: u32 = type_flags::ANY
+    | type_flags::NULLABLE
+    | type_flags::NEVER
+    | type_flags::OBJECT
+    | type_flags::UNION
+    | type_flags::INTERSECTION;
 
 static LIBRARY_INIT: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Z][A-Za-z0-9_]*Init$").expect("pattern"));
 
 fn object_flags_of(kind: &Type) -> u32 {
-    if kind.flags & OBJECT_FLAGS_TYPE != 0 { kind.object_flags } else { 0 }
+    if kind.flags & OBJECT_FLAGS_TYPE != 0 {
+        kind.object_flags
+    } else {
+        0
+    }
 }
 
 /// A file is a dependency by the `node_modules` in its path: the compilers' own "external library" answer depends on
@@ -27,7 +36,12 @@ fn is_project_file(types: &mut Types, declaration: &str) -> bool {
 }
 
 fn declared_in_project(types: &mut Types, symbol: Option<&Symbol>) -> bool {
-    symbol.is_none_or(|symbol| symbol.declarations.iter().all(|declaration| is_project_file(types, declaration)))
+    symbol.is_none_or(|symbol| {
+        symbol
+            .declarations
+            .iter()
+            .all(|declaration| is_project_file(types, declaration))
+    })
 }
 
 fn target_of(types: &mut Types, kind: &Type) -> Type {
@@ -63,7 +77,10 @@ fn is_library_init(types: &mut Types, symbol: &Symbol) -> bool {
     LIBRARY_INIT.is_match(&symbol.name)
         && symbol.flags & symbol_flags::INTERFACE != 0
         && !symbol.declarations.is_empty()
-        && symbol.declarations.iter().all(|declaration| types.file_kind(declaration).default_library)
+        && symbol
+            .declarations
+            .iter()
+            .all(|declaration| types.file_kind(declaration).default_library)
 }
 
 fn is_named_project_shape(types: &mut Types, kind: &Type, symbol: &Symbol) -> bool {
@@ -76,7 +93,11 @@ fn is_anonymous_project_shape(types: &mut Types, kind: &Type, symbol: &Symbol, p
     }
     let known: Vec<Symbol> = match property {
         None => types.properties(kind),
-        Some(name) => types.property(kind, name).map(|found| (*found).clone()).into_iter().collect(),
+        Some(name) => types
+            .property(kind, name)
+            .map(|found| (*found).clone())
+            .into_iter()
+            .collect(),
     };
     let project_properties = !known.is_empty() && known.iter().all(|member| declared_in_project(types, Some(member)));
     project_properties || types.has_mutable_index(kind)
@@ -84,7 +105,9 @@ fn is_anonymous_project_shape(types: &mut Types, kind: &Type, symbol: &Symbol, p
 
 fn is_caller_part(types: &mut Types, kind: Option<Type>, property: Option<&str>) -> bool {
     let Some(kind) = kind else { return false };
-    let Some(symbol) = types.symbol(&kind) else { return false };
+    let Some(symbol) = types.symbol(&kind) else {
+        return false;
+    };
     if is_instance(types, &kind)
         || kind.flags & type_flags::UNION_OR_INTERSECTION != 0
         || symbol.flags & NOT_DATA != 0
@@ -101,33 +124,51 @@ fn is_caller_part(types: &mut Types, kind: Option<Type>, property: Option<&str>)
 }
 
 fn resolved(types: &mut Types, kind: Type) -> Option<Type> {
-    if kind.flags & type_flags::TYPE_PARAMETER != 0 { types.base_constraint(&kind) } else { Some(kind) }
+    if kind.flags & type_flags::TYPE_PARAMETER != 0 {
+        types.base_constraint(&kind)
+    } else {
+        Some(kind)
+    }
 }
 
 fn parts_when(types: &mut Types, kind: &Type, flag: u32) -> Vec<Type> {
-    if kind.flags & flag != 0 { types.parts(kind).to_vec() } else { vec![kind.clone()] }
+    if kind.flags & flag != 0 {
+        types.parts(kind).to_vec()
+    } else {
+        vec![kind.clone()]
+    }
 }
 
-fn is_caller_type(types: &mut Types, kind: Type, property: Option<&str>) -> bool {
-    let Some(kind) = types.non_nullable(&kind).and_then(|kind| resolved(types, kind)) else { return false };
-    parts_when(types, &kind, type_flags::UNION).into_iter().all(|alternative| {
-        let Some(choice) = resolved(types, alternative) else { return false };
-        parts_when(types, &choice, type_flags::INTERSECTION).into_iter().all(|part| {
-            let part = resolved(types, part);
-            is_caller_part(types, part, property)
+fn is_caller_type(types: &mut Types, kind: &Type, property: Option<&str>) -> bool {
+    let Some(kind) = types.non_nullable(kind).and_then(|kind| resolved(types, kind)) else {
+        return false;
+    };
+    parts_when(types, &kind, type_flags::UNION)
+        .into_iter()
+        .all(|alternative| {
+            let Some(choice) = resolved(types, alternative) else {
+                return false;
+            };
+            parts_when(types, &choice, type_flags::INTERSECTION)
+                .into_iter()
+                .all(|part| {
+                    let part = resolved(types, part);
+                    is_caller_part(types, part, property)
+                })
         })
-    })
 }
 
 /// `isCallerObject`: the value of `node`, without null and undefined, is a project data object in every member
 /// of its union; `property` narrows the check of an anonymous type to the property written.
 pub fn is_caller_object(types: &mut Types, node: Node, property: Option<&str>) -> bool {
-    let Some(kind) = types.type_at(node.start(), node.end()) else { return false };
+    let Some(kind) = types.type_at(node.start(), node.end()) else {
+        return false;
+    };
     let key = format!("caller:{}:{}", kind.id, property.unwrap_or("\u{0}"));
     if let Some(known) = types.kept.get(&key) {
         return *known;
     }
-    let verdict = is_caller_type(types, kind, property);
+    let verdict = is_caller_type(types, &kind, property);
     if types.refused.is_none() {
         types.kept.insert(key, verdict);
     }

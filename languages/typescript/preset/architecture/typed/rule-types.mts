@@ -30,6 +30,7 @@ export type BoundaryRule = {
 export type BoundaryException = {
   readonly rule: string;
   readonly paths: readonly string[];
+  readonly reason?: string;
 };
 
 export type ReachModule = {

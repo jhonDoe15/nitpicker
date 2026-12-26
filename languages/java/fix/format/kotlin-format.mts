@@ -1,8 +1,12 @@
+import {
+  type ExecuteFixCommand,
+  failureText,
+} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { failureOf } from '../tools/failure-of.mts';
 import { KOTLIN_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
+import type { KotlinTools, StyleFile } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
 import {
   type FormatterPlan,
   readWorkspaceFile,
@@ -12,8 +16,8 @@ import {
 } from './formatter-run.mts';
 
 type Invocation = {
-  readonly tools: unknown;
-  readonly style: unknown;
+  readonly tools: KotlinTools;
+  readonly style: StyleFile | undefined;
   readonly directory: string;
   readonly names: readonly string[];
 };
@@ -23,11 +27,11 @@ type Formatter = {
   readonly reported: (name: string) => string;
 };
 type KotlinFormatRequest = {
-  readonly formatter: unknown;
-  readonly tools: unknown;
-  readonly style: unknown;
-  readonly classpath: unknown;
-  readonly executeFixCommand: unknown;
+  readonly formatter: string;
+  readonly tools: KotlinTools;
+  readonly style: StyleFile | undefined;
+  readonly classpath: readonly string[] | undefined;
+  readonly executeFixCommand: ExecuteFixCommand;
 };
 type Sources = ReadonlyMap<string, string | Uint8Array>;
 type Formatted = {
@@ -41,32 +45,32 @@ const MIRROR = 'workspace';
 const PARSE_FAILURE = /^:\d+:\d+: (?:error:|Not a valid Kotlin file)/u;
 
 function ktlintInvocation({ style, directory, names }: Invocation): string[] {
-  const defaults = fieldOf(style, 'ktlintDefaults');
+  const defaults = style?.ktlintDefaults;
   if (defaults !== undefined) {
-    writeWorkspaceFile(directory, DEFAULTS_FILE, textOf(defaults));
+    writeWorkspaceFile(directory, DEFAULTS_FILE, defaults);
   }
   return [
     '--format',
     '--relative',
     ...(defaults === undefined
       ? []
-      : [`--editorconfig=${textOf(containedPath(directory, DEFAULTS_FILE))}`]),
+      : [`--editorconfig=${containedPath(directory, DEFAULTS_FILE)}`]),
     '--',
     ...names,
   ];
 }
 
 function ktfmtInvocation({ tools, names }: Invocation): string[] {
-  const maxWidth = fieldOf(tools, 'ktfmtMaxWidth');
+  const { ktfmtStyle, ktfmtMaxWidth: maxWidth, ktfmtEditorconfig } = tools;
   return [
-    `--${textOf(fieldOf(tools, 'ktfmtStyle'))}-style`,
-    ...(maxWidth === undefined ? [] : [`--max-width=${textOf(maxWidth)}`]),
-    ...(fieldOf(tools, 'ktfmtEditorconfig') === true ? ['--enable-editorconfig'] : []),
+    `--${ktfmtStyle}-style`,
+    ...(maxWidth === undefined ? [] : [`--max-width=${maxWidth}`]),
+    ...(ktfmtEditorconfig ? ['--enable-editorconfig'] : []),
     ...names.map((name) => `./${name}`),
   ];
 }
 
-const FORMATTERS: ReadonlyMap<unknown, Formatter> = new Map([
+const FORMATTERS: ReadonlyMap<string, Formatter> = new Map([
   ['ktlint', { operation: 'ktlint-fix', invocation: ktlintInvocation, reported: (name) => name }],
   [
     'ktfmt',
@@ -74,50 +78,42 @@ const FORMATTERS: ReadonlyMap<unknown, Formatter> = new Map([
   ],
 ]);
 
-function kotlinFormatterOf(formatter: unknown): unknown {
-  return fieldOf(KOTLIN_FORMATTERS, textOf(formatter));
-}
-
 export function kotlinFormatterPlan(
-  formatter: unknown,
-  pinned: unknown,
+  formatter: string,
+  pinned: PinnedTools,
 ): FormatterPlan | undefined {
   const entry = FORMATTERS.get(formatter);
-  if (entry === undefined) {
+  const tool = KOTLIN_FORMATTERS[formatter];
+  if (entry === undefined || tool === undefined) {
     return undefined;
   }
-  const tool = kotlinFormatterOf(formatter);
   return {
-    label: textOf(fieldOf(tool, 'label')),
+    label: tool.label,
     operation: entry.operation,
     tools: {
-      [textOf(formatter)]: {
-        coordinates: textOf(callUntyped(fieldOf(tool, 'coordinates'), pinned)),
+      [formatter]: {
+        coordinates: tool.coordinates(pinned),
         transitive: false,
       },
     },
   };
 }
 
-function mirrorRoot(directory: string, style: unknown): string {
-  const root: string = containedPath(directory, MIRROR);
-  const editorconfigs = fieldOf(style, 'editorconfigs') ?? [ROOT_EDITORCONFIG];
-  for (const editorconfig of listOf(editorconfigs)) {
-    const relative = textOf(fieldOf(editorconfig, 'path'));
-    writeWorkspaceFile(root, relative, textOf(fieldOf(editorconfig, 'text')));
+function mirrorRoot(directory: string, style: StyleFile | undefined): string {
+  const root = containedPath(directory, MIRROR);
+  for (const { path: relative, text } of style?.editorconfigs ?? [ROOT_EDITORCONFIG]) {
+    writeWorkspaceFile(root, relative, text);
   }
-  const offset = fieldOf(style, 'offset');
-  return typeof offset === 'string' && offset !== '' ? containedPath(root, offset) : root;
+  const offset = style?.offset ?? '';
+  return offset === '' ? root : containedPath(root, offset);
 }
 
 function parseFailures(
-  result: unknown,
+  { stdout, stderr }: SpawnResult,
   names: readonly string[],
   reported: (name: string) => string,
 ): string[] {
-  const stdout = fieldOf(result, 'stdout') ?? '';
-  const stderr = fieldOf(result, 'stderr') ?? '';
-  const lines = `${textOf(stdout)}\n${textOf(stderr)}`.split(/\r?\n/u);
+  const lines = `${stdout}\n${stderr}`.split(/\r?\n/u);
   return names.filter((name) =>
     lines.some(
       (line) =>
@@ -135,19 +131,18 @@ export function kotlinFormat({
   executeFixCommand,
 }: KotlinFormatRequest): (sources: Sources) => Formatted {
   const entry = FORMATTERS.get(formatter);
-  if (entry === undefined) {
-    throw new TypeError(`${textOf(formatter)} is not a Kotlin formatter`);
+  const tool = KOTLIN_FORMATTERS[formatter];
+  if (entry === undefined || tool === undefined) {
+    throw new TypeError(`${formatter} is not a Kotlin formatter`);
   }
   const { operation, invocation, reported } = entry;
-  const tool = kotlinFormatterOf(formatter);
-  const label = textOf(fieldOf(tool, 'label'));
-  const mainClass = textOf(fieldOf(tool, 'mainClass'));
+  const { label, mainClass } = tool;
   return function format(sources) {
     return withWorkspace((directory) => {
       const names = [...sources.keys()];
       const root = mirrorRoot(directory, style);
-      for (const name of names) {
-        writeWorkspaceFile(root, name, sources.get(name) ?? '');
+      for (const [name, content] of sources) {
+        writeWorkspaceFile(root, name, content);
       }
       const result = runFormatterJar({
         operation,
@@ -160,8 +155,8 @@ export function kotlinFormat({
         executeFixCommand,
       });
       const unformattable = parseFailures(result, names, reported);
-      if (formatter === 'ktfmt' && fieldOf(result, 'status') !== 0 && unformattable.length === 0) {
-        throw new Error(`${label} failed: ${failureOf(result)}`);
+      if (formatter === 'ktfmt' && result.status !== 0 && unformattable.length === 0) {
+        throw new Error(`${label} failed: ${failureText(result)}`);
       }
       return {
         formatted: new Map(names.map((name) => [name, readWorkspaceFile(root, name)])),

@@ -1,11 +1,15 @@
 import type { ESLint, Rule } from 'eslint';
-import regexp from 'eslint-plugin-regexp';
 import { replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { ENGINE_REGEXP_RULES } from './regexp-engine.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
+import { withWholeCharacters } from './characters/whole-characters.mts';
+
+const regexp = policyPlugin('eslint-plugin-regexp');
 
 function replayed(name: string, rule: Rule.RuleModule): Rule.RuleModule {
   const ruleId = `regexp/${name}`;
-  return ENGINE_REGEXP_RULES.has(ruleId) ? replayedByEngine(ruleId, rule) : rule;
+  const whole = withWholeCharacters(rule);
+  return ENGINE_REGEXP_RULES.has(ruleId) ? replayedByEngine(ruleId, whole) : whole;
 }
 
 /** eslint-plugin-regexp with the rules the engine runs replayed from its findings on the files it read. */

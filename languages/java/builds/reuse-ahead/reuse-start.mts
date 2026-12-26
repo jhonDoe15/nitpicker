@@ -1,16 +1,27 @@
+import type { JavaManifest, ModuleReport } from '../typed/java-manifest.mts';
+import type { ReportProject } from '../typed/project-wide-views.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { readOptions } from '../../adapters/options/java-read-options.mts';
-import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
-import { moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
+import { type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { moduleReviewRoots, moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
+import { relativeRoots } from '../../maven/paths/module-paths.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { filesUnder } from '../../../../shared/filesystem.mts';
-import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
-import { isProjectRoot, moduleProjectOf } from '../java-modules.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { isProjectRoot, mavenReportProjects, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
+import {
+  claimPlannedReuse,
+  claimPlannedReview,
+  type PlannedReview,
+  startPlannedReuse,
+  startPlannedReview,
+} from './planned/planned-runs.mts';
 import { startReuseAhead } from './reuse-ahead.mts';
-import { reuseRequest, reviewRequest } from './reuse-request.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
+import { reusePolicy, reuseRequest, reviewPolicy, reviewRequest } from './reuse-request.mts';
 
 const KOTLIN = 'kotlin';
 const JVM_SOURCE = /\.(?:java|kts?)$/u;
@@ -50,28 +61,39 @@ export function hasManySources(
   return Array.from({ length: enough }, () => sources.next()).every((step) => step.done !== true);
 }
 
-function startFor(
-  projectRoot: string,
-  projects: readonly unknown[],
-  { policy, review }: { readonly policy: JavaPolicy; readonly review: boolean },
-): void {
+type Parts = {
+  readonly policy: JavaPolicy;
+  readonly reuse: boolean;
+  readonly reviewProjects?: readonly ReportProject[];
+  readonly planned?: string | undefined;
+};
+
+function startFor(projectRoot: string, projects: readonly ReportProject[], parts: Parts): void {
+  const { policy, reuse, reviewProjects = projects, planned } = parts;
   if (!hasManySources(projectRoot, projects)) {
+    claimPlannedReuse(planned, undefined);
+    claimPlannedReview(planned, undefined);
     return;
   }
   const options = readOptions(policy);
-  const inputs = { projects, kotlin: options['preset'] === KOTLIN, policy: options };
-  startReuseAhead(reuseRequest(projectRoot, inputs));
-  const request = review ? reviewRequest(projectRoot, inputs) : undefined;
+  const kotlin = options['preset'] === KOTLIN;
+  if (reuse) {
+    const reused = reuseRequest(projectRoot, { projects, kotlin, policy: options });
+    claimPlannedReuse(planned, reused);
+    startReuseAhead(reused);
+  }
+  const request = reviewRequest(projectRoot, { projects: reviewProjects, kotlin, policy: options });
+  claimPlannedReview(planned, request);
   if (request !== undefined) {
     startReuseAhead(request);
   }
 }
 
-function plannedManifest(module: MavenModule): Readonly<Record<string, unknown>> {
-  return { ...moduleSourceRoots(module), published: module['published'] === true };
+function plannedManifest(module: MavenModule): JavaManifest {
+  return { ...moduleSourceRoots(module), published: module.published };
 }
 
-function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): unknown[] {
+function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): ReportProject[] {
   const reportDirectory = MAVEN_REPORT_DIRECTORY;
   if (
     isProjectRoot(
@@ -97,20 +119,108 @@ function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): un
   );
 }
 
+function reviewRootsOf(module: MavenModule, kotlin: boolean): JavaManifest {
+  const roots = moduleReviewRoots(module);
+  const own = module.kotlin;
+  if (!kotlin || own === undefined) {
+    return roots;
+  }
+  return {
+    ...roots,
+    kotlinSourceRoots: relativeRoots(module, own.sourceRoots),
+    kotlinTestSourceRoots: relativeRoots(module, own.testSourceRoots),
+  };
+}
+
+function mavenReviewProjects(
+  projectRoot: string,
+  modules: readonly MavenModule[],
+  kotlin: boolean,
+): ReportProject[] {
+  const reportDirectory = MAVEN_REPORT_DIRECTORY;
+  const [only] = modules;
+  if (
+    only !== undefined &&
+    isProjectRoot(
+      projectRoot,
+      modules.map(({ basedir }) => basedir),
+    )
+  ) {
+    const reportRoot = path.join(projectRoot, reportDirectory);
+    const report = { key: 'root', dir: '', reportRoot, manifest: reviewRootsOf(only, kotlin) };
+    return reportModuleProjects([report], 'root');
+  }
+  return modules.map((module) =>
+    moduleProjectOf(projectRoot, module.basedir, {
+      reportDirectory,
+      manifest: { ...reviewRootsOf(module, kotlin), published: module.published },
+    }),
+  );
+}
+
+/**
+ * Starts the reuse part and the review part when Maven has listed the modules, before it builds
+ * them. The review request is the one `startMavenReview` reads back from the written manifests,
+ * so the run started here is kept unless the build dropped a module.
+ */
 export function startMavenReuse(
   projectRoot: string,
   modules: readonly MavenModule[],
   policy: JavaPolicy = {},
 ): void {
-  startFor(projectRoot, mavenProjects(projectRoot, modules), { policy, review: false });
+  startFor(projectRoot, mavenProjects(projectRoot, modules), {
+    policy,
+    reuse: true,
+    reviewProjects: mavenReviewProjects(
+      projectRoot,
+      modules,
+      readOptions(policy)['preset'] === KOTLIN,
+    ),
+  });
+}
+
+/**
+ * Starts the review and reuse parts before Gradle runs: each waits for the module plan the init
+ * script writes once the task graph is ready. Undefined when the review inputs cannot go to a process.
+ */
+export function planGradleReview(
+  projectRoot: string,
+  reportBase: string,
+  policy: JavaPolicy = {},
+): PlannedReview | undefined {
+  const options = readOptions(policy);
+  const kotlin = options['preset'] === KOTLIN;
+  const inputs = { projects: [], kotlin, policy: options };
+  if (!hasManySources(projectRoot, [{ sourceRoots: ['.'] }])) {
+    return undefined;
+  }
+  if (reviewRequest(projectRoot, inputs) === undefined) {
+    return undefined;
+  }
+  const shared = { projectRoot, reportBase, kotlin };
+  const planned = startPlannedReview({ ...shared, policy: reviewPolicy(options) });
+  startPlannedReuse(planned, { ...shared, policy: reusePolicy(options) });
+  return planned;
 }
 
 export function startGradleReuse(
   projectRoot: string,
-  report: unknown,
+  { modules }: { readonly modules: readonly ModuleReport[] },
+  { policy = {}, planned }: { policy?: JavaPolicy | undefined; planned?: string | undefined } = {},
+): void {
+  const projects = reportModuleProjects(modules, 'root');
+  startFor(projectRoot, projects, { policy, reuse: true, planned });
+}
+
+export function startMavenReview(
+  projectRoot: string,
+  moduleDirs: readonly string[],
   policy: JavaPolicy = {},
 ): void {
-  const modules = listOf(fieldOf(report, 'modules'));
-  const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
-  startFor(projectRoot, projects, { policy, review: true });
+  const projects = attempt(() =>
+    mavenReportProjects(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY),
+  );
+  if (projects.ok) {
+    startFor(projectRoot, projects.value, { policy, reuse: false });
+  }
 }

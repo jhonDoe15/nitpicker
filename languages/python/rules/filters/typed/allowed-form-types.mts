@@ -3,14 +3,15 @@ export type FormFinding = {
   readonly rule: string;
   readonly message?: string | undefined;
   readonly path?: string | undefined;
-  readonly location?: { readonly line?: number | undefined } | undefined;
+  readonly location?:
+    { readonly line?: number | undefined; readonly column?: number | undefined } | undefined;
 };
 type OwnerSite = {
   readonly owner?: string | undefined;
   readonly path: string;
   readonly line: number;
 };
-type AllowedEntry = OwnerSite & { readonly rule: string };
+export type AllowedEntry = OwnerSite & { readonly rule: string };
 export type LineOf = (path: string, line: number) => string | undefined;
 export type KeepsOwner = (site: OwnerSite) => boolean;
 export type OwningSite = OwnerSite & { readonly owned: RegExp };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
-import { clean, emit, isShippedPath, transpiled } from './emit.mjs';
+import { clean, emit, emitCommand, folderIn, isShippedPath, transpiled } from './emit.mjs';
 import {
   convertedNodeBuildModules,
   doubledModules,
@@ -16,6 +16,7 @@ import {
   unresolvedTypeScriptImports,
   unwrappedModuleUrls,
 } from './module-graph.mts';
+import { environmentWithoutGit } from '../../shared/test-support/environment/git-free-environment.mts';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const roots: string[] = [];
@@ -25,7 +26,7 @@ afterEach(() => {
 });
 
 const HERMETIC_GIT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };
@@ -46,8 +47,8 @@ function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
 }
 
-describe('the TypeScript sources of the repository', () => {
-  const modules = trackedModules(REPOSITORY_ROOT);
+describe('the TypeScript sources of the repository', async () => {
+  const modules = await trackedModules(REPOSITORY_ROOT);
   const imports = moduleImports(REPOSITORY_ROOT, modules);
 
   it('ships no JavaScript module that imports a TypeScript module, which the package does not ship', () => {
@@ -115,21 +116,21 @@ const NODE_BUILD = {
 };
 
 describe('the package build on Node.js 22.14', () => {
-  it('reports a converted or renamed module that the build runs', () => {
+  it('reports a converted or renamed module that the build runs', async () => {
     const root = project({
       ...NODE_BUILD,
       'scripts/reference/registry.mjs': "import { text } from '../../shared/text.mts';\n",
       'shared/text.mts': "export const text = 'text';\n",
     });
     track(root);
-    const modules = trackedModules(root).filter((file) => file !== 'shared/text.mjs');
+    const modules = (await trackedModules(root)).filter((file) => file !== 'shared/text.mjs');
     expect(convertedNodeBuildModules(modules, moduleImports(root, modules))).toEqual([
       'shared/text.mts',
     ]);
     const { 'scripts/typescript/emit.mjs': emitSource, ...rest } = NODE_BUILD;
     const renamed = project({ ...rest, 'scripts/typescript/emit.mts': emitSource });
     track(renamed);
-    const renamedModules = trackedModules(renamed);
+    const renamedModules = await trackedModules(renamed);
     expect(
       convertedNodeBuildModules(renamedModules, moduleImports(renamed, renamedModules)),
     ).toEqual(['scripts/typescript/emit.mts']);
@@ -178,5 +179,32 @@ describe('the package emit', () => {
         'scripts/a.mts',
       ].filter((file) => isShippedPath(file)),
     ).toEqual(['core/cli.mts']);
+  });
+});
+
+describe('a module graph outside its repository', () => {
+  it('refuses a module outside the repository and a folder git cannot list', async () => {
+    const outside = mkdtempSync(path.join(tmpdir(), 'module-graph-'));
+
+    expect(() => moduleImports(REPOSITORY_ROOT, ['../escape.mts'])).toThrow(
+      'is outside the repository',
+    );
+    await expect(trackedModules(outside)).rejects.toThrow('git ls-files failed');
+    rmSync(outside, { recursive: true, force: true });
+  });
+});
+
+describe('the emit command', () => {
+  it('emits the shipped sources and takes them away again with --clean', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'emit-command-'));
+    writeFiles(root, { 'core/a.mts': 'export const a: number = 1;\n' });
+
+    emitCommand([], root);
+    const emitted = existsSync(path.join(root, 'core/a.mjs'));
+    emitCommand(['--clean'], root);
+
+    expect([emitted, existsSync(path.join(root, 'core/a.mjs'))]).toEqual([true, false]);
+    expect(() => folderIn(root, '..')).toThrow('is outside');
+    rmSync(root, { recursive: true, force: true });
   });
 });

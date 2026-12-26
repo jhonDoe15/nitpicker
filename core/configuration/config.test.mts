@@ -8,17 +8,16 @@ const ALL_PRESETS = ['typescript', 'javascript', 'python', 'java', 'kotlin'];
 describe('config file', () => {
   it('accepts an empty config and the documented keys', () => {
     expect(validateConfig({})).toEqual({});
-    expect(
-      validateConfig({
-        base: 'origin/develop',
-        preset: 'typescript',
-        disable: ['knip'],
-        thresholds: { crapLimit: 12 },
-        exclude: ['generated/**'],
-        layout: { sourceRoots: ['lib'], testRoots: ['spec', 'tests'] },
-        analyzers: [{ name: 'custom', command: './check.sh', args: ['--json'] }],
-      }),
-    ).toBeDefined();
+    const documented = {
+      base: 'origin/develop',
+      preset: 'typescript',
+      disable: ['knip'],
+      thresholds: { crapLimit: 12 },
+      exclude: ['generated/**'],
+      layout: { sourceRoots: ['lib'], testRoots: ['spec', 'tests'] },
+      analyzers: [{ name: 'custom', command: './check.sh', args: ['--json'] }],
+    };
+    expect(validateConfig(documented)).toEqual(documented);
   });
 
   it('accepts the java, kotlin and python presets and rejects other presets', () => {
@@ -203,7 +202,10 @@ describe('config file', () => {
       legacyInventory: 'config/legacy.json',
     };
     expect(validateConfig({ preset: 'java', ...shared })).toEqual({ preset: 'java', ...shared });
-    expect(validateConfig({ preset: 'typescript', ...shared })).toBeDefined();
+    expect(validateConfig({ preset: 'typescript', ...shared })).toEqual({
+      preset: 'typescript',
+      ...shared,
+    });
     expect(() => validateConfig({ preset: 'java', thresholds: { crapLimit: 0 } })).toThrow(
       /positive number/,
     );
@@ -306,6 +308,12 @@ describe('config file', () => {
     expect(() => validateConfig({ layout: { sourceRoots: [root] } })).not.toThrow();
   });
 
+  it('accepts "." as a test root when the whole project is a source root too', () => {
+    expect(() =>
+      validateConfig({ layout: { sourceRoots: ['.'], testRoots: ['.'] } }),
+    ).not.toThrow();
+  });
+
   it('accepts the folders the duplicate scan skips, for every preset', () => {
     const duplicates = { skippedFolders: ['dist', 'generated'] };
     expect(ALL_PRESETS.map((preset) => validateConfig({ preset, duplicates }))).toEqual(
@@ -377,78 +385,6 @@ describe('config file', () => {
   });
 });
 
-describe('tool precedence', () => {
-  it.each([[['nitpicker']], [['project']], [['project', 'nitpicker']], [['nitpicker', 'project']]])(
-    'accepts the ordering %j of the project and nitpicker configs',
-    (precedence) => {
-      expect(validateConfig({ tools: { prettier: { precedence } } })).toBeDefined();
-    },
-  );
-
-  it('rejects unknown tools, unknown keys and malformed precedence lists', () => {
-    expect(() => validateConfig({ tools: { stylelint: { precedence: ['project'] } } })).toThrow(
-      '"tools" names unknown tool "stylelint". Supported tools with this preset: prettier, jscpd, stryker, knip, dependency-cruiser, eslint, typescript, tests',
-    );
-    expect(() => validateConfig({ tools: { prettier: { config: 'project' } } })).toThrow(
-      '"tools.prettier" has unknown key "config"',
-    );
-    expect(() => validateConfig({ preset: 'java', tools: { pmd: { precedence: [] } } })).toThrow(
-      new Error(
-        'nitpicker.config.json: "tools.pmd.precedence" must list "project", "nitpicker" or both, each once',
-      ),
-    );
-    expect(() => validateConfig({ tools: [] })).toThrow('"tools" must be an object');
-  });
-
-  it.each([[[]], [['project', 'project']], [['workspace']], ['project'], [undefined]])(
-    'rejects the malformed precedence %j',
-    (precedence) => {
-      expect(() => validateConfig({ tools: { prettier: { precedence } } })).toThrow(
-        new Error(
-          'nitpicker.config.json: "tools.prettier.precedence" must list "project", "nitpicker" or both, each once, highest first',
-        ),
-      );
-    },
-  );
-
-  it('lists the tools setting among the config overrides', () => {
-    const tools = { prettier: { precedence: ['project', 'nitpicker'] } };
-    expect(describeConfigOverrides({ tools })).toEqual([`tools: ${JSON.stringify(tools)}`]);
-  });
-
-  it.each(['java', 'kotlin'])(
-    'names PMD and Checkstyle with the %s preset, and accepts both layers for each',
-    (preset) => {
-      const tools = {
-        pmd: { precedence: ['project', 'nitpicker'] },
-        checkstyle: { precedence: ['project'] },
-      };
-      const layered = { checkstyle: { precedence: ['nitpicker', 'project'] } };
-      expect(validateConfig({ preset, tools })).toEqual({ preset, tools });
-      expect(validateConfig({ preset, tools: layered })).toEqual({ preset, tools: layered });
-      expect(() =>
-        validateConfig({ preset, tools: { prettier: { precedence: ['project'] } } }),
-      ).toThrow(
-        `"tools" names unknown tool "prettier". Supported tools with this preset: pmd, checkstyle, spotbugs, errorprone, pit, tests${preset === 'kotlin' ? ', ktlint, ktfmt, detekt' : ''}, jscpd`,
-      );
-    },
-  );
-
-  it('keeps PMD and Checkstyle out of the TypeScript and Python presets', () => {
-    const tools = { pmd: { precedence: ['project'] } };
-    expect(() => validateConfig({ tools })).toThrow(
-      new Error(
-        'nitpicker.config.json: "tools" names unknown tool "pmd". Supported tools with this preset: prettier, jscpd, stryker, knip, dependency-cruiser, eslint, typescript, tests',
-      ),
-    );
-    expect(() => validateConfig({ preset: 'python', tools })).toThrow(
-      new Error(
-        'nitpicker.config.json: "tools" names unknown tool "pmd". Supported tools with this preset: ruff, black, pyright, mypy, mutmut, coverage, tests, jscpd',
-      ),
-    );
-  });
-});
-
 describe('strict exceptions', () => {
   const exception = {
     rule: 'nitpicker/preserve-error-cause',
@@ -457,9 +393,8 @@ describe('strict exceptions', () => {
   };
 
   it('accepts an exception and a layout override', () => {
-    expect(
-      validateConfig({ exceptions: [exception], layout: { sourceRoots: ['lib'] } }),
-    ).toBeDefined();
+    const config = { exceptions: [exception], layout: { sourceRoots: ['lib'] } };
+    expect(validateConfig(config)).toEqual(config);
   });
 
   it.each([

@@ -15,6 +15,23 @@ export type EngineRule = {
 };
 type RuleProperty = { readonly type: string; readonly value: string };
 
+/**
+ * Engine rules about main code that PMD has no counterpart of. They read only the main files of a
+ * module, some of them all before they report, and their rows print as PMD rows.
+ */
+export const MAIN_SOURCE_RULES = [
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'HttpClientWithoutBootBuilder',
+  'SelfBuiltClient',
+  'HandBuiltBean',
+  'SpringSecurityShadowedMatcher',
+  'ConfigurationPropertiesNotValidated',
+  'NestedConstraintsNotCascaded',
+  'ValidationProviderMissing',
+  'ServiceConstraintsNotValidated',
+];
+
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
 const QUERY = 'xpath';
 const SUPPRESS_QUERY = 'violationSuppressXPath';
@@ -178,12 +195,9 @@ export function projectRuleOnPmd(rule: ResolvedRule): string | undefined {
 }
 
 export function portablePattern(javaPattern: string): string {
-  return javaPattern.replaceAll(QUOTED_SECTION, (...match) => {
-    const groups: unknown = match.at(-1);
-    const literal =
-      typeof groups === 'object' && groups !== null && 'literal' in groups ? groups.literal : '';
-    return String(literal).replaceAll(REGEX_SPECIAL, (special) => `\\${special}`);
-  });
+  return javaPattern.replaceAll(QUOTED_SECTION, (_: string, literal: string) =>
+    literal.replaceAll(REGEX_SPECIAL, (special) => `\\${special}`),
+  );
 }
 
 export function engineRule(

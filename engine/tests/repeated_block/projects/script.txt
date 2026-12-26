@@ -1,0 +1,124 @@
+=== one_module_is_the_same_name_in_every_folder
+--- src/orders.ts
+import { round } from './money';
+export function orders(data, page, store) {
+  store.open('orders');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page); //~
+  store.orders(total);
+}
+--- src/people/list.ts
+import { round } from '../money';
+export function people(data, page, store) {
+  store.open('people');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page); //~
+  store.people(total);
+}
+--- src/rooms/list.ts
+import { round } from '../money';
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page); //~
+  store.rooms(total);
+}
+=== layout_comments_and_trailing_commas_do_not_hide_a_copy
+--- src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  store.orders(results);
+}
+--- src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  // nothing loaded yet
+  const results = data ?? { //~
+    rows: [],
+    perPage: 10,
+    page: 1,
+    pages: Math.max(page, 1),
+  };
+  store.people(results);
+}
+--- src/rooms.js
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data /* or the first page */ ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  store.rooms(results);
+}
+=== a_block_inside_callbacks_components_and_methods
+--- src/Orders.tsx
+export function Orders({ page, store, onOpen }) {
+  const open = (event) => {
+    store.orders(event.type);
+    if (event.key === 'Enter' && event.target === event.currentTarget) { //~
+      event.preventDefault();
+      onOpen(page.id);
+    }
+  };
+  return <li onKeyDown={open}>{page.orders}</li>;
+}
+--- src/people.ts
+export class People {
+  open(event, page, onOpen) {
+    page.people(event.type);
+    if (event.key === 'Enter' && event.target === event.currentTarget) { //~
+      event.preventDefault();
+      onOpen(page.id);
+    }
+  }
+}
+--- src/rooms.js
+export const rooms = (list, page, onOpen) =>
+  list.addEventListener('keydown', (event) => {
+    page.rooms.push(event);
+    if (event.key === 'Enter' && event.target === event.currentTarget) { //~
+      event.preventDefault();
+      onOpen(page.id);
+    }
+  });
+=== real_modules_report_only_the_repeated_step
+--- src/orders.ts
+import { api } from './api';
+
+export async function orders(input, page, store) {
+  const session = await store.session();
+  if (!session) {
+    throw new Error('Sign in first');
+  }
+  const data = await api.orders(input, session.id);
+  store.badge(data?.rows.filter((row) => row.late).length ?? 0);
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  store.show('orders', results);
+  return results;
+}
+--- src/people.ts
+import { api } from './api';
+
+export async function people(input, page, store) {
+  const session = await store.session();
+  if (!session) return undefined;
+  const data = await api.people(input, session.id);
+  store.sort(input.by === 'name' ? 'asc' : 'desc');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  store.show('people', results);
+  return results;
+}
+
+export async function invite(input, page, store) {
+  try {
+    await api.invite(input.mail.trim().toLowerCase());
+  } catch (error) {
+    store.fail(error.message);
+  }
+}
+--- src/rooms.ts
+import { api } from './api';
+
+export async function rooms(input, page, store) {
+  const data = await api.rooms(input);
+  for (const row of data?.rows ?? []) store.price(row.id, row.beds * 40);
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  store.show('rooms', results);
+  console.info('rooms', results.page);
+  return results;
+}

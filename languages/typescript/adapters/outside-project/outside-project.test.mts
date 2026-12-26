@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import * as prettier from 'prettier';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptApi } from '../typed/typescript-program.mts';
 import { isReportedDiagnostic } from '../static-checks/typescript.mts';
 import { projectFile } from '../static-checks/shared.mts';
 import { normalizeArchitectureViolations } from '../static-checks-runner.mts';
-import { layeredPrettierOptions } from '../typed/prettier-layers.mts';
+import { isIgnoredByLayers, layeredPrettierOptions } from '../typed/checks/prettier-layers.mts';
 
 const ts = typescriptApi();
 const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-project-')));
@@ -91,6 +92,22 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
     expect(findings.map((finding) => finding.path)).toEqual(['src/align.ts']);
   });
 
+  it('leaves out a cycle that never passes through the project', () => {
+    const report = {
+      summary: {
+        violations: [
+          {
+            ...violation('../common/src/index.ts', '../math/src/index.ts'),
+            type: 'cycle',
+            cycle: [{ name: '../math/src/index.ts' }, { name: '../common/src/index.ts' }],
+          },
+        ],
+      },
+    };
+
+    expect(normalizeArchitectureViolations(report, 'dependency-architecture')).toEqual([]);
+  });
+
   it('keeps a cycle that passes through the project, reported at its project module', () => {
     const report = {
       summary: {
@@ -110,11 +127,31 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
   });
 });
 
+it('takes the options of a project Prettier config that names no plugin', async () => {
+  const options = await layeredPrettierOptions(
+    {
+      resolveConfig: () => Promise.resolve({ printWidth: 80 }),
+      getSupportInfo: () => Promise.reject(new Error('no plugin to look at')),
+    },
+    {
+      precedence: ['project', 'nitpicker'],
+      policyIgnorePath: '',
+      projectRoot: member,
+      liveProjectRoot: member,
+      relativePath: 'src/align.ts',
+      policyOptions: { printWidth: 100 },
+    },
+  );
+
+  expect(options.printWidth).toBe(80);
+});
+
 describe("the project's own Prettier config that cannot be loaded", () => {
   it('is reported to the caller and leaves the other layers in place', async () => {
     const errors: unknown[] = [];
     const prettier = {
       resolveConfig: () => Promise.reject(new Error("Cannot find package '@acme/prettier-config'")),
+      getSupportInfo: () => Promise.resolve({ languages: [], options: [] }),
     };
 
     const options = await layeredPrettierOptions(prettier, {
@@ -129,5 +166,22 @@ describe("the project's own Prettier config that cannot be loaded", () => {
 
     expect(options['printWidth']).toBe(100);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('a Prettier config that cannot be loaded while asking whether a file is ignored', () => {
+  it('stops a caller that takes no config errors', async () => {
+    const folder = mkdtempSync(path.join(workspace, 'broken-config-'));
+    writeFileSync(path.join(folder, '.prettierrc'), '{');
+
+    await expect(
+      isIgnoredByLayers(prettier, {
+        precedence: ['nitpicker'],
+        policyIgnorePath: path.join(folder, '.prettierignore'),
+        projectRoot: folder,
+        liveProjectRoot: folder,
+        relativePath: 'align.ts',
+      }),
+    ).rejects.toThrow(path.join(folder, '.prettierrc'));
   });
 });

@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { chainOf, depthFirst } from '../jvm-views.mts';
+import { chainOf, depthFirst } from '../../../../../shared/traversal.mts';
 
 export type Arm = {
   readonly nodes: readonly Node[];
@@ -34,12 +34,11 @@ function tokensOf(nodes: readonly Node[]): string {
 }
 
 function lastInBlock(node: Node): Node | undefined {
-  return node.type === 'block' ? (node.namedChildren.at(-1) ?? undefined) : undefined;
+  return node.type === 'block' ? node.namedChildren.at(-1) : undefined;
 }
 
-function isJump(node: Node | undefined): boolean {
-  const last = node === undefined ? undefined : chainOf(node, lastInBlock).at(-1);
-  return last !== undefined && JUMPS.has(last.type);
+function isJump(node: Node): boolean {
+  return JUMPS.has(String(chainOf(node, lastInBlock).at(-1)?.type));
 }
 
 function isPlainLabel(label: Node): boolean {
@@ -73,7 +72,7 @@ function colonArms(groups: readonly Node[]): Arm[] {
         mergeable:
           labels.every(isPlainLabel) &&
           !statements.some(({ type }) => type === 'local_variable_declaration'),
-        jumps: isJump(statements.at(-1)),
+        jumps: statements.slice(-1).some(isJump),
       });
       pending = [];
     }

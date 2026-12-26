@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { javaCommand } from '../maven-command.mts';
 import { runStructure } from './module-metrics.mts';
 
@@ -32,7 +31,7 @@ describe('runStructure', () => {
     writeFileSync(binary, '#!/bin/sh\nprintf "[]\n" > "$3"\nprintf "{}\n" > "$5"\n');
     chmodSync(binary, 0o755);
 
-    callUntyped(runStructure, {
+    runStructure({
       module,
       reportDir,
       configs: {},
@@ -49,18 +48,47 @@ describe('runStructure', () => {
     expect(readFileSync(path.join(reportDir, 'classes.json'), 'utf8')).toBe('{}\n');
   });
 
-  it('runs StructureMetrics with the engine off, and skips it when no JDK reads the sources', () => {
-    const { module, reportDir } = moduleProject({ release: '25' });
+  it('writes empty reports and a notice, and starts no JDK tool, with the engine off', () => {
+    const { module, reportDir } = moduleProject();
 
-    callUntyped(runStructure, {
+    runStructure({
       module,
       reportDir,
       configs: {},
       environment: { NITPICKER_ENGINE: 'off' },
+      spawn: () => {
+        throw new Error('no JDK tool starts');
+      },
+    });
+
+    expect(readdirSync(reportDir).sort()).toEqual([
+      'classes.json',
+      'engine-notice-structure.json',
+      'keep',
+      'structure-engine-log.txt',
+      'structure.json',
+    ]);
+  });
+
+  it('leaves a module the engine declines to StructureMetrics, and skips it when no JDK reads the sources', () => {
+    const { root, module, reportDir } = moduleProject({ release: '25' });
+    const binary = path.join(root, 'nitpicker-engine');
+    writeFileSync(binary, '#!/bin/sh\necho "symbolic link a" >&2\nexit 3\n');
+    chmodSync(binary, 0o755);
+
+    runStructure({
+      module,
+      reportDir,
+      configs: {},
+      environment: { NITPICKER_ENGINE: binary },
       spawn: oldJava,
     });
 
-    expect(readdirSync(reportDir).sort()).toEqual(['keep', 'structure-skipped.txt']);
+    expect(readdirSync(reportDir).sort()).toEqual([
+      'keep',
+      'structure-engine-log.txt',
+      'structure-skipped.txt',
+    ]);
     expect(readFileSync(path.join(reportDir, 'structure-skipped.txt'), 'utf8')).toBe(
       'its sources are Java 25, and the structure metrics parse them with the javac of the JVM ' +
         `they run on, which is JDK 17 (${javaCommand('java')}). nitpicker found no JDK 25 or newer ` +

@@ -1,12 +1,7 @@
-import { lineAt as untypedLineAt } from '../../../../shared/conventions/lines.mts';
+import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  blankLiterals as untypedBlankLiterals,
-  packageOf as untypedPackageOf,
-  pathInside as untypedPathInside,
-  sourceFilesUnder as untypedSourceFilesUnder,
-} from './java-sources.mts';
+import { blankLiterals, packageOf, pathInside, sourceFilesUnder } from './java-sources.mts';
 
 type Declared = { readonly line: number; readonly entryPoint: boolean };
 type DeclaredEntry = readonly [string, Declared];
@@ -17,13 +12,6 @@ type Scan = {
   readonly depths: Int32Array;
   readonly qualify: (name: string) => string;
 };
-
-const lineAt: (text: string, index: number) => number = untypedLineAt;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const packageOf: (text: string) => string = untypedPackageOf;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-const sourceFilesUnder: (root: string, extensions: readonly string[]) => string[] =
-  untypedSourceFilesUnder;
 
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
 const DECLARATION =
@@ -49,9 +37,10 @@ const CLOSING = new Set(['}', ')']);
 
 function depthsOf(text: string): Int32Array {
   const depths = new Int32Array(text.length + 1);
+  let depth = 0;
   for (const [index, character] of text.split('').entries()) {
-    const change = (OPENING.has(character) ? 1 : 0) - (CLOSING.has(character) ? 1 : 0);
-    depths[index + 1] = (depths[index] ?? 0) + change;
+    depth += (OPENING.has(character) ? 1 : 0) - (CLOSING.has(character) ? 1 : 0);
+    depths[index + 1] = depth;
   }
   return depths;
 }
@@ -83,7 +72,8 @@ function facadeName(file: string, raw: string): string {
 }
 
 function keywordIndex(match: RegExpExecArray): number {
-  return match.index + match[0].length - (match[1] ?? '').length;
+  const [declaration, keyword = ''] = match;
+  return match.index + declaration.length - keyword.length;
 }
 
 function facadeOf(file: string, raw: string, { text, depths, qualify }: Scan): DeclaredEntry[] {
@@ -111,12 +101,9 @@ function declarationsIn(file: string): DeclaredEntry[] {
   const mainPattern = kotlin ? KOTLIN_STATIC_MAIN : JAVA_MAIN;
   const classes = [...text.matchAll(DECLARATION)]
     .filter((match) => depths[match.index] === 0)
-    .map((match): DeclaredEntry => [
-      qualify(match[1] ?? ''),
-      {
-        line: lineAt(text, match.index),
-        entryPoint: mainPattern.test(bodyOf(text, depths, match.index)),
-      },
+    .map(({ 1: name = '', index }): DeclaredEntry => [
+      qualify(name),
+      { line: lineAt(text, index), entryPoint: mainPattern.test(bodyOf(text, depths, index)) },
     ]);
   return [...classes, ...(kotlin ? facadeOf(file, raw, { text, depths, qualify }) : [])];
 }

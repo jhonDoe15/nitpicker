@@ -5,9 +5,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
-import { isStrictRule, mustMeetOnEditedLines } from '../../strict-rules.mts';
+import { isTypescriptStrictRule, mustMeetOnEditedLines } from '../../strict-rules.mts';
 import { UNUSED_PARAMETER_ADVICE } from './unused-parameters.mts';
 import { productionLayoutConfigFor, productionPolicyConfigFor } from './production-policy.mts';
 
@@ -91,7 +91,7 @@ function findingsFor(relativePath: string, code: string) {
 
 function touchedLineOne(relativePath: string) {
   return {
-    isStrictRule,
+    isStrictRule: isTypescriptStrictRule,
     mustMeetOnEditedLines,
     changedLines: new Map([[relativePath, { added: false, ranges: [[1, 1]], inserted: [] }]]),
   };
@@ -103,19 +103,19 @@ describe('production rule classification', () => {
       productionPolicyConfigFor(layout, { react: react ? true : undefined }),
     );
 
-    expect(ruleIds.length).toBeGreaterThan(0);
-    expect(ruleIds.filter((rule) => !isStrictRule(rule, PARAMETER_FINDING))).toEqual([]);
+    expect(ruleIds.filter((rule) => rule === 'curly')).toEqual(['curly']);
+    expect(ruleIds.filter((rule) => !isTypescriptStrictRule(rule, PARAMETER_FINDING))).toEqual([]);
   });
 
   it('marks every rule added on this branch strict', () => {
-    expect(BRANCH_STRICT_RULES.filter((rule) => !isStrictRule(rule))).toEqual([]);
+    expect(BRANCH_STRICT_RULES.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it('keeps the layout rules out of the strict set', () => {
     const ruleIds = ruleIdsOf(productionLayoutConfigFor(layout));
 
     expect(ruleIds).toEqual(['nitpicker/no-generic-name', 'nitpicker/no-unknown-main-folder']);
-    expect(ruleIds.filter((rule) => isStrictRule(rule))).toEqual([]);
+    expect(ruleIds.filter((rule) => isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it('does not count an edit to line 1 of a legacy file in an unknown folder as new', () => {
@@ -145,12 +145,12 @@ describe('production rule classification', () => {
   it('marks an unused parameter strict and leaves other unused names to the ratchet', () => {
     const unused = UNUSED_RULE;
 
-    expect(isStrictRule(unused, PARAMETER_FINDING)).toBe(true);
+    expect(isTypescriptStrictRule(unused, PARAMETER_FINDING)).toBe(true);
     expect(mustMeetOnEditedLines(unused, PARAMETER_FINDING)).toBe(true);
-    expect(isStrictRule(unused, { message: "'total' is assigned a value but never used." })).toBe(
-      false,
-    );
-    expect(isStrictRule(unused)).toBe(false);
+    expect(
+      isTypescriptStrictRule(unused, { message: "'total' is assigned a value but never used." }),
+    ).toBe(false);
+    expect(isTypescriptStrictRule(unused)).toBe(false);
     expect(mustMeetOnEditedLines(unused)).toBe(false);
   });
 
@@ -175,7 +175,7 @@ describe('production rule classification', () => {
     const body = (name: string) =>
       `export function total(a: number, unused: number) {\n  return a;\n}\n\nexport const label = "${name}";\n`;
     const result = compareTouched(findingsFor(file, body('a')), findingsFor(file, body('b')), {
-      isStrictRule,
+      isStrictRule: isTypescriptStrictRule,
       mustMeetOnEditedLines,
       changedLines: new Map([[file, { added: false, ranges: [[5, 5]], inserted: [] }]]),
     });
@@ -188,7 +188,7 @@ describe('production rule classification', () => {
     const body = (value: number) =>
       `export function total(a: number) {\n  const spare = ${String(value)};\n  return a;\n}\n`;
     const result = compareTouched(findingsFor(file, body(1)), findingsFor(file, body(2)), {
-      isStrictRule,
+      isStrictRule: isTypescriptStrictRule,
       mustMeetOnEditedLines,
       changedLines: new Map([[file, { added: false, ranges: [[2, 2]], inserted: [] }]]),
     });

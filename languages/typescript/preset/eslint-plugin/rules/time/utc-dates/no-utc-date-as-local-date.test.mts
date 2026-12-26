@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-utc-date-as-local-date.mts';
 
 const tester = typescriptRuleTester({ ecmaFeatures: { jsx: true } });
 const UTC = [{ messageId: 'utcDate' }];
 const TODAY = 'new Date().toISOString().split("T")[0]';
 const component = (body: string) => `function Filter() { ${body} return null; }`;
 
-tester.run('no-utc-date-as-local-date', rule, {
+tester.run('no-utc-date-as-local-date', {
   valid: [
     `const name = \`export_\${${TODAY}}.csv\`;`,
     `const today = ${TODAY}; const name = "visits-" + today + ".csv";`,
@@ -63,6 +62,17 @@ tester.run('no-utc-date-as-local-date', rule, {
     component(`return <input type="date" name={${TODAY}} />;`),
     component(`return <input type={kind} max={${TODAY}} />;`),
     component(`track(${TODAY});`),
+    component(`handlers[0](${TODAY});`),
+    'function Filter(now) { const [day, setDay] = useState(now.toISOString().slice(0, 10)); return null; }',
+    component(
+      'declare const now: Date; const [day, setDay] = useState(now.toISOString().slice(0, 10));',
+    ),
+    component(
+      'var at = new Date(); var at = new Date(); const [day, setDay] = useState(at.toISOString().slice(0, 10));',
+    ),
+    component(
+      'const at = loadedAt(); const [day, setDay] = useState(at.toISOString().slice(0, 10));',
+    ),
   ],
   invalid: [
     { code: component(`const [startDate, setStartDate] = useState(${TODAY});`), errors: UTC },

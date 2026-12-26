@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DESIGN_RULES } from '../../../../../../shared/project-rules/design/design-rules.mts';
+import { MODELLED_DESIGN_RULES } from '../../../../../../shared/project-rules/design/design-rules.mts';
 import { DESIGN_FACTS_FAILURE_RULE, designFindings, designPolicy } from '../../design-findings.mts';
 import {
   designPackages,
@@ -47,7 +47,14 @@ afterEach(() => {
   }
 });
 
+const TYPESCRIPT_RULES = new Set([
+  'unused-result',
+  'needless-parameter',
+  'repeated-caller-step',
+  'unread-result-field',
+]);
 const anyText: unknown = expect.any(String);
+const anyList: unknown = expect.any(Array);
 
 describe('design findings for Java', () => {
   it('hands the bundle, the language, the analyzer and every design rule to the shared evaluator', () => {
@@ -66,6 +73,7 @@ describe('design findings for Java', () => {
     const [[facts, options] = []] = calls;
     expect(Object.keys(fieldsOf(facts)).toSorted()).toEqual([
       'callables',
+      'depth',
       'modules',
       'packages',
       'types',
@@ -78,7 +86,7 @@ describe('design findings for Java', () => {
       language: 'java',
       analyzerName: 'java',
       policy: designPolicy({ exceptions }, {}),
-      rules: DESIGN_RULES,
+      rules: MODELLED_DESIGN_RULES.filter((rule) => !TYPESCRIPT_RULES.has(rule)),
     });
   });
 
@@ -120,6 +128,7 @@ describe('design findings for Java', () => {
       ],
       callables: [],
       packages: [],
+      depth: anyList,
     });
   });
 
@@ -154,7 +163,7 @@ describe('design findings for Java', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-test-'));
     work.push(root);
     const output = path.join(root, 'out/design-facts.json');
-    const empty = { modules: [], types: [], callables: [], packages: [] };
+    const empty = { modules: [], types: [], callables: [], packages: [], depth: [] };
 
     expect([
       produceDesignFacts({ projectRoot: root, modules: SINGLE, output }),
@@ -189,6 +198,16 @@ describe('design sources', () => {
         { dir: '', sourceRoots: ['src/main/java', 'src/none'], published: false },
       ]),
     ).toEqual(['src/main/java/broken/Broken.java']);
+  });
+
+  it('leaves the test sources out of a root that is the project folder', () => {
+    const root = brokenProject('class A {}');
+
+    expect(
+      designSourceFiles(root, [
+        { dir: '', sourceRoots: [''], testSourceRoots: ['src/main'], published: false },
+      ]),
+    ).toEqual([]);
   });
 
   it('marks the exported types of a published module, and only those, as published', () => {

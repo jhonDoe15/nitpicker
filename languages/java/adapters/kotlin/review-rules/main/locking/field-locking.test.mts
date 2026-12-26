@@ -91,6 +91,28 @@ describe('inconsistently locked properties in Kotlin', () => {
     ]);
   });
 
+  it('spares a private function reached under the lock only through private functions', () => {
+    const own = (name: string, from: string) => ({
+      name,
+      scopes: [{ k: 'fun', name: from }, CLASS_SCOPE],
+    });
+    const fun = (name: string, visibility: string) => ({ name, owner: 'Counter', visibility });
+    const chain = (visibility: string, openCalls: unknown[]) =>
+      counter([write(4, 'add', [locked()]), write(8, 'fillSlow')], {
+        functions: [fun('fill', 'private'), fun('fillSlow', visibility)],
+        lockedCalls: [own('fill', 'add')],
+        openCalls: [own('fillSlow', 'fill'), ...openCalls],
+      });
+
+    expect(findingsFor([chain('private', [])])).toEqual([]);
+    expect(findingsFor([chain('public', [])])).toHaveLength(1);
+    expect(findingsFor([chain('private', [own('fillSlow', 'refresh')])])).toHaveLength(1);
+    const initialised = { name: 'fillSlow', scopes: [{ k: 'init' }, CLASS_SCOPE] };
+    expect(summary(findingsFor([chain('private', [initialised])]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in fillSlow 8`,
+    ]);
+  });
+
   it.each([
     ['all writes locked', [write(4, 'a', [locked()]), write(6, 'b', [locked('this.lock')])]],
     ['all writes unlocked', [write(4, 'a'), write(6, 'b')]],
@@ -161,5 +183,54 @@ describe('inconsistently locked properties in Kotlin', () => {
     expect(summary(findingsFor([elsewhere]))).toEqual([
       `${FIELD_LOCKING_RULE} Counter.count in helped 6`,
     ]);
+  });
+});
+
+describe('properties recorded without annotations or a declaring class', () => {
+  const unlocked = [write(4, 'a', [locked()]), write(6, 'b')];
+
+  it('takes a property without recorded annotations as not volatile', () => {
+    const declared = counter(unlocked, {
+      properties: [
+        property('lock', 'Counter'),
+        property('count', 'Counter', { var: true, annotations: undefined }),
+      ],
+    });
+
+    expect(summary(findingsFor([declared]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in b 6`,
+    ]);
+  });
+
+  it('takes a constructor var without recorded annotations as not volatile', () => {
+    const declared = counter(
+      unlocked.map((entry) => ({ ...entry, target: 'size' })),
+      {
+        classes: [
+          klass('Counter', {
+            primaryParameters: [
+              parameter('size', 'Int', { property: 'var', annotations: undefined }),
+            ],
+          }),
+        ],
+      },
+    );
+
+    expect(summary(findingsFor([declared]))).toEqual([`${FIELD_LOCKING_RULE} Counter.size in b 6`]);
+  });
+
+  it('reads the properties of an object that no class fact declares', () => {
+    const declared = counter(unlocked, { classes: [] });
+
+    expect(summary(findingsFor([declared]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in b 6`,
+    ]);
+  });
+
+  it('keeps a function without a name apart from a constructor', () => {
+    const nameless = { ...write(6, 'b'), scopes: [{ k: 'fun' }, CLASS_SCOPE] };
+    const declared = counter([write(4, 'a', [locked()]), nameless]);
+
+    expect(findingsFor([declared])).toHaveLength(1);
   });
 });

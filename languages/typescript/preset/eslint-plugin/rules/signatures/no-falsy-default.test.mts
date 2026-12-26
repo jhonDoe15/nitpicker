@@ -1,11 +1,9 @@
 import { namedErrorProject } from '../../test-support/projects/typed-ts-project.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
-import { rule } from './no-falsy-default.mts';
-import { withoutFixes } from '../../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-falsy-default-', 'falsyDefault');
 
-tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
+tester.runWithoutFixes('no-falsy-default', {
   valid: [
     'export function pick(limit?: number) { return limit ?? 10; }',
     'export function pick(limit = 10) { return limit || 20; }',
@@ -32,6 +30,13 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
       'js',
     ),
     typed('export function pick(limit) { return limit || 10; }', undefined, 'js'),
+    'export function pick(limit?: 1 | 2) { return limit || 3; }',
+    'export function pick(total?: bigint) { return total || 0n; }',
+    "export function pick(name?: '' | 'a') { return name || 'b'; }",
+    'export function pick(name?: string) { return name || ``; }',
+    'export function pick(ready: boolean, limit?: number) { if ((limit || 5) && ready) { return 1; } return 2; }',
+    'export function pick(limit?: number) { return !(limit || 5); }',
+    'export function pick(ready?: boolean, limit?: number) { if ((limit || 5) ?? ready) { return 1; } return 2; }',
     'type O = { limit?: number }; export function pick(o: O) { return o.limit ?? 10; }',
     'type O = { limit: number }; export function pick(o: O) { return o.limit || 10; }',
     'type O = { limit?: number }; export function pick(o: O) { return o.limit || 0; }',
@@ -65,6 +70,14 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
     'export const a = (alias: Record<string, string | undefined>, type: string) => alias[type] || type;',
   ].map((code) => (typeof code === 'string' ? typed(code) : code)),
   invalid: [
+    typed(
+      'type O = { alpha?: string }; declare const table: string[]; export function pick(o: O) { return o.alpha || table[0]; }',
+      'o.alpha',
+    ),
+    typed(
+      'type O = { alpha?: string }; declare const a: number; export function pick(o: O) { return o.alpha || a + 1; }',
+      'o.alpha',
+    ),
     typed(
       'type O = { forceObject?: boolean }; declare const config: { forceObject: boolean };\nexport function ' +
         'pick(options: O) { return options.forceObject || config.forceObject; }',
@@ -113,6 +126,9 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
     typed('export function pick(limit: number | null) { return limit || 10; }', 'limit'),
     typed('export function pick(flag?: boolean) { return flag || true; }', 'flag'),
     typed('export function pick(count?: number) { return count || ""; }', 'count'),
+    typed('export function pick(limit?: 0 | 1) { return limit || 3; }', 'limit'),
+    typed('export function pick(total?: bigint) { return total || 1n; }', 'total'),
+    typed('export function pick(limit?: number) { return -(limit || 5); }', 'limit'),
     typed('export function pick(limit?: number) { return limit ? limit : 10; }', 'limit'),
     typed('export const pick = (limit?: number) => limit || 10;', 'limit'),
     typed(
@@ -129,5 +145,19 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
       'limit',
       'js',
     ),
+  ],
+});
+
+typescriptRuleTester().runWithoutFixes('no-falsy-default without type information', {
+  valid: ['export function pick(limit?: number) { return limit || 10; }'],
+  invalid: [],
+});
+
+tester.runWithoutFixes('no-falsy-default: template literals', {
+  valid: [typed('export function pick(name?: string) { return name || ``; }')],
+  invalid: [
+    typed('export function pick(limit?: number) { return limit || ``; }', 'limit'),
+    typed('export function pick(limit?: number) { return limit || `none`; }', 'limit'),
+    typed('export function pick(limit?: number) { return limit || `${"no"}ne`; }', 'limit'),
   ],
 });

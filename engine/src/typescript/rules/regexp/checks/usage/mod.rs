@@ -11,9 +11,10 @@ use super::super::source::strings::value_range;
 use super::super::source::values::{is_regex_literal, string_literal};
 use super::super::usage::types::{Comments, Tracker};
 use crate::engine::finding::Finding;
-use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::{Context, Reported};
+use crate::typescript::rules::support::nodes::held_text;
 use crate::typescript::rules::support::static_value::calls::take_unsure;
+use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::{Context, Reported};
 pub use pattern::check as check_pattern;
 use std::collections::HashMap;
 
@@ -24,8 +25,28 @@ const DOLLARS: &str = "regexp/no-useless-dollar-replacements";
 /// The built-ins the type tracker knows that ESLint declares unless a group turns them off; `RegExp` and the global
 /// objects come with `regexp/globals`.
 const TRACKED_BUILT_INS: [&str; 22] = [
-    "String", "Number", "Boolean", "BigInt", "Array", "Object", "Function", "Map", "Set", "isFinite", "isNaN", "parseFloat", "parseInt",
-    "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape", "undefined", "Infinity", "NaN",
+    "String",
+    "Number",
+    "Boolean",
+    "BigInt",
+    "Array",
+    "Object",
+    "Function",
+    "Map",
+    "Set",
+    "isFinite",
+    "isNaN",
+    "parseFloat",
+    "parseInt",
+    "decodeURI",
+    "decodeURIComponent",
+    "encodeURI",
+    "encodeURIComponent",
+    "escape",
+    "unescape",
+    "undefined",
+    "Infinity",
+    "NaN",
 ];
 
 /// A range of the file in bytes, as reports are placed.
@@ -33,16 +54,36 @@ pub type Span = (u32, u32);
 
 /// Runs the rules that read the whole file; false when the file goes back to ESLint.
 pub fn check(context: &mut Context, found: &[Found], parsed: &[Option<Pattern>], globals: &[String]) -> bool {
-    let Some((view, scopes)) = context.estree else { return true };
-    if ![USELESS_FLAG, MISSING_G, DOLLARS].iter().any(|rule| context.selected.contains(rule)) {
+    let Some((view, scopes)) = context.estree else {
+        return true;
+    };
+    if ![USELESS_FLAG, MISSING_G, DOLLARS]
+        .iter()
+        .any(|rule| context.selected.contains(rule))
+    {
         return true;
     }
     let text = context.file.text;
-    let ends: HashMap<u32, (u32, bool)> = context.file.program.comments.iter().map(|comment| (comment.span.end, (comment.span.start, comment.is_block()))).collect();
+    let ends: HashMap<u32, (u32, bool)> = context
+        .file
+        .program
+        .comments
+        .iter()
+        .map(|comment| (comment.span.end, (comment.span.start, comment.is_block())))
+        .collect();
     let comments = Comments { text, ends };
-    let off: Vec<&str> = context.setting("regexp/globals-off").unwrap_or_default().split(',').collect();
+    let off: Vec<&str> = context
+        .setting("regexp/globals-off")
+        .unwrap_or_default()
+        .split(',')
+        .collect();
     let mut known: Vec<String> = globals.to_vec();
-    known.extend(TRACKED_BUILT_INS.iter().filter(|name| !off.contains(name)).map(|name| name.to_string()));
+    known.extend(
+        TRACKED_BUILT_INS
+            .iter()
+            .filter(|name| !off.contains(name))
+            .map(ToString::to_string),
+    );
     let tracker = Tracker::new(scopes, &comments, &known);
     let mut reports = Vec::new();
     take_unsure();
@@ -74,9 +115,25 @@ fn place(context: &Context, offset: u32) -> (usize, usize) {
 
 fn report(context: &mut Context, rule: &str, (start, end): Span, message: String) {
     let (line, column) = place(context, start);
-    let finding = Finding { file: context.display().to_string(), line, column, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None };
+    let finding = Finding {
+        file: context.display().to_string(),
+        line,
+        column,
+        rule: rule.to_string(),
+        message,
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    };
     let end = Some(place(context, end));
-    context.findings.push(Reported { finding, end, conditions: Vec::new(), offered: Default::default(), halves: None });
+    context.findings.push(Reported {
+        finding,
+        end,
+        conditions: Vec::new(),
+        offered: Default::default(),
+        halves: None,
+    });
 }
 
 fn span(node: Node) -> Span {
@@ -84,10 +141,7 @@ fn span(node: Node) -> Span {
 }
 
 fn regex_flags(literal: Node) -> Option<String> {
-    match literal.get("regex") {
-        Value::Node(at) => literal.view.at(at).text("flags").map(|flags| flags.into_owned()),
-        _ => None,
-    }
+    held_text(literal, "regex", "flags")
 }
 
 /// `getFlagsLocation`: the flags a literal writes, or the node that gives them.
@@ -124,7 +178,9 @@ pub fn flag_span(text: &str, regexp: Node, flags: Option<Node>, flag: char) -> S
 
 /// `isKnownMethodCall`: a call of a named method with the given number of arguments, none spread.
 pub fn known_method<'v>(call: Node<'v>, methods: &[(&str, usize)]) -> Option<(Node<'v>, String)> {
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     let name = property.name()?.into_owned();
     let (_, count) = methods.iter().find(|(method, _)| *method == name)?;

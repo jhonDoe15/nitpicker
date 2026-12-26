@@ -8,7 +8,10 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 
 /// The annotations whose element values are kept on the methods and constructors that carry them.
-pub const KEPT: &[&str] = &["com.google.errorprone.annotations.RestrictedApi", "com.google.errorprone.annotations.CompatibleWith"];
+pub const KEPT: &[&str] = &[
+    "com.google.errorprone.annotations.RestrictedApi",
+    "com.google.errorprone.annotations.CompatibleWith",
+];
 
 /// The annotations kept whatever their package: Error Prone's InlineMe checks match them by simple name.
 pub const KEPT_SIMPLE: &[&str] = &["InlineMe", "InlineMeValidationDisabled"];
@@ -27,10 +30,10 @@ pub enum Element {
     Constant(Expr),
     /// A class literal: the class's full name with `.` before a member class.
     Class(String),
-    /// An enum constant: the enum's full name and the constant's name.
-    Enum(String, String),
     Array(Vec<Element>),
-    Annotation(Box<Kept>),
+    /// An enum constant.
+    Enum,
+    Annotation,
     /// A value no check reads yet: a number or boolean from a class file, or an expression the engine cannot fold.
     Other,
 }
@@ -44,7 +47,10 @@ pub struct Kept {
 
 impl Kept {
     pub fn get(&self, element: &str) -> Option<&Element> {
-        self.elements.iter().find(|(name, _)| name == element).map(|(_, value)| value)
+        self.elements
+            .iter()
+            .find(|(name, _)| name == element)
+            .map(|(_, value)| value)
     }
 }
 
@@ -77,7 +83,11 @@ pub fn modified_utf8(bytes: &[u8]) -> Option<String> {
     let mut at = 0;
     while at < bytes.len() {
         let first = u16::from(bytes[at]);
-        let more = |count: usize| bytes.get(at + 1..at + 1 + count).filter(|rest| rest.iter().all(|byte| byte & 0xc0 == 0x80));
+        let more = |count: usize| {
+            bytes
+                .get(at + 1..at + 1 + count)
+                .filter(|rest| rest.iter().all(|byte| byte & 0xc0 == 0x80))
+        };
         if first & 0x80 == 0 {
             units.push(first);
             at += 1;
@@ -100,11 +110,18 @@ impl Resolver<'_> {
     /// The kept annotations written on a declaration, with their element values.
     pub fn kept_annotations(&self, declaration: Node) -> Vec<Kept> {
         let holder = super::super::helpers::modifiers(declaration);
-        let written = holder.map(children).unwrap_or_default().into_iter().filter(|part| part.kind() == "annotation");
+        let written = holder
+            .map_or_default(children)
+            .into_iter()
+            .filter(|part| part.kind() == "annotation");
         let mut found = Vec::new();
         for annotation in written {
-            let Some(name) = annotation.child_by_field_name("name") else { continue };
-            let Some(full) = self.class_name(declaration, self.file.text_of(name)) else { continue };
+            let Some(name) = annotation.child_by_field_name("name") else {
+                continue;
+            };
+            let Some(full) = self.class_name(declaration, self.file.text_of(name)) else {
+                continue;
+            };
             if is_kept(&full) {
                 found.push(self.kept(declaration, annotation, full));
             }
@@ -114,11 +131,20 @@ impl Resolver<'_> {
 
     fn kept(&self, declaration: Node, annotation: Node, name: String) -> Kept {
         let mut elements = Vec::new();
-        let listed = annotation.child_by_field_name("arguments").map(children).unwrap_or_default();
-        for part in listed.into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")) {
+        let listed = annotation.child_by_field_name("arguments").map_or_default(children);
+        for part in listed
+            .into_iter()
+            .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        {
             if part.kind() == "element_value_pair" {
-                let (Some(key), Some(value)) = (part.child_by_field_name("key"), part.child_by_field_name("value")) else { continue };
-                elements.push((self.file.text_of(key).to_string(), self.element_value(declaration, value)));
+                let (Some(key), Some(value)) = (part.child_by_field_name("key"), part.child_by_field_name("value"))
+                else {
+                    continue;
+                };
+                elements.push((
+                    self.file.text_of(key).to_string(),
+                    self.element_value(declaration, value),
+                ));
             } else {
                 elements.push(("value".to_string(), self.element_value(declaration, part)));
             }
@@ -137,16 +163,13 @@ impl Resolver<'_> {
                     .collect(),
             ),
             "class_literal" => {
-                let Some(kind) = value.named_child(0) else { return Element::Other };
+                let Some(kind) = value.named_child(0) else {
+                    return Element::Other;
+                };
                 let written: String = self.file.text_of(kind).split_whitespace().collect();
                 Element::Class(self.class_name(declaration, &written).unwrap_or(written))
             }
-            "annotation" | "marker_annotation" => {
-                let Some(name) = value.child_by_field_name("name") else { return Element::Other };
-                let written = self.file.text_of(name);
-                let full = self.class_name(declaration, written).unwrap_or_else(|| written.to_string());
-                Element::Annotation(Box::new(if value.kind() == "annotation" { self.kept(declaration, value, full) } else { Kept { name: full, elements: Vec::new() } }))
-            }
+            "annotation" | "marker_annotation" => Element::Annotation,
             _ => self.fold(value).map_or(Element::Other, Element::Constant),
         }
     }

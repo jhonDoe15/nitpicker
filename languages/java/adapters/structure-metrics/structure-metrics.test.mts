@@ -3,9 +3,8 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { ingestCrap as untypedIngestCrap } from '../../ingest/crap.mts';
+import { ingestCrap } from '../../ingest/crap.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { JavaFinding } from '../typed/java-values.mts';
 import { INITIALIZERS } from './test-support/initializer-sources.mts';
 import { compiledMetrics, runMetrics } from './test-support/compiled-metrics.mts';
 
@@ -16,14 +15,25 @@ type Measured = {
   structure: Entry[];
 };
 
-const ingestCrap: (
-  structure: unknown,
-  jacocoXml: string,
-  options?: { readonly sourceRoots: readonly string[] },
-) => { readonly findings: readonly JavaFinding[] } = untypedIngestCrap;
-
 const SOURCE_ROOT = 'src/main/java';
 const EMPTY_JACOCO = '<report name="empty"></report>';
+
+const HEADERS = `package demo;
+
+class Headers {
+  void run(java.util.List<String> names) {
+    for (String name : names.stream().filter(x -> { if (x.isEmpty()) { return false; } return true; }).toList()) {
+      System.out.println(name);
+    }
+    while (names.removeIf(x -> { if (x.isEmpty()) { return false; } return true; })) {
+      System.out.println(names);
+    }
+    if (names.stream().anyMatch(x -> { if (x.isEmpty()) { return false; } return true; })) {
+      System.out.println(names);
+    }
+  }
+}
+`;
 
 const CONSTRUCTS = `package demo;
 
@@ -225,6 +235,7 @@ public class Constructs {
 const { temporaryRoot } = useGitFixtures();
 let measured: Measured;
 let initializers: Entry[];
+let headers: Entry[];
 
 function projectWith(files: Readonly<Record<string, string>>): string {
   const root = temporaryRoot('nitpicker-structure-');
@@ -258,6 +269,7 @@ beforeAll(() => {
   const root = projectWith({
     [`${SOURCE_ROOT}/demo/Constructs.java`]: CONSTRUCTS,
     [`${SOURCE_ROOT}/demo/Initializers.java`]: INITIALIZERS,
+    [`${SOURCE_ROOT}/demo/Headers.java`]: HEADERS,
   });
   const result = measure(root);
   measured = {
@@ -268,6 +280,7 @@ beforeAll(() => {
   initializers = measured.structure.filter((entry) =>
     textOf(entry['file']).endsWith('Initializers.java'),
   );
+  headers = measured.structure.filter((entry) => textOf(entry['file']).endsWith('Headers.java'));
   measured.structure = measured.structure.filter((entry) =>
     textOf(entry['file']).endsWith('Constructs.java'),
   );
@@ -276,6 +289,12 @@ beforeAll(() => {
 describe('StructureMetrics.java', () => {
   it('parses clean sources silently', () => {
     expect({ status: measured.status, stderr: measured.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('counts a list callback in a header from the depth of the statement it heads', () => {
+    expect(
+      headers.map(({ name, maxControlNesting }) => `${textOf(name)} ${String(maxControlNesting)}`),
+    ).toContain('Headers.run 2');
   });
 
   it('counts complexity and names the signature of every method and constructor', () => {
@@ -330,7 +349,7 @@ describe('StructureMetrics.java', () => {
       'Initializers.<clinit> 19-25 s4 n1 p0 c2 initializer',
       'Initializers.<clinit>.r 23-23 s1 n0 p0 c1 lambda',
       'Initializers.<init> 30-32 s1 n0 p0 c1 initializer',
-      'Initializers.run 34-49 s5 n1 p1 c3',
+      'Initializers.run 34-49 s5 n2 p1 c3',
       'Initializers.run.<lambda> 35-39 s2 n1 p1 c2 lambda',
       'Initializers.run.<lambda>.<lambda> 37-37 s1 n0 p1 c2 lambda',
       'Initializers.run.local 40-40 s1 n0 p1 c1 lambda',

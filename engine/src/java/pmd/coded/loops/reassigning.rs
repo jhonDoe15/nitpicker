@@ -11,7 +11,9 @@ fn written(ctx: &Ctx, usage: u32) -> bool {
 }
 
 fn assignment_operator(ctx: &Ctx, usage: u32) -> Option<String> {
-    let parent = ctx.parent(usage).filter(|parent| ctx.is(*parent, "AssignmentExpression"))?;
+    let parent = ctx
+        .parent(usage)
+        .filter(|parent| ctx.is(*parent, "AssignmentExpression"))?;
     Some(ctx.text(parent, "Operator"))
 }
 
@@ -40,9 +42,7 @@ fn foreach(ctx: &Ctx, out: &mut Vec<Hit>) {
         let name = ctx.text(variable, "Name");
         let mut ignore_next = behavior == "firstOnly";
         for &usage in ctx.usages().of_variable(variable) {
-            if !written(ctx, usage) {
-                ignore_next = false;
-            } else if ignore_next {
+            if ignore_next || !written(ctx, usage) {
                 ignore_next = false;
             } else {
                 out.push(hit_with(usage, &[&name]));
@@ -55,54 +55,58 @@ fn loop_variables(ctx: &Ctx, statement: u32) -> Vec<u32> {
     ctx.kid(statement, "ForInit")
         .and_then(|init| ctx.nth(init, 0))
         .filter(|init| ctx.is(*init, "LocalVariableDeclaration"))
-        .map(|declaration| {
-            ctx.kids_named(declaration, "VariableDeclarator")
-                .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
-                .collect()
-        })
-        .unwrap_or_default()
+        .map_or_default(|declaration| ctx.declared_variables(declaration).collect())
+}
+
+/// Every write to a variable of the loop outside its update is reported.
+fn denied(ctx: &Ctx, statement: u32, out: &mut Vec<Hit>) {
+    let update = ctx.kid(statement, "ForUpdate");
+    for variable in loop_variables(ctx, statement) {
+        let name = ctx.text(variable, "Name");
+        for &usage in ctx.usages().of_variable(variable) {
+            let nearest = ctx.ancestors(usage).find(|at| ctx.is(*at, "ForUpdate"));
+            if written(ctx, usage) && !(update.is_some() && nearest == update) {
+                out.push(hit_with(usage, &[&name]));
+            }
+        }
+    }
+}
+
+/// Only skips are allowed: writes that build on the old value, where nothing decides whether they run.
+fn only_skips(ctx: &Ctx, statement: u32, out: &mut Vec<Hit>) {
+    let variables = loop_variables(ctx, statement);
+    let labels = ctx
+        .ancestors(statement)
+        .take_while(|at| ctx.is(*at, "LabeledStatement"));
+    let roam = Roam {
+        ctx,
+        names: variables.iter().map(|variable| ctx.text(*variable, "Name")).collect(),
+        labels: labels.map(|at| ctx.text(at, "Label")).collect(),
+    };
+    if let Some(body) = ctx.kids(statement).last().copied() {
+        roam.node(&mut Flow::default(), body, out);
+    }
 }
 
 pub fn avoid_reassigning_loop_variables(ctx: &Ctx, out: &mut Vec<Hit>) {
     foreach(ctx, out);
-    let behavior = ctx.property("forReassign").unwrap_or("deny").trim();
-    if behavior == "allow" {
-        return;
-    }
+    let check = match ctx.property("forReassign").unwrap_or("deny").trim() {
+        "allow" => return,
+        "deny" => denied,
+        _ => only_skips,
+    };
     for &statement in ctx.all("ForStatement") {
-        let variables = loop_variables(ctx, statement);
-        if behavior == "deny" {
-            let update = ctx.kid(statement, "ForUpdate");
-            for variable in variables {
-                let name = ctx.text(variable, "Name");
-                for &usage in ctx.usages().of_variable(variable) {
-                    let nearest = ctx.ancestors(usage).find(|at| ctx.is(*at, "ForUpdate"));
-                    if written(ctx, usage) && !(update.is_some() && nearest == update) {
-                        out.push(hit_with(usage, &[&name]));
-                    }
-                }
-            }
-            continue;
-        }
-        let names: HashSet<String> = variables.iter().map(|variable| ctx.text(*variable, "Name")).collect();
-        let mut labels = HashSet::new();
-        for at in ctx.ancestors(statement).take_while(|at| ctx.is(*at, "LabeledStatement")) {
-            labels.insert(ctx.text(at, "Label"));
-        }
-        let roam = Roam { ctx, names: &names, labels: &labels };
-        let mut flow = Flow { guarded: false, may_exit: false, break_hidden: false, continue_hidden: false };
-        if let Some(body) = ctx.kids(statement).last().copied() {
-            roam.node(&mut flow, body, out);
-        }
+        check(ctx, statement, out);
     }
 }
 
-struct Roam<'r, 'c, 'm, 'a, 't> {
+struct Roam<'r, 'm, 'a, 't> {
     ctx: &'r Ctx<'m, 'a, 't>,
-    names: &'c HashSet<String>,
-    labels: &'c HashSet<String>,
+    names: HashSet<String>,
+    labels: HashSet<String>,
 }
 
+#[derive(Default)]
 struct Flow {
     guarded: bool,
     may_exit: bool,
@@ -112,19 +116,28 @@ struct Flow {
 
 impl Flow {
     fn copy(&self, guarded: bool, break_hidden: bool, continue_hidden: bool) -> Flow {
-        Flow { guarded, may_exit: false, break_hidden, continue_hidden }
+        Flow {
+            guarded,
+            may_exit: false,
+            break_hidden,
+            continue_hidden,
+        }
     }
 }
 
-impl Roam<'_, '_, '_, '_, '_> {
+impl Roam<'_, '_, '_, '_> {
     fn node(&self, flow: &mut Flow, node: u32, out: &mut Vec<Hit>) -> bool {
         let ctx = self.ctx;
-        let statements = if ctx.is(node, "Block") { ctx.kids(node).to_vec() } else { vec![node] };
+        let statements = if ctx.is(node, "Block") {
+            ctx.kids(node).to_vec()
+        } else {
+            vec![node]
+        };
         self.statements(flow, &statements, out)
     }
 
-    fn exits(&self, label: String, hidden: bool) -> bool {
-        !label.is_empty() && self.labels.contains(&label) || !hidden
+    fn exits(&self, label: &str, hidden: bool) -> bool {
+        !label.is_empty() && self.labels.contains(label) || !hidden
     }
 
     fn statements(&self, flow: &mut Flow, statements: &[u32], out: &mut Vec<Hit>) -> bool {
@@ -132,51 +145,57 @@ impl Roam<'_, '_, '_, '_, '_> {
         for &statement in statements {
             match ctx.name(statement) {
                 "ThrowStatement" | "ReturnStatement" => return true,
-                "BreakStatement" => return self.exits(ctx.text(statement, "Label"), flow.break_hidden),
-                "ContinueStatement" => return self.exits(ctx.text(statement, "Label"), flow.continue_hidden),
-                name if LOOPS.contains(&name) => {
-                    let body = if ctx.is(statement, "DoStatement") {
-                        ctx.nth(statement, 0)
-                    } else {
-                        ctx.kids(statement).last().copied()
-                    };
-                    for &kid in ctx.kids(statement) {
-                        if Some(kid) != body {
-                            self.check(flow, kid, out);
-                        }
-                    }
-                    let mut inner = flow.copy(true, true, true);
-                    flow.may_exit |= body.is_some_and(|body| self.node(&mut inner, body, out));
-                }
-                "SwitchStatement" => {
-                    let kids = ctx.kids(statement);
-                    if let Some(&tested) = kids.first() {
-                        self.check(flow, tested, out);
-                    }
-                    let branches: Vec<u32> =
-                        kids.iter().copied().filter(|kid| SWITCH_BRANCHES.contains(&ctx.name(*kid))).collect();
-                    let mut inner = flow.copy(true, true, false);
-                    flow.may_exit |= self.statements(&mut inner, &branches, out);
-                }
-                "IfStatement" => {
-                    let kids = ctx.kids(statement).to_vec();
-                    if let Some(&condition) = kids.first() {
-                        self.check(flow, condition, out);
-                    }
-                    let mut then = flow.copy(true, flow.break_hidden, flow.continue_hidden);
-                    flow.may_exit |= kids.get(1).is_some_and(|branch| self.node(&mut then, *branch, out));
-                    let mut otherwise = flow.copy(flow.guarded, flow.break_hidden, flow.continue_hidden);
-                    flow.may_exit |= kids.get(2).is_some_and(|branch| self.node(&mut otherwise, *branch, out));
-                }
+                "BreakStatement" => return self.exits(&ctx.text(statement, "Label"), flow.break_hidden),
+                "ContinueStatement" => return self.exits(&ctx.text(statement, "Label"), flow.continue_hidden),
+                name if LOOPS.contains(&name) => self.inner_loop(flow, statement, out),
+                "SwitchStatement" => self.switch(flow, statement, out),
+                "IfStatement" => self.if_statement(flow, statement, out),
                 _ if ctx.is_expression(statement) => self.check(flow, statement, out),
                 "LocalClassStatement" => {}
-                _ => {
-                    let kids = ctx.kids(statement).to_vec();
-                    flow.may_exit |= self.statements(flow, &kids, out);
-                }
+                _ => flow.may_exit |= self.statements(flow, ctx.kids(statement), out),
             }
         }
         flow.may_exit
+    }
+
+    fn inner_loop(&self, flow: &mut Flow, statement: u32, out: &mut Vec<Hit>) {
+        let ctx = self.ctx;
+        let body = if ctx.is(statement, "DoStatement") {
+            ctx.nth(statement, 0)
+        } else {
+            ctx.kids(statement).last().copied()
+        };
+        for &kid in ctx.kids(statement) {
+            if Some(kid) != body {
+                self.check(flow, kid, out);
+            }
+        }
+        let mut inner = flow.copy(true, true, true);
+        flow.may_exit |= body.is_some_and(|body| self.node(&mut inner, body, out));
+    }
+
+    fn switch(&self, flow: &mut Flow, statement: u32, out: &mut Vec<Hit>) {
+        let ctx = self.ctx;
+        if let Some(tested) = ctx.nth(statement, 0) {
+            self.check(flow, tested, out);
+        }
+        let mut branches = ctx.kids(statement).to_vec();
+        branches.retain(|kid| SWITCH_BRANCHES.contains(&ctx.name(*kid)));
+        let mut inner = flow.copy(true, true, false);
+        flow.may_exit |= self.statements(&mut inner, &branches, out);
+    }
+
+    fn if_statement(&self, flow: &mut Flow, statement: u32, out: &mut Vec<Hit>) {
+        let ctx = self.ctx;
+        if let Some(condition) = ctx.nth(statement, 0) {
+            self.check(flow, condition, out);
+        }
+        for (at, guarded) in [(1, true), (2, flow.guarded)] {
+            if let Some(branch) = ctx.nth(statement, at) {
+                let mut inner = flow.copy(guarded, flow.break_hidden, flow.continue_hidden);
+                flow.may_exit |= self.node(&mut inner, branch, out);
+            }
+        }
     }
 
     fn check(&self, flow: &Flow, node: u32, out: &mut Vec<Hit>) {
@@ -190,7 +209,11 @@ impl Roam<'_, '_, '_, '_, '_> {
             if !self.names.contains(&name) {
                 continue;
             }
-            let reported = if only_write { strictly_written(ctx, at) } else { read_and_written(ctx, at) };
+            let reported = if only_write {
+                strictly_written(ctx, at)
+            } else {
+                read_and_written(ctx, at)
+            };
             if reported {
                 out.push(hit_with(at, &[&name]));
             }

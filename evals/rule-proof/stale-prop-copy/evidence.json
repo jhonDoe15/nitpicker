@@ -1,0 +1,198 @@
+{
+  "id": "stale-prop-copy",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 7,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 3,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "dashboard-edit-dialogs",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "9104c72ba15c",
+          "rule": "stale-prop-copy",
+          "file": "app/(app)/books/page.tsx",
+          "line": 133,
+          "message": "`BookDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditBook` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editBook`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6f13b1a2e32",
+          "rule": "stale-prop-copy",
+          "file": "app/(app)/movies/page.tsx",
+          "line": 125,
+          "message": "`MovieDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditMovie` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editMovie`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c40bf4bd98e",
+          "rule": "stale-prop-copy",
+          "file": "app/(app)/tv-shows/page.tsx",
+          "line": 124,
+          "message": "`TvShowDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditShow` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editShow`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "606821b030a1",
+          "rule": "typescript-typecheck/TS17004",
+          "file": "app/(app)/books/page.tsx",
+          "line": 133,
+          "message": "Cannot use JSX unless the '--jsx' flag is provided.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "be4cd9798b91",
+          "rule": "typescript-typecheck/TS17004",
+          "file": "app/(app)/movies/page.tsx",
+          "line": 125,
+          "message": "Cannot use JSX unless the '--jsx' flag is provided.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5103b37d7c27",
+          "rule": "typescript-typecheck/TS17004",
+          "file": "app/(app)/tv-shows/page.tsx",
+          "line": 124,
+          "message": "Cannot use JSX unless the '--jsx' flag is provided.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "elevenlabs-starter",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hexclave-dashboard",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "818b010e8fa6",
+          "rule": "stale-prop-copy",
+          "file": "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]/payments/products/page-client-list-view.tsx",
+          "line": 1042,
+          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 5 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "8a0816123cdb",
+          "rule": "stale-prop-copy",
+          "file": "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]/payments/products/page-client-list-view.tsx",
+          "line": 1059,
+          "message": "`ItemDialog` keeps the first `editingItem` it gets: it copies it into its own state (`itemId`, `displayName`) and stays mounted when `setEditingItem` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingItem`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "9b64c5dfbe8b",
+          "rule": "stale-prop-copy",
+          "file": "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]/payments/products/page-client-product-lines-view.tsx",
+          "line": 2089,
+          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 5 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct ?? undefined`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tdavidson-portfolio",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "beecb10d3b46",
+          "rule": "stale-prop-copy",
+          "file": "app/(app)/compliance/page.tsx",
+          "line": 806,
+          "message": "`ItemDetail` keeps the first `setting` it gets: it copies it into its own state (`completeNote`, `completeLink`) and stays mounted when `setExpandedEntry` picks another one, so it goes on showing the old value. Give it a `key` that changes with `getSetting(expandedEntry.itemId, expandedEntry.group)`, such as an id, or let it read the prop instead of a copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "note-gen",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nextcrm-app",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "travel-planner-ai",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "wrong-notebook",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

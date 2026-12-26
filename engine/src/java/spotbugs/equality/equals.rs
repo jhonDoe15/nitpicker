@@ -1,9 +1,9 @@
 //! The equals patterns: EQ_DOESNT_OVERRIDE_EQUALS (a class adds fields but keeps the `equals(Object)` of its
 //! superclass) and EQ_COMPARETO_USE_OBJECT_EQUALS (a class defines `compareTo` and no `equals(Object)` at all).
 //! Outside `--spotbugs-exact`, an inherited `equals` that `identity.rs` finds identity by design is not reported.
-use super::super::{Context, names, place};
-use super::identity;
 use super::super::classes::{Shape, lines};
+use super::super::{Context, names, place};
+use super::{added, identity};
 use crate::java::helpers::has_modifier;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Method, OBJECT, Type, flag};
@@ -19,7 +19,12 @@ pub fn methods<'t>(context: &Context, shape: &Shape<'t>, name: &str) -> Vec<(Nod
             && !has_modifier(*member, "static")
             && written.is_some_and(|written| context.text(written) == name)
     };
-    let list = |member: Node<'t>| (member, context.resolver.parameters(member.child_by_field_name("parameters")).0);
+    let list = |member: Node<'t>| {
+        (
+            member,
+            context.resolver.parameters(member.child_by_field_name("parameters")).0,
+        )
+    };
     shape.members.iter().copied().filter(named).map(list).collect()
 }
 
@@ -43,25 +48,29 @@ enum Above<'i> {
     Declared(&'i ClassInfo, &'i Method, &'i ClassInfo),
 }
 
-fn above<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
-    walk(index, own, false)
-}
-
-/// `above` as SpotBugs sees the class path: a hidden superclass ends the chain with no `equals` above it.
+/// The `equals` above a class as SpotBugs sees the class path: a hidden superclass ends the chain with none above it.
 fn above_seen<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
-    walk(index, own, true)
-}
-
-fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
-    let get = |name: &str| if view { index.get_seen(name) } else { index.get(name) };
-    let Some(start) = get(own) else { return Above::Unknown };
+    let Some(start) = index.get_seen(own) else {
+        return Above::Unknown;
+    };
     let mut below = start;
+    let mut passed = std::collections::HashSet::from([own.to_string()]);
     let mut next = start.superclass.clone();
     while let Some(name) = next.filter(|name| name != OBJECT) {
-        let Some(info) = get(&name) else {
-            return if view && index.get(&name).is_some() { Above::Object } else { Above::Unknown };
+        if !passed.insert(name.clone()) {
+            return Above::Unknown;
+        }
+        let Some(info) = index.get_seen(&name) else {
+            return if index.get(&name).is_some() {
+                Above::Object
+            } else {
+                Above::Unknown
+            };
         };
-        let equals = info.methods.iter().find(|method| method.name == "equals" && takes(&method.parameters, OBJECT));
+        let equals = info
+            .methods
+            .iter()
+            .find(|method| method.name == "equals" && takes(&method.parameters, OBJECT));
         if let Some(method) = equals {
             let hidden = info.flags & flag::PUBLIC == 0 && below.flags & flag::PUBLIC != 0;
             let open = method.detail.access & 5 != 0 && hidden;
@@ -78,7 +87,9 @@ fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
 }
 
 fn declares_equals(context: &Context, shape: &Shape) -> bool {
-    methods(context, shape, "equals").iter().any(|(_, parameters)| takes(parameters, OBJECT))
+    methods(context, shape, "equals")
+        .iter()
+        .any(|(_, parameters)| takes(parameters, OBJECT))
 }
 
 fn plain(shape: &Shape) -> bool {
@@ -88,7 +99,11 @@ fn plain(shape: &Shape) -> bool {
 /// A class's name as a message shows it from `from`: without the package when both are in the same one.
 fn shown(context: &Context, from: &str, class: &str) -> String {
     let (from, class) = (names::binary(context, from), names::binary(context, class));
-    if names::package_of(&from) == names::package_of(&class) { names::short(&class).to_string() } else { class }
+    if names::package_of(&from) == names::package_of(&class) {
+        names::short(&class).to_string()
+    } else {
+        class
+    }
 }
 
 fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
@@ -96,20 +111,24 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
         let skipped = has_modifier(**member, "static") || has_modifier(**member, "transient");
         member.kind() == "field_declaration" && !skipped
     };
-    if !plain(shape) || has_modifier(shape.class, "abstract") || !shape.members.iter().any(|member| instance(&member)) {
+    let fields: Vec<Node> = shape.members.iter().filter(instance).copied().collect();
+    if !plain(shape) || has_modifier(shape.class, "abstract") || fields.is_empty() {
         return;
     }
-    let typed = |(method, parameters): &(Node, Vec<Type>)| {
-        has_modifier(*method, "public") && takes(parameters, &shape.own)
-    };
+    let typed =
+        |(method, parameters): &(Node, Vec<Type>)| has_modifier(*method, "public") && takes(parameters, &shape.own);
     if declares_equals(context, shape) || methods(context, shape, "equals").iter().any(typed) {
         return;
     }
-    let Above::Declared(info, method, declaring) = above_seen(context.resolver.index, &shape.own) else { return };
+    let Above::Declared(info, method, declaring) = above_seen(context.resolver.index, &shape.own) else {
+        return;
+    };
     if info.flags & flag::ABSTRACT != 0 || method.is_abstract || method.detail.access & 0x10 != 0 {
         return;
     }
-    if super::super::hardened() && identity::by_design(context, &shape.own, declaring) {
+    if super::super::hardened()
+        && (identity::by_design(context, &shape.own, declaring) || added::harmless(context, shape, &fields, declaring))
+    {
         return;
     }
     let owner = names::binary(context, &info.name);
@@ -117,7 +136,15 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
     let message = format!("{binary} doesn't override {called}");
     let place = place::function(&format!("{owner}.equals(Object)"));
     let arguments = vec![binary.to_string(), called];
-    context.report_listed("EQ_DOESNT_OVERRIDE_EQUALS", shape.class, 1, message, place, 2, arguments);
+    context.report_listed(
+        "EQ_DOESNT_OVERRIDE_EQUALS",
+        shape.class,
+        1,
+        message,
+        place,
+        2,
+        arguments,
+    );
 }
 
 /// Whether javac writes a bridge `compareTo(Object)`: the method overrides a generic one of a supertype.
@@ -125,35 +152,62 @@ fn bridged(context: &Context, own: &str) -> bool {
     let index = context.resolver.index;
     let generic = |method: &Method| {
         let open = method.generic_parameters.first().is_some_and(Type::open);
-        let inherited = !method.is_static && !method.is_private;
+        let inherited = method.is_neither_static_nor_private();
         method.name == "compareTo" && inherited && open && takes(&method.parameters, OBJECT)
     };
-    index.lineage_seen(own).iter().skip(1).filter_map(|name| index.get_seen(name)).any(|info| info.methods.iter().any(generic))
+    index
+        .lineage_seen(own)
+        .iter()
+        .skip(1)
+        .filter_map(|name| index.get_seen(name))
+        .any(|info| info.methods.iter().any(generic))
 }
 
 fn compare_to(context: &Context, shape: &Shape, binary: &str) {
     if !plain(shape) || has_modifier(shape.class, "abstract") || declares_equals(context, shape) {
         return;
     }
-    let int = |method: Node| method.child_by_field_name("type").is_some_and(|written| context.text(written) == "int");
+    let int = |method: Node| {
+        method
+            .child_by_field_name("type")
+            .is_some_and(|written| context.text(written) == "int")
+    };
     let declared = methods(context, shape, "compareTo");
     let found = |wanted: &str| {
-        let chosen = declared.iter().find(|(method, parameters)| int(*method) && takes(parameters, wanted));
+        let chosen = declared
+            .iter()
+            .find(|(method, parameters)| int(*method) && takes(parameters, wanted));
         chosen.map(|(method, _)| (wanted.to_string(), lines::method_start(context, *method)))
     };
-    let others = declared.iter().any(|(method, parameters)| int(*method) && parameters.len() == 1);
+    let others = declared
+        .iter()
+        .any(|(method, parameters)| int(*method) && parameters.len() == 1);
     let class_line = Some(context.line(shape.class));
     let bridge = (others && bridged(context, &shape.own)).then(|| (OBJECT.to_string(), class_line));
-    let Some((wanted, Some(line))) = found(&shape.own).or_else(|| found(OBJECT)).or(bridge) else { return };
+    let Some((wanted, Some(line))) = found(&shape.own).or_else(|| found(OBJECT)).or(bridge) else {
+        return;
+    };
     if !matches!(above_seen(context.resolver.index, &shape.own), Above::Object) {
         return;
     }
-    let shown = if wanted == OBJECT { "Object" } else { names::short(binary) };
+    let shown = if wanted == OBJECT {
+        "Object"
+    } else {
+        names::short(binary)
+    };
     let label = format!("compareTo({shown})");
     let message = format!("{binary} defines {label} and uses Object.equals()");
     let place = place::function(&format!("{binary}.{label}"));
     let arguments = vec![binary.to_string(), label];
-    context.report_listed("EQ_COMPARETO_USE_OBJECT_EQUALS", shape.class, line, message, place, 2, arguments);
+    context.report_listed(
+        "EQ_COMPARETO_USE_OBJECT_EQUALS",
+        shape.class,
+        line,
+        message,
+        place,
+        2,
+        arguments,
+    );
 }
 
 pub fn check(context: &Context, shape: &Shape) {

@@ -9,8 +9,10 @@ use crate::typescript::rules::handlers::walk::{enclosing_function, first_def};
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::syntax::root_identifier;
 use crate::typescript::rules::writes::syntax::unwrapped;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unchecked-url-sink";
@@ -19,8 +21,9 @@ const LIST_METHODS: [&str; 6] = ["map", "filter", "forEach", "flatMap", "find", 
 const WRAPPER_PROPS: [&str; 5] = ["props", "rest", "other", "others", "restProps"];
 const MAX_DEPTH: usize = 5;
 
-static URL_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(?:url|uri|website|homepage|address|redirect|returnTo)s?$|^(?:src|source)$").expect("pattern"));
+static URL_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:url|uri|website|homepage|address|redirect|returnTo)s?$|^(?:src|source)$").expect("pattern")
+});
 static SAFE_START: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:https?://|/(?:[^/]|$)|#|mailto:|tel:|\.{1,2}/|\?)").expect("pattern"));
 static GUARD_WORDS: LazyLock<Regex> = LazyLock::new(|| {
@@ -33,7 +36,10 @@ static MAIL_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|/)(?:emai
 fn literal_starts_safely(value: Node) -> bool {
     if let Value::Node(at) = value.get("regex") {
         let regex = value.view.at(at);
-        return is_valid_regex(&regex.text("pattern").unwrap_or_default(), &regex.text("flags").unwrap_or_default());
+        return is_valid_regex(
+            &regex.text("pattern").unwrap_or_default(),
+            &regex.text("flags").unwrap_or_default(),
+        );
     }
     string_value(Some(value)).is_some_and(|text| SAFE_START.is_match(&text))
 }
@@ -54,16 +60,8 @@ fn starts_safely(node: Node) -> bool {
     }
 }
 
-fn root_of(node: Node) -> Option<Node> {
-    let mut value = unwrapped(node);
-    while value.is("MemberExpression") {
-        value = unwrapped(value.node("object")?);
-    }
-    value.is("Identifier").then_some(value)
-}
-
 fn root_name(node: Node) -> Option<String> {
-    root_of(node).and_then(|root| root.name()).map(|name| name.into_owned())
+    root_identifier(node).and_then(|root| root.name()).map(Cow::into_owned)
 }
 
 fn is_wrapper(name: &str) -> bool {
@@ -83,13 +81,22 @@ struct Check<'c, 'a, 's> {
 
 impl<'s> Check<'_, '_, 's> {
     fn is_literal_list_item(&self, node: Node<'s>) -> bool {
-        let Some(definition) = root_of(node).and_then(|root| first_def(self.scopes, root)) else { return false };
+        let Some(definition) = root_identifier(node).and_then(|root| first_def(self.scopes, root)) else {
+            return false;
+        };
         if definition.kind != DefKind::Parameter {
             return false;
         }
-        let Some(call) = definition.node.parent().filter(|call| call.is("CallExpression")) else { return false };
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-        let method = callee.node("property").and_then(|property| property.name()).unwrap_or_default();
+        let Some(call) = definition.node.parent().filter(|call| call.is("CallExpression")) else {
+            return false;
+        };
+        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+            return false;
+        };
+        let method = callee
+            .node("property")
+            .and_then(|property| property.name())
+            .unwrap_or_default();
         LIST_METHODS.contains(&&*method)
             && resolve_constant(self.scopes, callee.node("object")).is_some_and(|list| list.is("ArrayExpression"))
     }
@@ -101,12 +108,16 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn name_outcome(&self, node: Node<'s>) -> Outcome<'s> {
-        let Some(definition) = first_def(self.scopes, node) else { return Outcome::Plain };
+        let Some(definition) = first_def(self.scopes, node) else {
+            return Outcome::Plain;
+        };
         let name = node.name().unwrap_or_default();
         if definition.kind != DefKind::Variable || !URL_NAME.is_match(&name) {
             return Outcome::Plain;
         }
-        let Some(init) = definition.node.node("init") else { return Outcome::Plain };
+        let Some(init) = definition.node.node("init") else {
+            return Outcome::Plain;
+        };
         if definition.node.node("id").is_some_and(|id| id.is("Identifier")) {
             return match resolve_constant(self.scopes, Some(node)) {
                 Some(resolved) if resolved != node => Outcome::Next(vec![resolved]),
@@ -124,7 +135,13 @@ impl<'s> Check<'_, '_, 's> {
         }
         match value.kind() {
             "LogicalExpression" => Outcome::Next(value.node("left").into_iter().chain(value.node("right")).collect()),
-            "ConditionalExpression" => Outcome::Next(value.node("consequent").into_iter().chain(value.node("alternate")).collect()),
+            "ConditionalExpression" => Outcome::Next(
+                value
+                    .node("consequent")
+                    .into_iter()
+                    .chain(value.node("alternate"))
+                    .collect(),
+            ),
             "MemberExpression" if self.member_is_runtime(value) => Outcome::Runtime,
             "Identifier" => self.name_outcome(value),
             _ => Outcome::Plain,
@@ -178,9 +195,14 @@ impl GuardWords {
         }
         let mut nearest_end = vec![usize::MAX; found.len()];
         for at in (0..found.len()).rev() {
-            nearest_end[at] = nearest_end.get(at + 1).map_or(found[at].1, |next| found[at].1.min(*next));
+            nearest_end[at] = nearest_end
+                .get(at + 1)
+                .map_or(found[at].1, |next| found[at].1.min(*next));
         }
-        GuardWords { starts: found.into_iter().map(|(start, _)| start).collect(), nearest_end }
+        GuardWords {
+            starts: found.into_iter().map(|(start, _)| start).collect(),
+            nearest_end,
+        }
     }
 
     fn within(&self, start: usize, end: usize) -> bool {
@@ -212,8 +234,14 @@ pub fn check(context: &mut Context) {
         sinks.extend(sink_of(node));
         if let Some(test) = guard_test(node) {
             let guard = source(text, test);
-            if words.get_or_init(|| GuardWords::of(text)).within(test.start() as usize, test.end() as usize) {
-                guards.push(Guard { text: guard, scope: enclosing_function(test) });
+            if words
+                .get_or_init(|| GuardWords::of(text))
+                .within(test.start() as usize, test.end() as usize)
+            {
+                guards.push(Guard {
+                    text: guard,
+                    scope: enclosing_function(test),
+                });
             }
         }
     }
@@ -221,7 +249,9 @@ pub fn check(context: &mut Context) {
     for sink in sinks {
         let sink_text = source(state.text, unwrapped(sink));
         let scope = enclosing_function(sink);
-        let guarded = guards.iter().any(|guard| guard.scope == scope && guard.text.contains(sink_text));
+        let guarded = guards
+            .iter()
+            .any(|guard| guard.scope == scope && guard.text.contains(sink_text));
         if !guarded && state.is_runtime_value(sink) {
             found.push((sink.start(), sink.end()));
         }

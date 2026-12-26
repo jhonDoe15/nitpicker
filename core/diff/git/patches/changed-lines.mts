@@ -18,6 +18,8 @@ import type {
 } from '../line-types.mts';
 import { languageOfPath } from '../source-views.mts';
 import { beyondReplacedOffsets, unpairedOffsets } from '../edited-lines.mts';
+import { DIFF_SECTION_START } from '../../../../shared/patterns/text-patterns.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export const DIFF_ALGORITHM = '--diff-algorithm=patience';
 
@@ -35,6 +37,7 @@ export function readChangedLines({
     'core.quotePath=false',
     '-c',
     RENAME_LIMIT_SETTING,
+    '--literal-pathspecs',
     'diff',
     '--unified=0',
     DIFF_ALGORITHM,
@@ -98,6 +101,7 @@ function committedSources(
   }: { readonly mergeBaseSha: string; readonly headSha: string; readonly files: SourceRequest[] },
 ): Map<string, LineSources> {
   const specs = files.map(({ basePath, filePath }) => ({
+    filePath,
     base: `${mergeBaseSha}:${String(basePath)}`,
     head: `${headSha}:${filePath}`,
   }));
@@ -106,9 +110,9 @@ function committedSources(
     specs.flatMap(({ base, head }) => [base, head]),
   );
   return new Map(
-    files.map(({ filePath }, index): [string, LineSources] => [
+    specs.map(({ filePath, base, head }): [string, LineSources] => [
       filePath,
-      { base: texts.get(specs[index]?.base ?? ''), head: texts.get(specs[index]?.head ?? '') },
+      { base: texts.get(base), head: texts.get(head) },
     ]),
   );
 }
@@ -118,7 +122,7 @@ function onlyFilesInside(diffText: string, projectRelativePath: string): string 
     return diffText;
   }
   return diffText
-    .split(/^(?=diff --git )/m)
+    .split(DIFF_SECTION_START)
     .filter((section) => sectionIsInside(section, projectRelativePath))
     .join('');
 }
@@ -137,7 +141,7 @@ export function parseChangedLines(
   readSources?: ReadSources,
 ): Map<string, ChangedFile> {
   const sections = diffText
-    .split(/^(?=diff --git )/m)
+    .split(DIFF_SECTION_START)
     .map(parseFileSection)
     .filter((section) => section !== undefined);
   const sources = readSources?.(sections.filter(isAlignable)) ?? new Map<string, LineSources>();
@@ -211,7 +215,7 @@ function insertedLines(hunks: readonly Hunk[]): number[] {
       .flatMap(({ base, head }) =>
         beyondReplacedOffsets(base.count, head.count).map((offset) => head.start + offset),
       ),
-    ...unpaired.flatMap((index) => added[index]?.line ?? []),
+    ...unpaired.map((index) => present(added[index]).line),
   ].toSorted((left, right) => left - right);
 }
 

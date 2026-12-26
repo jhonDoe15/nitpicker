@@ -1,11 +1,16 @@
-import { mkdirSync, utimesSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { useProjectFixtures } from '../../core/diff/git/test-support/projects/project-fixtures.mts';
-import { cachedTree, withFrozenListings } from './listing-cache.mts';
+import {
+  ageTree,
+  useProjectFixtures,
+} from '../../core/diff/git/test-support/projects/project-fixtures.mts';
+import { projectFilePaths, projectFilesUnderEach } from './project-files.mts';
+import { cachedTree } from './listing-cache.mts';
+import { withFrozenListings } from './scope/frozen-checks.mts';
 import type { ListedEntry, TreeListing } from './project-files-types.mts';
 
-const { temporaryRoot } = useProjectFixtures();
+const { gitProject, temporaryRoot } = useProjectFixtures();
 
 const ORIGINAL_TIME = 1_600_000_000.5;
 const FIRST_CHANGE = 1_600_000_100.5;
@@ -23,6 +28,7 @@ function agedTop(): string {
 }
 
 function changeFolder(top: string, time: number): void {
+  writeFileSync(path.join(top, FOLDER, `${String(time)}.txt`), '');
   utimesSync(path.join(top, FOLDER), time, time);
 }
 
@@ -39,6 +45,17 @@ const LISTING: TreeListing = {
   submodules: new Set<string>(),
   gitPaths: [],
 };
+
+it('leaves a change in one folder alone when another folder is asked about', () => {
+  const top = agedTop();
+  const sources = sourcesOf(LISTING);
+  cachedTree(top, sources);
+  changeFolder(top, FIRST_CHANGE);
+
+  expect(cachedTree(top, sources, 'b')?.files).toEqual(LISTING.files);
+  expect(sources.relist).not.toHaveBeenCalled();
+  expect(cachedTree(top, sources, FOLDER)?.files).toEqual([NEW_FILE]);
+});
 
 describe('a frozen listing', () => {
   it('checks the listing at the first lookup, so a change made before the freeze is listed', () => {
@@ -106,5 +123,55 @@ describe('a frozen listing', () => {
 
     expect(trees.map((tree) => tree?.files)).toEqual([undefined, LISTING.files, LISTING.files]);
     expect(sources.load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a frozen listing asked about one folder at a time', () => {
+  function agedProject() {
+    const top = gitProject({ 'a/x/f.ts': '', 'b/h.ts': '' });
+    ageTree(top);
+    const [a, b, inner] = ['a', 'b', 'a/x'].map((folder) => path.join(top, ...folder.split('/')));
+    return { top, a: String(a), b: String(b), inner: String(inner) };
+  }
+
+  it('checks each folder at its own first lookup, however wide the repository is', () => {
+    const { a, b } = agedProject();
+
+    const files = withFrozenListings(() => {
+      projectFilePaths(a);
+      writeFileSync(path.join(b, 'new.ts'), '');
+      return projectFilePaths(b);
+    });
+
+    expect(files).toEqual(['h.ts', 'new.ts']);
+  });
+
+  it('keeps what it said about a folder when another folder makes it list everything again', () => {
+    const { top, a, b, inner } = agedProject();
+
+    const [first, later, inside] = withFrozenListings(() => {
+      const found = projectFilePaths(a);
+      writeFileSync(path.join(inner, 'new.ts'), '');
+      writeFileSync(path.join(top, 'root.ts'), '');
+      projectFilePaths(b);
+      return [found, projectFilePaths(a), projectFilePaths(inner)];
+    });
+
+    expect(later).toEqual(first);
+    expect(inside).toEqual(['f.ts']);
+    expect(projectFilePaths(a)).toEqual(['x/f.ts', 'x/new.ts']);
+  });
+
+  it('holds for all roots of one batch', () => {
+    const { a } = agedProject();
+
+    const files = projectFilesUnderEach([a, a], {
+      keepFile: () => {
+        writeFileSync(path.join(a, 'new.ts'), '');
+        return true;
+      },
+    });
+
+    expect(files).toEqual([path.join(a, 'x', 'f.ts'), path.join(a, 'x', 'f.ts')]);
   });
 });

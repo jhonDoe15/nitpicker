@@ -1,28 +1,21 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { presetToDeclare as untypedPresetToDeclare } from '../../configuration/project-checks/preset-detection.mts';
+import { presetToDeclare } from '../../configuration/project-checks/preset-detection.mts';
 import { parseConfigFile } from '../../configuration/layers/layers.mts';
 import { fieldOf, isPlainObject, messageOf } from '../../../shared/values/readers.mts';
 import type { PlanContext, PlanProject, ProjectEntry } from '../project-types.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
 import { readLayeredConfig } from '../../configuration/layers/read-layered.mts';
 import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
-import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
-import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
+import { isInside } from '../discovery/repository-files.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
-import { configuredJavaBuildTool } from '../../../languages/java/catalog/discovery/head-cone.mts';
+import { isTestPackage, setsTestRoots } from './layout/test-package.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
-const presetToDeclare: (
-  config: NitpickerConfig,
-  projectRoot: string,
-) => { readonly preset?: string } | undefined = untypedPresetToDeclare;
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (folder: string) => string },
-) => string = untypedContainedPath;
-const isInside: (directory: string, parent: string) => boolean = untypedIsInside;
+const { configuredJavaBuildTool } = DESCRIPTORS.java.discovery;
 
 const ROOT_REPORT_FOLDER = '_root';
 
@@ -100,39 +93,36 @@ type OverlayInput = {
   readonly companion: boolean;
 };
 
+function presetPart(
+  { preset, detectedPreset }: ProjectEntry,
+  absolute: string,
+): Pick<ProjectOverlay, 'preset' | 'declared'> {
+  if (preset !== undefined) {
+    return { preset, declared: true };
+  }
+  const detected = detectedPreset ?? presetToDeclare({}, absolute)?.preset;
+  return detected === undefined ? {} : { preset: detected };
+}
+
 function overlayOf(
   entry: ProjectEntry,
   { absolute, root, excludes, companion }: OverlayInput,
 ): ProjectOverlay | undefined {
-  const preset = entry.preset === undefined ? presetToDeclare({}, absolute)?.preset : entry.preset;
-  const declared = entry.preset !== undefined;
-  const inherits =
-    entry.path === '.' ? undefined : path.relative(absolute, root).split(path.sep).join('/');
   const settings = companionSettings(entry, { absolute, companion });
-  const extra = {
+  const overlay: ProjectOverlay = {
+    ...presetPart(entry, absolute),
+    ...(excludes.length === 0 ? {} : { exclude: excludes }),
+    ...(entry.path === '.' ? {} : { inherits: posixRelative(absolute, root) }),
     ...(companion ? { companion } : {}),
     ...(entry.later === true ? { repositoryChecks: false as const } : {}),
     ...(settings === undefined ? {} : { settings }),
   };
-  if (
-    preset === undefined &&
-    excludes.length === 0 &&
-    inherits === undefined &&
-    Object.keys(extra).length === 0
-  ) {
-    return undefined;
-  }
-  return {
-    ...(preset === undefined ? {} : { preset, ...(declared ? { declared } : {}) }),
-    ...(excludes.length === 0 ? {} : { exclude: excludes }),
-    ...(inherits === undefined ? {} : { inherits }),
-    ...extra,
-  };
+  return Object.keys(overlay).length === 0 ? undefined : overlay;
 }
 
 function sharedFilesOf(absolute: string, repositoryRoot: string): string[] {
   return sharedConfigFiles(absolute, { repositoryRoot }).map(({ file }) =>
-    path.relative(repositoryRoot, file).split(path.sep).join('/'),
+    posixRelative(repositoryRoot, file),
   );
 }
 
@@ -161,12 +151,6 @@ function presetOf(loaded: Loaded, overlay: ProjectOverlay | undefined): string {
   return loaded.config?.preset ?? overlay?.preset ?? DEFAULT_PRESET;
 }
 
-const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e']);
-
-function isTestPackage(folder: string): boolean {
-  return TEST_FOLDERS.has(folder.replace(/\/.*$/u, ''));
-}
-
 function rootsToDerive(
   entry: ProjectEntry,
   { absolute, overlay }: { absolute: string; overlay: ProjectOverlay | undefined },
@@ -181,12 +165,12 @@ function rootsToDerive(
 function withSourceRoots(
   overlay: ProjectOverlay | undefined,
   roots: readonly string[],
-  folder: string,
+  { folder, config }: { folder: string; config: NitpickerConfig | undefined },
 ): ProjectOverlay {
   const settings = overlay?.settings ?? {};
   const declared = fieldOf(settings, 'layout');
   const declaredLayout = isPlainObject(declared) ? declared : undefined;
-  const testPackage = isTestPackage(folder) && fieldOf(declaredLayout, 'testRoots') === undefined;
+  const testPackage = isTestPackage(folder) && !setsTestRoots(declaredLayout, config);
   const layout = testPackage
     ? { ...declaredLayout, sourceRoots: ['.'], testRoots: ['.'] }
     : { ...declaredLayout, sourceRoots: roots };
@@ -206,7 +190,7 @@ function withDerivedRoots(
   if (roots === undefined) {
     return { overlay, loaded };
   }
-  const derived = withSourceRoots(overlay, roots, entry.path);
+  const derived = withSourceRoots(overlay, roots, { folder: entry.path, config: loaded.config });
   return {
     overlay: derived,
     loaded: loadSettings(absolute, derived, repositoryRoot),

@@ -1,7 +1,7 @@
-import { GO_LINTER_TOOLS } from '../../../../../languages/go/catalog/go-config.mts';
+import { languageLintTools } from '../../../../languages/descriptors.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
-const goLinterTools: readonly string[] = GO_LINTER_TOOLS;
+const LANGUAGE_LINT_TOOLS: readonly string[] = languageLintTools();
 
 const AREA_TOOLS: readonly (readonly [string, readonly string[]])[] = [
   [
@@ -36,7 +36,7 @@ const AREA_TOOLS: readonly (readonly [string, readonly string[]])[] = [
       'detekt',
       'ktlint',
       'kotlin-source',
-      ...goLinterTools,
+      ...LANGUAGE_LINT_TOOLS,
       'clippy',
       'rustc',
       'coding-standards',

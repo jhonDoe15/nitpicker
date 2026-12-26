@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import type {
@@ -10,11 +10,11 @@ import type {
   ProjectPlan,
   ReplaceEdit,
 } from '../../typed/project-types.mts';
-import { productionScope, verifyEdits, withProject } from '../../typed/project-views.mts';
+import { productionScope, withProject } from '../../model/project-model.mts';
+import { verifyEdits } from '../../edits/verify-edits.mts';
 import {
   extractEnv,
   type Candidate,
-  type ExtractEnv,
   type Extracted,
   type Found,
   type Strategy,
@@ -25,7 +25,6 @@ import { nearDuplicateMatches } from '../../../../../../shared/rules/near-duplic
 import type { FactUnit } from '../../../../../../shared/rules/facts/typed/fact-types.mts';
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 type ReuseModules = {
   readonly units: {
@@ -57,13 +56,14 @@ function reuseModules(): ReuseModules {
       path.join(import.meta.dirname, '../../../../preset/structure/reuse/reuse-paths.mjs'),
     ),
   );
-  if (!(isUnitsModule(loadedUnits) && isPathsModule(loadedPaths))) {
+  return checkedReuseModules(loadedUnits, loadedPaths);
+}
+
+export function checkedReuseModules(units: unknown, paths: unknown): ReuseModules {
+  if (!(isUnitsModule(units) && isPathsModule(paths))) {
     throw new TypeError('The reuse modules do not load');
   }
-  return {
-    units: loadedUnits,
-    paths: loadedPaths,
-  };
+  return { units, paths };
 }
 
 export function unitNodeOf(found: Found, unit: { readonly name: string }): UnitNode {
@@ -74,15 +74,14 @@ export function unitNodeOf(found: Found, unit: { readonly name: string }): UnitN
   return node;
 }
 
-function foundIn(project: Project, name: string, context: FixContext): Found {
-  const sourceFile = project.sourceFile(name);
+function foundIn(sourceFile: TypeScript.SourceFile, name: string, context: FixContext): Found {
   const { nearDuplicateUnits, nearDuplicateUnitNodes } = reuseModules().units;
-  const units = sourceFile === undefined ? [] : nearDuplicateUnits(sourceFile, name);
+  const units = nearDuplicateUnits(sourceFile, name);
   const isExcepted = context.inputs?.isExcepted ?? (() => false);
   return {
     matches: nearDuplicateMatches(units, { isExcepted }),
     units,
-    nodes: sourceFile === undefined ? [] : nearDuplicateUnitNodes(sourceFile),
+    nodes: nearDuplicateUnitNodes(sourceFile),
   };
 }
 
@@ -91,15 +90,18 @@ const WIDENED =
 
 type Verified = Planned<ReplaceEdit> & { readonly note?: string };
 
-function verified(planned: Extracted, env: ExtractEnv): Verified {
+export function verified(
+  planned: Extracted,
+  unsafeOf: (edits: readonly ReplaceEdit[]) => string | undefined,
+): Verified {
   if (planned.edits === undefined) {
     return { declined: planned.declined };
   }
-  const unsafe = verifyEdits(env.context, env.project, planned.edits);
+  const unsafe = unsafeOf(planned.edits);
   if (unsafe === undefined || planned.widened === undefined) {
     return unsafe === undefined ? { edits: planned.edits } : { declined: unsafe };
   }
-  const widenedUnsafe = verifyEdits(env.context, env.project, planned.widened);
+  const widenedUnsafe = unsafeOf(planned.widened);
   return widenedUnsafe === undefined
     ? { edits: planned.widened, note: WIDENED }
     : { declined: widenedUnsafe };
@@ -112,7 +114,7 @@ function outcomeWithNote(candidate: Candidate, result: Verified) {
     : { fix: { ...outcome.fix, note: result.note } };
 }
 
-function planFile<C extends Candidate, Input>(
+export function planFile<C extends Candidate, Input>(
   name: string,
   run: { project: Project; context: FixContext; strategy: Strategy<C, Input> },
 ): ProjectPlan {
@@ -128,12 +130,15 @@ function planFile<C extends Candidate, Input>(
     path: name,
     checker: project.program.getTypeChecker(),
   });
-  const found = foundIn(project, name, context);
+  const found = foundIn(sourceFile, name, context);
+  function unsafeOf(edits: readonly ReplaceEdit[]): string | undefined {
+    return verifyEdits(context, project, edits);
+  }
   const { candidates, notes } = strategy.candidatesOf(found.matches);
   const outcomes = candidates.map((candidate) =>
     outcomeWithNote(
       candidate,
-      verified(strategy.extract(strategy.inputOf(candidate, found), env), env),
+      verified(strategy.extract(strategy.inputOf(candidate, found), env), unsafeOf),
     ),
   );
   return collected(outcomes, notes);

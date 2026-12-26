@@ -1,17 +1,15 @@
 //! The JavaScript coercions `getStaticValue` relies on when it runs an operator on the values it found.
 use super::Js;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::strings::is_space;
+use crate::typescript::support::numbers::js_number;
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
-fn radix_number(digits: &str, radix: u32) -> f64 {
+pub fn radix_number(digits: &str, radix: u32) -> f64 {
     if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
         return f64::NAN;
     }
-    digits.chars().fold(0.0, |total, digit| total * f64::from(radix) + f64::from(digit.to_digit(radix).unwrap_or(0)))
+    digits.chars().fold(0.0, |total, digit| {
+        total * f64::from(radix) + f64::from(digit.to_digit(radix).unwrap_or(0))
+    })
 }
 
 fn is_decimal(text: &str) -> bool {
@@ -31,7 +29,7 @@ fn is_decimal(text: &str) -> bool {
 
 /// `Number(text)`: StringToNumber.
 pub fn string_number(text: &str) -> f64 {
-    let trimmed = text.trim_matches(is_js_space);
+    let trimmed = text.trim_matches(is_space);
     if trimmed.is_empty() {
         return 0.0;
     }
@@ -71,10 +69,13 @@ pub fn string_of(value: &Js) -> Option<String> {
         Js::Num(number) => js_number(*number),
         Js::Str(text) => text.clone(),
         Js::Array(items) => {
-            let parts: Option<Vec<String>> = items.iter().map(|item| match item {
-                Js::Undefined | Js::Null => Some(String::new()),
-                other => string_of(other),
-            }).collect();
+            let parts: Option<Vec<String>> = items
+                .iter()
+                .map(|item| match item {
+                    Js::Undefined | Js::Null => Some(String::new()),
+                    other => string_of(other),
+                })
+                .collect();
             parts?.join(",")
         }
         Js::Object(_) => "[object Object]".to_string(),
@@ -142,9 +143,8 @@ pub fn strictly_equal(left: &Js, right: &Js) -> Option<bool> {
 
 /// `==`: IsLooselyEqual.
 pub fn loosely_equal(left: &Js, right: &Js) -> Option<bool> {
-    let nullish = |value: &Js| matches!(value, Js::Undefined | Js::Null);
-    if nullish(left) || nullish(right) {
-        return Some(nullish(left) && nullish(right));
+    if left.is_nullish() || right.is_nullish() {
+        return Some(left.is_nullish() && right.is_nullish());
     }
     let object = |value: &Js| matches!(value, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_));
     match (left, right) {
@@ -163,5 +163,9 @@ pub fn less_than(left: &Js, right: &Js) -> Option<Option<bool>> {
         return Some(Some(one.encode_utf16().lt(other.encode_utf16())));
     }
     let (one, other) = (number_of(&left)?, number_of(&right)?);
-    Some(if one.is_nan() || other.is_nan() { None } else { Some(one < other) })
+    Some(if one.is_nan() || other.is_nan() {
+        None
+    } else {
+        Some(one < other)
+    })
 }

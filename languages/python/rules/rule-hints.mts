@@ -1,5 +1,6 @@
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
-import { definedField, exceptionRoute } from './typed/route-views.mts';
+import { definedField } from '../../../shared/messages/messages.mts';
+import { exceptionRoute } from '../../../shared/exceptions/rule-names.mts';
 import type { HintData, RuleHint } from './hints/hint-types.mts';
 import type { IngestedFinding } from '../ingest/typed/ingest-types.mts';
 import type { Libraries } from './libraries/typed/library-types.mts';
@@ -190,7 +191,10 @@ export function hintFor(finding: HintTarget): RuleHint | undefined {
 
 const PYTHON_EXCEPTIONS_KEY = 'python.exceptions';
 
-type DescribeOptions = { readonly libraries?: Libraries; readonly data?: HintData };
+type DescribeOptions = {
+  readonly libraries?: Libraries | undefined;
+  readonly data?: HintData | undefined;
+};
 
 export function describeRuleFinding(
   rule: string,
@@ -233,10 +237,6 @@ function allowedText(
     ? hint.allowed(finding.subject ?? '', libraries, finding.path)
     : hint.allowed;
 }
-
-export const PYTHON_RULES_IDS = RULE_HINTS.filter(({ tool }) => tool === RULES_TOOL).flatMap(
-  ({ rules }) => rules ?? [],
-);
 
 function canBeLifted(finding: IngestedFinding): boolean {
   return (

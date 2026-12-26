@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { closingOrEnd } from '../../source/frames/bracket-depths.mts';
 import { offsetOf, pathInside, readJavaSource } from '../../adapters/review-rules/java-sources.mts';
 
@@ -5,7 +6,7 @@ type FanOutFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
+  readonly message?: string | undefined;
   readonly location?: { readonly line?: number } | undefined;
 };
 type StreamSite = { match: RegExpExecArray; receiver: string };
@@ -70,7 +71,7 @@ function loopCollection(window: string): string | undefined {
   const header = window.slice(open + 1, closingOf(window, open));
   const indexed = INDEXED.exec(`${header};`);
   if (indexed !== null) {
-    return sizeOwner(indexed[1] ?? '');
+    return sizeOwner(String(indexed[1]));
   }
   let depth = 0;
   for (const [index, character] of Array.from(header).entries()) {
@@ -106,7 +107,7 @@ function streamCollection(window: string): string | undefined {
   if (site === undefined || site.receiver === '') {
     return undefined;
   }
-  if (SUBMITTERS.has(site.match[1] ?? '')) {
+  if (SUBMITTERS.has(String(site.match[1]))) {
     const open = site.match.index + site.match[0].length - 1;
     return window.slice(open + 1, closingOf(window, open));
   }
@@ -143,13 +144,14 @@ export function withFanOutDetails<Finding extends FanOutFinding>(
   }
   return findings.map((finding) => {
     const line = finding.location?.line;
-    if (!isFanOut(finding) || line === undefined || !finding.message.startsWith(FAN_OUT_LEAD)) {
+    const message = textOf(finding.message);
+    if (!isFanOut(finding) || line === undefined || !message.startsWith(FAN_OUT_LEAD)) {
       return finding;
     }
     const text = readJavaSource(pathInside(projectRoot, finding.path));
     const detail = text === undefined ? undefined : fanOutDetail(text, line);
     return detail === undefined
       ? finding
-      : { ...finding, message: detail + finding.message.slice(FAN_OUT_LEAD.length) };
+      : { ...finding, message: detail + message.slice(FAN_OUT_LEAD.length) };
   });
 }

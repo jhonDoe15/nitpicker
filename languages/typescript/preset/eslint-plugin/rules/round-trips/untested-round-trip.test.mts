@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterEach, describe, expect, it } from 'vitest';
-import { rule } from './untested-round-trip.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('untested-round-trip');
 
 const roots: string[] = [];
 const CODEC = [
@@ -39,7 +40,7 @@ function reported(root: string, code: string, file = 'src/codec.ts') {
   const config: Linter.Config = {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { local: { rules: { 'untested-round-trip': ruleModule(rule) } } },
+    plugins: { local: { rules: { 'untested-round-trip': rule } } },
     rules: { 'local/untested-round-trip': 'error' },
   };
   return new Linter({ cwd: root })
@@ -110,6 +111,7 @@ describe('untested-round-trip', () => {
       'export function from(value: string): string { return value; }',
       'export function parseDate(text: string): string { return text; }',
       'export function formatTime(value: string): string { return value; }',
+      'export const LIMIT = 5;',
     ].join('\n');
 
     expect(reported(root, code)).toEqual([]);
@@ -161,5 +163,31 @@ describe('untested-round-trip', () => {
     expect(reported(root, code).map((found) => found.split(' turn ')[0])).toEqual([
       '2 encodeName and decodeName',
     ]);
+  });
+});
+
+describe('untested-round-trip with helpers and links', () => {
+  const found = (root: string) => reported(root, CODEC).map((line) => line.split(' turn ')[0]);
+  const none = ['2 encodeToken and decodeToken', '6 Order.toJson and Order.fromJson'];
+
+  it('follows a helper written as a function expression', () => {
+    const root = project({
+      'test/codec.test.ts': [
+        "import { decodeToken, encodeToken, Order } from '../src/codec';",
+        "const token = function () { return decodeToken(encodeToken('a')); };",
+        'const order = function () { return Order.fromJson(new Order(1).toJson()); };',
+        "it('round-trips', () => { expect(token()).toBe('a'); expect(order().total).toBe(1); });",
+      ].join('\n'),
+    });
+
+    expect(found(root)).toEqual([]);
+  });
+
+  it('ignores a link that leads to nothing or to a file', () => {
+    const root = project({ 'src/.keep': '', 'notes.txt': '' });
+    symlinkSync(path.join(root, 'gone'), path.join(root, 'broken'));
+    symlinkSync(path.join(root, 'notes.txt'), path.join(root, 'linked.txt'));
+
+    expect(found(root)).toEqual(none);
   });
 });

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   globSync,
   mkdirSync,
   mkdtempSync,
@@ -15,26 +16,21 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import nodeModule from 'node:module';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  PACKAGE_ROOT,
-  resolveTool as untypedResolveTool,
-} from '../../../core/tooling/tool-resolution.mts';
-import { parseJson } from '../../../shared/values/readers.mts';
+import { PACKAGE_ROOT, resolveTool } from '../../../core/tooling/tool-resolution.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { typescriptApi } from '../adapters/typed/typescript-program.mts';
 import {
   apiResolution,
+  drivesApi,
   errorCode,
   hasJavaScriptApi,
+  KEEP_PROJECT_TYPESCRIPT,
+  NITPICKER_LOADER_PACKAGES,
   redirectTypeScriptApi,
   supportsRedirect,
-  withRedirectPreload as untypedWithRedirectPreload,
+  withRedirectPreload,
 } from './api-redirect.mts';
 import { redirectToBundledTypeScriptApi, selectTypeScriptApi } from './api-selection.mts';
-
-const resolveTool: (name: string) => { readonly root: string; readonly version: string } =
-  untypedResolveTool;
-const withRedirectPreload: (nodeOptions: string | undefined, apiRoot: string) => string =
-  untypedWithRedirectPreload;
 
 const probe = vi.hoisted(() => {
   const state: { override: (() => string | undefined) | undefined } = { override: undefined };
@@ -71,13 +67,48 @@ function notFound(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
 
-function resolverOf(files: Readonly<Record<string, string>>): NodeJS.RequireResolve {
-  function resolve(specifier: string): string {
+function resolverOf(files: Readonly<Record<string, string>>): (specifier: string) => string {
+  return function resolve(specifier) {
     const found = files[specifier];
     if (found === undefined) throw notFound('MODULE_NOT_FOUND');
     return found;
+  };
+}
+
+function olderTypeScript(version: string): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker old typescript-'));
+  mkdirSync(path.join(root, 'lib'));
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }));
+  writeFileSync(path.join(root, 'lib/typescript.js'), '');
+  return path.join(root, 'lib/typescript.js');
+}
+
+function manifestAt(directory: string): unknown {
+  return parseJson(readFileSync(path.join(directory, 'package.json'), 'utf8'));
+}
+
+function typeScriptReaders(): string[] {
+  const root = path.resolve(import.meta.dirname, '../../..');
+  const pending = Object.keys(fieldsOf(fieldOf(manifestAt(root), 'dependencies')));
+  const seen = new Set<string>();
+  const readers: string[] = [];
+  for (const name of pending) {
+    const installed = path.join(root, 'node_modules', name);
+    if (seen.has(name) || !existsSync(path.join(installed, 'package.json'))) {
+      continue;
+    }
+    seen.add(name);
+    const manifest = manifestAt(installed);
+    const optional = fieldOf(manifest, 'peerDependenciesMeta');
+    const needed = ['dependencies', 'peerDependencies']
+      .flatMap((field) => Object.keys(fieldsOf(fieldOf(manifest, field))))
+      .filter((dependency) => fieldOf(fieldOf(optional, dependency), 'optional') !== true);
+    if (needed.includes('typescript')) {
+      readers.push(name);
+    }
+    pending.push(...needed);
   }
-  return Object.assign(resolve, { paths: (): string[] => [] });
+  return readers;
 }
 
 function supports(versions: { readonly node: string }, hooks: unknown): unknown {
@@ -116,6 +147,41 @@ describe('choosing the TypeScript API nitpicker reads source files with', () => 
 
     expect(hasJavaScriptApi(nativeMain)).toBe(false);
     expect(selectTypeScriptApi(resolve, nativeRoot)).toEqual({ file: bundledFile, bundled: true });
+  });
+
+  it('uses the bundled TypeScript 6 when the installed one is older than 5.7', () => {
+    const old = olderTypeScript('5.4.5');
+    const resolve = resolverOf({ typescript: old, 'typescript-js-api': bundledFile });
+
+    expect(selectTypeScriptApi(resolve, nativeRoot)).toEqual({ file: bundledFile, bundled: true });
+    expect(drivesApi(old)).toBe(false);
+    expect(drivesApi(olderTypeScript('5.7.0'))).toBe(true);
+  });
+
+  it('finds the bundled API by its own name where the installed one cannot be driven', () => {
+    expect(selectTypeScriptApi(undefined, nativeRoot)).toEqual({
+      file: bundledFile,
+      bundled: true,
+    });
+  });
+
+  it('takes the bundled API from inside the package where the compiler ships there', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker shipped compiler-'));
+    mkdirSync(path.join(root, 'compilers/typescript6'), { recursive: true });
+    writeFileSync(path.join(root, 'compilers/typescript6/package.json'), '{}');
+
+    expect(selectTypeScriptApi(undefined, nativeRoot, root)).toEqual({
+      file: path.join(root, 'compilers/typescript6/lib/typescript.js'),
+      bundled: true,
+    });
+  });
+
+  it('keeps an older installed TypeScript where Node.js cannot redirect', () => {
+    vi.spyOn(process, 'versions', 'get').mockReturnValue({ ...process.versions, node: '20.0.0' });
+    const old = olderTypeScript('5.4.5');
+    const resolve = resolverOf({ typescript: old, 'typescript-js-api': bundledFile });
+
+    expect(selectTypeScriptApi(resolve, bundledRoot)).toEqual({ file: old, bundled: false });
   });
 
   it('uses the bundled TypeScript 6 when no typescript is installed', () => {
@@ -203,6 +269,10 @@ describe('redirecting a process to the bundled API', () => {
 });
 
 describe('the resolve hook for TypeScript 7 projects', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   const resolve = apiResolution(bundledRoot);
   function toNative(): Resolved {
     return { url: pathToFileURL(nativeMain).href };
@@ -256,6 +326,27 @@ describe('the resolve hook for TypeScript 7 projects', () => {
     expect(resolve('typescript/package.json', dependency, () => installed)).toBe(installed);
     expect(resolve('typescript-eslint', dependency, () => other)).toBe(other);
     expect(() => resolve('typescript', dependency, broken)).toThrow('ERR_INVALID_PACKAGE_CONFIG');
+  });
+
+  it("redirects only the packages nitpicker loads an older project's TypeScript through", () => {
+    const old = { url: pathToFileURL(olderTypeScript('5.4.5')).href };
+    const runner = { parentURL: 'file:///project/node_modules/ts-jest/dist/index.js' };
+
+    expect(resolve('typescript', dependency, () => old)).toEqual(redirected('lib/typescript.js'));
+    expect(resolve('typescript', runner, () => old)).toBe(old);
+  });
+
+  it("keeps the project's TypeScript in a process that runs its tests", () => {
+    const old = { url: pathToFileURL(olderTypeScript('5.4.5')).href };
+    vi.stubEnv(KEEP_PROJECT_TYPESCRIPT, '1');
+
+    expect(resolve('typescript', dependency, () => old)).toBe(old);
+  });
+
+  it('counts every package nitpicker installs that reads TypeScript as one of its loaders', () => {
+    const loaders = new RegExp(`^(?:${NITPICKER_LOADER_PACKAGES.join('|')})$`, 'u');
+
+    expect(typeScriptReaders().filter((name) => !loaders.test(name))).toEqual([]);
   });
 
   it('adds the preload to NODE_OPTIONS once, after the options already set', () => {

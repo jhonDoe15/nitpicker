@@ -62,18 +62,26 @@ const SCAN: DistributionScan = {
 const DECLARED: DeclaredNames = {
   manifest: 'pyproject.toml',
   dependencies: [
-    { name: 'scikit-learn', normalized: 'scikit-learn', group: 'optional', file: 'pyproject.toml' },
+    {
+      name: 'scikit-learn',
+      normalized: 'scikit-learn',
+      group: 'optional',
+      file: 'pyproject.toml',
+      versions: '',
+    },
     {
       name: 'markdown-it-py',
       normalized: 'markdown-it-py',
       group: 'production',
       file: 'pyproject.toml',
+      versions: '',
     },
     {
       name: 'python-dateutil',
       normalized: 'python-dateutil',
       group: 'optional',
       file: 'pyproject.toml',
+      versions: '',
     },
   ],
 };
@@ -282,7 +290,13 @@ describe('Python unresolved imports', () => {
     const declared = {
       manifest: 'pyproject.toml',
       dependencies: ['pillow', 'opencv-python-headless', 'pywin32', 'django-environ'].map(
-        (name) => ({ name, normalized: name, group: 'optional', file: 'pyproject.toml' }),
+        (name) => ({
+          name,
+          normalized: name,
+          group: 'optional',
+          file: 'pyproject.toml',
+          versions: '',
+        }),
       ),
     };
     const files = {
@@ -367,6 +381,39 @@ describe('Python unresolved imports', () => {
 
     expect(summary(findingsFor(imports, { modules }))).toEqual([
       ['src/app/orders.py', 'unresolved:reqeusts', 2],
+    ]);
+  });
+});
+
+describe('a scan and a report that leave parts out', () => {
+  it('probes nothing without scanned imports', () => {
+    expect(probedTops({})).toEqual([]);
+  });
+
+  it('checks the project modules when the scan lists only what is importable', () => {
+    const projectRoot = directory(FILES);
+    const imports = {
+      modules: MODULES,
+      imports: { 'src/app/orders.py': [{ level: 0, module: JSON_NULL, names: ['app.gone'] }] },
+    };
+
+    expect(
+      unresolvedImportFindings({
+        projectRoot,
+        imports,
+        scan: { importable: [] },
+        declared: DECLARED,
+      }),
+    ).toEqual([
+      {
+        tool: 'dependencies',
+        rule: 'unresolved-import',
+        path: 'src/app/orders.py',
+        identity: 'unresolved:app.gone',
+        classification: 'enforceable',
+        message:
+          'Import app.gone resolves to no module or package. Fix the module name, or install the package and list it in pyproject.toml',
+      },
     ]);
   });
 });

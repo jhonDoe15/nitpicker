@@ -1,9 +1,7 @@
 import {
   TROUBLESHOOTING_ANCHORS,
-  failureText as untypedFailureText,
+  failureText,
 } from '../../../../shared/messages/troubleshooting.mts';
-
-const failureText: (error: unknown, anchor: string) => string = untypedFailureText;
 
 export const PEER_TOOLS = [
   '@types/node',
@@ -17,7 +15,7 @@ const MISSING_PACKAGE = /Cannot find (?:package|module) '([^']+)' imported from/
 
 function packageOf(specifier: string): string {
   const segments = specifier.split('/');
-  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : (segments[0] ?? '');
+  return segments.slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
 }
 
 function failureAnchor(message: string): string {

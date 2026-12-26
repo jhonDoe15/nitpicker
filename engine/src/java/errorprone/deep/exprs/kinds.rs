@@ -1,4 +1,5 @@
 //! The tree kinds of operators and literals.
+use crate::engine::source::children;
 use tree_sitter::Node;
 
 pub fn binary_kind(operator: &str) -> &'static str {
@@ -46,10 +47,18 @@ pub fn literal_kind(node: Node, text: &str) -> Option<&'static str> {
     let long = text.ends_with(['l', 'L']);
     Some(match node.kind() {
         "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
-            if long { "LONG_LITERAL" } else { "INT_LITERAL" }
+            if long {
+                "LONG_LITERAL"
+            } else {
+                "INT_LITERAL"
+            }
         }
         "decimal_floating_point_literal" | "hex_floating_point_literal" => {
-            if text.ends_with(['f', 'F']) { "FLOAT_LITERAL" } else { "DOUBLE_LITERAL" }
+            if text.ends_with(['f', 'F']) {
+                "FLOAT_LITERAL"
+            } else {
+                "DOUBLE_LITERAL"
+            }
         }
         "true" | "false" => "BOOLEAN_LITERAL",
         "character_literal" => "CHAR_LITERAL",
@@ -57,4 +66,16 @@ pub fn literal_kind(node: Node, text: &str) -> Option<&'static str> {
         "null_literal" => "NULL_LITERAL",
         _ => return None,
     })
+}
+
+/// `++` or `--`, before or after its operand.
+pub fn update_kind(node: Node, text: &str) -> &'static str {
+    let first = children(node).into_iter().next();
+    let prefix = first.is_some_and(|part| matches!(part.kind(), "++" | "--"));
+    match (prefix, text.contains("++")) {
+        (true, true) => "PREFIX_INCREMENT",
+        (true, false) => "PREFIX_DECREMENT",
+        (false, true) => "POSTFIX_INCREMENT",
+        (false, false) => "POSTFIX_DECREMENT",
+    }
 }

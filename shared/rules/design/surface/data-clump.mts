@@ -1,5 +1,7 @@
+import { addToGroup } from '../../../lists/lists.mts';
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { quoted } from '../design-finding.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import { listSites, siteText } from '../design-index.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
@@ -70,6 +72,13 @@ const COORDINATE_NAMES = new Set(
   ]),
 );
 
+const TEXT_TYPES = new Set(['string', 'str', 'String']);
+const SCANNED_TEXT = /^(?:text|source|code|content|contents|input|haystack|str)$/iu;
+const SCAN_DELIMITER =
+  /^(?:pair|open|close|opener|closer|brackets?|delimiters?|separator|quote|needle)$/iu;
+const SCAN_POSITION =
+  /^(?:(?:open|close|start|end|from|to|begin)(?:Index|Offset|_index|_offset)?|index|offset|pos|position|at|cursor)$/iu;
+
 function parameterKeys(callable: DesignCallable): string[] {
   return (callable.params ?? [])
     .slice(0, MAX_PARAMS)
@@ -96,17 +105,30 @@ function isNumericKernel(keys: readonly string[]): boolean {
   });
 }
 
+function isTextScan(keys: readonly string[]): boolean {
+  const parts = keys.map((key) => key.split(': '));
+  const texts = parts.filter(([, type = '']) => TEXT_TYPES.has(type)).map(([name = '']) => name);
+  const numbers = parts.filter(([, type = '']) => NUMERIC_TYPES.has(type));
+  return (
+    texts.length + numbers.length === parts.length &&
+    numbers.length > 0 &&
+    numbers.every(([name = '']) => SCAN_POSITION.test(name)) &&
+    texts.some((name) => SCANNED_TEXT.test(name)) &&
+    texts.every((name) => SCANNED_TEXT.test(name) || SCAN_DELIMITER.test(name))
+  );
+}
+
 function candidateSets(sites: readonly ClumpSite[]): string[][] {
   const supporters = new Map<string, ClumpSite[]>();
   for (const site of sites) {
     for (const triple of triples(site.keys)) {
       const key = triple.join('\0');
-      supporters.set(key, [...(supporters.get(key) ?? []), site]);
+      addToGroup(supporters, key, site);
     }
   }
   const sets = new Map<string, string[]>();
   for (const group of supporters.values()) {
-    const shared = (group[0]?.keys ?? []).filter((key) =>
+    const shared = present(group[0]).keys.filter((key) =>
       group.every((site) => site.keys.includes(key)),
     );
     sets.set(shared.join('\0'), shared);
@@ -119,10 +141,15 @@ function supportOf(keys: readonly string[], sites: readonly ClumpSite[]): ClumpS
 }
 
 function existingOwner(keys: readonly string[], index: DesignIndex): DesignType | undefined {
-  const names = keys.map((key) => key.split(': ')[0] ?? '');
-  return index.types.find(({ kind, fields = [] }) => {
+  const names = keys.map((key) => key.slice(0, key.indexOf(': ')));
+  return index.types.find(({ kind, fields = [], supertypes = [] }) => {
     const fieldNames = new Set(fields.map((field) => field.name));
-    return (kind === 'data' || kind === 'class') && names.every((name) => fieldNames.has(name));
+    return (
+      (kind === 'data' || kind === 'class') &&
+      supertypes.length === 0 &&
+      fieldNames.size === names.length &&
+      names.every((name) => fieldNames.has(name))
+    );
   });
 }
 
@@ -135,10 +162,7 @@ function clumpFinding(
       left.callable.file.localeCompare(right.callable.file) ||
       left.callable.line - right.callable.line,
   );
-  const [first] = ordered;
-  if (first === undefined) {
-    return [];
-  }
+  const first = present(ordered[0]);
   const owner = existingOwner(keys, index);
   const ownerText =
     owner === undefined
@@ -172,7 +196,8 @@ export function dataClumpFindings(index: DesignIndex, finding: DesignFinding): F
       support.length >= MIN_SITES &&
       modules >= MIN_MODULES &&
       !covered &&
-      !isNumericKernel(keys)
+      !isNumericKernel(keys) &&
+      !isTextScan(keys)
     ) {
       reported.push({ keys, support });
     }

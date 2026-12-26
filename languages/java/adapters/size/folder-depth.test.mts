@@ -8,11 +8,7 @@ const source = (packagePath: string, name = 'A.java') => ({
 });
 const findings = (
   entries: ReturnType<typeof source>[],
-  options: {
-    readonly thresholds?: unknown;
-    readonly exceptions?: unknown;
-    readonly rootEntries?: ReturnType<typeof source>[];
-  } = {},
+  options: Partial<Parameters<typeof javaFolderDepthFindings>[1]> = {},
 ) => javaFolderDepthFindings(entries, { analyzerName: 'structure', ...options });
 
 describe('Java folder depth', () => {
@@ -30,6 +26,18 @@ describe('Java folder depth', () => {
     expect(finding?.message).toBe(
       'Package is 5 levels below the root package (limit 4). Keep packages at most 4 levels below the root package: group by responsibility instead of nesting. If this is intended, add {"rule":"folder-depth-limit","paths":["src/main/java/com/example/shop/a/b/c/d/e/**"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
+  });
+
+  it('keeps generated sources out of the root package and the depth of hand-written packages', () => {
+    const shop = 'com/acme/app';
+    const hand = Array.from({ length: 7 }, (_, index) => source(`${shop}/x/y/z/w${String(index)}`));
+    const generated = Array.from({ length: 3 }, (_, index) => ({
+      path: `app/build/generated/sources/annotationProcessor/java/main/org/gen/proto${String(index)}/A.java`,
+      packagePath: `org/gen/proto${String(index)}`,
+      kind: 'source',
+    }));
+    expect(findings([...hand, ...generated])).toEqual(findings(hand));
+    expect(findings(hand)).toEqual([]);
   });
 
   it('takes the root from the listed files when the list of root files is empty', () => {
@@ -103,6 +111,22 @@ describe('Java folder depth', () => {
     const files = [source(`${shop}/billing/a/b/c`), source(`${shop}/shipping/x`)];
     expect(findings([...files, source(`${shop}/billing/y`)])).toEqual([]);
     expect(findings([...files, source(`${shop}/billing/a/b/c/d`)])).toHaveLength(1);
+  });
+
+  it('takes the root of each build module from that module alone', () => {
+    const inModule = (module: string, packagePath: string) => ({
+      ...source(packagePath),
+      path: `${module}/src/main/java/${packagePath}/A.java`,
+    });
+    const poller = 'org/example/widgets/cloud/boot/worker/poller';
+    const modules = [inModule('a', poller), inModule('b', 'org/example/gauges/probe')];
+    expect(findings(modules)).toEqual([]);
+    const nested = [...modules, inModule('a', `${poller}/a/b/c/d/e`)];
+    expect(findings(nested).map(({ path: found }) => found)).toEqual([
+      `a/src/main/java/${poller}/a/b/c/d/e`,
+    ]);
+    expect(findings(nested, { rootEntries: modules })).toHaveLength(1);
+    expect(findings(nested, { rootEntries: [inModule('b', 'org/example')] })).toHaveLength(1);
   });
 
   it('has nothing to check without code', () => {

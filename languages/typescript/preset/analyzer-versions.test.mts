@@ -4,27 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { policyHash } from '../../../core/diff/reporting/report-model.mts';
 import {
-  ESLINT_PLUGIN_PACKAGES as UNTYPED_ESLINT_PLUGIN_PACKAGES,
-  resolveAnalyzerVersion as untypedResolveAnalyzerVersion,
+  ESLINT_PLUGIN_PACKAGES,
+  resolveAnalyzerVersion,
   testRunnerAnalyzerVersion,
 } from './analyzer-versions.mts';
 
 type ToolOptions = { projectRoot?: string | undefined; packageRoot?: string | undefined };
-type Resolver = (name: string, options?: ToolOptions) => ReturnType<typeof resolvedTool>;
-
-const ESLINT_PLUGIN_PACKAGES: readonly string[] = UNTYPED_ESLINT_PLUGIN_PACKAGES;
-
-const resolveAnalyzerVersion: (
-  analyzer: string,
-  projectRoot: string,
-  options: { resolve: Resolver; bundled?: boolean; installed?: () => boolean },
-) => string = untypedResolveAnalyzerVersion;
-
-const runnerVersion: (
-  analyzer: string,
-  projectRoot: string,
-  options: { resolve: Resolver; configuredRunner: string },
-) => string = testRunnerAnalyzerVersion;
 
 function resolvedTool(version: string) {
   return { root: '/tool', version, binPath: undefined };
@@ -127,15 +112,15 @@ describe('ESLint analyzer versions', () => {
 
     expect(resolveAnalyzerVersion('coverage', '/project', { resolve })).toBe('vitest@4.1.11');
     expect(resolveAnalyzerVersion('test-console', '/project', { resolve })).toBe('vitest@4.1.11');
-    expect(runnerVersion('test-console', '/project', { resolve, configuredRunner: 'jest' })).toBe(
-      'jest@30.5.2',
-    );
-    expect(runnerVersion('mutation', '/project', { resolve, configuredRunner: 'jest' })).toBe(
-      '10.0.0;jest@30.5.2;@typescript/native@1.0.0',
-    );
-    expect(runnerVersion('coverage', '/project', { resolve, configuredRunner: 'node' })).toBe(
-      `node@${process.versions.node}`,
-    );
+    expect(
+      testRunnerAnalyzerVersion('test-console', '/project', { resolve, configuredRunner: 'jest' }),
+    ).toBe('jest@30.5.2');
+    expect(
+      testRunnerAnalyzerVersion('mutation', '/project', { resolve, configuredRunner: 'jest' }),
+    ).toBe('10.0.0;jest@30.5.2;@typescript/native@1.0.0');
+    expect(
+      testRunnerAnalyzerVersion('coverage', '/project', { resolve, configuredRunner: 'node' }),
+    ).toBe(`node@${process.versions.node}`);
   });
 });
 
@@ -153,4 +138,21 @@ describe('package-bundled analyzer versions', () => {
       expect(calls).toEqual([{ name: 'typescript', projectRoot: PACKAGE_ROOT }]);
     },
   );
+});
+
+describe('analyzer versions of tools that have no fixed mapping', () => {
+  it('names the package after a configured runner that has no package of its own', () => {
+    expect(
+      testRunnerAnalyzerVersion('coverage', '/project', {
+        resolve: fakeResolver({ tap: '3.1.0' }),
+        configuredRunner: 'tap',
+      }),
+    ).toBe('tap@3.1.0');
+  });
+
+  it('refuses an analyzer that no tool is configured for', () => {
+    expect(() =>
+      resolveAnalyzerVersion('spelling', '/project', { resolve: fakeResolver() }),
+    ).toThrow(new Error('No tool is configured for analyzer spelling'));
+  });
 });

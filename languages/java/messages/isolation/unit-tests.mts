@@ -1,5 +1,4 @@
 import { NETWORK_RULE } from '../../catalog/rules/review-rule-names.mts';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   blankLiterals,
@@ -7,20 +6,13 @@ import {
   readJavaSource,
 } from '../../adapters/review-rules/java-sources.mts';
 import {
-  isIntegrationTest as untypedIsIntegrationTest,
-  isSpringBootTest as untypedIsSpringBootTest,
+  isIntegrationTest,
+  isSpringBootTest,
 } from '../../adapters/test-times/integration-tests.mts';
+import { sourceLocator, type Locate } from '../../adapters/source-locator/source-locator.mts';
 import { dropClearedPmdFindings } from './cleared-findings.mts';
 
-type Locate = (directory: string, fileName: string) => string | undefined;
 type IsolationFinding = { readonly tool: string; readonly rule: string; readonly path: string };
-
-const isIntegrationTest: (input: { className: string; unitSource: boolean }) => boolean =
-  untypedIsIntegrationTest;
-const isSpringBootTest: (
-  text: string,
-  context: { locate: Locate; projectRoot: string },
-) => boolean = untypedIsSpringBootTest;
 
 const PACKAGE = /^\s*package\s+([\w.]+)/mu;
 const DECLARED_CLASS = /\bclass\s+([A-Z]\w*)/gu;
@@ -32,7 +24,9 @@ const INTEGRATION_SOURCE_SET =
 function classNamesOf(file: string, text: string): string[] {
   const owner = PACKAGE.exec(text)?.[1];
   const simple = path.posix.basename(file).replace(/\.(?:java|kt)$/u, '');
-  const declared = [...blankLiterals(text).matchAll(DECLARED_CLASS)].map((match) => match[1] ?? '');
+  const declared = [...blankLiterals(text).matchAll(DECLARED_CLASS)].map((match) =>
+    String(match[1]),
+  );
   return [...new Set([simple, ...declared])].map((name) =>
     [owner, name].filter((part) => part !== undefined && part !== '').join('.'),
   );
@@ -59,13 +53,6 @@ function isIntegrationTestFile({
     classNamesOf(file, text).some((className) => isIntegrationTest({ className, unitSource })) ||
     isSpringBootTest(text, { locate, projectRoot })
   );
-}
-
-function sourceLocator(projectRoot: string, roots: readonly string[]): Locate {
-  return (directory, fileName) =>
-    roots
-      .map((root) => [root, directory, fileName].filter(Boolean).join('/'))
-      .find((candidate) => existsSync(pathInside(projectRoot, candidate)));
 }
 
 export function integrationTestFiles(

@@ -1,32 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createBaseSetupResolver } from '../../../../core/command/policy-review/base-setup.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
 import { withBaseTestRunner } from './base-runner.mts';
 import type { BaseContext, BaseSetup } from './typed/analyzer-types.mts';
+import { loadLanguages, DEFAULT_PRESET } from '../../../../core/languages/language-table.mts';
 
-const roots: string[] = [];
+await loadLanguages([DEFAULT_PRESET]);
 
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function projectWith(files: Record<string, string>): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-base-runner-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
-    writeFileSync(path.join(root, name), text);
-  }
-  return root;
-}
+const projectWith = useTempProjects('nitpicker-base-runner-');
 
 const JEST_BASE = { 'package.json': '{"scripts":{"test":"jest --ci"}}' };
 const VITEST_HEAD = { tools: { tests: { detectedRunner: 'vitest' } } };
@@ -194,5 +179,31 @@ describe('a base config without a test runner', () => {
     });
 
     expect(fieldOf(fieldOf(setup, 'headPolicy'), 'tools')).toEqual(headPolicy.tools);
+  });
+});
+
+describe('the notice for a base runner that is not installed', () => {
+  it.each([
+    [
+      'no head runner is known',
+      {},
+      { tools: { tests: {} } },
+      'The base runs its tests with Jest and the head with undefined, but jest is not installed, ' +
+        'so coverage and CRAP are not compared on this change.',
+    ],
+    [
+      'the head names a runner nitpicker does not know',
+      { headPolicy: { tools: { tests: { runner: 'jest' } } } },
+      { tools: { tests: { runner: 'tap' } } },
+      'The base runs its tests with Jest and the head with undefined, but jest is not installed, ' +
+        'so coverage and CRAP are not compared on this change.',
+    ],
+  ])('says so when %s', (_name, setup, headPolicy, message) => {
+    const baseProjectRoot = projectWith(JEST_BASE);
+    const liveProjectRoot = projectWith({ 'package.json': '{}' });
+
+    const { warnings } = baseSetup(setup, { headPolicy, baseProjectRoot, liveProjectRoot });
+
+    expect(warnings).toEqual([message]);
   });
 });

@@ -1,15 +1,15 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import path from 'node:path';
-import { escapeRegExp } from '../../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
   REPOSITORY_WRITES,
   WRITE_VERB,
 } from '../../../kotlin/review-rules/spring/transactions/writes.mts';
 import {
   blankLiterals,
+  filesByName,
   offsetOf,
-  pathInside,
   readJavaSource,
-  sourceFilesUnder,
 } from '../../../review-rules/java-sources.mts';
 import { pmdFindingsKept } from '../../typed/pmd-filter.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
@@ -38,7 +38,7 @@ function siteAt(text: string, location: JavaFinding['location']): ReadSite | und
   }
   const [, receiver = '', member, operator, referenced] = match;
   const field = operator === '=';
-  return { receiver, name: member ?? referenced ?? '', call: !field, field };
+  return { receiver, name: String(member ?? referenced), call: !field, field };
 }
 
 function declaredType(text: string, name: string): string | undefined {
@@ -83,7 +83,7 @@ function declarationsOf(body: string, name: string): string[] {
 }
 
 function sourcesOf(index: ReadonlyMap<string, string[]>, type: string): string[] {
-  return (index.get(type) ?? []).map((file) => blankLiterals(readJavaSource(file) ?? ''));
+  return (index.get(type) ?? []).map((file) => blankLiterals(textOf(readJavaSource(file))));
 }
 
 function readsOnly(index: ReadonlyMap<string, string[]>, type: string, name: string): boolean {
@@ -106,17 +106,6 @@ function plainClass(index: ReadonlyMap<string, string[]>, type: string): boolean
   return headers.length > 0 && headers.every(({ prefix }) => !ENTITY.test(prefix));
 }
 
-function sourceIndex(projectRoot: string, roots: readonly string[]): Map<string, string[]> {
-  const index = new Map<string, string[]>();
-  for (const root of new Set(roots)) {
-    for (const file of sourceFilesUnder(pathInside(projectRoot, root), EXTENSIONS)) {
-      const name = path.basename(file, path.extname(file));
-      index.set(name, [...(index.get(name) ?? []), file]);
-    }
-  }
-  return index;
-}
-
 function notAWrite(site: ReadSite, type: string, index: ReadonlyMap<string, string[]>): boolean {
   if (site.field || SETTER.test(site.name)) {
     return plainClass(index, type);
@@ -130,7 +119,7 @@ export function withoutReadOnlyReads<T extends JavaFinding>(
 ): T[] {
   return pmdFindingsKept(findings, {
     rules: (rule) => rule === RULE,
-    build: () => sourceIndex(projectRoot, roots),
+    build: () => filesByName(projectRoot, roots, EXTENSIONS),
     keep: (finding, index) => {
       const text = blankLiterals(readJavaSource(path.join(projectRoot, finding.path)) ?? '');
       const site = siteAt(text, finding.location);

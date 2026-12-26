@@ -1,9 +1,18 @@
 import { depthFirst } from '../../traversal.mts';
 import { compareText, keyOf } from '../tree/keys.mts';
-import { isOneOf, make, nodesOf, present, rebuild, withChildren } from '../tree/nodes.mts';
+import {
+  isOneOf,
+  make,
+  negationOf,
+  nodesOf,
+  present,
+  rebuild,
+  withChildren,
+} from '../tree/nodes.mts';
 import type { KeyMode, TreeNode } from '../tree/tree-types.mts';
 import { isPure } from './effects.mts';
-import { asReference, collapsedNegation, libraryMatch, sameReference } from './library.mts';
+import { collapsedNegation, libraryMatch } from './library.mts';
+import { asReference, sameReference } from './library/references.mts';
 
 const EQUALITY = new Set(['==', '!=', '===', '!==']);
 const BITWISE = new Set(['&', '|', '^']);
@@ -79,19 +88,11 @@ export function chainInteriors(root: TreeNode): Set<TreeNode> {
   );
 }
 
-export function negationOf(node: TreeNode): TreeNode | undefined {
-  return node.kind === 'unary' && node.value === '!' ? node.children[0] : undefined;
+function libraryForm(node: TreeNode): TreeNode | undefined {
+  return libraryMatch(node) ?? asReference(node) ?? sameReference(node) ?? collapsedNegation(node);
 }
 
-export function rewriteExpression(node: TreeNode, mode: KeyMode): TreeNode {
-  if (node.kind === 'binary') {
-    return binary(node, mode);
-  }
-  const library =
-    libraryMatch(node) ?? asReference(node) ?? sameReference(node) ?? collapsedNegation(node);
-  if (library !== undefined) {
-    return library;
-  }
+function positiveConditional(node: TreeNode): TreeNode {
   const first = node.children[0];
   const negated =
     node.kind === 'conditional' && first !== undefined ? negationOf(first) : undefined;
@@ -101,6 +102,13 @@ export function rewriteExpression(node: TreeNode, mode: KeyMode): TreeNode {
   const whenTrue = present(node.children[1]);
   const whenFalse = present(node.children[2]);
   return withChildren(node, [negated, whenFalse, whenTrue]);
+}
+
+export function rewriteExpression(node: TreeNode, mode: KeyMode): TreeNode {
+  if (node.kind === 'binary') {
+    return binary(node, mode);
+  }
+  return libraryForm(node) ?? positiveConditional(node);
 }
 
 function asCondition(root: TreeNode): TreeNode {

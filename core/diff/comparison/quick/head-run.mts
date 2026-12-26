@@ -11,7 +11,8 @@ import {
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { scopeToTouchedFiles } from './scope.mts';
-import { unlessSkipped } from '../snapshots/skips.mts';
+import { runUnlessSkipped } from '../../skipping/apply.mts';
+import { baselineOf } from '../snapshots/new-project/new-project.mts';
 import type { RunSettings, SkipPlan, SnapshotRoots } from '../snapshots/run-types.mts';
 import type { Checkpoints } from '../../execution/tasks.mts';
 import type { ComparisonRun } from '../base-red/compare-analyzers.mts';
@@ -25,7 +26,7 @@ export type CachedRunRequest = {
   readonly label: string;
   readonly analyzers: readonly unknown[];
   readonly policyRoot: string;
-  readonly run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun;
+  readonly run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>;
 };
 
 type HeadContext = {
@@ -36,11 +37,6 @@ type HeadContext = {
   readonly headPolicyFile: unknown;
   readonly skipPlan: SkipPlan;
 };
-
-const gitOutput: (repositoryRoot: string, args: readonly string[]) => unknown = runGit;
-const toolRoot: string = PACKAGE_ROOT;
-
-export { toolRoot };
 
 export function quickScoped(
   settings: RunSettings,
@@ -59,7 +55,7 @@ export function runCached({
   policyRoot,
   run,
   ...key
-}: CachedRunRequest): ComparisonRun {
+}: CachedRunRequest): Promise<ComparisonRun> {
   return runBaseWithCache({
     cache: createFindingsCache({ store: settings.cacheStore, directory: undefined, ...key }),
     analyzers,
@@ -77,7 +73,7 @@ export function runCached({
 
 function headTree(settings: RunSettings, comparison: HeadContext['comparison']): string {
   return textOf(
-    gitOutput(settings.repositoryRoot, ['rev-parse', `${comparison.headSha}^{tree}`]),
+    runGit(settings.repositoryRoot, ['rev-parse', `${comparison.headSha}^{tree}`]),
   ).trim();
 }
 
@@ -99,8 +95,8 @@ export function headResumePlace(
 
 function runQuickHead(
   { settings, comparison, roots, layout }: HeadContext,
-  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun,
-): ComparisonRun {
+  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>,
+): Promise<ComparisonRun> {
   const analyzers = quickScoped(settings, layout, settings.analyzers);
   const place = headResumePlace(settings, comparison);
   if (place !== undefined) {
@@ -133,8 +129,8 @@ function runResumable(
     readonly analyzers: readonly unknown[];
     readonly policyRoot: string;
   },
-  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => AnalyzerRun,
-): ComparisonRun {
+  run: (analyzers: readonly unknown[], checkpoints?: Checkpoints) => Promise<AnalyzerRun>,
+): Promise<ComparisonRun> {
   const resume = createResumeCache({
     ...place,
     configOverrides: [
@@ -156,19 +152,22 @@ function runResumable(
   });
 }
 
-export function runHeadAnalyzers(context: HeadContext, baselineMovesFile: unknown): ComparisonRun {
+export function runHeadAnalyzers(
+  context: HeadContext,
+  baselineMovesFile: unknown,
+): Promise<ComparisonRun> {
   const { settings, roots, headPolicyFile } = context;
   return runQuickHead(context, (scoped, checkpoints) =>
-    unlessSkipped(scoped, context.skipPlan, (analyzers) =>
+    runUnlessSkipped(scoped, context.skipPlan, (analyzers) =>
       runAnalyzers({
         analyzers,
         projectRoot: roots.headSnapshotRoot,
         policyRoot: roots.headSnapshotRoot,
-        toolRoot,
+        toolRoot: PACKAGE_ROOT,
         liveProjectRoot: settings.headProjectRoot,
         headPolicyFile,
         snapshot: 'head',
-        baselineRoot: roots.baseProjectRoot,
+        baselineRoot: baselineOf(roots.baseProjectRoot),
         baselineMovesFile,
         mutationScope: fieldOf(settings.scope, 'paths'),
         checkpoints,

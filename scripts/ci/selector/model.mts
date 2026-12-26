@@ -45,10 +45,31 @@ const SCANNED_DIRECTORY = /^(?:core|shared|languages|scripts|evals)\//u;
 const FIXTURE_DIRECTORY = /(?:^|\/)fixtures\//u;
 const TEST_CONFIGURATION = 'vitest.config.mts';
 
-export function isScanned(file: string): boolean {
+const FIXTURE_PROJECT = /^.*?(?:^|\/)fixtures\/[^/]+\//gu;
+
+function isScanned(file: string): boolean {
   return (
     file === TEST_CONFIGURATION ||
     (CODE_FILE.test(file) && SCANNED_DIRECTORY.test(file) && !FIXTURE_DIRECTORY.test(file))
+  );
+}
+
+/**
+ * The files whose imports are scanned: the scanned directories except fixtures, plus the fixture
+ * projects that hold a test file Vitest runs, whose tests reach their own sources.
+ */
+export function scannedFiles(repoFiles: readonly string[]): string[] {
+  const testedProjects = new Set(
+    repoFiles
+      .filter((file) => TEST_FILE.test(file) && FIXTURE_DIRECTORY.test(file))
+      .flatMap((file) => [...file.matchAll(FIXTURE_PROJECT)].map(([project]) => project)),
+  );
+  return repoFiles.filter(
+    (file) =>
+      isScanned(file) ||
+      (CODE_FILE.test(file) &&
+        SCANNED_DIRECTORY.test(file) &&
+        [...testedProjects].some((project) => file.startsWith(project))),
   );
 }
 
@@ -220,7 +241,7 @@ export function createModel(repoFiles: readonly string[], options: Options): Mod
   const areas = options.areas ?? loadAreas();
   const { reviews, gates } = validatedAreas(areas);
   const files = new Set(repoFiles);
-  const imports = buildGraph(repoFiles, repoFiles.filter(isScanned), { read, reviews });
+  const imports = buildGraph(repoFiles, scannedFiles(repoFiles), { read, reviews });
   const tests = repoFiles.filter((file) => TEST_FILE.test(file)).toSorted();
   const suites = suitesOf(tests, read, files);
   const graph = withSetupFiles(imports, areas.setupFiles, suites);

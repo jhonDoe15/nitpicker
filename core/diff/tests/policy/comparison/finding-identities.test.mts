@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareFindings } from '../../../comparison/test-support/typed-compare.mts';
 import { parseFinding } from '../../../comparison/finding-schema.mts';
-import { canonicalCycleIdentity } from '../../../comparison/fingerprint.mts';
+import { comparisonKey } from '../../../comparison/fingerprint.mts';
 import { finding } from '../../../execution/test-support/analyzer-findings.mts';
 
 describe('quality diff finding identities', () => {
@@ -35,19 +35,92 @@ describe('quality diff finding identities', () => {
     expect(compare('src/b.ts').newFindings).toEqual([head]);
   });
 
-  it('canonicalizes equivalent cycle traversal order', () => {
-    const first = canonicalCycleIdentity([
-      { source: 'src/a.ts', target: 'src/b.ts' },
-      { source: 'src/b.ts', target: 'src/c.ts' },
-      { source: 'src/c.ts', target: 'src/a.ts' },
-    ]);
-    const second = canonicalCycleIdentity([
-      { source: './src/c.ts', target: './src/a.ts' },
-      { source: './src/a.ts', target: './src/b.ts' },
-      { source: './src/b.ts', target: './src/c.ts' },
-    ]);
+  describe('for groups of copies, each with one report', () => {
+    const groupOf = (group: string) => {
+      const names = group.replace('+', '');
+      const rule = names === group ? 'near-duplicate' : 'near-duplicate-run';
+      const last = names.slice(-1);
+      return finding({
+        tool: 'structure',
+        rule: 'near-duplicate',
+        path: `src/${last}.ts`,
+        symbol: 'load',
+        identity: `${rule}:${Array.from(names, (name) => `src/${name}.ts#load`).join('|')}`,
+      });
+    };
+    const compare = (
+      edited: string,
+      { base, head, renames = {} }: { base: string[]; head: string[]; renames?: object },
+    ) => {
+      const { newFindings } = compareFindings({
+        baseFindings: base.map(groupOf),
+        headFindings: head.map(groupOf),
+        baseToHeadRenames: new Map(
+          Object.entries(renames).map(([from, to]) => [`src/${from}.ts`, `src/${String(to)}.ts`]),
+        ),
+        touchedCode: {
+          changedLines: new Map(
+            Array.from(edited, (name) => [`src/${name}.ts`, { added: false, ranges: [[1, 2]] }]),
+          ),
+          isStrictRule: () => false,
+        },
+      });
+      return newFindings.map(({ identity }) =>
+        Array.from(identity.matchAll(/(\w)\.ts/gu), ([, name]) => name).join(''),
+      );
+    };
 
-    expect(first).toBe(second);
+    it.each([
+      ['a new copy that sorts first', 'a', { base: ['bcd'], head: ['abcd'] }, ['abcd']],
+      ['a new copy that sorts last', 'd', { base: ['abc'], head: ['abcd'] }, ['abcd']],
+      ['a new copy of one whose old copy is gone', 'a', { base: ['bc'], head: ['ac'] }, ['ac']],
+      ['a pair no edit explains', 'z', { base: ['ab'], head: ['ab', 'cd'] }, ['cd']],
+      ['a run pasted beside another one', 'a', { base: ['ab+', 'bc+'], head: ['abc+'] }, ['abc']],
+      ['two groups that an edit joined', 'c', { base: ['ab', 'cd'], head: ['abcd'] }, ['abcd']],
+    ])('counts %s once', (_case, edited, findings, expected) => {
+      expect(compare(edited, findings)).toEqual(expected);
+    });
+
+    it.each([
+      ['the first copy is gone', 'a', { base: ['abcd'], head: ['bcd'] }],
+      ['the last copy is gone', 'd', { base: ['abcd'], head: ['abc'] }],
+      ['an edit splits a group', 'c', { base: ['abcd'], head: ['ab', 'acd'] }],
+      [
+        'an edit leaves out one copy of a run',
+        'a',
+        { base: ['abc+', 'cd+'], head: ['bc+', 'cd+'] },
+      ],
+      [
+        'an edit joins runs whose functions were all named together',
+        'a',
+        { base: ['ab+', 'bc+', 'ac+'], head: ['abc+'] },
+      ],
+      ['a whole copy becomes a shared run', 'a', { base: ['abc'], head: ['ab+', 'bc'] }],
+      [
+        'a group with an exact match held the pair',
+        'z',
+        { base: ['abc+', 'ad+'], head: ['abc+', 'bc+'] },
+      ],
+      ['an edit joins pairs with a shared function', 'b', { base: ['ab', 'ac'], head: ['abc'] }],
+      [
+        'a file with an edited copy is renamed',
+        'z',
+        { base: ['abc'], head: ['bz'], renames: { a: 'z' } },
+      ],
+    ])('counts nothing when %s', (_case, edited, findings) => {
+      expect(compare(edited, findings)).toEqual([]);
+    });
+  });
+
+  it('canonicalizes equivalent cycle traversal order', () => {
+    const cycle = (identity: string) =>
+      comparisonKey(
+        parseFinding(finding({ path: 'src/a.ts', identity, tool: 'structure', rule: 'cycle' })),
+      );
+
+    expect(cycle('cycle:src/c.ts>src/a.ts>src/b.ts')).toBe(
+      cycle('cycle:src/a.ts>src/b.ts>src/c.ts'),
+    );
   });
   it('keeps a feature finding when its importer is renamed and the target feature folder moves', () => {
     const base = finding({

@@ -1,12 +1,15 @@
-import { afterEffects, effectsOf, fact } from '../facts.mts';
+import { afterEffects } from '../effect-merge.mts';
+import { effectsOf, fact } from '../facts.mts';
 import { isOneOf, placed, present } from '../../../near-duplicates/tree/nodes.mts';
 import { binaryOf, sourceOf, nodeText } from './exits.mts';
+import { textOf } from '../../../values/readers.mts';
 import type { Fact, Flow, FlowNode } from '../typed/decided-types.mts';
 
 type Range = { readonly low: FlowNode; readonly high: FlowNode; readonly shape: string };
 type LoopRange = Range & { readonly target: FlowNode; readonly iter: FlowNode };
 
 const EXCLUSIVE = 'exclusive';
+const INCLUSIVE = 'inclusive';
 const NUMBER = 'number';
 
 const KOTLIN_RANGES = new Map([
@@ -14,7 +17,8 @@ const KOTLIN_RANGES = new Map([
   ['downTo', 'down'],
 ]);
 const KOTLIN_BINARY = new Map([
-  ['..', 'inclusive'],
+  ['..', INCLUSIVE],
+  ['..=', INCLUSIVE],
   ['..<', EXCLUSIVE],
 ]);
 const BOUND_LITERALS = new Set([NUMBER]);
@@ -58,25 +62,37 @@ function pythonRange(iter: FlowNode): Range | undefined {
     : undefined;
 }
 
-function kotlinRange(iter: FlowNode): Range | undefined {
-  const binaryShape = iter.value === undefined ? undefined : KOTLIN_BINARY.get(iter.value);
-  if (iter.kind === 'binary' && binaryShape !== undefined) {
-    const [low, high] = iter.children;
-    return { low: present(low), high: present(high), shape: binaryShape };
+function operatorRange(iter: FlowNode): Range | undefined {
+  const shape = iter.value === undefined ? undefined : KOTLIN_BINARY.get(iter.value);
+  if (iter.kind !== 'binary' || shape === undefined) {
+    return undefined;
   }
+  const [low, high] = iter.children;
+  return { low: present(low), high: present(high), shape };
+}
+
+function methodRange(iter: FlowNode): Range | undefined {
   const callee = iter.children[0];
-  const shape =
-    iter.kind === 'call' && callee?.kind === 'member'
-      ? KOTLIN_RANGES.get(callee.value ?? '')
-      : undefined;
-  if (shape === undefined || callee === undefined || iter.children.length !== 2) {
+  if (iter.kind !== 'call' || callee?.kind !== 'member') {
+    return undefined;
+  }
+  const shape = KOTLIN_RANGES.get(textOf(callee.value));
+  if (shape === undefined || iter.children.length !== 2) {
     return undefined;
   }
   const receiver = present(callee.children[0]);
   const other = present(iter.children[1]);
   return shape === 'down'
-    ? { low: other, high: receiver, shape: 'inclusive' }
+    ? { low: other, high: receiver, shape: INCLUSIVE }
     : { low: receiver, high: other, shape };
+}
+
+function kotlinRange(iter: FlowNode): Range | undefined {
+  return operatorRange(iter) ?? methodRange(iter);
+}
+
+function boundsOf(iter: FlowNode): Range | undefined {
+  return iter.kind === 'call' ? (pythonRange(iter) ?? kotlinRange(iter)) : kotlinRange(iter);
 }
 
 function rangeOf(node: FlowNode): LoopRange | undefined {
@@ -84,7 +100,7 @@ function rangeOf(node: FlowNode): LoopRange | undefined {
   if (node.kind !== 'foreach' || target?.kind !== 'name' || iter === undefined) {
     return undefined;
   }
-  const range = iter.kind === 'call' ? (pythonRange(iter) ?? kotlinRange(iter)) : kotlinRange(iter);
+  const range = boundsOf(iter);
   return range !== undefined && isPlainBound(range.low) && isPlainBound(range.high)
     ? { ...range, target, iter }
     : undefined;

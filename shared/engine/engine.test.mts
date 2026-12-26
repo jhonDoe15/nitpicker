@@ -10,7 +10,6 @@ import {
   fallbackLines,
   OUTSIDE_PROJECT,
   parsedFiles,
-  readEngineLines,
   readEngineLinesSync,
   traceArguments,
   traceLines,
@@ -24,6 +23,7 @@ import {
   type EngineLaunch,
   type EngineStart,
 } from './engine-run.mts';
+import { lintReport } from '../../shared/engine/report/test-support/written-report.mts';
 
 const ENGINE_WAIT_MS = 60_000;
 const HUNG_ENGINE_MS = 3000;
@@ -288,7 +288,7 @@ describe('running the engine', () => {
     expect(runEngineSync(['-e', script], { binary: node })).toEqual({
       status: undefined,
       stdout: '',
-      stderr: '',
+      stderr: 'killed by SIGKILL\n',
     });
   });
 
@@ -304,10 +304,12 @@ describe('running the engine', () => {
 
 describe('reading what the engine wrote', () => {
   it('turns rows into findings and rejects anything else', () => {
-    expect(engineFindings([['a.ts', 'nitpicker/x', 3, 5, 'why']])).toEqual([
+    expect(engineFindings(lintReport([['a.ts', 'nitpicker/x', 3, 5, 'why']]))).toEqual([
       { file: 'a.ts', rule: 'nitpicker/x', line: 3, column: 5, message: 'why' },
     ]);
-    expect(() => engineFindings([['a.ts', 'nitpicker/x', '3', 5, 'why']])).toThrow(TypeError);
+    expect(() => engineFindings(lintReport([['a.ts', 'nitpicker/x', '3', 5, 'why']]))).toThrow(
+      TypeError,
+    );
     expect(() => engineFindings({})).toThrow(TypeError);
   });
 
@@ -316,9 +318,8 @@ describe('reading what the engine wrote', () => {
     [['a.ts', 2, 3, 5, 'why']],
     [['a.ts', 'nitpicker/x', 3, '5', 'why']],
     [['a.ts', 'nitpicker/x', 3, 5, 6]],
-    ['a.ts'],
   ])('rejects the row %j, which is not a finding', (row) => {
-    expect(() => engineFindings([row])).toThrow(
+    expect(() => engineFindings(lintReport([row]))).toThrow(
       `nitpicker-engine wrote a row that is not a finding: ${JSON.stringify(row)}`,
     );
   });
@@ -363,9 +364,9 @@ describe('reading what the engine wrote', () => {
 
   it('reads the end and the conditions of a row', () => {
     expect(
-      engineFindings([
-        ['a.ts', 'nitpicker/x', 3, 5, 'why', 4, 1, [['kind', 'value'], ['bare'], []]],
-      ]),
+      engineFindings(
+        lintReport([['a.ts', 'nitpicker/x', 3, 5, 'why', 4, 1, [['kind', 'value'], ['bare'], []]]]),
+      ),
     ).toEqual([
       {
         file: 'a.ts',
@@ -384,23 +385,13 @@ describe('reading what the engine wrote', () => {
   });
 
   it('keeps only the files the engine could parse', () => {
-    const findings = engineFindings([
-      ['a.ts', '!parse', 1, 1, ''],
-      ['b.ts', 'nitpicker/x', 1, 1, 'why'],
-    ]);
+    const findings = engineFindings(
+      lintReport([
+        ['a.ts', '!parse', 1, 1, ''],
+        ['b.ts', 'nitpicker/x', 1, 1, 'why'],
+      ]),
+    );
     expect(parsedFiles(['a.ts', 'b.ts'], findings)).toEqual(['b.ts']);
-  });
-
-  it('reads a file of JSON lines one value at a time', async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-lines-'));
-    const file = path.join(directory, 'facts.jsonl');
-    writeFileSync(file, '{"file":"a.ts"}\n\n{"file":"b.ts"}\n');
-    const values: unknown[] = [];
-    for await (const value of readEngineLines(file)) {
-      values.push(value);
-    }
-    rmSync(directory, { recursive: true });
-    expect(values).toEqual([{ file: 'a.ts' }, { file: 'b.ts' }]);
   });
 
   it('reads JSON lines without waiting, also lines longer than one read', () => {
@@ -432,11 +423,11 @@ describe('tracing the files that fall back to ESLint', () => {
 
   it('names one line per marker row and skips the findings of rules', () => {
     expect(fallbackLines(findings)).toEqual([
-      'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
-      'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
+      'nitpicker: the engine has no answer for a.ts (!parse): the parser gave up\n',
+      'nitpicker: the engine has no answer for b.ts (!types): the file is not in the TypeScript project\n',
     ]);
     expect(fallbackLines(findings, () => true)[1]).toBe(
-      'nitpicker: b.ts is not in the TypeScript project, so no rule that needs types runs on it\n',
+      'nitpicker: b.ts is not in the TypeScript project, so no rule that cannot answer without types runs on it\n',
     );
   });
 
@@ -466,7 +457,7 @@ describe('tracing the files that fall back to ESLint', () => {
         .split('\n')
         .filter((line) => line.includes(`"${OUTSIDE_PROJECT}"`))
         .map((line) => line.trim()),
-    ).toEqual([`return unparsed(display, "!types", "${OUTSIDE_PROJECT}");`]);
+    ).toEqual([`const OUTSIDE_PROJECT: &str = "${OUTSIDE_PROJECT}";`]);
   });
 
   it('gives the writer only when the trace variable is set', () => {

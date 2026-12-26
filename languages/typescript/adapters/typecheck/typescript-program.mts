@@ -3,8 +3,12 @@ import type TypeScript from 'typescript';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts';
+import {
+  PACKAGE_ROOT,
+  isToolInstalled,
+  resolveTool,
+} from '../../../../core/tooling/tool-resolution.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
@@ -13,12 +17,21 @@ import {
   ownNativeDiagnostics,
   settledDiagnostics,
 } from './native-diagnostics.mts';
+import { withoutInteropErrors } from './interop/namespace-imports.mts';
 import { servedCollected } from './served/served-diagnostics.mts';
+import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
-  typescript7Overrides,
+  changedByTypescript7,
+  hasNoInterop,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
-import { type ProgramFiles, configFailure, isNonFatalConfigCode } from './native-api.mts';
+import { knownToCompiler } from './removed-options/older-compiler.mts';
+import {
+  type ProgramFiles,
+  type ReportsFile,
+  configFailure,
+  isNonFatalConfigCode,
+} from './native-api.mts';
 import {
   nativeCompilerPath,
   TSRS_VERSION,
@@ -45,6 +58,7 @@ export type PreEmitRequest = {
   readonly scopedConfigPath?: string | undefined;
   readonly compiler?: TypeScriptCompiler;
   readonly environment?: Environment;
+  readonly reportsFile?: ReportsFile | undefined;
 };
 
 const NO_INPUTS_CODE = 18003;
@@ -74,10 +88,6 @@ export function loadTypeScript(projectRoot: string = PACKAGE_ROOT): typeof TypeS
   return projectTypeScript(projectRoot).ts;
 }
 
-export async function preEmitDiagnostics(options: PreEmitRequest): Promise<Diagnostics> {
-  return (await preEmitResult(options)).diagnostics;
-}
-
 export async function preEmitResult(options: PreEmitRequest): Promise<PreEmitResult> {
   try {
     return await engineDiagnostics(options);
@@ -92,40 +102,68 @@ export async function preEmitResult(options: PreEmitRequest): Promise<PreEmitRes
   }
 }
 
-async function engineDiagnostics({
-  ts,
-  engine,
-  configPath,
-  projectRoot,
-  projectNative,
-  scopedConfigPath,
-  compiler = 'tsgo',
-  environment = {},
-}: PreEmitRequest): Promise<PreEmitResult> {
-  if (engine === 'native') {
-    const tsserverPath = compilerServer(compiler, environment);
-    const rewritten = projectNative === undefined && typescript7Overrides(configPath) !== undefined;
-    async function bundled(): ReturnType<typeof nativeDiagnostics> {
-      const served = rewritten
-        ? undefined
-        : await servedCollected({ configPath, scopedConfigPath, compiler, environment });
-      if (served !== undefined) {
-        return settledDiagnostics(ts, served);
-      }
-      return nativeDiagnostics({
-        ts,
+type BundledRequest = PreEmitRequest & {
+  readonly compiler: TypeScriptCompiler;
+  readonly environment: Environment;
+  readonly rewritten: boolean;
+  readonly tsserverPath: string | undefined;
+};
+
+async function bundledDiagnostics(request: BundledRequest): ReturnType<typeof nativeDiagnostics> {
+  const { ts, configPath, projectRoot, projectNative, scopedConfigPath, compiler, environment } =
+    request;
+  const { reportsFile } = request;
+  const served = request.rewritten
+    ? undefined
+    : await servedCollected({
         configPath,
-        projectRoot,
-        engineHint: projectNative === undefined,
         scopedConfigPath,
-        tsserverPath,
+        compiler,
+        environment,
+        reportedRoot: reportsFile === undefined ? undefined : projectRoot,
       });
-    }
+  if (served !== undefined) {
+    return settledDiagnostics(ts, served, reportsFile);
+  }
+  return nativeDiagnostics({
+    ts,
+    configPath,
+    projectRoot,
+    engineHint: projectNative === undefined,
+    scopedConfigPath,
+    tsserverPath: request.tsserverPath,
+    reportsFile,
+  });
+}
+
+async function interopCorrected(request: BundledRequest): ReturnType<typeof nativeDiagnostics> {
+  const { configPath, reportsFile } = request;
+  const withoutInterop = hasNoInterop(configPath);
+  return withTypescript7Options(configPath, async () => {
+    const native = await bundledDiagnostics(request);
+    return withoutInterop && native.unsupported !== true && native.callsNamespace
+      ? {
+          ...native,
+          diagnostics: withoutInteropErrors(native.diagnostics, { configPath, reportsFile }),
+        }
+      : native;
+  });
+}
+
+async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult> {
+  const { ts, engine, configPath, projectRoot, projectNative, scopedConfigPath, reportsFile } =
+    request;
+  if (engine === 'native') {
+    const compiler = request.compiler ?? 'tsgo';
+    const environment = request.environment ?? {};
+    const tsserverPath = compilerServer(compiler, environment);
+    const rewritten = projectNative === undefined && changedByTypescript7(configPath);
+    const bundledRequest = { ...request, compiler, environment, rewritten, tsserverPath };
     const native = await (projectNative === undefined
-      ? withTypescript7Options(configPath, bundled)
-      : bundled());
+      ? interopCorrected(bundledRequest)
+      : bundledDiagnostics(bundledRequest));
     if (native.unsupported !== true) {
-      return native;
+      return { diagnostics: native.diagnostics, files: native.files };
     }
   }
   if (projectNative !== undefined) {
@@ -135,9 +173,10 @@ async function engineDiagnostics({
       projectRoot,
       apiRoot: projectNative,
       scopedConfigPath,
+      reportsFile,
     });
   }
-  return { diagnostics: projectDiagnostics(ts, configPath, projectRoot) };
+  return { diagnostics: projectDiagnostics(ts, { configPath, projectRoot, reportsFile }) };
 }
 
 function compilerServer(
@@ -159,8 +198,11 @@ function compilerServer(
 
 function projectDiagnostics(
   ts: typeof TypeScript,
-  configPath: string,
-  projectRoot: string,
+  {
+    configPath,
+    projectRoot,
+    reportsFile,
+  }: Pick<PreEmitRequest, 'configPath' | 'projectRoot' | 'reportsFile'>,
 ): Diagnostics {
   const configFile = ts.readConfigFile(configPath, (name) => ts.sys.readFile(name));
   if (configFile.error !== undefined) {
@@ -173,7 +215,8 @@ function projectDiagnostics(
     undefined,
     configPath,
   );
-  const fatalErrors = parsedConfig.errors.filter(
+  const configErrors = knownToCompiler(ts, parsedConfig.errors);
+  const fatalErrors = configErrors.filter(
     (error) => !isNonFatalConfigCode(error.code) && error.code !== NO_INPUTS_CODE,
   );
   if (fatalErrors.length > 0) {
@@ -181,7 +224,7 @@ function projectDiagnostics(
   }
   if (parsedConfig.fileNames.length === 0) {
     return ts.sortAndDeduplicateDiagnostics(
-      parsedConfig.errors.filter((error) => error.code !== NO_INPUTS_CODE),
+      configErrors.filter((error) => error.code !== NO_INPUTS_CODE),
     );
   }
   const program = ts.createProgram({
@@ -190,9 +233,9 @@ function projectDiagnostics(
     ...(parsedConfig.projectReferences === undefined
       ? {}
       : { projectReferences: parsedConfig.projectReferences }),
-    configFileParsingDiagnostics: parsedConfig.errors,
+    configFileParsingDiagnostics: configErrors,
   });
-  return ts.getPreEmitDiagnostics(program);
+  return reportedPreEmitDiagnostics(ts, program, reportsFile);
 }
 
 export function formatDiagnostic(ts: typeof TypeScript, diagnostic: TypeScript.Diagnostic): string {

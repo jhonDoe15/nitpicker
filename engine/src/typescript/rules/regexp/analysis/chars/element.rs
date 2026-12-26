@@ -1,10 +1,9 @@
 //! refa's `JS.parseUnicodeSet` of a class element (`toUnicodeSet` of regexp-ast-analysis): `createCharSet` folds
 //! single characters and, once a range holds a cased character, the whole set; predefined sets come as the
 //! environment holds them. `None` where refa throws: an unknown property, or a property of strings.
-use super::CharSet;
 use super::env::{self, Env};
-use super::tables;
 use super::unicode_set::UnicodeSet;
+use super::{CharSet, tables};
 use crate::typescript::rules::regexp::analysis::Flags;
 use crate::typescript::rules::regexp::ast::{Id, Kind, Pattern, SetKind};
 
@@ -47,7 +46,9 @@ impl Builder<'_> {
                 Item::Range(low, high) if low == high => single(*low, &mut ranges, folded_whole),
                 Item::Range(low, high) => {
                     if let Some(folding) = folding.filter(|_| !folded_whole) {
-                        folded_whole = !folding.varying.is_disjoint_with(&CharSet::of(self.env.max, [(*low, *high)]));
+                        folded_whole = !folding
+                            .varying
+                            .is_disjoint_with(&CharSet::of(self.env.max, [(*low, *high)]));
                     }
                     ranges.push((*low, *high));
                 }
@@ -104,9 +105,10 @@ impl Builder<'_> {
         let node = self.pattern.node(id);
         match node.kind {
             Kind::Character => Item::Char(node.value),
-            Kind::CharacterClassRange => {
-                Item::Range(self.pattern.node(node.children[0]).value, self.pattern.node(node.children[1]).value)
-            }
+            Kind::CharacterClassRange => Item::Range(
+                self.pattern.node(node.children[0]).value,
+                self.pattern.node(node.children[1]).value,
+            ),
             _ => Item::Set(id),
         }
     }
@@ -143,7 +145,7 @@ impl Builder<'_> {
                             match self.pattern.node(*element).kind {
                                 Kind::Character | Kind::CharacterClassRange => items.push(self.item(*element)),
                                 Kind::CharacterSet(_) if !self.pattern.node(*element).strings => {
-                                    items.push(Item::Set(*element))
+                                    items.push(Item::Set(*element));
                                 }
                                 _ => others.push(self.unicode_set(*element)?),
                             }
@@ -152,28 +154,38 @@ impl Builder<'_> {
                         others.iter().fold(created, |union, other| union.union(other))
                     }
                 };
-                if node.negate { negated(set)? } else { set }
+                if node.negate { negated(&set)? } else { set }
             }
-            Kind::ClassIntersection => {
-                self.unicode_set(node.children[0])?.intersect(&self.unicode_set(node.children[1])?)
-            }
-            Kind::ClassSubtraction => self.unicode_set(node.children[0])?.without(&self.unicode_set(node.children[1])?),
+            Kind::ClassIntersection => self
+                .unicode_set(node.children[0])?
+                .intersect(&self.unicode_set(node.children[1])?),
+            Kind::ClassSubtraction => self
+                .unicode_set(node.children[0])?
+                .without(&self.unicode_set(node.children[1])?),
             Kind::ExpressionCharacterClass => {
                 let set = self.unicode_set(node.children[0])?;
-                if node.negate { negated(set)? } else { set }
+                if node.negate { negated(&set)? } else { set }
             }
             Kind::ClassStringDisjunction => {
                 let mut singles = Vec::new();
                 let mut words = Vec::new();
                 for alternative in &node.children {
-                    let codes: Vec<u32> =
-                        self.pattern.children(*alternative).iter().map(|at| self.pattern.node(*at).value).collect();
+                    let codes: Vec<u32> = self
+                        .pattern
+                        .children(*alternative)
+                        .iter()
+                        .map(|at| self.pattern.node(*at).value)
+                        .collect();
                     match codes.as_slice() {
                         [single] => singles.push(Item::Char(*single)),
                         _ => words.push(codes),
                     }
                 }
-                let mut set = if singles.is_empty() { self.env.empty.clone() } else { self.create(&singles)? };
+                let mut set = if singles.is_empty() {
+                    self.env.empty.clone()
+                } else {
+                    self.create(&singles)?
+                };
                 if let Some(folding) = folding {
                     set = folding.with_variants(&set);
                 }
@@ -192,13 +204,17 @@ impl Builder<'_> {
 }
 
 /// A class negated: refa throws when it holds strings.
-fn negated(set: UnicodeSet) -> Option<UnicodeSet> {
+fn negated(set: &UnicodeSet) -> Option<UnicodeSet> {
     set.words.is_empty().then(|| UnicodeSet::of_chars(set.chars.negate()))
 }
 
 /// `toUnicodeSet` of a character element.
 pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet> {
-    let builder = Builder { pattern, flags, env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case) };
+    let builder = Builder {
+        pattern,
+        flags,
+        env: env::of(flags.reads_code_points(), flags.ignore_case),
+    };
     if flags.unicode_sets {
         return builder.unicode_set(id);
     }
@@ -207,9 +223,16 @@ pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet
 
 /// `JS.createCharSet(ranges, flags)`.
 pub fn created(ranges: Vec<(u32, u32)>, flags: Flags) -> CharSet {
-    let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
-    let pattern = Pattern { nodes: Vec::new(), units: Vec::new() };
-    let builder = Builder { pattern: &pattern, flags, env };
+    let env = env::of(flags.reads_code_points(), flags.ignore_case);
+    let pattern = Pattern {
+        nodes: Vec::new(),
+        units: Vec::new(),
+    };
+    let builder = Builder {
+        pattern: &pattern,
+        flags,
+        env,
+    };
     let items: Vec<Item> = ranges.into_iter().map(|(low, high)| Item::Range(low, high)).collect();
     builder.create(&items).unwrap_or_else(|| env.empty.clone())
 }

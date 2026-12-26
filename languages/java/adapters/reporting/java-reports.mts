@@ -20,22 +20,19 @@ import { readJavaStructureFindings } from '../metrics/java-structure.mts';
 import { testRunFindings } from '../test-runs/test-run-findings.mts';
 import { readClassLimitFindings } from '../size/class-limits.mts';
 import { modulesUnitLocator, sourceTextReader } from './function-locator.mts';
-import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './format-findings.mts';
+import { checkstyleFindings, formatFindings } from './format-findings.mts';
+import { withoutRefutedFormat } from './skips/refuted-formatter.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
+import { withoutSettledCharset } from './sarif/releases/default-charset.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
-import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
-import {
-  type Findings,
-  type ModuleContext,
-  branchFindings,
-  coverageFindings,
-  findingsFrom,
-  ifTested,
-} from './test-coverage/coverage-findings.mts';
+import { readKotlinFindings, requireKotlinManifest } from './kotlin-reports.mts';
+import { sourceLocator } from '../source-locator/source-locator.mts';
+import { branchFindings, coverageFindings, ifTested } from './test-coverage/coverage-findings.mts';
+import { isJoin, joinedPart } from '../collect/after-build/joined-part.mts';
 import { withJavaCountRatchets } from './counts/java-counts.mts';
 import {
   CHECKSTYLE_SKIPPED,
@@ -43,37 +40,43 @@ import {
   skippedFiles,
   skippedToolFindings,
 } from './skips/skipped-tools.mts';
-import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
+import { foreignKeyGate } from '../schema/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
+import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
-export { lazyStartupFacts } from './startup-state/startup-only.mts';
-import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
-import { callUntyped } from '../typed/java-values.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
-type Options = Readonly<Record<string, unknown>>;
-type ReportRun = {
-  readonly kotlinBuild: unknown;
-  readonly foreignKeys: unknown;
-  readonly sequenceIds: unknown;
-};
+export { lazyStartupFacts } from './startup-state/startup-only.mts';
+import {
+  listsOf,
+  SOURCE_ROOTS,
+  startSpringFindings,
+} from './spring-config/spring-config-findings.mts';
+import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { textOf, textsOf } from '../../../../shared/values/readers.mts';
+import type { JavaManifest, ModuleReport } from '../../builds/typed/java-manifest.mts';
+import type {
+  ModuleContext,
+  ReportingChoices,
+  ReportPolicy,
+  ReportRun,
+} from './typed/module-context.mts';
+
 type ModuleRun = ReportRun & {
-  manifest: unknown;
-  modules: readonly unknown[];
-  options: Options;
+  manifest: JavaManifest;
+  modules: readonly ModuleReport[];
+  options: ReportPolicy;
   nullFacts: () => NullFacts;
   startup: () => StartupFacts;
 };
-type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
+type JavaReadout = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
 const KOTLIN = 'kotlin';
-const MANIFEST = 'manifest';
 
-function lintedRoots(manifest: unknown): string[] {
+function lintedRoots(manifest: JavaManifest): string[] {
   return [...new Set(listsOf(manifest, SOURCE_ROOTS, 'testSourceRoots'))];
 }
 
@@ -82,118 +85,120 @@ function projectRoots(projectRoot: string): string[] {
   return [...new Set([...roots, realpathSync.native(projectRoot)])];
 }
 
-function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
-  const files: unknown = callUntyped(skippedFiles, reportRoot);
-  return files instanceof Set ? files : new Set();
-}
-
-type ModuleFinish = () => Findings;
+type ModuleFinish = () => JavaFinding[];
 
 type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
 
+function structureFindings(context: ModuleContext): JavaFinding[] {
+  const { reportRoot, projectRoot, reactorRoot, classLimits } = context;
+  return [
+    ...readJavaStructureFindings(reportRoot, projectRoot, reactorRoot),
+    ...readClassLimitFindings(reportRoot, { ...classLimits, projectRoot }),
+  ];
+}
+
 function readModuleFindings(
   context: ModuleContext,
-  crapLimit: unknown,
+  crapLimit: number | undefined,
   { nullFacts, startup }: LazyFacts,
 ): ModuleFinish {
-  const { reportRoot, projectRoot, kotlin } = context;
-  const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
-  const skipped = skippedSet(reportRoot);
+  const { reportRoot, projectRoot, kotlin, manifest } = context;
+  const testRoots = listsOf(manifest, 'testSourceRoots', 'kotlinTestSourceRoots');
+  const skipped = skippedFiles(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
-  const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
+  const sources = { projectRoot, sourceRoots: listsOf(manifest, SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources, nullFacts);
+    const published = manifest['published'] === true;
+    const seen = withoutOutsideAccess(log, { ...sources, published });
+    return withoutSourceBackedSpotbugs(seen, sources, nullFacts);
   }
   const findings = [
-    ...findingsFrom(skippedToolFindings, {
+    ...skippedToolFindings({
       reportRoot,
-      javaStyle: context['javaStyle'],
-      moduleDir: fieldOf(context['module'], 'moduleDir'),
+      javaStyle: context.javaStyle,
+      moduleDir: context.module.moduleDir,
     }),
-    ...findingsFrom(sarifFindings, { ...context, spotbugsFilter }),
-    ...findingsFrom(readCustomRuleFindings, { reportRoot, projectRoot, roots: context['roots'] }),
-    ...findingsFrom(readErrorProneFindings, context),
-    ...findingsFrom(formatFindings, context),
-    ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : findingsFrom(checkstyleFindings, context)),
-    ...coverageFindings(context, crapLimit, structureSkipped),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot'])),
-    ...findingsFrom(readDocCommentFindings, { projectRoot, manifest: context[MANIFEST], kotlin }),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readClassLimitFindings, reportRoot, context['classLimits'])),
-    ...ifTested(context['jacoco'], (report) => branchFindings(context, report)),
-    ...(kotlin ? findingsFrom(readKotlinFindings, context, crapLimit) : []),
-    ...findingsFrom(readGuardFindings, {
+    ...sarifFindings({ ...context, spotbugsFilter }),
+    ...readCustomRuleFindings(context),
+    ...readErrorProneFindings(context),
+    ...formatFindings(context),
+    ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : checkstyleFindings(context)),
+    ...coverageFindings(context, { crapLimit, structureSkipped }),
+    ...(structureSkipped ? [] : structureFindings(context)),
+    ...readDocCommentFindings({ projectRoot, manifest, kotlin }),
+    ...ifTested(context.jacoco, (report) => branchFindings(context, report)),
+    ...(kotlin ? readKotlinFindings(context, crapLimit) : []),
+    ...readGuardFindings({
       ...context,
-      locate: sourceLocator(projectRoot, lintedRoots(context[MANIFEST])),
+      locate: sourceLocator(projectRoot, lintedRoots(manifest)),
     }),
-    ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
+    ...testRunFindings(context, { reportRoot, projectRoot, testRoots }),
   ];
   return () => {
-    const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+    const reported = withoutSettledCharset(findings, manifest['compiler']);
+    const effects = withEffectsFindings(context, reported);
     return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
   };
 }
 
-function reportingOf(options: Options, module: unknown, preset: string): Options {
+function reportingOf(
+  options: ReportPolicy,
+  module: ModuleReport,
+  preset: string,
+): ReportingChoices {
   const { modulePath, exceptions } = options;
   return {
     formatAdvice: options['formatAdvice'],
-    conventions: options['conventions'],
-    javaStyle: options['javaStyle'],
-    classLimits: { thresholds: options['fileLimits'], exceptions, modulePath },
-    testTimes: { limits: options['testSeconds'], baseline: options['baseline'], modulePath },
-    featureLayout: { layout: options['featureLayout'], modulePath },
+    conventions: options.conventions,
+    javaStyle: textOf(options.javaStyle),
+    classLimits: { thresholds: options.fileLimits, exceptions, modulePath },
+    testTimes: { limits: options.testSeconds, baseline: options['baseline'], modulePath },
+    featureLayout: { layout: options['featureLayout'], modulePath: modulePath ?? '' },
     testConsole: {
-      allow: options['testConsoleAllow'],
+      allow: options.testConsoleAllow,
       exceptions,
       modulePath,
-      moduleRoot: fieldOf(module, 'dir'),
+      moduleRoot: module.dir,
     },
     jacoco:
-      options['quick'] === true || fieldOf(fieldOf(module, MANIFEST), 'testsFailed') === true
+      options.quick === true || module.manifest['testsFailed'] === true
         ? undefined
-        : callUntyped(readModuleJacoco, module, preset),
+        : readModuleJacoco(module, preset),
   };
 }
 
-function moduleContextFindings(projectRoot: string, module: unknown, all: ModuleRun): ModuleFinish {
+function moduleContextFindings(
+  projectRoot: string,
+  module: ModuleReport,
+  all: ModuleRun,
+): ModuleFinish {
   const { manifest, modules, options, startup, ...run } = all;
-  const preset = textOf(options['preset'] ?? 'java');
-  const moduleManifest = fieldOf(module, MANIFEST);
+  const preset = options.preset ?? 'java';
   const context: ModuleContext = {
     projectRoot,
-    reactorRoot: options['reactorRoot'] ?? projectRoot,
+    reactorRoot: options.reactorRoot ?? projectRoot,
     roots: projectRoots(projectRoot),
-    reportRoot: textOf(fieldOf(module, 'reportRoot')),
-    manifest: moduleManifest,
-    module: { moduleDir: fieldOf(module, 'dir'), modulePath: options['modulePath'] },
-    sourceRoots: listsOf(moduleManifest, SOURCE_ROOTS),
-    lintedRoots: lintedRoots(moduleManifest),
-    allSourceRoots: fieldOf(manifest, SOURCE_ROOTS),
+    reportRoot: module.reportRoot,
+    manifest: module.manifest,
+    module: { moduleDir: module.dir, modulePath: options.modulePath },
+    sourceRoots: listsOf(module.manifest, SOURCE_ROOTS),
+    lintedRoots: lintedRoots(module.manifest),
+    allSourceRoots: textsOf(manifest.sourceRoots),
     modules,
     ...run,
-    kotlin: preset === KOTLIN && fieldOf(moduleManifest, KOTLIN) === true,
-    quick: options['quick'] === true,
-    mutationOff: options['mutationOff'] === true,
+    kotlin: preset === KOTLIN && module.manifest[KOTLIN] === true,
+    quick: options.quick === true,
+    buildIndex: options['buildIndex'],
+    mutationOff: options.mutationOff === true,
     ...reportingOf(options, module, preset),
-    mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
+    mainCheckstyle: readMainCheckstyle(projectRoot, module, preset),
   };
-  const finish = readModuleFindings(context, options['crapLimit'], {
+  const finish = readModuleFindings(context, options.crapLimit, {
     nullFacts: all.nullFacts,
     startup,
   });
   const readSource = sourceTextReader(projectRoot);
-  return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
-}
-
-function awaitEffectsOf(options: Options): void {
-  const awaitEffects = options['awaitEffects'];
-  if (typeof awaitEffects === 'function') {
-    callUntyped(awaitEffects);
-  }
+  return () => withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module);
 }
 
 function reportRun(projectRoot: string): ReportRun {
@@ -201,28 +206,32 @@ function reportRun(projectRoot: string): ReportRun {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
+    declarations: new Map(),
+    sourceLists: new Map(),
   };
 }
 
 function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): JavaReadout {
-  if (run.options['projectWide'] === false) {
+  if (run.options.projectWide === false) {
     return { findings: [], imports: undefined };
   }
-  const wide = callUntyped(projectWideReport, projectRoot, {
-    projects: callUntyped(reportModuleProjects, run.modules, 'root'),
+  const wide = projectWideReport(projectRoot, {
+    projects: reportModuleProjects(run.modules, 'root'),
     mergedRoot: path.join(reportBase, 'project'),
     manifest: run.manifest,
-    kotlin: run.options['preset'] === KOTLIN,
+    kotlin: run.options.preset === KOTLIN,
     policy: run.options,
+    classUses: run.options.classUses,
   });
-  const duplicates = callUntyped(readProjectDuplicateFindings, reportBase, {
-    preset: textOf(run.options['preset'] ?? 'java'),
+  joinedPart(run.options, 'awaitDuplicates');
+  const duplicates = readProjectDuplicateFindings(reportBase, {
+    preset: run.options.preset ?? 'java',
     projectRoot,
     skip: coveredByCpd(run.modules, projectRoot),
   });
   return {
-    findings: [...listOf(duplicates), ...listOf(fieldOf(wide, 'findings'))],
-    imports: fieldOf(wide, 'imports'),
+    findings: [...duplicates, ...wide.findings],
+    imports: wide.imports,
   };
 }
 
@@ -231,8 +240,8 @@ function moduleRunOf(
   { manifest, modules, options }: Pick<ModuleRun, 'manifest' | 'modules' | 'options'>,
 ): ModuleRun {
   const nullFacts = lazyNullFacts(
-    { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
-    textsOf(options['neverReturns']),
+    { projectRoot, sourceRoots: textsOf(manifest.sourceRoots) },
+    options.neverReturns ?? [],
   );
   const startup = moduleStartupFacts(projectRoot, options, [
     ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
@@ -240,40 +249,39 @@ function moduleRunOf(
   return { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
 }
 
-export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {
-  const reportBase = textOf(options['reportBase']);
-  const preset = textOf(options['preset'] ?? 'java');
-  const report: unknown = options['report'] ?? readReportModules(reportBase, preset, projectRoot);
-  const manifest = fieldOf(report, MANIFEST);
-  const modules = listOf(fieldOf(report, 'modules'));
-  if (preset === KOTLIN && options['requireKotlin'] !== false) {
+function springFindingsOf(projectRoot: string, run: ModuleRun): ModuleFinish {
+  const started = run.options['springFindings'];
+  return isJoin(started) ? () => findingsOf(started()) : startSpringFindings(projectRoot, run);
+}
+
+export function readJavaFindings(projectRoot: string, options: ReportPolicy = {}): JavaReadout {
+  const reportBase = textOf(options.reportBase);
+  const preset = options.preset ?? 'java';
+  const { manifest, modules } =
+    options.report ?? readReportModules(reportBase, preset, projectRoot);
+  if (preset === KOTLIN && options.requireKotlin !== false) {
     requireKotlinManifest(manifest);
   }
   const run = moduleRunOf(projectRoot, { manifest, modules, options });
+  const spring = springFindingsOf(projectRoot, run);
   const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
-  awaitEffectsOf(options);
-  const moduleFindings = withoutRefutedFormat(moduleFinishes, run);
-  const findings: unknown = callUntyped(
-    applyRuleMessages,
+  joinedPart(options, 'awaitEngineReports');
+  const findings = applyRuleMessages(
     [
-      ...moduleFindings,
-      ...listOf(wide.findings),
-      ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
-      ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, manifest, options),
+      ...withoutRefutedFormat(moduleFinishes, run),
+      ...wide.findings,
+      ...readInlineSuppressionFindings(projectRoot, lintedRoots(manifest)),
+      ...readCommentFindings(projectRoot, lintedRoots(manifest)),
+      ...spring(),
     ],
-    { preset, javaStyle: options['javaStyle'] },
+    { preset, javaStyle: options.javaStyle },
   );
-  const locate: unknown = modulesUnitLocator(projectRoot, modules, preset === KOTLIN);
+  const locate = modulesUnitLocator(projectRoot, modules, preset === KOTLIN);
   return {
-    findings: callUntyped(
-      withJavaCountRatchets,
-      withoutExcludedFiles(listOf(findings), modules),
-      locate,
-    ),
+    findings: withJavaCountRatchets(withoutExcludedFiles(findings, modules), locate),
     imports: wide.imports,
   };
 }

@@ -1,15 +1,32 @@
 //! One server and one loaded project for a whole engine run. Every typed check asks through the same session,
 //! so the program is loaded once, each type is computed once, and answers that several checks need are kept.
+use super::ahead::likely_nodes;
 use super::compiler;
+use super::kept_types::KeptTypes;
 use super::nodes::NodeTable;
 use super::server::{Project, Server, Symbol, Type};
+use crate::typescript::typed::sources::is_declaration_file;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
-const KEPT_METHODS: [&str; 5] = ["getNonNullableType", "typeToString", "getTypeFromTypeNode", "getAliasSymbolOfType", "getApparentType"];
+/// Types of nodes, and answers to other questions, kept between files before they are forgotten.
+const KEPT_ANSWERS: usize = 20_000;
+
+/// Bytes of source file tables kept between files before they are released.
+const KEPT_TABLE_BYTES: usize = 32 << 20;
+
+const KEPT_METHODS: [&str; 7] = [
+    "getNonNullableType",
+    "typeToString",
+    "getTypeFromTypeNode",
+    "getAliasSymbolOfType",
+    "getApparentType",
+    "getResolvedSignature",
+    "getTypePredicateOfSignature",
+];
 
 #[derive(Serialize, Default, Clone)]
 pub struct SessionCounts {
@@ -38,6 +55,7 @@ pub struct Session {
     type_symbols: HashMap<u64, Option<Rc<Symbol>>>,
     properties: HashMap<(u64, String), Option<Rc<Symbol>>>,
     located: HashMap<String, Option<Rc<Symbol>>>,
+    typed: KeptTypes,
     aliased: HashMap<u64, Option<Rc<Symbol>>>,
     exports: HashMap<u64, Rc<Vec<Rc<Symbol>>>>,
     answers: HashMap<(String, String), serde_json::Value>,
@@ -57,20 +75,35 @@ struct Baseline {
 impl Baseline {
     fn of(server: &Server) -> Baseline {
         let channel = &server.channel;
-        Baseline { requests: channel.requests, sent: channel.sent, received: channel.received, waited: channel.waited }
+        Baseline {
+            requests: channel.requests,
+            sent: channel.sent,
+            received: channel.received,
+            waited: channel.waited,
+        }
     }
 }
 
 fn tsconfig_folder(tsconfig: &str) -> Result<String, String> {
     let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
-    let path = absolute.to_str().ok_or("the tsconfig path is not UTF-8")?.replace('\\', "/");
-    Path::new(&path).parent().and_then(Path::to_str).map(String::from).ok_or_else(|| "the tsconfig has no folder".to_string())
+    let path = absolute
+        .to_str()
+        .ok_or("the tsconfig path is not UTF-8")?
+        .replace('\\', "/");
+    Path::new(&path)
+        .parent()
+        .and_then(Path::to_str)
+        .map(String::from)
+        .ok_or_else(|| "the tsconfig has no folder".to_string())
 }
 
 /// Opens the project and checks its options: the project, the tsconfig's folder and the program's files.
 fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<String>), String> {
     let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
-    let tsconfig = absolute.to_str().ok_or("the tsconfig path is not UTF-8")?.replace('\\', "/");
+    let tsconfig = absolute
+        .to_str()
+        .ok_or("the tsconfig path is not UTF-8")?
+        .replace('\\', "/");
     let directory = tsconfig_folder(&tsconfig)?;
     if !Path::new(&tsconfig).is_file() {
         return Err(format!("{tsconfig} does not exist"));
@@ -78,16 +111,29 @@ fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<Str
     let project = server.open(&tsconfig)?;
     let problems = server.raw(&project, "getConfigFileParsingDiagnostics", serde_json::json!({}))?;
     if let Some(first) = problems.as_array().and_then(|problems| problems.first()) {
-        return Err(format!("{tsconfig} has configuration errors: {}", first["text"].as_str().unwrap_or("unknown")));
+        return Err(format!(
+            "{tsconfig} has configuration errors: {}",
+            first["text"].as_str().unwrap_or("unknown")
+        ));
     }
     // A compiler option this compiler no longer has (a `baseUrl`, an old module resolution) is reported here
     // and otherwise ignored, so the program would differ from the one the option's author gets.
     let rejected = server.raw(&project, "getProgramDiagnostics", serde_json::json!({}))?;
-    let is_option_error = |problem: &&serde_json::Value| problem["code"].as_u64().is_some_and(|code| (5000..6000).contains(&code));
-    if let Some(first) = rejected.as_array().and_then(|problems| problems.iter().find(is_option_error)) {
-        return Err(format!("{tsconfig} uses compiler options this compiler rejects: {}", first["text"].as_str().unwrap_or("unknown")));
+    let is_option_error = |problem: &&serde_json::Value| {
+        problem["code"]
+            .as_u64()
+            .is_some_and(|code| (5000..6000).contains(&code))
+    };
+    if let Some(first) = rejected
+        .as_array()
+        .and_then(|problems| problems.iter().find(is_option_error))
+    {
+        return Err(format!(
+            "{tsconfig} uses compiler options this compiler rejects: {}",
+            first["text"].as_str().unwrap_or("unknown")
+        ));
     }
-    let files = server.source_file_names(&project, &tsconfig)?;
+    let files = server.source_file_names(&project)?;
     Ok((project, directory, files))
 }
 
@@ -107,11 +153,64 @@ impl Session {
         let baseline = Baseline::of(&server);
         match load(&mut server, tsconfig) {
             Ok((project, directory, files)) => {
-                let root = project.root_dir.clone().unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
-                let counts = SessionCounts { program_files: files.len(), open_ms: started.elapsed().as_millis(), ..SessionCounts::default() };
-                Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts, baseline })
+                let root = project
+                    .root_dir
+                    .clone()
+                    .filter(|root| Path::new(root).parent().is_some())
+                    .unwrap_or_else(|| directory.clone())
+                    .trim_end_matches('/')
+                    .to_string();
+                let counts = SessionCounts {
+                    program_files: files.len(),
+                    open_ms: started.elapsed().as_millis(),
+                    ..SessionCounts::default()
+                };
+                Ok(Session {
+                    version,
+                    directory,
+                    root,
+                    files,
+                    counts,
+                    baseline,
+                    ..Session::on(server, project)
+                })
             }
             Err(error) => Err((error, server)),
+        }
+    }
+
+    /// A session without a compiler or a project, for rules that run where no types are known.
+    pub fn absent() -> Session {
+        Session::on(
+            Server::absent(),
+            Project {
+                id: 0,
+                root_dir: None,
+                options: serde_json::Value::Null,
+                root_files: None,
+            },
+        )
+    }
+
+    fn on(server: Server, project: Project) -> Session {
+        let baseline = Baseline::of(&server);
+        Session {
+            server,
+            project,
+            version: String::new(),
+            directory: String::new(),
+            root: String::new(),
+            files: Vec::new(),
+            tables: HashMap::new(),
+            type_symbols: HashMap::new(),
+            properties: HashMap::new(),
+            located: HashMap::new(),
+            typed: KeptTypes::default(),
+            aliased: HashMap::new(),
+            exports: HashMap::new(),
+            answers: HashMap::new(),
+            counts: SessionCounts::default(),
+            baseline,
         }
     }
 
@@ -148,9 +247,22 @@ impl Session {
 
     /// Forgets the node tables of every file but the one being visited, keeping declaration files (the
     /// libraries every file's callees and forwarding questions reach again). Tables of the files that
-    /// callees live in are otherwise held until the run ends.
+    /// callees live in are otherwise held until the run ends; while they are small together they stay, because
+    /// neighbouring files mostly reach the same callees. The kept answers are forgotten when there are many.
     pub fn release_tables_but_libraries(&mut self, current: &str) {
-        retain_libraries(&mut self.tables, current);
+        self.typed.release_over(KEPT_ANSWERS);
+        if self.answers.len() > KEPT_ANSWERS {
+            self.answers.clear();
+        }
+        let sources = self
+            .tables
+            .iter()
+            .filter(|(path, _)| !is_declaration_file(path))
+            .map(|(_, table)| table.size())
+            .sum::<usize>();
+        if sources > KEPT_TABLE_BYTES {
+            retain_libraries(&mut self.tables, current);
+        }
     }
 
     /// The compiler's name for a node of the engine's tree: its kind there (or `None` for "the expression
@@ -178,6 +290,33 @@ impl Session {
         self.server.types_at(&self.project, handles)
     }
 
+    /// `getTypeAtLocation` of one node, kept while there are few.
+    pub fn type_at(&mut self, handle: &str) -> Result<Option<Type>, String> {
+        if let Some(known) = self.typed.known(handle) {
+            return Ok(known);
+        }
+        let found = self.types_at(&[handle.to_string()])?.pop().flatten();
+        self.typed.keep(handle, found.clone());
+        Ok(found)
+    }
+
+    /// Asks for the types of a file's likely nodes in one question, so `type_at` finds them kept. When the
+    /// server refuses the question, each node is asked on its own as before.
+    pub fn types_ahead(&mut self, path: &str) -> Result<(), String> {
+        let table = self.table(path)?;
+        let handles: Vec<String> = likely_nodes(&table)
+            .into_iter()
+            .map(|index| table.handle(index, path))
+            .filter(|handle| self.typed.known(handle).is_none())
+            .collect();
+        if let Ok(found) = self.types_at(&handles) {
+            for (handle, kind) in handles.iter().zip(found) {
+                self.typed.keep(handle, kind);
+            }
+        }
+        Ok(())
+    }
+
     pub fn symbol_of_type(&mut self, kind: &Type) -> Result<Option<Rc<Symbol>>, String> {
         if let Some(known) = self.type_symbols.get(&kind.id) {
             return Ok(known.clone());
@@ -197,25 +336,46 @@ impl Session {
         Ok(property)
     }
 
+    /// Fills the kept answers of `property_of` for one name on several types, asked in one group.
+    pub fn properties_ahead(&mut self, kinds: &[u64], name: &str) -> Result<(), String> {
+        let missing: Vec<u64> = kinds
+            .iter()
+            .copied()
+            .filter(|kind| !self.properties.contains_key(&(*kind, name.to_string())))
+            .collect();
+        let questions = missing
+            .iter()
+            .map(|kind| serde_json::json!({ "type": kind, "name": name }))
+            .collect();
+        let found: Vec<Option<Symbol>> = self.ask_many("getPropertyOfType", questions)?;
+        for (kind, property) in missing.into_iter().zip(found) {
+            self.properties.insert((kind, name.to_string()), property.map(Rc::new));
+        }
+        Ok(())
+    }
+
     /// Any question of the server, decoded. Questions whose answer depends only on the snapshot are asked
     /// once per run.
-    pub fn ask<T: for<'de> serde::Deserialize<'de>>(&mut self, method: &str, parameters: serde_json::Value) -> Result<T, String> {
+    pub fn ask<T: for<'de> serde::Deserialize<'de>>(
+        &mut self,
+        method: &str,
+        parameters: serde_json::Value,
+    ) -> Result<T, String> {
         if !KEPT_METHODS.contains(&method) {
             return self.server.answer(&self.project, method, parameters);
         }
         let key = (method.to_string(), parameters.to_string());
-        let answer = match self.answers.get(&key) {
-            Some(known) => known.clone(),
-            None => {
-                let answer: serde_json::Value = self.server.answer(&self.project, method, parameters)?;
-                self.answers.insert(key, answer.clone());
-                answer
-            }
+        let answer = if let Some(known) = self.answers.get(&key) {
+            known.clone()
+        } else {
+            let answer: serde_json::Value = self.server.answer(&self.project, method, parameters)?;
+            self.answers.insert(key, answer.clone());
+            answer
         };
         serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))
     }
 
-    /// `getSymbolAtLocation` of one node, kept for the run.
+    /// `getSymbolAtLocation` of one node, kept while there are few.
     pub fn symbol_at(&mut self, handle: &str) -> Result<Option<Rc<Symbol>>, String> {
         if let Some(known) = self.located.get(handle) {
             return Ok(known.clone());
@@ -228,7 +388,11 @@ impl Session {
 
     /// Fills the kept answers of `symbol_at` for many nodes with one request.
     pub fn symbols_ahead(&mut self, handles: &[String]) -> Result<(), String> {
-        let missing: Vec<String> = handles.iter().filter(|handle| !self.located.contains_key(*handle)).cloned().collect();
+        let missing: Vec<String> = handles
+            .iter()
+            .filter(|handle| !self.located.contains_key(*handle))
+            .cloned()
+            .collect();
         let found = self.symbols_at(&missing)?;
         for (handle, symbol) in missing.into_iter().zip(found) {
             self.located.insert(handle, symbol.map(Rc::new));
@@ -237,7 +401,11 @@ impl Session {
     }
 
     /// Many questions of one method, asked without waiting for each answer.
-    pub fn ask_many<T: for<'de> serde::Deserialize<'de>>(&mut self, method: &str, parameters: Vec<serde_json::Value>) -> Result<Vec<T>, String> {
+    pub fn ask_many<T: for<'de> serde::Deserialize<'de>>(
+        &mut self,
+        method: &str,
+        parameters: Vec<serde_json::Value>,
+    ) -> Result<Vec<T>, String> {
         if parameters.is_empty() {
             return Ok(Vec::new());
         }
@@ -249,7 +417,10 @@ impl Session {
         let mut missing: Vec<u64> = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for symbol in symbols {
-            if symbol.flags & super::tables::symbol_flags::ALIAS != 0 && !self.aliased.contains_key(&symbol.id) && seen.insert(symbol.id) {
+            if symbol.flags & super::tables::symbol_flags::ALIAS != 0
+                && !self.aliased.contains_key(&symbol.id)
+                && seen.insert(symbol.id)
+            {
                 missing.push(symbol.id);
             }
         }
@@ -289,7 +460,8 @@ impl Session {
         if let Some(known) = self.exports.get(&module.id) {
             return Ok(Rc::clone(known));
         }
-        let exports: Option<Vec<Symbol>> = self.ask("getExportsOfModule", serde_json::json!({ "symbol": module.id }))?;
+        let exports: Option<Vec<Symbol>> =
+            self.ask("getExportsOfModule", serde_json::json!({ "symbol": module.id }))?;
         let exports = Rc::new(exports.unwrap_or_default().into_iter().map(Rc::new).collect::<Vec<_>>());
         self.exports.insert(module.id, Rc::clone(&exports));
         Ok(exports)
@@ -301,13 +473,13 @@ impl Session {
         counts.requests = channel.requests - self.baseline.requests;
         counts.bytes_sent = channel.sent - self.baseline.sent;
         counts.bytes_received = channel.received - self.baseline.received;
-        counts.waiting_on_compiler_ms = (channel.waited - self.baseline.waited).as_millis();
+        counts.waiting_on_compiler_ms = channel.waited.saturating_sub(self.baseline.waited).as_millis();
         counts
     }
 }
 
 fn retain_libraries<V>(tables: &mut HashMap<String, V>, current: &str) {
-    tables.retain(|path, _| path == current || [".d.ts", ".d.mts", ".d.cts"].iter().any(|suffix| path.ends_with(suffix)));
+    tables.retain(|path, _| path == current || is_declaration_file(path));
 }
 
 #[cfg(test)]
@@ -317,10 +489,13 @@ mod tables_tests {
 
     #[test]
     fn keeps_the_visited_file_and_declaration_files_only() {
-        let mut tables: HashMap<String, u8> = ["/p/a.ts", "/p/b.ts", "/p/lib.d.ts", "/p/c.d.mts"].iter().map(|path| (path.to_string(), 0)).collect();
+        let mut tables: HashMap<String, u8> = ["/p/a.ts", "/p/b.ts", "/p/lib.d.ts", "/p/c.d.mts"]
+            .iter()
+            .map(|path| (path.to_string(), 0))
+            .collect();
         retain_libraries(&mut tables, "/p/a.ts");
         let mut kept: Vec<&str> = tables.keys().map(String::as_str).collect();
-        kept.sort();
+        kept.sort_unstable();
         assert_eq!(kept, ["/p/a.ts", "/p/c.d.mts", "/p/lib.d.ts"]);
     }
 }

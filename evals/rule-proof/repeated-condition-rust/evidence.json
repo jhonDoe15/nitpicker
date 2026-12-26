@@ -1,0 +1,384 @@
+{
+  "id": "repeated-condition-rust",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 32,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "inlined-predicate",
+      "kind": "seeded",
+      "total": 5,
+      "findings": [
+        {
+          "key": "e20c656380cb",
+          "rule": "repeated-condition",
+          "file": "src/popups/fetch.rs",
+          "line": 178,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/pull.rs:265, src/popups/push.rs:318, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/fetch.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "64567f7e4fe3",
+          "rule": "repeated-condition",
+          "file": "src/popups/pull.rs",
+          "line": 265,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/push.rs:318, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/pull.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "60b1b2a4c31f",
+          "rule": "repeated-condition",
+          "file": "src/popups/push.rs",
+          "line": 318,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/pull.rs:265, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/push.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d03d1462679",
+          "rule": "repeated-condition",
+          "file": "src/popups/push_tags.rs",
+          "line": 240,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/pull.rs:265, src/popups/push.rs:318. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/push_tags.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8116fbc8f6b",
+          "rule": "repeated-condition",
+          "file": "src/popups/taglist.rs",
+          "line": 322,
+          "message": "`credential.username.is_some() && credential.password.is_some()` decides the same thing about `BasicAuthCredential` as the condition at asyncgit/src/sync/cred.rs:27. `BasicAuthCredential::is_complete()` in asyncgit/src/sync/cred.rs already decides it; call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/taglist.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "ruff",
+      "kind": "sample",
+      "total": 9,
+      "findings": [
+        {
+          "key": "eb7837a1169a",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render.rs",
+          "line": 193,
+          "message": "`!config.preview || config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68, crates/ruff_db/src/diagnostic/render/github.rs:31. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "d06b38b26363",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/azure.rs",
+          "line": 53,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/concise.rs:68, crates/ruff_db/src/diagnostic/render/github.rs:31. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/azure.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "a9704e3b75c8",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/concise.rs",
+          "line": 68,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/github.rs:31. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/concise.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "449a2c219838",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/github.rs",
+          "line": 31,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/github.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d42725b91ec",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/gitlab.rs",
+          "line": 102,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/gitlab.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "7ef06a611893",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/junit.rs",
+          "line": 95,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/junit.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "0129f830f336",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/pylint.rs",
+          "line": 45,
+          "message": "`self.config.preview && !self.config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/pylint.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "2afcd9744925",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/rdjson.rs",
+          "line": 90,
+          "message": "`config.preview && !config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/rdjson.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "d870658e9099",
+          "rule": "repeated-condition",
+          "file": "crates/ruff_db/src/diagnostic/render/sarif.rs",
+          "line": 206,
+          "message": "`!config.preview || config.prefer_rule_codes` decides the same thing about `DisplayDiagnosticConfig` as the condition at crates/ruff_db/src/diagnostic/render.rs:193, crates/ruff_db/src/diagnostic/render/azure.rs:53, crates/ruff_db/src/diagnostic/render/concise.rs:68. Give `DisplayDiagnosticConfig` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/ruff_db/src/diagnostic/render/sarif.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pingora",
+      "kind": "sample",
+      "total": 9,
+      "findings": [
+        {
+          "key": "86196ea21c0a",
+          "rule": "repeated-condition",
+          "file": "pingora-core/src/protocols/http/server.rs",
+          "line": 736,
+          "message": "`!resp_written.status.is_informational() || resp_written.status == 101` decides the same thing about `ResponseHeader` as the condition at pingora-core/src/protocols/http/subrequest/server.rs:378, pingora-core/src/protocols/http/v1/server.rs:894. Give `ResponseHeader` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-core/src/protocols/http/server.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "85b7cc1bf1b1",
+          "rule": "repeated-condition",
+          "file": "pingora-core/src/protocols/http/subrequest/server.rs",
+          "line": 378,
+          "message": "`header.status == 101 || !header.status.is_informational()` decides the same thing about `ResponseHeader` as the condition at pingora-core/src/protocols/http/server.rs:736, pingora-core/src/protocols/http/v1/server.rs:894. Give `ResponseHeader` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-core/src/protocols/http/subrequest/server.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "e30c41118fde",
+          "rule": "repeated-condition",
+          "file": "pingora-core/src/protocols/http/subrequest/server.rs",
+          "line": 1236,
+          "message": "`header.status.is_informational() && header.status != StatusCode::SWITCHING_PROTOCOLS` decides the same thing about `ResponseHeader` as the condition at pingora-core/src/protocols/http/v1/server.rs:967. Give `ResponseHeader` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-core/src/protocols/http/subrequest/server.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "cf2e2f0735e8",
+          "rule": "repeated-condition",
+          "file": "pingora-core/src/protocols/http/v1/server.rs",
+          "line": 894,
+          "message": "`header.status == 101 || !header.status.is_informational()` decides the same thing about `ResponseHeader` as the condition at pingora-core/src/protocols/http/server.rs:736, pingora-core/src/protocols/http/subrequest/server.rs:378. Give `ResponseHeader` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-core/src/protocols/http/v1/server.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "f766e87f97c5",
+          "rule": "repeated-condition",
+          "file": "pingora-core/src/protocols/http/v1/server.rs",
+          "line": 967,
+          "message": "`header.status.is_informational() && header.status != StatusCode::SWITCHING_PROTOCOLS` decides the same thing about `ResponseHeader` as the condition at pingora-core/src/protocols/http/subrequest/server.rs:1236. Give `ResponseHeader` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-core/src/protocols/http/v1/server.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "e8e75e3bcd0d",
+          "rule": "repeated-condition",
+          "file": "pingora-proxy/src/proxy_cache.rs",
+          "line": 734,
+          "message": "`!session.cache.enabled() && !session.cache.bypassing()` decides the same thing about `HttpCache` as the condition at pingora-proxy/src/proxy_custom.rs:1060, pingora-proxy/src/proxy_h1.rs:980, pingora-proxy/src/proxy_h2.rs:1060. Give `HttpCache` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-proxy/src/proxy_cache.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "d3461e10ecc0",
+          "rule": "repeated-condition",
+          "file": "pingora-proxy/src/proxy_custom.rs",
+          "line": 1060,
+          "message": "`session.cache.enabled() || session.cache.bypassing()` decides the same thing about `HttpCache` as the condition at pingora-proxy/src/proxy_cache.rs:734, pingora-proxy/src/proxy_h1.rs:980, pingora-proxy/src/proxy_h2.rs:1060. Give `HttpCache` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-proxy/src/proxy_custom.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "554bb6991c3e",
+          "rule": "repeated-condition",
+          "file": "pingora-proxy/src/proxy_h1.rs",
+          "line": 980,
+          "message": "`session.cache.enabled() || session.cache.bypassing()` decides the same thing about `HttpCache` as the condition at pingora-proxy/src/proxy_cache.rs:734, pingora-proxy/src/proxy_custom.rs:1060, pingora-proxy/src/proxy_h2.rs:1060. Give `HttpCache` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-proxy/src/proxy_h1.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "74834db00f9b",
+          "rule": "repeated-condition",
+          "file": "pingora-proxy/src/proxy_h2.rs",
+          "line": 1060,
+          "message": "`session.cache.enabled() || session.cache.bypassing()` decides the same thing about `HttpCache` as the condition at pingora-proxy/src/proxy_cache.rs:734, pingora-proxy/src/proxy_custom.rs:1060, pingora-proxy/src/proxy_h1.rs:980. Give `HttpCache` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"pingora-proxy/src/proxy_h2.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nushell",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "427b4101e3f5",
+          "rule": "repeated-condition",
+          "file": "crates/nu-cli/src/commands/print.rs",
+          "line": 122,
+          "message": "`engine_state.is_lsp || engine_state.is_mcp || engine_state.is_dap` decides the same thing about `EngineState` as the condition at crates/nu-cli/src/util.rs:277, src/config_files.rs:157. Give `EngineState` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-cli/src/commands/print.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "b81225064a90",
+          "rule": "repeated-condition",
+          "file": "crates/nu-cli/src/util.rs",
+          "line": 277,
+          "message": "`engine_state.is_mcp || engine_state.is_lsp || engine_state.is_dap` decides the same thing about `EngineState` as the condition at crates/nu-cli/src/commands/print.rs:122, src/config_files.rs:157. Give `EngineState` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-cli/src/util.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c1e48e41802",
+          "rule": "repeated-condition",
+          "file": "crates/nu-engine/src/documentation.rs",
+          "line": 581,
+          "message": "`!sig.required_positional.is_empty() || !sig.optional_positional.is_empty() || sig.rest_positional.is_some()` decides the same thing about `Signature` as the condition at crates/nu-mcp/src/evaluation.rs:468. Give `Signature` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-engine/src/documentation.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "549b28e64d94",
+          "rule": "repeated-condition",
+          "file": "crates/nu-mcp/src/evaluation.rs",
+          "line": 468,
+          "message": "`!signature.required_positional.is_empty() || !signature.optional_positional.is_empty() || signature.rest_positional.is_some()` decides the same thing about `Signature` as the condition at crates/nu-engine/src/documentation.rs:581. Give `Signature` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-mcp/src/evaluation.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "9a0b5d53bd5f",
+          "rule": "repeated-condition",
+          "file": "crates/nu-parser/src/parse_calls.rs",
+          "line": 1728,
+          "message": "`signature.rest_positional.is_some() || signature.allows_unknown_args` decides the same thing about `Signature` as the condition at crates/nu-protocol/src/engine/named_flags.rs:188. Give `Signature` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-parser/src/parse_calls.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "97f2a67c6dbb",
+          "rule": "repeated-condition",
+          "file": "crates/nu-protocol/src/engine/named_flags.rs",
+          "line": 188,
+          "message": "`signature.rest_positional.is_some() || signature.allows_unknown_args` decides the same thing about `Signature` as the condition at crates/nu-parser/src/parse_calls.rs:1728. Give `Signature` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/nu-protocol/src/engine/named_flags.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "335ba3e81cab",
+          "rule": "repeated-condition",
+          "file": "src/config_files.rs",
+          "line": 157,
+          "message": "`engine_state.is_mcp || engine_state.is_lsp || engine_state.is_dap` decides the same thing about `EngineState` as the condition at crates/nu-cli/src/commands/print.rs:122, crates/nu-cli/src/util.rs:277. Give `EngineState` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/config_files.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mdbook",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4c5aa70206c9",
+          "rule": "repeated-condition",
+          "file": "crates/mdbook-html/src/html_handlebars/hbs_renderer.rs",
+          "line": 586,
+          "message": "`html_config.playground.editable && html_config.playground.copy_js` decides the same thing about `Playground` as the condition at crates/mdbook-html/src/html_handlebars/static_files.rs:113. Give `Playground` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/mdbook-html/src/html_handlebars/hbs_renderer.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "d736e46ff572",
+          "rule": "repeated-condition",
+          "file": "crates/mdbook-html/src/html_handlebars/static_files.rs",
+          "line": 113,
+          "message": "`playground_config.editable && playground_config.copy_js` decides the same thing about `Playground` as the condition at crates/mdbook-html/src/html_handlebars/hbs_renderer.rs:586. Give `Playground` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"crates/mdbook-html/src/html_handlebars/static_files.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "gitui",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "e20c656380cb",
+          "rule": "repeated-condition",
+          "file": "src/popups/fetch.rs",
+          "line": 178,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/pull.rs:265, src/popups/push.rs:318, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/fetch.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "64567f7e4fe3",
+          "rule": "repeated-condition",
+          "file": "src/popups/pull.rs",
+          "line": 265,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/push.rs:318, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/pull.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "60b1b2a4c31f",
+          "rule": "repeated-condition",
+          "file": "src/popups/push.rs",
+          "line": 318,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/pull.rs:265, src/popups/push_tags.rs:240. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/push.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d03d1462679",
+          "rule": "repeated-condition",
+          "file": "src/popups/push_tags.rs",
+          "line": 240,
+          "message": "`self.input_cred.get_cred().is_complete() || !self.input_cred.is_visible()` decides the same thing about `CredComponent` as the condition at src/popups/fetch.rs:178, src/popups/pull.rs:265, src/popups/push.rs:318. Give `CredComponent` one method that answers it and call that, so a change reaches every copy. If this is intended, add {\"rule\":\"repeated-condition\",\"paths\":[\"src/popups/push_tags.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

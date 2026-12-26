@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRecipe, defineRecipes, ruleName } from './recipes.mts';
-import { activeRecipes } from '../test-support/engine-views.mts';
+import { checkRecipe, defineRecipes, ruleName, activeRecipes } from './recipes.mts';
 
 const valid = {
   id: 'demo',
@@ -14,6 +13,7 @@ const valid = {
 describe('checkRecipe', () => {
   it.each([
     [{ id: '' }, 'Recipe  has no id'],
+    [{ id: undefined }, 'Recipe (no id) has no id'],
     [{ rules: [] }, 'Recipe demo lists no rules'],
     [{ rules: [{ tool: 'demo' }] }, 'Recipe demo lists a rule without a tool and a rule id'],
     [{ presets: [] }, 'Recipe demo lists no presets'],

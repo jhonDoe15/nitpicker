@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
@@ -9,20 +9,18 @@ import type {
   SourceProject,
   StaticImport,
 } from './review-types.mts';
-
-type DirectoryEntry = { readonly name: string };
-
-const listFiles: (
-  root: string,
-  options: {
-    readonly includeIgnored: boolean;
-    readonly skipDirectory: (directory: string, entry: DirectoryEntry) => boolean;
-  },
-) => string[] = projectFilesUnder;
-const matcherOf: (glob: string) => { test: (file: string) => boolean } = globMatcher;
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const JAVA_EXTENSION = '.java';
-const SKIPPED_DIRECTORIES = new Set(['.git', '.gradle', 'build', 'node_modules', 'out', 'target']);
+export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
+  '.git',
+  '.gradle',
+  'build',
+  'node_modules',
+  'out',
+  'target',
+]);
 const LITERALS = new RegExp(
   [
     String.raw`"""[\s\S]*?"""`,
@@ -42,7 +40,7 @@ const OUTSIDE_SOURCES = /^\.\.(?:\/|$)|(?:^|\/)build(?:\/|$)/u;
 const NOTHING_SKIPPED = new Set<string>();
 
 function blank(literal: string): string {
-  return literal.replaceAll(/[^\n]/gu, ' ');
+  return literal.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length));
 }
 
 export function blankLiterals(text: string): string {
@@ -70,6 +68,12 @@ export function withoutNested(text: string, open: string, close: string): string
 
 export function withoutGenerics(text: string): string {
   return withoutNested(text, '<', '>');
+}
+
+const TYPE_ARGUMENTS = /<[\w\s.,?*:&@[\]]*>/gu;
+
+export function withoutTypeArguments(text: string): string {
+  return text.split('<').reduce((flat) => flat.replaceAll(TYPE_ARGUMENTS, ''), text);
 }
 
 function blankedBlocks(text: string, keeps: (depth: number, character: string) => boolean): string {
@@ -106,12 +110,23 @@ export function sourceFilesUnder(
   options: SourceListing = { skipped: undefined, includeIgnored: false },
 ): string[] {
   const { skipped = SKIPPED_DIRECTORIES, ...listing } = options;
-  return listFiles(root, {
+  return projectFilesUnder(root, {
     ...listing,
     skipDirectory: (_, entry) => skipped.has(entry.name),
   })
     .filter((file) => extensions.some((extension) => file.endsWith(extension)))
     .sort();
+}
+
+export function filesByName(
+  projectRoot: string,
+  roots: readonly string[],
+  extensions: readonly string[],
+): Map<string, string[]> {
+  const files = [...new Set(roots)].flatMap((root) =>
+    sourceFilesUnder(pathInside(projectRoot, root), extensions),
+  );
+  return Map.groupBy(files, (file) => path.basename(file, path.extname(file)));
 }
 
 export function javaFilesUnder(root: string): string[] {
@@ -121,8 +136,12 @@ export function javaFilesUnder(root: string): string[] {
   });
 }
 
+export function blankedSource(file: string): string {
+  return blankLiterals(readFileSync(file, 'utf8'));
+}
+
 export function readJavaSource(file: string): string | undefined {
-  return existsSync(file) ? blankLiterals(readFileSync(file, 'utf8')) : undefined;
+  return isFile(file) ? blankedSource(file) : undefined;
 }
 
 export function packageOf(text: string): string {
@@ -130,24 +149,21 @@ export function packageOf(text: string): string {
 }
 
 export function importsOf(text: string): string[] {
-  return [...text.matchAll(IMPORT)].map((match) => match[1] ?? '');
+  return [...text.matchAll(IMPORT)].map(([, imported = '']) => imported);
 }
 
 export function staticImportsOf(text: string): StaticImport[] {
-  return [...text.matchAll(STATIC_IMPORT)].map((match): StaticImport => {
-    const imported = match[1] ?? '';
-    return match[2] === undefined
-      ? {
-          owner: imported.split('.').slice(0, -1).join('.'),
-          name: imported.split('.').at(-1) ?? '',
-        }
+  return [...text.matchAll(STATIC_IMPORT)].map(([, imported = '', wildcard]): StaticImport => {
+    const dot = imported.lastIndexOf('.');
+    return wildcard === undefined
+      ? { owner: imported.slice(0, Math.max(0, dot)), name: imported.slice(dot + 1) }
       : { owner: imported, name: '*' };
   });
 }
 
 export function offsetOf(
   text: string,
-  { line, column = 1 }: SourceLocation,
+  { line = 1, column = 1 }: SourceLocation,
   separator: string | RegExp = '\n',
 ): number {
   const lines = text.split(separator);
@@ -174,9 +190,9 @@ export function sourceRootsOf(
 ): string[] {
   const java = test ? project.testSourceRoots : project.sourceRoots;
   const kotlinRoots = test ? project.kotlinTestSourceRoots : project.kotlinSourceRoots;
-  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])].filter(
-    (root) => root !== '' && !OUTSIDE_SOURCES.test(root),
-  );
+  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])]
+    .map((root) => path.posix.normalize(root))
+    .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
 
 export function testFilesUnder(
@@ -184,7 +200,7 @@ export function testFilesUnder(
   roots: readonly string[],
   { extensions, exclude }: { extensions: readonly string[]; exclude: readonly string[] },
 ): string[] {
-  const excluded = exclude.map((glob) => matcherOf(glob));
+  const excluded = exclude.map((glob) => globMatcher(glob));
   const files = [...new Set(roots)]
     .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), extensions))
     .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'));
@@ -197,18 +213,18 @@ function projectSources<Project extends SourceProject>(
 ): [string, Project][] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
   const excluded = new Set(project.kotlinExcludedFiles ?? []);
+  const ownFiles = ownFilesOf(projectRoot, sourceRootsOf(project, { kotlin, test: !test }));
   return [...new Set(sourceRootsOf(project, { kotlin, test }))]
     .flatMap((root) =>
       sourceFilesUnder(pathInside(projectRoot, root), extensions, {
         skipped: NOTHING_SKIPPED,
         includeIgnored: false,
-      }),
+      })
+        .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
+        .filter(ownFiles(root)),
     )
-    .map((full): [string, Project] => [
-      path.relative(projectRoot, full).replaceAll('\\', '/'),
-      project,
-    ])
-    .filter(([file]) => !excluded.has(file));
+    .filter((file) => !excluded.has(file))
+    .map((file): [string, Project] => [file, project]);
 }
 
 export function projectSourceFiles<Project extends SourceProject>(
@@ -225,7 +241,7 @@ export function projectSourceFiles<Project extends SourceProject>(
     test: boolean;
   },
 ): Map<string, Project> {
-  const excluded = exclude.map((glob) => matcherOf(glob));
+  const excluded = exclude.map((glob) => globMatcher(glob));
   const found = projects
     .flatMap((project) => projectSources(projectRoot, { project, kotlin, test }))
     .filter(([file]) => !excluded.some((matcher) => matcher.test(file)));
@@ -235,7 +251,10 @@ export function projectSourceFiles<Project extends SourceProject>(
 export type MainSourceOptions = {
   projects: readonly SourceProject[];
   kotlin: boolean;
-  policy?: { readonly exclude?: readonly string[]; readonly neverReturns?: readonly string[] };
+  policy?: {
+    readonly exclude?: readonly string[] | undefined;
+    readonly neverReturns?: readonly string[] | undefined;
+  };
 };
 
 export function mainSourceTexts(

@@ -52,7 +52,7 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
       module,
       reportDir,
       tools: { pmd: ['pmd.jar'] },
-      classpaths: { mainCompile, testCompile: [] },
+      classpaths: { mainCompile, mainRuntime: [], testCompile: [] },
       configs: { pmd: {} },
       spring,
       springRules,
@@ -87,9 +87,9 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     const run = pmdRun(true, { mainCompile: ['/m2/spring-context-6.1.0.jar'] });
 
     expect(run.rulesets.slice(0, 3)).toEqual([
-      shipped('pmd-ruleset.xml'),
-      path.join(run.reportDir, 'pmd-tests.xml'),
-      path.join(run.reportDir, 'pmd-main.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-ruleset.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-tests.xml'),
+      path.join(run.reportDir, 'pmd-safe-pmd-main.xml'),
     ]);
     expect(
       run.rulesets.slice(3).every((file: string) => path.dirname(file) === run.reportDir),
@@ -186,10 +186,11 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     }
     writeFileSync(path.join(mainRoot, 'Demo.kt'), 'class Demo\n');
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot] }),
       reportDir,
       tools: { pmd: ['pmd.jar'] },
-      classpaths: { mainCompile: [], testCompile: [] },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
       configs: { pmd: {} },
       spring: false,
     });
@@ -215,10 +216,11 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     writeFileSync(pmdJar, zipOf(shippedCategories()));
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools: { pmd: [pmdJar] },
-      classpaths: { mainCompile: [], testCompile: [] },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
       configs: { pmd: {} },
       spring: false,
       environment: { JAVA_HOME: path.join(basedir, 'jdk'), NITPICKER_ENGINE: quietEngine(basedir) },
@@ -246,10 +248,11 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     writeFileSync(path.join(mainRoot, 'Demo.java'), 'class Demo {}\n');
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools,
-      classpaths: { mainCompile: [], testCompile: [] },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
       configs: { pmd: {} },
       spring: false,
       environment: { JAVA_HOME: path.join(basedir, 'jdk'), NITPICKER_ENGINE: 'off' },
@@ -257,10 +260,10 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
 
     const args = textsOf(parseJson(readFileSync(path.join(basedir, 'arguments.json'), 'utf8')));
     expect((args[args.indexOf('--rulesets') + 1] ?? '').split(',')).toEqual([
-      path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml'),
-      path.join(reportDir, 'pmd-tests.xml'),
-      path.join(reportDir, 'pmd-main.xml'),
-      path.join(reportDir, 'pmd-guards-main.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-ruleset.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-tests.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-main.xml'),
+      path.join(reportDir, 'pmd-safe-pmd-guards-main.xml'),
     ]);
   });
 
@@ -296,10 +299,11 @@ describe.skipIf(process.platform === 'win32')('runPmd', () => {
     );
 
     runPmd({
+      reactor: false,
       module: sourceModule({ basedir, sourceRoots: [mainRoot], compiler: { compilerArgs: [] } }),
       reportDir,
       tools: { pmd: [pmdJar] },
-      classpaths: { mainCompile: [], testCompile: [] },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
       configs: { pmd: { project, projectWins: true } },
       spring: false,
       environment: { JAVA_HOME: path.join(basedir, 'jdk'), NITPICKER_ENGINE: quietEngine(basedir) },
@@ -370,7 +374,7 @@ function quietEngine(basedir: string): string {
     [
       `#!${process.execPath}`,
       "const out = process.argv[process.argv.indexOf('--out') + 1];",
-      "require('node:fs').writeFileSync(out, JSON.stringify({ findings: [], syntaxErrorFiles: [] }));",
+      "require('node:fs').writeFileSync(out, JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [] }));",
     ].join('\n'),
   );
   chmodSync(engine, 0o755);

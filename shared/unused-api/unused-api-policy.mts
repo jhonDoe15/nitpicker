@@ -1,3 +1,4 @@
+import type { PresetId } from '../languages/presets.mts';
 import type { LanguageColumns, RuleEntry } from '../project-rules/typed/rule-types.mts';
 
 export const UNUSED_API_RULE_IDS = {
@@ -20,7 +21,7 @@ export const UNUSED_OPTION_SCOPES = {
     local: 'private or internal, so calls in tests count',
   },
   go: { private: TESTS_DO_NOT_COUNT, published: "this module's own tests count" },
-};
+} satisfies Partial<Record<PresetId, Readonly<Record<string, string>>>>;
 
 const NO_OPTIONAL_INPUTS =
   'the language has no default parameter values or optional properties: an input a caller may leave out is a separate overload or builder method, not an option of one function';
@@ -45,7 +46,8 @@ export const UNUSED_API_RULES: RuleEntry[] = [
     id: UNUSED_API_RULE_IDS.unusedProp,
     check: 'structure',
     limit:
-      'React only: a prop the project declares that no caller passes (a spread of a non-literal passes all)',
+      'React only: a prop the project declares that no caller passes (a spread of a non-literal passes all), ' +
+      'or, report-only, that callers pass and the component never reads',
     enforcedBy: TYPESCRIPT_ONLY,
   },
   {
@@ -69,6 +71,6 @@ export const UNUSED_API_RULES: RuleEntry[] = [
     id: UNUSED_API_RULE_IDS.testOnlyExport,
     check: 'dead-code',
     limit:
-      'an export, module or main class that only tests use; a re-export is not an import (a published package or library counts its own tests as callers, so it is not judged)',
+      'an export, module or main class that only tests use; a re-export is not an import (a published package or library counts its own tests as callers, so it is not judged; an export a Gradle script calls by name is used)',
   },
 ];

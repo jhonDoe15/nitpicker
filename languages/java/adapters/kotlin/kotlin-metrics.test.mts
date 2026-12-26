@@ -2,17 +2,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as untypedParseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import {
-  kotlinModules,
   readKotlinCrapFindings,
   readKotlinMetrics,
   readKotlinStructureFindings,
 } from './test-support/kotlin-metrics-views.mts';
+import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
 import type { Metrics } from './test-support/kotlin-metrics-views.mts';
 
 const temporaryRoots: string[] = [];
-const parseAnalyzerReport: (value: unknown, name: string) => unknown = untypedParseAnalyzerReport;
 
 type Counters = Record<'tier' | 'doubled' | 'wide' | 'lambda', string>;
 
@@ -156,6 +155,16 @@ describe('readKotlinMetrics', () => {
     temporaryRoots.push(root);
 
     expect(readKotlinMetrics(root)).toEqual({ functions: [], files: [] });
+  });
+
+  it('names the report that was cut off', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-metrics-'));
+    temporaryRoots.push(root);
+    const report = path.join(root, KOTLIN_REPORTS.metrics);
+    mkdirSync(path.dirname(report), { recursive: true });
+    writeFileSync(report, '{"functions": [');
+
+    expect(() => readKotlinMetrics(root)).toThrow(`Cannot read ${report} as JSON`);
   });
 });
 
@@ -422,6 +431,28 @@ describe('readKotlinCrapFindings', () => {
     ).toEqual([]);
   });
 
+  it('scores a function of a file that names no package and whose source is gone', () => {
+    const { root } = project();
+    const gone = 'src/main/kotlin/Gone.kt';
+    const metrics = {
+      functions: [{ ...entry({ name: 'gone', start: 1, end: 1 }), file: gone }],
+      files: [{ file: gone, classes: ['GoneKt'] }],
+    };
+    const jacocoReport = `<report name="demo"><package name="">
+  <class name="GoneKt" sourcefilename="Gone.kt">
+    <method name="gone" desc="()I" line="1">${lines(0, 1)}</method>
+  </class>
+</package></report>`;
+
+    expect(
+      readKotlinCrapFindings(metrics, {
+        projectRoot: root,
+        jacoco: jacocoReport,
+        crapLimit: 2,
+      }).map(({ symbol, path: file }) => [symbol, file]),
+    ).toEqual([['gone', gone]]);
+  });
+
   it('keeps the identity of an over-limit function when it only moves, and ratchets its score', () => {
     const { root, reportRoot } = project();
     const run = (metrics: Metrics, shift = 0) =>
@@ -446,23 +477,6 @@ describe('readKotlinCrapFindings', () => {
     expect({ key: base?.ratchet?.key, value: base?.ratchet?.value }).toEqual({
       key: 'function:tier:crap',
       value: 6,
-    });
-  });
-});
-
-describe('kotlinModules', () => {
-  it('maps every class of a file, facade included, to one module named after the first class', () => {
-    const { moduleOf, fileOf } = kotlinModules(METRICS);
-
-    expect(moduleOf.get('demo.TiersKt')).toBe('demo.Counter');
-    expect(moduleOf.get('demo.Counter')).toBe('demo.Counter');
-    expect(fileOf.get('demo.Counter')).toBe('src/main/kotlin/demo/Tiers.kt');
-  });
-
-  it('has no module for a file without classes', () => {
-    expect(kotlinModules({ functions: [], files: [{ file: 'a.kt', classes: [] }] })).toEqual({
-      moduleOf: new Map(),
-      fileOf: new Map(),
     });
   });
 });

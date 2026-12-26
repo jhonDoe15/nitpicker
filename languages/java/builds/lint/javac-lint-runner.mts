@@ -1,22 +1,24 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { removeQuietly } from '../cleanup/remove-quietly.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
-import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
-import { argumentFileToken } from './javac-options.mts';
+import { answeredWith, capturedLint } from './capture/capture-lint.mts';
+import { engineLint, type EngineLint, type EngineLintHooks } from './engine/engine-lint.mts';
+import { argumentFileToken } from '../javac/javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
   LINT_CACHE,
   LINT_FINGERPRINT,
   lintFingerprint,
   reusableWarnings,
+  type Reuse,
 } from './lint-baseline.mts';
-import { lintedWarnings, relocated, hasUnreadWarnings } from './lint-output.mts';
-import { posix, stageSources } from './lint-staging.mts';
-import { filesEndingWith } from '../../../../shared/filesystem.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
+import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from './lint-output.mts';
+import { posix, stageSources } from '../javac/lint-staging.mts';
+import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
+import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
-import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { asError, fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type LintRun = {
   readonly reportDir: string;
@@ -73,22 +75,18 @@ function javaFilesIn(directories: readonly string[]): string[] {
 
 function compileForLint({ plan, work, args, files }: Compile): Compiled {
   const argumentFile = path.join(work, 'javac.args');
-  writeFileSync(
-    argumentFile,
-    [...args, ...files].map((token) => textOf(argumentFileToken(token))).join('\n'),
-  );
-  const result = callUntyped(
-    plan['spawn'] ?? hostedToolSpawn,
+  writeLines(argumentFile, [...args, ...files], (token) => textOf(argumentFileToken(token)));
+  const result = (plan.spawn ?? hostedToolSpawn)(
     plan.javac,
     [...ENGLISH_OUTPUT, `@${argumentFile}`],
     { cwd: plan.basedir, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, timeout: LINT_TIMEOUT_MS },
   );
   const error = fieldOf(result, 'error');
   if (error !== undefined) {
-    throw error instanceof Error ? error : new Error(textOf(error));
+    throw asError(error);
   }
   const output = `${textOf(fieldOf(result, 'stdout'))}${textOf(fieldOf(result, 'stderr'))}`;
-  return { code: fieldOf(result, 'status'), log: output };
+  return { code: fieldOf(result, 'status'), log: withoutJvmNoise(output) };
 }
 
 function withUnreadWarnings(compiled: Compiled): Compiled {
@@ -130,7 +128,7 @@ function lintSources(plan: LintPlan, request: LintSources): Compiled {
       from: path.relative(plan.root, plan.basedir),
       to: textOf(posix(path.relative(plan.reportRoot, plan.basedir))),
     };
-    const log: unknown =
+    const log =
       result.code === 0 ? lintedWarnings(result.log, context) : relocated(result.log, context);
     return { code: result.code, log: textOf(log) };
   } finally {
@@ -168,19 +166,11 @@ function lintedSources(plan: LintPlan): { moduleInfo: string | undefined; all: s
   };
 }
 
-function reusedWarnings(
-  plan: LintPlan,
-  { baselineRoot, all, fingerprint }: Reused,
-): { unchanged: ReadonlySet<unknown>; kept: string } {
+function reusedWarnings(plan: LintPlan, { baselineRoot, all, fingerprint }: Reused): Reuse {
   function reportPath(file: string): string {
     return textOf(posix(path.relative(plan.reportRoot, file)));
   }
-  const reused = reusableWarnings(plan, { baselineRoot, sources: all, fingerprint, reportPath });
-  const unchanged: unknown = fieldOf(reused, 'unchanged');
-  return {
-    unchanged: unchanged instanceof Set ? unchanged : new Set(),
-    kept: textOf(fieldOf(reused, 'kept')),
-  };
+  return reusableWarnings(plan, { baselineRoot, sources: all, fingerprint, reportPath });
 }
 
 function reuseOf(
@@ -203,26 +193,37 @@ function reuseOf(
   return { sources, kept };
 }
 
+function answeredLint(
+  plan: LintPlan,
+  sources: readonly string[],
+  hooks: EngineLintHooks,
+): EngineLint | undefined {
+  return answeredWith(engineLint(plan, sources, hooks), sources, (files) =>
+    capturedLint(plan, files),
+  );
+}
+
 function lintChanged(
   reports: Reports,
   { sources, kept, modular, failure, engine: hooks }: Changed,
 ): void {
   const { plan } = reports;
-  const engine = modular ? undefined : engineLint(plan, sources, hooks);
-  if (engine !== undefined) {
-    if (engine.handed.length === 0) {
-      writeReports(reports, kept + engine.warnings);
+  const answered = modular ? undefined : answeredLint(plan, sources, hooks);
+  if (answered !== undefined) {
+    if (answered.handed.length === 0) {
+      writeReports(reports, kept + answered.warnings);
       return;
     }
-    const narrowed = lintSources(plan, { sources: engine.handed, modular });
+    const narrowed = lintSources(plan, { sources: answered.handed, modular });
     if (narrowed.code === 0) {
-      writeReports(reports, kept + engine.warnings + narrowed.log);
+      const rest = withoutWarnings(narrowed.log, answered.needed);
+      writeReports(reports, kept + answered.warnings + rest);
       return;
     }
   }
   const result = lintSources(plan, { sources, modular });
   if (result.code === 0) {
-    writeReports(reports, kept + result.log);
+    writeReports(reports, kept + withoutWarnings(result.log, answered?.needed ?? []));
   } else {
     writeFileSync(failure, result.log);
   }

@@ -8,10 +8,9 @@ import {
 } from '../test-support/kotlin-metrics-views.mts';
 import type { MetricsFunction } from '../test-support/kotlin-metrics-views.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
-import { parseFinding as untypedParseFinding } from '../../../../../core/diff/comparison/finding-schema.mts';
+import { parseFinding } from '../../../../../core/diff/comparison/finding-schema.mts';
 
 const temporaryRoots: string[] = [];
-const parseFinding: (value: unknown) => unknown = untypedParseFinding;
 
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
@@ -240,7 +239,12 @@ describe('identity of init blocks', () => {
     ).toEqual([
       ['Boot.<init>', 'Move the nested part into its own function.', true, 'Boot.<init>'],
       ['Boot.table', 'Move the nested part into its own function.', true, 'Boot.table'],
-      ['Boot.flag', 'Return early instead of nesting.', true, 'Boot.flag'],
+      [
+        'Boot.flag',
+        'Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.',
+        true,
+        'Boot.flag',
+      ],
     ]);
     expect(findings.map(({ symbol, message }) => [symbol, message])).toEqual([
       [
@@ -253,7 +257,7 @@ describe('identity of init blocks', () => {
       ],
       [
         'Boot.flag',
-        'Boot.flag nests control flow 3 deep (limit 2). Return early instead of nesting. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/main/kotlin/demo/Boot.kt"],"function":"Boot.flag","reason":"..."} to "exceptions" in nitpicker.config.json.',
+        'Boot.flag nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/main/kotlin/demo/Boot.kt"],"function":"Boot.flag","reason":"..."} to "exceptions" in nitpicker.config.json.',
       ],
     ]);
   });

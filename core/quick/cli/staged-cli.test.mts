@@ -51,14 +51,14 @@ function findingLines(outputRoot: string, file: string): string[] {
   );
 }
 
-function run(
+async function run(
   project: { readonly root: string; readonly baseRef: string },
   flags: readonly string[],
   environment: Readonly<Record<string, string>> = {},
 ) {
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: ['--base', project.baseRef, '--output', outputRoot, ...flags],
     environment: { NO_COLOR: '1', ...environment },
     currentProjectRoot: project.root,
@@ -80,7 +80,7 @@ describe('nitpicker --staged', () => {
     }
   });
 
-  it('judges the staged content and ignores unstaged and untracked changes', () => {
+  it('judges the staged content and ignores unstaged and untracked changes', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     writeFiles(project.root, {
@@ -88,17 +88,17 @@ describe('nitpicker --staged', () => {
       'src/main/untracked.ts': dirty('untracked-finding'),
     });
 
-    const { exitCode, outputRoot } = run(project, ['--staged']);
+    const { exitCode, outputRoot } = await run(project, ['--staged']);
 
     expect(exitCode).toBe(1);
     expect(findingLines(outputRoot, 'new-findings.json')).toEqual(['src/main/staged.ts:1']);
   });
 
-  it('records the staged run in summary.json and under the base line of the console', () => {
+  it('records the staged run in summary.json and under the base line of the console', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': CLEAN });
 
-    const { exitCode, output, outputRoot } = run(project, ['--staged']);
+    const { exitCode, output, outputRoot } = await run(project, ['--staged']);
 
     expect(exitCode).toBe(0);
     const summary = parseJson(readFileSync(path.join(outputRoot, 'summary.json'), 'utf8'));
@@ -110,7 +110,7 @@ describe('nitpicker --staged', () => {
     expect(output.stderrText).toBe('');
   });
 
-  it('says when a config file in the working tree differs from the index', () => {
+  it('says when a config file in the working tree differs from the index', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': CLEAN });
     writeFiles(project.root, {
@@ -119,7 +119,7 @@ describe('nitpicker --staged', () => {
       'src/main/other.ts': dirty('unstaged-finding'),
     });
 
-    const { output } = run(project, ['--staged']);
+    const { output } = await run(project, ['--staged']);
 
     expect(output.stderrText).toBe(
       [
@@ -130,59 +130,59 @@ describe('nitpicker --staged', () => {
     );
   });
 
-  it('passes when only unstaged and untracked changes are dirty', () => {
+  it('passes when only unstaged and untracked changes are dirty', async () => {
     const project = repository();
     writeFiles(project.root, {
       'src/main/other.ts': dirty('unstaged-finding'),
       'src/main/untracked.ts': dirty('untracked-finding'),
     });
 
-    expect(run(project, ['--staged']).exitCode).toBe(0);
-    expect(run(project, []).exitCode).toBe(1);
+    expect((await run(project, ['--staged'])).exitCode).toBe(0);
+    expect((await run(project, [])).exitCode).toBe(1);
   });
 
-  it('still fails on staged content that the working tree has since fixed', () => {
+  it('still fails on staged content that the working tree has since fixed', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     writeFiles(project.root, { 'src/main/staged.ts': CLEAN });
 
-    expect(run(project, ['--staged']).exitCode).toBe(1);
-    expect(run(project, []).exitCode).toBe(0);
+    expect((await run(project, ['--staged'])).exitCode).toBe(1);
+    expect((await run(project, [])).exitCode).toBe(0);
   });
 
-  it('judges the index a hook names in GIT_INDEX_FILE and leaves that variable out of later git calls', () => {
+  it('judges the index a hook names in GIT_INDEX_FILE and leaves that variable out of later git calls', async () => {
     const project = repository();
     writeFiles(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     const indexFile = path.join(makeTemporaryRoot('nitpicker-staged-index-'), 'index');
     process.env['GIT_INDEX_FILE'] = indexFile;
-    fixtureGit(project.root, ['read-tree', 'HEAD']);
-    fixtureGit(project.root, ['add', '--', 'src/main/staged.ts']);
+    fixtureGit(project.root, ['read-tree', 'HEAD'], { indexFile });
+    fixtureGit(project.root, ['add', '--', 'src/main/staged.ts'], { indexFile });
 
-    const { exitCode } = run(project, ['--staged'], { GIT_INDEX_FILE: indexFile });
+    const { exitCode } = await run(project, ['--staged'], { GIT_INDEX_FILE: indexFile });
 
     expect(exitCode).toBe(1);
     expect(process.env['GIT_INDEX_FILE']).toBeUndefined();
   });
 
-  it('keeps a hook index out of its git calls without --staged and judges the working tree', () => {
+  it('keeps a hook index out of its git calls without --staged and judges the working tree', async () => {
     const project = repository();
     writeFiles(project.root, { 'src/main/unstaged.ts': dirty('unstaged-finding') });
     const indexFile = path.join(makeTemporaryRoot('nitpicker-hook-index-'), 'index');
     process.env['GIT_INDEX_FILE'] = indexFile;
 
-    const { exitCode, outputRoot } = run(project, [], { GIT_INDEX_FILE: indexFile });
+    const { exitCode, outputRoot } = await run(project, [], { GIT_INDEX_FILE: indexFile });
 
     expect(exitCode).toBe(1);
     expect(findingLines(outputRoot, 'new-findings.json')).toEqual(['src/main/unstaged.ts:1']);
     expect(process.env['GIT_INDEX_FILE']).toBeUndefined();
   });
 
-  it('compares the index with HEAD when the clone has no remote base', () => {
+  it('compares the index with HEAD when the clone has no remote base', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--staged', '--output', makeOutputRoot()],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: project.root,
@@ -195,25 +195,25 @@ describe('nitpicker --staged', () => {
     expect(output.stdoutText.split('\n')[0]).toBe('Base: HEAD (staged, no remote base)');
   });
 
-  it('says how to recover when the index cannot be read', () => {
+  it('says how to recover when the index cannot be read', async () => {
     const project = repository();
     const indexFile = path.join(mkdtempSync(path.join(tmpdir(), 'nitpicker-bad-index-')), 'index');
     writeFileSync(indexFile, 'not an index');
 
-    const { exitCode, output } = run(project, ['--staged'], { GIT_INDEX_FILE: indexFile });
+    const { exitCode, output } = await run(project, ['--staged'], { GIT_INDEX_FILE: indexFile });
 
     expect(exitCode).toBe(2);
     expect(output.stderrText).toMatch(UNREADABLE_INDEX);
   });
 
-  it('judges the whole index for --all', () => {
+  it('judges the whole index for --all', async () => {
     const project = repository();
     stage(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     writeFiles(project.root, { 'src/main/other.ts': dirty('unstaged-finding') });
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--all', '--staged', '--output', outputRoot],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: project.root,
@@ -226,10 +226,10 @@ describe('nitpicker --staged', () => {
     expect(findingLines(outputRoot, 'findings.json')).toEqual(['src/main/staged.ts:1']);
   });
 
-  it('refuses --fix', () => {
+  it('refuses --fix', async () => {
     const output = captureOutput();
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--staged', '--fix'],
       environment: {},
       currentProjectRoot: repository().root,

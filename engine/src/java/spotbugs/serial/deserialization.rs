@@ -21,7 +21,9 @@ fn calls<'a>(context: &Context, body: Node<'a>) -> Vec<Node<'a>> {
         if BODIES.contains(&node.kind()) && node != body {
             continue;
         }
-        let named = node.child_by_field_name("name").is_some_and(|name| READS.contains(&context.text(name)));
+        let named = node
+            .child_by_field_name("name")
+            .is_some_and(|name| READS.contains(&context.text(name)));
         if node.kind() == "method_invocation" && named {
             found.push(node);
         }
@@ -32,7 +34,12 @@ fn calls<'a>(context: &Context, body: Node<'a>) -> Vec<Node<'a>> {
 
 fn called(context: &Context, node: Node) -> Option<(String, String, bool, usize)> {
     let call = context.resolver.resolve_call(node)?;
-    Some((call.declaring, call.method.name, call.method.is_static, call.method.parameters.len()))
+    Some((
+        call.declaring,
+        call.method.name.clone(),
+        call.method.is_static,
+        call.method.parameters.len(),
+    ))
 }
 
 /// Reports the `readObject()` and `readUnshared()` calls of a class.
@@ -41,21 +48,48 @@ pub fn deserialization(context: &Context, declared: &[Node]) {
         return;
     }
     for class in declared {
-        let body = class.child_by_field_name("body").or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"));
+        let body = class
+            .child_by_field_name("body")
+            .or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"));
         let Some(body) = body else { continue };
-        let serializable = context.resolver.scope.names.get(&class.id()).is_some_and(|own| context.resolver.index.is_subtype_seen(own, "java.io.Serializable"));
+        let serializable = context
+            .resolver
+            .scope
+            .names
+            .get(&class.id())
+            .is_some_and(|own| context.resolver.index.is_subtype_seen(own, "java.io.Serializable"));
         let mut seen = HashSet::new();
         for node in calls(context, body) {
-            let Some((declaring, name, is_static, count)) = called(context, node) else { continue };
-            if is_static || count != 0 || !READS.contains(&name.as_str()) || !context.resolver.index.is_subtype_seen(&declaring, "java.io.ObjectInput") {
+            let Some((declaring, name, is_static, count)) = called(context, node) else {
+                continue;
+            };
+            if is_static
+                || count != 0
+                || !READS.contains(&name.as_str())
+                || !context
+                    .resolver
+                    .index
+                    .is_subtype_seen(&declaring, "java.io.ObjectInput")
+            {
                 continue;
             }
             let line = lines::line(context, node);
             for label in place::methods(context, node) {
-                let restoring = label.split('(').next().is_some_and(|named| named.ends_with(".readObject"));
+                let restoring = label
+                    .split('(')
+                    .next()
+                    .is_some_and(|named| named.ends_with(".readObject"));
                 if !(serializable && restoring) && seen.insert((line, label.clone())) {
                     let message = format!("Object deserialization is used in {label}");
-                    context.report_listed("OBJECT_DESERIALIZATION", node, line, message, place::function(&label), 1, vec![label.clone()]);
+                    context.report_listed(
+                        "OBJECT_DESERIALIZATION",
+                        node,
+                        line,
+                        message,
+                        place::function(&label),
+                        1,
+                        vec![label.clone()],
+                    );
                 }
             }
         }

@@ -1,9 +1,7 @@
 import type { ClassScope, ItemScope } from '../locking/locking-types.mts';
 import type { TopLevelProperty, UpdateFact } from './suspension-types.mts';
 import type { SuspensionSite, SuspensionView } from './suspension-sites.mts';
-import { appendAll as untypedAppendAll } from '../../../../../../../shared/lists/items.mjs';
-
-const appendAll: <Item>(target: Item[], items: Item[]) => Item[] = untypedAppendAll;
+import { appendAll } from '../../../../../../../shared/lists/items.mjs';
 
 const LAUNCHERS = new Set(['launch', 'async']);
 const THIS_PREFIX = /^this\./u;
@@ -25,18 +23,18 @@ function gateProperty(
   update: UpdateFact,
   { file, view, klass }: SuspensionSite,
 ): TopLevelProperty | undefined {
-  const name = qualifier?.replace(THIS_PREFIX, '');
-  if (name === undefined || isLocalProperty(qualifier, update)) {
+  if (qualifier === undefined || isLocalProperty(qualifier, update)) {
     return undefined;
   }
+  const name = qualifier.replace(THIS_PREFIX, '');
   const owners: string[] = klass === undefined ? [] : [klass.qualified];
-  if (klass !== undefined && !THIS_PREFIX.test(qualifier ?? '')) {
+  if (klass !== undefined && !THIS_PREFIX.test(qualifier)) {
     appendAll(owners, companionsOf(klass, view));
   }
   const member = file.properties.find(
     (declared) => owners.includes(declared.owner) && declared.name === name,
   );
-  if (member !== undefined || THIS_PREFIX.test(qualifier ?? '')) {
+  if (member !== undefined || THIS_PREFIX.test(qualifier)) {
     return member;
   }
   return (file.topLevelProperties ?? []).find((declared) => declared.name === name);

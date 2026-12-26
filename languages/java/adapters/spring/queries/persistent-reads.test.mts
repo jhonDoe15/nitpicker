@@ -120,3 +120,19 @@ describe('rows read through computed or transient properties', () => {
     ]);
   });
 });
+
+describe('a finding whose source cannot be read', () => {
+  it('is kept, and one without a location is read from the first line', () => {
+    const findings = [
+      { tool: 'pmd', rule: 'SpringDataFilterInQuery', path: 'src/main/java/shop/Gone.java' },
+      { tool: 'pmd', rule: 'SpringDataFilterInQuery', path: SERVICE },
+    ];
+    const root = project({
+      [SERVICE]: 'rows.forCustomer(n).stream().filter(i -> i.isOverdue()).count();',
+    });
+
+    expect(dropComputedReads(findings, { projectRoot: root, roots: ['src/main/java'] })).toEqual([
+      findings[0],
+    ]);
+  });
+});

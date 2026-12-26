@@ -5,16 +5,21 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { seedMutantsFromBase } from './python-mutation-reuse.mts';
-import { createToolContext } from '../test-support/typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
 import type { Launcher } from '../typed/environment/launcher-types.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const roots: string[] = [];
 
 type Files = Readonly<Record<string, string>>;
 
 const templates = new Map<string, string>();
-const environment = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const environment = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 
 function git(cwd: string, ...arguments_: string[]): string {
   return execFileSync('git', arguments_, {
@@ -207,6 +212,7 @@ describe('reusing the base mutation results on head', () => {
     ['a tests directory inside the sources', { 'src/pkg/tests/helper.py': 'x = 1\n' }],
     ['a file the pytest python_files names', { 'src/pkg/check_b.py': 'x = 1\n' }],
     ['a dependency lock', { 'uv.lock': 'new lock\n' }],
+    ['a source the module listing leaves out', { 'src/venv/tool.py': 'x = 1\n' }],
     ['a file outside the source roots', { 'scripts/run.py': 'x = 1\n' }],
     ['a file that is not Python', { 'src/data.json': '{}\n' }],
     ['a source and a test together', { 'src/a.py': 'x = 1\n', 'tests/test_a.py': 'y = 1\n' }],

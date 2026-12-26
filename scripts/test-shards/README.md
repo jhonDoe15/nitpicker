@@ -12,6 +12,19 @@ the corresponding enabled end-to-end suites. Selection uses the same `NITPICKER_
 `NITPICKER_KOTLIN_E2E=1` flag that enables those suites. The recorder and sequencer use the same
 profile; recording disabled tests in an ordinary run cannot erase enabled-suite measurements.
 
+## Where the unit test weights come from
+
+`durations.json` holds the seconds of every file that took more than one second in
+[run 51519170348](https://github.com/jhonDoe15/nitpicker/actions/runs/51519170348) (2026-12-24, 3,356 files in three
+shards). Files at or under one second are left out, since that is what an unlisted file counts as. The times of shards 2
+and 3 come from their `test-blob-<n>` artifacts and include loading the file. Shard 1 had uploaded none, so its times
+are the ones its job log prints, plus 0.8 s, the average loading time on the other two. By these times the largest shard
+goes from 4,036 to 3,298 seconds of test time.
+
+To refresh them without running the suite, take a run whose three test shards finished, download the blobs
+(`gh api repos/<owner>/<repo>/actions/artifacts/<id>/zip`) or read the job logs, and write the sorted seconds,
+rounded up, of every file above one second.
+
 ## Where the end-to-end weights come from
 
 `java-e2e.json`, `kotlin-e2e.json` and `python-e2e.json` hold the median per-file time, rounded up
@@ -153,7 +166,9 @@ project-first detekt precedence gets the enforced layer last. The Kotlin review 
 [run 39777693542](https://github.com/jhonDoe15/nitpicker/actions/runs/39777693542) took 291 seconds
 together with a file of about 120. Each language workflow runs the verifier in its own shard-plan
 job; it lists tests without starting a JVM build or a Python project, and the aggregate check
-requires it.
+requires it. The listing sets `NITPICKER_MAVEN` to a path that does not exist: collecting a test
+file must not resolve Maven tools, so one that does fails at once instead of downloading from Maven
+Central, where a rate limit (HTTP 429) once failed the shard-plan job.
 
 The verifier lists tests with `--no-isolate` and runs the four listings at once, which keeps the
 shard-plan job at about half a minute instead of about two. Sharing one module graph between
@@ -189,7 +204,7 @@ into one uv environment and runs the test step nine times, which took about 30 s
 The rule reference adds three files with planning weights. `java-e2e/tool-text/tool-text.e2e.test.mts`
 (120 seconds) resolves the pinned PMD, Error Prone, NullAway and detekt jars and compares their rule
 text with the committed snapshots, and `errorprone/error-prone-report.e2e.test.mts` (30 seconds)
-compiles and runs `ErrorProneReport.java` once. `ruff/ruff-snapshot.e2e.test.mts` (one second)
+compiles and runs `ErrorProneReport` once. `ruff/ruff-snapshot.e2e.test.mts` (one second)
 only asks the installed ruff for its rule list.
 
 The ruff lint precedence file (`adapters/project-tools/ruff/ruff-lint`, ten cases) is in

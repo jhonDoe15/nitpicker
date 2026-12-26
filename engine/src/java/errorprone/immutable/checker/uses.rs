@@ -51,7 +51,11 @@ fn scope_of(context: &Context, node: Node) -> String {
 
 /// Whether the class has an `@ImmutableTypeParameter`.
 fn has_marked(context: &Context, class: &str) -> bool {
-    context.resolver.index.get(class).is_some_and(|info| !info.immutable_parameters.is_empty())
+    context
+        .resolver
+        .index
+        .get(class)
+        .is_some_and(|info| !info.immutable_parameters.is_empty())
 }
 
 /// `checkClassTreeInstantiation`: the `implements` clause, then the `extends` clause, reported at the class.
@@ -63,12 +67,22 @@ pub fn clauses(context: &Context, class: Node) {
         "enum_constant" => {}
         _ => {
             for field in ["interfaces", "extends_interfaces"] {
-                if let Some(list) = class.child_by_field_name(field).or_else(|| children(class).into_iter().find(|part| part.kind() == field)) {
-                    let types = children(list).into_iter().find(|part| part.kind() == "type_list").map(named_children).unwrap_or_default();
+                if let Some(list) = class
+                    .child_by_field_name(field)
+                    .or_else(|| children(class).into_iter().find(|part| part.kind() == field))
+                {
+                    let types = children(list)
+                        .into_iter()
+                        .find(|part| part.kind() == "type_list")
+                        .map_or_default(named_children);
                     written_types.extend(types.into_iter().filter(|part| !part.kind().ends_with("comment")));
                 }
             }
-            written_types.extend(class.child_by_field_name("superclass").and_then(|clause| named_children(clause).into_iter().find(|part| !part.kind().ends_with("comment"))));
+            written_types.extend(class.child_by_field_name("superclass").and_then(|clause| {
+                named_children(clause)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))
+            }));
         }
     }
     for kind in written_types {
@@ -91,7 +105,11 @@ pub fn clauses(context: &Context, class: Node) {
 }
 
 pub(super) fn diamond(kind: Node) -> bool {
-    kind.kind() == "generic_type" && children(kind).into_iter().find(|part| part.kind() == "type_arguments").is_some_and(|list| named_children(list).is_empty())
+    kind.kind() == "generic_type"
+        && children(kind)
+            .into_iter()
+            .find(|part| part.kind() == "type_arguments")
+            .is_some_and(|list| named_children(list).is_empty())
 }
 
 fn hand_back_if(context: &Context, node: Node, unsure: bool) {
@@ -102,8 +120,19 @@ fn hand_back_if(context: &Context, node: Node, unsure: bool) {
 
 /// `matchNewClass` without its anonymous class: a generic constructor and the created class's type arguments.
 pub fn creation(context: &Context, node: Node) {
-    let Some(written_type) = node.child_by_field_name("type") else { return };
-    let simple = context.text(written_type).split('<').next().unwrap_or_default().rsplit('.').next().unwrap_or_default().trim().to_string();
+    let Some(written_type) = node.child_by_field_name("type") else {
+        return;
+    };
+    let simple = context
+        .text(written_type)
+        .split('<')
+        .next()
+        .unwrap_or_default()
+        .rsplit('.')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     if !context.resolver.index.immutable_uses().contains(&simple) {
         return;
     }
@@ -115,45 +144,82 @@ pub fn creation(context: &Context, node: Node) {
     if super::super::classes::scan_root(node).kind() == "class_body" {
         return clauses(context, node);
     }
-    let Some((name, given)) = written_class(context, written_type) else { return context.hand_back(NAME, node) };
+    let Some((name, given)) = written_class(context, written_type) else {
+        return context.hand_back(NAME, node);
+    };
     if !has_marked(context, &name) {
         return;
     }
     let given = if diamond(written_type) {
-        let Some(given) = super::infer::diamond_arguments(context, node, &name) else { return context.hand_back(NAME, node) };
+        let Some(given) = super::infer::diamond_arguments(context, node, &name) else {
+            return context.hand_back(NAME, node);
+        };
         given
     } else {
         given
     };
-    report(context, super::super::super::parts::new_keyword(node), instantiation(context, &name, &given));
+    report(
+        context,
+        super::super::super::parts::new_keyword(node),
+        instantiation(context, &name, &given),
+    );
 }
 
 /// `matchMethodInvocation`: the type arguments of a generic method with an `@ImmutableTypeParameter`.
 pub fn invocation(context: &Context, node: Node) {
     let index = context.resolver.index;
-    let named = node.child_by_field_name("name").map(|name| context.text(name).to_string());
-    let Some(arguments) = node.child_by_field_name("arguments") else { return };
+    let named = node
+        .child_by_field_name("name")
+        .map(|name| context.text(name).to_string());
+    let Some(arguments) = node.child_by_field_name("arguments") else {
+        return;
+    };
     if node.kind() == "explicit_constructor_invocation" {
-        let Some(class) = enclosing_type(context.file, context.resolver.scope, node) else { return };
-        if index.immutable_uses().contains(super::super::super::hierarchy::simple_name(&class)) || index.get(&class).and_then(|info| info.superclass.as_deref()).is_some_and(|above| index.immutable_uses().contains(super::super::super::hierarchy::simple_name(above))) {
+        let Some(class) = enclosing_type(context.file, context.resolver.scope, node) else {
+            return;
+        };
+        if index
+            .immutable_uses()
+            .contains(super::super::super::hierarchy::simple_name(&class))
+            || index
+                .get(&class)
+                .and_then(|info| info.superclass.as_deref())
+                .is_some_and(|above| {
+                    index
+                        .immutable_uses()
+                        .contains(super::super::super::hierarchy::simple_name(above))
+                })
+        {
             context.hand_back(NAME, node);
         }
         return;
     }
-    let Some(name) = named.filter(|name| index.immutable_uses().contains(name)) else { return };
-    let Some(call) = context.resolver.resolve_call(node) else { return context.hand_back(NAME, node) };
+    let Some(name) = named.filter(|name| index.immutable_uses().contains(name)) else {
+        return;
+    };
+    let Some(call) = context.resolver.resolve_call(node) else {
+        return context.hand_back(NAME, node);
+    };
     let marked = &call.method.detail.immutable_type_parameters;
     if marked.is_empty() || call.method.name != name {
         return;
     }
-    let Some(bound) = super::infer::call_arguments(context, &call.method, node) else { return context.hand_back(NAME, node) };
+    let Some(bound) = super::infer::call_arguments(context, &call.method, node) else {
+        return context.hand_back(NAME, node);
+    };
     for (at, parameter) in call.method.type_parameters.iter().enumerate() {
         if !marked.contains(&(at as u8)) {
             continue;
         }
-        let Some(kind) = bound.get(parameter) else { return context.hand_back(NAME, node) };
+        let Some(kind) = bound.get(parameter) else {
+            return context.hand_back(NAME, node);
+        };
         if let Some(why) = thread_safe(context, true, &[], kind, &mut Vec::new()) {
-            return report(context, arguments.start_byte(), Some(plus(why, format!("instantiation of '{parameter}' is mutable"))));
+            return report(
+                context,
+                arguments.start_byte(),
+                Some(plus(why, format!("instantiation of '{parameter}' is mutable"))),
+            );
         }
     }
 }
@@ -161,7 +227,11 @@ pub fn invocation(context: &Context, node: Node) {
 /// The functional interface a lambda or method reference implements, and its type arguments as javac gives the
 /// lambda's type: a wildcard stands for its bound.
 fn function(context: &Context, node: Node) -> Option<(String, Vec<Argument>)> {
-    let target = if node.kind() == "lambda_expression" { context.resolver.lambda_target(node) } else { context.resolver.expected(node) }?;
+    let target = if node.kind() == "lambda_expression" {
+        context.resolver.lambda_target(node)
+    } else {
+        context.resolver.expected(node)
+    }?;
     let Type::Class(name, given) = &target else { return None };
     context.resolver.index.get(name)?;
     let scope = scope_of(context, node);
@@ -192,8 +262,14 @@ pub fn lambda(context: &Context, node: Node) {
     };
     let cast = crate::engine::source::parent(node).filter(|holder| holder.kind() == "cast_expression");
     let intersection = cast.filter(|cast| children(*cast).iter().any(|part| part.kind() == "&"));
-    let marked = |part: &Node| written_class(context, *part).is_none_or(|(class, _)| type_or_super_immutable(context, &class));
-    if intersection.is_some_and(|cast| named_children(cast).iter().filter(|part| part.kind() != "lambda_expression").any(marked)) {
+    let marked =
+        |part: &Node| written_class(context, *part).is_none_or(|(class, _)| type_or_super_immutable(context, &class));
+    if intersection.is_some_and(|cast| {
+        named_children(cast)
+            .iter()
+            .filter(|part| part.kind() != "lambda_expression")
+            .any(marked)
+    }) {
         return context.hand_back(NAME, node);
     }
     report(context, node.start_byte(), instantiation(context, &name, &given));
@@ -205,23 +281,44 @@ pub fn lambda(context: &Context, node: Node) {
 /// `matchMemberReference`.
 pub fn reference(context: &Context, node: Node) {
     let index = context.resolver.index;
-    let name = children(node).last().map(|last| context.text(*last).to_string()).unwrap_or_default();
-    let first = children(node).first().map(|first| context.text(*first).to_string()).unwrap_or_default();
-    if index.immutable_uses().contains(&name) || name == "new" && index.immutable_uses().contains(first.split('<').next().unwrap_or_default().rsplit('.').next().unwrap_or_default()) {
+    let name = children(node)
+        .last()
+        .map_or_default(|last| context.text(*last).to_string());
+    let first = children(node)
+        .first()
+        .map_or_default(|first| context.text(*first).to_string());
+    if index.immutable_uses().contains(&name)
+        || name == "new"
+            && index.immutable_uses().contains(
+                first
+                    .split('<')
+                    .next()
+                    .unwrap_or_default()
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or_default(),
+            )
+    {
         return context.hand_back(NAME, node);
     }
     let Some((function_name, given)) = function(context, node) else {
         hand_back_if(context, node, index.immutable_interface());
         return;
     };
-    report(context, node.start_byte(), instantiation(context, &function_name, &given));
+    report(
+        context,
+        node.start_byte(),
+        instantiation(context, &function_name, &given),
+    );
     if !type_or_super_immutable(context, &function_name) {
         return;
     }
     if children(node).first().is_some_and(|first| first.kind() == "array_type") {
         return context.hand_back(NAME, node);
     }
-    let Some((owner, value)) = context.resolver.reference_owner(node) else { return context.hand_back(NAME, node) };
+    let Some((owner, value)) = context.resolver.reference_owner(node) else {
+        return context.hand_back(NAME, node);
+    };
     if !value || name == "new" {
         return;
     }
@@ -230,19 +327,29 @@ pub fn reference(context: &Context, node: Node) {
         None => return context.hand_back(NAME, node),
     };
     let scope = scope_of(context, node);
-    let receiver = receiver_type(context, node).unwrap_or_else(|| super::super::written::from_type_at(context, &owner, &scope, Some(node)));
+    let receiver = receiver_type(context, node)
+        .unwrap_or_else(|| super::super::written::from_type_at(context, &owner, &scope, Some(node)));
     if let Some(why) = thread_safe(context, true, &containers, &receiver, &mut Vec::new()) {
         let simple = super::super::super::hierarchy::simple_name(&function_name).to_string();
-        let message = format!("This method reference implements @Immutable interface {simple}, but {}", why.join(", "));
+        let message = format!(
+            "This method reference implements @Immutable interface {simple}, but {}",
+            why.join(", ")
+        );
         context.report_always(NAME, node.start_byte(), &message);
     }
 }
 
 /// The class that declares the method a reference names.
 fn referenced_class(context: &Context, node: Node, owner: &Type) -> Option<String> {
-    let (taken, _) = context.resolver.expected(node).and_then(|target| context.resolver.function_type(&target))?;
+    let (taken, _) = context
+        .resolver
+        .expected(node)
+        .and_then(|target| context.resolver.function_type(&target))?;
     let _ = owner;
-    context.resolver.reference_method(node, &taken).map(|(_, declaring, _, _)| declaring.name.clone())
+    context
+        .resolver
+        .reference_method(node, &taken)
+        .map(|(_, declaring, _, _)| declaring.name.clone())
 }
 
 /// The written type of a variable a method reference is taken on.

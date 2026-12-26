@@ -7,6 +7,7 @@ import { DUMB_PLACED } from './spotbugs-dumb-placed.mts';
 import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
 import { RETURNS_PLACED } from './returns/spotbugs-returns-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
+import { DECLARED_PLACED } from './declared/spotbugs-declared-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
@@ -85,6 +86,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE: {
     text: 'Nullcheck of value previously dereferenced',
     levels: { 1: ERROR, 2: WARNING },
+    placement: SHOWN,
   },
   PREDICTABLE_RANDOM: {
     text: 'Predictable pseudorandom number generator',
@@ -194,7 +196,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   },
   NP_BOOLEAN_RETURN_NULL: {
     text: 'Method with Boolean return type returns explicit null',
-    levels: { 1: WARNING, 2: WARNING },
+    levels: { 1: WARNING, 2: WARNING, 3: NOTE },
   },
   NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT: {
     text: 'equals() method does not check for null argument',
@@ -218,10 +220,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'A parameter is dead upon entry to a method but overwritten',
     levels: { 1: ERROR, 2: ERROR },
   },
-  PA_PUBLIC_PRIMITIVE_ATTRIBUTE: {
-    text: 'Primitive field is public',
-    levels: { 2: NOTE },
-  },
+  PA_PUBLIC_PRIMITIVE_ATTRIBUTE: { text: 'Primitive field is public', levels: { 2: NOTE } },
   PA_PUBLIC_ARRAY_ATTRIBUTE: { text: 'Array-type field is public', levels: { 2: NOTE } },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
@@ -286,6 +285,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...RESOURCE_PLACED,
   ...CAST_PLACED,
   ...TAIL_PLACED,
+  ...DECLARED_PLACED,
   ...VALUES_PLACED,
   ...RETURNS_PLACED,
   ...CRYPTO_PLACED,

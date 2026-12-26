@@ -9,11 +9,13 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const MESSAGE: &str = "`listen` without a host binds every network interface, so this local server and what it receives (a sign-in code, a local API) is reachable from the network. Pass the loopback host: `server.listen(port, '127.0.0.1', callback)`.";
-static LOCAL_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|/)(?:cli|electron|desktop|extension)(?:/|\.)").expect("pattern"));
+static LOCAL_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|/)(?:cli|electron|desktop|extension)(?:/|\.)").expect("pattern"));
 static LOCAL_HELPER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i)oauth|redirect|authori[sz]|loopback|login|auth_?code|openbrowser|callbackserver|callbackport|callbackurl|authcallback").expect("pattern")
 });
-static OPTIONS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)opt|config|setting|arg|param|address|bind").expect("pattern"));
+static OPTIONS_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("(?i)opt|config|setting|arg|param|address|bind").expect("pattern"));
 
 /// `(?:^|[^A-Za-z])sso(?![a-z])|Sso(?![a-z])|(?<![A-Z])SSO(?![A-Z])` without look-around.
 fn mentions_sso(text: &str) -> bool {
@@ -22,9 +24,15 @@ fn mentions_sso(text: &str) -> bool {
         let before = at.checked_sub(1).map(|index| bytes[index]);
         let after = bytes.get(at + 3).copied();
         match &bytes[at..at + 3] {
-            b"sso" => !before.is_some_and(|byte| byte.is_ascii_alphabetic()) && !after.is_some_and(|byte| byte.is_ascii_lowercase()),
+            b"sso" => {
+                !before.is_some_and(|byte| byte.is_ascii_alphabetic())
+                    && !after.is_some_and(|byte| byte.is_ascii_lowercase())
+            }
             b"Sso" => !after.is_some_and(|byte| byte.is_ascii_lowercase()),
-            b"SSO" => !before.is_some_and(|byte| byte.is_ascii_uppercase()) && !after.is_some_and(|byte| byte.is_ascii_uppercase()),
+            b"SSO" => {
+                !before.is_some_and(|byte| byte.is_ascii_uppercase())
+                    && !after.is_some_and(|byte| byte.is_ascii_uppercase())
+            }
             _ => false,
         }
     })
@@ -35,25 +43,42 @@ fn expression_of<'a>(argument: &'a Argument<'a>) -> Option<&'a Expression<'a>> {
 }
 
 fn is_function(expression: &Expression) -> bool {
-    matches!(expression, Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_))
+    matches!(
+        expression,
+        Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_)
+    )
 }
 
 fn has_host(expression: &Expression) -> bool {
-    let Expression::ObjectExpression(object) = expression else { return false };
+    let Expression::ObjectExpression(object) = expression else {
+        return false;
+    };
     object.properties.iter().any(|property| match property {
         ObjectPropertyKind::SpreadProperty(_) => true,
         ObjectPropertyKind::ObjectProperty(property) => {
-            property.computed || matches!(&property.key, PropertyKey::StaticIdentifier(key) if matches!(key.name.as_str(), "host" | "hostname" | "path"))
+            property.computed
+                || matches!(
+                    &property.key,
+                    PropertyKey::StaticIdentifier(key) if matches!(key.name.as_str(), "host" | "hostname" | "path")
+                )
         }
     })
 }
 
 fn listens_without_host(call: &CallExpression) -> bool {
-    let Some(first) = call.arguments.first().and_then(expression_of) else { return false };
+    let Some(first) = call.arguments.first().and_then(expression_of) else {
+        return false;
+    };
     match first {
         Expression::ObjectExpression(_) => !has_host(first),
         Expression::StringLiteral(_) => false,
-        _ => call.arguments.len() < 3 && call.arguments.get(1).is_none_or(|second| expression_of(second).is_some_and(is_function)),
+        _ => {
+            call.arguments.len() < 3
+                && call
+                    .arguments
+                    .get(1)
+                    .is_none_or(|second| expression_of(second).is_some_and(is_function))
+        }
     }
 }
 
@@ -63,7 +88,10 @@ fn is_probe_or_options(context: &Context, call: &CallExpression) -> bool {
         Some(Expression::Identifier(name)) if OPTIONS_NAME.is_match(&name.name) => return true,
         _ => {}
     }
-    call.arguments.iter().filter_map(expression_of).any(|argument| is_function(argument) && context.text(argument.span()).contains(".close("))
+    call.arguments
+        .iter()
+        .filter_map(expression_of)
+        .any(|argument| is_function(argument) && context.text(argument.span()).contains(".close("))
 }
 
 fn owner_names(context: &Context, call: NodeId) -> Vec<String> {
@@ -85,7 +113,9 @@ fn owner_names(context: &Context, call: NodeId) -> Vec<String> {
             }
         }
         AstKind::MethodDefinition(method) => {
-            if let PropertyKey::StaticIdentifier(key) = &method.key && !method.computed {
+            if let PropertyKey::StaticIdentifier(key) = &method.key
+                && !method.computed
+            {
                 names.push(key.name.to_string());
             }
         }
@@ -94,17 +124,35 @@ fn owner_names(context: &Context, call: NodeId) -> Vec<String> {
     names
 }
 
-fn mentions_local_helper<'a>(context: &Context<'a, '_>, id: NodeId, call: &'a CallExpression<'a>, receiver: &'a Expression<'a>) -> bool {
+fn mentions_local_helper<'a>(
+    context: &Context<'a, '_>,
+    id: NodeId,
+    call: &'a CallExpression<'a>,
+    receiver: &'a Expression<'a>,
+) -> bool {
     let mut texts = owner_names(context, id);
     if let Expression::Identifier(name) = receiver {
         texts.push(name.name.to_string());
     }
     let path = context.file.path.replace('\\', "/");
     texts.push(path.rsplit('/').next().unwrap_or("").to_string());
-    let handlers = creation_arguments(context, receiver).iter().filter_map(expression_of).filter(|made| is_function(made) || matches!(made, Expression::Identifier(_)));
-    let callbacks = call.arguments.iter().filter_map(expression_of).filter(|argument| is_function(argument));
-    texts.extend(handlers.chain(callbacks).map(|argument| context.text(argument.span()).to_string()));
-    texts.iter().any(|text| LOCAL_HELPER.is_match(text) || mentions_sso(text))
+    let handlers = creation_arguments(context, receiver)
+        .iter()
+        .filter_map(expression_of)
+        .filter(|made| is_function(made) || matches!(made, Expression::Identifier(_)));
+    let callbacks = call
+        .arguments
+        .iter()
+        .filter_map(expression_of)
+        .filter(|argument| is_function(argument));
+    texts.extend(
+        handlers
+            .chain(callbacks)
+            .map(|argument| context.text(argument.span()).to_string()),
+    );
+    texts
+        .iter()
+        .any(|text| LOCAL_HELPER.is_match(text) || mentions_sso(text))
 }
 
 pub fn check(context: &mut Context) {
@@ -112,11 +160,17 @@ pub fn check(context: &mut Context) {
     if bindings.names.is_empty() {
         return;
     }
-    let local = bindings.modules.contains("electron") || bindings.modules.contains("vscode") || LOCAL_PATH.is_match(&context.file.path.replace('\\', "/"));
+    let local = bindings.modules.contains("electron")
+        || bindings.modules.contains("vscode")
+        || LOCAL_PATH.is_match(&context.file.path.replace('\\', "/"));
     let mut found: Vec<Span> = Vec::new();
     for node in context.semantic.nodes().iter() {
-        let AstKind::CallExpression(call) = node.kind() else { continue };
-        let Expression::StaticMemberExpression(callee) = call.callee.without_parentheses() else { continue };
+        let AstKind::CallExpression(call) = node.kind() else {
+            continue;
+        };
+        let Expression::StaticMemberExpression(callee) = call.callee.without_parentheses() else {
+            continue;
+        };
         let receiver = callee.object.without_parentheses();
         if callee.property.name == "listen"
             && listens_without_host(call)
@@ -128,6 +182,11 @@ pub fn check(context: &mut Context) {
         }
     }
     for span in found {
-        context.report_range("no-listen-on-all-interfaces", span.start, Some(span.end), MESSAGE.to_string());
+        context.report_range(
+            "no-listen-on-all-interfaces",
+            span.start,
+            Some(span.end),
+            MESSAGE.to_string(),
+        );
     }
 }

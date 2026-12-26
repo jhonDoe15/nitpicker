@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from './decide.mts';
+import { decideSync } from './sync/decide-sync.mts';
 import { decideByTruthTable, needsValues } from './propositional.mts';
+import { term } from './terms.mts';
 import { and, binary, call, name, not, number, or, text } from './test-support/build.mts';
 
 const ready = name('ready');
@@ -19,9 +20,9 @@ describe('truth tables before the solver', () => {
       binary('>', count, number(10)),
       'true',
     ],
-  ])('answers like decide for %s', async (_case, conditions, query, expected) => {
+  ])('answers like decide for %s', (_case, conditions, query, expected) => {
     expect(decideByTruthTable(conditions, query)).toBe(expected);
-    expect(await decide(conditions, query)).toBe(expected);
+    expect(decideSync(conditions, query)).toBe(expected);
   });
 
   const kind = name('kind');
@@ -43,9 +44,19 @@ describe('truth tables before the solver', () => {
       kind,
       'open',
     ],
-  ])('enumerates literals for %s', async (_case, conditions, query, expected) => {
+  ])('enumerates literals for %s', (_case, conditions, query, expected) => {
     expect(decideByTruthTable(conditions, query)).toBe(expected);
-    expect(await decide(conditions, query)).toBe(expected);
+    expect(decideSync(conditions, query)).toBe(expected);
+  });
+
+  it.each([
+    ['both branches', [], or(ready, not(ready)), 'true'],
+    ['the chosen branch', [ready], loaded, 'open'],
+  ])('reads a conditional over %s', (_case, conditions, branch, expected) => {
+    const query = term('conditional', undefined, [ready, branch, branch]);
+
+    expect(decideByTruthTable(conditions, query)).toBe(expected);
+    expect(decideSync(conditions, query)).toBe(expected);
   });
 
   it('keeps calls that may change state apart, like decide', () => {

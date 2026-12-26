@@ -46,9 +46,7 @@ function tabStopsIndex(characters: readonly string[], column: number, tabWidth: 
 }
 
 function isAscii(text: string): boolean {
-  return Array.from(text).every(
-    (character) => (character.codePointAt(0) ?? 0) <= LAST_ASCII_CODE_POINT,
-  );
+  return Array.from(text).every((character) => character.charCodeAt(0) <= LAST_ASCII_CODE_POINT);
 }
 
 type Conversion = (

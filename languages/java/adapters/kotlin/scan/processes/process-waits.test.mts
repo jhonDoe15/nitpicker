@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { processWaitsWithoutTimeout as untypedProcessWaitsWithoutTimeout } from './process-waits.mts';
-
-const processWaitsWithoutTimeout: Check<Ruled> = untypedProcessWaitsWithoutTimeout;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { processWaitsWithoutTimeout } from './process-waits.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);
@@ -96,6 +94,15 @@ describe('processWaitsWithoutTimeout', () => {
       `fun run(cmd: List<String>): ByteArray {\n    val process = ProcessBuilder(cmd).start()\n${TIMED}    return process.inputStream.readBytes()\n}\n`,
     ],
   ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+});
+
+describe('an output that is handed on, not held', () => {
+  it('reports no read', () => {
+    const source =
+      'fun run(cmd: List<String>) {\n    val process = ProcessBuilder(cmd).start()\n    consume(process.inputStream)\n}\n';
+
     expect(lines(source)).toEqual([]);
   });
 });

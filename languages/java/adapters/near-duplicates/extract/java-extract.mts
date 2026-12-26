@@ -10,7 +10,8 @@ import type {
   ShapedPlan,
   ValueHole,
 } from '../extract-types.mts';
-import { helperNameFor, indentOf, withLineEndingOf } from '../jvm-views.mts';
+import { helperNameFor } from '../../../../../shared/fix/recipes/extract/names.mts';
+import { indentOf, withLineEndingOf } from '../../../../../shared/fix/recipes/extract/text.mts';
 import { boundNames } from '../tree/names.mts';
 import { enclosingMember, isAnonymous, methodProblem } from './class-shape.mts';
 import { HELPER_AMBIGUOUS, helperStyleOf } from './helper-shape/helper-style.mts';
@@ -171,7 +172,10 @@ function methodsProblem(methods: readonly Node[]): string | undefined {
   return methodProblem(methods, true);
 }
 
-function editsOrDecline(request: PairRequest, plan: ShapedPlan): Attempt<{ edits: Edit[] }> {
+function editsOrDecline(
+  request: PairRequest,
+  plan: ShapedPlan,
+): Attempt<{ edits: Edit[]; name: string }> {
   const style = helperStyleOf(request.methods[0], holeNodesOf(plan));
   if (style === undefined) {
     return { declined: HELPER_AMBIGUOUS };
@@ -179,8 +183,8 @@ function editsOrDecline(request: PairRequest, plan: ShapedPlan): Attempt<{ edits
   if (isAnonymous(request.methods[0]) && style !== 'static') {
     return { declined: ANONYMOUS_INSTANCE };
   }
-  request.claimed.add(plan.name);
-  return editsFor(request, plan, style === 'static');
+  const result = editsFor(request, plan, style === 'static');
+  return result.declined === undefined ? { ...result, name: plan.name } : result;
 }
 
 function holesProblem(aligned: Aligned, engineHoles: number): string | undefined {
@@ -243,7 +247,7 @@ export function shapedPlan(
   return shape.declined === undefined ? { plan: { ...plan, shape } } : shape;
 }
 
-export function wholeExtraction(request: PairRequest): Attempt<{ edits: Edit[] }> {
+export function wholeExtraction(request: PairRequest): Attempt<{ edits: Edit[]; name: string }> {
   const analysis = analysedPair(request);
   if (analysis.declined !== undefined) {
     return analysis;

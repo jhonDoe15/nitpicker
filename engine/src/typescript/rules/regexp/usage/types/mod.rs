@@ -2,17 +2,18 @@
 //! JavaScript plugin host: the type of an expression worked out from literals, operators, variables, JSDoc and the
 //! built-ins it knows. A step the engine cannot take as the plugin does marks the tracker unsure, and the file goes
 //! back to ESLint.
+mod calls;
 mod data;
 mod jsdoc;
 mod nodes;
-mod calls;
 mod tables;
 
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use data::{Return, Thunk, Ty, Typer, fixed, function, has, of_node};
-use nodes::{array_of, literal, object_of, param_path, unknown_function};
 pub use jsdoc::Comments;
+use nodes::{array_of, literal, object_of, param_path, unknown_function};
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -38,18 +39,28 @@ impl<'v> Typer<'v> for Tracker<'_, '_, 'v> {
     }
 }
 
-fn argument_thunks<'v>(node: Node<'v>) -> Vec<Option<Thunk<'v>>> {
-    node.nodes("arguments").into_iter().map(|argument| (!argument.is("SpreadElement")).then(|| of_node(argument))).collect()
+fn argument_thunks(node: Node<'_>) -> Vec<Option<Thunk<'_>>> {
+    node.nodes("arguments")
+        .into_iter()
+        .map(|argument| (!argument.is("SpreadElement")).then(|| of_node(argument)))
+        .collect()
 }
 
 impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
     pub fn new(scopes: &'t Scopes<'a, 'v>, comments: &'t Comments<'t>, globals: &'t [String]) -> Self {
-        Tracker { scopes, comments, globals, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), unsure: Cell::new(false) }
+        Tracker {
+            scopes,
+            comments,
+            globals,
+            cache: RefCell::new(HashMap::new()),
+            depth: Cell::new(0),
+            unsure: Cell::new(false),
+        }
     }
 
     /// `isString`.
     pub fn is_string(&self, node: Node<'v>) -> bool {
-        has(&self.get(node), "String")
+        has(self.get(node).as_ref(), "String")
     }
 
     /// `getType`, cached per node; a node asked again while its type is being worked out has none.
@@ -90,7 +101,9 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
         }
         let doc = self.doc(node);
         if let Some(doc) = &doc
-            && doc.tag("type").is_some_and(|tag| tag.kind.as_deref().is_some_and(|kind| !kind.is_empty()))
+            && doc
+                .tag("type")
+                .is_some_and(|tag| tag.kind.as_deref().is_some_and(|kind| !kind.is_empty()))
             && self.comments.paren_before(node.start())
         {
             self.unsure.set(true);
@@ -134,13 +147,20 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
     fn member_name(&self, member: Node<'v>) -> Option<String> {
         let property = member.node("property")?;
         if !member.flag("computed") {
-            return property.is("Identifier").then(|| property.name().map(|name| name.into_owned())).flatten();
+            return property
+                .is("Identifier")
+                .then(|| property.name().map(Cow::into_owned))
+                .flatten();
         }
-        has(&self.get(property), "Number").then(|| "0".to_string())
+        has(self.get(property).as_ref(), "Number").then(|| "0".to_string())
     }
 
     fn call(&self, node: Node<'v>) -> Option<Ty<'v>> {
-        let arguments = if node.is("CallExpression") { argument_thunks(node) } else { Vec::new() };
+        let arguments = if node.is("CallExpression") {
+            argument_thunks(node)
+        } else {
+            Vec::new()
+        };
         let callee = node.node(if node.is("CallExpression") { "callee" } else { "tag" })?;
         if callee.is("MemberExpression") {
             let object = callee.node("object").filter(|object| !object.is("Super"))?;
@@ -161,7 +181,9 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
     fn identifier(&self, node: Node<'v>) -> Option<Ty<'v>> {
         let Some(symbol) = self.scopes.declared_named(node) else {
             let name = node.name()?;
-            return (tables::is_global_name(&name) && self.globals.iter().any(|known| *known == name)).then(|| Ty::Global.property(self, &name)).flatten();
+            return (tables::is_global_name(&name) && self.globals.iter().any(|known| *known == name))
+                .then(|| Ty::Global.property(self, &name))
+                .flatten();
         };
         let mut definitions = self.scopes.defs(symbol);
         if definitions.len() != 1 {
@@ -207,7 +229,7 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
 
     fn parameter(&self, function_node: Node<'v>, name: Node<'v>) -> Option<Ty<'v>> {
         if let Some(doc) = self.doc(function_node) {
-            let path = param_path(self.scopes, name.name().map(|text| text.into_owned()), name);
+            let path = param_path(self.scopes, name.name().map(Cow::into_owned), name);
             if let Some(found) = self.read(jsdoc::read(doc.param(&path))) {
                 return Some(found);
             }
@@ -215,7 +237,9 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
         let parent = name.parent()?;
         match parent.kind() {
             "RestElement" => match parent.parent()?.kind() {
-                "ArrayPattern" | "FunctionExpression" | "FunctionDeclaration" | "ArrowFunctionExpression" => Some(calls::unknown_array()),
+                "ArrayPattern" | "FunctionExpression" | "FunctionDeclaration" | "ArrowFunctionExpression" => {
+                    Some(calls::unknown_array())
+                }
                 "ObjectPattern" => calls::call(Builtin::UnknownObject, self, None, &[], false),
                 _ => None,
             },
@@ -224,4 +248,3 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
         }
     }
 }
-

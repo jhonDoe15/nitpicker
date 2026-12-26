@@ -6,11 +6,11 @@ from honesty.subjects.check import mock_name
 from honesty.subjects.targets import (
     FUNCTIONS,
     binding_scope,
-    enclosing,
     is_fixture,
     returned_values,
     target_text,
 )
+from nodes.enclosing import enclosing_function
 
 FACTORIES = {
     "mock.Mock",
@@ -81,7 +81,7 @@ def bound_slots(context, mock):
     if bindings_of(scope, text) != 1:
         return []
     found = list(uses(context, scope, text))
-    owner = enclosing(context, parent, FUNCTIONS)
+    owner = enclosing_function(parent, context)
     if owner is not None and is_fixture(owner, context.aliases):
         returned = {target_text(value) for value in returned_values(owner)}
         found += fixture_slots(context, owner) if text in returned else []
@@ -105,7 +105,7 @@ def returned_slots(context, mock):
     parent = context.parents.get(id(mock))
     if not isinstance(parent, (ast.Return, ast.Yield)):
         return []
-    owner = enclosing(context, parent, FUNCTIONS)
+    owner = enclosing_function(parent, context)
     if owner is None or not is_fixture(owner, context.aliases):
         return []
     return fixture_slots(context, owner)

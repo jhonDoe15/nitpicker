@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../../builds/test-support/defined.mts';
 import { runMavenPreset } from '../maven-build.mts';
 import { readReactor } from '../maven-project.mts';
-import { holdsWholeReactor, isInside, mavenScope } from './maven-scope.mts';
+import { holdsWholeReactor, isInside, mavenScope, missesUsers } from './maven-scope.mts';
 
 const roots: string[] = [];
 
@@ -106,8 +106,12 @@ describe('the modules a Maven run reports', () => {
 describe('the Maven build of a project folder that is a module of a reactor', () => {
   function buildCall(projectDirectory: string, policy: Readonly<Record<string, unknown>>) {
     const { root, effective } = reactorOn(MODULES);
-    const calls: { args: string[]; cwd: string | undefined }[] = [];
-    const spawn = (_command: string, args: string[], options: { cwd?: string }) => {
+    const calls: { args: readonly string[]; cwd: string | undefined }[] = [];
+    const spawn = (
+      _command: string,
+      args: readonly string[],
+      options: { readonly cwd?: string | undefined },
+    ) => {
       const output = args.find((argument: string) => argument.startsWith('-Doutput='));
       if (output !== undefined) {
         writeFileSync(output.slice('-Doutput='.length), effective);
@@ -180,10 +184,99 @@ describe('a run that holds the whole reactor', () => {
     expect(wholeOf('.', undefined, 'tools')).toBe(false);
   });
 
+  it('may miss users of a class only from one module folder or after a failure', () => {
+    const { root, effective } = reactorOn(MODULES);
+    const reactor = readReactor(root, effective);
+    const unseen = (folder: string, failed: number) =>
+      missesUsers({ reactor, failed, projectRoot: path.join(root, folder) });
+
+    expect([unseen('.', 0), unseen('app', 0), unseen('.', 1)]).toEqual([false, true, true]);
+  });
+
   it('is a single-module project', () => {
     const { root, effective } = reactorOn({ '.': {} });
     const reactor = readReactor(root, effective);
 
     expect(holdsWholeReactor({ reactor, checked: reactor })).toBe(true);
+  });
+});
+
+describe('the modules a change reaches', () => {
+  const moduleOf = (name: string, packaging: string, requires: readonly string[] = []) => ({
+    coordinates: `demo:${name}`,
+    packaging,
+    basedir: path.resolve('/nitpicker-absent-reactor', name),
+    requires,
+  });
+  const scope = (changedFiles: string[]) =>
+    mavenScope({
+      modules: [moduleOf('.', 'pom'), moduleOf('app', 'jar', ['org.slf4j:slf4j-api'])],
+      projectRoot: path.resolve('/nitpicker-absent-reactor'),
+      mavenRoot: path.resolve('/nitpicker-absent-reactor'),
+      changedFiles,
+    });
+
+  it('ignore a dependency from outside the reactor', () => {
+    expect(
+      scope(['app/src/main/java/A.java']).reported.map((module) => module.coordinates),
+    ).toEqual(['demo:app']);
+  });
+
+  it('are all of them when the change reaches no module with code', () => {
+    expect(scope([]).reported.map((module) => module.coordinates)).toEqual(['demo:.', 'demo:app']);
+    expect(scope([]).notAffected).toEqual([]);
+  });
+});
+
+describe('a build the Maven preset refuses', () => {
+  const effectiveOnly = (effective: string) => (_command: string, args: readonly string[]) => {
+    const output = args.find((argument) => argument.startsWith('-Doutput='));
+    writeFileSync(String(output).slice('-Doutput='.length), effective);
+    return { status: 0, stdout: '', stderr: '' };
+  };
+
+  it('is one where every module has packaging pom', () => {
+    const { root, effective } = reactorOn({ '.': { packaging: 'pom' } });
+
+    expect(() => runMavenPreset(root, { maven: 'mvn', spawn: effectiveOnly(effective) })).toThrow(
+      `No Maven module under ${root} builds Java classes: every module has packaging pom`,
+    );
+  });
+
+  it('is one of a preset that needs Gradle', () => {
+    const { root } = reactorOn({ '.': {} });
+
+    expect(() => runMavenPreset(root, { maven: 'mvn', policy: { preset: 'android' } })).toThrow(
+      'The android preset needs a Gradle build, and this project builds with Maven',
+    );
+  });
+});
+
+describe('a reactor whose effective POM names no artifact of a module file', () => {
+  it('matches the module by its build directory and skips an empty module entry', () => {
+    const root = path.resolve('/nitpicker-absent-reactor');
+    const effective =
+      '<project><groupId>demo</groupId><artifactId>app</artifactId><modules><module/></modules>' +
+      `<build><directory>${root}/target</directory></build></project>`;
+
+    expect(readReactor(root, effective).map((module) => module.coordinates)).toEqual(['demo:app']);
+  });
+
+  it.each([
+    ['before', [0, 1]],
+    ['after', [1, 0]],
+  ])('takes the project built nearest the module, listed %s a nested one', (_, order) => {
+    const root = path.resolve('/nitpicker-absent-reactor');
+    const projects = [
+      ['app', `${root}/target`],
+      ['nested', `${root}/nested/target`],
+    ].map(
+      ([name, build]) =>
+        `<project><groupId>demo</groupId><artifactId>${String(name)}</artifactId>` +
+        `<build><directory>${String(build)}</directory></build></project>`,
+    );
+    const effective = `<projects>${order.map((index) => projects[index]).join('')}</projects>`;
+
+    expect(readReactor(root, effective).map((module) => module.coordinates)).toEqual(['demo:app']);
   });
 });

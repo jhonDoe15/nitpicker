@@ -1,8 +1,8 @@
 //! `no-unscoped-record-access`: a query that takes a record's id from the request but leaves out the owner field
 //! that most of the project's queries on the same model carry.
-mod ownership;
+pub mod ownership;
 mod requests;
-mod sites;
+pub mod sites;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::program_index::{report_node, root_of};
@@ -17,11 +17,17 @@ const RULE: &str = "no-unscoped-record-access";
 struct Store(Option<Result<std::rc::Rc<Index>, String>>);
 
 fn message(site: &Site, id: &str, missing: &[(String, u32)]) -> String {
-    let fields = missing.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("`, `");
+    let fields = missing
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join("`, `");
     let share = missing.iter().map(|(_, share)| *share).min().unwrap_or_default();
     format!(
-        "This query on `{}` takes `{id}` from the request but its filter has no `{fields}`, which {share}% of the project's queries on it carry, \
-         so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or \
+        "This query on `{}` takes `{id}` from the request but its filter has no `{fields}`, which {share}% of the \
+         project's queries on it carry, \
+         so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated \
+         caller to the filter, or \
          check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across \
          owners on purpose.",
         site.label
@@ -54,15 +60,27 @@ pub fn check(context: &mut Context) {
     let Some(root) = root_of(&mut types, &path) else { return };
     let mut found = Vec::new();
     for site in sites_in(&root) {
-        let request = site.entries.iter().find(|entry| is_id_field(&entry.name) && entry.value.as_ref().is_some_and(|value| is_from_request(&mut types, value)));
+        let request = site.entries.iter().find(|entry| {
+            is_id_field(&entry.name)
+                && entry
+                    .value
+                    .as_ref()
+                    .is_some_and(|value| is_from_request(&mut types, value))
+        });
         let Some(index) = index(&mut types) else { return };
         let present: Vec<String> = site.entries.iter().map(|entry| field_key(&entry.name)).collect();
-        let missing: Vec<(String, u32)> = index.conventions(&site.model).into_iter().filter(|(name, _)| !present.contains(&field_key(name))).collect();
+        let missing: Vec<(String, u32)> = index
+            .conventions(&site.model)
+            .into_iter()
+            .filter(|(name, _)| !present.contains(&field_key(name)))
+            .collect();
         let Some(request) = request else { continue };
         if missing.is_empty() || types.refused.is_some() {
             continue;
         }
-        let Some(function) = enclosing_function(&site.call) else { continue };
+        let Some(function) = enclosing_function(&site.call) else {
+            continue;
+        };
         if has_ownership_check(&function, &site.call) || is_exempt_context(&site.call) {
             continue;
         }

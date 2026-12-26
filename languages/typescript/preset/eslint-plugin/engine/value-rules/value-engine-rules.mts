@@ -1,14 +1,11 @@
 import type { EngineRule } from '../typed/rule-facts.mts';
+import { jsdocFacts } from '../module-rules/module-rule-facts.mts';
 import { untestedPairs } from '../../rules/round-trips/tested-names.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
+import { listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
 function isUntestedPair(value: string): boolean {
   const [root = '', earlier = '', later = ''] = listOf(parseJson(value)).map(textOf);
   return untestedPairs(root, [{ earlier: { name: earlier }, later: { name: later } }]).length > 0;
-}
-
-function withoutJsdoc(options: readonly unknown[]): boolean {
-  return fieldOf(options[0], 'jsdoc') !== true;
 }
 
 export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
@@ -48,7 +45,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-index-bound-off-by-one', {}],
   ['no-negative-count', {}],
   ['no-nan-only-check', {}],
-  ['no-boolean-flag-parameter', { supports: withoutJsdoc }],
+  ['no-boolean-flag-parameter', { facts: jsdocFacts }],
   ['no-unhandled-url-parse', {}],
   ['no-mismatched-precondition-message', {}],
   ['no-prototype-key-access', {}],

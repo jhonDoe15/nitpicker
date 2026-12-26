@@ -1,21 +1,24 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { textOf } from '../../../../../shared/values/readers.mts';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../../../../shared/filesystem.mts';
+import { cachedSources } from '../../../../../shared/values/caching/cached-sources.mts';
 import { listEntriesOf, MERGED_LISTS } from '../detekt/detekt-lists.mts';
-import { ONE_WAY_RULES } from '../rules/kotlin-rules.mts';
+import { ONE_WAY_RULES } from './one-way/one-way-rules.mts';
 import { lineText, scanKotlinSource } from './kotlin-source.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
 import { isConfigurationRoot } from './configuration/configuration-roots.mts';
 import { hasCallbackAnnotation, UNUSED_PARAMETER_RULE } from './parameters/declaration-header.mts';
+import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 
 type FrameworkFinding = {
   rule: string;
   path: string;
-  message: string;
+  message?: string | undefined;
   location?: { line?: number };
 };
 
-type AllowanceOptions = { projectRoot: string; testRoots?: string[]; spring?: true };
+type AllowanceOptions = { projectRoot: string; testRoots?: readonly string[]; spring: boolean };
 type SourceOf = (file: string) => Scanned | undefined;
 
 const FORBIDDEN_CALL = 'detekt.style.ForbiddenMethodCall';
@@ -56,31 +59,19 @@ const MAIN_ONLY_RULES = new Set(
 );
 
 function isMainOnly(finding: FrameworkFinding): boolean {
-  const name = NAMED.exec(finding.message)?.[1];
+  const name = NAMED.exec(textOf(finding.message))?.[1];
   return (
     MAIN_ONLY_RULES.has(finding.rule) ||
     (name !== undefined && MAIN_ONLY.get(finding.rule)?.has(name) === true)
   );
 }
 
-function isMainOnlyInTest(finding: FrameworkFinding, testRoots: string[]): boolean {
-  return isMainOnly(finding) && testRoots.some((root) => finding.path.startsWith(`${root}/`));
-}
-
-function sourceReader(projectRoot: string): SourceOf {
-  const scans = new Map<string, Scanned | undefined>();
-  return (file: string) => {
-    if (!scans.has(file)) {
-      const absolute = pathInside(projectRoot, file);
-      const exists = absolute !== undefined && existsSync(absolute);
-      scans.set(file, exists ? scanKotlinSource(readFileSync(absolute, 'utf8')) : undefined);
-    }
-    return scans.get(file);
-  };
+function isMainOnlyInTest(finding: FrameworkFinding, testRoots: readonly string[]): boolean {
+  return isMainOnly(finding) && testRoots.some((root) => liesUnderRoot(root, finding.path));
 }
 
 function isAllowed(finding: FrameworkFinding, source: SourceOf, spring: boolean): boolean {
-  if (finding.rule === FORBIDDEN_CALL && finding.message.includes(ENVIRONMENT)) {
+  if (finding.rule === FORBIDDEN_CALL && textOf(finding.message).includes(ENVIRONMENT)) {
     const scanned = source(finding.path);
     return scanned !== undefined && isConfigurationRoot(scanned);
   }
@@ -106,7 +97,7 @@ function sleepLinesIn(findings: FrameworkFinding[]): Set<string> {
 function isRepeatedSleep(finding: FrameworkFinding, sleepLines: Set<string>): boolean {
   return (
     finding.rule === FORBIDDEN_CALL &&
-    finding.message.includes(SLEEP_CALL) &&
+    textOf(finding.message).includes(SLEEP_CALL) &&
     sleepLines.has(lineKey(finding))
   );
 }
@@ -115,13 +106,13 @@ export function withFrameworkAllowances<Finding extends FrameworkFinding>(
   findings: Finding[],
   { projectRoot, spring, testRoots = [] }: AllowanceOptions,
 ): Finding[] {
-  const source = sourceReader(projectRoot);
+  const source = cachedSources((file) => pathInside(projectRoot, file), scanKotlinSource);
   const sleepLines = sleepLinesIn(findings);
   return findings.filter(
     (finding) =>
       !(
         isMainOnlyInTest(finding, testRoots) ||
-        isAllowed(finding, source, spring === true) ||
+        isAllowed(finding, source, spring) ||
         isRepeatedSleep(finding, sleepLines)
       ),
   );

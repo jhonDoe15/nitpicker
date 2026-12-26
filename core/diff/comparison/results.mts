@@ -2,6 +2,7 @@ import { policyHash as hashOf, sortByToolAndPath as sorted } from '../reporting/
 import type { DeclaredMoves } from './moved-names/declared/move-types.mts';
 import type { TouchedCode } from './model/finding-types.mts';
 import { attachFixes } from './fixes/attach-fixes.mts';
+import { withEnclosingFunctions } from '../reporting/enclosing/enclosing-functions.mts';
 import { runNoteEntries } from './run-notes/run-notes.mts';
 import {
   type AnalyzerOutcome,
@@ -13,7 +14,6 @@ import {
 import { withoutSharedCrossToolOverlaps } from '../../../shared/findings/overlaps/cross-tool.mts';
 import { type MetadataMap, mergeMetadata } from '../execution/report/analyzer-metadata.mts';
 import { withCoChangeDependencies } from '../../../shared/history/co-change/dependencies/join.mts';
-import { withSharedUnusedDirectives } from '../../../languages/typescript/adapters/eslint/merge/unused-directives.mts';
 import { runProfileSummary } from '../../quick/summary.mts';
 import { skippedSummary } from '../skipping/lines.mts';
 import {
@@ -23,11 +23,12 @@ import {
   scopeSummary as scopedSummary,
 } from '../../scope/scope-findings.mts';
 import type { Finding, ReportEntry } from '../../../shared/values/findings.mts';
-import { type LabelsOf, findingLabeler, labelCounts } from '../../labels/finding-labels.mts';
+import { findingLabeler, labelCounts } from '../../labels/finding-labels.mts';
 import { labeledFindings, labeledOutcomes, labelRun } from '../../labels/label-filter.mts';
 import type { LabelFilter } from '../../labels/taxonomy.mts';
 import { fieldOf, objectOf } from '../../../shared/values/readers.mts';
 import { areaOf } from '../reporting/format/rule-groups/finding-areas.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type ScopedOutcome = AnalyzerOutcome & { readonly outside?: number };
 
@@ -45,7 +46,6 @@ export type ReportContext = {
   readonly quick?: unknown;
   readonly staged?: unknown;
   readonly labels?: LabelFilter | undefined;
-  readonly labelsOf?: LabelsOf | undefined;
   readonly policyAnalyzers?: readonly unknown[] | undefined;
   readonly skippedAnalyzers?: readonly string[] | undefined;
 };
@@ -80,18 +80,9 @@ type BuildContext = Omit<ReportContext, 'additionalToolErrors'> & {
   readonly hidden?: number;
 };
 
-const withFixes: (
-  findings: Finding[],
-  root: string | undefined,
-  recipes: unknown[] | undefined,
-) => Finding[] = attachFixes;
-const skippedFields: (context: {
-  readonly skippedAnalyzers?: readonly string[] | undefined;
-}) => object = skippedSummary;
+const labelsOf = findingLabeler({ areaOf });
 const withSharedDirectives: (run: ComparisonRun, analyzers: readonly unknown[]) => ComparisonRun =
-  withSharedUnusedDirectives;
-const profileSummary: (context: { readonly quick: unknown; readonly staged: unknown }) => object =
-  runProfileSummary;
+  typescriptRuntime.withSharedUnusedDirectives;
 
 export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   const { additionalToolErrors, policies = {} } = context;
@@ -106,7 +97,6 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   );
   const toolErrors = [...additionalToolErrors, ...baseRun.toolErrors, ...headRun.toolErrors];
   const compared = compareAnalyzers({ ...context, baseRun, headRun, toolErrors });
-  const labelsOf = context.labelsOf ?? findingLabeler({ areaOf });
   const labeled = labeledOutcomes(
     scopedOutcomes(compared.outcomes, context.scope),
     context.labels,
@@ -124,11 +114,13 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
     toolErrors,
     metadata: mergeMetadata(baseRun.metadata, headRun.metadata),
     hidden: labeled.hidden,
-    labelsOf,
   });
   return {
     ...report,
-    newFindings: withFixes(report.newFindings, context.headRoot, context.fixRecipes),
+    newFindings: withEnclosingFunctions(
+      attachFixes(report.newFindings, context.headRoot, context.fixRecipes),
+      context.headRoot,
+    ),
   };
 }
 
@@ -152,7 +144,12 @@ export function allSkippedReport(context: Parameters<typeof noChangesReport>[0])
   return { ...report, summary: { ...summary, skippedAll: noChanges } };
 }
 
-const SKIPPED_CHECK_RULES = new Set(['race-not-checked', 'mutation-skipped', 'build-skipped']);
+const SKIPPED_CHECK_RULES = new Set([
+  'race-not-checked',
+  'mutation-skipped',
+  'build-skipped',
+  'rule-not-run',
+]);
 
 function skippedCheckNotices(outcomes: readonly ScopedOutcome[]): string[] {
   const findings = [...collect(outcomes, 'newFindings'), ...collect(outcomes, 'unchangedFindings')];
@@ -186,18 +183,17 @@ function declaredExclusions(analyzers: readonly unknown[]): string[] {
   return [...new Set(analyzers.flatMap((analyzer) => exclusionsOf(analyzer)))].sort();
 }
 
-function labelCountsOf(findings: readonly Finding[], labelsOf: LabelsOf | undefined): object {
+function labelCountsOf(findings: readonly Finding[]): object {
   if (findings.length === 0) {
     return {};
   }
-  const labelsFor = labelsOf ?? findingLabeler({ areaOf });
-  return { labelCounts: labelCounts(findings.map((finding) => ({ labels: labelsFor(finding) }))) };
+  return { labelCounts: labelCounts(findings.map((finding) => ({ labels: labelsOf(finding) }))) };
 }
 
 function runAndScopeSummary(context: BuildContext, outcomes: readonly ScopedOutcome[]): object {
   const outside = outcomes.reduce((total, { outside: count }) => total + (count ?? 0), 0);
   return {
-    ...profileSummary({ quick: context.quick, staged: context.staged }),
+    ...runProfileSummary({ quick: context.quick, staged: context.staged }),
     ...scopedSummary(context.scope, outside),
     ...labelRun(context.labels, context.hidden ?? 0),
   };
@@ -217,7 +213,7 @@ function buildReport(context: BuildContext): DiffReport {
       configOverrides,
       notices: [...notices, ...skippedCheckNotices(outcomes)],
       ...runAndScopeSummary(context, outcomes),
-      ...skippedFields(context),
+      ...skippedSummary(context),
       tools: outcomes.map(({ tool }) => tool),
       exclusions: declaredExclusions(context.policyAnalyzers ?? analyzers),
       renamedPaths: context.baseToHeadRenames.size,
@@ -226,10 +222,7 @@ function buildReport(context: BuildContext): DiffReport {
       newEnforceableFindings: newFindings.filter(
         (finding) => finding.classification === 'enforceable',
       ).length,
-      ...labelCountsOf(
-        newFindings.filter((finding) => finding.classification === 'enforceable'),
-        context.labelsOf,
-      ),
+      ...labelCountsOf(newFindings.filter((finding) => finding.classification === 'enforceable')),
     },
     newFindings: sorted(newFindings),
     resolvedFindings: sorted(collect(outcomes, 'resolvedFindings')),

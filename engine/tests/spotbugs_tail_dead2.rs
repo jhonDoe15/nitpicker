@@ -26,7 +26,8 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", dir.display());
@@ -52,7 +53,7 @@ fn dls(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
 /// Issue #2728: `instanceof` pattern variable with no LocalVariableTable entry must be named `$L<slot>`.
 #[test]
 fn issue_2728_pattern_variable_lvt_name() {
-    let src = r#"package p;
+    let src = r"package p;
 public class Pat {
     void use(int x) {}
     void emptyIf(Object o) {
@@ -77,16 +78,51 @@ public class Pat {
         if (!(o instanceof Integer i)) {}
     }
 }
-"#;
+";
     let found = dls(&run_spotbugs("2728", &[("p/Pat.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 5, "Dead store to $L2 in p.Pat.emptyIf(Object)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 8, "Dead store to $L2 in p.Pat.emptyElse(Object)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 11, "Dead store to s in p.Pat.nonEmptyBody(Object)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 14, "Dead store to i in p.Pat.nonEmptyElse(Object)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 17, "Dead store to $L3 in p.Pat.andRightEmpty(Object, boolean)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 20, "Dead store to i in p.Pat.andLeftEmpty(Object, boolean)".into()),
-        ("p/Pat.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 23, "Dead store to $L2 in p.Pat.negatedEmpty(Object)".into()),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            5,
+            "Dead store to $L2 in p.Pat.emptyIf(Object)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            8,
+            "Dead store to $L2 in p.Pat.emptyElse(Object)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            11,
+            "Dead store to s in p.Pat.nonEmptyBody(Object)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            14,
+            "Dead store to i in p.Pat.nonEmptyElse(Object)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            17,
+            "Dead store to $L3 in p.Pat.andRightEmpty(Object, boolean)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            20,
+            "Dead store to i in p.Pat.andLeftEmpty(Object, boolean)".into(),
+        ),
+        (
+            "p/Pat.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            23,
+            "Dead store to $L2 in p.Pat.negatedEmpty(Object)".into(),
+        ),
     ]
     .into_iter()
     .collect();
@@ -109,8 +145,18 @@ public class Cond {
 "#;
     let found = dls(&run_spotbugs("2755-ternary", &[("p/Cond.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/Cond.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 5, "Dead store to q in p.Cond.m16(Object)".into()),
-        ("p/Cond.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 6, "Dead store to i in p.Cond.q14(Object)".into()),
+        (
+            "p/Cond.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            5,
+            "Dead store to q in p.Cond.m16(Object)".into(),
+        ),
+        (
+            "p/Cond.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            6,
+            "Dead store to i in p.Cond.q14(Object)".into(),
+        ),
     ]
     .into_iter()
     .collect();
@@ -120,20 +166,20 @@ public class Cond {
 /// Issue #2755 part 2: dead local store inside an instance initializer block.
 #[test]
 fn issue_2755_instance_initializer_dead_store() {
-    let src = r#"package p;
+    let src = r"package p;
 public class A {
     Object o;
     boolean a() { return true; }
     { boolean x = a(); if (o != null & o.hashCode() > 1) System.out.println(); }
 }
-"#;
-    let src_end = r#"package p;
+";
+    let src_end = r"package p;
 public class B {
     boolean a() { return true; }
     { boolean x = a(); }
 }
-"#;
-    let src_ctors = r#"package p;
+";
+    let src_ctors = r"package p;
 public class C {
     boolean a() { return true; }
     void use() {}
@@ -142,15 +188,30 @@ public class C {
     C(int n) { this(); }
     void captured(int p) { class Q { { int k = p; } } }
 }
-"#;
+";
     let found = dls(&run_spotbugs(
         "2755-init",
         &[("p/A.java", src), ("p/B.java", src_end), ("p/C.java", src_ctors)],
     ));
     let expected: BTreeSet<Row> = [
-        ("p/A.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 5, "Dead store to x in new p.A()".into()),
-        ("p/B.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 4, "Dead store to $L1 in new p.B()".into()),
-        ("p/C.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 5, "Dead store to $L1 in new p.C()".into()),
+        (
+            "p/A.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            5,
+            "Dead store to x in new p.A()".into(),
+        ),
+        (
+            "p/B.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            4,
+            "Dead store to $L1 in new p.B()".into(),
+        ),
+        (
+            "p/C.java".into(),
+            "DLS_DEAD_LOCAL_STORE".into(),
+            5,
+            "Dead store to $L1 in new p.C()".into(),
+        ),
     ]
     .into_iter()
     .collect();
@@ -161,7 +222,7 @@ public class C {
 /// `new p.M$1LC(M, int)`.
 #[test]
 fn issue_2680_local_class_constructor_names_outer() {
-    let src = r#"package p;
+    let src = r"package p;
 public class M {
     boolean a() { return true; }
     void m() {
@@ -172,10 +233,16 @@ public class M {
         new LC(1);
     }
 }
-"#;
+";
     let found = dls(&run_spotbugs("2680-local", &[("p/M.java", src)]));
-    let expected: BTreeSet<Row> =
-        [("p/M.java".into(), "DLS_DEAD_LOCAL_STORE".into(), 6, "Dead store to y in new p.M$1LC(M, int)".into())].into_iter().collect();
+    let expected: BTreeSet<Row> = [(
+        "p/M.java".into(),
+        "DLS_DEAD_LOCAL_STORE".into(),
+        6,
+        "Dead store to y in new p.M$1LC(M, int)".into(),
+    )]
+    .into_iter()
+    .collect();
     assert_eq!(found, expected);
 }
 
@@ -183,11 +250,12 @@ public class M {
 fn dead_stores_fixtures_no_regression() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let expected_all: Vec<Row> =
-        serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs.json")).expect("expected")).expect("rows");
+        serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs.json")).expect("expected"))
+            .expect("rows");
     let fixtures_dir = root.join("fixtures").join("spotbugs");
     let mut cases: Vec<String> = std::fs::read_dir(&fixtures_dir)
         .expect("fixtures")
-        .filter_map(|e| e.ok())
+        .filter_map(Result::ok)
         .filter_map(|e| e.file_name().into_string().ok())
         .filter(|name| name.starts_with("dead_stores"))
         .collect();
@@ -205,13 +273,16 @@ fn dead_stores_fixtures_no_regression() {
         let out = std::env::temp_dir().join(format!("nitpicker-sb-dead2-reg-{name}-{}.json", std::process::id()));
         let classes = root.join("fixtures").join("spotbugs-classes").join(name);
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-        cmd.arg(&case).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out);
+        cmd.arg(&case)
+            .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
+            .arg(&out);
         if classes.is_dir() {
             cmd.arg("--classes").arg(&classes);
         }
         let status = cmd.status().expect("engine runs");
         assert!(status.success(), "engine failed on {name}");
-        let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+        let report: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
         let _ = std::fs::remove_file(&out);
         let prefix = format!("{}/", case.display());
         for finding in report["findings"].as_array().expect("findings") {
@@ -226,14 +297,17 @@ fn dead_stores_fixtures_no_regression() {
 
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
-    assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
+    assert!(
+        missed.is_empty() && extra.is_empty(),
+        "missed {missed:?}, extra {extra:?}"
+    );
 }
 
 /// Issue #2781: a used compound assignment to a `short`, a killed `float` constant store behind a `double`
 /// parameter (which SpotBugs does not take for a parameter), and an unused `instanceof` pattern variable.
 #[test]
 fn issue_2781_double_assignment_and_pattern_variable() {
-    let src = r#"package p;
+    let src = r"package p;
 public class X {
     int f;
     void d1() { int x = 0; short y = 0; x = x = y += 1; }
@@ -241,7 +315,7 @@ public class X {
     void dbl8(int a, double d, float fl) { fl = fl = 1; d = d = 1; }
     float dbl9(int a, double d, float fl) { float g0 = fl; fl = fl = 1; d = d = 1; return fl + g0; }
 }
-"#;
+";
     let found: BTreeSet<(u64, String)> = run_spotbugs("2781", &[("p/X.java", src)])
         .into_iter()
         .filter(|row| row.1.starts_with("DLS_") || row.1.starts_with("IP_"))
@@ -252,9 +326,15 @@ public class X {
         (5, "Dead store to $L3 in p.X.inst(Object)"),
         (6, "Dead store to d in p.X.dbl8(int, double, float)"),
         (6, "Dead store to fl in p.X.dbl8(int, double, float)"),
-        (6, "The parameter d to p.X.dbl8(int, double, float) is dead upon entry but overwritten"),
+        (
+            6,
+            "The parameter d to p.X.dbl8(int, double, float) is dead upon entry but overwritten",
+        ),
         (7, "Dead store to d in p.X.dbl9(int, double, float)"),
-        (7, "The parameter d to p.X.dbl9(int, double, float) is dead upon entry but overwritten"),
+        (
+            7,
+            "The parameter d to p.X.dbl9(int, double, float) is dead upon entry but overwritten",
+        ),
     ]
     .into_iter()
     .map(|(line, message)| (line, message.to_string()))

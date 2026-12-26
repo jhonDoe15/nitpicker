@@ -1,8 +1,15 @@
 import path from 'node:path';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import { fileNameComplies, fileNameParts, fileNameRuleOptions } from '../typed/preset-views.mts';
+import {
+  fileNameComplies,
+  fileNameParts,
+  fileNameRuleOptions,
+} from '../../../conventions/file-name-casing.mts';
 import type { FixContext, Planned } from '../typed/project-types.mts';
-import { declined, inCasing, isCodeFile, layoutOf, planFileMove } from '../typed/project-views.mts';
+import { declined } from '../edits/text-edits.mts';
+import { inCasing } from '../model/names.mts';
+import { isCodeFile, layoutOf } from '../model/project-model.mts';
+import { planFileMove } from '../edits/file-move.mts';
 
 const CASING = /^File name "[^"]+" is not ([\w-]+),/u;
 
@@ -22,8 +29,8 @@ function renamedPath(name: string, casing: string): string | undefined {
     : path.posix.join(path.posix.dirname(name), newBase + file.slice(base.length));
 }
 
-function planMessage({ context, project, name, message }: PlanRequest): Planned {
-  const [, casing] = CASING.exec(message.message) ?? [];
+export function planMessage({ context, project, name, message }: PlanRequest): Planned {
+  const casing = CASING.exec(message.message)?.[1];
   const to = casing === undefined ? undefined : renamedPath(name, casing);
   if (to === undefined || !fileNameComplies(to, casing, project.read(name))) {
     return declined('the name has no form in the expected casing');

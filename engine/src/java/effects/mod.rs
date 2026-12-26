@@ -7,6 +7,9 @@
 //! decoded and its frames are computed once, whatever number of modules see it. `effects --input <input.txt>
 //! --output <effects.json> [--dump <file>]` runs one module from an input file (lines `main`, `classpath`, ...).
 //!
+//! In a build session (`build::session`) each module is a request of its own, answered after the modules it reads
+//! from.
+//!
 //! A run of one module is the Java pass's: the classes of a dependency are classified with the class path of the
 //! module that is being analysed. In a run of a whole build each class is summarised once, in the view of the
 //! module that compiled it, and the modules that depend on it read that (`build`); `--debug effects-view=consumer`
@@ -41,10 +44,13 @@ pub mod flow;
 pub mod frames;
 mod futures;
 mod graphql;
-mod jdk;
+mod inheritance;
+pub mod jdk;
 mod jobs;
 mod jpa;
 pub mod kinds;
+mod left_out_day;
+mod lost_update;
 mod memo;
 mod races;
 mod reactive;
@@ -54,9 +60,15 @@ mod retries;
 mod rows;
 mod rules;
 pub mod scopes;
+mod size;
+mod stale;
+pub(crate) mod starts;
 mod writes;
 
+pub use build::session::UNITS as SESSION_UNITS;
+
 use build::Build;
+use build::release::Held;
 use classes::index::ClassIndex;
 use classes::path::ClassPath;
 use classes::store::{Loaded, Store};
@@ -68,27 +80,29 @@ use report::Report;
 use request::{Module, Request};
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 /// One module's place in the build: what the modules it depends on found out, by position.
 struct View<'a> {
     build: &'a Build,
     at: usize,
-    exported: &'a [OnceLock<Arc<Exported>>],
+    summaries: &'a dyn Fn(usize) -> Option<Arc<Exported>>,
 }
 
 impl View<'_> {
     /// What the module that compiled a class of a dependency entry found out about it; `origin` is where `load`
     /// read the class from.
     fn home(&self, entry: &str, origin: &str) -> Option<Arc<Exported>> {
-        let resource = origin.strip_prefix(entry).unwrap_or(origin).trim_start_matches(['!', '/']);
-        self.exported[self.build.home(self.at, entry, resource)?].get().cloned()
+        let resource = origin
+            .strip_prefix(entry)
+            .unwrap_or(origin)
+            .trim_start_matches(['!', '/']);
+        (self.summaries)(self.build.home(self.at, entry, resource)?)
     }
 }
 
 fn fail(message: &str) -> ! {
-    eprintln!("nitpicker-engine effects: {message}");
-    std::process::exit(2);
+    crate::engine::stop::stop(2, &format!("nitpicker-engine effects: {message}"));
 }
 
 /// `Effects.classFile`, on the last part of a path or entry name.
@@ -101,50 +115,65 @@ fn class_file(name: &str) -> bool {
 /// cannot read.
 fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     let path = Path::new(if source.is_empty() { "." } else { source });
-    if path.is_file() && path.file_name().is_some_and(|name| name.to_string_lossy().ends_with(".jar")) {
+    if path.is_file()
+        && path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().ends_with(".jar"))
+    {
         let Some(jar) = store.jar(path) else { return Vec::new() };
+        let opened = store.opened(source);
         let entries = jar.names.iter().filter(|name| class_file(name));
-        return entries
-            .map(|name| (format!("{source}!{name}"), store.loaded(&format!("{source}!{name}"), || jar.read(name))))
-            .collect();
+        let read = |name: &String| {
+            let origin = format!("{source}!{name}");
+            let loaded = store.loaded(&opened, &origin, || jar.read(name));
+            (origin, loaded)
+        };
+        return entries.map(read).collect();
     }
     if !path.is_dir() {
         return Vec::new();
     }
-    let walked = walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
+    let walked = walkdir::WalkDir::new(path)
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path);
     let mut files: Vec<_> = walked.filter(|file| class_file(&file.to_string_lossy())).collect();
-    files.sort_by(|first, second| first.as_os_str().as_encoded_bytes().cmp(second.as_os_str().as_encoded_bytes()));
+    files.sort_by(|first, second| {
+        first
+            .as_os_str()
+            .as_encoded_bytes()
+            .cmp(second.as_os_str().as_encoded_bytes())
+    });
+    let opened = store.opened(source);
     let read = |file: &std::path::PathBuf| {
         let origin = file.to_string_lossy().into_owned();
-        let loaded = store.loaded(&origin, || std::fs::read(file).ok());
+        let loaded = store.loaded(&opened, &origin, || std::fs::read(file).ok());
         (origin, loaded)
     };
     files.par_iter().map(read).collect()
 }
 
 fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut Report) -> ClassIndex {
-    let lookup: Vec<&str> =
-        module.main.iter().chain(&module.classpath).chain(&module.dependency).map(String::as_str).collect();
+    let lookup: Vec<&str> = module
+        .main
+        .iter()
+        .chain(&module.classpath)
+        .chain(&module.dependency)
+        .map(String::as_str)
+        .collect();
     let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
     let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
-    let sources =
-        module.main.iter().map(|source| (source, false)).chain(module.dependency.iter().map(|source| (source, true)));
-    for (source, external) in sources {
-        for (origin, loaded) in load(store, source) {
-            match loaded {
-                Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
-                Some(loaded) => {
-                    index.add_project(loaded);
-                    report.classes += 1;
-                }
-                None => {
-                    if !external {
-                        report.skipped += 1;
-                        report.unread.push(origin.to_string());
-                    }
-                    eprintln!("Effects skipped {origin}: {}", report::UNREAD);
-                }
+    let loads = module.loads();
+    let classes =
+        loads.flat_map(|(source, external)| load(store, source).into_iter().map(move |one| (source, external, one)));
+    for (source, external, (origin, loaded)) in classes {
+        match loaded {
+            Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
+            Some(loaded) => {
+                index.add_project(loaded);
+                report.classes += 1;
             }
+            None => report.skip(origin, external),
         }
     }
     index
@@ -171,6 +200,9 @@ fn export(program: &Program, sums: rules::Sums) -> Exported {
     let writes = sums.writes.unwrap_or_else(|| rules::retry_write::writes(program));
     exported.set(Which::Writes, writes.export(program));
     exported.set(Which::Events, sums.events.export(program));
+    if let Some(starts) = sums.starts {
+        exported.set(Which::Starts, starts.export(program));
+    }
     exported
 }
 
@@ -182,13 +214,31 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
     prepare(&index);
     let budget = Rc::new(Budget::begin(module.number("timeBudgetSeconds")));
     let program = Program::new(index.clone(), budget.clone());
-    let sums = rules::run(&program, &mut report, module);
+    let sums = rules::run(&program, &mut report, module, view.build.used(view.at));
     report.unreadable_libraries = index.unreadable();
     let (missing, total) = index.supertype_coverage();
-    report.note("unresolved", vec![("supertypes", missing.into()), ("total", total.into())]);
-    let degraded =
-        vec![("oversizedMethods", budget.oversized_methods().into()), ("timeBudgetExceeded", budget.expired().into())];
+    report.note(
+        "unresolved",
+        vec![("supertypes", missing.into()), ("total", total.into())],
+    );
+    let degraded = vec![
+        ("oversizedMethods", budget.oversized_methods().into()),
+        ("timeBudgetExceeded", budget.expired().into()),
+    ];
     report.note("degraded", degraded);
+    if crate::engine::settings::debugging("effects-sizes") {
+        let roots = module
+            .main
+            .iter()
+            .chain(&module.dependency)
+            .chain(&module.resources)
+            .cloned()
+            .collect();
+        write(
+            &format!("{}.sizes.tsv", module.output),
+            &size::probe(&program, roots, &mut report),
+        );
+    }
     let json = report.to_json();
     let dump = module.dump.as_ref().map(|_| dump::text(&program, &sums.kinds));
     (json, dump, view.build.used(view.at).then(|| export(&program, sums)))
@@ -199,6 +249,21 @@ fn write(path: &str, text: &str) {
         let _ = std::fs::create_dir_all(folder);
     }
     std::fs::write(path, text).unwrap_or_else(|error| fail(&format!("cannot write {path}: {error}")));
+}
+
+fn emit(module: &Module, json: &str, dump: Option<String>) {
+    write(&module.output, json);
+    if let (Some(path), Some(text)) = (&module.dump, dump) {
+        write(path, &text);
+    }
+}
+
+fn consumer_view() -> bool {
+    match crate::engine::settings::debug_value("effects-view") {
+        None => false,
+        Some("consumer") => true,
+        Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
+    }
 }
 
 fn request(args: &[String]) -> Request {
@@ -221,28 +286,48 @@ fn request(args: &[String]) -> Request {
             ),
         }
     }
-    let (Some(module), Some(output)) = (module, output) else { fail("--input and --output are both needed") };
-    Request { modules: vec![Module { output, dump, ..module }] }
+    let (Some(module), Some(output)) = (module, output) else {
+        fail("--input and --output are both needed")
+    };
+    Request {
+        modules: vec![Module { output, dump, ..module }],
+    }
 }
 
 pub fn run(args: &[String]) {
     let request = request(args);
     let store = Arc::new(Store::default());
-    let build = match crate::engine::settings::debug_value("effects-view") {
-        None => Build::of(&store, &request.modules),
-        Some("consumer") => Build::apart(request.modules.len()),
-        Some(other) => fail(&format!("--debug effects-view takes consumer, not {other:?}")),
+    let build = if consumer_view() {
+        Build::apart(request.modules.len())
+    } else {
+        Build::of(&store, &request.modules)
     };
-    let exported: Vec<OnceLock<Arc<Exported>>> = request.modules.iter().map(|_| OnceLock::new()).collect();
+    let held = Held::new(&build, &request.modules);
+    let stats = crate::engine::settings::debug_value("effects-stats");
     build.each(|at| {
         let module = &request.modules[at];
-        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, exported: &exported });
-        write(&module.output, &json);
-        if let (Some(path), Some(text)) = (&module.dump, dump) {
-            write(path, &text);
-        }
+        let summaries = |home| held.summary(home);
+        let (json, dump, found) = analyse(
+            &store,
+            module,
+            &View {
+                build: &build,
+                at,
+                summaries: &summaries,
+            },
+        );
+        emit(module, &json, dump);
         if let Some(found) = found {
-            let _ = exported[at].set(Arc::new(found));
+            held.keep(at, found);
+        }
+        if held.done(&store, at) {
+            crate::release_freed_memory();
+        }
+        if stats.is_some() {
+            held.record(&store, at);
         }
     });
+    if let Some(path) = stats {
+        write(path, &held.stats(&store).to_string());
+    }
 }

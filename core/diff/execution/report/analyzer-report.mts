@@ -4,9 +4,10 @@ import {
   troubleshootingError,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../../shared/engine/notices/engine-notices.mts';
+import { asError, fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { AnalyzerTask } from '../tasks.mts';
-import { parseJsonDescriptor } from '../../../../shared/report-output/pieces/json-lines.mts';
+import { parseJsonDescriptor } from '../../../../shared/values/json/pieces/json-lines.mts';
 import { MEMORY_ADVICE, isOutOfMemory } from '../../../../shared/processes/memory/node-heap.mts';
 import { KILL_SENTENCE } from '../../../../shared/processes/memory/memory-kills.mts';
 
@@ -34,9 +35,6 @@ type ReportedTask = Pick<AnalyzerTask, 'name' | 'acceptedExitCodes' | 'reportedT
 const parseJson: (text: string) => unknown = JSON.parse;
 
 const CRASH_STDOUT_BYTES = 1024 * 1024;
-
-const parseKeepingValid: (value: unknown, analyzerName: string) => AnalyzerReport =
-  parseAnalyzerReportKeepingValid;
 
 export function reportFromAnalyzerOutput(
   task: ReportedTask,
@@ -86,14 +84,11 @@ function crashMessage(
 
 function parsedReport(rawReport: unknown, analyzerName: string): AnalyzerReport {
   try {
-    return parseKeepingValid(rawReport, analyzerName);
+    return parseAnalyzerReportKeepingValid(rawReport, analyzerName);
   } catch (error) {
-    if (error instanceof Error) {
-      error.message = textOf(
-        withTroubleshooting(error.message, TROUBLESHOOTING_ANCHORS.analyzerCrashed),
-      );
-    }
-    throw error;
+    const problem = asError(error);
+    problem.message = withTroubleshooting(problem.message, TROUBLESHOOTING_ANCHORS.analyzerCrashed);
+    throw problem;
   }
 }
 
@@ -114,7 +109,10 @@ function parseReport(
   }
   const report = parsedReport(rawReport, analyzerName);
   const mismatchedFinding = report.findings.find(
-    (finding) => finding.tool !== analyzerName && !reportedTools.includes(finding.tool),
+    (finding) =>
+      finding.tool !== analyzerName &&
+      !reportedTools.includes(finding.tool) &&
+      fieldOf(finding, 'rule') !== ENGINE_UNAVAILABLE_RULE,
   );
   if (mismatchedFinding !== undefined) {
     throw troubleshootingError(

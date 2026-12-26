@@ -14,6 +14,6 @@ pub fn port(class: &str) -> Option<Port> {
         "UnsynchronizedStaticFormatterRule" => style::unsynchronized_static_formatter,
         "NonThreadSafeSingletonRule" => threads::non_thread_safe_singleton,
         "DoubleCheckedLockingRule" => threads::double_checked_locking,
-        _ => return super::performance::port(class),
+        _ => return None,
     })
 }

@@ -60,12 +60,22 @@ fn is_falsy_literal(node: &At) -> bool {
 }
 
 fn property_name(name: &At) -> Option<String> {
-    name.text().filter(|_| matches!(name.kind(), k::IDENTIFIER | k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL))
+    name.text().filter(|_| {
+        matches!(
+            name.kind(),
+            k::IDENTIFIER | k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL
+        )
+    })
 }
 
 fn assigned_member(node: &At) -> Option<At> {
-    let writes = node.child("operatorToken").is_some_and(|operator| operator.is(k::EQUALS_TOKEN)) && node.child("right").is_some_and(|right| is_falsy_literal(&right));
-    node.child("left").filter(|left| writes && left.is(k::PROPERTY_ACCESS_EXPRESSION))?.child("name")
+    let writes = node
+        .child("operatorToken")
+        .is_some_and(|operator| operator.is(k::EQUALS_TOKEN))
+        && node.child("right").is_some_and(|right| is_falsy_literal(&right));
+    node.child("left")
+        .filter(|left| writes && left.is(k::PROPERTY_ACCESS_EXPRESSION))?
+        .child("name")
 }
 
 impl FalsySites {
@@ -80,22 +90,47 @@ impl FalsySites {
     fn collect(&mut self, node: &At) {
         match node.kind() {
             k::PROPERTY_ASSIGNMENT => {
-                let (Some(name), Some(literal)) = (node.child("name"), node.parent()) else { return };
-                if node.child("initializer").is_some_and(|initializer| is_falsy_literal(&initializer)) {
+                let (Some(name), Some(literal)) = (node.child("name"), node.parent()) else {
+                    return;
+                };
+                if node
+                    .child("initializer")
+                    .is_some_and(|initializer| is_falsy_literal(&initializer))
+                {
                     let key = property_name(&name);
-                    self.keep(key.clone(), Named { name: name.handle(), literal: Some((literal.handle(), key)) });
+                    self.keep(
+                        key.clone(),
+                        Named {
+                            name: name.handle(),
+                            literal: Some((literal.handle(), key)),
+                        },
+                    );
                 }
             }
             k::BINARY_EXPRESSION => {
                 if let Some(name) = assigned_member(node) {
-                    self.keep(name.text(), Named { name: name.handle(), literal: None });
+                    self.keep(
+                        name.text(),
+                        Named {
+                            name: name.handle(),
+                            literal: None,
+                        },
+                    );
                 }
             }
             k::CALL_EXPRESSION | k::NEW_EXPRESSION => {
                 let arguments = node.listed("arguments");
-                let falsy: Vec<usize> = arguments.iter().enumerate().filter(|(_, argument)| is_falsy_literal(argument)).map(|(index, _)| index).collect();
+                let falsy: Vec<usize> = arguments
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, argument)| is_falsy_literal(argument))
+                    .map(|(index, _)| index)
+                    .collect();
                 if !falsy.is_empty() {
-                    self.calls.push(Call { call: node.handle(), falsy });
+                    self.calls.push(Call {
+                        call: node.handle(),
+                        falsy,
+                    });
                 }
             }
             _ => {}
@@ -114,7 +149,11 @@ impl FalsySites {
     }
 
     fn record(&mut self, symbol: Option<&Symbol>) {
-        self.sites.extend(symbol.into_iter().flat_map(|symbol| symbol.declarations.iter().cloned()));
+        self.sites.extend(
+            symbol
+                .into_iter()
+                .flat_map(|symbol| symbol.declarations.iter().cloned()),
+        );
     }
 
     /// `resolveAll`: the symbols the names stand for, and the properties the literals' contextual types give them.
@@ -124,11 +163,20 @@ impl FalsySites {
         for symbol in types.answered(symbols) {
             self.record(symbol.as_ref());
         }
-        let keyed: Vec<(&String, &String)> = nodes.iter().filter_map(|node| node.literal.as_ref()).filter_map(|(literal, key)| Some((literal, key.as_ref()?))).collect();
-        let questions = keyed.iter().map(|(literal, _)| json!({ "location": literal })).collect();
+        let keyed: Vec<(&String, &String)> = nodes
+            .iter()
+            .filter_map(|node| node.literal.as_ref())
+            .filter_map(|(literal, key)| Some((literal, key.as_ref()?)))
+            .collect();
+        let questions = keyed
+            .iter()
+            .map(|(literal, _)| json!({ "location": literal }))
+            .collect();
         let contextual: Result<Vec<Option<Type>>, String> = types.session.ask_many("getContextualType", questions);
         for ((_, key), kind) in keyed.iter().zip(types.answered(contextual)) {
-            let property = kind.and_then(|kind| types.non_nullable(&kind)).and_then(|kind| types.property(&kind, key));
+            let property = kind
+                .and_then(|kind| types.non_nullable(&kind))
+                .and_then(|kind| types.property(&kind, key));
             self.record(property.as_deref());
         }
     }
@@ -147,9 +195,10 @@ impl FalsySites {
     fn resolve_calls(&mut self, types: &mut Types) {
         let calls = std::mem::take(&mut self.calls);
         let questions = calls.iter().map(|call| json!({ "location": call.call })).collect();
-        let signatures: Result<Vec<Option<Signature>>, String> = types.session.ask_many("getResolvedSignature", questions);
+        let signatures: Result<Vec<Option<Signature>>, String> =
+            types.session.ask_many("getResolvedSignature", questions);
         for (call, signature) in calls.iter().zip(types.answered(signatures)) {
-            let parameters = signature.map(|signature| types.parameters_of(&signature)).unwrap_or_default();
+            let parameters = signature.map_or_default(|signature| types.parameters_of(&signature));
             for index in &call.falsy {
                 self.record(parameters.get(*index));
             }
@@ -163,16 +212,25 @@ fn is_member_declaration(declaration: &str) -> bool {
 
 /// `isSetToFalsy`.
 pub fn is_set_to_falsy(types: &mut Types, symbol: Option<&Symbol>) -> bool {
-    let Some(symbol) = symbol.filter(|symbol| !symbol.declarations.is_empty()) else { return false };
+    let Some(symbol) = symbol.filter(|symbol| !symbol.declarations.is_empty()) else {
+        return false;
+    };
     let mut index: FalsySites = types.take_store();
     if !index.built {
         index.build(types);
     }
     index.resolve_named(types, &symbol.name);
-    if !symbol.declarations.iter().all(|declaration| is_member_declaration(declaration)) {
+    if !symbol
+        .declarations
+        .iter()
+        .all(|declaration| is_member_declaration(declaration))
+    {
         index.resolve_calls(types);
     }
-    let found = symbol.declarations.iter().any(|declaration| index.sites.contains(declaration));
+    let found = symbol
+        .declarations
+        .iter()
+        .any(|declaration| index.sites.contains(declaration));
     if types.refused.is_none() {
         types.put_store(index);
     }

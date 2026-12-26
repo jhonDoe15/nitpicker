@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unchecked-url-sink.mts';
 
 const tester = typescriptRuleTester({ ecmaFeatures: { jsx: true } });
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'unchecked' as const }] };
 }
 
-tester.run('no-unchecked-url-sink', rule, {
+tester.run('no-unchecked-url-sink', {
   valid: [
     'const a = <a href="https://example.test">x</a>;',
     `const a = <a href={\`/items/\${id}\`}>x</a>;`,
@@ -25,6 +24,11 @@ tester.run('no-unchecked-url-sink', rule, {
     'function F({ href }) { return <a href={href}>x</a>; }',
     'function F({ record }) { return <a href={record.id}>x</a>; }',
     'const a = <a href={model.name}>x</a>;',
+    'const a = <a data:href={model.url}>x</a>;',
+    'const a = <item.Card href={model.url} />;',
+    'const a = <a href={"https://example.test/" + model.url}>x</a>;',
+    'const a = <a href={model.url - 1}>x</a>;',
+    'const a = <a href={import.meta.url}>x</a>;',
     'function F({ item }) { return <a href={item.href}>x</a>; }',
     'function F({ record }) { let url = record.url; return <a href={url}>x</a>; }',
     'function F() { let url; return <a href={url}>x</a>; }',
@@ -35,6 +39,7 @@ tester.run('no-unchecked-url-sink', rule, {
     'window.open("https://example.test");',
     'window.open(buildUrl(model));',
     'location.assign("/login");',
+    'function go(item) { item.count = 1; location.href += "/x"; }',
     `location.href = \`/items/\${id}\`;`,
     'other.open(model.url);',
     'const a = <img src={model.imageUrl} />;',
@@ -66,5 +71,6 @@ tester.run('no-unchecked-url-sink', rule, {
     flagged('function go(item) { location.href = item.url; }'),
     flagged('function go(item) { window.location.href = item.returnTo; }'),
     flagged('function go(item) { location.replace(item.url); }'),
+    flagged('function go(item) { location = item.url; }'),
   ],
 });

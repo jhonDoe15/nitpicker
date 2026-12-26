@@ -1,21 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
+import { MESSAGES, RULE_IDS, messageFields } from '../../../../shared/policy.mts';
+import { codeExtensionNames } from '../layout.mts';
+import { exceptionMatcher, exceptionText } from '../../../../shared/rules/exceptions.mts';
+import { DEFAULT_EXPORT, exportedComponents } from '../syntax/exported-components.mts';
 import {
-  MESSAGES,
-  RULE_IDS,
-  codeExtensionNames,
-  exceptionMatcher,
-  exceptionText,
-  messageFields,
-} from './typed/rule-views.mts';
-import {
-  DEFAULT_EXPORT,
-  exportedComponents,
   isStorybookPackage,
   readDependencyNames,
   storySuffixes,
-} from './typed/story-views.mts';
+} from '../eslint-config/scope-support.mts';
 import type { StoryComponent, StructureLayout } from './typed/structure-types.mts';
 
 type ComponentFile = {
@@ -102,7 +96,7 @@ function scanProject(projectRoot: string, layout: StructureLayout, isExcepted: I
   const stories = new Set(
     entries
       .map(({ directory, story }) =>
-        story === null ? undefined : storyKey(directory, story[1] ?? ''),
+        story === null ? undefined : storyKey(directory, String(story[1])),
       )
       .filter((key) => key !== undefined),
   );
@@ -148,7 +142,7 @@ function findingsFor(
     const name = exported === DEFAULT_EXPORT ? stem : exported;
     const story = file.replace(
       /[^/]+$/u,
-      `${fileHasStem ? stem : name}.stories${path.posix.extname(file)}`,
+      () => `${fileHasStem ? stem : name}.stories${path.posix.extname(file)}`,
     );
     return {
       tool: analyzerName,

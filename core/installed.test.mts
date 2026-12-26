@@ -15,10 +15,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readSnippet } from './init/files/agents-md.mts';
-import { PACKAGE_ROOT as untypedPackageRoot } from './tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 import {
-  MINIMUM_NODE as untypedMinimumNode,
-  supportsRedirect as untypedSupportsRedirect,
+  MINIMUM_NODE,
+  supportsRedirect,
 } from '../languages/typescript/typescript-api/api-redirect.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { listOf, parseJson, textOf } from '../shared/values/readers.mts';
@@ -37,11 +37,8 @@ import {
   installedLinks,
 } from './test-support/installed-expectations.mts';
 
-const MINIMUM_NODE: readonly number[] = untypedMinimumNode;
-const supportsRedirect: () => boolean = untypedSupportsRedirect;
 const enabled = process.env['NITPICKER_INSTALLED_TEST'] === '1';
-const packageRoot: string = untypedPackageRoot;
-const manifest = readJson(path.join(packageRoot, 'package.json'));
+const manifest = readJson(path.join(PACKAGE_ROOT, 'package.json'));
 const links = installedLinks(manifest);
 const typedManifest = {
   version: textOf(fieldAt(manifest, 'version')),
@@ -106,7 +103,7 @@ suite('packed nitpicker in a separate consumer', () => {
   let tarball: string;
   beforeAll(() => {
     packRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-packed-'));
-    checked(packageRoot, 'npm', ['pack', '--pack-destination', packRoot]);
+    checked(PACKAGE_ROOT, 'npm', ['pack', '--pack-destination', packRoot]);
     const tarballs = readdirSync(packRoot).filter((file) => file.endsWith('.tgz'));
     if (tarballs.length !== 1)
       throw new Error(`Expected one packed tarball, received ${String(tarballs.length)}`);
@@ -118,7 +115,7 @@ suite('packed nitpicker in a separate consumer', () => {
 
   describe.runIf(supportsRedirect())('a consumer on TypeScript 7', () => {
     const typeScript7 = '^7.0.0';
-    const jsApi = textOf(fieldAt(manifest, 'dependencies', 'typescript-js-api')).replace(
+    const jsApi = textOf(fieldAt(manifest, 'devDependencies', 'typescript-js-api')).replace(
       'npm:typescript@',
       '',
     );
@@ -227,6 +224,7 @@ suite('packed nitpicker in a separate consumer', () => {
       expect(added('native')).toEqual([
         'dependency-architecture/no-production-cycles',
         'eslint-lint/@typescript-eslint/no-unused-vars',
+        'structure/unused-result',
         'typescript-typecheck/TS2322',
       ]);
       expect(spreads('native')).toEqual([`${mergeFile}:4`]);
@@ -366,11 +364,11 @@ suite('packed nitpicker in a separate consumer', () => {
       }, 120_000);
 
       it('installs a packed tarball with the requested dependency layout', () => {
-        expect(realpathSync(packageLocation)).not.toBe(realpathSync(packageRoot));
+        expect(realpathSync(packageLocation)).not.toBe(realpathSync(PACKAGE_ROOT));
         expect(existsSync(path.join(packageLocation, 'README.md'))).toBe(true);
         expect(existsSync(path.join(packageLocation, 'LICENSE'))).toBe(true);
         expect(readFileSync(path.join(packageLocation, 'LICENSE'), 'utf8')).toBe(
-          readFileSync(path.join(packageRoot, 'LICENSE'), 'utf8'),
+          readFileSync(path.join(PACKAGE_ROOT, 'LICENSE'), 'utf8'),
         );
         const installedManifest = readJson(path.join(packageLocation, 'package.json'));
         expect(fieldAt(installedManifest, 'license')).toBe('MIT');
@@ -465,9 +463,9 @@ suite('packed nitpicker in a separate consumer', () => {
           installedHelpUri(links, 'prettier-format/prettier/prettier'),
         ]);
       });
-      it('prints help that links the usage page at its own release tag', () => {
+      it('prints help that links the usage page at its own release tag', async () => {
         expect(help?.status, help?.output).toBe(0);
-        expect(help?.output).toBe(installedHelpText(links, root));
+        expect(help?.output).toBe(await installedHelpText(links, root));
       });
       it('sets the consumer up with init from the packed files', () => {
         expect(initialized?.status, initialized?.output).toBe(0);

@@ -8,11 +8,13 @@ mod yaml;
 #[cfg(test)]
 mod tests;
 
+pub(super) use load::strip_json_comments;
+
 use super::enable::Workspace;
 use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;
+pub use plugins::package_from_path;
 use serde_json::{Value, json};
-use std::io::BufRead;
 
 #[derive(Default)]
 pub struct Found {
@@ -55,8 +57,11 @@ fn resolve(
     }
     let cwd = absolute(workspace.dir);
     let config_file = text_join(&cwd, file);
-    let origin =
-        ScriptsOrigin { dir: workspace.dir, manifest: workspace.manifest, containing_file: config_file.clone() };
+    let origin = ScriptsOrigin {
+        dir: workspace.dir,
+        manifest: workspace.manifest,
+        containing_file: config_file.clone(),
+    };
     let options = plugins::Options {
         cwd: &cwd,
         is_manifest: manifest,
@@ -77,7 +82,7 @@ fn resolve(
     Some(found)
 }
 
-fn truthy(value: &Value) -> bool {
+pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,
@@ -87,12 +92,10 @@ fn truthy(value: &Value) -> bool {
     }
 }
 
-/// `typescript-knip-load`: one config file path per stdin line, answered by one line `{"value": ...}` with what knip's
-/// `load` returns for it, or `null` where this port does not know.
-pub fn load_lines() {
-    for line in std::io::stdin().lock().lines() {
-        let path = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-load: cannot read stdin: {problem}")));
-        let answer = load::load(std::path::Path::new(&path));
-        println!("{}", answer.map_or(Value::Null, |value| json!({ "value": value })));
+pub fn dirname(path: &str) -> String {
+    match path.rfind('/') {
+        Some(0) => "/".to_string(),
+        Some(slash) => path[..slash].to_string(),
+        None => ".".to_string(),
     }
 }

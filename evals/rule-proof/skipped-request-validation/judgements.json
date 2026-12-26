@@ -1,0 +1,174 @@
+{
+  "b7244c2147a9": {
+    "verdict": "true",
+    "reason": "basicData is a request field of UpdateBasicDataDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "fbf78635b84d": {
+    "verdict": "true",
+    "reason": "naturalPersonData is a request field of UpdateNaturalPersonDataDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "f3f350eed461": {
+    "verdict": "true",
+    "reason": "legalEntityData is a request field of UpdateLegalEntityDataDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "fe6a5344c584": {
+    "verdict": "true",
+    "reason": "keys is a request field of PushKeysDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "bb45d94ef943": {
+    "verdict": "true",
+    "reason": "publications is a request field of PortfolioPublicationDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "6f6407287089": {
+    "verdict": "true",
+    "reason": "awards is a request field of PortfolioAwardDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "912129b0d34f": {
+    "verdict": "true",
+    "reason": "publications is a request field of PortfolioPublicationDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "06cd0cb6700e": {
+    "verdict": "true",
+    "reason": "awards is a request field of PortfolioAwardDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "514682d85047": {
+    "verdict": "true",
+    "reason": "items is a request field of CreateBomPatternItemDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "d0ae71715e7b": {
+    "verdict": "true",
+    "reason": "statBoxes is a request field of StatBoxDto, whose own rules are written out, and nothing leads validation into it. The fix adds @ValidateNested and @Type."
+  },
+  "c4caa82a665c": {
+    "verdict": "true",
+    "reason": "The field has @Type but no @ValidateNested, so the rules of CreateVariantDto are never asked. The fix adds it."
+  },
+  "02e3c4160c72": {
+    "verdict": "unrelated",
+    "reason": "It asks for an initial value of the field and says nothing about validation."
+  },
+  "5a346c5d3349": {
+    "verdict": "true",
+    "reason": "photo carries at most @IsOptional and @Type, so the rule on the id of FileDto never runs."
+  },
+  "dff777f1cc5b": {
+    "verdict": "true",
+    "reason": "photo carries at most @IsOptional and @Type, so the rule on the id of FileDto never runs."
+  },
+  "1f8fb9a50c58": {
+    "verdict": "true",
+    "reason": "role carries at most @IsOptional and @Type, so the rule on the id of RoleDto never runs."
+  },
+  "806194652356": {
+    "verdict": "true",
+    "reason": "status carries at most @IsOptional and @Type, so the rule on the id of StatusDto never runs."
+  },
+  "2271d2172afb": {
+    "verdict": "true",
+    "reason": "photo carries at most @IsOptional and @Type, so the rule on the id of FileDto never runs."
+  },
+  "41822aa8e880": {
+    "verdict": "true",
+    "reason": "role carries at most @IsOptional and @Type, so the rule on the id of RoleDto never runs."
+  },
+  "8ff575ce6c15": {
+    "verdict": "true",
+    "reason": "status carries at most @IsOptional and @Type, so the rule on the id of StatusDto never runs."
+  },
+  "d77191639527": {
+    "verdict": "true",
+    "reason": "The field has @Type but no @ValidateNested, so a list with a date or price of the wrong kind gets to the service."
+  },
+  "e0c3abb6affb": {
+    "verdict": "true",
+    "reason": "queries is a request field of QueryV2, whose own rules are written out, and nothing leads validation into it."
+  },
+  "2d47b1306dbf": {
+    "verdict": "true",
+    "reason": "defaultQueries is a request field of QueryV2, whose own rules are written out, and nothing leads validation into it."
+  },
+  "3d00bb28f312": {
+    "verdict": "true",
+    "reason": "temporaryFields is a request field of TemporaryField, whose own rules are written out, and nothing leads validation into it."
+  },
+  "915b809c1631": {
+    "verdict": "true",
+    "reason": "temporaryFields is a request field of TemporaryField, whose own rules are written out, and nothing leads validation into it."
+  },
+  "68cfdb3887c3": {
+    "verdict": "true",
+    "reason": "queries is a request field of QueryV2, whose own rules are written out, and nothing leads validation into it."
+  },
+  "f7f46dc4735f": {
+    "verdict": "true",
+    "reason": "defaultQueries is a request field of QueryV2, whose own rules are written out, and nothing leads validation into it."
+  },
+  "cdfcb64c0c0f": {
+    "verdict": "true",
+    "reason": "queries is a request field of MemberSearchQuery, whose own rules are written out, and nothing leads validation into it."
+  },
+  "4da1f7221380": {
+    "verdict": "true",
+    "reason": "timezone is a request field of TimezoneDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "43ff2ed519e0": {
+    "verdict": "true",
+    "reason": "roles is a request field of CreateRoleRequestDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "6f8e61f8dd3a": {
+    "verdict": "true",
+    "reason": "members is a request field of CreateMemberByNameDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "18c0aa0ec170": {
+    "verdict": "true",
+    "reason": "apiKeys is a request field of CreateApiKeyByValueDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "9e422dbab04f": {
+    "verdict": "true",
+    "reason": "issueTracker is a request field of CreateIssueTrackerRequestDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "dc016688d8d6": {
+    "verdict": "true",
+    "reason": "events is a request field of EventDto, whose own rules are written out, and nothing leads validation into it."
+  },
+  "af2ebfc71604": {
+    "verdict": "true",
+    "reason": "order is a request field of UserOrder, whose own rules are written out, and nothing leads validation into it."
+  },
+  "1544c9a212d2": {
+    "verdict": "true",
+    "reason": "The field has @ValidateNested but no @Type, and the pipe has no implicit conversion: the address stays a plain object without rules."
+  },
+  "8759371c543f": {
+    "verdict": "true",
+    "reason": "The field has @ValidateNested but no @Type, and the pipe has no implicit conversion: the address stays a plain object without rules."
+  },
+  "8af4ae610b86": {
+    "verdict": "true",
+    "reason": "The field has @ValidateNested but no @Type, and the pipe has no implicit conversion: the address stays a plain object without rules."
+  },
+  "5b10a41f45c0": {
+    "verdict": "true",
+    "reason": "environments is a request field of CreateEnvironment, whose own rules are written out, and nothing leads validation into it."
+  },
+  "da1a8a86166f": {
+    "verdict": "true",
+    "reason": "The handler takes the class as a list with a plain @Body(). The second pipe of the application only rewrites query values."
+  },
+  "adc1f2fb9091": {
+    "verdict": "true",
+    "reason": "No file names a pipe or calls class-validator, and every import that sets the application up is NestJS's own or a file of the project."
+  },
+  "5f76665c86dc": {
+    "verdict": "true",
+    "reason": "No file names a pipe or calls class-validator, and every import that sets the application up is NestJS's own or a file of the project."
+  },
+  "817fb7cab519": {
+    "verdict": "true",
+    "reason": "The body is typed `Partial<CreateNaturalPersonDataDto>`, which compiles to `Object`, so the application's `ValidationPipe` skips it and none of the rules of the class run."
+  },
+  "59ec89986d4d": {
+    "verdict": "true",
+    "reason": "The body is typed `CreateIntegration | UpdateIntegration`, which compiles to `Object`, so the application's `ValidationPipe` skips it and the rules of neither class run."
+  }
+}

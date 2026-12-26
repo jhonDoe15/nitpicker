@@ -1,3 +1,4 @@
+import type { KotlinTools } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { kotlinFormat, kotlinFormatterPlan } from './kotlin-format.mts';
@@ -5,6 +6,16 @@ import { fakeJvmTools } from '../test-support/fake-jvm-tools.mts';
 
 const PINNED = { ktlint: '1.8.0', ktfmt: '0.64' };
 const SOURCES = new Map([['app/src/A.kt', 'class  A\n']]);
+
+const TOOLS: KotlinTools = {
+  formatter: 'ktlint',
+  ktfmtStyle: 'meta',
+  ktfmtMaxWidth: undefined,
+  ktfmtEditorconfig: false,
+  editorconfigIgnored: false,
+  detektConfig: undefined,
+  detektNitpickerFirst: false,
+};
 
 describe('kotlinFormatterPlan', () => {
   it('asks for the pinned ktlint fat jar without its dependencies', () => {
@@ -39,7 +50,7 @@ describe('kotlinFormat', () => {
 
     const { formatted } = kotlinFormat({
       formatter: 'ktlint',
-      tools: {},
+      tools: TOOLS,
       style,
       classpath: ['/k.jar'],
       executeFixCommand: tools.executeFixCommand,
@@ -66,7 +77,7 @@ describe('kotlinFormat', () => {
 
     kotlinFormat({
       formatter: 'ktlint',
-      tools: {},
+      tools: TOOLS,
       style: undefined,
       classpath: [],
       executeFixCommand: tools.executeFixCommand,
@@ -85,7 +96,7 @@ describe('kotlinFormat', () => {
     expect(() =>
       kotlinFormat({
         formatter: 'ktlint',
-        tools: {},
+        tools: TOOLS,
         style,
         classpath: [],
         executeFixCommand: fakeJvmTools().executeFixCommand,
@@ -97,7 +108,7 @@ describe('kotlinFormat', () => {
 
     kotlinFormat({
       formatter: 'ktfmt',
-      tools: { ktfmtStyle: 'google', ktfmtEditorconfig: true },
+      tools: { ...TOOLS, ktfmtStyle: 'google', ktfmtEditorconfig: true },
       style: undefined,
       classpath: [],
       executeFixCommand: tools.executeFixCommand,
@@ -108,7 +119,7 @@ describe('kotlinFormat', () => {
   it('fails when ktfmt fails without naming a file it could not format', () => {
     const format = kotlinFormat({
       formatter: 'ktfmt',
-      tools: { ktfmtStyle: 'meta' },
+      tools: TOOLS,
       style: undefined,
       classpath: [],
       executeFixCommand: () => ({ status: 1, stdout: '', stderr: 'out of memory' }),
@@ -119,7 +130,7 @@ describe('kotlinFormat', () => {
   it('leaves the lines a JVM prints about its environment out of a failure', () => {
     const format = kotlinFormat({
       formatter: 'ktfmt',
-      tools: { ktfmtStyle: 'meta' },
+      tools: TOOLS,
       style: undefined,
       classpath: [],
       executeFixCommand: () => ({
@@ -139,7 +150,7 @@ describe('kotlinFormat', () => {
   ])('reads the files %s could not parse from its output', (formatter, line) => {
     const format = kotlinFormat({
       formatter,
-      tools: { ktfmtStyle: 'meta' },
+      tools: TOOLS,
       style: undefined,
       classpath: [],
       executeFixCommand: () => ({ status: 1, stdout: `${line}\n`, stderr: '' }),
@@ -154,12 +165,23 @@ describe('kotlinFormat', () => {
       ).unformattable,
     ).toEqual(['-A.kt']);
   });
+  it('refuses a formatter that is not a Kotlin formatter', () => {
+    expect(() =>
+      kotlinFormat({
+        formatter: 'none',
+        tools: TOOLS,
+        style: undefined,
+        classpath: [],
+        executeFixCommand: fakeJvmTools().executeFixCommand,
+      }),
+    ).toThrow('none is not a Kotlin formatter');
+  });
   it('passes the files to ktlint after the end of its options', () => {
     const tools = fakeJvmTools();
 
     kotlinFormat({
       formatter: 'ktlint',
-      tools: {},
+      tools: TOOLS,
       style: undefined,
       classpath: [],
       executeFixCommand: tools.executeFixCommand,

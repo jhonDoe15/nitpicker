@@ -3,6 +3,7 @@ import path from 'node:path';
 import { listOf } from '../../../../../shared/values/readers.mts';
 import type { BranchUnit, Fields, FileCoverage, StatementUnit } from '../crap-types.mts';
 import { deduplicateFunctions, parseFunctions } from './function-entries.mts';
+import { reachableHitsOf, type ReachableHits } from './reachable-arms.mts';
 import { finiteNumberOf, isPlainObject, parseLineSpan, parseSpan, spanKey } from './spans.mts';
 
 export function normalizePathForMatch(filePath: string): string {
@@ -65,7 +66,11 @@ function branchSpanOf(branch: Fields) {
   return parseSpan(branch.loc) ?? firstLocationSpan(branch.locations) ?? parseLineSpan(branch.line);
 }
 
-function branchUnitOf(branch: unknown, hitsValue: unknown): BranchUnit | undefined {
+function branchUnitOf(
+  branch: unknown,
+  hitsValue: unknown,
+  reachable: ReachableHits,
+): BranchUnit | undefined {
   if (!isPlainObject(branch)) {
     return undefined;
   }
@@ -75,15 +80,20 @@ function branchUnitOf(branch: unknown, hitsValue: unknown): BranchUnit | undefin
         .filter((hit) => hit !== undefined)
     : [];
   const span = branchSpanOf(branch);
-  return hits.length === 0 || span === undefined ? undefined : { span, hits };
+  return hits.length === 0 || span === undefined
+    ? undefined
+    : { span, hits: reachable(branch, hits) };
 }
 
-function parseBranches(branchMap: unknown, hitsByKey: unknown): BranchUnit[] {
+function parseBranches(
+  { branchMap, b: hitsByKey }: Fields,
+  reachable: ReachableHits,
+): BranchUnit[] {
   if (!(isPlainObject(branchMap) && isPlainObject(hitsByKey))) {
     return [];
   }
   const branches = Object.entries(branchMap)
-    .map(([key, branch]) => branchUnitOf(branch, hitsByKey[key]))
+    .map(([key, branch]) => branchUnitOf(branch, hitsByKey[key], reachable))
     .filter((branch) => branch !== undefined);
   return deduplicateBranches(branches);
 }
@@ -99,11 +109,12 @@ function entryOf(
   if (!sourcePath) {
     return undefined;
   }
+  const file = path.resolve(sourceRoot, sourcePath);
   return {
-    normalizedPath: normalizePathForMatch(path.resolve(sourceRoot, sourcePath)),
+    normalizedPath: normalizePathForMatch(file),
     coverage: {
       statements: parseStatements(value.statementMap, value.s),
-      branches: parseBranches(value.branchMap, value.b),
+      branches: parseBranches(value, reachableHitsOf(file)),
       functions: parseFunctions(value.fnMap),
     },
   };
@@ -124,24 +135,26 @@ function mergeEntries(
   return merged;
 }
 
-export class CoverageReportParseError extends Error {}
+type ReadReport =
+  { readonly kind: 'parsed'; readonly value: unknown } | { readonly kind: 'malformed-json' };
 
-function readJson(reportPath: string): unknown {
+function readJson(reportPath: string): ReadReport {
   try {
-    return JSON.parse(readFileSync(reportPath, 'utf8'));
-  } catch (error) {
-    throw new CoverageReportParseError(`Coverage report at ${reportPath} could not be parsed`, {
-      cause: error,
-    });
+    return { kind: 'parsed', value: JSON.parse(readFileSync(reportPath, 'utf8')) };
+  } catch {
+    return { kind: 'malformed-json' };
   }
 }
 
 export function parseCoverageReport(
   reportPath: string,
   sourceRoot: string,
-): Map<string, FileCoverage> {
-  const raw = readJson(reportPath);
-  const report = isPlainObject(raw) ? raw : {};
+): Map<string, FileCoverage> | undefined {
+  const read = readJson(reportPath);
+  if (read.kind === 'malformed-json') {
+    return undefined;
+  }
+  const report = isPlainObject(read.value) ? read.value : {};
   return mergeEntries(
     Object.entries(report)
       .map((entry) => entryOf(entry, sourceRoot))

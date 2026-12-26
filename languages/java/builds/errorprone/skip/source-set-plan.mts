@@ -109,6 +109,30 @@ export function sourceSetPlan(
 }
 
 /**
+ * For each file Error Prone would compile only for the engine's hand-backs, the checks handed back there: files the
+ * project excludes are left out, and so are the runner's Lombok checks under a `lombok.config` that turns off
+ * `@SuppressWarnings`.
+ */
+export function handBackChecks(
+  set: ArgumentSet,
+  handedBack: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const context = {
+    remaining: [],
+    wanted: new Set<string>(),
+    mayReport: NO_HAND_BACK,
+    handedBack,
+    unsuppressed: lombokUnsuppressed(set.sources),
+    lombokOff: lombokOff(set.head, true),
+  };
+  const excluded = excludedFile(set.head);
+  const back = set.sources
+    .filter((file) => !excluded(file))
+    .map((file) => [file, fileChecks(file, context).toSorted()] as const);
+  return new Map(back.filter(([, checks]) => checks.length > 0));
+}
+
+/**
  * The arguments file for the plan: no sources, or the narrowed sources compiled against the build's classes. Both list
  * the whole source set: the runner compiles all of it when the narrowed compile reports an error, and reading the
  * report looks at every source of the set, as it does when Error Prone compiles all of them.

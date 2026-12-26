@@ -1,6 +1,7 @@
 import { FORMATTERS } from './go-formatter-names.mts';
 import { configError, TYPESCRIPT_ONLY_KEYS, validateStringArray } from '../../../shared/config.mts';
 import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { COMMON_EXCEPTION_RULES, RULE_IDS } from '../../../shared/policy.mts';
 import { PACKAGE_RULE_IDS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { UNUSED_API_RULE_IDS } from '../../../shared/unused-api/unused-api-policy.mts';
@@ -56,7 +57,7 @@ export const GO_LINTER_TOOLS = [
 ];
 export const GO_LINT_TOOLS = [...GO_LINTER_TOOLS, 'deadcode'];
 export const GO_EXCEPTION_RULES = [
-  ...COMMON_EXCEPTION_RULES,
+  ...rulesReportedBy('go', COMMON_EXCEPTION_RULES),
   ...GO_SIZE_RULES,
   RULE_IDS.duplicateClone,
   RULE_IDS.stabilityDirection,
@@ -87,10 +88,11 @@ const UNSUPPORTED_KEYS = new Map<string, string>(
 );
 
 function validateUnsupported(config: NitpickerConfig) {
-  const unsupported = [...UNSUPPORTED_KEYS.keys()].find((key) => config[key] !== undefined);
+  const unsupported = [...UNSUPPORTED_KEYS].find(([key]) => Object.hasOwn(config, key));
   if (unsupported !== undefined) {
+    const [name, reason] = unsupported;
     throw configError(
-      `"${unsupported}" is not supported with "preset": "go": ${UNSUPPORTED_KEYS.get(unsupported) ?? ''}. Not supported with go: ${[...UNSUPPORTED_KEYS.keys()].join(', ')}. Shared by all presets: thresholds, exclude, exceptions, legacyInventory`,
+      `"${name}" is not supported with "preset": "go": ${reason}. Not supported with go: ${[...UNSUPPORTED_KEYS.keys()].join(', ')}. Shared by all presets: thresholds, exclude, exceptions, legacyInventory`,
     );
   }
   if (config.thresholds?.['inheritanceDepth'] !== undefined) {

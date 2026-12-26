@@ -1,7 +1,10 @@
-//! `later-use.mts`, `uses/use-kinds.mts` and `uses/use-text.mts`: the first later use of the key.
+//! The first later use of the key.
 use super::calls::text_of;
 use super::targets::{collect_nodes, mentions, nodes_within, target_key};
+use crate::typescript::rules::support::clipped_points;
+use crate::typescript::rules::support::nodes::is_called;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::strings::is_space;
 use std::collections::HashSet;
 
 const ASSERTIONS: [&str; 5] = ["assert", "assert.ok", "invariant", "expect", "ok"];
@@ -15,7 +18,10 @@ pub struct UseScan<'a> {
 
 fn is_check(node: Node) -> bool {
     let Some(parent) = node.parent() else { return false };
-    if matches!(parent.kind(), "UnaryExpression" | "BinaryExpression" | "LogicalExpression") {
+    if matches!(
+        parent.kind(),
+        "UnaryExpression" | "BinaryExpression" | "LogicalExpression"
+    ) {
         return true;
     }
     if parent.is("MemberExpression") {
@@ -30,26 +36,31 @@ fn guard_test(node: Node) -> Option<Node> {
     match node.kind() {
         "SwitchStatement" => node.node("discriminant"),
         "LogicalExpression" => node.node("left"),
-        "IfStatement" | "ConditionalExpression" | "WhileStatement" | "DoWhileStatement" | "ForStatement" => node.node("test"),
+        "IfStatement" | "ConditionalExpression" | "WhileStatement" | "DoWhileStatement" | "ForStatement" => {
+            node.node("test")
+        }
         _ => None,
     }
 }
 
 fn stops_here(node: Node, scan: &UseScan) -> bool {
     if let Some(guarded) = guard_test(node) {
-        return nodes_within(guarded).into_iter().any(|inner| target_key(inner).as_deref() == Some(scan.key) && is_check(inner));
+        return nodes_within(guarded)
+            .into_iter()
+            .any(|inner| target_key(inner).as_deref() == Some(scan.key) && is_check(inner));
     }
     node.is("CallExpression")
-        && node.node("callee").is_some_and(|callee| ASSERTIONS.contains(&text_of(scan.source, callee)))
-        && node.nodes("arguments").iter().any(|argument| mentions(*argument, scan.key))
-}
-
-fn is_called_function(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+        && node
+            .node("callee")
+            .is_some_and(|callee| ASSERTIONS.contains(&text_of(scan.source, callee)))
+        && node
+            .nodes("arguments")
+            .iter()
+            .any(|argument| mentions(*argument, scan.key))
 }
 
 fn in_order(root: Node) -> Vec<Node> {
-    let mut nodes = collect_nodes(root, is_called_function);
+    let mut nodes = collect_nodes(root, is_called);
     nodes.sort_by(|left, right| left.start().cmp(&right.start()).then(right.end().cmp(&left.end())));
     nodes
 }
@@ -58,12 +69,16 @@ fn is_pattern(node: Node) -> bool {
     node.is("ObjectPattern") || node.is("ArrayPattern")
 }
 
-fn rebinds(node: Node, key: &str) -> bool {
+pub fn rebinds(node: Node, key: &str) -> bool {
     if !node.is("AssignmentExpression") {
         return false;
     }
     let Some(left) = node.node("left") else { return false };
-    if is_pattern(left) { mentions(left, key) } else { target_key(left).as_deref() == Some(key) }
+    if is_pattern(left) {
+        mentions(left, key)
+    } else {
+        target_key(left).as_deref() == Some(key)
+    }
 }
 
 fn is_dereference(node: Node) -> bool {
@@ -79,7 +94,11 @@ fn is_dereference(node: Node) -> bool {
 }
 
 fn is_boundary(kind: &str) -> bool {
-    kind.ends_with("Statement") || kind.ends_with("Declaration") || kind.ends_with("Declarator") || kind == "Program" || kind.contains("Function")
+    kind.ends_with("Statement")
+        || kind.ends_with("Declaration")
+        || kind.ends_with("Declarator")
+        || kind == "Program"
+        || kind.contains("Function")
 }
 
 fn is_passed_on(node: Node, scan: &UseScan) -> bool {
@@ -88,7 +107,9 @@ fn is_passed_on(node: Node, scan: &UseScan) -> bool {
         let is_call = parent.is("CallExpression") || parent.is("NewExpression");
         if is_call
             && parent.nodes("arguments").contains(&child)
-            && parent.node("callee").is_some_and(|callee| scan.callees.contains(text_of(scan.source, callee)))
+            && parent
+                .node("callee")
+                .is_some_and(|callee| scan.callees.contains(text_of(scan.source, callee)))
         {
             return true;
         }
@@ -121,13 +142,15 @@ pub fn first_use<'v>(statements: &[Node<'v>], scan: &UseScan) -> Option<Node<'v>
     None
 }
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn use_text(node: Node, source: &str) -> String {
     let parent = node.parent();
-    let call = parent.filter(|parent| parent.is("MemberExpression")).and_then(|parent| parent.parent().filter(|grand| grand.is("CallExpression") && grand.node("callee") == Some(parent)));
+    let call = parent
+        .filter(|parent| parent.is("MemberExpression"))
+        .and_then(|parent| {
+            parent
+                .parent()
+                .filter(|grand| grand.is("CallExpression") && grand.node("callee") == Some(parent))
+        });
     let expression = call.or(parent).unwrap_or(node);
     let text = if expression.is("ForOfStatement") {
         format!("for (\u{2026} of {})", text_of(source, node))
@@ -135,7 +158,7 @@ pub fn use_text(node: Node, source: &str) -> String {
         let mut out = String::new();
         let mut in_space = false;
         for character in text_of(source, expression).chars() {
-            if is_js_space(character) {
+            if is_space(character) {
                 if !in_space {
                     out.push(' ');
                 }
@@ -147,6 +170,5 @@ pub fn use_text(node: Node, source: &str) -> String {
         }
         out
     };
-    let units: Vec<u16> = text.encode_utf16().collect();
-    if units.len() > MAX_SHOWN { format!("{}...", String::from_utf16_lossy(&units[..MAX_SHOWN])) } else { text }
+    clipped_points(&text, MAX_SHOWN)
 }

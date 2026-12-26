@@ -1,3 +1,4 @@
+import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLineIdentity, projectFile } from '../../../shared/ingest/report-records.mts';
@@ -31,18 +32,14 @@ type SetReport = {
   readonly set: SourceSet;
   readonly failure: string;
   readonly roots: readonly string[];
-  readonly module?: { moduleDir?: string; modulePath?: string } | undefined;
+  readonly module?: GuardModule | undefined;
 };
 type LintOptions = {
   readonly projectRoot: string;
   readonly sourceRoots?: readonly string[];
   readonly testRoots?: readonly string[];
-  readonly module?: { moduleDir?: string; modulePath?: string } | undefined;
+  readonly module?: GuardModule | undefined;
 };
-
-const lineIdentity: (prefix: string, projectRoot: string) => Identity = createLineIdentity;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const hintFor: (rule: string, path: string) => string = exceptionHint;
 
 const LINT_TOOL = 'javac';
 const LINT_NOT_RUN = 'lint-not-run';
@@ -61,6 +58,7 @@ export const LINT_ADVICE: Record<string, string> = {
   'dep-ann': 'Add @Deprecated to the declaration with the @deprecated Javadoc tag.',
   strictfp: 'Remove the redundant strictfp modifier.',
   synchronization: 'Synchronize on a dedicated lock object instead of a value-based instance.',
+  identity: 'Synchronize on a dedicated lock object instead of a value-based instance.',
   rawtypes: 'Add the type arguments, as in List<String>.',
   unchecked:
     'Use a typed API, a checked conversion or a generic method instead of the unchecked operation.',
@@ -89,10 +87,10 @@ export function parseLintWarnings(text: string): LintWarning[] {
       ? []
       : [
           {
-            file: match[1] ?? '',
+            file: String(match[1]),
             line: Number(match[2]),
-            rule: match[3] ?? '',
-            text: match[4] ?? '',
+            rule: String(match[3]),
+            text: String(match[4]),
           },
         ];
   });
@@ -117,7 +115,7 @@ function lintNotRun({ set, failure, roots, module }: SetReport): LintFinding[] {
         `No javac lint report from the lint compile (${firstError.trim()}), so ${set.checked} ` +
         'were not checked. ' +
         `Fix what that compile reports (${set.sources} and Lombok). ` +
-        hintFor(`${LINT_TOOL}/${LINT_NOT_RUN}`, '**'),
+        exceptionHint(`${LINT_TOOL}/${LINT_NOT_RUN}`, '**'),
       classification: 'descriptive',
       ...(scope.length === 0 ? {} : { toolNotRun: true, notRunScope: scope }),
     },
@@ -128,7 +126,7 @@ function projectFileCheck(projectRoot: string): (file: string) => boolean {
   const known = new Map<string, boolean>();
   return (file) => {
     if (!known.has(file)) {
-      const absolute = projectFileOf(projectRoot, file);
+      const absolute = projectFile(projectRoot, file);
       known.set(file, absolute !== undefined && existsSync(absolute));
     }
     return known.get(file) === true;
@@ -151,7 +149,7 @@ function sourceSetFindings({
 
 export function readLintFindings(reportRoot: string, options: LintOptions): LintFinding[] {
   const { projectRoot, sourceRoots = [], testRoots = [], module } = options;
-  const identity = lineIdentity('javac', projectRoot);
+  const identity = createLineIdentity('javac', projectRoot);
   const inProject = projectFileCheck(projectRoot);
   function read(report: string): LintFinding[] {
     return parseLintWarnings(readFileSync(report, 'utf8'))

@@ -1,29 +1,11 @@
 //! The table read back from oxc's ESTree JSON text: the way the view was built before `build`, kept for one release
 //! behind `--debug estree-view=json`, and `--debug estree-view=compare`, which names where the two differ.
 use super::Value;
-use super::table::{Field, NodeData, Table};
-use std::cell::RefCell;
-use std::collections::HashSet;
+use super::table::{Field, NodeData, Table, interned};
 
 struct Reader {
     table: Table,
     at: usize,
-}
-
-/// The keys of ESTree nodes are a small fixed set; each distinct one is kept once per thread for the life of the
-/// process.
-fn interned(key: &str) -> &'static str {
-    thread_local! {
-        static KEYS: RefCell<HashSet<&'static str>> = RefCell::default();
-    }
-    KEYS.with_borrow_mut(|keys| {
-        if let Some(found) = keys.get(key) {
-            return *found;
-        }
-        let kept: &'static str = Box::leak(key.to_string().into_boxed_str());
-        keys.insert(kept);
-        kept
-    })
 }
 
 impl Reader {
@@ -105,11 +87,16 @@ impl Reader {
             let value = self.value();
             let node = &mut self.table.nodes[index as usize];
             match (&self.table.text[key_start as usize..key_end as usize], value) {
-                ("type", Value::Text(start, end, _)) => node.kind = (start, end),
+                ("type", Value::Text(start, end, _)) => {
+                    node.kind = interned(&self.table.text[start as usize..end as usize]);
+                }
                 ("start", Value::Number(offset)) => node.start = offset as u32,
                 ("end", Value::Number(offset)) => node.end = offset as u32,
                 ("range", _) => {}
-                (key, _) => found.push(Field { key: interned(key), value }),
+                (key, _) => found.push(Field {
+                    key: interned(key),
+                    value,
+                }),
             }
             if self.byte() == b',' {
                 self.at += 1;
@@ -117,15 +104,20 @@ impl Reader {
         }
         self.at += 1;
         self.table.nodes[index as usize].last = self.table.nodes.len() as u32;
-        let (kind_start, kind_end) = self.table.nodes[index as usize].kind;
-        let parenthesized = &self.table.text[kind_start as usize..kind_end as usize] == "ParenthesizedExpression";
+        let parenthesized = self.table.nodes[index as usize].kind == "ParenthesizedExpression";
         self.table.close(index, &found, parenthesized)
     }
 }
 
 /// `json` is compact ESTree JSON as oxc writes it: no white space between tokens.
 pub(super) fn read(json: String) -> Table {
-    let mut reader = Reader { table: Table { text: json, ..Table::default() }, at: 0 };
+    let mut reader = Reader {
+        table: Table {
+            text: json,
+            ..Table::default()
+        },
+        at: 0,
+    };
     reader.value();
     reader.table
 }
@@ -136,10 +128,13 @@ pub(super) fn difference(built: &Table, read: &Table) -> Option<String> {
         return Some(format!("{} nodes built, {} read", built.nodes.len(), read.nodes.len()));
     }
     for (index, (one, other)) in built.nodes.iter().zip(&read.nodes).enumerate() {
-        let kind = text(built, one.kind);
+        let kind = one.kind;
         let place = format!("node {index} ({kind} at {})", one.start);
-        if kind != text(read, other.kind) || (one.start, one.end, one.parent, one.last) != (other.start, other.end, other.parent, other.last) {
-            return Some(format!("{place}: type, range, parent or extent differ"));
+        if kind != other.kind
+            || (one.start, one.end, one.parent, one.last) != (other.start, other.end, other.parent, other.last)
+            || children(built, one) != children(read, other)
+        {
+            return Some(format!("{place}: type, range, parent, extent or children differ"));
         }
         let fields = |table: &Table, (start, end): (u32, u32)| table.fields[start as usize..end as usize].to_vec();
         let (mine, theirs) = (fields(built, one.fields), fields(read, other.fields));
@@ -155,6 +150,10 @@ pub(super) fn difference(built: &Table, read: &Table) -> Option<String> {
     None
 }
 
+fn children<'t>(table: &'t Table, node: &NodeData) -> &'t [u32] {
+    &table.children[node.children.0 as usize..node.children.1 as usize]
+}
+
 fn text(table: &Table, (start, end): (u32, u32)) -> &str {
     &table.text[start as usize..end as usize]
 }
@@ -167,7 +166,14 @@ fn same(built: &Table, one: Value, read: &Table, other: Value) -> bool {
         (Value::Number(number), Value::Number(other_number)) => number.to_bits() == other_number.to_bits(),
         (Value::List(start, end), Value::List(other_start, other_end)) => {
             end - start == other_end - other_start
-                && (0..end - start).all(|at| same(built, built.items[(start + at) as usize], read, read.items[(other_start + at) as usize]))
+                && (0..end - start).all(|at| {
+                    same(
+                        built,
+                        built.items[(start + at) as usize],
+                        read,
+                        read.items[(other_start + at) as usize],
+                    )
+                })
         }
         _ => one == other,
     }
@@ -177,6 +183,8 @@ fn same(built: &Table, one: Value, read: &Table, other: Value) -> bool {
 pub(super) fn report(built: &Table, read: &Table, source: &str) {
     if let Some(found) = difference(built, read) {
         let opening: String = source.chars().take(80).collect::<String>().replace('\n', " ");
-        eprintln!("nitpicker-engine: estree-view: the built view differs from the JSON one: {found}; file starts {opening:?}");
+        eprintln!(
+            "nitpicker-engine: estree-view: the built view differs from the JSON one: {found}; file starts {opening:?}"
+        );
     }
 }

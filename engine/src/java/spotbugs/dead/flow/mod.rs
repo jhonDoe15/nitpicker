@@ -10,10 +10,10 @@ pub use lines::handler_lines;
 use super::super::Context;
 use super::slots::Layout;
 use super::value::{increment, target, used};
-use throws::{handlers, throws};
 use crate::engine::source::walk;
 use crate::java::flow::cfg::{Block, Cfg, Exit};
 use std::collections::HashMap;
+use throws::{handlers, throws};
 use tree_sitter::Node;
 
 #[derive(Clone, PartialEq, Default)]
@@ -33,7 +33,10 @@ impl Bits {
         self.0[slot as usize / 64] & (1 << (slot % 64)) != 0
     }
     fn add(&mut self, other: &Bits) {
-        self.0.iter_mut().zip(&other.0).for_each(|(mine, theirs)| *mine |= theirs);
+        self.0
+            .iter_mut()
+            .zip(&other.0)
+            .for_each(|(mine, theirs)| *mine |= theirs);
     }
 }
 
@@ -81,8 +84,24 @@ fn successors(cfg: &Cfg, block: usize) -> Vec<usize> {
 }
 
 pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Live<'a> {
-    let size = layout.vars.iter().map(|var| var.slot as usize + 2).chain(layout.hidden.values().flatten().map(|slot| *slot as usize + 1)).max().unwrap_or(1);
-    let events: Vec<Vec<Event>> = cfg.blocks.iter().map(|block| block.steps.iter().map(|step| event(context, layout, block, *step)).collect()).collect();
+    let size = layout
+        .vars
+        .iter()
+        .map(|var| var.slot as usize + 2)
+        .chain(layout.hidden.values().flatten().map(|slot| *slot as usize + 1))
+        .max()
+        .unwrap_or(1);
+    let events: Vec<Vec<Event>> = cfg
+        .blocks
+        .iter()
+        .map(|block| {
+            block
+                .steps
+                .iter()
+                .map(|step| event(context, layout, block, *step))
+                .collect()
+        })
+        .collect();
     let count = cfg.blocks.len();
     let mut live = vec![Bits::of(size); count];
     let mut reach = vec![Bits::of(size); count];
@@ -95,13 +114,24 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
         (now, ahead)
     };
     let mut before = vec![Vec::new(); count];
-    for from in 0..count {
-        let handlers = events[from].iter().flat_map(|step| step.handlers.iter().copied());
-        successors(cfg, from).into_iter().chain(handlers).for_each(|to| before[to].push(from));
+    for (from, steps) in events.iter().enumerate() {
+        let handlers = steps.iter().flat_map(|step| step.handlers.iter().copied());
+        successors(cfg, from)
+            .into_iter()
+            .chain(handlers)
+            .for_each(|to| before[to].push(from));
     }
-    let mut ends: Vec<usize> = (0..count).filter(|block| matches!(cfg.blocks[*block].exit, Exit::End)).collect();
+    let mut ends: Vec<usize> = (0..count)
+        .filter(|block| matches!(cfg.blocks[*block].exit, Exit::End))
+        .collect();
     let mut leaves = reaching(&before, &ends);
-    let throwing = (0..count).filter(|block| !leaves[*block] && cfg.blocks[*block].steps.iter().any(|step| throws(context, *step).is_some()));
+    let throwing = (0..count).filter(|block| {
+        !leaves[*block]
+            && cfg.blocks[*block]
+                .steps
+                .iter()
+                .any(|step| throws(context, *step).is_some())
+    });
     let before_count = ends.len();
     ends.extend(throwing);
     if ends.len() > before_count {
@@ -112,7 +142,10 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
         changed = false;
         for block in (0..count).rev().filter(|block| leaves[*block]) {
             let (mut now, mut ahead) = out(block, &live, &reach);
-            events[block].iter().rev().for_each(|step| backward(step, &mut now, &mut ahead, &live, &reach));
+            events[block]
+                .iter()
+                .rev()
+                .for_each(|step| backward(step, &mut now, &mut ahead, &live, &reach));
             if now != live[block] || ahead != reach[block] {
                 (live[block], reach[block], changed) = (now, ahead, true);
             }
@@ -122,7 +155,11 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
     let (mut reached, mut pending) = (vec![false; count], vec![0]);
     while let Some(block) = pending.pop() {
         if !std::mem::replace(&mut reached[block], true) {
-            pending.extend(successors(cfg, block).into_iter().chain(events[block].iter().flat_map(|step| step.handlers.iter().copied())));
+            pending.extend(
+                successors(cfg, block)
+                    .into_iter()
+                    .chain(events[block].iter().flat_map(|step| step.handlers.iter().copied())),
+            );
         }
     }
     for block in (0..count).filter(|block| reached[*block]) {
@@ -132,14 +169,22 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
                 let Some(var) = store else { continue };
                 let read = leaves[block] && (now.has(*slot) || step.after.contains(slot));
                 let node = cfg.blocks[block].steps[position];
-                let fate = fates.entry(node.id()).or_insert(Fate { node, var: *var, dead: false, killed: false });
+                let fate = fates.entry(node.id()).or_insert(Fate {
+                    node,
+                    var: *var,
+                    dead: false,
+                    killed: false,
+                });
                 fate.dead |= !read;
                 fate.killed |= leaves[block] && ahead.has(*slot);
             }
             backward(step, &mut now, &mut ahead, &live, &reach);
         }
     }
-    Live { fates, entry: live.first().cloned().unwrap_or_default() }
+    Live {
+        fates,
+        entry: live.first().cloned().unwrap_or_default(),
+    }
 }
 
 /// The blocks from which one of `ends` can be reached. From the others the method never ends, and SpotBugs takes
@@ -167,18 +212,39 @@ fn backward(step: &Event, now: &mut Bits, ahead: &mut Bits, live: &[Bits], reach
 }
 
 fn read<'a>(layout: &Layout<'a>, node: Node<'a>, out: &mut Vec<u16>) {
-    if let Some(var) = layout.uses.get(&node.id()).map(|var| &layout.vars[*var]).filter(|var| !var.constant) {
+    if let Some(var) = layout
+        .uses
+        .get(&node.id())
+        .map(|var| &layout.vars[*var])
+        .filter(|var| !var.constant)
+    {
         out.push(var.slot);
     }
 }
 
 fn event<'a>(context: &Context<'a>, layout: &Layout<'a>, block: &Block<'a>, step: Node<'a>) -> Event {
     let mut event = Event::default();
-    let declared = |node: Node| layout.decls.get(&node.id()).map(|var| (layout.vars[*var].slot, Some(*var)));
+    let declared = |node: Node| {
+        layout
+            .decls
+            .get(&node.id())
+            .map(|var| (layout.vars[*var].slot, Some(*var)))
+    };
     match step.kind() {
         "identifier" => read(layout, step, &mut event.reads),
-        "lambda_expression" | "object_creation_expression" | "class_declaration" | "record_declaration" | "enum_declaration" | "interface_declaration" => {
-            let inner = if step.kind() == "object_creation_expression" { crate::engine::source::children(step).into_iter().find(|part| part.kind() == "class_body") } else { Some(step) };
+        "lambda_expression"
+        | "object_creation_expression"
+        | "class_declaration"
+        | "record_declaration"
+        | "enum_declaration"
+        | "interface_declaration" => {
+            let inner = if step.kind() == "object_creation_expression" {
+                crate::engine::source::children(step)
+                    .into_iter()
+                    .find(|part| part.kind() == "class_body")
+            } else {
+                Some(step)
+            };
             if let Some(inner) = inner {
                 walk(inner, |part| {
                     if part.kind() == "identifier" {
@@ -193,14 +259,25 @@ fn event<'a>(context: &Context<'a>, layout: &Layout<'a>, block: &Block<'a>, step
             if let Some(var) = target(step).and_then(|written| layout.uses.get(&written.id())) {
                 let slot = layout.vars[*var].slot;
                 event.writes.push((slot, Some(*var)));
-                let prefix = step.kind() == "assignment_expression" || !context.text(step).trim_start().starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '(');
+                let prefix = step.kind() == "assignment_expression"
+                    || !context
+                        .text(step)
+                        .trim_start()
+                        .starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '(');
                 if prefix && used(step) && increment(context, layout, step) {
                     event.after.push(slot);
                 }
             }
         }
         "enhanced_for_statement" => {
-            event.writes.extend(layout.hidden.get(&step.id()).into_iter().flatten().map(|slot| (*slot, None)));
+            event.writes.extend(
+                layout
+                    .hidden
+                    .get(&step.id())
+                    .into_iter()
+                    .flatten()
+                    .map(|slot| (*slot, None)),
+            );
             event.writes.extend(declared(step));
         }
         "instanceof_expression" | "switch_label" => {
@@ -212,8 +289,20 @@ fn event<'a>(context: &Context<'a>, layout: &Layout<'a>, block: &Block<'a>, step
         }
         _ => {}
     }
-    event.writes.extend(layout.hidden.get(&step.id()).filter(|_| step.kind() != "enhanced_for_statement").into_iter().flatten().map(|slot| (*slot, None)));
-    let thrown = if block.catches.is_empty() { None } else { throws(context, step) };
+    event.writes.extend(
+        layout
+            .hidden
+            .get(&step.id())
+            .filter(|_| step.kind() != "enhanced_for_statement")
+            .into_iter()
+            .flatten()
+            .map(|slot| (*slot, None)),
+    );
+    let thrown = if block.catches.is_empty() {
+        None
+    } else {
+        throws(context, step)
+    };
     if let Some(thrown) = thrown {
         event.handlers = handlers(context, block, &thrown);
     }

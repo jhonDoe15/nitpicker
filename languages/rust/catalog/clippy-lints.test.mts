@@ -41,6 +41,27 @@ describe('the clippy lint set', () => {
     expect(flags[flags.indexOf('clippy::doc_markdown') - 1]).toBe('-A');
     expect(flags[flags.indexOf('clippy::unwrap_used') - 1]).toBe('-W');
     expect(CLIPPY_GROUPS).toEqual(['all', 'pedantic']);
+    expect(flags.slice(-2)).toEqual(['--force-warn', 'unreachable_pub']);
+  });
+
+  it.each([
+    'similar_names',
+    'cast_possible_truncation',
+    'cast_sign_loss',
+    'cast_possible_wrap',
+    'cast_precision_loss',
+    'case_sensitive_file_extension_comparisons',
+    'default_trait_access',
+    'verbose_bit_mask',
+    'float_cmp',
+    'format_collect',
+    'struct_excessive_bools',
+  ])('turns %s off after the group that holds it', (lint) => {
+    const flags = clippyLintFlags();
+    const at = flags.indexOf(`clippy::${lint}`);
+
+    expect(flags[at - 1]).toBe('-A');
+    expect(at).toBeGreaterThan(flags.indexOf('clippy::pedantic'));
   });
 
   it('knows the group of every lint in the snapshot', () => {
@@ -63,6 +84,7 @@ describe('parseClippyHelp', () => {
       '                       clippy::all  clippy::needless-return',
       '               clippy::restriction  clippy::unwrap-used',
       '                     clippy::style  clippy::needless-return',
+      '                   clippy::default  clippy::needless-return',
     ].join('\n');
 
     expect(parseClippyHelp(help)).toEqual([

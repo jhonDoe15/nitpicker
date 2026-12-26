@@ -1,5 +1,5 @@
 import {
-  nestedCheckout as untypedNestedCheckout,
+  nestedCheckout,
   useGitCheckouts,
 } from '../../../../../core/diff/git/test-support/git-checkout.mts';
 import { useTempProjects } from '../rules/test-support/temp-projects.mts';
@@ -15,9 +15,6 @@ import {
 import { KOTLIN_SOURCE_MESSAGES, readKotlinSourceFindings } from './kotlin-scan.mts';
 
 type FilesByPath = Record<string, string>;
-
-const nestedCheckout: (directory: string, files: FilesByPath) => FilesByPath =
-  untypedNestedCheckout;
 const { gitCheckout: untypedGitCheckout } = useGitCheckouts();
 
 const { projectWith } = useTempProjects('nitpicker-kotlin-scan-');
@@ -194,7 +191,7 @@ describe('withFrameworkAllowances', () => {
         environment('src/main/kotlin/Service.kt'),
         environment('src/main/kotlin/Gone.kt'),
       ],
-      { projectRoot: project },
+      { projectRoot: project, spring: false },
     );
 
     expect(kept.map(({ path: file }) => file)).toEqual([
@@ -210,7 +207,10 @@ describe('withFrameworkAllowances', () => {
     });
 
     expect(
-      withFrameworkAllowances([environment('src/main/kotlin/Cli.kt')], { projectRoot: project }),
+      withFrameworkAllowances([environment('src/main/kotlin/Cli.kt')], {
+        projectRoot: project,
+        spring: false,
+      }),
     ).toEqual([]);
   });
 
@@ -225,7 +225,7 @@ describe('withFrameworkAllowances', () => {
     expect(
       withFrameworkAllowances(
         [environment('src/main/kotlin/Wiring.kt'), environment('src/main/kotlin/Shop.kt')],
-        { projectRoot: project },
+        { projectRoot: project, spring: false },
       ),
     ).toEqual([]);
   });
@@ -239,7 +239,9 @@ describe('withFrameworkAllowances', () => {
         ({ location }) => location.line,
       ),
     ).toEqual([5]);
-    expect(withFrameworkAllowances(findings, { projectRoot: project })).toEqual(findings);
+    expect(withFrameworkAllowances(findings, { projectRoot: project, spring: false })).toEqual(
+      findings,
+    );
   });
 
   it('keeps the forbidden-API calls to main sources', () => {
@@ -262,6 +264,7 @@ describe('withFrameworkAllowances', () => {
     ];
 
     const kept = withFrameworkAllowances(findings, {
+      spring: false,
       projectRoot: root(),
       testRoots: ['src/test/kotlin'],
     });
@@ -290,7 +293,10 @@ describe('withFrameworkAllowances', () => {
       );
 
     expect(
-      withFrameworkAllowances([sleep, forbidden(4), forbidden(9)], { projectRoot: root() }),
+      withFrameworkAllowances([sleep, forbidden(4), forbidden(9)], {
+        projectRoot: root(),
+        spring: false,
+      }),
     ).toEqual([sleep, forbidden(9)]);
   });
 
@@ -308,7 +314,11 @@ describe('withFrameworkAllowances', () => {
     ];
 
     expect(
-      withFrameworkAllowances(findings, { projectRoot: root(), testRoots: ['src/test/kotlin'] }),
+      withFrameworkAllowances(findings, {
+        projectRoot: root(),
+        spring: false,
+        testRoots: ['src/test/kotlin'],
+      }),
     ).toEqual(findings.slice(1));
   });
 });
@@ -328,5 +338,16 @@ describe('readKotlinSourceFindings in a Git checkout', () => {
     expect(readKotlinSourceFindings(root, manifest).map(({ path: file }) => file)).toEqual([
       'src/main/kotlin/demo/State.kt',
     ]);
+  });
+});
+
+describe('source roots the scan cannot use', () => {
+  it('reports nothing for a manifest without roots or a root outside the project', () => {
+    const projectRoot = projectWith({ 'kept.txt': '' });
+
+    expect([
+      readKotlinSourceFindings(projectRoot, {}),
+      readKotlinSourceFindings(projectRoot, { kotlinSourceRoots: ['../outside'] }),
+    ]).toEqual([[], []]);
   });
 });

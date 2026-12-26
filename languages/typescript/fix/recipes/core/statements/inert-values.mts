@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../shared/traversal.mts';
 
 const LEAVES = new Set<string>([
   AST_NODE_TYPES.Literal,
@@ -11,9 +11,6 @@ const LEAVES = new Set<string>([
 ]);
 
 type Parts = readonly TSESTree.Node[] | undefined;
-
-const expandsFully: (root: TSESTree.Node, children: (node: TSESTree.Node) => Parts) => boolean =
-  untypedExpandsFully;
 
 function propertyValue(property: TSESTree.ObjectLiteralElement): Parts {
   if (property.type !== AST_NODE_TYPES.Property || property.computed) {
@@ -45,6 +42,16 @@ function propertyParts(node: TSESTree.ObjectExpression): Parts {
   return parts;
 }
 
+function isInertLeaf(node: TSESTree.Node): boolean {
+  return (
+    LEAVES.has(node.type) ||
+    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0) ||
+    (node.type === AST_NODE_TYPES.UnaryExpression &&
+      node.operator === '-' &&
+      node.argument.type === AST_NODE_TYPES.Literal)
+  );
+}
+
 function partsOf(node: TSESTree.Node): Parts {
   if (
     node.type === AST_NODE_TYPES.TSAsExpression ||
@@ -60,13 +67,7 @@ function partsOf(node: TSESTree.Node): Parts {
   if (node.type === AST_NODE_TYPES.ObjectExpression) {
     return propertyParts(node);
   }
-  const inert =
-    LEAVES.has(node.type) ||
-    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0) ||
-    (node.type === AST_NODE_TYPES.UnaryExpression &&
-      node.operator === '-' &&
-      node.argument.type === AST_NODE_TYPES.Literal);
-  return inert ? [] : undefined;
+  return isInertLeaf(node) ? [] : undefined;
 }
 
 export function isInertValue(node: TSESTree.Node): boolean {

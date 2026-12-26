@@ -15,8 +15,11 @@ import {
   JPA_QUERY,
   NAMED_GRAPHS,
   NAMED_QUERIES,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { relations } from '../typed/entity-relations.mts';
+import { simpleName } from '../view/member-types.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type {
   Annotation,
   Argument,
@@ -30,8 +33,6 @@ import type {
 type Alias = { entity: string; key: string | undefined; chainedField?: string | undefined };
 type Stepper = (owner: Alias | undefined, field: string) => FetchOwner | undefined;
 type CriteriaState = { aliases: Map<string, Alias>; step: Stepper };
-
-const crossedOf: (joined: Joined) => unknown = crossedCollections;
 const RULE = 'JpaMultipleCollectionFetch';
 const QUERY_CALLS = new Set(['createQuery', 'createSelectionQuery']);
 const FETCH = 'fetch';
@@ -40,7 +41,7 @@ const NAMED_QUERY = /NamedQuery\s*\(/u;
 const CHAINED_FETCH = /^([\w$]+)\.fetch(?:<[^>]*>)?\(\s*"([\w$]+)"/u;
 
 function crossed(joined: Joined, node: Declaration, symbol: string): Reported[] {
-  return crossedOf(joined) === undefined ? [] : [report(RULE, node, symbol)];
+  return crossedCollections(joined) === undefined ? [] : [report(RULE, node, symbol)];
 }
 
 function queryText(entry: Annotation): string {
@@ -134,7 +135,7 @@ function fetchStart(
 ): Alias | undefined {
   const chained = CHAINED_FETCH.exec(invocation.receiver ?? '');
   if (chained !== null) {
-    const owner = aliases.get(chained[1] ?? '');
+    const owner = aliases.get(present(chained[1]));
     return owner === undefined ? undefined : { ...owner, chainedField: chained[2] };
   }
   if (invocation.receiver !== undefined && aliases.has(invocation.receiver)) {
@@ -144,11 +145,7 @@ function fetchStart(
   if (type === undefined || !view.is(type, CRITERIA_FETCHES)) {
     return undefined;
   }
-  const entity =
-    typeName(typeArguments(type).at(-1) ?? '')
-      .split('.')
-      .at(-1) ?? '';
-  return { entity, key: invocation.receiver };
+  return { entity: simpleName(typeArguments(type).at(-1)), key: invocation.receiver };
 }
 
 function stepper(relationOf: RelationOf, joined: Joined): Stepper {
@@ -167,10 +164,7 @@ function fromRoot(invocation: InvocationFact): [string, Alias] | undefined {
   const entity = /^([\w$.]+)::class(?:\.java)?$/u.exec(invocation.arguments[0]?.text ?? '')?.[1];
   return entity === undefined || invocation.assignedTo === undefined
     ? undefined
-    : [
-        invocation.assignedTo,
-        { entity: entity.split('.').at(-1) ?? '', key: invocation.assignedTo },
-      ];
+    : [invocation.assignedTo, { entity: lastSegment(entity), key: invocation.assignedTo }];
 }
 
 function fetchEnd(
@@ -206,7 +200,7 @@ function functionCriteria(
     if (end !== undefined && invocation.assignedTo !== undefined) {
       aliases.set(invocation.assignedTo, end);
     }
-    if (end !== undefined && crossedOf(sameRoot(joined, end.key)) !== undefined) {
+    if (end !== undefined && crossedCollections(sameRoot(joined, end.key)) !== undefined) {
       return [report(RULE, invocation, symbolOf(view, invocation.scope, FETCH))];
     }
   }

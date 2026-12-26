@@ -67,15 +67,30 @@ fn is_true_option(argument: &At, option: &str) -> bool {
         && argument.listed("properties").iter().any(|property| {
             property.is(k::PROPERTY_ASSIGNMENT)
                 && property.child("name").is_some_and(|name| source_of(&name) == option)
-                && property.child("initializer").is_some_and(|value| value.is(k::TRUE_KEYWORD))
+                && property
+                    .child("initializer")
+                    .is_some_and(|value| value.is(k::TRUE_KEYWORD))
         })
 }
 
 fn relation_decorator(types: &mut Types, declaration: &At) -> Option<At> {
-    for modifier in declaration.listed("modifiers").into_iter().filter(|modifier| modifier.is(k::DECORATOR)) {
-        let Some(expression) = modifier.child("expression").filter(|expression| expression.is(k::CALL_EXPRESSION)) else { continue };
-        let Some(callee) = expression.child("expression") else { continue };
-        let named = callee.identifier().is_some_and(|name| RELATIONS.contains(&name.as_str()));
+    for modifier in declaration
+        .listed("modifiers")
+        .into_iter()
+        .filter(|modifier| modifier.is(k::DECORATOR))
+    {
+        let Some(expression) = modifier
+            .child("expression")
+            .filter(|expression| expression.is(k::CALL_EXPRESSION))
+        else {
+            continue;
+        };
+        let Some(callee) = expression.child("expression") else {
+            continue;
+        };
+        let named = callee
+            .identifier()
+            .is_some_and(|name| RELATIONS.contains(&name.as_str()));
         if named && typeorm_declaration(types, &callee).is_some() {
             return Some(expression);
         }
@@ -85,32 +100,61 @@ fn relation_decorator(types: &mut Types, declaration: &At) -> Option<At> {
 
 fn is_promise_typed(declaration: &At) -> bool {
     let kind = declaration.child("type").filter(|kind| kind.is(k::TYPE_REFERENCE));
-    kind.and_then(|kind| kind.child("typeName")).is_some_and(|name| source_of(&name) == "Promise")
+    kind.and_then(|kind| kind.child("typeName"))
+        .is_some_and(|name| source_of(&name) == "Promise")
 }
 
 fn property_value(object: &At, name: &str) -> Option<At> {
-    let property = object.listed("properties").into_iter().find(|each| each.is(k::PROPERTY_ASSIGNMENT) && each.child("name").is_some_and(|key| source_of(&key) == name))?;
+    let property = object.listed("properties").into_iter().find(|each| {
+        each.is(k::PROPERTY_ASSIGNMENT) && each.child("name").is_some_and(|key| source_of(&key) == name)
+    })?;
     property.child("initializer")
 }
 
 fn schema_relations(types: &mut Types, node: &At) -> Vec<SchemaRelation> {
-    let Some(expression) = node.child("expression") else { return Vec::new() };
-    let callee = if expression.is(k::PROPERTY_ACCESS_EXPRESSION) { expression.child("name") } else { Some(expression) };
+    let Some(expression) = node.child("expression") else {
+        return Vec::new();
+    };
+    let callee = if expression.is(k::PROPERTY_ACCESS_EXPRESSION) {
+        expression.child("name")
+    } else {
+        Some(expression)
+    };
     let options = node.listed("arguments").into_iter().next();
-    let (Some(callee), Some(options)) = (callee, options) else { return Vec::new() };
-    if callee.identifier().as_deref() != Some(ENTITY_SCHEMA) || !options.is(k::OBJECT_LITERAL_EXPRESSION) || typeorm_declaration(types, &callee).is_none() {
+    let (Some(callee), Some(options)) = (callee, options) else {
+        return Vec::new();
+    };
+    if callee.identifier().as_deref() != Some(ENTITY_SCHEMA)
+        || !options.is(k::OBJECT_LITERAL_EXPRESSION)
+        || typeorm_declaration(types, &callee).is_none()
+    {
         return Vec::new();
     }
-    let Some(relations) = property_value(&options, "relations").filter(|relations| relations.is(k::OBJECT_LITERAL_EXPRESSION)) else { return Vec::new() };
+    let Some(relations) =
+        property_value(&options, "relations").filter(|relations| relations.is(k::OBJECT_LITERAL_EXPRESSION))
+    else {
+        return Vec::new();
+    };
     let type_name = node.listed("typeArguments").first().map(source_of);
-    let named = property_value(&options, "name").filter(|name| name.is(k::STRING_LITERAL)).and_then(|name| name.text());
+    let named = property_value(&options, "name")
+        .filter(|name| name.is(k::STRING_LITERAL))
+        .and_then(|name| name.text());
     let entity = named.or_else(|| type_name.clone());
     relations
         .listed("properties")
         .into_iter()
-        .filter(|each| each.is(k::PROPERTY_ASSIGNMENT) && each.child("initializer").is_some_and(|value| is_true_option(&value, "lazy")))
+        .filter(|each| {
+            each.is(k::PROPERTY_ASSIGNMENT)
+                && each
+                    .child("initializer")
+                    .is_some_and(|value| is_true_option(&value, "lazy"))
+        })
         .filter_map(|each| each.child("name"))
-        .map(|name| SchemaRelation { entity: entity.clone(), type_name: type_name.clone(), relation: source_of(&name) })
+        .map(|name| SchemaRelation {
+            entity: entity.clone(),
+            type_name: type_name.clone(),
+            relation: source_of(&name),
+        })
         .collect()
 }
 
@@ -122,11 +166,17 @@ fn build_index(types: &mut Types) -> Vec<SchemaRelation> {
         if is_declaration_file(&file) || !CODE.iter().any(|extension| file.ends_with(extension)) {
             continue;
         }
-        if std::fs::read_to_string(&file).is_ok_and(|text| !text.contains(ENTITY_SCHEMA)) {
+        if crate::engine::encoding::read_typescript(&file).is_ok_and(|text| !text.contains(ENTITY_SCHEMA)) {
             continue;
         }
-        let Some(table) = types.table_of(&file) else { return Vec::new() };
-        pending.push_back(At { table, path: file.as_str().into(), index: 1 });
+        let Some(table) = types.table_of(&file) else {
+            return Vec::new();
+        };
+        pending.push_back(At {
+            table,
+            path: file.as_str().into(),
+            index: 1,
+        });
     }
     let mut found = Vec::new();
     while let Some(node) = pending.pop_front() {
@@ -146,47 +196,89 @@ fn schema_relation(types: &mut Types, schemas: &mut Schemas, access: &Access) ->
         }
         schemas.0 = Some(built);
     }
-    let candidates: Vec<SchemaRelation> = schemas.0.iter().flatten().filter(|each| each.relation == access.name).cloned().collect();
+    let candidates: Vec<SchemaRelation> = schemas
+        .0
+        .iter()
+        .flatten()
+        .filter(|each| each.relation == access.name)
+        .cloned()
+        .collect();
     if candidates.is_empty() {
         return None;
     }
     let (any, type_name) = types.type_name_at_handle(&access.expression.handle())?;
     let open = any || type_name.as_deref().is_none_or(|name| OPEN_TYPES.contains(&name));
     let wanted = type_name.as_deref();
-    let matched = candidates.iter().find(|each| each.type_name.as_deref() == wanted || each.entity.as_deref() == wanted);
+    let matched = candidates
+        .iter()
+        .find(|each| each.type_name.as_deref() == wanted || each.entity.as_deref() == wanted);
     let matched = matched.or(if open { candidates.first() } else { None })?;
-    Some(Relation { entity: matched.entity.clone().unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string(), shape: None })
+    Some(Relation {
+        entity: matched.entity.clone().unwrap_or_else(|| "entity".to_string()),
+        relation: access.name.to_string(),
+        shape: None,
+    })
 }
 
 fn is_to_many(decorator: &At) -> bool {
-    decorator.child("expression").and_then(|callee| callee.identifier()).is_some_and(|name| TO_MANY.contains(&name.as_str()))
+    decorator
+        .child("expression")
+        .and_then(|callee| callee.identifier())
+        .is_some_and(|name| TO_MANY.contains(&name.as_str()))
 }
 
 /// `relationShape`: whether the relation is to-many, and the other relations of its class.
 fn relation_shape(types: &mut Types, declaration: &At, decorator: &At) -> RelationShape {
     let mut siblings = HashMap::new();
     let mut eager_many = false;
-    let members = declaration.parent().map(|owner| owner.listed("members")).unwrap_or_default();
+    let members = declaration.parent().map_or_default(|owner| owner.listed("members"));
     for member in members.into_iter().filter(|member| member.is(k::PROPERTY_DECLARATION)) {
-        let Some(found) = relation_decorator(types, &member) else { continue };
+        let Some(found) = relation_decorator(types, &member) else {
+            continue;
+        };
         let many = is_to_many(&found);
         if let Some(name) = member.child("name") {
             siblings.insert(source_of(&name), many);
         }
-        eager_many = eager_many || (many && found.listed("arguments").iter().any(|argument| is_true_option(argument, "eager")));
+        eager_many = eager_many
+            || (many
+                && found
+                    .listed("arguments")
+                    .iter()
+                    .any(|argument| is_true_option(argument, "eager")));
     }
-    RelationShape { many: is_to_many(decorator), eager_many, siblings }
+    RelationShape {
+        many: is_to_many(decorator),
+        eager_many,
+        siblings,
+    }
 }
 
 /// `decoratedRelation`.
 pub fn decorated_relation(types: &mut Types, schemas: &mut Schemas, access: &Access) -> Option<Relation> {
-    if let Some(declaration) = access.declarations.iter().find(|declaration| declaration.is(k::PROPERTY_DECLARATION)) {
+    if let Some(declaration) = access
+        .declarations
+        .iter()
+        .find(|declaration| declaration.is(k::PROPERTY_DECLARATION))
+    {
         let decorator = relation_decorator(types, declaration);
-        let lazy = decorator.as_ref().is_some_and(|decorator| decorator.listed("arguments").iter().any(|argument| is_true_option(argument, "lazy")));
+        let lazy = decorator.as_ref().is_some_and(|decorator| {
+            decorator
+                .listed("arguments")
+                .iter()
+                .any(|argument| is_true_option(argument, "lazy"))
+        });
         if let Some(decorator) = decorator.filter(|_| lazy || is_promise_typed(declaration)) {
-            let entity = declaration.parent().and_then(|owner| owner.child("name")).and_then(|name| name.identifier());
+            let entity = declaration
+                .parent()
+                .and_then(|owner| owner.child("name"))
+                .and_then(|name| name.identifier());
             let shape = relation_shape(types, declaration, &decorator);
-            return Some(Relation { entity: entity.unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string(), shape: Some(shape) });
+            return Some(Relation {
+                entity: entity.unwrap_or_else(|| "entity".to_string()),
+                relation: access.name.to_string(),
+                shape: Some(shape),
+            });
         }
     }
     schema_relation(types, schemas, access)
@@ -194,10 +286,23 @@ pub fn decorated_relation(types: &mut Types, schemas: &mut Schemas, access: &Acc
 
 /// `tsLazyRelation`: the relation a property access of the compiler's tree reads, when it is lazy.
 pub fn ts_lazy_relation(types: &mut Types, schemas: &mut Schemas, member: &At) -> Option<Relation> {
-    let name = member.child("name").filter(|name| member.is(k::PROPERTY_ACCESS_EXPRESSION) && name.is(k::IDENTIFIER))?;
+    let name = member
+        .child("name")
+        .filter(|name| member.is(k::PROPERTY_ACCESS_EXPRESSION) && name.is(k::IDENTIFIER))?;
     let expression = member.child("expression")?;
     let text = name.text()?;
     let symbol = types.symbol_at_handle(&name.handle());
-    let declarations = nodes(types, symbol.as_ref().map(|symbol| symbol.declarations.as_slice()).unwrap_or_default());
-    decorated_relation(types, schemas, &Access { expression: &expression, name: &text, declarations })
+    let declarations = nodes(
+        types,
+        symbol.as_ref().map_or_default(|symbol| symbol.declarations.as_slice()),
+    );
+    decorated_relation(
+        types,
+        schemas,
+        &Access {
+            expression: &expression,
+            name: &text,
+            declarations,
+        },
+    )
 }

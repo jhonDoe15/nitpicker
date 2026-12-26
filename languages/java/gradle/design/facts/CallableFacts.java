@@ -1,12 +1,28 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scan.*;
-import nitpicker.designfacts.scope.*;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.Tree;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.resolve.Typer;
+import nitpicker.designfacts.scan.Body;
+import nitpicker.designfacts.scan.BodyScanner;
+import nitpicker.designfacts.scan.Usage;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
+import nitpicker.designfacts.syntax.Refusals;
 
 public final class CallableFacts {
   private final Typer typer;
@@ -21,12 +37,14 @@ public final class CallableFacts {
     Ctx ctx = Ctx.forMethod(method);
     Body body = new Body();
     List<Map<String, Object>> params = parameters(method, ctx, body);
-    if (method.tree != null && method.tree.getBody() != null) {
-      new BodyScanner(body, typer, ctx).run();
+    BlockTree block = method.body();
+    if (method.tree != null && block != null) {
+      new BodyScanner(new Usage(body, typer, ctx), method.tree, block).run();
     }
     Map<String, Object> map = header(method);
     map.put("params", params);
     map.put("returns", returns(method, ctx));
+    map.put("generics", generics(method));
     map.put("forward", forward(method, ctx));
     putBody(map, method, body);
     return map;
@@ -36,7 +54,7 @@ public final class CallableFacts {
     map.put("calls", calls(body));
     map.put("paramUses", uses(body));
     map.put("ownFields", body.ownFields.isEmpty() ? null : List.copyOf(body.ownFields));
-    map.put("returnsField", method.tree == null ? method.lombokField : body.returnsField);
+    map.put("returnsField", method.tree == null ? method.accessorField() : body.returnsField());
     map.put("decisions", body.decisions);
     map.put("reads", reads(body));
     map.put("references", references(body));
@@ -44,65 +62,71 @@ public final class CallableFacts {
 
   private Map<String, Object> header(MethodInfo method) {
     Map<String, Object> map = new LinkedHashMap<>();
-    map.put("id", method.id);
+    map.put("id", method.id());
     map.put("file", method.owner.unit.file);
     map.put("name", method.displayName());
     map.put("line", method.line);
-    map.put("kind", kind(method));
-    map.put("owner", method.owner.id);
+    map.put("kind", method.kind());
+    map.put("owner", method.owner.id());
     map.put("exported", surface.exported(method));
+    map.put("packaged", surface.packaged(method) ? Boolean.TRUE : null);
     map.put("entry", surface.entry(method) ? Boolean.TRUE : null);
+    map.put("refuses", Refusals.refuses(method.body()) ? Boolean.TRUE : null);
     return map;
   }
 
-  private static List<String> references(Body body) {
+  private static @Nullable List<String> references(Body body) {
     Set<String> ids = new TreeSet<>();
     for (MethodInfo target : body.references) {
-      ids.add(target.id);
+      ids.add(target.id());
     }
     return ids.isEmpty() ? null : List.copyOf(ids);
-  }
-
-  private static String kind(MethodInfo method) {
-    if (method.ctor) {
-      return "constructor";
-    }
-    return method.accessorField != null ? "accessor" : "method";
   }
 
   private List<Map<String, Object>> parameters(MethodInfo method, Ctx ctx, Body body) {
     List<Map<String, Object>> params = new ArrayList<>();
     for (int index = 0; index < method.params.size(); index++) {
-      ParamInfo param = method.params.get(index);
-      Ty ty = typer.tyOf(param.type, ctx);
-      ctx.declare(param.name, ty, index);
+      MethodInfo.Param param = method.params.get(index);
+      Ty ty = typer.tyOf(param.type(), ctx);
+      ctx.declareParameter(param.name(), ty, index);
       params.add(parameter(param, ty));
-      String kind = ty.type() == null ? null : ty.type().designKind;
-      if ("class".equals(kind) || "data".equals(kind) || "interface".equals(kind)) {
-        Body.Use use = new Body.Use(index);
-        use.opaque = method.tree != null && method.tree.getBody() == null;
-        body.uses.put(index, use);
+      if (ty.type() != null && ty.type().isAsked()) {
+        body.uses.put(index, Body.Use.of(method, index));
       }
     }
     return params;
   }
 
-  private static Map<String, Object> parameter(ParamInfo param, Ty ty) {
+  private static Map<String, Object> parameter(MethodInfo.Param param, Ty ty) {
     Map<String, Object> entry = new LinkedHashMap<>();
-    entry.put("name", param.name);
+    entry.put("name", param.name());
     entry.put("type", ty.render());
-    entry.put("variadic", param.varargs ? Boolean.TRUE : null);
+    entry.put("variadic", param.varargs() ? Boolean.TRUE : null);
     return entry;
   }
 
-  private String returns(MethodInfo method, Ctx ctx) {
-    boolean none = method.ctor || method.returnType == null;
-    return none ? null : typer.tyOf(method.returnType, ctx).render();
+  private static @Nullable String generics(MethodInfo method) {
+    List<String> written = new ArrayList<>();
+    method.params.forEach(param -> written.add(written(param.type())));
+    written.add(written(method.returnType));
+    String joined = String.join(";", written);
+    return joined.contains("<") ? joined : null;
   }
 
-  private Map<String, Object> forward(MethodInfo method, Ctx ctx) {
+  private static String written(@Nullable Tree type) {
+    return type == null ? "" : Names.writtenText(type);
+  }
+
+  private @Nullable String returns(MethodInfo method, Ctx ctx) {
+    return method.returnType == null ? null : typer.tyOf(method.returnType, ctx).render();
+  }
+
+  private @Nullable Map<String, Object> forward(MethodInfo method, Ctx ctx) {
     MethodInvocationTree call = forwardedCall(method);
-    MethodInfo target = call == null ? null : typer.calls.resolve(call, ctx).target();
+    if (call == null) {
+      return null;
+    }
+    MethodInfo target = typer.calls.resolve(call, ctx).target();
     if (target == null) {
       return null;
     }
@@ -115,28 +139,26 @@ public final class CallableFacts {
       return null;
     }
     Map<String, Object> map = new LinkedHashMap<>();
-    map.put("target", target.id);
+    map.put("target", target.id());
     map.put("arguments", arguments);
-    map.put("returned", !isVoid(method));
+    map.put("returned", !method.returnsVoid());
     return map;
   }
 
-  private static boolean isVoid(MethodInfo method) {
-    return "void".equals(Names.typeText(method.returnType));
-  }
-
-  private static MethodInvocationTree forwardedCall(MethodInfo method) {
-    BlockTree block = method.ctor || method.tree == null ? null : method.tree.getBody();
+  private static @Nullable MethodInvocationTree forwardedCall(MethodInfo method) {
+    BlockTree block = method.isConstructor() ? null : method.body();
     if (block == null || block.getStatements().size() != 1) {
       return null;
     }
     Tree expression =
         switch (block.getStatements().get(0)) {
-          case ReturnTree returned when !isVoid(method) -> returned.getExpression();
-          case ExpressionStatementTree plain when isVoid(method) -> plain.getExpression();
+          case ReturnTree returned when !method.returnsVoid() -> returned.getExpression();
+          case ExpressionStatementTree plain when method.returnsVoid() -> plain.getExpression();
           default -> null;
         };
-    return Names.unparen(expression) instanceof MethodInvocationTree call ? call : null;
+    return expression != null && Names.unparen(expression) instanceof MethodInvocationTree call
+        ? call
+        : null;
   }
 
   private static boolean chained(MethodInvocationTree call) {
@@ -149,7 +171,7 @@ public final class CallableFacts {
       return -1;
     }
     for (int index = 0; index < method.params.size(); index++) {
-      if (method.params.get(index).name.contentEquals(identifier.getName())) {
+      if (method.params.get(index).name().contentEquals(identifier.getName())) {
         return index;
       }
     }
@@ -157,38 +179,39 @@ public final class CallableFacts {
   }
 
   private static List<Map<String, Object>> calls(Body body) {
-    List<Map<String, Object>> calls = new ArrayList<>();
-    for (Body.CallFact fact : body.calls) {
-      Map<String, Object> map = new LinkedHashMap<>();
-      map.put("target", fact.target.id);
-      map.put("line", fact.line);
-      map.put("receiver", fact.receiver);
-      map.put("cleanup", fact.cleanup ? Boolean.TRUE : null);
-      map.put("branch", fact.branch.isEmpty() ? null : fact.branch);
-      map.put("mutation", fact.mutation);
-      calls.add(map);
-    }
-    return calls;
+    return body.calls.stream().map(CallableFacts::call).toList();
+  }
+
+  private static Map<String, Object> call(Body.CallFact fact) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("target", fact.call.target().id());
+    map.put("line", fact.call.line());
+    map.put("receiver", fact.call.receiver());
+    map.put("cleanup", fact.call.cleanup() ? Boolean.TRUE : null);
+    map.put("branch", fact.call.branch().isEmpty() ? null : fact.call.branch());
+    map.put("mutation", fact.mutation());
+    map.put("statement", fact.call.receiver() == null ? null : fact.statement);
+    return map;
   }
 
   private static List<Map<String, Object>> uses(Body body) {
-    List<Map<String, Object>> uses = new ArrayList<>();
-    for (Body.Use use : body.uses.values()) {
-      Map<String, Object> map = new LinkedHashMap<>();
-      map.put("param", use.index);
-      map.put("fields", List.copyOf(use.fields));
-      map.put("forwards", forwards(use));
-      map.put("opaque", use.opaque ? Boolean.TRUE : null);
-      uses.add(map);
-    }
-    return uses;
+    return body.uses.values().stream().map(CallableFacts::use).toList();
+  }
+
+  private static Map<String, Object> use(Body.Use use) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("param", use.index);
+    map.put("fields", List.copyOf(use.fields));
+    map.put("forwards", forwards(use));
+    map.put("opaque", use.isOpaque() ? Boolean.TRUE : null);
+    return map;
   }
 
   private static List<Map<String, Object>> forwards(Body.Use use) {
     List<Map<String, Object>> forwards = new ArrayList<>();
     for (Body.Forward forward : use.forwards) {
       Map<String, Object> entry = new LinkedHashMap<>();
-      entry.put("target", forward.target().id);
+      entry.put("target", forward.target().id());
       entry.put("position", forward.position());
       forwards.add(entry);
     }
@@ -196,15 +219,15 @@ public final class CallableFacts {
   }
 
   private static List<Map<String, Object>> reads(Body body) {
-    List<Map<String, Object>> reads = new ArrayList<>();
-    for (Body.Read read : body.reads.values()) {
-      Map<String, Object> map = new LinkedHashMap<>();
-      map.put("type", read.type.id);
-      map.put("fields", List.copyOf(read.fields));
-      map.put("decided", read.decided.isEmpty() ? null : List.copyOf(read.decided));
-      map.put("line", read.line);
-      reads.add(map);
-    }
-    return reads;
+    return body.reads.values().stream().map(CallableFacts::read).toList();
+  }
+
+  private static Map<String, Object> read(Body.Read read) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("type", read.type.id());
+    map.put("fields", List.copyOf(read.fields));
+    map.put("decided", read.decided.isEmpty() ? null : List.copyOf(read.decided));
+    map.put("line", read.line);
+    return map;
   }
 }

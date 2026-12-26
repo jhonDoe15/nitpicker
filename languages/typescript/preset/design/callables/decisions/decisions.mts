@@ -3,12 +3,19 @@ import { ts, chainOf } from '../../syntax/typed.mts';
 import { lineOf, unwrap } from '../../syntax/nodes.mts';
 import { conditionArm, constantOf, subjectKey } from './constants.mts';
 import { subjectOf } from './subject.mts';
+import { selectsAmongCases } from './yes-no.mts';
 import type { Scope } from '../../design-types.mts';
 
 type Node = TypeScript.Node;
 type Conditional = TypeScript.IfStatement | TypeScript.ConditionalExpression;
 type Arm = { subject: Node; constants: string[] };
-type Decision = { subject: string; groups: string[][]; line: number; otherwise?: true };
+type Decision = {
+  subject: string;
+  groups: string[][];
+  line: number;
+  otherwise?: true;
+  selects?: true;
+};
 
 function branches(node: Conditional): { condition: Node; otherwise: Node | undefined } {
   return ts.isIfStatement(node)
@@ -92,10 +99,7 @@ function groupClauses(
       pending = [];
       continue;
     }
-    const value = values[index];
-    if (value !== undefined) {
-      pending.push(value);
-    }
+    pending.push(String(values[index]));
     if (clause.statements.length > 0) {
       groups.push(pending);
       pending = [];
@@ -107,7 +111,7 @@ function groupClauses(
 function switchGroups(
   scope: Scope,
   node: TypeScript.SwitchStatement,
-): { groups: string[][]; otherwise: boolean } | undefined {
+): { groups: string[][]; otherwise: boolean; selects: boolean } | undefined {
   const clauses = node.caseBlock.clauses;
   const values = clauses.map((clause) =>
     ts.isDefaultClause(clause) ? undefined : constantOf(scope, clause.expression),
@@ -117,7 +121,11 @@ function switchGroups(
   );
   return invalid
     ? undefined
-    : { groups: groupClauses(clauses, values), otherwise: clauses.some(ts.isDefaultClause) };
+    : {
+        groups: groupClauses(clauses, values),
+        otherwise: clauses.some(ts.isDefaultClause),
+        selects: selectsAmongCases(clauses),
+      };
 }
 
 function switchDecision(scope: Scope, node: TypeScript.SwitchStatement): Decision | undefined {
@@ -133,6 +141,7 @@ function switchDecision(scope: Scope, node: TypeScript.SwitchStatement): Decisio
         groups: shape.groups,
         line: lineOf(node),
         ...(shape.otherwise ? { otherwise: true } : {}),
+        ...(shape.selects ? { selects: true } : {}),
       };
 }
 

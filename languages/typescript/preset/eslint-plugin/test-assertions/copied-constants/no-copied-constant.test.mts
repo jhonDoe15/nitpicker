@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rule } from './no-copied-constant.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
 import { writeProjectFiles } from '../../../test-support/temporary-projects.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('no-copied-constant');
 
 const SOURCES = {
   'tsconfig.json': JSON.stringify({
@@ -23,6 +24,8 @@ const SOURCES = {
     'export { PAGE_SIZE, hidden };',
     'export const maxDepth = 9;',
     'export const TIMEOUT_MS = 5_000;',
+    'export const HEADER_OFFSET = 4;',
+    'export const FLOOR = -10;',
     'export const LIMITS = { MAX: 3 };',
     'export function limit() { return MAX_ITEMS; }',
   ].join('\n'),
@@ -50,6 +53,12 @@ const SOURCES = {
   'src/barrel/constants.ts': 'export const MAX_ZOOM = 30;\nexport const SCROLL_TIMEOUT = 100;',
   'src/barrel/colors.ts':
     "export const PALETTE_SIZE = 70;\nexport const rgbToHex = (r: number) => String(r);\nexport { MAX_ZOOM as ZOOM } from './constants';",
+  'src/chain/entry.ts': "export * from './second';",
+  'src/chain/second.ts': "export * from './third';",
+  'src/chain/third.ts': "export * from './fourth';",
+  'src/chain/fourth.ts': "export * from './fifth';",
+  'src/chain/fifth.ts': "export const NEAR_LIMIT = 61;\nexport * from './sixth';",
+  'src/chain/sixth.ts': 'export const FAR_LIMIT = 62;',
   'test/helpers/values.ts': 'export const HELPER_LIMIT = 123;',
 };
 
@@ -68,7 +77,7 @@ function lint(code: string, file = 'test/limits.test.ts') {
   const config: Linter.Config = {
     files: ['**/*.{ts,js}'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { local: { rules: { 'no-copied-constant': ruleModule(rule) } } },
+    plugins: { local: { rules: { 'no-copied-constant': rule } } },
     rules: { 'local/no-copied-constant': 'error' },
   };
   return new Linter({ cwd: root }).verify(code, config, { filename: path.join(root, file) });
@@ -148,6 +157,8 @@ describe('no-copied-constant', () => {
         '  expect(depth()).toBe(9);',
         '  expect(hidden()).toBe(77);',
         '  expect(items()).toBe(3);',
+        '  expect(offset()).toBe(4);',
+        '  expect(floor()).toBe(-10);',
         '  expect(helper()).toBe(123);',
         "  const options = { 'eu-west-1': true };",
         "  type Region = 'eu-west-1';",
@@ -300,5 +311,17 @@ describe('no-copied-constant', () => {
 
     expect(named.map(({ line }) => line)).toEqual([2, 3]);
     expect(namespace).toHaveLength(1);
+  });
+
+  it('follows re-exports four modules deep', () => {
+    const messages = reported(
+      "import * as chain from '../src/chain/entry';\nexpect(near(chain)).toBe(61);\nexpect(far(chain)).toBe(62);",
+    );
+
+    expect(messages.map(({ line }) => line)).toEqual([2]);
+  });
+
+  it('reports nothing for a test that holds no literal', () => {
+    expect(reported('run();')).toEqual([]);
   });
 });

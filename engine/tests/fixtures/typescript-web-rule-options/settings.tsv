@@ -5,3 +5,8 @@ no-route-without-auth/v3	[{"entries":["nest__fallback"]}]	no-route-without-auth.
 no-route-without-auth/v4	[{"entries":["route__requireAuth"]}]	no-route-without-auth.entries=["route__requireAuth"]
 no-sql-string-building/v1	[{"sqlLibrary":"kysely"}]	no-sql-string-building.sql-library=kysely
 require-http-timeout/v2	[{"projectDefaults":["axios","fetch"],"nodeFetchTimeout":false}]	require-http-timeout.fetch=	require-http-timeout.node-fetch-timeout=false	require-http-timeout.project-defaults=axios,fetch
+no-uncoerced-request-input/v1	[{"castsOnly":true}]	no-uncoerced-request-input.casts-only=true
+require-http-timeout/server-code	[{"fetch":"server-code"}]	require-http-timeout.fetch=server-code	require-http-timeout.node-fetch-timeout=	require-http-timeout.project-defaults=
+require-http-timeout/server-code-src/src/features/orders	[{"fetch":"server-code"}]	require-http-timeout.fetch=server-code	require-http-timeout.node-fetch-timeout=	require-http-timeout.project-defaults=
+require-http-timeout/server-code-app/app/api/orders	[{"fetch":"server-code"}]	require-http-timeout.fetch=server-code	require-http-timeout.node-fetch-timeout=	require-http-timeout.project-defaults=
+require-http-timeout/server-code-src/src/pages/api	[{"fetch":"server-code"}]	require-http-timeout.fetch=server-code	require-http-timeout.node-fetch-timeout=	require-http-timeout.project-defaults=

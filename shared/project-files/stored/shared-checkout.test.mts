@@ -7,12 +7,12 @@ import {
 } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { currentListing } from '../listing-cache.mts';
 import { projectFilePaths } from '../project-files.mts';
-import { ignoredFolders, listFolder, loadTree } from '../repository-listing.mts';
+import { ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
 import { listingStoreIn, STORED_LISTINGS_VARIABLE } from './stored-listings.mts';
 
 const { temporaryRoot, gitProject } = useProjectFixtures();
 
-const SOURCES = { ignored: ignoredFolders, load: loadTree, relist: listFolder };
+const SOURCES = { ignored: ignoredFolders, load: loadTree, relist: listFolders };
 
 function checkout(): string {
   const root = gitProject(
@@ -47,7 +47,7 @@ describe('the folders git reports as ignored', () => {
     mkdirSync(path.join(root, 'src', 'build'));
     writeFileSync(path.join(root, 'src', 'build', 'c.js'), '');
 
-    expect(ignoredFolders(root, 'src')).toEqual(['src/build']);
+    expect(ignoredFolders(root, ['src'])).toEqual(['src/build']);
   });
 });
 

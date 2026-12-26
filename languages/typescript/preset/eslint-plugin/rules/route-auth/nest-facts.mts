@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { type MemberCall } from '../events/emitter-creations.mts';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { importedBindings, type ImportedBinding } from '../security/imported-names.mts';
 import { nameOf, type VisitorKeys } from '../typed/node-views.mts';
 import { middlewareName } from './middleware-names.mts';
@@ -14,7 +13,8 @@ export type Facts = {
   readonly isAuth: boolean;
   readonly isPublic: boolean;
 };
-type NestHandler = Facts & { readonly node: TSESTree.MethodDefinition };
+export type MemberCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
+
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;
 
 const VERBS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'All', 'Options', 'Head']);
@@ -35,17 +35,16 @@ function isNestDecorator(decorator: TSESTree.Decorator, name: string, bindings: 
 function describeHandler(
   method: TSESTree.MethodDefinition,
   classDecorators: readonly TSESTree.Decorator[],
-): NestHandler {
+): Facts {
   const decorators = [...method.decorators, ...classDecorators].map(decoratorInfo);
   return {
-    node: method,
     shapes: new Set(decorators.filter((each) => each.isAuth).map((each) => each.shape)),
     isAuth: decorators.some((each) => each.isAuth),
     isPublic: decorators.some((each) => each.isPublic),
   };
 }
 
-function controllerHandlers(klass: ClassNode, bindings: Bindings): NestHandler[] {
+function controllerHandlers(klass: ClassNode, bindings: Bindings): Facts[] {
   const isController = klass.decorators.some((each) =>
     isNestDecorator(each, 'Controller', bindings),
   );
@@ -102,9 +101,9 @@ function appliesAuthMiddleware(node: TSESTree.Node): boolean {
 export function nestFacts(
   program: TSESTree.Program,
   visitorKeys: VisitorKeys,
-): { readonly handlers: NestHandler[]; readonly global: boolean } {
+): { readonly handlers: Facts[]; readonly global: boolean } {
   const bindings = importedBindings(program);
-  const handlers: NestHandler[] = [];
+  const handlers: Facts[] = [];
   let global = false;
   walk(program, visitorKeys, (node) => {
     if (

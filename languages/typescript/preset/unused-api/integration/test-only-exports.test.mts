@@ -138,7 +138,7 @@ it('uses them', () => { GET(); POST(); HomePage(); audit(); return metadata; });
 `,
 };
 
-function deadCode({
+async function deadCode({
   sources = SOURCES,
   manifest = PRIVATE_APP,
   policy = {},
@@ -173,9 +173,9 @@ function deadCode({
       baselineRoot: undefined,
       baselineMovesFile: undefined,
       mutationScope: undefined,
-      environment: {},
+      environment: process.env,
     };
-    return runDeadCode(options).filter(({ rule }) => rule === 'test-only-export');
+    return (await runDeadCode(options)).filter(({ rule }) => rule === 'test-only-export');
   } finally {
     vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
@@ -259,10 +259,10 @@ it('uses them', () => [handle(), stack(), unstack(), add(), drop()]);
 `,
 };
 
-let privateFindings: ReturnType<typeof deadCode>;
+let privateFindings: Awaited<ReturnType<typeof deadCode>>;
 
-beforeAll(() => {
-  privateFindings = deadCode();
+beforeAll(async () => {
+  privateFindings = await deadCode();
 });
 
 describe('exports and modules only tests import', () => {
@@ -287,18 +287,18 @@ describe('exports and modules only tests import', () => {
     );
   });
 
-  it('does not judge a published package, whose own tests count as callers', () => {
+  it('does not judge a published package, whose own tests count as callers', async () => {
     const manifest = { ...PRIVATE_APP, name: 'library', private: false, main: 'src/main/main.ts' };
 
-    expect(deadCode({ manifest })).toEqual([]);
+    expect(await deadCode({ manifest })).toEqual([]);
   });
 
-  it('honours an exception for the rule', () => {
+  it('honours an exception for the rule', async () => {
     const exceptions = [
       { rule: 'test-only-export', paths: ['src/main/shared.ts'], reason: 'kept' },
     ];
 
-    expect(symbols(deadCode({ policy: { exceptions } }))).toEqual([
+    expect(symbols(await deadCode({ policy: { exceptions } }))).toEqual([
       'src/main/builders.ts src/main/builders.ts',
       'src/main/colocated.ts colocatedTestOnly',
     ]);
@@ -306,10 +306,10 @@ describe('exports and modules only tests import', () => {
 });
 
 describe('exports that an entry re-exports', () => {
-  let reexportFindings: ReturnType<typeof deadCode>;
+  let reexportFindings: Awaited<ReturnType<typeof deadCode>>;
 
-  beforeAll(() => {
-    reexportFindings = deadCode({ sources: REEXPORTS });
+  beforeAll(async () => {
+    reexportFindings = await deadCode({ sources: REEXPORTS });
   });
 
   it('does not count a re-export as a use, however it is written or through whatever barrels', () => {
@@ -336,7 +336,7 @@ describe('exports that an entry re-exports', () => {
     expect(located?.location).toEqual({ line: 1 });
   });
 
-  it('counts the re-export of a published package, whose entry is public', () => {
+  it('counts the re-export of a published package, whose entry is public', async () => {
     const manifest = {
       ...PRIVATE_APP,
       name: 'library',
@@ -344,26 +344,30 @@ describe('exports that an entry re-exports', () => {
       exports: './src/main/main.ts',
     };
 
-    expect(deadCode({ sources: REEXPORTS, manifest })).toEqual([]);
+    expect(await deadCode({ sources: REEXPORTS, manifest })).toEqual([]);
   });
 
-  it('judges the private package of a workspace and not its published one', () => {
+  it('judges the private package of a workspace and not its published one', async () => {
     const policy = { layout: { sourceRoots: ['packages/lib/src', 'packages/app/src'] } };
-    const findings = deadCode({ sources: WORKSPACE, manifest: WORKSPACE['package.json'], policy });
+    const findings = await deadCode({
+      sources: WORKSPACE,
+      manifest: WORKSPACE['package.json'],
+      policy,
+    });
 
     expect(symbols(findings)).toEqual(['packages/app/src/cart.ts tallyCart']);
   });
 
-  it('leaves out what a framework plugin loads from an entry', () => {
+  it('leaves out what a framework plugin loads from an entry', async () => {
     const policy = { layout: { sourceRoots: ['src'] } };
 
-    expect(symbols(deadCode({ sources: NEXT, manifest: NEXT_APP, policy }))).toEqual([
+    expect(symbols(await deadCode({ sources: NEXT, manifest: NEXT_APP, policy }))).toEqual([
       'src/lib/audit.ts audit',
     ]);
   });
 
-  it('follows aliases and namespaces that production reads on, member by member', () => {
-    expect(symbols(deadCode({ sources: PASSED_ON }))).toEqual([
+  it('follows aliases and namespaces that production reads on, member by member', async () => {
+    expect(symbols(await deadCode({ sources: PASSED_ON }))).toEqual([
       'src/main/features/cart/cart.ts drop',
     ]);
   });

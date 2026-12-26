@@ -42,10 +42,18 @@ pub fn prepare(original: Tree) -> Prepared {
             hashes: Vec::new(),
         };
     }
-    let plain = if canonical.rewritten { &canonical.original } else { &tree };
+    let plain = if canonical.rewritten {
+        &canonical.original
+    } else {
+        &tree
+    };
     let mut nodes = Vec::new();
     pre_order(&tree, &mut nodes);
-    let labels = nodes.into_iter().filter(|node| !node.is("none")).map(|node| token_label(node)).collect();
+    let labels = nodes
+        .into_iter()
+        .filter(|node| !node.is("none"))
+        .map(|node| token_label(node))
+        .collect();
     let mut json = String::new();
     write_json(&mut json, &tree);
     Prepared {
@@ -60,9 +68,7 @@ pub fn prepare(original: Tree) -> Prepared {
 }
 
 pub fn parse_tree(line: &str) -> Result<Tree, serde_json::Error> {
-    let Some(line) = mapped_surrogates(line) else {
-        return Err(serde::de::Error::custom("the input holds characters reserved for lone surrogates"));
-    };
+    let line = mapped_surrogates(line);
     let mut input = serde_json::Deserializer::from_str(&line);
     input.disable_recursion_limit();
     let raw: RawNode = serde::Deserialize::deserialize(&mut input)?;
@@ -94,10 +100,17 @@ pub fn searchables(prepared: &mut [Prepared]) -> Vec<Option<Searchable>> {
 pub fn list_pairs(choices: &[Vec<usize>], units: &[Option<Searchable>]) -> (Vec<usize>, BTreeSet<(usize, usize)>) {
     let members: Vec<usize> = choices
         .iter()
-        .filter_map(|options| options.iter().copied().find(|index| units.get(*index).is_some_and(Option::is_some)))
+        .filter_map(|options| {
+            options
+                .iter()
+                .copied()
+                .find(|index| units.get(*index).is_some_and(Option::is_some))
+        })
         .collect();
-    let listed: Vec<&Searchable> =
-        members.iter().map(|index| units[*index].as_ref().expect("large unit")).collect();
+    let listed: Vec<&Searchable> = members
+        .iter()
+        .map(|index| units[*index].as_ref().expect("large unit"))
+        .collect();
     let pairs = candidate_pairs(&listed);
     (members, pairs)
 }

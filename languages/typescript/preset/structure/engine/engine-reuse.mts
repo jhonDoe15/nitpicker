@@ -1,13 +1,10 @@
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { structureOutput } from './structure-step.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
 import type { Converted, TreeNode, UnitFact } from '../reuse/near-duplicates/typed/tree-types.mts';
 import type { DefinitionFact, ExportFacts, ImportFact } from '../reuse/typed/syntax-types.mts';
-import {
-  engineOutput,
-  isListable,
-  type Environment,
-  type ListedFile,
-} from '../../../../../shared/engine/engine-files.mts';
+import type { Environment, ListedFile } from '../../../../../shared/engine/engine-files.mts';
 
 export type EngineFileFacts = {
   readonly path: string;
@@ -92,9 +89,8 @@ export function resolvedUnits(
 export function engineReuseFacts(
   files: readonly ListedFile[],
   environment: Environment,
-): Map<string, EngineFileFacts> | undefined {
-  const listed = files.filter((file) => isListable(file));
-  return engineOutput('typescript-reuse', { files: listed, environment }, (out) => {
+): Map<string, EngineFileFacts> | typeof UNANSWERED | undefined {
+  return structureOutput('typescript-reuse', { files, environment }, (out) => {
     const facts = new Map<string, EngineFileFacts>();
     for (const fact of readEngineLinesSync(out, parseLine)) {
       if (!isFileFacts(fact)) {

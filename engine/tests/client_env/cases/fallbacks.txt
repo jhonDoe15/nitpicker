@@ -1,0 +1,77 @@
+=== a_fallback_to_the_developers_machine_is_wrong_for_every_user
+--- lib/api.ts
+export const apiUrl = () => process.env.API_URL || 'http://localhost:4000'; //~ API_URL
+export const socketUrl = process.env.SOCKET_URL ?? 'ws://127.0.0.1:4001'; //~ SOCKET_URL
+export const site = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'; //~ VERCEL_URL
+--- app/view.tsx
+'use client';
+import { apiUrl, socketUrl, site } from '../lib/api';
+export const View = () => <a href={site} onClick={() => fetch(apiUrl())}>{socketUrl}</a>;
+=== the_usual_base_url_helper_that_asks_for_the_browser_first_is_fine
+--- lib/base-url.ts
+export function baseUrl() {
+  if (typeof window !== 'undefined') return window.location.origin;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return `http://localhost:${process.env.PORT ?? 3000}`;
+}
+--- app/view.tsx
+'use client';
+import { baseUrl } from '../lib/base-url';
+export const View = () => <button onClick={() => fetch(`${baseUrl()}/api/items`)}>load</button>;
+=== a_path_of_the_same_site_is_meant_for_the_browser
+--- app/view.tsx
+'use client';
+const base = process.env.API_ORIGIN ?? '/api';
+export const View = () => <button onClick={() => fetch(`${base}/items`)}>load</button>;
+=== an_address_that_only_contains_the_word_location_is_no_browser_value
+--- app/view.tsx
+'use client';
+export const api = process.env.API_HOST || 'https://allocations.example.com'; //~ API_HOST
+=== a_client_module_never_gets_the_value_so_its_fallback_always_wins
+--- app/view.tsx
+'use client';
+export const View = () => <h1>{process.env.SHOP_NAME || 'Shop'}</h1>; //~ SHOP_NAME
+=== a_shared_module_with_a_real_default_works_on_both_sides
+--- lib/limits.ts
+export const pageSize = Number(process.env.PAGE_SIZE ?? 20);
+export const cdn = process.env.CDN_URL || 'https://cdn.example.com';
+--- app/view.tsx
+'use client';
+import { pageSize, cdn } from '../lib/limits';
+export const View = () => <img src={`${cdn}/${pageSize}.png`} />;
+=== an_empty_fallback_hides_the_missing_value
+--- lib/token.ts
+export const mapToken = process.env.MAP_TOKEN ?? ''; //~ MAP_TOKEN
+--- app/view.tsx
+'use client';
+import { mapToken } from '../lib/token';
+export const View = () => <Map token={mapToken} />;
+=== a_default_for_development_leaves_production_without_a_value
+--- lib/api.ts
+export const api = process.env.NODE_ENV === 'development' ? 'http://localhost:4000' : process.env.API_URL; //~ API_URL
+--- app/view.tsx
+'use client';
+import { api } from '../lib/api';
+export const View = () => <button onClick={() => fetch(api)}>load</button>;
+=== a_flag_worked_out_in_a_shared_module_is_always_off_in_the_browser
+--- lib/flags.ts
+export const isPreview = process.env.VERCEL_ENV === 'preview'; //~ VERCEL_ENV
+--- app/view.tsx
+'use client';
+import { isPreview } from '../lib/flags';
+export const View = () => (isPreview ? <b>preview</b> : null);
+=== a_public_variable_on_either_side_serves_the_browser
+--- lib/api.ts
+export const a = process.env.NEXT_PUBLIC_API_URL ?? process.env.API_URL;
+export const b = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
+--- app/view.tsx
+'use client';
+import { a, b } from '../lib/api';
+export const View = () => <a href={a}>{b}</a>;
+=== code_that_asks_whether_there_is_a_process_expects_none
+--- lib/api.ts
+export const region = typeof process !== 'undefined' ? process.env.APP_REGION : undefined;
+--- app/view.tsx
+'use client';
+import { region } from '../lib/api';
+export const View = () => <p>{region}</p>;

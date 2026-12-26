@@ -1,24 +1,18 @@
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { probeJava } from '../../maven/programs/probe/java-probe-cache.mts';
 import { classSummaries } from '../classes/class-summary.mts';
-import {
-  languageLevelOf,
-  lintCompatibleOf,
-  lintCompilerOf,
-  posixOf as posix,
-} from '../typed/compiled/javac-views.mts';
+import { languageLevel, lintCompatible, lintCompiler } from '../javac/javac-options.mts';
+import { posix, inheritedLombokConfigs, lombokConfigs } from '../javac/lint-staging.mts';
 import { lombokPath } from './lint-arguments.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
-import { inheritedLombokConfigs, lombokConfigs } from './lint-staging.mts';
-import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
+import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const DIGEST = 'sha256';
-const lombokJars: (plan: LintPlan) => string[] = lombokPath;
 
 export const LINT_CACHE = 'javac-lint.txt';
 export const LINT_FINGERPRINT = 'javac-lint-fingerprint.txt';
@@ -32,41 +26,30 @@ type Summary = {
   readonly interfaces: readonly string[];
   readonly references: ReadonlySet<string>;
 };
-type Reuse = { readonly unchanged: ReadonlySet<string>; readonly kept: string };
+export type Reuse = { readonly unchanged: ReadonlySet<string>; readonly kept: string };
 type ReuseRequest = {
   readonly baselineRoot: string | undefined;
   readonly sources: readonly string[];
   readonly fingerprint: string;
   readonly reportPath: (file: string) => string;
 };
-const readSummaries: (directories: readonly string[]) => Summary[] = classSummaries;
 
-function javacVersion(javac: string, spawn: unknown = spawnSync): string {
+function javacVersion(javac: string, spawn: JavaSpawn = spawnSync): string {
   const result =
     spawn === spawnSync
       ? probeJava(javac, ['-version'], spawnSync)
-      : callUntyped(spawn, javac, ['-version'], { encoding: 'utf8' });
+      : spawn(javac, ['-version'], { encoding: 'utf8' });
   const lines = [fieldOf(result, 'stdout'), fieldOf(result, 'stderr')].join('').split(/\r?\n/u);
   return lines.filter((line) => line.startsWith('javac')).join('\n');
-}
-
-function insideRoot(root: string, entry: string): boolean {
-  const relative = path.relative(root, entry);
-  return !(relative.startsWith('..') || path.isAbsolute(relative));
 }
 
 function fileDigest(file: string): string {
   return createHash(DIGEST).update(readFileSync(file)).digest('hex');
 }
 
-function pathEntryDigest(file: string): string {
-  const directory = centralDirectory(file);
-  return directory.kind !== 'directory'
-    ? fileDigest(file)
-    : createHash(DIGEST)
-        .update(`zip ${String(statSync(file).size)}\0`)
-        .update(directory.bytes)
-        .digest('hex');
+function insideRoot(root: string, entry: string): boolean {
+  const relative = path.relative(root, entry);
+  return !(relative.startsWith('..') || path.isAbsolute(relative));
 }
 
 function directoryDigest(directory: string): string {
@@ -88,7 +71,7 @@ function entryDigest(root: string, entry: string): string {
   if (!existsSync(entry)) {
     return `${name} missing`;
   }
-  return `${name} ${statSync(entry).isDirectory() ? directoryDigest(entry) : pathEntryDigest(entry)}`;
+  return `${name} ${statSync(entry).isDirectory() ? directoryDigest(entry) : jarFacts.digestOf(entry)}`;
 }
 
 function digests(root: string, entries: readonly string[]): string[] {
@@ -99,13 +82,11 @@ export function lintFingerprint(plan: LintPlan): string {
   const sources = plan.sources.filter((source) => insideRoot(plan.root, source));
   const inputs = {
     javac: javacVersion(plan.javac, plan.spawn),
-    level: languageLevelOf(lintCompilerOf(plan)),
+    level: languageLevel(lintCompiler(plan)),
     encoding: plan.compiler.encoding ?? 'UTF-8',
-    args: lintCompatibleOf(lintCompilerOf(plan).args).map((arg) =>
-      arg.replaceAll(plan.root, '<root>'),
-    ),
+    args: lintCompatible(lintCompiler(plan).args).map((arg) => arg.replaceAll(plan.root, '<root>')),
     classpath: digests(plan.root, plan.classpath),
-    lombok: digests(plan.root, lombokJars(plan)),
+    lombok: digests(plan.root, lombokPath(plan)),
     lombokConfigs: digests(plan.root, lombokConfigs({ root: plan.root, sources })),
     inheritedLombokConfigs: inheritedLombokConfigs(plan.root).map((config) => fileDigest(config)),
   };
@@ -152,7 +133,7 @@ function dependentSources(
   if (changed.length === 0 || unchanged.length === 0) {
     return new Set();
   }
-  const summaries = readSummaries([classDirectory]);
+  const summaries = classSummaries([classDirectory]);
   const changedNames = withSubtypes(
     summaries,
     new Set(

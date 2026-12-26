@@ -132,7 +132,8 @@ describe('typed checks through the engine', () => {
 
   it('asks tsrs when no compiler is named and tsrs is installed', () => {
     const tsrs = path.join(folder, 'tsrs');
-    writeFileSync(tsrs, '');
+    writeFileSync(tsrs, '#!/bin/sh\nexit 0\n');
+    chmodSync(tsrs, 0o755);
     engine({ out: ANSWER });
 
     expect(run({ TSRS_BINARY: tsrs })).toEqual({

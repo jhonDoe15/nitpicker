@@ -20,6 +20,7 @@ const CASES: &[(&str, &[&str])] = &[
     ("escape", &[SOURCE_ROOT]),
     ("forwarding", &[SOURCE_ROOT]),
     ("hierarchy", &[SOURCE_ROOT]),
+    ("launchers", &[SOURCE_ROOT]),
     ("lifecycle", &[SOURCE_ROOT]),
     ("lombok", &[SOURCE_ROOT]),
     ("member-types", &[SOURCE_ROOT]),
@@ -87,14 +88,26 @@ fn types_and_modules_match_the_jvm_program_on_every_design_fixture() {
             failures.push(format!("{name}: {}", String::from_utf8_lossy(&run.stderr)));
             continue;
         }
-        let (got, expected) = (json(&facts), json(&tests.join(format!("fixtures/design-facts/{name}.json"))));
+        let (got, expected) = (
+            json(&facts),
+            json(&tests.join(format!("fixtures/design-facts/{name}.json"))),
+        );
         let header = (&got["schemaVersion"], &got["command"], &got["handBacks"]);
-        if header != (&Value::from(1), &Value::from("java-design-facts"), &Value::Array(Vec::new())) {
+        if header
+            != (
+                &Value::from(1),
+                &Value::from("java-design-facts"),
+                &Value::Array(Vec::new()),
+            )
+        {
             failures.push(format!("{name}: header {header:?}"));
         }
         for key in ["modules", "types"] {
             if got[key] != expected[key] {
-                failures.push(format!("{name} {key}:\n got      {}\n expected {}", got[key], expected[key]));
+                failures.push(format!(
+                    "{name} {key}:\n got      {}\n expected {}",
+                    got[key], expected[key]
+                ));
             }
         }
     }

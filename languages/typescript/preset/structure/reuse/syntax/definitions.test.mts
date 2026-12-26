@@ -38,6 +38,13 @@ describe('definition text', () => {
     expect(keyOf('const total = (a: number) => { return a + 1; };')).not.toBe(declaration);
   });
 
+  it('count the type annotation of an arrow function constant in its text', () => {
+    const [annotated] = definitionsOf('const total: Calc = (a: number) => a + 1;');
+
+    expect(annotated?.tokens.slice(0, 3)).toEqual(['Calc', 'a', ':']);
+    expect(annotated?.text).not.toBe(keyOf('const total = (a: number) => a + 1;'));
+  });
+
   it('compare type aliases by their type', () => {
     expect(keyOf('export type Id = { value: string };')).toBe(
       keyOf('type Id = {\n  value: string;\n}'),
@@ -278,5 +285,27 @@ describe('definition kinds', () => {
     );
 
     expect(definitions.map(({ component }) => component)).toEqual([true, true, true, false, false]);
+  });
+
+  it('leaves out named statements that define nothing to compare', () => {
+    expect(definitionsOf('export as namespace Foo;\nnamespace N {}\n', 'a.d.ts')).toEqual([]);
+  });
+
+  it('keeps the trimmed JSX text and marks a generator', () => {
+    const [view, steps] = definitionsOf(
+      'function View() {\n  return <p>  one\n   two </p>;\n}\nfunction* steps() {}\n',
+    );
+
+    expect(view?.tokens.filter((token) => token.startsWith('one'))).toEqual(['one two']);
+    expect(steps?.text).toBe('function:gen|{ }');
+  });
+
+  it.each([
+    ['function f() { function g(this: Window) {} }', 'function f() { function g() {} }'],
+    ['function f() { function g(this: Window, a) {} }', 'function f() { function g(a) {} }'],
+  ])('drops the this parameter of %s from the untyped tokens', (typed, plain) => {
+    expect(definitionsOf(typed)[0]?.untypedTokens).toEqual(
+      definitionsOf(plain, 'a.js')[0]?.untypedTokens,
+    );
   });
 });

@@ -1,11 +1,11 @@
 import { PER_TEST_START_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { integrationTestFiles } from '../../../../messages/isolation/unit-tests.mts';
-import { compareText as untypedCompareText } from '../../../../../../shared/paths/path-order.mts';
+import { compareText } from '../../../../../../shared/paths/path-order.mts';
 import { lineOf } from '../../scan/kotlin-source.mts';
 import { kotlinFiles } from '../../rules/kotlin-suppressions.mts';
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
 import { coroutineReports } from './coroutines/coroutine-reports.mts';
-import { discoverSuites, scanTestFile } from './discovery/test-units.mts';
+import { discoverSuites, testBodies, scanTestFile } from './discovery/test-units.mts';
 import { globalStateReports } from './global-state/global-state.mts';
 import { honestyReports } from './honesty/honesty-reports.mts';
 import { isolationReports } from './isolation/isolation.mts';
@@ -25,11 +25,8 @@ const CONTEXT_MARKERS = new RegExp(
   'u',
 );
 
-const compareText: (left: string, right: string) => number = untypedCompareText;
-const sourceFiles: (projectRoot: string, root: string) => string[] = kotlinFiles;
-
 function filesUnder(projectRoot: string, roots: readonly string[]): string[] {
-  return [...new Set(roots.flatMap((root) => sourceFiles(projectRoot, root)))].toSorted(
+  return [...new Set(roots.flatMap((root) => kotlinFiles(projectRoot, root)))].toSorted(
     compareText,
   );
 }
@@ -60,7 +57,10 @@ export function fileReports(
     ...coroutineReports(scanned, suites, project),
     ...floatEqualityReports(scanned, suites),
     ...globalStateReports(scanned, suites),
-    ...isolationReports(scanned, options),
+    ...isolationReports(scanned, {
+      ...options,
+      tests: testBodies(scanned, suites).map(({ body }) => body),
+    }),
     ...sharedStateReports(scanned, suites, project),
     ...perTestStarts(scanned, suites).map((entry) => ({
       ...entry,

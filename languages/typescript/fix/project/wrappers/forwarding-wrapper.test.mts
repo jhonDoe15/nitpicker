@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveLayoutFor } from '../../../preset/layout.mts';
 import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import { remainingFindings } from '../test-support/remaining-findings.mts';
 import { noForwardingWrapperRecipe as recipe } from './forwarding-wrapper.mts';
@@ -7,7 +8,7 @@ const projects = useFixtureProjects();
 const RULE = 'eslint/nitpicker/no-forwarding-wrapper';
 const TARGET = 'export function target(a: number) {\n  return a + 1;\n}\n';
 
-const LINT = { ruleId: 'no-forwarding-wrapper', typed: true } as const;
+const LINT = { ruleId: 'no-forwarding-wrapper', typesFor: resolveLayoutFor() } as const;
 
 describe('noForwardingWrapperRecipe', () => {
   it('is a review recipe of project scope', () => {

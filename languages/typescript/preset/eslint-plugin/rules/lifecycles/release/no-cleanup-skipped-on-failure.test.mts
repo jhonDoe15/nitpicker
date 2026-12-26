@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-cleanup-skipped-on-failure.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -15,8 +14,9 @@ const invalid = (build: Build, body: string, errors: { messageId: string }[]) =>
 });
 const ROUTE = ' An exception fits only when a failed release should abort the remaining ones.';
 
-tester.run('no-cleanup-skipped-on-failure', rule, {
+tester.run('no-cleanup-skipped-on-failure', {
   valid: [
+    inClass('if (this.ready) { this.a.log(); this.b.log(); }'),
     inClass('await this.producer.disconnect();'),
     inClass('try { await this.producer.disconnect(); } finally { this.producer = undefined; }'),
     inClass(
@@ -42,7 +42,21 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     },
     {
       filename,
+      code: 'hooks()(async () => { await a.close(); await b.close(); });',
+    },
+    {
+      filename,
       code: 'process.on("message", async () => { await a.close(); await b.close(); });',
+    },
+    inClass('const a = this.a; await a.close();'),
+    inClass('await this.a.close(); const done = true;'),
+    inClass('await Promise.all(tasks);'),
+    inClass('await Promise.all(run());'),
+    inClass('await Promise.all(this.items.filter(Boolean));'),
+    inClass('await Promise.all(this.items.map(release));'),
+    {
+      filename,
+      code: 'const tasks = { [async () => { await a.close(); await b.close(); }]: 1 };',
     },
   ],
   invalid: [
@@ -74,6 +88,10 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
         },
       ],
     },
+    ...['this.cache?.clear', 'this?.cache.clear', 'this.cache.clear'].map((reset) => ({
+      ...inClass(`await this.a.close(); ${reset}();`),
+      errors: [{ messageId: 'sequential', data: { release: 'this.a.close()', skipped: reset } }],
+    })),
     invalid(inClass, 'await this.a.close(); await this.b.close();', [{ messageId: 'sequential' }]),
     invalid(inClass, 'await this.a.close(); this.client = null;', [{ messageId: 'sequential' }]),
     invalid(inClass, 'await this.a?.close(); this.items.clear();', [{ messageId: 'sequential' }]),
@@ -121,5 +139,24 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
       code: 'const dispose = async () => { await a.close(); await b.close(); };',
       errors: [{ messageId: 'sequential' }],
     },
+    {
+      filename,
+      code: 'api.close = async () => { await a.close(); await b.close(); };',
+      errors: [{ messageId: 'sequential' }],
+    },
+    {
+      filename,
+      code: 'let stop; stop = async () => { await a.close(); await b.close(); };',
+      errors: [{ messageId: 'sequential' }],
+    },
+  ],
+});
+
+tester.run('no-cleanup-skipped-on-failure: assignments between the releases', {
+  valid: [inClass('await this.a.close(); this.state = next();')],
+  invalid: [
+    invalid(inClass, 'await this.a.close(); this.state = next(); await this.b.close();', [
+      { messageId: 'sequential' },
+    ]),
   ],
 });

@@ -1,4 +1,5 @@
 //! The structure checks of the TypeScript preset: the same facts the Node analyzer hands to the shared rules.
+mod callbacks;
 pub mod literals;
 pub mod metrics;
 pub mod names;
@@ -18,6 +19,8 @@ pub struct FunctionEntry {
     pub end: u32,
     pub lines: u32,
     pub parameters: u32,
+    #[serde(rename = "fixedByType", skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_by_type: bool,
     pub statements: u32,
     #[serde(rename = "maxControlNesting")]
     pub max_control_nesting: u32,
@@ -73,7 +76,11 @@ pub fn analyze_source(file: &ParsedFile, display: &str) -> Result<SourceAnalysis
     let shape = shape::Shape { file, tree: &tree };
     let names = names::function_names(&shape);
     let (functions, classes) = metrics::entries(&shape, &names, display);
-    Ok(SourceAnalysis { lines: file.lines.count(), functions, classes })
+    Ok(SourceAnalysis {
+        lines: file.lines.count(),
+        functions,
+        classes,
+    })
 }
 
 /// `files` pairs the path to read with the path to report, in the order the report lists them.
@@ -87,10 +94,21 @@ pub fn analyze_files(files: &[(String, String)]) -> Analysis {
                 let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
                 with_parsed(path, text, |file| analyze_source(file, display))
             };
-            crate::engine::guard::file("typescript-structure", display, analyzed).and_then(|analyzed| analyzed).map_err(|reason| Unparsed { file: display.clone(), reason })
+            crate::engine::guard::file("typescript-structure", display, analyzed)
+                .and_then(|analyzed| analyzed)
+                .map_err(|reason| Unparsed {
+                    file: display.clone(),
+                    reason,
+                })
         })
         .collect();
-    let mut analysis = Analysis { summary: Summary { files: files.len(), ..Summary::default() }, ..Analysis::default() };
+    let mut analysis = Analysis {
+        summary: Summary {
+            files: files.len(),
+            ..Summary::default()
+        },
+        ..Analysis::default()
+    };
     for result in per_file {
         match result {
             Ok(source) => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseTestEvents } from '../typed/go-readers.mts';
-import { raceUnavailable } from '../typed/go-report-readers.mts';
-import { raceOnlyFailures } from './race-run.mts';
+import { parseTestEvents } from '../test-output/test-events.mts';
+import { raceUnavailable, raceOnlyFailures } from './race-run.mts';
 
 const event = (fields: object) => JSON.stringify({ Package: 'example.com/shop', ...fields });
 
@@ -115,5 +114,34 @@ describe('race run', () => {
       'go test -race ran past the time limit, so the tests ran again without it.',
       undefined,
     ]);
+  });
+});
+
+describe('a race run that could not be repeated', () => {
+  it('says why the detector was left out after a start failure', () => {
+    expect(raceUnavailable({ error: Object.assign(new Error('denied'), { code: 'EACCES' }) })).toBe(
+      'go test -race could not finish (denied), so the tests ran again without it.',
+    );
+  });
+
+  it('counts no failure as passing when the rerun printed no events', () => {
+    expect(raceOnlyFailures(runWith([], []), RACED_RUN)).toEqual([]);
+  });
+});
+
+describe('a race run whose events leave fields out', () => {
+  it('finds no broken race runtime in a build output event without a package', () => {
+    const stdout = [
+      JSON.stringify({ Action: 'build-output', Output: 'vendored.go:3: broken\n' }),
+      JSON.stringify({ Action: 'build-output', ImportPath: 'runtime/race' }),
+    ].join('\n');
+
+    expect(raceUnavailable({ status: 1, stdout, stderr: '' })).toBeUndefined();
+  });
+
+  it('keeps the failures when the run without the detector prints nothing', () => {
+    const silent = { ...runWith([], []), spawn: () => ({ status: 1 }) };
+
+    expect(raceOnlyFailures(silent, RACED_RUN)).toEqual([]);
   });
 });

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-tri-state-boolean.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function flagged(code: string, name: string, options?: unknown[]) {
   };
 }
 
-tester.run('no-tri-state-boolean', rule, {
+tester.run('no-tri-state-boolean', {
   valid: [
     'export function run(force: boolean) { return force; }',
     'export function run(force = false) { return force; }',
@@ -46,9 +45,11 @@ tester.run('no-tri-state-boolean', rule, {
       code: '/** @typedef {object} Options\n * @property {boolean} [verbose] */\n',
       options: [{ jsdoc: true }],
     },
+    'export function run(...flags: (boolean | undefined)[]) { return flags; }',
   ],
   invalid: [
     flagged('export type Options = { force?: boolean };', '`force`'),
+    flagged('export class Check { [Symbol.iterator]?: boolean; }', '`this member`'),
     flagged('export function run(options: { force?: boolean }) { return options; }', '`force`'),
     flagged('export class Check { enabled?: boolean; }', '`enabled`'),
     flagged('export function run(force: boolean | undefined) { return force; }', '`force`'),
@@ -61,6 +62,7 @@ tester.run('no-tri-state-boolean', rule, {
       '`force`',
     ),
     flagged('export const run = (force?: boolean) => force;', '`force`'),
+    flagged('export class Check { constructor(private force?: boolean) {} }', '`force`'),
     flagged('export function run(): boolean | undefined { return undefined; }', 'The return value'),
     flagged(
       'export async function run(): Promise<boolean | undefined> { return undefined; }',

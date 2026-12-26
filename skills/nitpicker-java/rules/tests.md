@@ -75,6 +75,15 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   setter of a project class. Set it through junit-pioneer (`@SetSystemProperty`, `@RestoreSystemProperties`,
   `@DefaultLocale`, `@DefaultTimeZone`) or system-stubs, or save the old value and restore it in `finally` or
   `@AfterEach`/`@AfterAll`.
+- Test through the interface: never read a private field or call a private method with `ReflectionTestUtils`
+  (`ReflectionOnPrivateMemberInTest`).
+- Keep `@Scheduled` timers off in context tests (`LiveScheduledJobInTest`): put `@EnableScheduling` behind a
+  property that the test settings set to `false`, then run the job by hand in the test.
+- Wait for work that runs on another thread before you verify it (`UnawaitedAsyncVerificationInTest`):
+  `verify(mailer, timeout(5000)).send(any())`, and `after(..)` for `never()`.
+- A test that runs `git` in a folder of its own removes git's variables from the process first
+  (`GitWithInheritedEnvironmentInTest`): `builder.environment().keySet().removeIf(name -> name.startsWith("GIT_"))`. Under a
+  git hook `GIT_DIR` would point the command at your own repository.
 - No real clock, unseeded randomness or network in tests (`RealClockInTest`, `RandomInTest`, `NetworkInTest`): pass the
   subject a `Clock.fixed(...)` or a fixed `Instant` instead of `Instant.now()`/`LocalDate.now()`/
   `System.currentTimeMillis()`; use `new Random(42)` and fixed values instead of `new Random()`, `Math.random()` or
@@ -94,6 +103,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Give each test its own temp files (`SharedTempPathInTest`): write inside a `@TempDir` directory or a file from
   `Files.createTempFile`, never a fixed name under `java.io.tmpdir` or `/tmp`, or a name that only adds the
   process id. Parallel tests and a second build write the same file, and one deletes the other's.
+- Pin the image of a container (`MovingImageInTest`): `new PostgreSQLContainer<>("postgres:17.2")`, never a published
+  image with no tag or `:latest`, which runs whatever the registry published last.
 - Do not expect an order from a hash collection, a directory listing or reflection (`HashOrderAssertedInTest`):
   for a `HashSet`, `Set.of`, `Collectors.toSet()`, a `HashMap` view, `File.list()` or `getDeclaredMethods()`, use
   `containsExactlyInAnyOrder(...)`, compare with a `Set`, or sort first; `containsExactly("a", "b")` and

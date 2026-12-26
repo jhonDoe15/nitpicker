@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 
 type Api = typeof TypeScript;
 
@@ -85,21 +85,22 @@ function isExportedStatement(ts: Api, node: TypeScript.Declaration): boolean {
   return (flags & (ts.ModifierFlags.Export | ts.ModifierFlags.Default)) !== 0;
 }
 
-function isPublicFunction(
+function isExportedFunction(
   ts: Api,
   sourceFile: TypeScript.SourceFile,
-  fn: TypeScript.Node,
+  fn: TypeScript.FunctionDeclaration,
 ): boolean {
-  const { parent } = fn;
-  if (ts.isMethodDeclaration(fn) || ts.isConstructorDeclaration(fn) || ts.isAccessor(fn)) {
-    return (ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Private) === 0;
-  }
-  if (ts.isFunctionDeclaration(fn)) {
-    return (
-      isExportedStatement(ts, fn) ||
-      (fn.name !== undefined && exportedByName(ts, sourceFile, fn.name.text))
-    );
-  }
+  return (
+    isExportedStatement(ts, fn) ||
+    (fn.name !== undefined && exportedByName(ts, sourceFile, fn.name.text))
+  );
+}
+
+function isExportedExpression(
+  ts: Api,
+  sourceFile: TypeScript.SourceFile,
+  parent: TypeScript.Node,
+): boolean {
   if (ts.isExportAssignment(parent)) {
     return true;
   }
@@ -107,6 +108,19 @@ function isPublicFunction(
     return isExportedStatement(ts, parent) || exportedByName(ts, sourceFile, parent.name.text);
   }
   return false;
+}
+
+function isPublicFunction(
+  ts: Api,
+  sourceFile: TypeScript.SourceFile,
+  fn: TypeScript.Node,
+): boolean {
+  if (ts.isMethodDeclaration(fn) || ts.isConstructorDeclaration(fn) || ts.isAccessor(fn)) {
+    return (ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Private) === 0;
+  }
+  return ts.isFunctionDeclaration(fn)
+    ? isExportedFunction(ts, sourceFile, fn)
+    : isExportedExpression(ts, sourceFile, fn.parent);
 }
 
 function nodeAt(ts: Api, sourceFile: TypeScript.SourceFile, position: number): TypeScript.Node {

@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DUPLICATES_REPORT } from '../../../../core/tooling/jscpd/run-jscpd.mts';
-import { execute, failure, probeVersion } from './python-process.mts';
+import { DUPLICATES_REPORT, jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { execute, failure, probeVersion, probe } from './processes/python-process.mts';
 import type {
   ProcessContext,
   SpawnFunction,
@@ -10,8 +10,7 @@ import type {
   SpawnResult,
 } from './typed/process-types.mts';
 import { PYTEST_SCRIPT } from './python-test-runner.mts';
-import { mutationVersions, toolVersions } from '../python-tools.mts';
-import { runPythonTools } from '../typed/runner/runner-views.mts';
+import { mutationVersions, toolVersions, runPythonTools } from '../python-tools.mts';
 import {
   callsLog,
   contextFor,
@@ -21,12 +20,8 @@ import {
   setEnvironment,
   temporaryRoot,
 } from './test-support/python-tools-project.mts';
-import {
-  jscpdVersion,
-  linkSentence,
-  probe,
-  runsOf,
-} from '../test-support/views/tools-test-views.mts';
+import { runsOf } from '../test-support/views/tools-test-views.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 
 afterEach(restoreTemporaryState);
 

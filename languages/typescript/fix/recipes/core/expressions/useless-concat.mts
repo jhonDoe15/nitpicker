@@ -14,12 +14,14 @@ function isConcat(node: TSESTree.Node): node is TSESTree.BinaryExpression {
 
 function innermost(node: TSESTree.Node, side: 'left' | 'right'): TSESTree.Node {
   const chain = [node];
+  let last = node;
   for (const current of chain) {
+    last = current;
     if (isConcat(current)) {
       chain.push(side === 'left' ? current.right : current.left);
     }
   }
-  return chain.at(-1) ?? node;
+  return last;
 }
 
 function pieceOf(node: TSESTree.Node): Piece | undefined {
@@ -31,10 +33,10 @@ function pieceOf(node: TSESTree.Node): Piece | undefined {
     : undefined;
 }
 
-function valueOf(piece: Piece): string | undefined {
+function valueOf(piece: Piece): string {
   return piece.type === AST_NODE_TYPES.Literal
     ? piece.value
-    : (piece.quasis[0]?.value.cooked ?? undefined);
+    : piece.quasis.map(({ value }) => value.cooked).join('');
 }
 
 function lineLength(text: string, offset: number): number {
@@ -69,10 +71,7 @@ function sidesOf(node: TSESTree.Node): Sides | undefined {
 function declinedJoin({ text, sourceCode }: CoreRequest, sides: Sides): string | undefined {
   const { concat, left, right } = sides;
   const raws = [left, right].map(({ range }) => text.slice(...range));
-  if (
-    [left, right].some((piece) => valueOf(piece) === undefined) ||
-    raws.some(hasLineContinuation)
-  ) {
+  if (raws.some(hasLineContinuation)) {
     return 'a literal continues over a line break';
   }
   const range = { start: left.range[0], end: right.range[1] };
@@ -84,7 +83,7 @@ function declinedJoin({ text, sourceCode }: CoreRequest, sides: Sides): string |
     : 'a parenthesis sits between the literals';
 }
 
-function joined(request: CoreRequest): CorePlan {
+export function joined(request: CoreRequest): CorePlan {
   const sides = sidesOf(request.node);
   if (sides === undefined) {
     return { declined: 'a side is not a plain string or a template without expressions' };

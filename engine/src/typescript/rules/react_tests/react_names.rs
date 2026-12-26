@@ -2,11 +2,18 @@
 use super::static_name;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const REACT: &str = "react";
 const LOADERS: &[&str] = &["require", "importActual", "requireActual"];
-const WRAPPERS: &[&str] = &["ChainExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
+const WRAPPERS: &[&str] = &[
+    "ChainExpression",
+    "TSAsExpression",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+];
 
 fn inner(node: Node) -> Option<Node> {
     if node.is("AwaitExpression") {
@@ -15,7 +22,9 @@ fn inner(node: Node) -> Option<Node> {
     if WRAPPERS.contains(&node.kind()) {
         return node.node("expression");
     }
-    let default = node.is("MemberExpression") && !node.flag("computed") && node.node("property").and_then(|property| property.name()).as_deref() == Some("default");
+    let default = node.is("MemberExpression")
+        && !node.flag("computed")
+        && node.node("property").and_then(|property| property.name()).as_deref() == Some("default");
     if default { node.node("object") } else { None }
 }
 
@@ -30,7 +39,9 @@ fn loads_react(node: Node) -> bool {
     if !node.is("CallExpression") {
         return false;
     }
-    let Some(callee) = node.node("callee") else { return false };
+    let Some(callee) = node.node("callee") else {
+        return false;
+    };
     let name = if callee.is("Identifier") {
         callee.name()
     } else if callee.is("MemberExpression") && !callee.flag("computed") {
@@ -38,7 +49,8 @@ fn loads_react(node: Node) -> bool {
     } else {
         None
     };
-    name.is_some_and(|name| LOADERS.contains(&name.as_ref())) && is_react_literal(node.list("arguments").first().copied().flatten())
+    name.is_some_and(|name| LOADERS.contains(&name.as_ref()))
+        && is_react_literal(node.list("arguments").first().copied().flatten())
 }
 
 pub fn is_react_expression(node: Option<Node>, names: &HashSet<String>) -> bool {
@@ -53,28 +65,51 @@ pub fn is_react_expression(node: Option<Node>, names: &HashSet<String>) -> bool 
 }
 
 fn imported_names(statement: Node) -> Vec<String> {
-    let local = |node: Node| node.node("local").and_then(|local| local.name()).map(|name| name.into_owned());
+    let local = |node: Node| node.node("local").and_then(|local| local.name()).map(Cow::into_owned);
     if statement.is("TSImportEqualsDeclaration") {
-        let reference = statement.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"));
+        let reference = statement
+            .node("moduleReference")
+            .filter(|reference| reference.is("TSExternalModuleReference"));
         let react = is_react_literal(reference.and_then(|reference| reference.node("expression")));
-        return statement.node("id").and_then(|id| id.name()).filter(|_| react).map(|name| name.into_owned()).into_iter().collect();
+        return statement
+            .node("id")
+            .and_then(|id| id.name())
+            .filter(|_| react)
+            .map(Cow::into_owned)
+            .into_iter()
+            .collect();
     }
     if !statement.is("ImportDeclaration") || !is_react_literal(statement.node("source")) {
         return Vec::new();
     }
-    let whole = |specifier: &Node| !specifier.is("ImportSpecifier") || specifier.node("imported").and_then(|imported| imported.name()).as_deref() == Some("default");
-    statement.nodes("specifiers").into_iter().filter(whole).filter_map(local).collect()
+    let whole = |specifier: &Node| {
+        !specifier.is("ImportSpecifier")
+            || specifier
+                .node("imported")
+                .and_then(|imported| imported.name())
+                .as_deref()
+                == Some("default")
+    };
+    statement
+        .nodes("specifiers")
+        .into_iter()
+        .filter(whole)
+        .filter_map(local)
+        .collect()
 }
 
 /// `reactBindingNames`: the seed, what the file imports as React, and every variable set to one of those.
 pub fn binding_names(view: &View, seed: &[&str]) -> HashSet<String> {
-    let mut names: HashSet<String> = seed.iter().map(|name| name.to_string()).collect();
+    let mut names: HashSet<String> = seed.iter().map(ToString::to_string).collect();
     names.extend(view.nodes().flat_map(imported_names));
-    let mut declarators: Vec<Node> = view.nodes().filter(|node| node.is("VariableDeclarator") && node.node("id").is_some_and(|id| id.is("Identifier"))).collect();
-    declarators.sort_by_key(|declarator| declarator.start());
+    let mut declarators: Vec<Node> = view
+        .nodes()
+        .filter(|node| node.is("VariableDeclarator") && node.node("id").is_some_and(|id| id.is("Identifier")))
+        .collect();
+    declarators.sort_by_key(Node::start);
     for declarator in declarators {
         if is_react_expression(declarator.node("init"), &names) {
-            names.extend(declarator.node("id").and_then(|id| id.name()).map(|name| name.into_owned()));
+            names.extend(declarator.node("id").and_then(|id| id.name()).map(Cow::into_owned));
         }
     }
     names

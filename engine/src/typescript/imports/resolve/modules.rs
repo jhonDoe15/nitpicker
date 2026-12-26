@@ -7,21 +7,23 @@ use std::path::{Path, PathBuf};
 
 const MODULE_FOLDERS: [&str; 2] = ["node_modules", "node_modules/@types"];
 
-/// `matchStar` of tsconfig-paths, including its slice that keeps the pattern's suffix in the match.
+/// `matchStar` of tsconfig-paths, including its slice that keeps the pattern's suffix in the match. It counts as
+/// JavaScript does, in UTF-16 units.
 fn match_star(pattern: &str, search: &str) -> Option<String> {
-    if search.len() < pattern.len() {
+    let units: Vec<u16> = search.encode_utf16().collect();
+    if units.len() < pattern.encode_utf16().count() {
         return None;
     }
     if pattern == "*" {
         return Some(search.to_string());
     }
-    let star = pattern.find('*')?;
-    let (prefix, suffix) = (&pattern[..star], &pattern[star + 1..]);
+    let (prefix, suffix) = pattern.split_once('*')?;
     if !search.starts_with(prefix) || !search.ends_with(suffix) {
         return None;
     }
-    let end = (star + search.len() - suffix.len()).min(search.len());
-    Some(search[star..end].to_string())
+    let start = prefix.encode_utf16().count();
+    let end = (start + units.len() - suffix.encode_utf16().count()).min(units.len());
+    Some(String::from_utf16_lossy(&units[start..end]))
 }
 
 /// `removeExtension` of tsconfig-paths: everything before the last dot, or the whole path when that is empty.
@@ -33,7 +35,7 @@ fn without_extension(path: &str) -> String {
 }
 
 fn main_field(description: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(description).ok()?;
+    let text = crate::engine::encoding::read_typescript(description).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
     value.get("main")?.as_str().map(str::to_string)
 }
@@ -64,10 +66,10 @@ impl Resolver {
         for folder in dir.ancestors() {
             for modules in MODULE_FOLDERS {
                 let address = folder.join(modules);
-                if address.is_dir() {
-                    if let Some(found) = self.in_module_folder(&address, name)? {
-                        return Ok(Some(found));
-                    }
+                if address.is_dir()
+                    && let Some(found) = self.in_module_folder(&address, name)?
+                {
+                    return Ok(Some(found));
                 }
             }
         }
@@ -77,10 +79,10 @@ impl Resolver {
     fn in_module_folder(&self, address: &Path, name: &str) -> Step {
         let (module, rest) = split(name);
         let package = normalized(&address.join(module));
-        if rest.is_none() {
-            if let Some(found) = self.as_file(&package)? {
-                return Ok(Some(found));
-            }
+        if rest.is_none()
+            && let Some(found) = self.as_file(&package)?
+        {
+            return Ok(Some(found));
         }
         if !package.is_dir() {
             return Ok(None);
@@ -103,7 +105,11 @@ impl Resolver {
             return Err(());
         }
         for entry in mapping {
-            let star = if entry.pattern == name { Some(String::new()) } else { match_star(&entry.pattern, name) };
+            let star = if entry.pattern == name {
+                Some(String::new())
+            } else {
+                match_star(&entry.pattern, name)
+            };
             let Some(star) = star else { continue };
             if star.contains('$') {
                 return Err(());
@@ -145,7 +151,10 @@ impl Resolver {
             }
         }
         let index = base.join("index");
-        let indexed = self.extensions.iter().any(|extension| with_extension(&index, extension).is_file());
+        let indexed = self
+            .extensions
+            .iter()
+            .any(|extension| with_extension(&index, extension).is_file());
         Ok(indexed.then(|| base.to_path_buf()))
     }
 }

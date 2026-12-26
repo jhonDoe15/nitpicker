@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-non-latin1-header-value.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,10 +6,11 @@ function flagged(code: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId: 'encodeHeader' })) };
 }
 
-tester.run('no-non-latin1-header-value', rule, {
+tester.run('no-non-latin1-header-value', {
   valid: [
     { code: 'res.setHeader("x-file-path", encodeURI(file.relative));' },
     { code: 'res.setHeader("content-type", "text/html");' },
+    { code: 'build().set("x-name", name);' },
     { code: 'res.setHeader("x-count", String(items.length));' },
     { code: 'res.setHeader("x-token", token);' },
     { code: 'res.setHeader("x-count", data);' },
@@ -25,6 +25,11 @@ tester.run('no-non-latin1-header-value', rule, {
     { code: 'res.setHeader("x-url", req.url);' },
     { code: 'headers.set("x-name", name);' },
     { code: 'res.writeHead(200, { "content-length": body.length });' },
+    { code: 'res[method]("x-path", file.path);' },
+    { code: 'res.setHeader("x-data", cache[key]);' },
+    { code: 'res.setHeader("x-json", JSON[method](data));' },
+    { code: 'res.setHeader("x-rel", path[method](root, file));' },
+    { code: 'res.setHeader("x-rel", other.data[field].token);' },
   ],
   invalid: [
     flagged(
@@ -42,5 +47,10 @@ tester.run('no-non-latin1-header-value', rule, {
     flagged('const h = new Headers({ "x-path": pathname });'),
     flagged('res.setHeader("x-rel", path.relative(root, file));'),
     flagged('axios.get(url, { headers: { "x-file": "a" + filename } });'),
+    flagged('res.setHeader("x-name", req.query[field]);'),
+    flagged('res.setHeader("x-name", req[part].query.name);'),
+    flagged('res.setHeader("x-path", file.path || "");'),
+    flagged('res.setHeader(headerName, file.relative);'),
+    flagged('fetch(url, { headers: { [headerName]: file.path } });'),
   ],
 });

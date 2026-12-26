@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import type { Linter } from 'eslint';
 import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -23,6 +23,8 @@ import {
   unionForms,
   type ConfigEntry,
 } from './typed/active-rules.mts';
+
+import { jsonFile } from '../../../shared/values/json/json-file.mts';
 
 const run = promisify(execFile);
 const INVENTORY_FILE = new URL('./eslint-inventory.json', import.meta.url);
@@ -164,25 +166,26 @@ export async function inventoryOfConfigs({
     )
   ).flat();
   const plugins = new Map(active.flatMap(({ plugins: found }) => Object.entries(found)));
-  const ids = [...new Set(active.map(({ id }) => id))].sort();
+  const rulesById = [...Map.groupBy(active, (rule) => rule.id)];
   return Object.fromEntries(
-    ids.map((id) => {
-      const own = active.filter((rule) => rule.id === id);
-      return [
-        id,
-        {
-          tools: [...new Set(own.map(({ tool }) => tool))],
-          forms: unionForms(own.flatMap(({ forms }) => forms)),
-          ...metaOf(ruleOf(plugins, id)),
-        },
-      ];
-    }),
+    rulesById
+      .toSorted(([left], [right]) => (left < right ? -1 : 1))
+      .map(([id, own]) => {
+        return [
+          id,
+          {
+            tools: [...new Set(own.map(({ tool }) => tool))],
+            forms: unionForms(own.flatMap(({ forms }) => forms)),
+            ...metaOf(ruleOf(plugins, id)),
+          },
+        ];
+      }),
   );
 }
 
-export function variantProject(variant: string): string {
+export function variantProject(variant: string, project = variantOf(variant).project): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-rule-reference-'));
-  for (const [name, text] of Object.entries(variantOf(variant).project)) {
+  for (const [name, text] of Object.entries(project)) {
     const file = path.resolve(root, name);
     if (!file.startsWith(root + path.sep)) {
       throw new Error(`The project file ${name} is outside the project`);
@@ -207,9 +210,7 @@ async function liveInventoryOf(variant: string): Promise<VariantInventory> {
       env: variantEnvironment(root),
       timeout: TOOL_TIMEOUT_MS,
     });
-    const inventory: unknown = JSON.parse(
-      await readFile(path.join(root, INVENTORY_OUTPUT), 'utf8'),
-    );
+    const inventory = jsonFile(path.join(root, INVENTORY_OUTPUT));
     return variantInventoryOf(inventory);
   } finally {
     await rm(root, { recursive: true, force: true });

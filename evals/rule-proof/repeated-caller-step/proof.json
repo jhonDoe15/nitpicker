@@ -1,0 +1,74 @@
+{
+  "issue": 4999,
+  "language": "typescript",
+  "rules": ["repeated-caller-step"],
+  "expect": "Reports a function whose callers all add the same step to its result, so the step belongs inside it. No wrong reports.",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/unused-result/findings.mts",
+    "{dir}",
+    "{list}",
+    "{out}",
+    "repeated-caller-step",
+    "every-folder"
+  ],
+  "gate": ["eslint-lint"],
+  "cases": [
+    {
+      "name": "outline",
+      "kind": "sample",
+      "repo": "https://github.com/outline/outline",
+      "commit": "00b124d03c1e82baea84ff032a36950be5e2189e",
+      "files": ["."]
+    },
+    {
+      "name": "formbricks",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "e8c9b324f40f61a32dd6bbd9270caaf2b82fd777",
+      "files": ["apps", "packages"]
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "repo": "https://github.com/openstatusHQ/openstatus",
+      "commit": "3836510556f349550ae6a1e2c67a70eeeb001f74",
+      "files": ["apps", "packages"]
+    },
+    {
+      "name": "umami",
+      "kind": "sample",
+      "repo": "https://github.com/umami-software/umami",
+      "commit": "38aa19f4992d407b6b95aefa2eb9dfe7c65a3cce",
+      "files": ["."]
+    },
+    {
+      "name": "linkwarden",
+      "kind": "sample",
+      "repo": "https://github.com/linkwarden/linkwarden",
+      "commit": "29341fa7bbb54f1b11cde9c6a15d9e9def8b473f",
+      "files": ["apps", "packages"]
+    },
+    {
+      "name": "outline-csrf-token",
+      "kind": "seeded",
+      "repo": "https://github.com/outline/outline",
+      "commit": "00b124d03c1e82baea84ff032a36950be5e2189e",
+      "files": [
+        "app/utils/csrf.ts",
+        "app/utils/ApiClient.ts",
+        "app/components/primitives/Form.tsx",
+        "app/scenes/Login/components/PasskeyAuthenticationProvider.tsx",
+        "package.json",
+        "tsconfig.json"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "app/utils/csrf.ts",
+          "lines": [10, 10]
+        }
+      ]
+    }
+  ]
+}

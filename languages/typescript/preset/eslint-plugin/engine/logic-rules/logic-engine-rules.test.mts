@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixesOnEngine, isTypedOnEngine, runsOnEngine } from '../engine-requests.mts';
+import { isTypedOnEngine, runsOnEngine } from '../engine-requests.mts';
 import { LOGIC_ENGINE_RULES } from './logic-engine-rules.mts';
 
 const rules = new Map(LOGIC_ENGINE_RULES);
@@ -30,11 +30,10 @@ describe('logic rules on the engine', () => {
   });
 
   it.each(['simpler-boolean-logic', 'shorter-boolean-logic'])(
-    'runs %s on the typed engine pass, fixes included',
+    'runs %s on the typed engine pass',
     (name) => {
       expect(runsOnEngine([`nitpicker/${name}`, 'error'])).toBe(true);
       expect(isTypedOnEngine(`nitpicker/${name}`)).toBe(true);
-      expect(fixesOnEngine(`nitpicker/${name}`)).toBe(true);
     },
   );
 });

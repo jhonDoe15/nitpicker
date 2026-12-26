@@ -22,7 +22,7 @@ fn class(name: &str, superclass: Option<&str>, interfaces: &[&str]) -> ClassInfo
     ClassInfo {
         name: name.to_string(),
         superclass: superclass.map(String::from),
-        interfaces: interfaces.iter().map(|name| name.to_string()).collect(),
+        interfaces: interfaces.iter().map(ToString::to_string).collect(),
         ..ClassInfo::default()
     }
 }
@@ -31,7 +31,10 @@ fn class(name: &str, superclass: Option<&str>, interfaces: &[&str]) -> ClassInfo
 fn without_a_view_everything_is_visible() {
     let index = loaded(None);
     assert!(index.seen(LIB_CLASS));
-    assert_eq!(index.get_seen(LIB_CLASS).map(|found| found.name.as_str()), Some(LIB_CLASS));
+    assert_eq!(
+        index.get_seen(LIB_CLASS).map(|found| found.name.as_str()),
+        Some(LIB_CLASS)
+    );
 }
 
 #[test]
@@ -53,9 +56,9 @@ fn a_listed_entry_that_does_not_exist_matches_literally_and_others_stay_hidden()
     let other = PathBuf::from("/no/such/entry");
     assert!(!loaded(Some(std::slice::from_ref(&other))).seen(LIB_CLASS));
     let mut index = TypeIndex::default();
-    index.set_view(&[other.clone()]);
+    index.set_view(std::slice::from_ref(&other));
     index.load_binaries(&[other]);
-    assert_eq!(index.binary_classes, 0);
+    assert_eq!(index.binary_classes(), 0);
 }
 
 #[test]
@@ -84,7 +87,10 @@ fn chain() -> TypeIndex {
 fn lineage_seen_lists_a_hidden_ancestor_without_expanding_it() {
     let index = chain();
     assert_eq!(index.lineage_seen("p.Sub").as_slice(), ["p.Sub", "p.Mid"]);
-    assert_eq!(index.lineage("p.Sub").as_slice(), ["p.Sub", "p.Mid", "p.Root", "java.lang.Cloneable", "java.lang.Object"]);
+    assert_eq!(
+        index.lineage("p.Sub").as_slice(),
+        ["p.Sub", "p.Mid", "p.Root", "java.lang.Cloneable", "java.lang.Object"]
+    );
 }
 
 #[test]
@@ -113,7 +119,10 @@ fn complete_seen_is_false_over_a_hidden_ancestor() {
 }
 
 fn fixture(case: &str, entry: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs-visible").join(case).join(entry)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/spotbugs-visible")
+        .join(case)
+        .join(entry)
 }
 
 /// SpotBugs loads a name from any visible entry, so a hidden earlier entry does not hide a later visible duplicate.
@@ -125,7 +134,11 @@ fn a_name_declared_by_a_later_visible_entry_is_seen() {
     index.load_binaries(&[hidden.clone(), visible.clone()]);
     assert!(index.seen("p.Box"));
     // The visible declaration is the one read: it has `getX`, the hidden one does not.
-    assert!(index.get_seen("p.Box").is_some_and(|found| found.methods.iter().any(|method| method.name == "getX")));
+    assert!(
+        index
+            .get_seen("p.Box")
+            .is_some_and(|found| found.methods.iter().any(|method| method.name == "getX"))
+    );
     let mut reversed = TypeIndex::default();
     reversed.set_view(std::slice::from_ref(&visible));
     reversed.load_binaries(&[visible, hidden]);
@@ -150,12 +163,55 @@ fn a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
     assert!(!index.seen("org.w3c.dom.Document"));
     index.load_jdk(&[fixture("jdk", "shadow")]);
     assert!(index.seen("org.w3c.dom.Document"));
-    assert!(index.get_seen("org.w3c.dom.Document").is_some_and(|found| found.name == "org.w3c.dom.Document"));
+    assert!(
+        index
+            .get_seen("org.w3c.dom.Document")
+            .is_some_and(|found| found.name == "org.w3c.dom.Document")
+    );
+}
+
+#[test]
+fn the_class_path_wins_over_the_jdk_and_each_name_is_listed_once() {
+    let outer = std::collections::HashSet::from(["shop.Base".to_string()]);
+    let nested = |jdk: &[PathBuf]| {
+        let mut index = loaded(None);
+        index.load_jdk(jdk);
+        let mut nested = index.nested_in(&outer);
+        nested.sort();
+        (nested, index)
+    };
+    let (alone, _) = nested(&[]);
+    let (twice, _) = nested(&[lib()]);
+    assert_eq!(alone, twice);
+    let signatures = PathBuf::from(std::env::var("JAVA_HOME").expect("a JDK"))
+        .join("lib")
+        .join("ct.sym");
+    let mut index = TypeIndex::default();
+    index.load_binaries(&[fixture("jdk", "shadow")]);
+    assert!(index.load_release(&signatures, 17));
+    assert!(
+        index
+            .get("org.w3c.dom.Document")
+            .is_some_and(|found| found.methods.is_empty())
+    );
+    assert!(index.has("java.lang.String"));
+}
+
+#[test]
+fn several_jdk_entries_are_looked_up_like_one() {
+    for order in [[fixture("jdk", "shadow"), lib()], [lib(), fixture("jdk", "shadow")]] {
+        let mut index = TypeIndex::default();
+        index.load_jdk(&order);
+        assert!(index.has("org.w3c.dom.Document") && index.has(LIB_CLASS));
+        assert!(index.get(LIB_CLASS).is_some_and(|found| found.name == LIB_CLASS));
+    }
 }
 
 #[test]
 fn an_older_release_of_a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
-    let signatures = PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).expect("a JDK")).join("lib").join("ct.sym");
+    let signatures = PathBuf::from(std::env::var("JAVA_HOME").expect("a JDK"))
+        .join("lib")
+        .join("ct.sym");
     let mut index = TypeIndex::default();
     index.set_view(&[]);
     index.load_binaries(&[fixture("jdk", "shadow")]);
@@ -163,14 +219,23 @@ fn an_older_release_of_a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
     assert!(index.load_release(&signatures, 17));
     assert!(index.seen("org.w3c.dom.Document"));
     // The release's declaration replaced the hidden entry's empty one: it has setters.
-    assert!(index.get_seen("org.w3c.dom.Document").is_some_and(|found| found.methods.iter().any(|method| method.name == "setXmlStandalone")));
+    assert!(
+        index
+            .get_seen("org.w3c.dom.Document")
+            .is_some_and(|found| found.methods.iter().any(|method| method.name == "setXmlStandalone"))
+    );
 }
 
 /// Module-path entries are not class path entries: the flag never names them, so they stay visible.
 #[test]
 fn a_module_path_entry_stays_visible_when_the_flag_lists_other_entries() {
     let module = fixture("modules", "module");
-    let options = crate::engine::Options { module_path: vec![module], spotbugs_classpath: Some(Vec::new()), ..crate::engine::Options::default() };
+    let options = crate::java::settings::Settings {
+        module_path: vec![module],
+        spotbugs_classpath: Some(Vec::new()),
+        ..Default::default()
+    }
+    .options();
     let project = super::project::build(&[], &options);
     assert!(project.index.seen("q.Mod"));
 }

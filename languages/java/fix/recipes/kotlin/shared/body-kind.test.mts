@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kindOfBody } from './body-kind.mts';
-import { scanKotlinSource } from './kotlin-scan.mts';
+import { scanKotlinSource } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 
 function kindOfLastBody(text: string): string {
   const { code } = scanKotlinSource(text);
@@ -29,5 +29,12 @@ describe('kindOfBody', () => {
     expect(kindOfLastBody('val log = Foo::class.java\nfun f() {\n}')).toBe('other');
     expect(kindOfLastBody('class Box(var n: Int = 0)\n\nfun f() {\n}')).toBe('other');
     expect(kindOfLastBody('interface Marker\n\nabstract class Shape {\n}')).toBe('type');
+  });
+});
+
+describe('kindOfBody across lines', () => {
+  it('reads a header whose supertype sits on the next line', () => {
+    expect(kindOfLastBody('class A :\n    Base() {')).toBe('type');
+    expect(kindOfLastBody('class A\nif (x) {')).toBe('other');
   });
 });

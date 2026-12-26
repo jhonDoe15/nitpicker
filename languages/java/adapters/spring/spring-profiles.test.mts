@@ -12,13 +12,8 @@ import {
   resource,
   readSpringConfigFindings,
 } from './__tests__/spring-config-projects.mts';
-import { readTestProfiles as readProfilesUntyped } from './spring-profiles.mts';
+import { readTestProfiles } from './spring-profiles.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
-
-const readTestProfiles: (
-  projectRoot: string,
-  testSourceRoots: string[] | undefined,
-) => Iterable<string> = readProfilesUntyped;
 
 const extraRoots: string[] = [];
 const { gitCheckout } = useGitCheckouts();
@@ -223,6 +218,17 @@ describe('profile name words', () => {
     const files = { [resource(`application-${profile}.properties`)]: DDL_CREATE };
 
     expect(flaggedFiles(files)).toEqual([resource(`application-${profile}.properties`)]);
+  });
+});
+
+describe('a test document for every profile but one', () => {
+  it('does not count the excluded profile as used by the tests', () => {
+    expect(
+      flaggedFiles({
+        ...onProfile('qa'),
+        'src/test/resources/application.yml': "spring.config.activate.on-profile: '!qa'\n",
+      }),
+    ).toEqual([MAIN_YAML]);
   });
 });
 

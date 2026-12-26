@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { optionalText, textOf } from '../../../../shared/values/readers.mts';
-import { parsedTsconfig } from '../../../../languages/typescript/preset/modules/tsconfig-files.mts';
 import { textsUnder } from '../scan/texts-under.mts';
 import type { DependencyUnit } from '../../project-types.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 type PathOptions = {
   readonly baseUrl?: string | undefined;
@@ -51,7 +51,7 @@ export function typescriptUnit(directory: string): DependencyUnit | undefined {
   if (!existsSync(configFile)) {
     return undefined;
   }
-  const parsed = parsedTsconfig(configFile);
+  const parsed = typescriptRuntime.parsedTsconfig(configFile);
   const viaPaths = pathTargets(directory, parsed.options).map((target) =>
     relativeFolder(directory, target),
   );

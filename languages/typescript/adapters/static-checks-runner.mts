@@ -10,24 +10,22 @@ import type { Finding } from './static-checks/shared.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { runPrettier } from './static-checks/prettier.mts';
 import { runTypecheck } from './static-checks/typescript.mts';
-import { readLayout } from './typed/head-policy.mts';
 import {
   type CruiseReport,
   type CruiseSummary,
   type CruiseViolation,
-  type AdapterOutput,
-  existingRoots,
   loadDependencyGraph,
   sharedReachPath,
-} from './typed/static-checks.mts';
+} from './typed/checks/static-checks.mts';
+import { readLayout } from '../preset/head-policy.mts';
+import { existingRoots } from '../preset/layout.mts';
+import type { AdapterOutput } from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../preset/architecture/strict-boundary-rules.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
-import {
-  compactJsonLines,
-  writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+import { compactJsonLines, writePieces } from '../../../shared/values/json/pieces/json-pieces.mts';
+import { DRIVE_ROOT } from '../../../shared/patterns/file-patterns.mts';
 
 type ViolationText = {
   readonly violation: CruiseViolation;
@@ -85,15 +83,19 @@ export async function runStaticCheck(
   }
 }
 
-function runArchitecture(options: StaticCheckOptions): Finding[] {
+async function runArchitecture(options: StaticCheckOptions): Promise<Finding[]> {
   if (options.patterns.length === 0) {
     throw new Error('Architecture requires at least one --pattern');
   }
   const layout = readLayout();
-  if (layout.projectCodeFiles(options.projectRoot).length === 0) return [];
+  if (layout.projectCodeFiles(options.projectRoot).length === 0) {
+    return [];
+  }
   const patterns = existingRoots(options.projectRoot, options.patterns);
-  if (patterns.length === 0) return [];
-  const report = loadDependencyGraph({
+  if (patterns.length === 0) {
+    return [];
+  }
+  const report = await loadDependencyGraph({
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,
     liveProjectRoot: options.liveProjectRoot,
@@ -179,7 +181,7 @@ function displayedPath(value: string): string {
 }
 
 function isInSnapshot(value: string): boolean {
-  return !value.startsWith('../') && !path.posix.isAbsolute(value) && !/^[A-Za-z]:\//.test(value);
+  return !(value.startsWith('../') || path.posix.isAbsolute(value) || DRIVE_ROOT.test(value));
 }
 
 function canonicalCycle(value: unknown): string[] | undefined {
@@ -194,9 +196,9 @@ function canonicalCycle(value: unknown): string[] | undefined {
   const paths = names.map(displayedPath);
   const rotations = paths.map((_, index) => [...paths.slice(index), ...paths.slice(0, index)]);
   const inSnapshot = rotations.filter(([first]) => first !== undefined && isInSnapshot(first));
-  return (inSnapshot.length > 0 ? inSnapshot : rotations).sort((left, right) =>
-    left.join('\0').localeCompare(right.join('\0')),
-  )[0];
+  return (inSnapshot.length > 0 ? inSnapshot : rotations).reduce((first, next) =>
+    next.join('\0').localeCompare(first.join('\0')) < 0 ? next : first,
+  );
 }
 
 function ruleComments(summary: CruiseSummary | undefined): Map<string, string> {

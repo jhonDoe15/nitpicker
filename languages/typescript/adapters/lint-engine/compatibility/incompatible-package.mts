@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../../shared/messages/troubleshooting.mts';
-import { withTroubleshooting } from '../typed/tools.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  withTroubleshooting,
+} from '../../../../../shared/messages/troubleshooting.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 type PackageInfo = {
@@ -103,11 +105,19 @@ function packageAbove(directory: string): PackageInfo | undefined {
 }
 
 function framePath(found: string, cwd: string): string {
-  const local =
-    found.startsWith('file://') && URL.canParse(found)
-      ? decodeURIComponent(new URL(found).pathname)
-      : found;
-  return path.resolve(cwd, local);
+  return path.resolve(cwd, localPathOf(found));
+}
+
+function localPathOf(found: string): string {
+  if (!(found.startsWith('file://') && URL.canParse(found))) {
+    return found;
+  }
+  const { pathname } = new URL(found);
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 function framePackages(text: string, cwd: string): PackageInfo[] {

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { configurationReads as untypedConfigurationReads } from './configuration-reads.mts';
-
-const configurationReads: Check<Ruled> = untypedConfigurationReads;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { configurationReads } from './configuration-reads.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -146,5 +144,17 @@ describe('configurationReads', () => {
         'package demo\n\n// like a dagger.Module\nval hint = "io.micronaut.context.annotation.Factory"\nfun mode() = System.getProperty("shop.mode")\n',
       ),
     ).toEqual([[RULE, 5]]);
+  });
+});
+
+describe('reads that carry no key or an import that names no reader', () => {
+  it('flags a property read without an argument', () => {
+    expect(inService('val all = System.getProperty()')).toEqual([[RULE, 4]]);
+  });
+
+  it('reads calls as written when only the type is imported', () => {
+    expect(
+      found('import java.lang.System\nfun mode() = System.getProperty("shop.mode")\n'),
+    ).toEqual([[RULE, 2]]);
   });
 });

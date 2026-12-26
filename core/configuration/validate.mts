@@ -1,27 +1,17 @@
-import { GRADLE_PRESETS } from '../../languages/java/catalog/gradle-presets.mts';
 import {
   configError,
   SCHEMA_KEY,
   validateStringArray,
   validateThresholds,
   validateDuplicates,
-  TYPESCRIPT_ONLY_KEYS,
   validateProjectRelativePath,
   validateFactRuleSettings,
+  isNonEmptyString,
 } from '../../shared/config.mts';
-import { validateJavaConfig } from '../../languages/java/catalog/java-config.mts';
-import { validateKotlinOptions } from '../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
-import { validateJavaBuildSetting } from '../../languages/java/catalog/settings/build-tool-setting.mts';
-import { validateSpringOptions } from '../../languages/java/catalog/settings/spring-roles.mts';
-import {
-  PYTHON_TOP_LEVEL_EXCEPTION_RULES,
-  validatePythonConfig,
-} from '../../languages/python/catalog/python-config.mts';
-import { validateGoConfig } from '../../languages/go/catalog/go-config.mts';
-import { validateRustConfig } from '../../languages/rust/catalog/rust-config.mts';
+import { LANGUAGE_PRESETS, validateLanguageSettings } from '../languages/descriptors.mts';
 import { validateAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { validateTools } from './tool-settings.mts';
-import { fieldOf, textOf, textsOf } from '../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf, isPlainObject } from '../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { rejectHeadBase } from './project-checks/project-config.mts';
 import { conventionDefinitions } from '../conventions/definitions.mts';
@@ -30,23 +20,18 @@ import { validateScope, validateTestConsole } from './scopes/scope-settings.mts'
 import { validateHistory } from './scopes/history-settings.mts';
 import { validateProtocols } from './scopes/protocols/protocol-settings.mts';
 import { TYPESCRIPT_PRESETS, validateLayout } from './scopes/layout-settings.mts';
-import { isPlainObject } from './views/config-views.mts';
-import {
-  canonicalRule,
-  didYouMean,
-  i18nRuleIds,
-  isNonEmptyString,
-  liftsOnlyRules,
-  RULES,
-  stylingApproaches,
-  suggestionOrAllowed,
-  validateExceptions,
-} from './views/validation-views.mts';
+import { i18nRuleIds, stylingApproaches, validateEntries } from './views/validation-views.mts';
+import { canonicalRule } from '../../shared/exceptions/rule-names.mts';
+import { didYouMean, suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
+import { RULES } from '../../shared/policy.mts';
+import { validateExceptions } from '../../shared/exceptions/validation.mts';
 import { validateExtends, validateProjects } from './layers/settings.mts';
+import { validateRules } from './scopes/rules/rule-settings.mts';
 import { validateCustomRules } from '../../shared/custom-rules/settings.mts';
 
 type OptionalValidator = (value: unknown, key: string, preset: string | undefined) => void;
 
+const ANALYZERS = 'analyzers';
 const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   [
     'thresholds',
@@ -58,14 +43,14 @@ const OPTIONAL_VALIDATORS: readonly (readonly [string, OptionalValidator])[] = [
   ['exceptions', validateProjectExceptions],
   ['legacyInventory', validateProjectRelativePath],
   ['duplicates', validateDuplicates],
-  ['analyzers', validateCustomAnalyzers],
+  [ANALYZERS, validateCustomAnalyzers],
   ['customRules', validateCustomRules],
+  ['rules', validateRules],
   ['analyzerTimeoutMinutes', validateAnalyzerTimeouts],
   ['extends', validateExtends],
   ['projects', (projects: unknown) => validateProjects(projects, SUPPORTED_PRESETS)],
 ];
-const NATIVE_PRESETS = ['python', 'go', 'rust'];
-export const SUPPORTED_PRESETS = ['typescript', 'javascript', ...GRADLE_PRESETS, ...NATIVE_PRESETS];
+export const SUPPORTED_PRESETS: readonly string[] = LANGUAGE_PRESETS;
 
 export const KEYS = [
   'base',
@@ -77,8 +62,9 @@ export const KEYS = [
   'exceptions',
   'react',
   'i18n',
-  'analyzers',
+  ANALYZERS,
   'customRules',
+  'rules',
   'analyzerTimeoutMinutes',
   'legacyInventory',
   'duplicates',
@@ -148,21 +134,8 @@ function validateScalars(config: NitpickerConfig): void {
   if (config.preset !== undefined && !SUPPORTED_PRESETS.includes(config.preset)) {
     throw configError(`"preset" must be one of: ${SUPPORTED_PRESETS.join(', ')}`);
   }
-  if (config.preset !== undefined && GRADLE_PRESETS.includes(config.preset)) {
-    validateJavaConfig(config);
-  }
   validateJavascriptConfig(config);
-  validateKotlinOptions(config);
-  validateGoConfig(config);
-  validateRustConfig(config);
-  validateJavaBuildSetting(config);
-  validateSpringOptions(config);
-  validatePythonConfig(
-    config,
-    liftsOnlyRules(config.exceptions, PYTHON_TOP_LEVEL_EXCEPTION_RULES)
-      ? TYPESCRIPT_ONLY_KEYS.filter((key) => !['exceptions', 'tools'].includes(key))
-      : TYPESCRIPT_ONLY_KEYS.filter((key) => key !== 'tools'),
-  );
+  validateLanguageSettings(config);
 }
 
 const JAVASCRIPT_UNSUPPORTED_KEYS: readonly (readonly [string, string])[] = [
@@ -202,7 +175,7 @@ function validateDisable(disable: unknown): void {
 
 function validateOptional(config: NitpickerConfig): void {
   for (const [key, validate] of OPTIONAL_VALIDATORS) {
-    if (config[key] !== undefined) {
+    if (Object.hasOwn(config, key) && config[key] !== undefined) {
       validate(config[key], key, config.preset);
     }
   }
@@ -256,7 +229,7 @@ function validateProjectExceptions(
 }
 
 function validateTypescriptExceptionRules(exceptions: unknown, preset: string | undefined): void {
-  if (!TYPESCRIPT_PRESETS.includes(preset) || !Array.isArray(exceptions)) {
+  if (!(TYPESCRIPT_PRESETS.includes(preset) && Array.isArray(exceptions))) {
     return;
   }
   for (const [index, entry] of exceptions.entries()) {
@@ -272,8 +245,7 @@ function validateCustomAnalyzers(analyzers: unknown): void {
   if (!Array.isArray(analyzers)) {
     throw configError('"analyzers" must be an array');
   }
-  for (const [index, entry] of analyzers.entries())
-    validateCustomAnalyzerEntry(entry, `analyzers[${String(index)}]`);
+  validateEntries(analyzers, ANALYZERS, validateCustomAnalyzerEntry);
 }
 
 function validateCustomAnalyzerEntry(entry: unknown, label: string): void {
@@ -287,7 +259,7 @@ function validateCustomAnalyzerEntry(entry: unknown, label: string): void {
       );
     }
   }
-  if (!isNonEmptyString(entry['name']) || !isNonEmptyString(entry['command'])) {
+  if (!(isNonEmptyString(entry['name']) && isNonEmptyString(entry['command']))) {
     throw configError(`"${label}" needs a non-empty "name" and "command"`);
   }
   if (entry['args'] !== undefined) {

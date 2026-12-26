@@ -1,9 +1,10 @@
 import ast
 
 from checks.common import finding
+from nodes.enclosing import enclosing_function
+from nodes.names import decorator_names
 from signatures.annotations import (
     FUNCTION_TYPES,
-    decorator_names,
     is_hook,
     is_tri_state,
     parameters_of,
@@ -62,19 +63,12 @@ def field_name(node, context):
         owner = parent.name if isinstance(parent, ast.ClassDef) else None
         return f"{owner}.{target.id}" if owner else target.id
     if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-        function = enclosing_method(node, context)
+        function = enclosing_function(node, context)
         if target.value.id == "self" and function is not None:
             return (
                 f"{qualified_name(function, context).rsplit('.', 1)[0]}.{target.attr}"
             )
     return None
-
-
-def enclosing_method(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, FUNCTION_TYPES):
-        parent = context.parents.get(id(parent))
-    return parent
 
 
 def check(context):

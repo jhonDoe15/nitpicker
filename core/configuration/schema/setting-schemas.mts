@@ -1,15 +1,9 @@
 import { FUNCTION_NAME } from '../../../shared/conventions/settings.mts';
-import { CO_CHANGE_DEFAULTS } from '../views/schema-views.mts';
-import {
-  BINARY_NAME,
-  SPRING_KEYS,
-  SPRING_ROLES,
-} from '../../../languages/java/catalog/settings/spring-roles.mts';
+import { CO_CHANGE_DEFAULTS } from '../../../shared/project-rules/hygiene-rules.mts';
 import {
   HISTORY_KEYS,
   HISTORY_THRESHOLD_KEYS,
   WHOLE_NUMBER_BOUNDS,
-  isWholeNumberKey,
 } from '../scopes/history-settings.mts';
 import type {
   ChoiceConvention,
@@ -17,6 +11,13 @@ import type {
 } from '../../../shared/values/config-types.mts';
 import type { JsonSchema } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const {
+  binaryName: BINARY_NAME,
+  springKeys: SPRING_KEYS,
+  springRoles: SPRING_ROLES,
+} = DESCRIPTORS.java.settings;
 
 function optionText(definition: ChoiceConvention, option: string): string {
   const unit = definition.unit === undefined ? '' : ` ${definition.unit}`;
@@ -96,12 +97,12 @@ function bounded(key: keyof typeof WHOLE_NUMBER_BOUNDS): JsonSchema {
   };
 }
 
-function historySetting(key: string): JsonSchema {
+function historySetting(key: (typeof HISTORY_THRESHOLD_KEYS)[number]): JsonSchema {
   const description = `${String(HISTORY_DESCRIPTIONS[key])} (default ${String(CO_CHANGE_DEFAULTS[key])}). Needs "coChange".`;
   if (key === 'minConfidence') {
     return { description, type: 'number', exclusiveMinimum: 0, maximum: 1 };
   }
-  return isWholeNumberKey(key) ? { description, ...bounded(key) } : { description };
+  return { description, ...bounded(key) };
 }
 
 const historyProperties: SchemaTable = {

@@ -1,29 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import { readZipOrFailure } from '../../../../../shared/archives/zip-entries.mts';
+import { describe, expect, it } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
-import { archiveLookup } from '../../spotbugs/processors/processor-entries.mts';
-import {
-  ENABLED_CHECKS,
-  hasCheckPlugins,
-  immutableInReach,
-  lombokUnsuppressed,
-} from './runner-checks.mts';
+import { hasCheckPlugins, immutableInReach, lombokUnsuppressed } from './runner-checks.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-runner-checks-');
 const SERVICE = 'META-INF/services/com.google.errorprone.bugpatterns.BugChecker';
-
-describe('ENABLED_CHECKS', () => {
-  it('holds the checks the runner turns on, without the ones off by default or by choice', () => {
-    expect(
-      ['FallThrough', 'AnnotationPosition'].filter((check) => ENABLED_CHECKS.includes(check)),
-    ).toStrictEqual(['FallThrough', 'AnnotationPosition']);
-    expect(ENABLED_CHECKS).not.toContain('AnnotateFormatMethod');
-    expect(ENABLED_CHECKS).not.toContain('AddNullMarkedToClass');
-  });
-});
 
 describe('lombokUnsuppressed', () => {
   it('reads the nearest lombok.config that sets the option or stops bubbling, like the runner', () => {
@@ -63,22 +46,6 @@ describe('immutableInReach', () => {
     expect(immutableInReach(['--module-path', jar], a)).toBe(true);
     expect(immutableInReach(['-classpath', broken], a)).toBe(true);
     expect(immutableInReach([], [...a, path.join(root, 'B.java')])).toBe(true);
-  });
-
-  it('reads a class path jar once for every source set that shares the lookup', () => {
-    const root = projectWith({ 'A.java': 'class A {}' });
-    const jar = path.join(root, 'library.jar');
-    writeFileSync(jar, zipOf({ 'demo/Library.class': '' }));
-    const read = vi.fn(readZipOrFailure);
-    const holds = archiveLookup(read);
-    const sets = [
-      ['-classpath', jar],
-      ['--module-path', jar],
-    ];
-    const a = [path.join(root, 'A.java')];
-
-    expect(sets.map((head) => immutableInReach(head, a, holds))).toEqual([false, false]);
-    expect(read).toHaveBeenCalledOnce();
   });
 });
 

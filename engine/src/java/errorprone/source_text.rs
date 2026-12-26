@@ -1,6 +1,8 @@
 //! Checks on the characters of a source file: MisleadingEscapedSpace and UnicodeInCode.
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, walk};
+use crate::java::helpers::is_plus;
 use tree_sitter::Node;
 
 fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
@@ -15,20 +17,18 @@ fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
     }
 }
 
-fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")
-}
-
 /// Whether the `+` chain under a node is folded into one string; the largest folded parts of a chain that is not
 /// go into `tops`, so a chain is looked at once from its outermost node.
 fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
     if node.kind() == "string_literal" {
         return true;
     }
-    if !plus(node) {
+    if !is_plus(node) {
         return false;
     }
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return false;
+    };
     let sides = [(left, folded_tops(left, tops)), (right, folded_tops(right, tops))];
     if sides.iter().all(|(_, folded)| *folded) {
         return true;
@@ -41,7 +41,9 @@ fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
 fn misleading(literal: &str) -> bool {
     let block = literal.starts_with("\"\"\"");
     let quotes = if block { 3 } else { 1 };
-    let Some(inner) = literal.get(quotes..literal.len().saturating_sub(quotes)) else { return false };
+    let Some(inner) = literal.get(quotes..literal.len().saturating_sub(quotes)) else {
+        return false;
+    };
     let chars: Vec<char> = inner.chars().collect();
     let mut seen = false;
     let mut at = 0;
@@ -69,23 +71,26 @@ fn misleading(literal: &str) -> bool {
 
 pub fn misleading_escaped_space(context: &Context, node: Node) {
     let message = "Using \\s anywhere except at the end of a line in a text block is potentially misleading.";
-    match node.kind() {
+    match node.tag() {
         "character_literal" if context.text(node) == "'\\s'" => {
             context.report_fixed("MisleadingEscapedSpace", node, node.start_byte(), message, &[]);
         }
         "string_literal" | "binary_expression" => {
-            if parent(node).is_some_and(plus) {
+            if parent(node).is_some_and(is_plus) {
                 return;
             }
             let mut tops = Vec::new();
             if folded_tops(node, &mut tops) {
                 tops.push(node);
             }
-            tops.sort_by_key(|top| top.start_byte());
+            tops.sort_by_key(Node::start_byte);
             for top in tops {
                 let mut pieces = Vec::new();
                 string_pieces(top, &mut pieces);
-                let values: Option<Vec<String>> = pieces.iter().map(|piece| crate::java::types::expr::literal_text(context.file, *piece)).collect();
+                let values: Option<Vec<String>> = pieces
+                    .iter()
+                    .map(|piece| crate::java::types::expr::literal_text(context.file, *piece))
+                    .collect();
                 let spaced = values.is_some_and(|parts| parts.concat().contains(' '));
                 if spaced && pieces.iter().any(|piece| misleading(context.text(*piece))) {
                     context.report_fixed("MisleadingEscapedSpace", top, top.start_byte(), message, &[]);
@@ -110,14 +115,18 @@ fn escaped(unit: u16) -> String {
         0x22 => "\\\"".to_string(),
         0x5c => "\\\\".to_string(),
         0x27 => "\\'".to_string(),
-        0x20..=0x7e => char::from_u32(u32::from(unit)).map(String::from).unwrap_or_default(),
+        0x20..=0x7e => char::from_u32(u32::from(unit)).map_or_default(String::from),
         other => format!("\\u{other:04x}"),
     }
 }
 
 pub fn unicode_in_code(context: &Context, root: Node) {
     let text = &context.file.text;
-    if text.is_ascii() && !text.bytes().any(|byte| byte < 0x20 && !matches!(byte, b'\n' | b'\r' | b'\t') || byte == 0x7f) {
+    if text.is_ascii()
+        && !text
+            .bytes()
+            .any(|byte| byte < 0x20 && !matches!(byte, b'\n' | b'\r' | b'\t') || byte == 0x7f)
+    {
         return;
     }
     let mut starts = Vec::new();
@@ -129,7 +138,9 @@ pub fn unicode_in_code(context: &Context, root: Node) {
             starts.push(offset);
         }
     }
-    let violations: Vec<usize> = (0..units.len()).filter(|at| !is_acceptable(units[*at], *at + 1 == units.len())).collect();
+    let violations: Vec<usize> = (0..units.len())
+        .filter(|at| !is_acceptable(units[*at], *at + 1 == units.len()))
+        .collect();
     if violations.is_empty() {
         return;
     }
@@ -139,11 +150,13 @@ pub fn unicode_in_code(context: &Context, root: Node) {
         let range = |node: Node| (unit_at(node.start_byte()), unit_at(node.end_byte()));
         match node.kind() {
             "string_literal" | "character_literal" | "line_comment" | "block_comment" => regions.push(range(node)),
-            kind if super::DECLARATIONS.contains(&kind) && context.suppressed("UnicodeInCode", node) => regions.push(range(node)),
+            kind if super::DECLARATIONS.contains(&kind) && context.suppressed("UnicodeInCode", node) => {
+                regions.push(range(node));
+            }
             _ => {}
         }
     });
-    regions.sort();
+    regions.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
     for (start, end) in regions {
         match merged.last_mut() {
@@ -163,7 +176,9 @@ pub fn unicode_in_code(context: &Context, root: Node) {
             continue;
         }
         let shown: String = units[from..to].iter().map(|unit| escaped(*unit)).collect();
-        let message = format!("Avoid using non-ASCII Unicode character ({shown}) outside of comments and literals, as they can be confusing.");
+        let message = format!(
+            "Avoid using non-ASCII Unicode character ({shown}) outside of comments and literals, as they can be confusing."
+        );
         context.report_always("UnicodeInCode", starts[from], &message);
     }
 }

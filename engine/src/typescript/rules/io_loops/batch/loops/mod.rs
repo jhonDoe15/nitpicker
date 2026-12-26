@@ -9,12 +9,20 @@ pub mod unique_keys;
 use super::Ask;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::signatures::is_function;
+use crate::typescript::rules::support::nodes::walk_through;
 use crate::typescript::rules::support::view::Node;
 use invariants::{is_reference, plain_chain_root};
 use item_uses::{LoopScope, Uses};
 
 const CALLBACK_METHODS: [&str; 2] = ["map", "forEach"];
-const BREAK_TARGETS: [&str; 6] = ["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement", "SwitchStatement"];
+const BREAK_TARGETS: [&str; 6] = [
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "SwitchStatement",
+];
 
 pub struct LoopCall<'v> {
     pub hoist_before: Node<'v>,
@@ -28,16 +36,8 @@ pub struct LoopCall<'v> {
 }
 
 /// `descendants` with a boundary: the boundary nodes are listed but not walked into.
-pub fn descendants_within<'v>(root: Node<'v>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        if node == root || !boundary(node) {
-            pending.extend(node.children().into_iter().rev());
-        }
-    }
-    found
+pub fn descendants_within(root: Node<'_>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'_>> {
+    walk_through(root, |node| node == root || !boundary(node))
 }
 
 fn is_plain_chain(node: Node) -> bool {
@@ -45,12 +45,20 @@ fn is_plain_chain(node: Node) -> bool {
 }
 
 fn is_statement_in(node: Node) -> bool {
-    node.parent().is_some_and(|parent| (parent.is("BlockStatement") || parent.is("Program")) && parent.nodes("body").contains(&node))
+    node.parent().is_some_and(|parent| {
+        (parent.is("BlockStatement") || parent.is("Program")) && parent.nodes("body").contains(&node)
+    })
 }
 
 fn statement_holding<'v>(body: Node<'v>, call: Node) -> Option<Node<'v>> {
-    let statements = if body.is("BlockStatement") { body.nodes("body") } else { vec![body] };
-    statements.into_iter().find(|statement| statement.contains(call) && !statement.is("EmptyStatement"))
+    let statements = if body.is("BlockStatement") {
+        body.nodes("body")
+    } else {
+        vec![body]
+    };
+    statements
+        .into_iter()
+        .find(|statement| statement.contains(call) && !statement.is("EmptyStatement"))
 }
 
 fn leaves(node: Node, body: Node) -> bool {
@@ -60,25 +68,38 @@ fn leaves(node: Node, body: Node) -> bool {
     if !node.is("BreakStatement") {
         return false;
     }
-    let nested = node.ancestors().any(|each| body.contains(each) && BREAK_TARGETS.contains(&each.kind()));
+    let nested = node
+        .ancestors()
+        .any(|each| body.contains(each) && BREAK_TARGETS.contains(&each.kind()));
     node.node("label").is_some() || !nested
 }
 
 fn exits_early(body: Node) -> bool {
-    descendants_within(body, is_function).into_iter().any(|node| leaves(node, body))
+    descendants_within(body, is_function)
+        .into_iter()
+        .any(|node| leaves(node, body))
 }
 
 fn is_named_member(callee: Node, owner: &str, name: &str) -> bool {
     callee.is("MemberExpression")
         && !callee.flag("computed")
-        && callee.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some(owner))
-        && callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some(name))
+        && callee
+            .node("object")
+            .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some(owner))
+        && callee
+            .node("property")
+            .is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some(name))
 }
 
 fn holder_of(map_call: Node) -> Option<Node> {
     let mut node = map_call;
     let wrapper = node.parent()?;
-    if wrapper.is("CallExpression") && wrapper.node("callee").is_some_and(|callee| is_named_member(callee, "Promise", "all")) && wrapper.list("arguments").len() == 1 {
+    if wrapper.is("CallExpression")
+        && wrapper
+            .node("callee")
+            .is_some_and(|callee| is_named_member(callee, "Promise", "all"))
+        && wrapper.list("arguments").len() == 1
+    {
         node = wrapper;
     }
     if let Some(awaited) = node.parent().filter(|parent| parent.is("AwaitExpression")) {
@@ -87,7 +108,8 @@ fn holder_of(map_call: Node) -> Option<Node> {
     let parent = node.parent()?;
     if parent.is("VariableDeclarator") {
         let declaration = parent.parent()?;
-        return (parent.node("init") == Some(node) && declaration.list("declarations").len() == 1).then_some(declaration);
+        return (parent.node("init") == Some(node) && declaration.list("declarations").len() == 1)
+            .then_some(declaration);
     }
     let statement = (parent.is("ExpressionStatement") && parent.node("expression") == Some(node))
         || (parent.is("ReturnStatement") && parent.node("argument") == Some(node));
@@ -98,13 +120,22 @@ fn awaits_before(body: Node, statement: Node) -> bool {
     body.nodes("body")
         .into_iter()
         .take_while(|before| *before != statement)
-        .any(|before| descendants_within(before, is_function).into_iter().any(|node| node.is("AwaitExpression")))
+        .any(|before| {
+            descendants_within(before, is_function)
+                .into_iter()
+                .any(|node| node.is("AwaitExpression"))
+        })
 }
 
 fn callback_shape(function: Node) -> Option<Node> {
     let map_call = function.parent().filter(|call| call.is("CallExpression"))?;
-    let callee = map_call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    let method = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name())?;
+    let callee = map_call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let method = callee
+        .node("property")
+        .filter(|property| property.is("Identifier"))
+        .and_then(|property| property.name())?;
     let fits = CALLBACK_METHODS.contains(&method.as_ref())
         && map_call.list("arguments").len() == 1
         && function.is("ArrowFunctionExpression")
@@ -116,7 +147,11 @@ fn callback_shape(function: Node) -> Option<Node> {
 
 impl<'v> Ask<'_, '_, 'v> {
     fn uses(&self) -> Uses<'_, '_, 'v> {
-        Uses { text: self.text, scopes: self.scopes, types: self.types }
+        Uses {
+            text: self.text,
+            scopes: self.scopes,
+            types: self.types,
+        }
     }
 
     fn touches_iterable(&self, iterable: Node, body: Node) -> bool {
@@ -139,7 +174,10 @@ impl<'v> Ask<'_, '_, 'v> {
     fn for_of_call(&self, call: Node<'v>, looped: Node<'v>) -> Option<LoopCall<'v>> {
         let left = looped.node("left").filter(|left| left.is("VariableDeclaration"))?;
         let declarations = left.nodes("declarations");
-        let item = declarations.first().and_then(|declarator| declarator.node("id")).filter(|id| id.is("Identifier"))?;
+        let item = declarations
+            .first()
+            .and_then(|declarator| declarator.node("id"))
+            .filter(|id| id.is("Identifier"))?;
         let (iterable, body) = (looped.node("right")?, looped.node("body")?);
         let statement = statement_holding(body, call)?;
         let scope = LoopScope { body, target: call };
@@ -151,7 +189,16 @@ impl<'v> Ask<'_, '_, 'v> {
             && self.stays(item, iterable, scope)
             && !exits_early(body);
         let item = item.name()?.into_owned();
-        fits.then_some(LoopCall { hoist_before: looped, iterable, item, body, range: (looped.start(), looped.end()), statement, sequential: true, looped: Some(looped) })
+        fits.then_some(LoopCall {
+            hoist_before: looped,
+            iterable,
+            item,
+            body,
+            range: (looped.start(), looped.end()),
+            statement,
+            sequential: true,
+            looped: Some(looped),
+        })
     }
 
     fn is_async_context(&self, statement: Node) -> bool {
@@ -163,7 +210,12 @@ impl<'v> Ask<'_, '_, 'v> {
 
     fn callback_call(&self, call: Node<'v>, function: Node<'v>) -> Option<LoopCall<'v>> {
         let map_call = callback_shape(function)?;
-        let item = function.list("params").into_iter().next().flatten().filter(|item| item.is("Identifier"))?;
+        let item = function
+            .list("params")
+            .into_iter()
+            .next()
+            .flatten()
+            .filter(|item| item.is("Identifier"))?;
         let body = function.node("body").filter(|body| body.is("BlockStatement"))?;
         let iterable = map_call.node("callee")?.node("object")?;
         let hoist_before = holder_of(map_call)?;
@@ -176,7 +228,16 @@ impl<'v> Ask<'_, '_, 'v> {
             && self.stays(item, iterable, scope)
             && !awaits_before(body, statement);
         let item = item.name()?.into_owned();
-        fits.then_some(LoopCall { hoist_before, iterable, item, body, range: (function.start(), function.end()), statement, sequential: false, looped: None })
+        fits.then_some(LoopCall {
+            hoist_before,
+            iterable,
+            item,
+            body,
+            range: (function.start(), function.end()),
+            statement,
+            sequential: false,
+            looped: None,
+        })
     }
 
     /// `loopCall`.
@@ -193,7 +254,10 @@ impl<'v> Ask<'_, '_, 'v> {
 pub fn result_declarator<'v>(found: &LoopCall<'v>, call: Node) -> Option<Node<'v>> {
     let statement = found.statement;
     let declarations = statement.nodes("declarations");
-    let declarator = declarations.first().copied().filter(|_| statement.is("VariableDeclaration") && declarations.len() == 1)?;
+    let declarator = declarations
+        .first()
+        .copied()
+        .filter(|_| statement.is("VariableDeclaration") && declarations.len() == 1)?;
     let init = declarator.node("init")?;
     let awaited = init.is("AwaitExpression") && init.node("argument") == Some(call);
     (awaited && declarator.node("id").is_some_and(|id| id.is("Identifier"))).then_some(declarator)

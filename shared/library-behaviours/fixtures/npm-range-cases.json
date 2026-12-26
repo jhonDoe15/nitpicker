@@ -1,0 +1,186 @@
+[
+  {
+    "range": "5.9.29",
+    "answer": "holds"
+  },
+  {
+    "range": "=5.0.0",
+    "answer": "holds"
+  },
+  {
+    "range": "v5.1.0",
+    "answer": "holds"
+  },
+  {
+    "range": "5",
+    "answer": "holds"
+  },
+  {
+    "range": "5.x",
+    "answer": "holds"
+  },
+  {
+    "range": "5.1.*",
+    "answer": "holds"
+  },
+  {
+    "range": "^5.2.0",
+    "answer": "holds"
+  },
+  {
+    "range": "~5.2",
+    "answer": "holds"
+  },
+  {
+    "range": "~5",
+    "answer": "holds"
+  },
+  {
+    "range": ">=5.0.0 <5.4.0",
+    "answer": "holds"
+  },
+  {
+    "range": ">= 5.1 < 6",
+    "answer": "holds"
+  },
+  {
+    "range": "5.0.0 - 5.9",
+    "answer": "holds"
+  },
+  {
+    "range": "5.0.0 - 5",
+    "answer": "holds"
+  },
+  {
+    "range": ">=5 <=5.9.9",
+    "answer": "holds"
+  },
+  {
+    "range": "^5.0.0 || ^1.0.0",
+    "answer": "holds"
+  },
+  {
+    "range": "<2",
+    "answer": "holds"
+  },
+  {
+    "range": "^0.3.20",
+    "answer": "holds"
+  },
+  {
+    "range": "^0.0.3",
+    "answer": "holds"
+  },
+  {
+    "range": "^5.0.0-beta.2",
+    "answer": "holds"
+  },
+  {
+    "range": "6.0.0",
+    "answer": "differs"
+  },
+  {
+    "range": "^6.1.0",
+    "answer": "differs"
+  },
+  {
+    "range": "^2",
+    "answer": "differs"
+  },
+  {
+    "range": ">5",
+    "answer": "differs"
+  },
+  {
+    "range": ">=6",
+    "answer": "differs"
+  },
+  {
+    "range": "^3.0.0 || ^4.0.0",
+    "answer": "differs"
+  },
+  {
+    "range": "^4.0.0 || ^5.0.0",
+    "answer": "unknown"
+  },
+  {
+    "range": ">=5.0.0",
+    "answer": "unknown"
+  },
+  {
+    "range": ">=1",
+    "answer": "unknown"
+  },
+  {
+    "range": "5 - 6",
+    "answer": "unknown"
+  },
+  {
+    "range": "<=6",
+    "answer": "unknown"
+  },
+  {
+    "range": "*",
+    "answer": "unknown"
+  },
+  {
+    "range": "",
+    "answer": "unknown"
+  },
+  {
+    "range": "latest",
+    "answer": "unknown"
+  },
+  {
+    "range": "catalog:",
+    "answer": "unknown"
+  },
+  {
+    "range": "workspace:^5.0.0",
+    "answer": "unknown"
+  },
+  {
+    "range": "github:example/lib#v5",
+    "answer": "unknown"
+  },
+  {
+    "range": ">6 <5",
+    "answer": "unknown"
+  },
+  {
+    "range": "5.1.0.2",
+    "answer": "unknown"
+  },
+  {
+    "range": "6 - 2",
+    "answer": "unknown"
+  },
+  {
+    "range": "^5.0.0 >=",
+    "answer": "unknown"
+  },
+  {
+    "range": "<*",
+    "answer": "unknown"
+  },
+  {
+    "range": ">*",
+    "answer": "unknown"
+  },
+  {
+    "range": "~>5.1",
+    "answer": "holds"
+  },
+  {
+    "range": "^0",
+    "answer": "holds"
+  },
+  {
+    "range": "^0.0",
+    "answer": "holds"
+  },
+  {
+    "range": "^*",
+    "answer": "unknown"
+  }
+]

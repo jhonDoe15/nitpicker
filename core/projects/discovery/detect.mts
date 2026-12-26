@@ -4,9 +4,12 @@ import {
   hasScriptSources,
   scriptProjectPreset,
 } from '../../configuration/project-checks/preset-detection.mts';
-import { CONFIG_FILE_NAME, configError as untypedConfigError } from '../../../shared/config.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
+import { hasMarkerOf } from '../../configuration/project-checks/project-markers.mts';
+import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { angularWorkspace, javascriptWorkspaces, nxWorkspace } from './javascript-workspaces.mts';
+import { CARGO_MANIFEST } from './cargo/cargo-manifest.mts';
+import { cargoWorkspace } from './cargo/cargo-workspace.mts';
 import { JVM_MARKERS, gradleComposite, jvmBuilds } from './jvm-builds.mts';
 import { PYTHON_MARKERS, PYTHON_PROJECT_MARKERS, pythonWorkspace } from './python-projects.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -19,17 +22,26 @@ import {
   outermost,
 } from './repository-files.mts';
 
-type Matcher = { test(path: string): boolean };
-const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
-const configError: (message: string) => Error = untypedConfigError;
-
 const MANIFEST = 'package.json';
 
 const ROOT_SOURCES_ORIGIN = 'repository root sources';
+const ROOT_PRESET_ORIGIN = 'preset of the root config';
+const PATH_ORDER = new Intl.Collator('en', { numeric: true });
 
 function rootJavascript(root: string, rootConfig: NitpickerConfig): WorkspaceMember[] {
   return existsSync(path.join(root, MANIFEST)) && hasScriptSources(rootConfig, root)
     ? [{ path: '.', origin: ROOT_SOURCES_ORIGIN }]
+    : [];
+}
+
+function rootOfPreset(
+  root: string,
+  { preset }: NitpickerConfig,
+  workspaces: readonly WorkspaceDeclaration[],
+): WorkspaceMember[] {
+  const covered = workspaces.some((workspace) => workspace.presets?.includes(preset ?? ''));
+  return preset !== undefined && !covered && hasMarkerOf(preset, root)
+    ? [{ path: '.', origin: ROOT_PRESET_ORIGIN }]
     : [];
 }
 
@@ -47,7 +59,7 @@ function sortKey(entry: WorkspaceMember): string {
 }
 
 function byPath(left: WorkspaceMember, right: WorkspaceMember): number {
-  return sortKey(left).localeCompare(sortKey(right), 'en', { numeric: true });
+  return PATH_ORDER.compare(sortKey(left), sortKey(right));
 }
 
 function nestedPython(directories: readonly string[]): WorkspaceMember[] {
@@ -118,8 +130,12 @@ function workspacesOf(
     javascriptWorkspaces(root, withSubmodules(directoriesWith(root, files, [MANIFEST]))),
     nxWorkspace(root, nxProjects),
     angularWorkspace(root),
-    gradleComposite(root),
+    gradleComposite(root, files),
     pythonWorkspace(root, withSubmodules(directoriesWith(root, files, PYTHON_MARKERS))),
+    cargoWorkspace(root, {
+      packages: directoriesWith(root, files, [CARGO_MANIFEST]),
+      submodules,
+    }),
   ];
 }
 
@@ -157,7 +173,11 @@ export function detectProjects({
   const members = unique(workspaces.flatMap((workspace) => workspace.members));
   const multiple = declared && members.some((entry) => entry.path !== '.');
   const entries = multiple
-    ? unique([...rootJavascript(root, rootConfig), ...members]).toSorted(byPath)
+    ? unique([
+        ...rootJavascript(root, rootConfig),
+        ...rootOfPreset(root, rootConfig, workspaces),
+        ...members,
+      ]).toSorted(byPath)
     : [];
   return { declared, entries, multiple };
 }

@@ -1,4 +1,4 @@
-//! The regions in which a resource is disposed when they end. Ported from `resource-regions.mts`.
+//! The regions in which a resource is disposed when they end.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -17,7 +17,11 @@ fn disposed_identifier(statement: Node) -> Option<Node> {
         return None;
     }
     let expression = statement.node("expression")?;
-    let expression = if expression.is("AwaitExpression") { expression.node("argument")? } else { expression };
+    let expression = if expression.is("AwaitExpression") {
+        expression.node("argument")?
+    } else {
+        expression
+    };
     let callee = expression.node("callee").filter(|_| expression.is("CallExpression"))?;
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
     let disposes = callee.is("MemberExpression")
@@ -31,25 +35,42 @@ pub fn using_regions<'v>(scopes: &Scopes, declaration: Node<'v>) -> Vec<Resource
     if !matches!(declaration.text("kind").as_deref(), Some("using" | "await using")) {
         return Vec::new();
     }
-    let Some(region) = declaration.parent() else { return Vec::new() };
+    let Some(region) = declaration.parent() else {
+        return Vec::new();
+    };
     declaration
         .nodes("declarations")
         .into_iter()
         .filter_map(|declarator| scopes.variable_named(declarator.node("id")?))
-        .map(|variable| ResourceRegion { variable, region, owner: "using declaration" })
+        .map(|variable| ResourceRegion {
+            variable,
+            region,
+            owner: "using declaration",
+        })
         .collect()
 }
 
 /// `finallyRegions`: the try block of a statement whose `finally` disposes a variable declared outside it.
 pub fn finally_regions<'v>(scopes: &Scopes, statement: Node<'v>) -> Vec<ResourceRegion<'v>> {
-    let (Some(finalizer), Some(block)) = (statement.node("finalizer"), statement.node("block")) else { return Vec::new() };
+    let (Some(finalizer), Some(block)) = (statement.node("finalizer"), statement.node("block")) else {
+        return Vec::new();
+    };
     finalizer
         .nodes("body")
         .into_iter()
         .filter_map(disposed_identifier)
         .filter_map(|identifier| scopes.variable_named(identifier))
-        .filter(|variable| !scopes.defs(*variable).iter().any(|definition| block.contains(definition.name)))
-        .map(|variable| ResourceRegion { variable, region: block, owner: "finally block" })
+        .filter(|variable| {
+            !scopes
+                .defs(*variable)
+                .iter()
+                .any(|definition| block.contains(definition.name))
+        })
+        .map(|variable| ResourceRegion {
+            variable,
+            region: block,
+            owner: "finally block",
+        })
         .collect()
 }
 
@@ -61,7 +82,10 @@ fn namespaced_parts<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) -> 
         .descendants()
         .into_iter()
         .filter(|node| node.is("JSXNamespacedName"))
-        .filter(|node| node.parent().is_some_and(|parent| matches!(parent.kind(), "JSXOpeningElement" | "JSXClosingElement")))
+        .filter(|node| {
+            node.parent()
+                .is_some_and(|parent| matches!(parent.kind(), "JSXOpeningElement" | "JSXClosingElement"))
+        })
         .flat_map(|node| [node.node("namespace"), node.node("name")])
         .flatten()
         .filter(|part| part.is("JSXIdentifier") && part.name().as_deref() == Some(name))
@@ -71,7 +95,11 @@ fn namespaced_parts<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) -> 
 
 /// `referencesIn`: the identifiers that read or write the variable inside the region, declaration excluded.
 pub fn references_in<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) -> Vec<Node<'v>> {
-    let declared: Vec<Node> = scopes.defs(entry.variable).into_iter().map(|definition| definition.name).collect();
+    let declared: Vec<Node> = scopes
+        .defs(entry.variable)
+        .into_iter()
+        .map(|definition| definition.name)
+        .collect();
     let mut found: Vec<Node> = scopes
         .references_with_types(entry.variable)
         .into_iter()
@@ -80,6 +108,6 @@ pub fn references_in<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) ->
         .filter(|identifier| entry.region.contains(*identifier))
         .collect();
     found.extend(namespaced_parts(scopes, entry));
-    found.sort_by_key(|identifier| identifier.start());
+    found.sort_by_key(Node::start);
     found
 }

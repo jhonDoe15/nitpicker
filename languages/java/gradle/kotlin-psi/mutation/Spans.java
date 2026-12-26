@@ -1,9 +1,10 @@
 package nitpicker.kotlinpsi.mutation;
 
-import nitpicker.kotlinpsi.common.Lines;
-import org.jetbrains.kotlin.com.intellij.lang.ASTNode;
+import static nitpicker.kotlinpsi.syntax.Psi.significantRange;
+
+import nitpicker.kotlinpsi.syntax.Lines;
+import org.jetbrains.kotlin.com.intellij.openapi.util.TextRange;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.lexer.KtTokens;
 
 final class Spans {
   private final Lines lines;
@@ -34,28 +35,15 @@ final class Spans {
   }
 
   int firstLine(PsiElement element) {
-    return line(significant(element.getNode(), true));
+    return line(significantRange(element).getStartOffset());
   }
 
   int lastLine(PsiElement element) {
-    return line(Math.max(0, significant(element.getNode(), false) - 1));
+    return line(Math.max(0, significantRange(element).getEndOffset() - 1));
   }
 
   int lastLineNotBeforeFirst(PsiElement element) {
-    return line(
-        Math.max(significant(element.getNode(), true), significant(element.getNode(), false) - 1));
-  }
-
-  private static int significant(ASTNode node, boolean first) {
-    ASTNode current = first ? node.getFirstChildNode() : node.getLastChildNode();
-    while (current != null
-        && (KtTokens.WHITESPACES.contains(current.getElementType())
-            || KtTokens.COMMENTS.contains(current.getElementType()))) {
-      current = first ? current.getTreeNext() : current.getTreePrev();
-    }
-    if (first) {
-      return current == null ? node.getStartOffset() : current.getStartOffset();
-    }
-    return current == null ? node.getTextRange().getEndOffset() : current.getTextRange().getEndOffset();
+    TextRange range = significantRange(element);
+    return line(Math.max(range.getStartOffset(), range.getEndOffset() - 1));
   }
 }

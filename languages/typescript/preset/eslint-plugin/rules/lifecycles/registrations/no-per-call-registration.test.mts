@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { inClass } from '../../../test-support/lifecycle-cases.mts';
-import { rule } from './no-per-call-registration.mts';
 
 const tester = typescriptRuleTester();
 const bad = (body: string, messageId: string) => ({ ...inClass(body), errors: [{ messageId }] });
 const STORE = 'private readonly store = new DisposableStore();';
 
-tester.run('no-per-call-registration', rule, {
+tester.run('no-per-call-registration', {
   valid: [
     inClass('constructor() { this._register(new Monitor()); }'),
     inClass('private readonly monitor = this._register(new Monitor());'),
@@ -49,6 +48,9 @@ tester.run('no-per-call-registration', rule, {
     ),
     inClass('setup() { run(() => this.track(1)); } track(i: I) { this._register(new Row(i)); }'),
     { filename: '/repo/src/a.ts', code: 'function onTask() { process.on("exit", () => {}); }' },
+    inClass(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } reset() { this.store.dispose(); }`,
+    ),
   ],
   invalid: [
     bad('onPointerDown() { this.monitor = this._register(new Monitor()); }', 'store'),
@@ -74,6 +76,22 @@ tester.run('no-per-call-registration', rule, {
     bad(
       'schedule(t: T[]) { for (const x of t) { this.track(x); } } track(x: T) { process.on("exit", () => x.kill()); }',
       'process',
+    ),
+    bad(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } dispose() { this.store.dispose(); }`,
+      'store',
+    ),
+    bad(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } reset() { this.other.dispose(); }`,
+      'store',
+    ),
+    bad(
+      'onPointerDown() { if (!this.ready) { this.monitor = this._register(new Monitor()); } }',
+      'store',
+    ),
+    bad(
+      'constructor() { bus.on("x", this.add.bind(this)); } add() { this._register(new Row()); }',
+      'store',
     ),
   ],
 });

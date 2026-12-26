@@ -1,16 +1,11 @@
 import path from 'node:path';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
-import { codeExtensions, builtInExcludedGlobs } from '../../layout.mts';
+import { codeExtensions } from '../../layout.mts';
 
 export function domainGlobsFor(sourceRoots: readonly string[]): string[] {
   return sourceRoots.map((root) =>
     path.posix.join(root, `main/features/*/domain/**/*.${codeExtensions}`),
   );
 }
-
-const domainGlobs = domainGlobsFor(['src']);
 
 const EXCEPTION_ROUTE = ' An exception fits only when it is deliberate.';
 const CLOCK_AND_RANDOM_MESSAGE = `domain/ code does not read the clock or randomness: take the time, ID or random value as a parameter from adapters/.${EXCEPTION_ROUTE}`;
@@ -181,21 +176,3 @@ export const domainTypeAwareFunctionalRules = {
     { enforcement: 'ReadonlyDeep', variables: { ignoreInFunctions: true } },
   ],
 };
-
-export const strictDomainConfig = [
-  { ignores: builtInExcludedGlobs },
-  {
-    files: domainGlobs,
-    languageOptions: { parser: tseslint.parser },
-    plugins: { functional: functionalPlugin, nitpicker: nitpickerRules },
-    rules: {
-      ...domainFunctionalRules,
-      ...domainPurityRules,
-      'no-restricted-syntax': ['error', ...domainRestrictedSyntax],
-      'nitpicker/no-self-recursion': 'error',
-      'nitpicker/no-throw': 'error',
-      'nitpicker/no-ui-framework-in-domain': 'error',
-      'nitpicker/no-unknown-in-domain': 'error',
-    },
-  },
-];

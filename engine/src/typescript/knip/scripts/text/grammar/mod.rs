@@ -19,10 +19,19 @@ pub struct Script {
 /// The commands and function names of `script`, or `None` when the script is outside the supported syntax.
 pub fn parse(script: &str) -> Option<Script> {
     let tokens = tokens(script)?;
-    let mut parser =
-        Parser { tokens: &tokens, at: 0, commands: Vec::new(), depth: 0, functions: Vec::new(), defined: None };
+    let mut parser = Parser {
+        tokens: &tokens,
+        at: 0,
+        commands: Vec::new(),
+        depth: 0,
+        functions: Vec::new(),
+        defined: None,
+    };
     parser.list(&[])?;
-    (parser.at == tokens.len()).then_some(Script { commands: parser.commands, functions: parser.functions })
+    (parser.at == tokens.len()).then_some(Script {
+        commands: parser.commands,
+        functions: parser.functions,
+    })
 }
 
 /// Far below unbash's nesting limit (256), past which its tree is no longer a plain walk.
@@ -73,10 +82,12 @@ impl Parser<'_> {
             }
             let start = self.at;
             self.and_or()?;
-            if let Some((from, to, name)) = self.defined.take() {
-                if terminators.is_empty() && from == start && to == self.at {
-                    self.functions.push(name);
-                }
+            if let Some((from, to, name)) = self.defined.take()
+                && terminators.is_empty()
+                && from == start
+                && to == self.at
+            {
+                self.functions.push(name);
             }
             count += 1;
             match self.peek_operator() {
@@ -131,7 +142,10 @@ impl Parser<'_> {
     fn command(&mut self) -> Option<()> {
         let function = self.peek_word() == Some("function") || self.function_parens();
         if function
-            || matches!(self.peek_word(), Some("if" | "for" | "while" | "until" | "case" | "[[" | "{"))
+            || matches!(
+                self.peek_word(),
+                Some("if" | "for" | "while" | "until" | "case" | "[[" | "{")
+            )
             || matches!(self.tokens.get(self.at), Some(Token::Operator("(") | Token::Arithmetic))
         {
             if self.depth == MAX_DEPTH {

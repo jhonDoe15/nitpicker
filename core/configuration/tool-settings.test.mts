@@ -187,11 +187,8 @@ describe('tool precedence', () => {
 
 describe('TypeScript project config', () => {
   it('accepts a config path independently of the compiler engine', () => {
-    expect(
-      validateConfig({
-        tools: { typescript: { project: 'config/types.json', engine: 'project' } },
-      }),
-    ).toBeDefined();
+    const tools = { typescript: { project: 'config/types.json', engine: 'project' } };
+    expect(validateConfig({ tools })).toEqual({ tools });
   });
   it.each([
     '',
@@ -220,6 +217,19 @@ describe('TypeScript compiler', () => {
   it.each(['tsc-rs', '', 7])('rejects the compiler %j', (compiler) => {
     expect(() => validateConfig({ tools: { typescript: { compiler } } })).toThrow(
       '"tools.typescript.compiler" must be "tsgo" or "tsrs".',
+    );
+  });
+});
+
+describe('the linter of the type-aware rules', () => {
+  it.each(['tsgolint', 'tsrs'])('accepts %s next to the engine', (typedLinter) => {
+    const tools = { eslint: { engine: 'oxlint', typedLinter } };
+    expect(validateConfig({ tools })).toEqual({ tools });
+  });
+
+  it('rejects another one', () => {
+    expect(() => validateConfig({ tools: { eslint: { typedLinter: 'tsc' } } })).toThrow(
+      '"tools.eslint.typedLinter" must be "tsgolint" or "tsrs".',
     );
   });
 });

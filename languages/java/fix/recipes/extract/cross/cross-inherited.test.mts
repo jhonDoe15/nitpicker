@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { family, twoClasses } from '../test-support/cross-sources.mts';
+
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const roots: string[] = [];
 const INHERITED =

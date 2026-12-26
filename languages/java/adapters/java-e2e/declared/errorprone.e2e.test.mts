@@ -8,7 +8,6 @@ import {
   type BuildCommand,
   type Tools,
   type ToolChoices,
-  declaredToolChoices,
   enabled,
   gradle,
   maven,
@@ -17,10 +16,11 @@ import {
   projectWith,
   useDeclaredProjects,
 } from './__tests__/declared-projects.mts';
+import { declaredToolChoices } from '../../tool-config/declared/declared-choices.mts';
 import { orderingCases } from './__tests__/ordering-cases.mts';
-import { byText as byTextUntyped } from '../../../../../shared/text-order/by-text.mts';
+import { ENGINE_REPORT } from '../../../builds/errorprone/engine-diagnostics.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 
-const byText: (left: string, right: string) => number = byTextUntyped;
 const runErrorProne: (context: {
   module: {
     basedir: string;
@@ -162,7 +162,10 @@ function errorproneChecks(root: string, precedence: readonly string[], tools: To
     classpaths: { mainCompile: [], testCompile: [] },
     configs,
   });
-  const report = listOf(parseJson(readFileSync(path.join(reportDir, 'errorprone.json'), 'utf8')));
+  const report = ['errorprone.json', ENGINE_REPORT]
+    .map((name) => path.join(reportDir, name))
+    .filter((file) => existsSync(file))
+    .flatMap((file) => listOf(parseJson(readFileSync(file, 'utf8'))));
   return [
     ...new Set(
       report.map(

@@ -68,19 +68,33 @@ fn rows() -> &'static Rows {
     static ROWS: OnceLock<Rows> = OnceLock::new();
     ROWS.get_or_init(|| {
         let mut rows = Rows::new();
-        for line in include_str!("injection-sinks.tsv").lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+        for line in include_str!("injection-sinks.tsv")
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty())
+        {
             let parts: Vec<&str> = line.split('\t').collect();
             let (pattern, owner, name, parameters, positions, returns) = match parts[..] {
                 [pattern, owner, name, parameters, positions] => (pattern, owner, name, parameters, positions, None),
-                [pattern, owner, name, parameters, positions, returns] => (pattern, owner, name, parameters, positions, Some(returns.to_string())),
+                [pattern, owner, name, parameters, positions, returns] => {
+                    (pattern, owner, name, parameters, positions, Some(returns.to_string()))
+                }
                 _ => continue,
             };
             let tokens: Vec<&str> = positions.split(',').collect();
             let flag = |name: &str| tokens.contains(&name);
             let (receiver, header, exact) = (flag("this"), flag("header"), flag("exact"));
             let positions: Vec<usize> = tokens.iter().filter_map(|position| position.parse().ok()).collect();
-            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row { pattern, positions, receiver, header, exact, returns });
-            rows.entry((owner.to_string(), name.to_string(), parameters.to_string())).or_default().extend(found);
+            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row {
+                pattern,
+                positions,
+                receiver,
+                header,
+                exact,
+                returns,
+            });
+            rows.entry((owner.to_string(), name.to_string(), parameters.to_string()))
+                .or_default()
+                .extend(found);
         }
         rows
     })
@@ -118,7 +132,10 @@ fn rows_of(context: &Context, start: &str, name: &str, parameters: &str, returns
             if class != start && listed.iter().all(|row| row.exact) {
                 continue;
             }
-            let listed: Vec<&Row> = listed.iter().filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns)).collect();
+            let listed: Vec<&Row> = listed
+                .iter()
+                .filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns))
+                .collect();
             for row in listed.into_iter().filter(|row| !row.exact || class == start) {
                 if found.iter().all(|known| known.pattern != row.pattern) {
                     found.push(row.clone());
@@ -141,8 +158,16 @@ fn owner(context: &Context, node: Node, own: &str, call: &Call) -> String {
         _ => call.declaring.clone(),
     };
     let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
-    let named = if anonymous { call.declaring.clone() } else { named.unwrap_or(fallback) };
-    if node.kind() == "explicit_constructor_invocation" && node.child_by_field_name("constructor").is_some_and(|word| word.kind() == "this") {
+    let named = if anonymous {
+        call.declaring.clone()
+    } else {
+        named.unwrap_or(fallback)
+    };
+    if node.kind() == "explicit_constructor_invocation"
+        && node
+            .child_by_field_name("constructor")
+            .is_some_and(|word| word.kind() == "this")
+    {
         return own.to_string();
     }
     named
@@ -172,7 +197,8 @@ fn descriptor(context: &Context, kind: &Type) -> String {
 /// around an inner class, the values a local class captures): such a constructor matches no row.
 fn hidden_parameters(context: &Context, class: &str) -> bool {
     context.classes.get(class).is_some_and(|declaration| {
-        crate::java::javac::instance_around(context.resolver, *declaration).is_some() || crate::java::javac::declared_locally(*declaration)
+        crate::java::javac::instance_around(context.resolver, *declaration).is_some()
+            || crate::java::javac::declared_locally(*declaration)
     })
 }
 
@@ -193,17 +219,56 @@ fn sink_rows(context: &Context, node: Node, own: &str) -> Option<Vec<Sink>> {
         return None;
     }
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
-    let name = if node.kind() == "method_invocation" { call.method.name.clone() } else { "<init>".to_string() };
+    let name = if node.kind() == "method_invocation" {
+        call.method.name.clone()
+    } else {
+        "<init>".to_string()
+    };
     let class = owner(context, node, own, &call);
-    let returns = if name == "<init>" { "void".to_string() } else { call.method.returns.erased().name() };
+    let returns = if name == "<init>" {
+        "void".to_string()
+    } else {
+        call.method.returns.erased().name()
+    };
     let listed = rows_of(context, &class, &name, &parameters.join(","), &returns);
     if listed.is_empty() {
         return None;
     }
-    let given: String = call.method.parameters.iter().map(|kind| descriptor(context, kind)).collect();
-    let returned = if name == "<init>" { "V".to_string() } else { descriptor(context, &call.method.returns) };
-    let named = format!("{}.{name}({given}){returned}", names::binary(context, &class).replace('.', "/"));
-    Some(listed.into_iter().map(|Row { pattern, positions, receiver, header, .. }| Sink { pattern, positions, receiver, header, named: named.clone() }).collect())
+    let given: String = call
+        .method
+        .parameters
+        .iter()
+        .map(|kind| descriptor(context, kind))
+        .collect();
+    let returned = if name == "<init>" {
+        "V".to_string()
+    } else {
+        descriptor(context, &call.method.returns)
+    };
+    let named = format!(
+        "{}.{name}({given}){returned}",
+        names::binary(context, &class).replace('.', "/")
+    );
+    Some(
+        listed
+            .into_iter()
+            .map(
+                |Row {
+                     pattern,
+                     positions,
+                     receiver,
+                     header,
+                     ..
+                 }| Sink {
+                    pattern,
+                    positions,
+                    receiver,
+                    header,
+                    named: named.clone(),
+                },
+            )
+            .collect(),
+    )
 }
 
 /// Whether only the calls made in classes that hold a servlet response raise a finding of the pattern that waits
@@ -221,7 +286,8 @@ pub fn guard(pattern: &str) -> u8 {
     }
 }
 
-/// Patterns reported only for a value the taint model marks as input (request data and its other sources). FindSecBugs reports
+/// Patterns reported only for a value the taint model marks as input (request data and its other sources,
+/// `Level::Input` included). FindSecBugs reports
 /// an unknown origin (a parameter, field or configuration value) at medium priority too, and most such findings
 /// are directories and endpoints from configuration; the engine leaves them out (#3805).
 const INPUT_ONLY: &[&str] = &["PATH_TRAVERSAL_IN", "URLCONNECTION_SSRF_FD"];
@@ -233,7 +299,7 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
     let base = match level {
         super::Level::Tainted => 1,
         super::Level::Unknown if INPUT_ONLY.contains(&pattern) && crate::java::spotbugs::hardened() => return None,
-        super::Level::Unknown => 2,
+        super::Level::Unknown | super::Level::Input => 2,
         super::Level::Safe => return None,
     };
     Some(base + shift).filter(|priority| *priority <= 2)
@@ -242,32 +308,60 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
 /// Whether the header a call sets is a redirect: its name is the constant `Location`, in any case. A name that is
 /// another constant, or not a constant at all, makes no finding.
 pub fn header_named(context: &Context, node: Node) -> bool {
-    let first = node.child_by_field_name("arguments").map(crate::engine::source::named_children).and_then(|arguments| arguments.into_iter().find(|part| !part.kind().ends_with("comment")));
-    first.is_some_and(|name| matches!(crate::java::spotbugs::crypto::values::held(context, name), crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")))
+    let first = node
+        .child_by_field_name("arguments")
+        .map(crate::engine::source::named_children)
+        .and_then(|arguments| arguments.into_iter().find(|part| !part.kind().ends_with("comment")));
+    first.is_some_and(|name| {
+        matches!(
+            crate::java::spotbugs::crypto::values::held(context, name),
+            crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")
+        )
+    })
 }
 
 /// The finding's message, as FindSecBugs words it for the pattern.
 pub fn message(pattern: &str, named: &str) -> String {
     match pattern {
-        "PATH_TRAVERSAL_IN" => format!("This API ({named}) reads a file whose location might be specified by user input"),
-        "PATH_TRAVERSAL_OUT" => format!("This API ({named}) writes to a file whose location might be specified by user input"),
+        "PATH_TRAVERSAL_IN" => {
+            format!("This API ({named}) reads a file whose location might be specified by user input")
+        }
+        "PATH_TRAVERSAL_OUT" => {
+            format!("This API ({named}) writes to a file whose location might be specified by user input")
+        }
         "SQL_INJECTION_JDBC" => format!("This use of {named} can be vulnerable to SQL injection (with JDBC)"),
-        "SQL_INJECTION_SPRING_JDBC" => format!("This use of {named} can be vulnerable to SQL injection (with Spring JDBC)"),
+        "SQL_INJECTION_SPRING_JDBC" => {
+            format!("This use of {named} can be vulnerable to SQL injection (with Spring JDBC)")
+        }
         "SQL_INJECTION_JPA" => format!("This use of {named} can be vulnerable to SQL/JPQL injection (with JPA)"),
         "SQL_INJECTION" => format!("This use of {named} can be vulnerable to SQL injection"),
-        "SQL_INJECTION_HIBERNATE" => format!("This use of {named} can be vulnerable to SQL/HQL injection (with Hibernate)"),
+        "SQL_INJECTION_HIBERNATE" => {
+            format!("This use of {named} can be vulnerable to SQL/HQL injection (with Hibernate)")
+        }
         "SQL_INJECTION_JDO" => format!("This use of {named} can be vulnerable to SQL/JDOQL injection (with JDO)"),
         "SQL_INJECTION_TURBINE" => format!("This use of {named} can be vulnerable to SQL injection (with Turbine)"),
-        "SQL_INJECTION_VERTX" => format!("This use of {named} can be vulnerable to SQL injection (with Vert.x Sql Client)"),
+        "SQL_INJECTION_VERTX" => {
+            format!("This use of {named} can be vulnerable to SQL injection (with Vert.x Sql Client)")
+        }
         "SCALA_SQL_INJECTION_SLICK" => format!("This use of {named} can be vulnerable to SQL injection (with Slick)"),
         "SCALA_SQL_INJECTION_ANORM" => format!("This use of {named} can be vulnerable to SQL injection (with Anorm)"),
         "COMMAND_INJECTION" => format!("This usage of {named} can be vulnerable to Command Injection"),
-        "SCALA_PATH_TRAVERSAL_IN" => format!("This Scala API ({named}) reads a file whose location might be specified by user input"),
+        "SCALA_PATH_TRAVERSAL_IN" => {
+            format!("This Scala API ({named}) reads a file whose location might be specified by user input")
+        }
         "SCALA_COMMAND_INJECTION" => "The command execution could be vulnerable to injection".to_string(),
-        "UNVALIDATED_REDIRECT" => "The following redirection could be used by an attacker to redirect users to a phishing website.".to_string(),
-        "URLCONNECTION_SSRF_FD" => "This web server request could be used by an attacker to expose internal services and filesystem.".to_string(),
+        "UNVALIDATED_REDIRECT" => {
+            "The following redirection could be used by an attacker to redirect users to a phishing website."
+                .to_string()
+        }
+        "URLCONNECTION_SSRF_FD" => {
+            "This web server request could be used by an attacker to expose internal services and filesystem."
+                .to_string()
+        }
         "XSS_SERVLET" => format!("This use of {named} could be vulnerable to XSS in the Servlet"),
-        "HTTP_RESPONSE_SPLITTING" => format!("This use of {named} might be used to include CRLF characters into HTTP headers"),
+        "HTTP_RESPONSE_SPLITTING" => {
+            format!("This use of {named} might be used to include CRLF characters into HTTP headers")
+        }
         _ => format!("This use of {named} can be vulnerable to LDAP injection"),
     }
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import { failedTests, failingModules, parseJunit as parsedJunit } from './junit-results.mts';
+import {
+  failedTests,
+  failingModules,
+  parseJunit as parsedJunit,
+  readJunit,
+} from './junit-results.mts';
 
 function parseJunit(xml: string): Readonly<Record<string, unknown>>[] {
   return parsedJunit(xml).map(fieldsOf);
@@ -94,5 +99,25 @@ describe('pytest JUnit results', () => {
         '<testsuite><testcase classname="t" name="test_x" file="t.py" time="1"/></testsuite>',
       ),
     ).toHaveLength(1);
+  });
+  it('reads a marks property without a value as no marks', () => {
+    const [marked] = parseJunit(
+      '<testsuite><testcase classname="t" name="test_x" file="t.py" time="1"><properties><property name="nitpicker_marks"/></properties></testcase></testsuite>',
+    );
+
+    expect(fieldOf(marked, 'marks')).toEqual([]);
+  });
+  it('names no failing module for a failed case that carries no file', () => {
+    const cases = parsedJunit(
+      '<testsuite><testcase classname="tests.test_a" name="test_x" time="1"><failure/></testcase></testsuite>',
+    );
+
+    expect(cases.map(({ file }) => file)).toEqual(['']);
+    expect(failingModules(cases)).toEqual([]);
+  });
+  it('refuses a report name that leaves the report directory', () => {
+    expect(() => readJunit('/reports', '../pytest-junit.xml')).toThrow(
+      'JUnit report path escapes the report directory: ../pytest-junit.xml',
+    );
   });
 });

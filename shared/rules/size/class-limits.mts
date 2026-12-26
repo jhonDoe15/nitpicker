@@ -1,16 +1,16 @@
 import { CLASS_LIMIT_DEFAULTS } from '../../project-rules/size-rules.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { occurrenceCounter } from '../finding-parts.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { exceptionMatcher, exceptionText } from '../exceptions.mts';
 import { isCheckName, messagesFor, ratchetedFinding } from '../file-limits.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, fieldsOf, numberOr, optionalText, textOf } from '../../values/readers.mts';
 
 const COMPONENT_KINDS = new Set(['record', 'data class']);
-const RULES: Readonly<Record<string, string>> = RULE_IDS;
 const CLASS_FIELDS = 'classFields';
 const INHERITANCE_DEPTH = 'inheritanceDepth';
-const LIMITS: readonly Limit[] = [
+const LIMITS: readonly (Limit & { messages: keyof typeof RULE_IDS })[] = [
   { metric: 'methods', threshold: 'classMethods', messages: 'classMethods' },
   { metric: 'fields', threshold: CLASS_FIELDS, messages: CLASS_FIELDS },
   { metric: INHERITANCE_DEPTH, threshold: INHERITANCE_DEPTH, messages: INHERITANCE_DEPTH },
@@ -18,7 +18,7 @@ const LIMITS: readonly Limit[] = [
 
 export type ClassFinding = Finding & { readonly location: { readonly line: number } };
 
-type Limit = { metric: string; threshold: string; messages: string };
+type Limit = { metric: string; threshold: keyof typeof RULE_IDS; messages: string };
 type ClassOptions = {
   readonly analyzerName: string;
   readonly thresholds?: object | undefined;
@@ -26,14 +26,6 @@ type ClassOptions = {
   readonly projectPath?: ((file: string) => string) | undefined;
   readonly messageKeys?: { readonly [field: string]: unknown } | undefined;
 };
-
-function ruleOf(key: string): string {
-  const rule = RULES[key];
-  if (rule === undefined) {
-    throw new TypeError(`"${key}" is not a rule key`);
-  }
-  return rule;
-}
 
 export function classLimitFindings(
   classes: readonly object[],
@@ -47,7 +39,7 @@ export function classLimitFindings(
     const file = textOf(fieldOf(entry, 'file'));
     const occurrence = nextOccurrence(`${file}\0${textOf(fieldOf(entry, 'name'))}`);
     return LIMITS.filter(({ metric, threshold, messages }) => {
-      const rule = ruleOf(messages);
+      const rule = RULE_IDS[messages];
       return (
         numberOr(fieldOf(entry, metric), Number.NaN) > numberOr(limits[threshold], Number.NaN) &&
         !isExcepted(rule, projectPath(file))
@@ -84,10 +76,7 @@ function placeLargestFirst(
     .map(([, item]) => item)
     .toSorted((left, right) => ratchetValue(right) - ratchetValue(left));
   for (const [position, [index]] of indexed.entries()) {
-    const replacement = largestFirst[position];
-    if (replacement !== undefined) {
-      ordered[index] = replacement;
-    }
+    ordered[index] = present(largestFirst[position]);
   }
 }
 
@@ -110,7 +99,7 @@ function classFinding(
     exceptionPath,
   }: { entry: object; occurrence: number; limit: Limit; max: number; exceptionPath: string },
 ): ClassFinding {
-  const rule = ruleOf(limit.threshold);
+  const rule = RULE_IDS[limit.threshold];
   const value = numberOr(fieldOf(entry, limit.metric), Number.NaN);
   const kind = textOf(fieldOf(entry, 'kind'));
   const name = textOf(fieldOf(entry, 'name'));
@@ -141,4 +130,18 @@ function classFinding(
     },
   );
   return { ...finding, location: { line: numberOr(fieldOf(entry, 'start'), Number.NaN) } };
+}
+
+export function inheritanceDepth<Entry extends { readonly extends?: string | undefined }>(
+  entry: Entry,
+  parentOf: (child: Entry) => Entry | undefined,
+): number {
+  const chain = new Set([entry]);
+  for (const current of chain) {
+    const parent = current.extends === undefined ? undefined : parentOf(current);
+    if (parent !== undefined) {
+      chain.add(parent);
+    }
+  }
+  return [...chain].filter((link) => link.extends !== undefined).length;
 }

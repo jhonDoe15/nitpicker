@@ -5,23 +5,23 @@ use super::give_up;
 use crate::typescript::rules::react_x::{TYPE_EXPRESSIONS, unwrap};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
 use crate::typescript::rules::security_values::{defs, variable_of};
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::static_value::calls::take_unsure;
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
 const THIS_BLOCKS: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ClassBody", "Program"];
 const NATIVE_NAMES: [&str; 3] = ["react_native", "reactnative", "rn"];
 const MAX_NAMES: usize = 256;
 
-/// `Check.isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
 fn past_types(node: Node) -> Node {
-    if TYPE_EXPRESSIONS.contains(&node.kind()) { unwrap(node) } else { node }
+    if TYPE_EXPRESSIONS.contains(&node.kind()) {
+        unwrap(node)
+    } else {
+        node
+    }
 }
 
 fn first_def<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
@@ -34,9 +34,10 @@ pub fn resolve<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Node
     let definition = first_def(scopes, identifier)?;
     match definition.kind {
         DefKind::FunctionName | DefKind::ClassName => Some(definition.node),
-        DefKind::Variable if definition.node.node("id") == Some(definition.name) => {
-            definition.node.node("init").filter(|init| !init.is("VariableDeclaration"))
-        }
+        DefKind::Variable if definition.node.node("id") == Some(definition.name) => definition
+            .node
+            .node("init")
+            .filter(|init| !init.is("VariableDeclaration")),
         DefKind::Other => enum_value(definition.node),
         _ => None,
     }
@@ -48,7 +49,10 @@ pub fn resolve_origin<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Opti
     let definition = first_def(scopes, identifier)?;
     match definition.kind {
         DefKind::FunctionName | DefKind::ClassName | DefKind::ImportBinding => Some(definition.node),
-        DefKind::Variable => definition.node.node("init").filter(|init| !init.is("VariableDeclaration")),
+        DefKind::Variable => definition
+            .node
+            .node("init")
+            .filter(|init| !init.is("VariableDeclaration")),
         DefKind::Parameter => Some(definition.node).filter(|function| is_function(*function)),
         DefKind::Other => enum_value(definition.node),
         _ => None,
@@ -82,7 +86,8 @@ pub fn enclosing_target(node: Node) -> Option<Node> {
 /// `isInitializedFromReactNative(name, getScope(node))`.
 pub fn from_react_native(scopes: &Scopes, name: &str, node: Node) -> bool {
     let mut seen = Vec::new();
-    NATIVE_NAMES.contains(&name.to_lowercase().as_str()) || import_source(scopes, name, node, &mut seen).is_some_and(|source| source.starts_with("react-native"))
+    NATIVE_NAMES.contains(&name.to_lowercase().as_str())
+        || import_source(scopes, name, node, &mut seen).is_some_and(|source| source.starts_with("react-native"))
 }
 
 /// `resolveImportSource`: the module a name comes from, through its last definition.
@@ -95,9 +100,15 @@ fn import_source(scopes: &Scopes, name: &str, node: Node, seen: &mut Vec<String>
     let mut found = scopes.defs(symbol);
     found.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     let definition = found.pop()?;
-    if let Some(init) = definition.node.node("init").filter(|_| definition.node.is("VariableDeclarator")) {
+    if let Some(init) = definition
+        .node
+        .node("init")
+        .filter(|_| definition.node.is("VariableDeclarator"))
+    {
         let init = unwrap(init);
-        let object = init.node("object").filter(|object| init.is("MemberExpression") && object.is("Identifier"));
+        let object = init
+            .node("object")
+            .filter(|object| init.is("MemberExpression") && object.is("Identifier"));
         if let Some(object) = object {
             return import_source(scopes, &object.name()?, node, seen);
         }
@@ -105,10 +116,16 @@ fn import_source(scopes: &Scopes, name: &str, node: Node, seen: &mut Vec<String>
             return import_source(scopes, &init.name()?, node, seen);
         }
         let first = require_arguments(init)?.into_iter().next()?;
-        return first.text("value").filter(|_| first.is("Literal") && matches!(first.get("value"), Value::Text(..))).map(|text| text.into_owned());
+        return first
+            .text("value")
+            .filter(|_| first.is("Literal") && matches!(first.get("value"), Value::Text(..)))
+            .map(Cow::into_owned);
     }
-    let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"))?;
-    declaration.node("source")?.text("value").map(|text| text.into_owned())
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| parent.is("ImportDeclaration"))?;
+    declaration.node("source")?.text("value").map(Cow::into_owned)
 }
 
 /// `getRequireExpressionArguments`.
@@ -128,7 +145,11 @@ fn require_arguments(node: Node) -> Option<Vec<Node>> {
 fn literal_equal(one: Node, other: Node) -> bool {
     if one.has("bigint") || other.has("bigint") {
         let digits = |node: Node| node.text("bigint").and_then(|text| big_number(&text));
-        return one.has("bigint") && other.has("bigint") && digits(one).zip(digits(other)).map_or_else(|| give_up(false), |(a, b)| a == b);
+        return one.has("bigint")
+            && other.has("bigint")
+            && digits(one)
+                .zip(digits(other))
+                .map_or_else(|| give_up(false), |(a, b)| a == b);
     }
     let regex = |node: Node| node.has("regex") && !node.is_null_value();
     if regex(one) || regex(other) {
@@ -155,8 +176,10 @@ pub fn big_number(text: &str) -> Option<u128> {
     u128::from_str_radix(body, radix).ok()
 }
 
-fn template_text<'v>(element: Node<'v>, key: &str) -> Option<Vec<u16>> {
-    let Value::Node(at) = element.get("value") else { return None };
+fn template_text(element: Node<'_>, key: &str) -> Option<Vec<u16>> {
+    let Value::Node(at) = element.get("value") else {
+        return None;
+    };
     let value = element.view.at(at);
     value.view.utf16(value.get(key))
 }
@@ -179,7 +202,10 @@ pub fn same(one: Node, other: Node) -> bool {
             let (expressions, other_expressions) = (one.nodes("expressions"), other.nodes("expressions"));
             quasis.len() == others.len()
                 && expressions.len() == other_expressions.len()
-                && quasis.iter().zip(&others).all(|(a, b)| template_text(*a, "raw") == template_text(*b, "raw"))
+                && quasis
+                    .iter()
+                    .zip(&others)
+                    .all(|(a, b)| template_text(*a, "raw") == template_text(*b, "raw"))
                 && expressions.iter().zip(&other_expressions).all(|(a, b)| same(*a, *b))
         }
         "Identifier" | "PrivateIdentifier" | "JSXIdentifier" => one.name() == other.name(),
@@ -189,14 +215,20 @@ pub fn same(one: Node, other: Node) -> bool {
             one.flag("optional") == other.flag("optional")
                 && arguments.len() == others.len()
                 && pair("callee")
-                && arguments.iter().zip(&others).all(|(a, b)| a.zip(*b).is_some_and(|(a, b)| same(a, b)))
+                && arguments
+                    .iter()
+                    .zip(&others)
+                    .all(|(a, b)| a.zip(*b).is_some_and(|(a, b)| same(a, b)))
         }
         "JSXNamespacedName" => pair("namespace") && pair("name"),
         "JSXMemberExpression" => pair("object") && pair("property"),
-        "JSXAttribute" => pair("name") && match (one.node("value"), other.node("value")) {
-            (Some(a), Some(b)) => same(a, b),
-            (a, b) => a.is_none() && b.is_none(),
-        },
+        "JSXAttribute" => {
+            pair("name")
+                && match (one.node("value"), other.node("value")) {
+                    (Some(a), Some(b)) => same(a, b),
+                    (a, b) => a.is_none() && b.is_none(),
+                }
+        }
         "ThisExpression" => true,
         _ => false,
     }
@@ -218,12 +250,26 @@ pub fn value_equal<'s>(scopes: &Scopes<'_, 's>, one: Node<'s>, other: Node<'s>) 
         ("TemplateElement", "TemplateElement") => template_text(one, "cooked") == template_text(other, "cooked"),
         ("Identifier", "Identifier") => names_equal(scopes, one, other),
         ("MemberExpression", "MemberExpression") => {
-            let (Some(property), Some(other_property)) = (one.node("property"), other.node("property")) else { return false };
-            let properties = if one.flag("computed") && other.flag("computed") { value_equal(scopes, property, other_property) } else { same(property, other_property) };
-            properties && one.node("object").zip(other.node("object")).is_some_and(|(a, b)| value_equal(scopes, a, b))
+            let (Some(property), Some(other_property)) = (one.node("property"), other.node("property")) else {
+                return false;
+            };
+            let properties = if one.flag("computed") && other.flag("computed") {
+                value_equal(scopes, property, other_property)
+            } else {
+                same(property, other_property)
+            };
+            properties
+                && one
+                    .node("object")
+                    .zip(other.node("object"))
+                    .is_some_and(|(a, b)| value_equal(scopes, a, b))
         }
         ("ThisExpression", "ThisExpression") => {
-            let block = |node: Node| node.ancestors().find(|ancestor| THIS_BLOCKS.contains(&ancestor.kind())).map(|block| block.index);
+            let block = |node: Node| {
+                node.ancestors()
+                    .find(|ancestor| THIS_BLOCKS.contains(&ancestor.kind()))
+                    .map(|block| block.index)
+            };
             scopes.scope_at(one.start()) == scopes.scope_at(other.start()) || block(one) == block(other)
         }
         _ => static_equal(scopes, one, other),
@@ -243,14 +289,17 @@ fn static_equal(scopes: &Scopes, one: Node, other: Node) -> bool {
     if (a.is_none() && !unsure_a) || (b.is_none() && !unsure_b) {
         return false;
     }
-    let (Some(a), Some(b)) = (a, b) else { return give_up(false) };
+    let (Some(a), Some(b)) = (a, b) else {
+        return give_up(false);
+    };
     if unsure_a || unsure_b {
         return give_up(false);
     }
     match (&a, &b) {
         (Js::Function(x), Js::Function(y)) => x == y,
         (Js::Regex(_), Js::Regex(_)) => give_up(false),
-        (Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_), _) | (_, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_)) => false,
+        (Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_), _)
+        | (_, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_)) => false,
         (Js::Num(x), Js::Num(y)) => x == y,
         _ => a == b,
     }
@@ -260,24 +309,41 @@ fn static_equal(scopes: &Scopes, one: Node, other: Node) -> bool {
 /// bindings of the same iterable, or one variable. ESLint also knows the global variables of its configuration, which
 /// the engine knows only for the built-in values of the language: a pair of the same other global name goes back.
 fn names_equal<'s>(scopes: &Scopes<'_, 's>, one: Node<'s>, other: Node<'s>) -> bool {
-    let callback = |node: Node<'s>| resolve_origin(scopes, node).filter(|origin| is_function(*origin) && origin.parent().is_some_and(|parent| parent.is("CallExpression")));
+    let callback = |node: Node<'s>| {
+        resolve_origin(scopes, node)
+            .filter(|origin| is_function(*origin) && origin.parent().is_some_and(|parent| parent.is("CallExpression")))
+    };
     if let (Some(function), Some(other_function)) = (callback(one), callback(other)) {
         let callee = |function: Node<'s>| function.parent().and_then(|call| call.node("callee"));
-        if !callee(function).zip(callee(other_function)).is_some_and(|(a, b)| same(a, b)) {
+        if !callee(function)
+            .zip(callee(other_function))
+            .is_some_and(|(a, b)| same(a, b))
+        {
             return false;
         }
-        let place = |function: Node, name: Node| function.nodes("params").into_iter().position(|param| same(param, name));
+        let place =
+            |function: Node, name: Node| function.nodes("params").into_iter().position(|param| same(param, name));
         let (at, other_at) = (place(function, one), place(other_function, other));
         return at.is_some() && at == other_at;
     }
     let (variable, other_variable) = (variable_of(scopes, one), variable_of(scopes, other));
     let looped = |node: Node<'s>| -> Option<Node<'s>> {
         let definition = first_def(scopes, node).filter(|definition| definition.kind == DefKind::Variable)?;
-        definition.node.parent()?.parent().filter(|statement| statement.is("ForOfStatement"))
+        definition
+            .node
+            .parent()?
+            .parent()
+            .filter(|statement| statement.is("ForOfStatement"))
     };
     if let (Some(statement), Some(other_statement)) = (looped(one), looped(other)) {
-        let kinds = statement.node("left").map(|left| left.kind()) == other_statement.node("left").map(|left| left.kind());
-        if !kinds || !statement.node("right").zip(other_statement.node("right")).is_some_and(|(a, b)| same(a, b)) {
+        let kinds =
+            statement.node("left").map(|left| left.kind()) == other_statement.node("left").map(|left| left.kind());
+        if !kinds
+            || !statement
+                .node("right")
+                .zip(other_statement.node("right"))
+                .is_some_and(|(a, b)| same(a, b))
+        {
             return false;
         }
         return statement != other_statement || (variable.is_some() && variable == other_variable);

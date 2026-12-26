@@ -1,16 +1,52 @@
-//! `no-wrapper-only-timeout.mts`: which commands only start another process.
+//! Which commands only start another process.
 use crate::typescript::rules::runtime::processes::output::growing_commands::base_name;
 use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
 
 const LAUNCHERS: [&str; 14] = [
-    "sh", "bash", "zsh", "dash", "ksh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "npx", "npx.cmd", "gradlew.bat", "mvnw.cmd",
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "ksh",
+    "cmd",
+    "cmd.exe",
+    "powershell",
+    "powershell.exe",
+    "pwsh",
+    "npx",
+    "npx.cmd",
+    "gradlew.bat",
+    "mvnw.cmd",
 ];
 const PACKAGE_MANAGERS: [&str; 6] = ["npm", "npm.cmd", "yarn", "yarn.cmd", "pnpm", "pnpm.cmd"];
-const SCRIPT_RUNS: [&str; 13] = ["run", "run-script", "rum", "urn", "exec", "x", "dlx", "test", "tst", "t", "start", "stop", "restart"];
+const SCRIPT_RUNS: [&str; 13] = [
+    "run",
+    "run-script",
+    "rum",
+    "urn",
+    "exec",
+    "x",
+    "dlx",
+    "test",
+    "tst",
+    "t",
+    "start",
+    "stop",
+    "restart",
+];
 const POSIX_SHELLS: [&str; 5] = ["sh", "bash", "zsh", "dash", "ksh"];
-const VALUE_FLAGS: [&str; 8] = ["--filter", "-F", "--dir", "-C", "--prefix", "--cwd", "-w", "--workspace"];
+const VALUE_FLAGS: [&str; 8] = [
+    "--filter",
+    "-F",
+    "--dir",
+    "-C",
+    "--prefix",
+    "--cwd",
+    "-w",
+    "--workspace",
+];
 
 static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.(?:sh|bat|cmd|ps1)$").expect("pattern"));
 static COMPOUND: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[;|&\n`]|\$\(").expect("pattern"));
@@ -23,7 +59,11 @@ pub fn words(text: &str) -> Vec<String> {
     if trimmed.is_empty() {
         return vec![String::new()];
     }
-    trimmed.split(is_space).filter(|word| !word.is_empty()).map(str::to_string).collect()
+    trimmed
+        .split(is_space)
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 fn is_launcher(command: Option<&str>) -> bool {
@@ -40,7 +80,9 @@ pub fn is_compound(text: &str) -> bool {
 
 fn runs_script(tokens: &[String]) -> bool {
     let subcommand = tokens.iter().enumerate().find(|(index, token)| {
-        let previous = index.checked_sub(1).map(|previous| tokens[previous].as_str()).unwrap_or_default();
+        let previous = index
+            .checked_sub(1)
+            .map_or_default(|previous| tokens[previous].as_str());
         !(token.starts_with('-') || VALUE_FLAGS.contains(&previous))
     });
     subcommand.is_some_and(|(_, token)| SCRIPT_RUNS.contains(&token.as_str()))
@@ -54,14 +96,18 @@ fn starts_wrapper(command: Option<&str>, tokens: &[String]) -> bool {
 }
 
 fn script_wraps(script: Option<&str>) -> bool {
-    let Some(script) = script.filter(|script| !script.trim_matches(is_space).is_empty()) else { return false };
+    let Some(script) = script.filter(|script| !script.trim_matches(is_space).is_empty()) else {
+        return false;
+    };
     let words = words(script);
     is_compound(script) || starts_wrapper(words.first().map(String::as_str), &words[1..])
 }
 
 /// `/^-[a-z]+$/u`.
 fn is_short_flag(token: &str) -> bool {
-    token.strip_prefix('-').is_some_and(|rest| !rest.is_empty() && rest.chars().all(|character| character.is_ascii_lowercase()))
+    token
+        .strip_prefix('-')
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|character| character.is_ascii_lowercase()))
 }
 
 /// `fileWrapper`: the command, when it only starts another process.
@@ -70,7 +116,9 @@ pub fn file_wrapper(command: Option<&str>, tokens: &[String]) -> Option<String> 
     if !POSIX_SHELLS.contains(&base_name(command)) {
         return Some(format!("`{command}`"));
     }
-    let flag = tokens.iter().position(|token| is_short_flag(token) && token.contains('c'));
+    let flag = tokens
+        .iter()
+        .position(|token| is_short_flag(token) && token.contains('c'));
     let wraps = match flag {
         None => tokens.iter().any(|token| !token.starts_with('-')),
         Some(flag) => script_wraps(tokens.get(flag + 1).map(String::as_str)),

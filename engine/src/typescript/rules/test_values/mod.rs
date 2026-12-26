@@ -1,4 +1,4 @@
-//! Test-code rules of the ESLint plugin on the values a test pins and the paths, delays and listings it depends on:
+//! Test-code rules on the values a test pins and the paths, delays and listings it depends on:
 //! `no-weak-assertion`, `no-float-equality-in-tests`, `no-unpinned-assertion`, `no-uninjectable-delay`,
 //! `no-listing-order-in-assertions` and `no-shared-temp-path-in-tests`.
 pub mod float_equality;
@@ -21,7 +21,13 @@ pub fn find_variable(scopes: &Scopes, node: Node) -> Option<SymbolId> {
 
 /// typescript-eslint reads the target of an assignment or update written as `(x satisfies T)` and does not write it.
 fn satisfied(reference: &Reference) -> bool {
-    let Some(wrapper) = reference.identifier.parent().filter(|parent| parent.is("TSSatisfiesExpression")) else { return false };
+    let Some(wrapper) = reference
+        .identifier
+        .parent()
+        .filter(|parent| parent.is("TSSatisfiesExpression"))
+    else {
+        return false;
+    };
     wrapper.parent().is_some_and(|target| {
         (target.is("AssignmentExpression") && target.node("left") == Some(wrapper)) || target.is("UpdateExpression")
     })

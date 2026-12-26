@@ -2,16 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource, type Scanned } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { withFrameworkAllowances } from '../framework-allowances.mts';
-import {
-  hasCallbackAnnotation as untypedHasCallbackAnnotation,
-  UNUSED_PARAMETER_RULE as UNTYPED_UNUSED_PARAMETER_RULE,
-} from './declaration-header.mts';
-
-const UNUSED_PARAMETER_RULE: string = UNTYPED_UNUSED_PARAMETER_RULE;
-const hasCallbackAnnotation: (scanned: Scanned, line: number) => boolean =
-  untypedHasCallbackAnnotation;
+import { hasCallbackAnnotation, UNUSED_PARAMETER_RULE } from './declaration-header.mts';
 
 function skipped(source: string, line: number) {
   return hasCallbackAnnotation(scanKotlinSource(source), line);
@@ -90,6 +83,7 @@ describe('the unused-parameter finding in the framework allowances', () => {
     const root = project();
     const file = 'src/main/kotlin/Shop.kt';
     const kept = withFrameworkAllowances([finding(file, 2), finding(file, 5)], {
+      spring: false,
       projectRoot: root,
     });
 
@@ -100,7 +94,7 @@ describe('the unused-parameter finding in the framework allowances', () => {
   it('keeps the finding of another rule on an annotated function', () => {
     const root = project();
     const other = finding('src/main/kotlin/Shop.kt', 2, 'detekt.style.MagicNumber');
-    const kept = withFrameworkAllowances([other], { projectRoot: root });
+    const kept = withFrameworkAllowances([other], { projectRoot: root, spring: false });
 
     rmSync(root, { recursive: true, force: true });
     expect(kept).toEqual([other]);
@@ -113,11 +107,18 @@ describe('the unused-parameter finding in the framework allowances', () => {
       finding('src/main/kotlin/Shop.kt', 5),
     ];
     const kept = withFrameworkAllowances(findings, {
+      spring: false,
       projectRoot: root,
       testRoots: ['src/test/kotlin'],
     });
 
     rmSync(root, { recursive: true, force: true });
     expect(kept).toEqual(findings.slice(1));
+  });
+});
+
+describe('a declaration on the last line', () => {
+  it('is found although no line break ends it', () => {
+    expect(skipped('@Inject\nfun wire(name: String) {}', 2)).toBe(true);
   });
 });

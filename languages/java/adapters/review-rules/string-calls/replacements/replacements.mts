@@ -1,8 +1,10 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../../hidden-fields/own-regions.mts';
 import { frameAt } from '../../max-value-sums/source/source-file.mts';
 import type { BareSource, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
 import type { Token } from '../../../reuse/jvm-reuse-types.mts';
 import { numericNames } from '../html/context.mts';
-import { isOperator, methodCalls, stringValue } from '../calls.mts';
+import { isOperator, methodCalls, singleToken, stringValue } from '../calls.mts';
 import type { MethodCall } from '../calls.mts';
 
 export type ReplacementHit = {
@@ -24,6 +26,8 @@ const METHOD_FROM_END = -3;
 const DOT_FROM_END = -4;
 const OPEN_FROM_END = -2;
 const VALUE_LENGTH = 40;
+const NAME_READS = new Set(['name']);
+const ENUM_READS = new Set(['name', 'value', 'getValue']);
 const SCAN_AHEAD = 14;
 
 function isLiteralArgument(source: BareSource, { from, to }: Span): boolean {
@@ -53,13 +57,13 @@ function isQuoted(source: BareSource, { from, to }: Span): boolean {
 function isEnumText(source: BareSource, { from, to }: Span): boolean {
   const { tokens } = source;
   const call = tokens.slice(from, to);
-  const last = call.at(METHOD_FROM_END)?.text;
   const shaped =
     call.length >= SHAPED_LENGTH &&
     call.at(DOT_FROM_END)?.text === '.' &&
     call.at(OPEN_FROM_END)?.text === '(';
-  const enumFile = tokens.some(({ text }) => text === 'enum');
-  return shaped && (last === 'name' || (enumFile && ['value', 'getValue'].includes(last ?? '')));
+  const last = String(call.at(METHOD_FROM_END)?.text);
+  const reads = tokens.some(({ text }) => text === 'enum') ? ENUM_READS : NAME_READS;
+  return shaped && reads.has(last);
 }
 
 const TEMPLATE_NAME = /\$\{\s*(\w+)\s*\}|\$(\w+)/gu;
@@ -73,6 +77,16 @@ function isPlainToken(token: Token | undefined, numbers: Names): boolean {
   );
 }
 
+function isNumericTemplate(source: BareSource, target: Span, numbers: Names): boolean {
+  const only = singleToken(source, target);
+  return (
+    only?.kind === 'string' &&
+    [...only.text.matchAll(TEMPLATE_NAME)].every(([, braced, bare]) =>
+      numbers.has(String(braced ?? bare)),
+    )
+  );
+}
+
 function isNumericFormat(source: BareSource, target: Span): boolean {
   const { tokens } = source;
   const numbers = numericNames(source);
@@ -80,41 +94,33 @@ function isNumericFormat(source: BareSource, target: Span): boolean {
   const call = methodCalls(source, ['format', 'formatted']).find(
     ({ close, dot }) => close === last && dot >= target.from,
   );
-  if (call !== undefined) {
-    const values = call.name === 'format' ? call.args.slice(1) : call.args;
-    return values.every(({ from, to }) => to - from === 1 && isPlainToken(tokens[from], numbers));
+  if (call === undefined) {
+    return isNumericTemplate(source, target, numbers);
   }
-  const [only] = tokens.slice(target.from, target.to);
-  const names = only?.kind === 'string' && target.to - target.from === 1 ? only.names : undefined;
+  const values = call.name === 'format' ? call.args.slice(1) : call.args;
+  return values.every(({ from, to }) => to - from === 1 && isPlainToken(tokens[from], numbers));
+}
+
+function isRegexDeclaration(tokens: BareSource['tokens'], index: number): boolean {
+  const next = textAt(tokens, index + 1);
+  if (next === ':') {
+    return textAt(tokens, index + 2) === REGEX;
+  }
   return (
-    (names?.length ?? 0) > 0 &&
-    only !== undefined &&
-    [...only.text.matchAll(TEMPLATE_NAME)].every(([, braced, bare]) =>
-      numbers.has(braced ?? bare ?? ''),
-    )
+    next === '=' &&
+    tokens
+      .slice(index + 2, index + SCAN_AHEAD)
+      .some((later, offset, rest) => REGEX_ENTRY.has(later.text) && rest[offset + 1]?.text === '(')
   );
 }
 
 function regexNames(source: BareSource): Set<string> {
   const { tokens } = source;
-  const names = new Set<string>();
-  for (const [index, token] of tokens.entries()) {
-    const next = tokens[index + 1];
-    const typed =
-      token.kind === 'identifier' && next?.text === ':' && tokens[index + 2]?.text === REGEX;
-    const assigned =
-      token.kind === 'identifier' &&
-      next?.text === '=' &&
-      tokens
-        .slice(index + 2, index + SCAN_AHEAD)
-        .some(
-          (later, offset, rest) => REGEX_ENTRY.has(later.text) && rest[offset + 1]?.text === '(',
-        );
-    if (typed || assigned) {
-      names.add(token.text);
-    }
-  }
-  return names;
+  return new Set(
+    tokens.flatMap(({ kind, text }, index) =>
+      kind === 'identifier' && isRegexDeclaration(tokens, index) ? [text] : [],
+    ),
+  );
 }
 
 function receiverText(source: BareSource, call: MethodCall): string {
@@ -123,19 +129,19 @@ function receiverText(source: BareSource, call: MethodCall): string {
 }
 
 function isMatcherReceiver(source: BareSource, call: MethodCall): boolean {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const before = tokens[call.dot - 1];
   if (before?.kind === 'identifier') {
     return /matcher/iu.test(before.text);
   }
-  const open = isOperator(before, [')']) ? (partner[call.dot - 1] ?? -1) : -1;
-  return open > 0 && tokens[open - 1]?.text === 'matcher';
+  const open = isOperator(before, [')']) ? partnerAt(source, call.dot - 1) : -1;
+  return open > 0 && textAt(tokens, open - 1) === 'matcher';
 }
 
 function kotlinRegexArgument(source: BareSource, names: Names, { from, to }: Span): boolean {
   const first = source.tokens.slice(from, to);
   const direct = first[0]?.text === REGEX || first.some((token) => token.text === 'toRegex');
-  return direct || (first.length === 1 && names.has(first[0]?.text ?? ''));
+  return direct || (first.length === 1 && names.has(textAt(first, 0)));
 }
 
 function javaTargets(source: BareSource, call: MethodCall): Span | undefined {

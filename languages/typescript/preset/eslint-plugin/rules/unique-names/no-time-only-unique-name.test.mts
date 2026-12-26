@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-time-only-unique-name.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,8 +6,9 @@ function flagged(code: string, messageId: 'directory' | 'file' | 'id') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-time-only-unique-name', rule, {
+tester.run('no-time-only-unique-name', {
   valid: [
+    'const dir = pick()(tmpdir(), "pwa-fixed");',
     'const dir = await fsp.mkdtemp(join(tmpdir(), "pwa-"));',
     `const dir = join(tmpdir(), \`pwa-\${randomUUID()}\`);`,
     `const dir = join(tmpdir(), \`pwa-\${Date.now()}-\${randomUUID()}\`);`,
@@ -34,6 +34,10 @@ tester.run('no-time-only-unique-name', rule, {
     `const name = \`Report \${new Date().toISOString().slice(0, 10)}\`;`,
     `const msg = { key: \`day-\${new Date().toDateString()}\` };`,
     'const dir = os.tmpdir() + "/pwa-" + randomUUID();',
+    'const id = rows[index] || Date.now();',
+    'const dir = join(join(tmpdir(), "pwa"), randomUUID());',
+    `const dir = join(tmpdir(), \`pwa-\${Date.now()}-\${factory()()}\`);`,
+    `const id = 'x' + tail; const tail = 'y' + id + Date.now();`,
   ],
   invalid: [
     flagged(`const tempDir = join(tmpdir(), \`pwa-\${Date.now()}\`);`, 'directory'),
@@ -52,6 +56,9 @@ tester.run('no-time-only-unique-name', rule, {
     flagged('const msg = { key: "row-" + Date.now() };', 'id'),
     flagged(`const msg = { name: \`session-\${new Date().toISOString().slice(0, 16)}\` };`, 'id'),
     flagged('const id = message.id ?? Date.now();', 'id'),
+    flagged('const msg = { id: `row-${Math.floor(Date.now() / 1000)}` };', 'id'),
+    flagged('const msg = { id: `row-${+new Date()}` };', 'id'),
+    flagged('fs.writeFileSync(`${os.tmpdir()}/out-${Date.now()}`, data);', 'file'),
     flagged('record.id = String(performance.now());', 'id'),
     flagged(`writeFileSync(\`out-\${Date.now()}.json\`, data);`, 'file'),
     flagged(

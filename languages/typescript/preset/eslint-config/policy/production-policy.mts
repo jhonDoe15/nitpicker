@@ -1,7 +1,5 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import {
   productionGuardEntries,
   transactionGuardEntries,
@@ -22,6 +20,9 @@ import {
   securitySupportGlobs,
   type SecurityFacts,
 } from './security-facts.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
+import { namingConvention, type ProductionScope } from './naming/naming-convention.mts';
 
 export type PolicyOptions = LearnedConfig & {
   readonly react?: unknown;
@@ -36,8 +37,6 @@ export type PolicyLayout = {
   readonly sourceRoots: readonly string[];
   readonly entryPoints?: readonly string[] | undefined;
 };
-
-type ProductionScope = { readonly react: boolean; readonly routeHandlers: boolean };
 
 type RuleEntries = Record<string, Linter.RuleEntry>;
 
@@ -61,56 +60,6 @@ const SUPPORT_OFF_RULES = [
   'nitpicker/require-client-timeout',
 ];
 
-const CAMEL_CASE = 'camelCase';
-const PASCAL_CASE = 'PascalCase';
-const UPPER_CASE = 'UPPER_CASE';
-const DESTRUCTURED_FORMATS = [CAMEL_CASE, PASCAL_CASE, UPPER_CASE, 'snake_case'];
-
-function withReactFormat(formats: readonly string[], react: boolean): readonly string[] {
-  return react ? [...formats, PASCAL_CASE] : formats;
-}
-
-const ROUTE_HANDLER_FRAMEWORKS = new Set(['next', '@sveltejs/kit', 'astro', '@solidjs/start']);
-
-export function usesRouteHandlerFramework(dependencyNames: readonly string[]): boolean {
-  return dependencyNames.some((name) => ROUTE_HANDLER_FRAMEWORKS.has(name));
-}
-
-const routeHandlerNames = {
-  selector: 'function',
-  modifiers: ['exported'],
-  filter: { regex: '^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$', match: true },
-  format: [UPPER_CASE],
-};
-
-export function namingConvention({
-  react,
-  routeHandlers,
-}: ProductionScope): ['error', ...object[]] {
-  const underscores = 'allowSingleOrDouble';
-  return [
-    'error',
-    ...(routeHandlers ? [routeHandlerNames] : []),
-    { selector: 'typeLike', format: [PASCAL_CASE] },
-    {
-      selector: 'function',
-      format: withReactFormat([CAMEL_CASE], react),
-      leadingUnderscore: underscores,
-    },
-    {
-      selector: ['variable', 'parameter'],
-      modifiers: ['destructured'],
-      format: DESTRUCTURED_FORMATS,
-    },
-    {
-      selector: 'variable',
-      format: withReactFormat([CAMEL_CASE, UPPER_CASE], react),
-      leadingUnderscore: underscores,
-    },
-    { selector: 'parameter', format: [CAMEL_CASE], leadingUnderscore: underscores },
-  ];
-}
-
 function productionRules({ react, routeHandlers }: ProductionScope): RuleEntries {
   return {
     curly: ['error', 'all'],
@@ -124,6 +73,8 @@ function productionRules({ react, routeHandlers }: ProductionScope): RuleEntries
     'nitpicker/no-costly-collection-form': 'error',
     'nitpicker/no-collected-stream-rows': 'error',
     'nitpicker/no-wasted-collection-step': 'error',
+    'nitpicker/no-full-list-for-early-answer': 'error',
+    'nitpicker/no-key-list-lookup': 'error',
     'nitpicker/no-raw-http-value': 'error',
     'nitpicker/no-repeated-string-literal': 'error',
     'nitpicker/no-hardcoded-secret': 'error',
@@ -162,6 +113,7 @@ function productionGuardRules({
   readonly react: boolean;
   readonly security: Partial<SecurityFacts> | undefined;
 }): RuleEntries {
+  const clients = httpClientOptions({ react, security });
   return {
     'nitpicker/no-process-access-outside-composition-root': [
       'error',
@@ -187,10 +139,14 @@ function productionGuardRules({
     'nitpicker/no-shell-string-command': 'error',
     'nitpicker/require-process-timeout': 'error',
     'nitpicker/require-client-timeout': 'error',
+    'nitpicker/no-nested-client-retry': 'error',
     'nitpicker/time-unit-mismatch': 'error',
     'nitpicker/no-sync-node-api-in-async': 'error',
     'nitpicker/no-unsafe-path-join': 'error',
-    'nitpicker/timeout-abandons-operation': ['error', httpClientOptions({ react, security })],
+    'nitpicker/timeout-abandons-operation': [
+      'error',
+      { ...clients, fetch: clients.fetch === true },
+    ],
     ...productionGuardEntries,
     ...learnedRules(learned),
     ...securityRules({ react, security }),

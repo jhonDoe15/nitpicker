@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-case-mixed-header-merge.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'mixedCase' as const }] };
 }
 
-tester.run('no-case-mixed-header-merge', rule, {
+tester.run('no-case-mixed-header-merge', {
   valid: [
     'const res = await fetch(url, { headers: new Headers(headers) });',
     'const res = await fetch(url, { headers: { ...headers } });',
@@ -25,6 +24,7 @@ tester.run('no-case-mixed-header-merge', rule, {
     'const merged = { "Content-Type": "application/json", ...data };',
     'const res = await fetch(url, { headers: { Authorization: token, ...(extra as object) } });',
     'const headers = { ...req.headers, host: u.host };',
+    'const headers = { [key]: "text/plain", ...callerHeaders };',
     'const headers = { ...request.headers, ...custom, "content-type": "text/plain" };',
     'const defaults = { Accept: "application/json" }; const headers = { ...defaults };',
   ],
@@ -52,6 +52,7 @@ tester.run('no-case-mixed-header-merge', rule, {
         '"application/json", ...init.headers } }); }',
     ),
     flagged('const headers = { ...req.headers, Host: u.host };'),
+    flagged('const headers = { ["Content-Type"]: "text/plain", ...callerHeaders };'),
     flagged('const headers = { ...init?.headers, "content-type": "application/json" };'),
     flagged('let headers; headers = { "x-api-key": key, ...this.headers };'),
   ],

@@ -1,4 +1,4 @@
-import type { SpawnFunction, SpawnResult } from '../../execution/typed/process-types.mts';
+import type { SideLane, SpawnFunction, SpawnResult } from '../../execution/typed/process-types.mts';
 import type { Launcher } from '../environment/launcher-types.mts';
 
 export type ToolSettings = {
@@ -38,6 +38,7 @@ export type ToolContext = {
   readonly probes: Map<string, SpawnResult>;
   readonly spawn?: SpawnFunction | undefined;
   readonly launcher: Launcher;
+  readonly lane?: SideLane | undefined;
   readonly exclude: readonly string[];
   readonly duplicateSkippedFolders: unknown;
   readonly pytestAddopts: unknown;
@@ -53,11 +54,11 @@ export type ToolContextOptions = {
   readonly liveRoot: string;
   readonly settings?: ToolSettings;
   readonly reportRoot?: string | undefined;
-  readonly exclude?: readonly string[];
+  readonly exclude?: readonly string[] | undefined;
   readonly duplicateSkippedFolders?: unknown;
-  readonly snapshot?: string;
+  readonly snapshot?: string | undefined;
   readonly baselineRoot?: string | undefined;
-  readonly conventions?: Readonly<Record<string, unknown>>;
+  readonly conventions?: Readonly<Record<string, unknown>> | undefined;
   readonly layout?: Readonly<Record<string, unknown>>;
   readonly policyRoot?: string | undefined;
   readonly toolPrecedence?: Readonly<Record<string, string[] | undefined>> | undefined;
@@ -73,8 +74,6 @@ export type ToolOutcome = {
   testsRan?: unknown;
   testFailures?: unknown;
 };
-
-export type ToolStep = (context: ToolContext, outcome: ToolOutcome) => void;
 
 export type ProjectSettingsOptions = {
   readonly projectRoot: string;

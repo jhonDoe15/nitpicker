@@ -1,20 +1,26 @@
 import { UNESCAPED_HTML_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import {
-  type LocatedFinding,
-  type ReadFindings,
-  ruleLineRunners,
-} from '../../test-support/scratch-scanner.mts';
-import { readStringCallFindings as untypedRead } from '../string-calls.mts';
-
-const read: ReadFindings<LocatedFinding> = untypedRead;
+import { ruleLineRunners } from '../../test-support/scratch-scanner.mts';
+import { readStringCallFindings } from '../string-calls.mts';
 
 const { java, kotlin } = ruleLineRunners({
   prefix: 'nitpicker-jvm-markup-',
-  read,
+  read: readStringCallFindings,
   rule: UNESCAPED_HTML_RULE,
   className: 'Pages',
   javaImports: '',
+});
+
+describe('a format call that has no format string to read', () => {
+  it('reads an interpolated Kotlin pattern as a template only', () => {
+    expect(
+      kotlin('fun row(name: String, value: String) = String.format("<td>$name %s", value)'),
+    ).toEqual([3]);
+  });
+
+  it('skips a format call without arguments', () => {
+    expect(java('String row(java.text.Format layout) {\n  return layout.format();\n}')).toEqual([]);
+  });
 });
 
 describe('Java HTML strings', () => {
@@ -35,6 +41,15 @@ describe('Java HTML strings', () => {
         'void write(StringBuilder out, String alt) {\n  out.append("<img alt=\\"" + alt + "\\">");\n}',
       ),
     ).toEqual([4]);
+  });
+
+  it('reads a text block passed to format or formatted as a format string', () => {
+    const block = '"""\n  <td>%s</td>"""';
+    expect(java(`String row(String x) {\n  return String.format(${block}, x);\n}`)).toEqual([4]);
+    expect(java(`String row(String x) {\n  return ${block}.formatted(x);\n}`)).toEqual([5]);
+    expect(
+      java(`String row(int x) {\n  return String.format(${block}, escapeHtml(x));\n}`),
+    ).toEqual([]);
   });
 
   it('leaves escaped, numeric, constant and non-markup strings alone', () => {
@@ -68,6 +83,16 @@ describe('Java HTML strings', () => {
     expect(java('String row(String to) {\n  return "<Link to=" + to + ">";\n}')).toEqual([]);
     expect(java('String compare(String left) {\n  return "if a<b then " + left;\n}')).toEqual([]);
     expect(java('String row(String name) {\n  return "name: " + name;\n}')).toEqual([]);
+  });
+
+  it('reads a word in angle brackets after a flag in usage text as a placeholder', () => {
+    const usage = (text: string) => java(`String usage(String name) {\n  return ${text};\n}`);
+
+    expect(usage('"usage: " + name + " --label <label>"')).toEqual([]);
+    expect(usage('String.format("%s --title=<title> --form <form>", name)')).toEqual([]);
+    expect(usage('"--label <label> <b>" + name + "</b>"')).toEqual([4]);
+    expect(kotlin('fun usage(name: String) = "$name --label <label>"')).toEqual([]);
+    expect(kotlin('fun usage(name: String) = "<label>$name</label>"')).toEqual([3]);
   });
 });
 
@@ -148,5 +173,17 @@ describe('Kotlin HTML strings', () => {
     expect(
       kotlin('fun row(to: String): Nothing =\n  throw IllegalStateException("<div id=$to>")'),
     ).toEqual([]);
+  });
+});
+
+describe('markup built in unusual places', () => {
+  it('reports markup concatenated in parentheses and at the top of a Kotlin file', () => {
+    expect(java('String a(String x) {\n  String s = ("<b>" + x);\n  return s;\n}')).toEqual([4]);
+    expect(kotlin('}\nval page = "<b>" + title\nclass Rest {')).toEqual([4]);
+  });
+
+  it('reads as many format values as there are verbs and no more', () => {
+    expect(java('String a() {\n  return "<p></p>".formatted();\n}')).toEqual([]);
+    expect(java('String a() {\n  return String.format("<p>%s %s</p>", 1);\n}')).toEqual([]);
   });
 });

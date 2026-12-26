@@ -21,7 +21,7 @@ export const NAMED_EXPORTS = '<named exports>';
 const WILDCARDS = new Set([EVERYTHING, NAMED_EXPORTS]);
 const DEFAULT_EXPORT = 'default';
 
-function nodeKey({ file, name }: { readonly file: string; readonly name: string }): string {
+export function nodeKey({ file, name }: { readonly file: string; readonly name: string }): string {
   return `${file}\0${name}`;
 }
 
@@ -57,15 +57,15 @@ function usedNames({
   );
 }
 
-function rootOf(name: string, aliases: readonly Alias[]): string {
-  const chain = [name];
+function rootOf(name: string, localOf: ReadonlyMap<string, string>): string {
+  const chain = new Set([name]);
   for (const current of chain) {
-    const alias = aliases.find(({ exported }) => exported === current);
-    if (alias !== undefined && !chain.includes(alias.local)) {
-      chain.push(alias.local);
+    const local = localOf.get(current);
+    if (local !== undefined) {
+      chain.add(local);
     }
   }
-  return chain.at(-1) ?? name;
+  return [...chain].reduce((_first, current) => current, name);
 }
 
 function onwardEdges({
@@ -77,8 +77,11 @@ function onwardEdges({
   bindings: ReadonlyMap<string, Binding>;
   used: ReadonlySet<string>;
 }): (NamedLink & { readonly specifier: string })[] {
+  const localOf = new Map(
+    exports.aliases.toReversed().map(({ exported, local }) => [exported, local] as const),
+  );
   return [...exports.locals, ...exports.aliases]
-    .map(({ local, exported }) => ({ exported, root: rootOf(local, exports.aliases) }))
+    .map(({ local, exported }) => ({ exported, root: rootOf(local, localOf) }))
     .flatMap(({ exported, root }) => {
       const binding = bindings.get(root);
       return binding === undefined || used.has(root)

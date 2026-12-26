@@ -8,7 +8,7 @@ import {
   gradleClasspath,
   pinnedKotlinCompiler,
   writeSources,
-} from '../test-support/views/kotlin-psi-views.mts';
+} from '../../test-support/kotlin/kotlin-psi-program.mts';
 import { assigned } from '../test-support/views/assigned.mts';
 import { FACTS_EXPECTED } from './test-support/facts-expected.mts';
 import { FACTS_SOURCE } from './test-support/facts-sources.mts';

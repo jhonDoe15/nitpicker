@@ -18,7 +18,7 @@ import {
   enclosingSymbol,
   formatDiagnostic,
   loadTypeScript,
-  preEmitDiagnostics,
+  preEmitResult,
   projectTypeScript,
   withoutProjectRoot,
 } from './typescript-program.mts';
@@ -76,7 +76,7 @@ function writeConfig(
 }
 
 async function described(engine: string, configPath: string, projectNative?: string) {
-  const diagnostics = await preEmitDiagnostics({
+  const { diagnostics } = await preEmitResult({
     ts,
     engine,
     configPath,
@@ -314,7 +314,7 @@ describe('a project whose own typescript is TypeScript 7', () => {
       writeFileSync(configPath, JSON.stringify({ extends: './missing.json', include: ['src'] }));
 
       await expect(
-        preEmitDiagnostics({
+        preEmitResult({
           ts,
           engine: 'project',
           configPath,
@@ -369,7 +369,7 @@ describe('the default quality config', () => {
         }),
       );
 
-      const diagnostics = await preEmitDiagnostics({
+      const { diagnostics } = await preEmitResult({
         ts,
         engine,
         configPath,
@@ -383,8 +383,8 @@ describe('the default quality config', () => {
 });
 
 describe('the tsrs compiler', () => {
-  function checkedWith(environment: Record<string, string>) {
-    return preEmitDiagnostics({
+  async function checkedWith(environment: Record<string, string>) {
+    const { diagnostics } = await preEmitResult({
       ts,
       engine: 'native',
       configPath: writeConfig('tsconfig.tsrs.json', { ...STRICT, types: [] }),
@@ -394,6 +394,7 @@ describe('the tsrs compiler', () => {
       compiler: 'tsrs',
       environment,
     });
+    return diagnostics;
   }
 
   it('is required to be installed when the project asks for it', async () => {
@@ -407,12 +408,41 @@ describe('the tsrs compiler', () => {
 
   it('falls back to the project TypeScript when the tsrs server does not start', async () => {
     const server = path.join(root, 'tsrs-server');
-    writeFileSync(server, `#!${process.execPath}\nprocess.exit(1);\n`, { mode: 0o755 });
+    writeFileSync(
+      server,
+      `#!${process.execPath}\nprocess.exit(process.argv.includes('--version') ? 0 : 1);\n`,
+      { mode: 0o755 },
+    );
 
     const diagnostics = await checkedWith({ TSRS_BINARY: server });
 
     expect(diagnostics.map(({ code }) => code)).toEqual([
       2322, 2322, 2322, 2322, 2322, 2322, 2322, 2304, 2307, 1109, 2322, 2322,
     ]);
+  });
+});
+
+describe('a config with project references', () => {
+  it('is checked together with the referenced project', async () => {
+    mkdirSync(path.join(root, 'lib'), { recursive: true });
+    writeFileSync(path.join(root, 'lib/a.ts'), 'export const a = 1;\n');
+    writeFileSync(
+      path.join(root, 'lib/tsconfig.json'),
+      '{"compilerOptions":{"composite":true,"types":[],"lib":["ES2022"]}}',
+    );
+    const configPath = path.join(root, 'tsconfig.references.json');
+    const references = [{ path: './lib' }];
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        compilerOptions: { ...STRICT, types: [] },
+        files: ['src/syntax.ts'],
+        references,
+      }),
+    );
+
+    const found = await described('project', configPath);
+
+    expect(found.map(({ code }) => code)).toEqual([1109]);
   });
 });

@@ -1,11 +1,25 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import { loadTypeScript, preEmitDiagnostics } from '../typescript-program.mts';
-import { typescript7Overrides, withTypescript7Options } from './typescript7-config.mts';
+import { loadTypeScript, preEmitResult } from '../typescript-program.mts';
+import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
+import {
+  typescript7Overrides,
+  withTypescript7Config,
+  withTypescript7Options,
+} from './typescript7-config.mts';
 
 const LEGACY = {
   strict: true,
@@ -63,9 +77,21 @@ describe('options TypeScript 7 removed', () => {
       set: {
         paths: { '@app/*': [`${root}/src/app/*`], '*': [`${root}/src/*`] },
         target: 'ES2015',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
       },
       unset: ['baseUrl', 'moduleResolution', 'esModuleInterop'],
     });
+  });
+
+  it('maps the removed options next to one only TypeScript 7 knows', () => {
+    const configPath = writeConfig('tsconfig.checkers.json', { ...LEGACY, checkers: 4 });
+
+    expect(typescript7Overrides(configPath)?.unset).toEqual([
+      'baseUrl',
+      'moduleResolution',
+      'esModuleInterop',
+    ]);
   });
 
   it('leaves configs alone that TypeScript 7 accepts or that it cannot express', () => {
@@ -94,6 +120,8 @@ describe('options TypeScript 7 removed', () => {
         baseUrl: null,
         paths: { '@app/*': [`${root}/src/app/*`], '*': [`${root}/src/*`] },
         target: 'ES2015',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
         moduleResolution: null,
         esModuleInterop: null,
       },
@@ -102,7 +130,43 @@ describe('options TypeScript 7 removed', () => {
     expect(readFileSync(configPath, 'utf8')).toBe(before);
   });
 
-  it('has no overrides for a config TypeScript cannot read', () => {
+  it('names the translated config as a run file, so a listing skips it', () => {
+    const configPath = writeConfig('tsconfig.translated.json', LEGACY);
+
+    const added = withTypescript7Config(configPath, (project) => {
+      expect(project).not.toBe(configPath);
+      return readdirSync(root).filter((name) => name.includes('typescript7'));
+    });
+
+    expect(added.map((name) => isRunFile(name))).toEqual([true]);
+    expect(readdirSync(root).filter((name) => name.includes('typescript7'))).toEqual([]);
+  });
+
+  it('gives runs of one config that overlap a translated config each', () => {
+    const configPath = writeConfig('tsconfig.overlapping.json', LEGACY);
+
+    const outer = withTypescript7Config(configPath, (project) => {
+      const inner = withTypescript7Config(configPath, (other) => other);
+      expect(inner).not.toBe(project);
+      return existsSync(project);
+    });
+
+    expect(outer).toBe(true);
+  });
+
+  it('runs on the config as it is when the translated one cannot be written', () => {
+    const configPath = writeConfig('tsconfig.unwritable.json', LEGACY);
+    const taken = path.join(root, 'taken');
+    mkdirSync(taken);
+
+    expect(withTypescript7Config(configPath, (project) => project, taken)).toBe(configPath);
+    expect(existsSync(taken)).toBe(true);
+  });
+
+  it('has no overrides for a config TypeScript cannot read or refuses', () => {
+    const refused = writeConfig('tsconfig.refused.json', { ...LEGACY, nope: true });
+
+    expect(typescript7Overrides(refused)).toBeUndefined();
     expect(typescript7Overrides(path.join(root, 'missing.json'))).toBeUndefined();
   });
 
@@ -122,7 +186,7 @@ describe('options TypeScript 7 removed', () => {
     const configPath = writeConfig('tsconfig.native.json', LEGACY);
     const ts = loadTypeScript(PACKAGE_ROOT);
 
-    const diagnostics = await preEmitDiagnostics({
+    const { diagnostics } = await preEmitResult({
       ts: withoutFallback(ts),
       engine: 'native',
       configPath,

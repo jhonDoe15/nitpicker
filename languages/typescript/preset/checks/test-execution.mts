@@ -13,7 +13,7 @@ const CRAP_CONFIGURATION_FILES = [
   'languages/typescript/preset/layout.mjs',
   'languages/typescript/preset/head-policy.mjs',
   JAVASCRIPT_PRESET_FILE,
-  'shared/rules/crap.mjs',
+  'shared/rules/test-quality/crap.mjs',
 ];
 
 const COVERAGE_CONFIGURATION_FILES = [
@@ -22,6 +22,7 @@ const COVERAGE_CONFIGURATION_FILES = [
   'shared/head-policy.mjs',
   'shared/policy.mjs',
   'languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs',
+  'languages/typescript/adapters/patterns/node-patterns.cjs',
   'languages/typescript/adapters/test-runners/vitest/test-timeouts-setup.mjs',
   ...TEST_RUNNER_CONFIGURATION_FILES,
   'languages/typescript/preset/defaults/vitest.quality.config.ts',

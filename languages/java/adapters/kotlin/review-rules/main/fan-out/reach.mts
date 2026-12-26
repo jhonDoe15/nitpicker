@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { fieldOf } from '../../../../../../../shared/values/readers.mts';
 import type {
   FunctionFact,
@@ -200,7 +201,7 @@ function regionReaches(project: ProjectIndex, region: Region, pending: Region[])
     const bounded = guarded({ view, top, invocation }, frames);
     const kind = callKind(view, invocation) ?? globalKind(project, view, invocation);
     if (kind !== undefined) {
-      const call = `${invocation.receiver ?? ''}.${invocation.name}`;
+      const call = `${present(invocation.receiver)}.${invocation.name}`;
       return [
         {
           call,
@@ -271,6 +272,7 @@ export function projectIndex(views: SpringView[]): ProjectIndex {
   return {
     global: (view, name) =>
       globals.find((declared) => declared.name === name && isVisible(view, declared)),
+    views,
     viewOf: (file) => byFile.get(file.file),
     topLevel: (view, name) =>
       topLevel.filter(

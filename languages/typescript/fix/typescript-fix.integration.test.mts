@@ -12,15 +12,18 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { fixWorkingTree, type FixOptions } from '../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import {
   fixOptions,
   fixtureGit,
-  linkSentence,
   operationOf,
   resolveHeadPolicy,
   useGitFixtures,
   writeFiles,
 } from './test-support/fix-test-support.mts';
+import { DEFAULT_PRESET, loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
 
@@ -75,13 +78,13 @@ function onlyGiven(repository: Repository, invocation: FixInvocation, reply: unk
   return { ...fieldsOf(reply), stdout: JSON.stringify(kept) };
 }
 
-function fix(
+async function fix(
   repository: Repository,
   eslint?: (invocation: FixInvocation) => unknown,
   extra: Partial<FixOptions> = {},
 ) {
   const operations: string[] = [];
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions(repository.root, {
       ...extra,
       executeFixCommand: (invocation) => {
@@ -103,12 +106,12 @@ function fix(
   return { ...result, operations };
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   const repository = topic(
     { 'src/main/warm.ts': 'export const warm = 1;\n' },
     { 'src/main/warm.ts': 'export const warm = 2;\n' },
   );
-  fix(repository, () => eslintReply(repository, {}));
+  await fix(repository, () => eslintReply(repository, {}));
 });
 
 function suggestionReply(
@@ -135,13 +138,13 @@ function read(repository: Repository, name: string): string {
 }
 
 describe('fixTypeScript', () => {
-  it('writes the ESLint output itself, keeping a CRLF file CRLF and its mode', () => {
+  it('writes the ESLint output itself, keeping a CRLF file CRLF and its mode', async () => {
     const repository = topic(
       { 'src/a.ts': 'let a=1;\r\nexport { a };\r\n' },
       { 'src/a.ts': 'let a=2;\r\nexport { a };\r\n' },
     );
     chmodSync(path.join(repository.root, 'src/a.ts'), 0o640);
-    const result = fix(repository, () =>
+    const result = await fix(repository, () =>
       eslintReply(repository, { 'src/a.ts': 'const a=2;\r\n\nexport { a };\r\n' }),
     );
 
@@ -157,9 +160,9 @@ describe('fixTypeScript', () => {
       operations: ['eslint-fix', 'eslint-fix', 'prettier-fix', 'prettier-base-check'],
     });
   });
-  it('leaves a file that changed while ESLint ran as it is', () => {
+  it('leaves a file that changed while ESLint ran as it is', async () => {
     const repository = topic({}, { 'src/a.ts': 'let a = 1;\nexport { a };\n' });
-    const result = fix(repository, () => {
+    const result = await fix(repository, () => {
       writeFileSync(path.join(repository.root, 'src/a.ts'), 'let b = 2;\nexport { b };\n');
       return eslintReply(repository, { 'src/a.ts': 'const a = 1;\nexport { a };\n' });
     });
@@ -168,9 +171,9 @@ describe('fixTypeScript', () => {
     expect(result.notes).toEqual(['--fix left src/a.ts as is: the file changed while --fix ran']);
     expect(result.toolErrors).toEqual([]);
   });
-  it('reports an ESLint report that is not JSON as a tool error and still runs Prettier', () => {
+  it('reports an ESLint report that is not JSON as a tool error and still runs Prettier', async () => {
     const repository = topic({}, { 'src/a.ts': 'export const a=1\n' });
-    const result = fix(repository, () => ({ status: 0, stdout: 'not json', stderr: '' }));
+    const result = await fix(repository, () => ({ status: 0, stdout: 'not json', stderr: '' }));
 
     expect(read(repository, 'src/a.ts')).toBe('export const a = 1;\n');
     expect(result.toolErrors).toEqual([
@@ -182,9 +185,13 @@ describe('fixTypeScript', () => {
     ]);
     expect(result.notes).toEqual(['prettier rewrote src/a.ts']);
   });
-  it('reports an ESLint report that is not a list of files as a tool error', () => {
+  it('reports an ESLint report that is not a list of files as a tool error', async () => {
     const repository = topic({}, { 'src/a.ts': 'export const a=1\n' });
-    const result = fix(repository, () => ({ status: 0, stdout: '{"results":[]}', stderr: '' }));
+    const result = await fix(repository, () => ({
+      status: 0,
+      stdout: '{"results":[]}',
+      stderr: '',
+    }));
 
     expect(result.toolErrors).toEqual([
       {
@@ -194,14 +201,14 @@ describe('fixTypeScript', () => {
       },
     ]);
   });
-  it('names symbolic links and files that are not UTF-8 once, and hands neither to a fixer', () => {
+  it('names symbolic links and files that are not UTF-8 once, and hands neither to a fixer', async () => {
     const repository = topic({ 'src/target.ts': 'export const t=1\n' }, {});
     symlinkSync('target.ts', path.join(repository.root, 'src/link.ts'));
     writeFileSync(
       path.join(repository.root, 'src/latin.ts'),
       Buffer.from([0x2f, 0x2f, 0xe9, 0x0a]),
     );
-    const result = fix(repository);
+    const result = await fix(repository);
 
     expect(read(repository, 'src/target.ts')).toBe('export const t=1\n');
     expect(readFileSync(path.join(repository.root, 'src/latin.ts'))).toEqual(
@@ -217,12 +224,12 @@ describe('fixTypeScript', () => {
       operations: [],
     });
   });
-  it('notes a file ESLint and Prettier cannot parse and still fixes the others', () => {
+  it('notes a file ESLint and Prettier cannot parse and still fixes the others', async () => {
     const repository = topic(
       {},
       { 'src/broken.ts': 'export const = ;\n', 'src/fine.ts': 'export let fine=1\n' },
     );
-    const result = fix(repository, () =>
+    const result = await fix(repository, () =>
       eslintReply(repository, { 'src/fine.ts': 'export const fine=1\n' }, ['src/broken.ts']),
     );
 
@@ -236,9 +243,9 @@ describe('fixTypeScript', () => {
       'prettier could not parse src/broken.ts',
     ]);
   });
-  it('fails the ESLint step without writing when ESLint reports a file it was not given', () => {
+  it('fails the ESLint step without writing when ESLint reports a file it was not given', async () => {
     const repository = topic({}, { 'src/a.ts': 'let a = 1;\nexport { a };\n' });
-    const result = fix(repository, () =>
+    const result = await fix(repository, () =>
       eslintReply(repository, { 'src/other.ts': 'const other = 1;\n' }),
     );
 
@@ -251,10 +258,10 @@ describe('fixTypeScript', () => {
       },
     ]);
   });
-  it('counts a file deleted while ESLint ran as changed meanwhile, and Prettier as a tool error', () => {
+  it('counts a file deleted while ESLint ran as changed meanwhile, and Prettier as a tool error', async () => {
     const missingFile: unknown = expect.stringMatching(/^ENOENT: no such file or directory/u);
     const repository = topic({}, { 'src/a.ts': 'let a = 1;\nexport { a };\n' });
-    const result = fix(repository, () => {
+    const result = await fix(repository, () => {
       const reply = eslintReply(repository, { 'src/a.ts': 'const a = 1;\nexport { a };\n' });
       rmSync(path.join(repository.root, 'src/a.ts'));
       return reply;
@@ -274,12 +281,12 @@ describe('fixTypeScript', () => {
       operations: ['eslint-fix'],
     });
   });
-  it("formats with the project's own Prettier config when its precedence comes first", () => {
+  it("formats with the project's own Prettier config when its precedence comes first", async () => {
     const repository = topic(
       { '.prettierrc.json': '{ "semi": false }\n' },
       { 'src/a.json': '{"a":1}\n', 'src/b.mjs': 'export const b=1;\n' },
     );
-    const result = fixWorkingTree(
+    const result = await fixWorkingTree(
       fixOptions(repository.root, {
         headPolicy: resolveHeadPolicy({
           tools: { prettier: { precedence: ['project', 'nitpicker'] } },
@@ -296,26 +303,24 @@ describe('fixTypeScript', () => {
     ]);
     expect(result.notes).toEqual(['prettier rewrote src/a.json, src/b.mjs']);
   });
-  it("gives Prettier's output the line endings of the gate's endOfLine convention", () => {
+  it("gives Prettier's output the line endings of the gate's endOfLine convention", async () => {
     const repository = topic({}, { 'src/a.json': '{"a":1}\r\n' });
-    const result = fix(repository);
+    const result = await fix(repository);
 
     expect(read(repository, 'src/a.json')).toBe('{ "a": 1 }\n');
     expect(result.notes).toEqual(['prettier rewrote src/a.json']);
   });
-  it('leaves a file alone that changed between formatting and writing', () => {
+  it('leaves a file alone that changed between formatting and writing', async () => {
     const repository = topic({}, { 'src/a.json': '{"a":1}\n' });
     const operations: string[] = [];
-    const result = fixWorkingTree(
+    const result = await fixWorkingTree(
       fixOptions(repository.root, {
         executeFixCommand: (invocation) => {
           operations.push(operationOf(invocation));
           writeFileSync(path.join(repository.root, 'src/a.json'), '{"b":2}\n');
           return {
             status: 0,
-            stdout: JSON.stringify({
-              results: [{ path: 'src/a.json', formatted: '{ "a": 1 }\n' }],
-            }),
+            stdout: JSON.stringify({ path: 'src/a.json', formatted: '{ "a": 1 }\n' }),
           };
         },
       }),
@@ -342,9 +347,9 @@ describe('fixTypeScript', () => {
       },
     ];
 
-    it('applies a safe single suggestion on top of the ESLint output and lists the finding', () => {
+    it('applies a safe single suggestion on top of the ESLint output and lists the finding', async () => {
       const repository = topic({}, { 'src/a.ts': source });
-      const result = fix(repository, () => suggestionReply(repository, 'src/a.ts', messages));
+      const result = await fix(repository, () => suggestionReply(repository, 'src/a.ts', messages));
 
       expect(read(repository, 'src/a.ts')).toBe(
         `export const a = ${replacement};\nexport const b = Number.NaN === c;\n`,
@@ -354,12 +359,12 @@ describe('fixTypeScript', () => {
       ]);
     });
 
-    it('applies a review suggestion only when its rule is selected', () => {
+    it('applies a review suggestion only when its rule is selected', async () => {
       const repository = topic({}, { 'src/a.ts': 'export const b = Number.NaN === c;\n' });
       const later = [
         { ...messages[1], line: 1, suggestions: [{ fix: { range: [17, 34], text: 'x' } }] },
       ];
-      const result = fix(repository, () => suggestionReply(repository, 'src/a.ts', later), {
+      const result = await fix(repository, () => suggestionReply(repository, 'src/a.ts', later), {
         selectedRules: ['eslint-lint/use-isnan'],
       });
 
@@ -370,10 +375,10 @@ describe('fixTypeScript', () => {
     });
   });
 
-  it('applies the suggestion of a selected rule from an unfixed report and nothing else', () => {
+  it('applies the suggestion of a selected rule from an unfixed report and nothing else', async () => {
     const repository = topic({}, { 'src/a.ts': 'export const f = (n?: number) => n || 10;\n' });
     const arguments_: (readonly string[])[] = [];
-    const result = fixWorkingTree(
+    const result = await fixWorkingTree(
       fixOptions(repository.root, {
         selectedRules: ['eslint-lint/nitpicker/no-falsy-default'],
         executeFixCommand: (invocation) => {
@@ -408,10 +413,10 @@ describe('fixTypeScript', () => {
       (result.notes ?? []).some((note) => note.includes('eslint --fix rewrote src/a.ts')),
     ).toBe(true);
   });
-  it('never applies a suggestion when no rule is selected', () => {
+  it('never applies a suggestion when no rule is selected', async () => {
     const repository = topic({}, { 'src/a.ts': 'export const f = (n?: number) => n || 10;\n' });
     const arguments_: (readonly string[])[] = [];
-    fixWorkingTree(
+    await fixWorkingTree(
       fixOptions(repository.root, {
         executeFixCommand: (invocation) => {
           if (operationOf(invocation) === 'eslint-fix') {

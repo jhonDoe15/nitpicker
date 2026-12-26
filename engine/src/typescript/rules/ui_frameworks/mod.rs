@@ -3,48 +3,72 @@
 //! the framework it reaches through shared/ modules (`through-shared`): that walk resolves modules as the compiler
 //! does.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::literal_text;
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::HashMap;
 
 const RULE: &str = "no-ui-framework-in-domain";
 const EXCEPTION: &str = "An exception fits only when a framework requires this file in domain/.";
-const SOURCE_HOLDERS: [&str; 4] = ["ImportDeclaration", "ImportExpression", "ExportNamedDeclaration", "ExportAllDeclaration"];
-
-fn literal_source(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
-}
+const SOURCE_HOLDERS: [&str; 4] = [
+    "ImportDeclaration",
+    "ImportExpression",
+    "ExportNamedDeclaration",
+    "ExportAllDeclaration",
+];
 
 /// `moduleSourceOf`: the module a statement or `require(...)` call names.
 fn module_source_of(node: Node) -> Option<String> {
     if SOURCE_HOLDERS.contains(&node.kind()) {
-        return literal_source(node.node("source"));
+        return literal_text(node.node("source"));
     }
     if node.is("TSImportEqualsDeclaration") {
-        let reference = node.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
-        return literal_source(reference.node("expression"));
+        let reference = node
+            .node("moduleReference")
+            .filter(|reference| reference.is("TSExternalModuleReference"))?;
+        return literal_text(reference.node("expression"));
     }
-    let required = node.is("CallExpression") && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
-    if required { literal_source(node.list("arguments").first().copied().flatten()) } else { None }
+    let required = node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
+    if required {
+        literal_text(node.list("arguments").first().copied().flatten())
+    } else {
+        None
+    }
 }
 
 fn ui_framework(source: &str) -> String {
-    format!("domain/ does not import a UI framework or UI state library (`{source}`): components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. {EXCEPTION}")
+    format!(
+        "domain/ does not import a UI framework or UI state library (`{source}`): components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. {EXCEPTION}"
+    )
 }
 
 fn through_shared(framework: &str, source: &str) -> String {
-    format!("domain/ does not import a UI framework or UI state library, here `{framework}` through `{source}`: components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. {EXCEPTION}")
+    format!(
+        "domain/ does not import a UI framework or UI state library, here `{framework}` through `{source}`: components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. {EXCEPTION}"
+    )
 }
 
 fn jsx_in_domain() -> String {
-    format!("domain/ does not render: JSX belongs to a component in adapters/ (or shared/ui), which calls the logic in domain/ and renders its plain result. {EXCEPTION}")
+    format!(
+        "domain/ does not render: JSX belongs to a component in adapters/ (or shared/ui), which calls the logic in domain/ and renders its plain result. {EXCEPTION}"
+    )
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let Some(frameworks) = context.setting(&format!("{RULE}.frameworks")).and_then(|pattern| Regex::new(pattern).ok()) else { return };
-    let reached: HashMap<String, String> = context.setting(&format!("{RULE}.through-shared")).and_then(|map| serde_json::from_str(map).ok()).unwrap_or_default();
+    let Some(frameworks) = context
+        .setting(&format!("{RULE}.frameworks"))
+        .and_then(|pattern| Regex::new(pattern).ok())
+    else {
+        return;
+    };
+    let reached: HashMap<String, String> = context
+        .setting(&format!("{RULE}.through-shared"))
+        .and_then(|map| serde_json::from_str(map).ok())
+        .unwrap_or_default();
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("JSXElement") || node.is("JSXFragment") {

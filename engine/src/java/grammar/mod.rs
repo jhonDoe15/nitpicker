@@ -7,15 +7,17 @@ pub(crate) mod escapes;
 pub mod literals;
 pub mod names;
 mod numbers;
+mod whens;
 
 use super::annotations_run::before_spread;
-use code::code_bytes;
+use code::Code;
 use regex::Regex;
 use std::sync::LazyLock;
 
 /// The grammar rejects an annotation between a type and `...`, and reads a record pattern with a qualified type
 /// (`case Shape.Box(var inside) ->`, `value instanceof Shape.Box(var inside)`) as a method call. The first is blanked out; in the second the dots of the
-/// record type become `_`, so the grammar sees one name and parses a record pattern. The grammar also stops at a
+/// record type become `_`, so the grammar sees one name and parses a record pattern. A pattern variable
+/// named `when` is masked too (`whens`). The grammar also stops at a
 /// NUL character, which Java allows in strings, text blocks, character literals and comments: there it becomes a
 /// space. A NUL in code is left, so the file stays broken, as it is for PMD at the end of a file. The grammar rejects
 /// a parenthesized assignment target (`(x) = 2`, `(this.f) += 1`): those parentheses become spaces, and the PMD tree
@@ -30,58 +32,62 @@ pub fn masked(text: &str) -> Option<String> {
     }
     let delimited = bytes.as_ref().and_then(|bytes| String::from_utf8(bytes.clone()).ok());
     let text = delimited.as_deref().unwrap_or(text);
+    let code = &Code::of(text);
     if text.contains('\0') {
-        blank_quoted_nul(text, &mut bytes);
+        blank_quoted_nul(text, code, &mut bytes);
     }
     if text.contains("catch") && text.contains('|') && text.contains('@') {
-        catches::blank_alternative_annotations(text, &mut bytes);
+        catches::blank_alternative_annotations(text, code, &mut bytes);
     }
     if text.contains("\\u") {
-        names::mask_escaped_names(text, &mut bytes);
-        names::mask_multi_u_escapes_in_strings(text, &mut bytes);
+        names::mask_escaped_names(text, code, &mut bytes);
+        names::mask_multi_u_escapes_in_strings(text, code, &mut bytes);
     }
     if text.contains("...") {
         blank_spread_annotations(text, &mut bytes);
     }
     if text.contains("case") || text.contains("instanceof") {
-        join_record_pattern_names(text, &mut bytes);
+        join_record_pattern_names(text, code, &mut bytes);
+        if text.contains("when") {
+            whens::mask_variables_named_when(text, code, &mut bytes);
+        }
     }
     if text.contains(')') && text.contains('=') {
-        blank_parenthesized_targets(text, &mut bytes);
+        blank_parenthesized_targets(text, code, &mut bytes);
     }
     if text.contains('\u{FFFD}') {
-        mask_replacement_characters(text, &mut bytes);
+        mask_replacement_characters(text, code, &mut bytes);
     }
     if text.contains('_') {
-        numbers::fill_number_underscores(text, &mut bytes);
+        numbers::fill_number_underscores(text, code, &mut bytes);
     }
     if text.contains('0') {
-        numbers::decimal_floats_after_zero(text, &mut bytes);
+        numbers::decimal_floats_after_zero(text, code, &mut bytes);
     }
     bytes.and_then(|bytes| String::from_utf8(bytes).ok())
 }
 
-fn mask_replacement_characters(text: &str, bytes: &mut Option<Vec<u8>>) {
-    let code = code_bytes(text);
+fn mask_replacement_characters(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    let code = code.bytes();
     for (at, _) in text.match_indices('\u{FFFD}').filter(|(at, _)| code[*at]) {
         bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at..at + 3].fill(b'_');
     }
 }
 
-fn blank_parenthesized_targets(text: &str, bytes: &mut Option<Vec<u8>>) {
-    static TARGET: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\[[^\[\]]*\])*$").expect("pattern")
-    });
+fn blank_parenthesized_targets(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    static TARGET: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\[[^\[\]]*\])*$").expect("pattern"));
     static ASSIGNMENT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^\s*(?:>>>=|<<=|>>=|[-+*/%&|^]=|=)").expect("pattern"));
     let raw = text.as_bytes();
-    let mut code: Option<Vec<bool>> = None;
     for (close, _) in text.match_indices(')') {
-        let Some(sign) = ASSIGNMENT.find(&text[close + 1..]) else { continue };
+        let Some(sign) = ASSIGNMENT.find(&text[close + 1..]) else {
+            continue;
+        };
         if raw.get(close + 1 + sign.end()) == Some(&b'=') && sign.as_str().trim() == "=" {
             continue;
         }
-        let code = code.get_or_insert_with(|| code_bytes(text));
+        let code = code.bytes();
         if !code[close] {
             continue;
         }
@@ -99,7 +105,10 @@ fn blank_parenthesized_targets(text: &str, bytes: &mut Option<Vec<u8>>) {
         if !code[open..=close].iter().all(|inside| *inside) {
             continue;
         }
-        let inner: String = text[open..=close].chars().filter(|character| !character.is_whitespace() && !matches!(character, '(' | ')')).collect();
+        let inner: String = text[open..=close]
+            .chars()
+            .filter(|character| !character.is_whitespace() && !matches!(character, '(' | ')'))
+            .collect();
         if !TARGET.is_match(&inner) {
             continue;
         }
@@ -117,7 +126,9 @@ fn blank_spread_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
     while let Some(found) = text[from..].find('@') {
         let start = from + found;
         from = start + 1;
-        let Some((_, dots)) = before_spread(text, start) else { continue };
+        let Some((_, dots)) = before_spread(text, start) else {
+            continue;
+        };
         let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
         for byte in &mut bytes[start..dots] {
             if !byte.is_ascii_whitespace() {
@@ -128,8 +139,8 @@ fn blank_spread_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
     }
 }
 
-fn blank_quoted_nul(text: &str, bytes: &mut Option<Vec<u8>>) {
-    let code = code_bytes(text);
+fn blank_quoted_nul(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    let code = code.bytes();
     for (at, byte) in text.bytes().enumerate() {
         if byte == 0 && !code[at] {
             bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at] = b' ';
@@ -137,39 +148,48 @@ fn blank_quoted_nul(text: &str, bytes: &mut Option<Vec<u8>>) {
     }
 }
 
-fn join_record_pattern_names(text: &str, bytes: &mut Option<Vec<u8>>) {
-    static CASE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
-    static DOTTED: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
-    let mut code: Option<Vec<bool>> = None;
-    for case in CASE.find_iter(text) {
-        let code = code.get_or_insert_with(|| code_bytes(text));
-        if !code[case.start()] {
-            continue;
-        }
-        let end = if case.as_str() == "case" { label_end(text, code, case.end()) } else { pattern_end(text, code, case.end()) };
-        let label = &text[case.end()..end];
-        for name in DOTTED.find_iter(label) {
-            let (from, to) = (case.end() + name.start(), case.end() + name.end());
-            if !code[from..to].iter().all(|inside| *inside) || !opens_record_body(&label[name.end()..]) || label[..name.start()].ends_with(['.', '$']) {
-                continue;
-            }
+static PATTERN_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
+
+fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    let code = code.bytes();
+    for case in PATTERN_START.find_iter(text).filter(|case| code[case.start()]) {
+        let end = if case.as_str() == "case" {
+            label_end(text, code, case.end())
+        } else {
+            pattern_end(text, code, case.end())
+        };
+        for name in record_names(&text[case.end()..end], &code[case.end()..end]) {
             let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
-            for byte in &mut bytes[from..to] {
-                if *byte == b'.' {
-                    *byte = b'_';
-                }
-            }
+            let written = &mut bytes[case.end() + name.start..case.end() + name.end];
+            written
+                .iter_mut()
+                .filter(|byte| **byte == b'.')
+                .for_each(|byte| *byte = b'_');
         }
     }
 }
 
+/// Where a label writes the dotted name of a record pattern.
+fn record_names(label: &str, code: &[bool]) -> impl Iterator<Item = std::ops::Range<usize>> {
+    static DOTTED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
+    let names = DOTTED.find_iter(label).map(|name| name.range());
+    names.filter(|name| {
+        code[name.clone()].iter().all(|inside| *inside)
+            && opens_record_body(&label[name.end..])
+            && !label[..name.start].ends_with(['.', '$'])
+    })
+}
+
 /// Where the pattern after `instanceof` ends: after the parentheses of its record body, if it has one.
 fn pattern_end(text: &str, code: &[bool], from: usize) -> usize {
-    static RECORD_TYPE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\s*(?:<[^()]*>)?\s*\(").expect("pattern"));
+    static RECORD_TYPE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\s*(?:<[^()]*>)?\s*\(").expect("pattern")
+    });
     let bytes = text.as_bytes();
-    let Some(head) = RECORD_TYPE.find(&text[from..]) else { return from };
+    let Some(head) = RECORD_TYPE.find(&text[from..]) else {
+        return from;
+    };
     let open = from + head.end() - 1;
     let mut depth = 0usize;
     for at in open..bytes.len() {
@@ -217,29 +237,29 @@ fn label_end(text: &str, code: &[bool], from: usize) -> usize {
 }
 
 fn word_edge(bytes: &[u8], at: usize, length: usize) -> bool {
-    let word = |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$');
+    let word =
+        |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$');
     !word(at.checked_sub(1).and_then(|before| bytes.get(before))) && !word(bytes.get(at + length))
 }
 
 /// Whether a name is followed by `(`, perhaps after type arguments: the name is a record pattern's type.
 fn opens_record_body(rest: &str) -> bool {
     let rest = rest.trim_start();
-    if let Some(arguments) = rest.strip_prefix('<') {
-        let mut depth = 1usize;
-        for (at, character) in arguments.char_indices() {
-            match character {
-                '<' => depth += 1,
-                '>' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return arguments[at + 1..].trim_start().starts_with('(');
-                    }
-                }
-                '(' | ')' | ';' => return false,
-                _ => {}
-            }
+    let after = rest.strip_prefix('<').map_or(Some(rest), after_type_arguments);
+    after.is_some_and(|after| after.trim_start().starts_with('('))
+}
+
+/// The text after the `>` that closes the type arguments `text` starts in.
+fn after_type_arguments(text: &str) -> Option<&str> {
+    let mut depth = 1usize;
+    for (at, character) in text.char_indices() {
+        match character {
+            '<' => depth += 1,
+            '>' if depth == 1 => return Some(&text[at + 1..]),
+            '>' => depth -= 1,
+            '(' | ')' | ';' => return None,
+            _ => {}
         }
-        return false;
     }
-    rest.starts_with('(')
+    None
 }

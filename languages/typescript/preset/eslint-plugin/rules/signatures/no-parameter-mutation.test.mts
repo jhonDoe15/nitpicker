@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { namedErrorProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-parameter-mutation.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { root, tester, typed } = namedErrorProject(
   'nitpicker-parameter-mutation-',
@@ -17,7 +17,7 @@ writeFileSync(
   JSON.stringify({ name: 'http-lib', types: 'index.d.ts' }),
 );
 
-tester.run('no-parameter-mutation', rule, {
+tester.run('no-parameter-mutation', {
   valid: [
     'export function add(items: string[], item: string) { return [...items, item]; }',
     'export function add(items: readonly string[], item: string) { return items.concat(item); }',
@@ -138,7 +138,7 @@ function written(code: string, name: string, extension: 'ts' | 'js' = 'ts') {
   };
 }
 
-tester.run('no-parameter-mutation property writes', rule, {
+tester.run('no-parameter-mutation property writes', {
   valid: [
     typed(
       '/** @param {Error} error */\nexport function wrap(error) { error.message = "x"; }',
@@ -257,4 +257,9 @@ tester.run('no-parameter-mutation property writes', rule, {
       'list.push',
     ),
   ],
+});
+
+typescriptRuleTester().run('no-parameter-mutation without type information', {
+  valid: ['export function add(items: string[]) { items.push("x"); }'],
+  invalid: [],
 });

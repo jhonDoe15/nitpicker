@@ -67,16 +67,24 @@ describe('memoryAdvice', () => {
     const killed =
       'Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)';
 
-    expect(memoryAdvice(killed, 4, 15 * GIB)).toBe(
+    expect(memoryAdvice(killed, 4, { memory: 15 * GIB, share: 1 })).toBe(
       '\nThe Gradle daemon or one of its JVMs ran out of memory on a machine with 15.0 GB, where nitpicker ' +
         'runs 4 tool JVMs at once next to the daemon: lower the daemon heap (-Xmx in org.gradle.jvmargs) or ' +
         'org.gradle.workers.max in gradle.properties, or run on a larger machine.',
     );
-    expect(memoryAdvice('java.lang.OutOfMemoryError: Java heap space', 1, 2 * GIB)).toBe(
+    expect(
+      memoryAdvice('java.lang.OutOfMemoryError: Java heap space', 1, { memory: 2 * GIB, share: 1 }),
+    ).toBe(
       '\nThe Gradle daemon or one of its JVMs ran out of memory on a machine with 2.0 GB, where nitpicker ' +
         'runs 1 tool JVM at once next to the daemon: lower the daemon heap (-Xmx in org.gradle.jvmargs) or ' +
         'org.gradle.workers.max in gradle.properties, or run on a larger machine.',
     );
-    expect(memoryAdvice('error: cannot find symbol', 4, GIB)).toBe('');
+    expect(memoryAdvice('java.lang.OutOfMemoryError', 1, { memory: 2 * GIB, share: 0.5 })).toBe(
+      '\nThe Gradle daemon or one of its JVMs ran out of memory on a machine with 2.0 GB, where nitpicker ' +
+        'runs 1 tool JVM at once next to the daemon: lower the daemon heap (-Xmx in org.gradle.jvmargs) or ' +
+        'org.gradle.workers.max in gradle.properties, or run on a larger machine. Other programs held memory ' +
+        'when the run started: closing them frees more.',
+    );
+    expect(memoryAdvice('error: cannot find symbol', 4, { memory: GIB })).toBe('');
   });
 });

@@ -22,16 +22,30 @@ pub struct Consumed {
 }
 
 fn accepting(max: u32) -> Look {
-    Look { char: CharSet::all(max), edge: true, exact: true }
+    Look {
+        char: CharSet::all(max),
+        edge: true,
+        exact: true,
+    }
 }
 
 fn empty_word(max: u32, look: Option<Look>) -> Consumed {
-    Consumed { char: CharSet::empty(max), exact: true, empty: true, look: look.unwrap_or_else(|| accepting(max)) }
+    Consumed {
+        char: CharSet::empty(max),
+        exact: true,
+        empty: true,
+        look: look.unwrap_or_else(|| accepting(max)),
+    }
 }
 
 fn full(char: CharSet, exact: bool) -> Consumed {
     let max = char.max;
-    Consumed { char, exact, empty: false, look: accepting(max) }
+    Consumed {
+        char,
+        exact,
+        empty: false,
+        look: accepting(max),
+    }
 }
 
 /// `CharUnion`.
@@ -42,7 +56,10 @@ struct Union {
 
 impl Union {
     fn new(max: u32) -> Union {
-        Union { char: CharSet::empty(max), exact: true }
+        Union {
+            char: CharSet::empty(max),
+            exact: true,
+        }
     }
 
     fn add(&mut self, char: &CharSet, exact: bool) {
@@ -78,7 +95,11 @@ pub fn union(items: &[Consumed], max: u32) -> Consumed {
         char: chars.char,
         exact: chars.exact,
         empty: true,
-        look: Look { char: look.char, exact: look.exact, edge },
+        look: Look {
+            char: look.char,
+            exact: look.exact,
+            edge,
+        },
     }
 }
 
@@ -93,44 +114,79 @@ pub fn concat(items: impl IntoIterator<Item = Consumed>, max: u32) -> Consumed {
         }
         let char = look.char.intersect(&item.look.char);
         let exact = (look.exact && item.look.exact) || char.is_empty();
-        look = Look { char, exact, edge: look.edge && item.look.edge };
+        look = Look {
+            char,
+            exact,
+            edge: look.edge && item.look.edge,
+        };
     }
-    Consumed { char: chars.char, exact: chars.exact, empty: true, look }
+    Consumed {
+        char: chars.char,
+        exact: chars.exact,
+        empty: true,
+        look,
+    }
 }
 
 /// `firstConsumedToLook`.
 pub fn to_look(first: &Consumed) -> Look {
     if !first.empty {
-        return Look { char: first.char.clone(), exact: first.exact, edge: false };
+        return Look {
+            char: first.char.clone(),
+            exact: first.exact,
+            edge: false,
+        };
     }
     let mut chars = Union::new(first.char.max);
     chars.add(&first.char, first.exact);
     chars.add(&first.look.char, first.look.exact);
-    Look { char: chars.char, exact: chars.exact, edge: first.look.edge }
+    Look {
+        char: chars.char,
+        exact: chars.exact,
+        edge: first.look.edge,
+    }
 }
 
 /// `getFirstCharConsumedBy` of alternatives.
 pub fn of_alternatives(alternatives: &[Concat], backward: bool, max: u32) -> Consumed {
-    let items: Vec<Consumed> = alternatives.iter().map(|concat| of_concat(concat, backward, max)).collect();
+    let items: Vec<Consumed> = alternatives
+        .iter()
+        .map(|concat| of_concat(concat, backward, max))
+        .collect();
     union(&items, max)
 }
 
 pub fn of_concat(concat: &Concat, backward: bool, max: u32) -> Consumed {
     let elements = &concat.elements;
     if backward {
-        return self::concat(elements.iter().rev().map(|element| of_element(element, backward, max)), max);
+        return self::concat(
+            elements.iter().rev().map(|element| of_element(element, backward, max)),
+            max,
+        );
     }
     self::concat(elements.iter().map(|element| of_element(element, backward, max)), max)
 }
 
 fn misdirected(max: u32) -> Consumed {
-    empty_word(max, Some(Look { char: CharSet::all(max), edge: true, exact: false }))
+    empty_word(
+        max,
+        Some(Look {
+            char: CharSet::all(max),
+            edge: true,
+            exact: false,
+        }),
+    )
 }
 
 pub fn of_element(element: &Element, backward: bool, max: u32) -> Consumed {
     match element {
         Element::Alternation { alternatives, .. } => of_alternatives(alternatives, backward, max),
-        Element::Assertion { alternatives, behind, negate, .. } => {
+        Element::Assertion {
+            alternatives,
+            behind,
+            negate,
+            ..
+        } => {
             if *behind != backward {
                 return misdirected(max);
             }
@@ -146,16 +202,32 @@ pub fn of_element(element: &Element, backward: bool, max: u32) -> Consumed {
                 _ if first.empty => full(CharSet::empty(max), true),
                 None => full(CharSet::empty(max), true),
                 Some((_, high)) if !first.exact || high != 1.0 => misdirected(max),
-                Some(_) => empty_word(max, Some(Look { char: first.char.negate(), edge: true, exact: true })),
+                Some(_) => empty_word(
+                    max,
+                    Some(Look {
+                        char: first.char.negate(),
+                        edge: true,
+                        exact: true,
+                    }),
+                ),
             }
         }
         Element::Class { chars, .. } => full(chars.clone(), true),
-        Element::Quantifier { alternatives, min, max: most, .. } => {
+        Element::Quantifier {
+            alternatives,
+            min,
+            max: most,
+            ..
+        } => {
             if *most == 0.0 {
                 return empty_word(max, None);
             }
             let first = of_alternatives(alternatives, backward, max);
-            if *min == 0.0 { union(&[empty_word(max, None), first], max) } else { first }
+            if *min == 0.0 {
+                union(&[empty_word(max, None), first], max)
+            } else {
+                first
+            }
         }
         Element::Unknown { .. } => full(CharSet::all(max), false),
     }
@@ -202,7 +274,11 @@ fn next_element<'t>(
     }
     let (alternative, index) = path[path.len() - 1];
     let parent = concat_at(root, path);
-    let next = if backward { index.checked_sub(1) } else { Some(index + 1) };
+    let next = if backward {
+        index.checked_sub(1)
+    } else {
+        Some(index + 1)
+    };
     if let Some(next) = next.filter(|next| *next < parent.elements.len()) {
         let mut moved = path.to_vec();
         moved.pop();

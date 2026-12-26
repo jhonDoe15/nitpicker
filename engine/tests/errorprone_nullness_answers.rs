@@ -26,12 +26,24 @@ fn nullness_answers_are_error_prones() {
     let dumped = std::fs::read_to_string(&dump).expect("nullness dump");
     let _ = std::fs::remove_file(&dump);
     let _ = std::fs::remove_file(&out);
-    let listed: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("errorprone-nullness-answers.json")).expect("expected")).expect("json");
+    let listed: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("errorprone-nullness-answers.json")).expect("expected"),
+    )
+    .expect("json");
     let expected: BTreeMap<(String, u64, u64), String> = listed["answers"]
         .as_array()
         .expect("answers")
         .iter()
-        .map(|row| ((row[0].as_str().expect("file").to_string(), row[1].as_u64().expect("start"), row[2].as_u64().expect("end")), row[3].as_str().expect("answer").to_string()))
+        .map(|row| {
+            (
+                (
+                    row[0].as_str().expect("file").to_string(),
+                    row[1].as_u64().expect("start"),
+                    row[2].as_u64().expect("end"),
+                ),
+                row[3].as_str().expect("answer").to_string(),
+            )
+        })
         .collect();
     let prefix = format!("{}/", source.display());
     let mut wrong = Vec::new();
@@ -45,12 +57,23 @@ fn nullness_answers_are_error_prones() {
         if engine == "UNSURE" || engine == "null" {
             continue;
         }
-        if engine != answer {
-            wrong.push(format!("{} {}..{} ({}): Error Prone {answer}, engine {engine}", key.0, key.1, key.2, fields[4]));
-        } else {
+        if engine == answer {
             sure += 1;
+        } else {
+            wrong.push(format!(
+                "{} {}..{} ({}): Error Prone {answer}, engine {engine}",
+                key.0, key.1, key.2, fields[4]
+            ));
         }
     }
-    assert!(wrong.is_empty(), "answers that differ from Error Prone's:\n{}", wrong.join("\n"));
-    assert_eq!(sure, listed["sure"].as_u64().expect("sure"), "expressions the engine answers without handing back");
+    assert!(
+        wrong.is_empty(),
+        "answers that differ from Error Prone's:\n{}",
+        wrong.join("\n")
+    );
+    assert_eq!(
+        sure,
+        listed["sure"].as_u64().expect("sure"),
+        "expressions the engine answers without handing back"
+    );
 }

@@ -1,17 +1,4 @@
-import { jscpdVersion as untypedJscpdVersion } from '../../../../../core/tooling/jscpd/run-jscpd.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
-import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
-
-const jscpdVersionText: () => unknown = untypedJscpdVersion;
-const linkSentenceText: (key: string) => unknown = untypedLinkSentence;
-
-export function jscpdVersion(): string {
-  return textOf(jscpdVersionText());
-}
-
-export function linkSentence(key: string): string {
-  return textOf(linkSentenceText(key));
-}
+import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 
 export function runsOf(json: string): readonly unknown[] {
   const runs = fieldOf(parseJson(json), 'runs');
@@ -20,15 +7,4 @@ export function runsOf(json: string): readonly unknown[] {
 
 export function testsRanOf(json: string): unknown {
   return fieldOf(parseJson(json), 'testsRan');
-}
-
-export { probe } from '../../execution/python-process.mts';
-
-export function launchEnv(context: Readonly<Record<string, unknown>>, tool: string): unknown {
-  const launcher = fieldOf(context, 'launcher');
-  const launch = fieldOf(launcher, 'launch');
-  if (typeof launch !== 'function') {
-    throw new Error('the context has no launcher');
-  }
-  return fieldOf(Reflect.apply(launch, launcher, [tool, []]), 'env');
 }

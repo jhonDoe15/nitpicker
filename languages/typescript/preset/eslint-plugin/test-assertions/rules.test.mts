@@ -1,12 +1,9 @@
-import { rule as noPartialOutputAssertion } from '../rules/test-runtime/assertions/no-partial-output-assertion.mts';
-import { rule as noFloatEqualityInTests } from './no-float-equality-in-tests.mts';
-import { rule as noSwitchedOffTests } from './no-switched-off-tests.mts';
 import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/test/report.test.ts';
 
-tester.run('no-switched-off-tests', noSwitchedOffTests, {
+tester.run('no-switched-off-tests', {
   valid: [
     "it('x', () => { expect(run()).toBe(1); });",
     "it.skipIf(process.platform === 'win32')('x', () => {});",
@@ -67,7 +64,7 @@ tester.run('no-switched-off-tests', noSwitchedOffTests, {
   ],
 });
 
-tester.run('no-partial-output-assertion for toMatch', noPartialOutputAssertion, {
+tester.run('no-partial-output-assertion for toMatch', {
   valid: [
     { filename, code: 'expect(id).toMatch(/^[0-9a-f]{8}$/);' },
     { filename, code: 'expect(id).toMatch(/^\\d+$/u);' },
@@ -84,6 +81,11 @@ tester.run('no-partial-output-assertion for toMatch', noPartialOutputAssertion, 
     {
       filename,
       code: 'expect(output).toMatch(/^total/);',
+      errors: [{ messageId: 'partialOutput' }],
+    },
+    {
+      filename,
+      code: 'expect(output).toMatch(/^[[]|a$/);',
       errors: [{ messageId: 'partialOutput' }],
     },
     {
@@ -117,7 +119,7 @@ tester.run('no-partial-output-assertion for toMatch', noPartialOutputAssertion, 
 const floatError = [{ messageId: 'floatEquality' }];
 const floatCases = (codes: string[]) => codes.map((code: string) => ({ code, errors: floatError }));
 
-tester.run('no-float-equality-in-tests', noFloatEqualityInTests, {
+tester.run('no-float-equality-in-tests', {
   valid: [
     'expect(total).toBeCloseTo(0.1);',
     'expect(total).not.toBeCloseTo(0.1, 3);',
@@ -246,7 +248,7 @@ tester.run('no-float-equality-in-tests', noFloatEqualityInTests, {
   ]),
 });
 
-tester.run('no-float-equality-in-tests reports once per assertion', noFloatEqualityInTests, {
+tester.run('no-float-equality-in-tests reports once per assertion', {
   valid: [],
   invalid: [
     {

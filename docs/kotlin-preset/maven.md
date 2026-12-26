@@ -75,7 +75,7 @@ fixture `languages/java/maven/fixtures/kotlin-single`; the real-Maven end-to-end
 
 # Spring
 
-A Kotlin project that uses Spring gets the Spring checks of the [Java preset](java-preset.md#spring-rules)
+A Kotlin project that uses Spring gets the Spring checks of the [Java preset](../java-preset/spring-rules.md)
 that make sense for Kotlin, on Gradle and on Maven. Three kinds of check exist, and this section says
 for each whether it applies and what differs.
 
@@ -84,7 +84,8 @@ for each whether it applies and what differs.
 profile checks) read the project's
 `application*.properties` and `application*.yml`, not the sources, so Kotlin projects get all of
 them. `spring/open-in-view` looks for JPA in the main sources and now scans `.kt` files for the
-`jakarta.persistence` and `javax.persistence` imports as well as `.java`. The ArchUnit rules (layers,
+`jakarta.persistence` and `javax.persistence` imports as well as `.java`, and reports a module only
+when its classpath holds a JPA provider. The ArchUnit rules (layers,
 cycles, naming, placement) run as tests in the project's own test run, and their violations are
 resolved to the Kotlin source file of the violating class as to a Java one. Both are lifted through
 `exceptions` with the same `spring/<rule>` and `archunit/<rule>` names as in the Java preset.

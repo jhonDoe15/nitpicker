@@ -1,32 +1,42 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { javaFilesUnder, pathInside } from '../../../../review-rules/java-sources.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { readFileSync } from 'node:fs';
+import {
+  blankComments,
+  javaFilesUnder,
+  pathInside,
+  withoutTypeArguments,
+} from '../../../../review-rules/java-sources.mts';
 import { typeName } from '../spring-names.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import type { ProjectContext, Super } from './spring-shapes.mts';
+import { sourceLocator } from '../../../../source-locator/source-locator.mts';
 
 const AUTO_APPLY = String.raw`@Converter\s*\(\s*(?:autoApply\s*=\s*)?true\s*\)`;
 const JAVA_CONVERTER = new RegExp(
   String.raw`${AUTO_APPLY}[^{]*?\bimplements\s+(?:[\w.]+\.)?AttributeConverter\s*<\s*([\w.]+)`,
   'gu',
 );
-function javaExtends(name: string): RegExp {
-  return new RegExp(
-    String.raw`\binterface\s+${escapeRegExp(name)}\b[^{]*?\bextends\s+([^{]+)\{`,
-    'u',
-  );
+
+function extendedTypes(text: string, name: string): string[] {
+  const declaration = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b([^{]*)\{`, 'u');
+  const header = declaration.exec(blankComments(text))?.[1];
+  const [beforePermits] = withoutTypeArguments(header ?? '').split(/\bpermits\b/u);
+  const listed = beforePermits?.split(/\bextends\b/u)[1];
+  return listed === undefined ? [] : listed.split(',');
 }
 
 type JavaRoots = Pick<ProjectContext, 'projectRoot' | 'javaRoots'>;
 
-export function readJavaSource(
-  { projectRoot, javaRoots }: JavaRoots,
-  qualified: string,
-): string | undefined {
-  const relative = `${qualified.replaceAll('.', '/')}.java`;
-  const file = javaRoots
-    .map((root) => pathInside(projectRoot, `${root}/${relative}`))
-    .find((candidate) => existsSync(candidate));
-  return file === undefined ? undefined : readFileSync(file, 'utf8');
+export function javaSourceReader({
+  projectRoot,
+  javaRoots,
+}: JavaRoots): (qualified: string) => string | undefined {
+  const locate = sourceLocator(projectRoot, javaRoots);
+  return (qualified) => {
+    const parts = qualified.split('.');
+    const file = locate(parts.slice(0, -1).join('/'), `${String(parts.at(-1))}.java`);
+    return file === undefined ? undefined : readFileSync(pathInside(projectRoot, file), 'utf8');
+  };
 }
 
 export function javaSource(context: ProjectContext, qualified: string): string | undefined {
@@ -45,17 +55,15 @@ function javaImport(text: string, type: string): string | undefined {
 
 export function javaSupers(context: ProjectContext, candidate: string): Super[] {
   const text = javaSource(context, candidate);
-  const simple = candidate.split('.').at(-1) ?? '';
-  const extended = text === undefined ? undefined : javaExtends(simple).exec(text)?.[1];
-  if (extended === undefined) {
+  const simple = candidate.slice(candidate.lastIndexOf('.') + 1);
+  if (text === undefined) {
     return [];
   }
   const packageName = candidate.split('.').slice(0, -1).join('.');
-  return extended
-    .split(',')
+  return extendedTypes(text, simple)
     .map((type) => typeName(type))
     .flatMap((type) => {
-      const imported = type.includes('.') ? type : javaImport(text ?? '', type);
+      const imported = type.includes('.') ? type : javaImport(text, type);
       return imported === undefined
         ? exactly([`org.springframework.data.repository.${type}`, `${packageName}.${type}`])
         : exactly([imported]);
@@ -67,7 +75,7 @@ export function readConverted({ projectRoot, javaRoots }: JavaRoots): Set<string
     javaRoots
       .flatMap((root) => javaFilesUnder(pathInside(projectRoot, root)))
       .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(JAVA_CONVERTER)])
-      .map((match) => (match[1] ?? '').split('.').at(-1)),
+      .map((match) => present(match[1]).split('.').at(-1)),
   );
 }
 
@@ -82,7 +90,7 @@ function enclosingFiles(candidate: string): string[] {
 
 export function isJavaEnum(context: ProjectContext, candidates: string[]): boolean {
   return candidates.some((candidate) => {
-    const simple = candidate.split('.').at(-1) ?? candidate;
+    const simple = candidate.slice(candidate.lastIndexOf('.') + 1);
     const declaration = new RegExp(String.raw`\benum\s+${escapeRegExp(simple)}\b`, 'u');
     return enclosingFiles(candidate).some((file) =>
       declaration.test(javaSource(context, file) ?? ''),

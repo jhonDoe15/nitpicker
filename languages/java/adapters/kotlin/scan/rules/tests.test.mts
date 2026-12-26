@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected } from '../typed/typed-scan.mts';
-import { foundRuleSubjectLines as found } from '../typed/scan-found.mts';
-import {
-  testClassesWithoutTests as untypedTestClassesWithoutTests,
-  testHelpersInSource as untypedTestHelpersInSource,
-} from './tests.mts';
-
-const testClassesWithoutTests: Check<Subjected> = untypedTestClassesWithoutTests;
-const testHelpersInSource: Check<Subjected> = untypedTestHelpersInSource;
+import { scanKotlinSource } from '../kotlin-source.mts';
+import { foundRuleSubjectLines as found } from '../typed/test-support/scan-found.mts';
+import { testClassesWithoutTests, testHelpersInSource } from './tests.mts';
 
 const IMPORT = 'import org.junit.jupiter.api.Test\n\n';
 
@@ -92,5 +86,16 @@ describe('testHelpersInSource', () => {
         'package demo\n\nimport kotlin.math.max\n// import org.junit.Test\n',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('a detached test with brackets and quotes in its name', () => {
+  it('is named as written', () => {
+    const name = '`adds (two) {items} / it\'s "all"`';
+    const source = `class CartTest {\n  @Test\n  fun a() {}\n\n  fun ${name}() {\n  }\n}\n`;
+
+    expect(testClassesWithoutTests(scanKotlinSource(source)).map(({ subject }) => subject)).toEqual(
+      [name],
+    );
   });
 });

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { effectsRoot } from './__tests__/effects-roots.mts';
-import { readEffectsFindings } from './effects-findings.mts';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
+import {
+  readEffectsReport,
+  withEffectsFindings,
+  withoutCoveredLines,
+} from './effects-findings.mts';
 import { JAVA_FILE, exception, sentence } from './test-support/effects-projects.mts';
+import { readEffectsFindings } from './test-support/located-findings.mts';
+
+const FETCH_ALL_FORM =
+  'Fetch all the elements with one call (`findAllById`, `where id in (:ids)`, a batch endpoint), then join the';
 
 function read(
   violations: readonly Record<string, unknown>[],
@@ -27,7 +36,7 @@ describe('the messages of the per-item rules for GraphQL, reactive pipelines and
 
     expect(read([{ ...lookup, limited: true }])[0]?.message).toEqual(
       sentence(
-        'Fetch all the elements with one call (`findAllById`, `where id in (:ids)`, a batch endpoint), then join the',
+        FETCH_ALL_FORM,
         'results in memory: `Import.posts()` calls `UserService.owner()`, which calls `RestClient.get()`',
         'once per element of an in-memory collection inside a reactive pipeline, so N elements send N requests.',
         'The concurrency argument bounds how many run at once, but each element still sends its own query.',
@@ -36,7 +45,7 @@ describe('the messages of the per-item rules for GraphQL, reactive pipelines and
     );
     expect(read([lookup]).map((finding) => finding.message)).toEqual([
       sentence(
-        'Fetch all the elements with one call (`findAllById`, `where id in (:ids)`, a batch endpoint), then join the',
+        FETCH_ALL_FORM,
         'results in memory: `Import.posts()` calls `UserService.owner()`, which calls `RestClient.get()`',
         'once per element of an in-memory collection inside a reactive pipeline, so N elements send N requests.',
         exception('ReactiveLookupPerElement', JAVA_FILE),
@@ -214,5 +223,108 @@ describe('the messages of the per-item rules for GraphQL, reactive pipelines and
         exception('WaitOnAsyncTwin', JAVA_FILE),
       ),
     ]);
+  });
+});
+
+describe('the facts, notices and covered lines of an effects report', () => {
+  const trees = scratchTrees('nitpicker-effects-kotlin-');
+  const resolvePath = (_className: string, fileName: string | undefined) =>
+    fileName === undefined ? undefined : `src/main/java/shop/${fileName}`;
+  const fact = { className: 'shop.Import', line: 3, verdict: 'owned' };
+
+  it('keeps only the covered facts whose class file it finds', () => {
+    const root = effectsRoot('nitpicker-effects-covered-', {
+      covered: [
+        { ...fact, fileName: 'Import.java' },
+        { ...fact, fileName: '' },
+      ],
+    });
+
+    expect(readEffectsReport(root, { resolvePath }).covered).toEqual([
+      { ...fact, fileName: 'Import.java', path: JAVA_FILE },
+    ]);
+  });
+
+  it('names only the oversized methods of a run that stayed within its time', () => {
+    const root = effectsRoot('nitpicker-effects-oversized-', {
+      degraded: { oversizedMethods: 2, timeBudgetExceeded: false },
+    });
+
+    expect(readEffectsReport(root, { resolvePath }).findings.map(({ message }) => message)).toEqual(
+      [
+        'The effects engine skipped part of this module (2 methods too large to analyze), so its rules did not ' +
+          'check that code; split the large methods, or set the effects option timeBudgetSeconds higher.',
+      ],
+    );
+  });
+
+  it('keeps an engine loop finding in a file no other tool reports', () => {
+    const found = [
+      { tool: 'effects', rule: 'IoCallInLoop', path: 'src/B.java', location: { line: 3 } },
+    ];
+
+    expect(withoutCoveredLines(found)).toEqual(found);
+  });
+
+  it('finds the Kotlin file of a violation under the Kotlin source roots', () => {
+    const file = 'src/main/kotlin/shop/Import.kt';
+    const projectRoot = trees({ [file]: 'package shop\n\nclass Import\n' });
+    const reportRoot = effectsRoot('nitpicker-effects-roots-', {
+      violations: [
+        {
+          rule: 'AccumulatorCopyInLoop',
+          className: 'shop.Import',
+          fileName: 'Import.kt',
+          line: 3,
+          method: 'Import.fold',
+          detail: 'acc',
+          variable: 'acc',
+          form: 'reduce',
+        },
+      ],
+    });
+    const context = {
+      manifest: { effects: true, kotlinSourceRoots: ['src/main/kotlin'] },
+      projectRoot,
+      sourceRoots: [],
+      reportRoot,
+      kotlin: true,
+    };
+
+    expect(withEffectsFindings(context, []).map((found) => [found.path, found.message])).toEqual([
+      [
+        file,
+        sentence(
+          'Build the result once with `map`, `flatMap`, `associate`, `groupBy`, `buildList`, or one mutable',
+          'collection filled in the loop: in `Import.fold()` each `reduce` step copies `acc` into a new collection,',
+          'so the work grows with the square of the list.',
+          exception('AccumulatorCopyInLoop', file),
+        ),
+      ],
+    ]);
+  });
+
+  it('counts the queries of a reactive lookup', () => {
+    const [finding] = read([
+      {
+        rule: 'ReactiveLookupPerElement',
+        className: 'shop.Import',
+        fileName: 'Import.java',
+        line: 3,
+        method: 'Import.posts',
+        detail: 'a',
+        kind: 'database',
+        path: ['UserRepository.findById()'],
+      },
+    ]);
+
+    expect(finding?.message).toBe(
+      sentence(
+        FETCH_ALL_FORM,
+        'results in memory: `Import.posts()` calls `UserRepository.findById()`',
+        'once per element of an in-memory collection inside a reactive pipeline, so N elements send N queries.',
+        exception('ReactiveLookupPerElement', JAVA_FILE),
+      ),
+    );
   });
 });

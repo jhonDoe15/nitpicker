@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { clearDiffReports } from '../../../diff/reporting/reporters.mts';
 import { clearSnapshotReports } from '../../../snapshot/reporters.mts';
-import { reportFolder as untypedReportFolder } from '../../plan/project-entry.mts';
+import { reportFolder } from '../../plan/project-entry.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf, writeFailureReport } from '../../report/outcome.mts';
 import type { SharedWorktree } from '../../../diff/comparison/snapshots/run-types.mts';
@@ -14,8 +14,6 @@ import type {
   ProjectRow,
   RunProject,
 } from '../../project-types.mts';
-
-const reportFolder: (projectPath: string) => string = untypedReportFolder;
 
 export type SharedBase = {
   readonly worktree: SharedWorktree;
@@ -47,26 +45,30 @@ export function failedOutcome(
   return outcomeOf({ exitCode: 2, reportRoot, error: message });
 }
 
-function runSelected(
+async function runSelected(
   project: PlanProject,
   { cli, runProject }: RunContext,
   run: SelectedRun,
-): ProjectOutcome {
+): Promise<ProjectOutcome> {
   const { reportRoot, extras } = run;
   cli.stdout.write(projectHeading(project));
   clearReports(reportRoot);
   try {
     const options = { ...cli.options, ...extras.options, outputRoot: reportRoot };
-    const exitCode = runProject(options, extras.cli);
-    if (typeof exitCode !== 'number') {
-      throw new TypeError('a project run in this process must finish before its outcome is read');
-    }
+    const exitCode = await runProject(options, extras.cli);
     return outcomeOf({ exitCode, reportRoot, error: undefined });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     cli.stderr.write(`nitpicker failed in ${project.path}: ${message}\n`);
     return failedOutcome(project, reportRoot, message);
   }
+}
+
+function worktreeSharedWith(
+  shared: SharedBase | undefined,
+  project: PlanProject,
+): SharedWorktree | undefined {
+  return shared?.sharers.has(project.path) === true ? shared.worktree : undefined;
 }
 
 export function extrasOf(
@@ -91,10 +93,8 @@ export function extrasOf(
       sharedBase: comparison.base,
       baseConfigOverlay: baseProject?.overlay,
       projectKey: project.folder === project.path ? undefined : project.path,
-      sharedBaseWorktree:
-        sharedBase?.sharers.has(project.path) === true ? sharedBase.worktree : undefined,
-      sharedHeadWorktree:
-        sharedHead?.sharers.has(project.path) === true ? sharedHead.worktree : undefined,
+      sharedBaseWorktree: worktreeSharedWith(sharedBase, project),
+      sharedHeadWorktree: worktreeSharedWith(sharedHead, project),
     },
   };
 }
@@ -105,11 +105,22 @@ export function selectedRunOf(row: ProjectRow, context: RunContext): SelectedRun
   return { reportRoot, extras: { ...own, cli: { ...own.cli, currentFolder: undefined } } };
 }
 
-export function runRow(row: ProjectRow, context: RunContext): ProjectRow {
+async function runRow(row: ProjectRow, context: RunContext): Promise<ProjectRow> {
   const run = selectedRunOf(row, context);
   if (!row.selection.selected) {
     clearReports(run.reportRoot);
     return row;
   }
-  return { ...row, outcome: runSelected(row.project, context, run) };
+  return { ...row, outcome: await runSelected(row.project, context, run) };
+}
+
+export async function runRowsInTurn(
+  rows: readonly ProjectRow[],
+  context: RunContext,
+): Promise<readonly ProjectRow[]> {
+  const finished: ProjectRow[] = [];
+  for (const row of rows) {
+    finished.push(await runRow(row, context));
+  }
+  return finished;
 }

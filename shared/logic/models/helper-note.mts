@@ -10,13 +10,8 @@ function helpersIn(root: Term): NamedTest[] {
 
 export function helperNote(terms: readonly Term[]): string {
   const helpers = terms.flatMap((root) => helpersIn(root));
-  const seen = new Set<string>();
-  const named = helpers.filter(({ name }) => {
-    if (seen.has(name)) {
-      return false;
-    }
-    seen.add(name);
-    return true;
-  });
+  const named = helpers.filter(
+    ({ name }, index) => helpers.findIndex((each) => each.name === name) === index,
+  );
   return named.map(({ name, text }) => `, and \`${name}\` tests \`${text}\``).join('');
 }

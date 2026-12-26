@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noUnsafeDeserialization } from './no-unsafe-deserialization.mts';
 
 const tester = typescriptRuleTester();
 const code = (messageId: string, name: string) => [{ messageId, data: { name } }];
 
-tester.run('no-unsafe-deserialization', noUnsafeDeserialization, {
+tester.run('no-unsafe-deserialization', {
   valid: [
     'export const data = JSON.parse(text);',
     'import yaml from "js-yaml"; export const data = yaml.load(text);',
@@ -79,6 +78,20 @@ tester.run('no-unsafe-deserialization', noUnsafeDeserialization, {
     {
       code: 'import libxmljs from "libxmljs"; export const doc = libxmljs.parseXml(xml, { noent: true });',
       errors: code('entityExpansion', 'noent'),
+    },
+  ],
+});
+
+tester.run('no-unsafe-deserialization on indirect imports', {
+  valid: [
+    'import shapes = Models.Shapes; export const all = shapes;',
+    'declare const { FULL_SCHEMA }: Schemas;',
+    'export const run = (list) => { for (const { FULL_SCHEMA } of list) use(FULL_SCHEMA); };',
+  ],
+  invalid: [
+    {
+      code: 'import { "DEFAULT_FULL_SCHEMA" as schema } from "js-yaml"; export const options = { schema };',
+      errors: code('yamlFullSchema', 'DEFAULT_FULL_SCHEMA'),
     },
   ],
 });

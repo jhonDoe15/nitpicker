@@ -5,8 +5,9 @@ use super::infrastructure::{Infrastructure, interpolate};
 use super::members::{Leak, export_leaks};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::types::server::Symbol;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::server::Symbol;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -17,18 +18,35 @@ const PERSISTENCE: &str = "Take a repository or a port interface and return a do
 const TRANSPORT: &str = "Take plain values and return a domain type or a plain record from {{member}}: {{type}} from {{package}} is a request or response object, so every importer of feature {{feature}} needs a live HTTP exchange. Read it in the route handler and pass the values in. An exception fits only when the export is a route handler or middleware the framework calls with a different first parameter.";
 
 fn name_of(node: Node) -> Option<String> {
-    if node.is("Identifier") { node.name().map(|name| name.into_owned()) } else { node.text("value").map(|value| value.into_owned()) }
+    if node.is("Identifier") {
+        node.name().map(Cow::into_owned)
+    } else {
+        node.text("value").map(Cow::into_owned)
+    }
 }
 
 fn declared_names(declaration: Node) -> Vec<String> {
     match declaration.kind() {
-        "FunctionDeclaration" | "ClassDeclaration" | "TSInterfaceDeclaration" | "TSTypeAliasDeclaration" | "TSDeclareFunction" => {
-            declaration.node("id").and_then(|id| id.name()).map(|name| name.into_owned()).into_iter().collect()
-        }
+        "FunctionDeclaration"
+        | "ClassDeclaration"
+        | "TSInterfaceDeclaration"
+        | "TSTypeAliasDeclaration"
+        | "TSDeclareFunction" => declaration
+            .node("id")
+            .and_then(|id| id.name())
+            .map(Cow::into_owned)
+            .into_iter()
+            .collect(),
         "VariableDeclaration" => declaration
             .nodes("declarations")
             .into_iter()
-            .filter_map(|declarator| declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name()).map(|name| name.into_owned()))
+            .filter_map(|declarator| {
+                declarator
+                    .node("id")
+                    .filter(|id| id.is("Identifier"))
+                    .and_then(|id| id.name())
+                    .map(Cow::into_owned)
+            })
             .collect(),
         _ => Vec::new(),
     }
@@ -37,8 +55,12 @@ fn declared_names(declaration: Node) -> Vec<String> {
 fn named_exports(statement: Node) -> Vec<String> {
     match statement.kind() {
         "ExportNamedDeclaration" => {
-            let mut names: Vec<String> = statement.nodes("specifiers").into_iter().filter_map(|specifier| specifier.node("exported").and_then(name_of)).collect();
-            names.extend(statement.node("declaration").map(declared_names).unwrap_or_default());
+            let mut names: Vec<String> = statement
+                .nodes("specifiers")
+                .into_iter()
+                .filter_map(|specifier| specifier.node("exported").and_then(name_of))
+                .collect();
+            names.extend(statement.node("declaration").map_or_default(declared_names));
             names
         }
         "ExportAllDeclaration" => statement.node("exported").and_then(name_of).into_iter().collect(),
@@ -62,28 +84,60 @@ impl<'v> Anchors<'v> {
             for name in named_exports(statement) {
                 named.insert(name, statement);
             }
-            if let Some(source) = statement.node("source").filter(|_| statement.is("ExportAllDeclaration") && statement.node("exported").is_none()) {
+            if let Some(source) = statement
+                .node("source")
+                .filter(|_| statement.is("ExportAllDeclaration") && statement.node("exported").is_none())
+            {
                 let mut types = types.borrow_mut();
                 let target = types.module_of_specifier(source.start(), source.end());
-                let names = target.map(|target| types.module_exports(&target)).unwrap_or_default();
+                let names = target.map_or_default(|target| types.module_exports(&target));
                 stars.push((statement, names.iter().map(|symbol| symbol.name.clone()).collect()));
             }
         }
-        let program_start = program.nodes("body").iter().map(|statement| statement.start()).min().unwrap_or(program.start());
-        Anchors { named, stars, program, program_start }
+        let program_start = program
+            .nodes("body")
+            .iter()
+            .map(Node::start)
+            .min()
+            .unwrap_or(program.start());
+        Anchors {
+            named,
+            stars,
+            program,
+            program_start,
+        }
     }
 
     /// Where the anchor of an exported name starts and ends: the program starts at its first statement, as the
     /// ESTree of the plugin's parser counts it.
     fn place_of(&self, name: &str) -> (u32, u32) {
-        let statement = self.named.get(name).copied().or_else(|| self.stars.iter().find(|(_, names)| names.contains(name)).map(|(statement, _)| *statement));
-        statement.map_or((self.program_start, self.program.end()), |statement| (statement.start(), statement.end()))
+        let statement = self.named.get(name).copied().or_else(|| {
+            self.stars
+                .iter()
+                .find(|(_, names)| names.contains(name))
+                .map(|(statement, _)| *statement)
+        });
+        statement.map_or((self.program_start, self.program.end()), |statement| {
+            (statement.start(), statement.end())
+        })
     }
 }
 
 fn message(found: &Infrastructure, member: &str, feature: &str) -> String {
-    let template = if found.message_id() == "persistence" { PERSISTENCE } else { TRANSPORT };
-    interpolate(template, &[("member", member), ("type", &found.name), ("package", &found.package), ("feature", feature)])
+    let template = if found.message_id() == "persistence" {
+        PERSISTENCE
+    } else {
+        TRANSPORT
+    };
+    interpolate(
+        template,
+        &[
+            ("member", member),
+            ("type", &found.name),
+            ("package", &found.package),
+            ("feature", feature),
+        ],
+    )
 }
 
 fn leaks_of(context: &Context, module: &Symbol) -> Option<Vec<(Leak, String)>> {
@@ -101,15 +155,21 @@ fn leaks_of(context: &Context, module: &Symbol) -> Option<Vec<(Leak, String)>> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let feature = context.setting(FEATURE).unwrap_or_default().to_string();
     if feature.is_empty() {
         return;
     }
-    let Some(module) = types.borrow_mut().file_symbol() else { return };
+    let Some(module) = types.borrow_mut().file_symbol() else {
+        return;
+    };
     let program = view.program();
     let anchors = Anchors::of(types, program);
-    let Some(leaks) = leaks_of(context, &module) else { return };
+    let Some(leaks) = leaks_of(context, &module) else {
+        return;
+    };
     for (Leak { member, found }, exported) in leaks {
         let (start, end) = anchors.place_of(&exported);
         context.report_range(RULE, start, Some(end), message(&found, &member, &feature));

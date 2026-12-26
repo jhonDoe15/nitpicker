@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unencoded-url-part.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,9 +6,16 @@ function flagged(code: string, messageId: string) {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unencoded-url-part', rule, {
+tester.run('no-unencoded-url-part', {
   valid: [
     `const link = \`\${base}/items?page=\${page}&limit=\${limit}\`;`,
+    'const empty = ``;',
+    `const link = \`\${apiUrl}/items?q=\${params[0]}\`;`,
+    `const link = \`\${apiUrl}/items?q=\${MAX_TEXT || 'all'}\`;`,
+    `const link = \`\${apiUrl}/items?q=\${MAX_TEXT || 0}\`;`,
+    `const link = \`\${apiUrl}/items?q=\${MAX_TEXT || last - first}\`;`,
+    `const url = new URL(\`\${getTarget()}\`, origin);`,
+    `const callbackUrl = \`https://app.test/\${page}\`; const link = \`\${callbackUrl}?error=1\`;`,
     `const link = \`\${apiUrl}/items?id=\${item.id}\`;`,
     `const link = \`\${apiUrl}/items?q=\${encodeURIComponent(query)}\`;`,
     `const link = \`https://example.test/search?q=\${encodeURIComponent(query)}\`;`,
@@ -36,6 +42,7 @@ tester.run('no-unencoded-url-part', rule, {
     `const link = \`\${apiUrl}?page=1\`;`,
     `const link = \`?q=\${encodeURIComponent(term)}\`;`,
     `const url = new URL(\`\${path}\`);`,
+    'const label = `plain text`; const url = new URL(path, origin);',
     `const url = new URL(\`/\${path}\`, base);`,
     `const url = new URL(\`\${origin}/x\`, base);`,
     `const db = \`postgres://\${encodeURIComponent(user)}:\${encodeURIComponent(password)}@\${host}/db\`;`,
@@ -55,6 +62,14 @@ tester.run('no-unencoded-url-part', rule, {
     },
   ],
   invalid: [
+    flagged(`const link = \`\${apiUrl}/items?q=\${ready ? query : fallback}\`;`, 'queryValue'),
+    flagged(`const link = \`\${apiUrl}/items?q=\${MAX_TEXT || 'a&b'}\`;`, 'queryValue'),
+    flagged(`const link = \`\${apiUrl}/items?q=\${MAX_TEXT || first + last}\`;`, 'queryValue'),
+    flagged(`const url = new URL(\`\${pages[0].pathname}\`, origin);`, 'relativeStart'),
+    flagged(
+      `const callbackUrl = \`https://app.test/cb?a=\${page}\`; const link = \`\${callbackUrl}?error=1\`;`,
+      'appendedQuery',
+    ),
     flagged(`const link = \`\${callbackURL}?error=\${message}\`;`, 'appendedQuery'),
     flagged(`const link = \`\${redirectUrl}?next=1\`;`, 'appendedQuery'),
     flagged(`const link = \`\${errorURL || callbackURL}?error=\${message}\`;`, 'appendedQuery'),

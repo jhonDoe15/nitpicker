@@ -1,16 +1,8 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { storyGlobs as untypedStoryGlobs } from '../eslint-config/scope-support.mts';
-import {
-  codeExtensionNames,
-  globMatcher as untypedGlobMatcher,
-  toPosix as untypedToPosix,
-} from '../layout.mts';
+import { storyGlobs } from '../eslint-config/scope-support.mts';
+import { codeExtensionNames, globMatcher, toPosix } from '../layout.mts';
 import type { Context, ContextLayout, ContextOptions, FileInfo } from './typed/context-types.mts';
-
-const storyGlobs: readonly string[] = untypedStoryGlobs;
-const globMatcher: (glob: string) => { test(value: string): boolean } = untypedGlobMatcher;
-const toPosix: (file: string) => string = untypedToPosix;
 
 const TYPESCRIPT_EXTENSIONS = new Set(
   codeExtensionNames.filter((name) => name.includes('ts')).map((name) => `.${name}`),
@@ -56,7 +48,7 @@ export function fileEntry({
   const owner = packagesInfo.packageOf(fileName);
   const relative = toPosix(path.relative(owner?.dir ?? projectRoot, fileName));
   const projectRelative = toPosix(path.relative(projectRoot, fileName));
-  const insideProject = !projectRelative.startsWith('..') && !path.isAbsolute(projectRelative);
+  const insideProject = !(projectRelative.startsWith('..') || path.isAbsolute(projectRelative));
   const isSupport =
     isSupportPath(relative, layout) || (insideProject && isSupportPath(projectRelative, layout));
   return {

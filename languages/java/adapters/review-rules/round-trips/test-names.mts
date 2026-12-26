@@ -1,4 +1,5 @@
-import { reachableNames as untypedReachableNames } from '../../../../../shared/rules/round-trips/round-trips.mts';
+import { lastOf } from '../../../../../shared/lists/lists.mts';
+import { reachableNames } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import { bodyOf, LANGUAGE_RULES, parseStructure } from '../../reuse/source/jvm-declarations.mts';
 import type { Member, MemberInfo, Range, Structure } from '../../reuse/source/jvm-source-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
@@ -13,9 +14,6 @@ import { appendAll } from '../../../../../shared/lists/items.mjs';
 
 type TestMethod = { readonly name: string; readonly isTest: boolean; readonly names: Set<string> };
 type MethodEntry = { readonly range?: Range; readonly method?: TestMethod };
-
-const reachableNames: (names: Set<string>, helpers: Map<string, Set<string>>) => Set<string> =
-  untypedReachableNames;
 
 const TEST_ANNOTATIONS = new Set([
   'Test',
@@ -53,14 +51,14 @@ function annotationName(head: readonly Token[], at: number): string | undefined 
       chain.push(index + 2);
     }
   }
-  return head[chain.at(-1) ?? 0]?.text;
+  return head[lastOf(chain, at + 1)]?.text;
 }
 
 function isTestMethod(head: readonly Token[], name: string): boolean {
   return (
     JUNIT3_TEST.test(name) ||
     head.some(
-      ({ text }, at) => text === '@' && TEST_ANNOTATIONS.has(annotationName(head, at) ?? ''),
+      ({ text }, at) => text === '@' && TEST_ANNOTATIONS.has(String(annotationName(head, at))),
     )
   );
 }

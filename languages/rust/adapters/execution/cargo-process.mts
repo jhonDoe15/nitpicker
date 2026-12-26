@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { diagnosticTail, minutesOf } from '../../../../shared/processes/process-failure.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
+import { withoutEngineLog } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 
 type ExecuteOptions = {
   readonly cwd?: string | undefined;
@@ -15,8 +17,6 @@ type RunOptions = {
 };
 
 const MAX_OUTPUT_BYTES = 512 * 1024 * 1024;
-const MILLISECONDS_PER_MINUTE = 60000;
-const MESSAGE_TAIL_LENGTH = 3000;
 const CARGO_NOT_FOUND = [
   'cargo was not found on the PATH: install the Rust toolchain the project pins',
   '(https://rustup.rs) or put its bin folder on the PATH',
@@ -43,7 +43,9 @@ export function execute(
   { cwd, input, targetDirectory = 'shared' }: ExecuteOptions = {},
 ): ProcessResult {
   const [program = '', ...args] = command;
-  const { CARGO_TARGET_DIR: _projectTarget, ...environment } = context.environment;
+  const { CARGO_TARGET_DIR: _projectTarget, ...environment } = withoutEngineLog(
+    context.environment,
+  );
   return launch(context)(program, args, {
     cwd: cwd ?? context.projectRoot,
     ...(input === undefined ? {} : { input }),
@@ -57,14 +59,6 @@ export function execute(
     maxBuffer: MAX_OUTPUT_BYTES,
     timeout: context.timeoutMs,
   });
-}
-
-function outputTail({ stdout, stderr }: ProcessResult): string {
-  const output = [stdout, stderr].join('\n').trim();
-  if (output === '') {
-    return 'no diagnostic output';
-  }
-  return output.length > MESSAGE_TAIL_LENGTH ? `...${output.slice(-MESSAGE_TAIL_LENGTH)}` : output;
 }
 
 function missingComponent(command: readonly string[], result: ProcessResult): string | undefined {
@@ -96,8 +90,7 @@ function spawnErrorMessage(
     return program === 'cargo' ? CARGO_NOT_FOUND : `${program} was not found`;
   }
   if (error.code === 'ETIMEDOUT') {
-    const minutes = String(context.timeoutMs / MILLISECONDS_PER_MINUTE);
-    return `${labelOf(command)} timed out after ${minutes} minutes`;
+    return `${labelOf(command)} timed out after ${minutesOf(context.timeoutMs)} minutes`;
   }
   return [`${labelOf(command)} could not run:`, error.message].join(' ');
 }
@@ -112,7 +105,7 @@ function describeFailure(
   }
   return (
     missingComponent(command, result) ??
-    `${labelOf(command)} exited ${String(result.status)}:\n${outputTail(result)}`
+    `${labelOf(command)} exited ${String(result.status)}:\n${diagnosticTail([result.stdout, result.stderr].join('\n').trim())}`
   );
 }
 

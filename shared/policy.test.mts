@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/gen-checks.mts';
-import { applyGeneratedBlock, renderCustomRulesTable } from './checks-catalog.mts';
+import { enforcementOf } from './project-rules/fact-rules.mts';
+import { applyGeneratedBlock, renderCustomRulesTable } from './reference/build/checks-catalog.mts';
 import {
   DEFAULT_CRAP_SCORE_LIMIT,
   DUPLICATES_MODE,
   FUNCTION_STRUCTURE_LIMITS,
-  LANGUAGES,
   MESSAGES,
   MINIMUM_BRANCH_COVERAGE,
   RULES,
@@ -15,6 +15,7 @@ import {
   mutantRuleId,
   renderMessage,
 } from './policy.mts';
+import { PRESET_IDS } from './languages/presets.mts';
 
 const sharedRoot = import.meta.dirname;
 
@@ -51,7 +52,9 @@ describe('shared policy', () => {
     );
     expect(
       renderMessage(MESSAGES.functionControlNesting, { name: 'shippingFor', value: 3, limit: 2 }),
-    ).toBe('shippingFor nests control flow 3 deep (limit 2). Return early instead of nesting.');
+    ).toBe(
+      'shippingFor nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.',
+    );
     expect(
       renderMessage(MESSAGES.changedBranchCoverage, {
         percent: '50.00',
@@ -64,14 +67,17 @@ describe('shared policy', () => {
     const ids = RULES.map((rule) => rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(RULES.map((rule) => [rule.id, Object.keys(rule.enforcedBy).sort()])).toEqual(
-      RULES.map((rule) => [rule.id, [...LANGUAGES].sort()]),
+      RULES.map((rule) => [rule.id, [...PRESET_IDS].sort()]),
     );
   });
 
   it('gives a reason only for languages that do not enforce the rule', () => {
     const misplaced = RULES.flatMap((rule) =>
       Object.entries(rule.notApplicable ?? {})
-        .filter(([language, reason]) => rule.enforcedBy[language] !== false || reason === '')
+        .filter(
+          ([language, reason]) =>
+            enforcementOf(rule.enforcedBy, language) !== false || reason === '',
+        )
         .map(([language]) => `${rule.id}: ${language}`),
     );
     expect(misplaced).toEqual([]);

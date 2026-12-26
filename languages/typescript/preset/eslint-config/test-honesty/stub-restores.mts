@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { firstFileIn, projectFilePaths, propertyName } from '../typed/files/file-views.mts';
+import { firstFileIn } from '../../../../../shared/filesystem.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { propertyName } from '../../syntax/property-names.mts';
 import { VITEST_CONFIG_NAMES } from './setup-files.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
@@ -44,8 +46,8 @@ function nodesOf(sourceFile: TypeScript.SourceFile): TypeScript.Node[] {
   return nodes;
 }
 
-function configsMatching(files: readonly string[], pattern: string): string[] {
-  const listed = new Set(files);
+function configsMatching(listed: ReadonlySet<string>, pattern: string): string[] {
+  const files = [...listed];
   const directories = [...new Set(files.map((file) => path.posix.dirname(file)))]
     .filter((directory) => path.matchesGlob(directory, pattern))
     .flatMap((directory) =>
@@ -61,7 +63,7 @@ function configsMatching(files: readonly string[], pattern: string): string[] {
 }
 
 function projectConfigs(base: string, entries: readonly string[]): string[] {
-  const files = projectFilePaths(base);
+  const files = new Set(projectFilePaths(base));
   return entries.flatMap((entry) =>
     configsMatching(files, entry.replace(/^\.\//u, '').replace(/\/$/u, '')).map((match) =>
       path.join(base, match),

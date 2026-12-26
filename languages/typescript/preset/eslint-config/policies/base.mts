@@ -1,15 +1,13 @@
+import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
 import type { Linter } from 'eslint';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import {
-  applyJavascriptDialect,
-  applyMatchingRuleExceptions,
-  productionLayout,
-  readHeadPolicy,
-} from '../typed/policy-views.mts';
+import { productionLayout } from '../typed/policy-views.mts';
+import { applyMatchingRuleExceptions } from '../exceptions.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { carriedPolicyNames, productionPolicy } from '../production/carried-policies.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 const MODULE_EFFECTS = 'nitpicker/report-module-load-effects';
 

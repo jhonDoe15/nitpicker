@@ -1,8 +1,5 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from './test-support/rule-tester.mts';
-import { rule as reactNoEffectDataFetching } from './rules/react/react-no-effect-data-fetching.mts';
-import { rule as reactNoEffectDerivedState } from './rules/react/react-no-effect-derived-state.mts';
-import { rule as reactSingleStylingApproach } from './rules/react/react-single-styling-approach.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
@@ -17,7 +14,7 @@ function withState(effect: string) {
   return component(`const [x, setX] = useState(0); ${effect}`);
 }
 
-tester.run('react-no-effect-derived-state', reactNoEffectDerivedState, {
+tester.run('react-no-effect-derived-state', {
   valid: [
     withState('const doubled = a * 2;'),
     withState('const reset = () => setX(0);'),
@@ -115,7 +112,7 @@ tester.run('react-no-effect-derived-state', reactNoEffectDerivedState, {
   ],
 });
 
-tester.run('react-no-effect-data-fetching', reactNoEffectDataFetching, {
+tester.run('react-no-effect-data-fetching', {
   valid: [
     component('const save = () => fetch("/save");'),
     component('useEffect(() => { document.title = "x"; }, []);'),
@@ -177,7 +174,7 @@ function jsx(markup: string) {
   return `export function Panel() { return ${markup}; }`;
 }
 
-tester.run('react-single-styling-approach: class names by default', reactSingleStylingApproach, {
+tester.run('react-single-styling-approach: class names by default', {
   valid: [
     jsx('<div className="panel" />'),
     jsx('<div style={{ "--progress": percent }} />'),
@@ -205,6 +202,7 @@ tester.run('react-single-styling-approach: class names by default', reactSingleS
     'const styles = { box: { width: 1 } }; export function Panel() { return <div style={other.box} />; }',
     'const styles = { box: { width: 1 } }; let again = styles; export function Panel() { return <div style={again.box.inner} />; }',
     'const styles = { box: base }; export function Panel() { return <div style={styles.box} />; }',
+    'const styles = { box: styles.box.box }; export function Panel() { return <div style={styles.box} />; }',
     jsx('<div style="color: red" />'),
     jsx('<div style />'),
     jsx('<Chart title={{ color: "red" }} />'),
@@ -259,7 +257,7 @@ tester.run('react-single-styling-approach: class names by default', reactSingleS
   ].map((testCase) => ({ filename, ...testCase })),
 });
 
-tester.run('react-single-styling-approach: css-in-js', reactSingleStylingApproach, {
+tester.run('react-single-styling-approach: css-in-js', {
   valid: [
     "import styled from 'styled-components';",
     "import { css } from '@emotion/react';",
@@ -283,7 +281,7 @@ tester.run('react-single-styling-approach: css-in-js', reactSingleStylingApproac
   ].map((testCase) => ({ filename, options: [{ approach: 'css-in-js' }], ...testCase })),
 });
 
-tester.run('react-single-styling-approach: inline style', reactSingleStylingApproach, {
+tester.run('react-single-styling-approach: inline style', {
   valid: [
     jsx(inlineStyleObject),
     jsx('<div className="panel" style={{ color: "red" }} />'),
@@ -301,7 +299,7 @@ tester.run('react-single-styling-approach: inline style', reactSingleStylingAppr
   ].map((testCase) => ({ filename, options: [{ approach: 'inline-style' }], ...testCase })),
 });
 
-tester.run('react-single-styling-approach: React Native style sheets', reactSingleStylingApproach, {
+tester.run('react-single-styling-approach: React Native style sheets', {
   valid: [
     "import { StyleSheet } from 'react-native'; const styles = StyleSheet.create({ title: { fontSize: 18 } }); export const A = () => <Text style={styles.title} />;",
     'export const A = ({ width }) => <View style={[styles.bar, { width }]} />;',

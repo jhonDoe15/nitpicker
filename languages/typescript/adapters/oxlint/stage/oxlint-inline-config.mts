@@ -1,10 +1,28 @@
-import { lstatSync, mkdirSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import {
+  beginsWithMark,
+  decodedText,
+  LONGEST_MARK,
+} from '../../../../../shared/source-text/encoding/marked-text.mts';
+
+const MARKER_LENGTH = 2;
 
 export type Directive = {
   readonly comment: string;
@@ -46,21 +64,30 @@ export function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.Com
   const ranges = new Map<number, TypeScript.CommentRange>();
   const text = sourceFile.text;
   const nodes: TypeScript.Node[] = [sourceFile];
+  const jsxTexts: TypeScript.Node[] = [];
   for (const node of nodes) {
-    if (node.kind !== ts.SyntaxKind.JsxText) {
+    if (node.kind === ts.SyntaxKind.JsxText) {
+      jsxTexts.push(node);
+    } else {
       addRanges(ranges, ts.getLeadingCommentRanges(text, node.getFullStart()));
     }
     addRanges(ranges, ts.getTrailingCommentRanges(text, node.getEnd()));
     appendAll(nodes, node.getChildren(sourceFile));
   }
-  return [...ranges.values()].sort((left, right) => left.pos - right.pos);
+  return [...ranges.values()]
+    .filter(
+      ({ pos }) => !jsxTexts.some((node) => pos >= node.getFullStart() && pos < node.getEnd()),
+    )
+    .sort((left, right) => left.pos - right.pos);
 }
 
 function addRanges(
   ranges: Map<number, TypeScript.CommentRange>,
   found: readonly TypeScript.CommentRange[] | undefined,
 ): void {
-  for (const range of found ?? []) ranges.set(range.pos, range);
+  for (const range of found ?? []) {
+    ranges.set(range.pos, range);
+  }
 }
 
 function directiveAt(
@@ -69,13 +96,15 @@ function directiveAt(
 ): Directive | undefined {
   const comment = sourceFile.text.slice(range.pos, range.end);
   const isLine = range.kind === ts.SyntaxKind.SingleLineCommentTrivia;
-  const body = isLine ? comment.slice(2) : comment.slice(2, -2);
+  const body = isLine ? comment.slice(MARKER_LENGTH) : comment.slice(MARKER_LENGTH, -MARKER_LENGTH);
   const match = (isLine ? LINE_DIRECTIVE : BLOCK_DIRECTIVE).exec(body);
-  if (match === null) return undefined;
+  if (match === null) {
+    return undefined;
+  }
   const space = textOf(match.groups?.['space']);
   const keyword = textOf(match.groups?.['keyword']);
   const { line, character } = sourceFile.getLineAndCharacterOfPosition(range.pos);
-  const keywordStart = range.pos + 2 + space.length;
+  const keywordStart = range.pos + MARKER_LENGTH + space.length;
   const hasSpace = space.length > 0;
   const neutralizedAt = hasSpace ? keywordStart - 1 : keywordStart;
   const neutralized = sourceFile.getLineAndCharacterOfPosition(neutralizedAt);
@@ -142,6 +171,39 @@ export function overlayFile({
   writeFileSync(filePath, content);
 }
 
+/** The text of a file as the stage holds it: in UTF-8, without its byte order mark. */
+export function textWithoutMark(file: string): string {
+  return decodedText(readFileSync(file));
+}
+
+function hasByteOrderMark(file: string): boolean {
+  const start = Buffer.alloc(LONGEST_MARK);
+  const descriptor = openSync(file, 'r');
+  try {
+    readSync(descriptor, start);
+  } finally {
+    closeSync(descriptor);
+  }
+  return beginsWithMark(start);
+}
+
+/**
+ * Stages the files that begin with a byte order mark without it, because the type-aware linters leave it out of
+ * their offsets, and the files in UTF-16 as UTF-8, which is all oxlint reads.
+ */
+export function overlayMarkedFiles({
+  stage,
+  projectRoot,
+  files,
+}: StagedFile & { readonly files: readonly string[] }): void {
+  for (const relativePath of files) {
+    const file = path.join(projectRoot, relativePath);
+    if (hasByteOrderMark(file)) {
+      overlayFile({ stage, projectRoot, relativePath, content: textWithoutMark(file) });
+    }
+  }
+}
+
 export function materializedDirectory({
   stage,
   projectRoot,
@@ -153,7 +215,9 @@ export function materializedDirectory({
   for (const segment of segments) {
     stagePath = path.join(stagePath, segment);
     projectPath = path.join(projectPath, segment);
-    if (lstatSync(stagePath).isSymbolicLink()) materializeDirectory(stagePath, projectPath);
+    if (lstatSync(stagePath).isSymbolicLink()) {
+      materializeDirectory(stagePath, projectPath);
+    }
   }
   return stagePath;
 }

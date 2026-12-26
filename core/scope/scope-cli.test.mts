@@ -37,7 +37,7 @@ function repositoryWithTwoFolders(extraFiles: Record<string, string> = {}) {
   return repository;
 }
 
-function runScoped({
+async function runScoped({
   repository,
   arguments_,
   workingDirectory = repository.root,
@@ -46,7 +46,7 @@ function runScoped({
 }: ScopedRun) {
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...arguments_, '--output', outputRoot],
     environment: { NO_COLOR: '1', ...environment },
     workingDirectory,
@@ -83,15 +83,15 @@ function comparisonOutput(
 
 const ORDER_VIOLATION = [
   '✖ 1 new enforceable violation',
-  '  fake-quality-analyzer/fixture-rule: Fixture finding',
-  '    src/orders/order.ts:1:4',
+  '  src/orders/order.ts',
+  '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
 ];
 
 describe('nitpicker with paths', () => {
-  it('gates a comparison only on findings under a folder and counts the rest', () => {
+  it('gates a comparison only on findings under a folder and counts the rest', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, output, outputRoot } = runScoped({
+    const { exitCode, output, outputRoot } = await runScoped({
       repository,
       arguments_: ['src/orders', '--base', repository.baseRef],
     });
@@ -136,10 +136,10 @@ describe('nitpicker with paths', () => {
     expect(output.stderrText).toBe('');
   });
 
-  it('passes when every new finding is outside the paths', () => {
+  it('passes when every new finding is outside the paths', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, output, outputRoot } = runScoped({
+    const { exitCode, output, outputRoot } = await runScoped({
       repository,
       arguments_: ['src/orders/clean.ts', '--base', repository.baseRef],
     });
@@ -153,10 +153,10 @@ describe('nitpicker with paths', () => {
     );
   });
 
-  it('reads paths relative to the current folder', () => {
+  it('reads paths relative to the current folder', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, outputRoot } = runScoped({
+    const { exitCode, outputRoot } = await runScoped({
       repository,
       arguments_: ['order.ts', '--base', repository.baseRef],
       workingDirectory: path.join(repository.root, 'src/orders'),
@@ -169,10 +169,10 @@ describe('nitpicker with paths', () => {
     });
   });
 
-  it('runs the whole project when a path is the project folder', () => {
+  it('runs the whole project when a path is the project folder', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, outputRoot } = runScoped({
+    const { exitCode, outputRoot } = await runScoped({
       repository,
       arguments_: ['.', '--base', repository.baseRef],
     });
@@ -185,7 +185,7 @@ describe('nitpicker with paths', () => {
     ]);
   });
 
-  it('finds the project from the first path when run from the repository top', () => {
+  it('finds the project from the first path when run from the repository top', async () => {
     const repository = createRepository({
       'services/orders/package.json': '{"name":"orders","version":"1.0.0"}\n',
       'services/orders/quality-policy.json': policy(),
@@ -195,7 +195,7 @@ describe('nitpicker with paths', () => {
       'services/orders/src/other.ts': findingLine(finding({ identity: 'other-finding' })),
     });
 
-    const { exitCode, outputRoot } = runScoped({
+    const { exitCode, outputRoot } = await runScoped({
       repository,
       arguments_: ['services/orders/src/order.ts', '--base', repository.baseRef],
     });
@@ -207,10 +207,10 @@ describe('nitpicker with paths', () => {
     });
   });
 
-  it('shows only the findings under a folder with --all', () => {
+  it('shows only the findings under a folder with --all', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, output, outputRoot } = runScoped({
+    const { exitCode, output, outputRoot } = await runScoped({
       repository,
       arguments_: ['--all', 'src/billing'],
     });
@@ -222,8 +222,8 @@ describe('nitpicker with paths', () => {
         'Quality snapshot summary',
         'Scope: src/billing (1 finding outside it not shown)',
         '✖ 1 enforceable finding',
-        '  fake-quality-analyzer/fixture-rule: Fixture finding',
-        '    src/billing/bill.ts:1:4',
+        '  src/billing/bill.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
         'By analyzer:',
         '  fake-quality-analyzer: 1 enforceable, 0 descriptive',
         'Full diagnostics: <path>',
@@ -236,10 +236,13 @@ describe('nitpicker with paths', () => {
     });
   });
 
-  it('passes --all when the folder has no findings', () => {
+  it('passes --all when the folder has no findings', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode } = runScoped({ repository, arguments_: ['--all', 'src/orders/clean.ts'] });
+    const { exitCode } = await runScoped({
+      repository,
+      arguments_: ['--all', 'src/orders/clean.ts'],
+    });
 
     expect(exitCode).toBe(0);
   });
@@ -285,7 +288,7 @@ describe('nitpicker with paths', () => {
       (root: string) =>
         `services/orders/src is in the project ${root}/services/orders, not in ${root}; give paths in one project`,
     ],
-  ])('refuses %s', (_case, paths, message) => {
+  ])('refuses %s', async (_case, paths, message) => {
     const repository = repositoryWithTwoFolders({
       'services/orders/package.json': '{"name":"orders","version":"1.0.0"}\n',
       'services/orders/src/order.ts': 'export const order = 1;\n',
@@ -293,7 +296,7 @@ describe('nitpicker with paths', () => {
     mkdirSync(path.join(repository.root, 'empty'));
     symlinkSync(path.dirname(repository.root), path.join(repository.root, 'outlink'));
 
-    const { exitCode, output } = runScoped({
+    const { exitCode, output } = await runScoped({
       repository,
       arguments_: [...paths, '--base', repository.baseRef],
     });
@@ -302,17 +305,17 @@ describe('nitpicker with paths', () => {
     expect(output.stderrText).toBe(`nitpicker failed: ${message(realpathSync(repository.root))}\n`);
   });
 
-  it('names the scope in the GitHub step summary', () => {
+  it('names the scope in the GitHub step summary', async () => {
     const repository = repositoryWithTwoFolders();
     const summaryPath = path.join(makeTemporaryRoot('nitpicker-step-summary-'), 'summary.md');
     writeFileSync(summaryPath, '');
 
-    runScoped({
+    await runScoped({
       repository,
       arguments_: ['src/orders', '--base', repository.baseRef],
       environment: { GITHUB_STEP_SUMMARY: summaryPath },
     });
-    runScoped({
+    await runScoped({
       repository,
       arguments_: ['--all', 'src/billing'],
       environment: { GITHUB_STEP_SUMMARY: summaryPath },
@@ -325,10 +328,10 @@ describe('nitpicker with paths', () => {
     ]);
   });
 
-  it('still fails on a tool error outside the paths', () => {
+  it('still fails on a tool error outside the paths', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, outputRoot } = runScoped({
+    const { exitCode, outputRoot } = await runScoped({
       repository,
       arguments_: ['src/orders/clean.ts', '--base', repository.baseRef],
       analyzers: [crashingAnalyzer()],
@@ -338,11 +341,11 @@ describe('nitpicker with paths', () => {
     expect(fieldAt(readSummary(outputRoot), 'overallStatus')).toBe('tool-error');
   });
 
-  it('fixes only the changed files under the paths', () => {
+  it('fixes only the changed files under the paths', async () => {
     const repository = repositoryWithTwoFolders();
     const fixed: string[] = [];
 
-    runScoped({
+    await runScoped({
       repository,
       arguments_: ['--fix', 'src/orders', '--base', repository.baseRef],
       executeFixCommand({ operation, args }: { operation: string; args: readonly string[] }) {
@@ -356,11 +359,11 @@ describe('nitpicker with paths', () => {
     expect(fixed).toEqual(['./src/orders/order.ts']);
   });
 
-  it('refuses paths when the current folder is not in a repository', () => {
+  it('refuses paths when the current folder is not in a repository', async () => {
     const repository = repositoryWithTwoFolders();
     const outside = realpathSync(makeTemporaryRoot('nitpicker-no-repository-'));
 
-    const { exitCode, output } = runScoped({
+    const { exitCode, output } = await runScoped({
       repository,
       arguments_: [path.join(repository.root, 'src/orders')],
       workingDirectory: outside,
@@ -373,10 +376,10 @@ describe('nitpicker with paths', () => {
     );
   });
 
-  it('refuses paths with --shard-count', () => {
+  it('refuses paths with --shard-count', async () => {
     const repository = repositoryWithTwoFolders();
 
-    const { exitCode, output } = runScoped({
+    const { exitCode, output } = await runScoped({
       repository,
       arguments_: ['src/orders', '--shard-count', '2', '--shard-index', '0'],
     });
@@ -387,7 +390,7 @@ describe('nitpicker with paths', () => {
     );
   });
 
-  it('hands the paths to the head analyzers only, for mutation to narrow to', () => {
+  it('hands the paths to the head analyzers only, for mutation to narrow to', async () => {
     const repository = repositoryWithTwoFolders();
     const seen: unknown[] = [];
     const recording = {
@@ -398,13 +401,17 @@ describe('nitpicker with paths', () => {
       },
     };
 
-    runScoped({
+    await runScoped({
       repository,
       arguments_: ['src/orders', '--base', repository.baseRef, '--no-cache'],
       analyzers: [recording],
     });
-    runScoped({ repository, arguments_: ['--all', 'src/orders'], snapshotAnalyzers: [recording] });
-    runScoped({ repository, arguments_: ['--all', '.'], snapshotAnalyzers: [recording] });
+    await runScoped({
+      repository,
+      arguments_: ['--all', 'src/orders'],
+      snapshotAnalyzers: [recording],
+    });
+    await runScoped({ repository, arguments_: ['--all', '.'], snapshotAnalyzers: [recording] });
 
     expect(seen).toEqual([
       ['base', undefined],

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-operand-slip.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function error(messageId: string, data?: Record<string, string>) {
   return data === undefined ? { messageId } : { messageId, data };
 }
 
-tester.run('no-operand-slip', rule, {
+tester.run('no-operand-slip', {
   valid: [
     'a === b',
     'a.b === a.c',
@@ -103,5 +102,21 @@ tester.run('no-operand-slip', rule, {
       code: 'if (x === 1 || x === 1.0) {}',
       errors: [error('repeatedOperand', { operand: 'x === 1.0', operator: '||' })],
     },
+  ],
+});
+
+tester.run('no-operand-slip with nested and negated operands', {
+  valid: [
+    'const none = -5 * 0;',
+    'list[next()] += list[next()] + 1;',
+    "if (x < 'b' && x > 'c') {}",
+  ],
+  invalid: [
+    {
+      code: 'const none = -count * 0;',
+      errors: [error('erasingOperation', { operand: '(-count)', operator: '*' })],
+    },
+    { code: 'if (x && (!!a || a)) {}', errors: [error('repeatedOperand')] },
+    { code: 'if ((!!a || a) as boolean) {}', errors: [error('repeatedOperand')] },
   ],
 });

@@ -130,6 +130,11 @@ ${peers('find')}`;
     Integer n = count(key);
     return n + 1; ${MARK}
   }
+  int after(String key) {
+    Integer n = count(key);
+    boolean none = n == 0; ${MARK}
+    return none ? 1 : 0;
+  }
   int b(String key) {
     int n = count(key); ${MARK}
     return n;
@@ -335,6 +340,23 @@ describe('NullableReturnUse: allowed forms', () => {
       public void run() { find("x").hashCode(); }
     };
   }`,
+    ],
+    [
+      'keeps a null returned inside an anonymous class out of the outer method',
+      `  Object make() {
+    Object box = new Object() { Object get() { return null; } };
+    Map<String, Object> other = new HashMap<String, Object>() { Object first() { return null; } };
+    return box;
+  }
+  void use() { make().toString(); }
+  void peer() { if (make() == null) {} }`,
+    ],
+    [
+      'still reports a call inside an anonymous class to a method of the outer class',
+      `  Object make() { log(); return null; }
+  void use() { Runnable r = new Runnable() { public void run() { make().toString(); ${MARK}
+  } }; }
+  void peer() { if (make() == null) {} }`,
     ],
   ])('%s', (_name, body) => {
     const { found, marked } = flaggedReport(sample(`${callee}${body}`));

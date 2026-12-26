@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { testsIgnoredNotices as untypedTestsIgnoredNotices } from './test-runner-notices.mts';
+import { testsIgnoredNotices } from './test-runner-notices.mts';
 import { createRetryProjects } from './test-support/retry-projects.mts';
-
-const testsIgnoredNotices: (options: {
-  config: Record<string, unknown>;
-  projectRoot: string;
-}) => unknown = untypedTestsIgnoredNotices;
 
 const projects = createRetryProjects();
 

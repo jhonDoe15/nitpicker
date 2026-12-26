@@ -1,4 +1,4 @@
-import { configError as untypedConfigError } from '../../../shared/config.mts';
+import { configError } from '../../../shared/config.mts';
 import { precedenceLayers } from '../../../shared/conventions/tool-precedence.mts';
 import type { ConventionSource } from '../../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -8,11 +8,9 @@ import {
   messageOf,
   optionalText,
   textOf,
-  textsOf,
 } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/items.mjs';
-import { callUntyped } from '../adapters/typed/java-values.mts';
-import { PROJECT_TOOL_CONFIGS } from '../catalog/gradle-presets.mts';
+import { PROJECT_TOOL_CONFIGS } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { checkstyleLineLength } from './build-style/checkstyle-width.mts';
 import { declaredJavaFormatter } from './build-style/java-formatter-detection.mts';
 import type { Declared } from './build-style/java-formatter-detection.mts';
@@ -50,8 +48,6 @@ type Contradiction = {
   entry: DetectedEntry;
 };
 type StyleSource = { config: NitpickerConfig; source: ConventionSource };
-
-const configError: (message: string, anchor: undefined) => Error = untypedConfigError;
 
 const FORMATTER_NAMES: Record<string, string> = {
   google: 'google-java-format',
@@ -102,7 +98,7 @@ function formatterOrigin(entry: DetectedEntry, declared: Declared | undefined): 
 }
 
 function formatterName({ formatter, aosp }: Origin): string {
-  return `${FORMATTER_NAMES[formatter] ?? ''}${aosp ? ' --aosp' : ''}`;
+  return `${String(FORMATTER_NAMES[formatter])}${aosp ? ' --aosp' : ''}`;
 }
 
 function fixedChoices({ formatter, declared, aosp }: Origin): Record<string, string> {
@@ -137,7 +133,7 @@ function contradictions(fixed: Record<string, string>, detected: Detected): Cont
 function contradictionError(origin: Origin, { id, choice, entry }: Contradiction): Error {
   const shown = textOf(entry.choice);
   return configError(
-    `"conventions.${id}" is "${shown}", but ${formatterName(origin)} (${origin.hard ?? ''}) fixes it at "${choice}". Remove the pin, or pin "conventions.${JAVA_FORMATTER}" to "none"`,
+    `"conventions.${id}" is "${shown}", but ${formatterName(origin)} (${String(origin.hard)}) fixes it at "${choice}". Remove the pin, or pin "conventions.${JAVA_FORMATTER}" to "none"`,
     undefined,
   );
 }
@@ -287,7 +283,7 @@ export function javaProjectStyle({ config, source }: StyleSource): {
 
 function toolNotices(config: NitpickerConfig, source: ConventionSource): string[] {
   try {
-    return textsOf(callUntyped(declaredToolNotices, config, source));
+    return declaredToolNotices(config, source);
   } catch (error) {
     return [`Could not read the tool settings in the build files: ${messageOf(error)}`];
   }

@@ -1,4 +1,5 @@
 import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
+import type { ExceptionEntry } from '../../../shared/exceptions/finding-exceptions.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 export type Position = Readonly<Record<'line' | 'column', number>>;
 export type CoverBlock = {
@@ -41,6 +42,7 @@ export type GoFile = {
   readonly generated: boolean;
   readonly constrained: boolean;
 };
+export type GoPackageFile = Pick<GoFile, 'path' | 'package' | 'test' | 'constrained'>;
 export type GoImport = {
   readonly path: string;
   readonly name: string;
@@ -181,7 +183,7 @@ export type Spawn = (
   options: SpawnSyncOptionsWithStringEncoding,
 ) => ProcessResult;
 export type GoPolicy = {
-  readonly exceptions?: readonly unknown[] | undefined;
+  readonly exceptions?: readonly ExceptionEntry[] | undefined;
   readonly fileLimits?:
     { readonly folderDepth?: number; readonly [field: string]: unknown } | undefined;
   readonly crapLimit?: number | undefined;
@@ -273,7 +275,9 @@ export type RaceCheck = {
   readonly raceOnly?: readonly { readonly id: string; readonly package: string }[];
 };
 export type RunContext = ToolContext & Pick<GoContext, 'reportRoot' | 'settings'>;
+export type ReportContext = Pick<GoContext, 'projectRoot' | 'reportRoot'>;
 export type ToolContext = Pick<
   GoContext,
   'projectRoot' | 'environment' | 'spawn' | 'analyzerDeadlineMs' | 'projectGoFlags'
 >;
+export type InspectContext = ToolContext & Pick<GoContext, 'reportRoot' | 'baselineRoot'>;

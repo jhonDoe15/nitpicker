@@ -3,7 +3,8 @@
 use super::method::{MethodFlow, Sources};
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::{ALOAD, CHECKCAST, DUP, ILOAD};
-use std::collections::{HashSet, VecDeque};
+use rustc_hash::FxHashSet;
+use std::collections::VecDeque;
 
 const LIMIT: usize = 400;
 
@@ -48,6 +49,13 @@ pub struct Identity {
     pub parameters: Seq,
 }
 
+impl Identity {
+    /// Whether nothing is known about where the value comes from.
+    pub fn is_unknown(&self) -> bool {
+        self.terminals.is_empty() && self.parameters.is_empty()
+    }
+}
+
 pub struct Origins<'a> {
     flow: &'a MethodFlow,
 }
@@ -65,7 +73,7 @@ impl<'a> Origins<'a> {
 
     pub fn identity(&self, value: Option<Sources<'_>>) -> Identity {
         let mut found = Identity::default();
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         let mut queue: VecDeque<u32> = value.unwrap_or_default().iter().copied().collect();
         while seen.len() < LIMIT {
             let Some(index) = queue.pop_front() else { break };
@@ -87,7 +95,7 @@ impl<'a> Origins<'a> {
     }
 
     pub fn depends_on(&self, value: Option<Sources<'_>>, mut test: impl FnMut(usize) -> bool) -> bool {
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         let mut queue: VecDeque<u32> = value.unwrap_or_default().iter().copied().collect();
         while seen.len() < LIMIT {
             let Some(index) = queue.pop_front() else { break };
@@ -103,7 +111,10 @@ impl<'a> Origins<'a> {
             } else if self.flow.is(at, DUP) {
                 queue.extend(self.passed(at));
             } else {
-                self.flow.operands(at).iter().for_each(|operand| queue.extend(operand.iter()));
+                self.flow
+                    .operands(at)
+                    .iter()
+                    .for_each(|operand| queue.extend(operand.iter()));
             }
         }
         false
@@ -121,7 +132,9 @@ impl<'a> Origins<'a> {
 
     /// The values the stores that reach a load put in its local; a local nothing stored to is a parameter.
     fn stored_values(&self, index: usize, found: Option<(&mut Identity, u32)>) -> Vec<u32> {
-        let Some(local) = self.flow.local(index) else { return Vec::new() };
+        let Some(local) = self.flow.local(index) else {
+            return Vec::new();
+        };
         if let (true, Some((identity, slot))) = (local.is_empty(), found) {
             identity.parameters.add(slot);
         }

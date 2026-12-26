@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-overflowing-backoff.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -11,6 +10,10 @@ const powers = [
   'class A { delay() { return 100 * 2 ** this.attempt; } }',
   'function delay(attempt, base) { return base * 2 ** attempt; }',
   'function delay(attempt) { return 100 * 2 ** (attempt - 1); }',
+  'function delay(attempt) { return 100 * 2 ** (attempt + 1); }',
+  'function wait(n) { setTimeout(run, base + 100 * 2 ** n); }',
+  'function wait(n) { setTimeout(run, (100 * 2 ** n) as number); }',
+  'function delay(attempt) { const { ms } = { ms: 100 * 2 ** attempt }; return ms; }',
   'function delay(attempt) { return 100 * Math.pow(2, attempt - 1); }',
 ];
 
@@ -21,6 +24,13 @@ const shifts = [
 ];
 
 const valid = [
+  'function delay(attempt) { return Math.min(base + 100 * 2 ** attempt, 30000); }',
+  'function delay(attempt) { const delay = base + 100 * 2 ** attempt; return Math.min(delay, 30000); }',
+  'function delay(attempt, args) { return 100 * Math.pow(2, ...args); }',
+  'function delay(attempt) { return 100 * Math.pow(2, 5); }',
+  'function delay(attempt) { return 100 * Math.max(2, attempt); }',
+  'function size(n) { const bytes = 100 * 2 ** n; return bytes; }',
+  'function size(n) { return format(100 * 2 ** n); }',
   'function delay(attempt) { return Math.min(100 * 2 ** attempt, 30000); }',
   'function delay(attempt) { const delay = 100 * 2 ** attempt; return Math.min(delay, 30000); }',
   'function delay(attempt) { return 100 * 2 ** Math.min(attempt, 10); }',
@@ -36,7 +46,7 @@ const valid = [
   'function delay(attempt) { return 100 * 2 ** (Math.min(attempt, 10) - 1); }',
 ];
 
-ruleTester.run('no-overflowing-backoff', rule, {
+ruleTester.run('no-overflowing-backoff', {
   valid: cases(valid),
   invalid: [
     ...powers.map((code) => ({ code, errors: [{ messageId: 'unboundedPower' as const }] })),

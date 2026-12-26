@@ -5,8 +5,10 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import { parser as typescriptParser } from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dropped-test-callback.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('no-dropped-test-callback');
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-dropped-callback-')));
 writeFileSync(
@@ -78,7 +80,7 @@ function typed(body: string, errors = 0) {
   };
 }
 
-tester.run('no-dropped-test-callback', rule, {
+tester.run('no-dropped-test-callback', {
   valid: [
     typed('hasSessions(1)({ sessions: 1 });'),
     typed('run(hasSessions(1));'),
@@ -125,7 +127,7 @@ describe('no-dropped-test-callback with a program but no node map', () => {
     };
     const messages = linter.verify('hasSessions(1);', [
       {
-        plugins: { nitpicker: { rules: { 'no-dropped-test-callback': ruleModule(rule) } } },
+        plugins: { nitpicker: { rules: { 'no-dropped-test-callback': rule } } },
         languageOptions: { parser },
         rules: { 'nitpicker/no-dropped-test-callback': 'error' },
       },

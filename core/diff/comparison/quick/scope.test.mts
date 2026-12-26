@@ -75,6 +75,7 @@ describe('scopeToTouchedFiles', () => {
 
     expect(invocation).toEqual({
       command: 'node',
+      launch: 'spawned',
       args: [
         '--input-type=module',
         '--eval',
@@ -118,5 +119,12 @@ describe('scopeToTouchedFiles', () => {
       undefined,
       'other',
     ]);
+  });
+
+  it('adds no hash resolver to an analyzer that has none', () => {
+    const { resolveConfigurationHash: ignored, ...unresolved } = analyzer('eslint-logging');
+    const [scoped] = scopeToTouchedFiles([unresolved], new Set(['src/a.ts']));
+
+    expect(fieldOf(scoped, 'resolveConfigurationHash')).toBeUndefined();
   });
 });

@@ -61,6 +61,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Async methods: do not return `immediateFuture`/`completedFuture` of a database or HTTP call made on the calling thread
   (submit it to an executor or make the method synchronous), and do not wait with `.get()`/`.join()` on `fooAsync()` when
   `foo()` exists (`effects/AsyncMethodDoesBlockingWork`, `effects/WaitOnAsyncTwin`).
+- Work after a save: inside a transaction, never hand a new row's id or entity to an `@Async` method, an `@Async`
+  `@EventListener` or an executor that looks the row up: it can run before the commit and find nothing. Publish an event
+  for a `@TransactionalEventListener`, or start the work in `TransactionSynchronization.afterCommit`
+  (`effects/AsyncReadBeforeCommit`).
 - Jobs: in a `@Scheduled` method, a batch `@KafkaListener`, a `@SqsListener` or a Quartz `execute`, catch the failure of
   each item inside the loop and record it (or enqueue one job per item), so one failing item does not skip the rest
   (`effects/JobLoopWithoutItemIsolation`).
@@ -72,6 +76,17 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   (`effects/DeletedItemInMemory`).
 - Auth: a route handler carries the authorization annotation the project's other handlers carry, on the method or the
   controller (`effects/HandlerWithoutAuth`).
+- An override that hands the work to another object keeps the base class's state right: it also calls `super`, or
+  overrides the methods that read that state (`effects/OverrideDropsBaseState`).
+- After a `@Modifying` query changes the row of an entity the transaction already loaded, loading it again gives the
+  old values. Put `clearAutomatically = true, flushAutomatically = true` on the query or call
+  `entityManager.refresh(entity)` (`effects/EntityReloadedAfterBulkUpdate`).
+- A stored balance, stock or counter: change it in one statement (`set a.balance = a.balance + :amount`), or read the
+  row with `@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or give the entity a `@Version`. Reading it,
+  adding in the code and saving loses one of two changes made at once, also inside `@Transactional`
+  (`effects/LostUpdate`, report-only).
+- Inject what does I/O into a component through its constructor, rather than reaching it through a static method,
+  a `getInstance()` singleton or a static instance (`effects/StaticIoAccess`).
 - A `CompletableFuture` that a listener completes is completed exceptionally on the failure path too
   (`client.onFailure(reply::completeExceptionally)`), or comes from an API that returns one itself, such as
   `CompletableFuture.supplyAsync(task, executor)` (`pmd/FutureWithoutException`).
@@ -145,6 +160,18 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   code sets is also removed somewhere in main code: `remove()` in a `finally` around the work, or in
   `afterCompletion` of the interceptor that set it. A per-thread cache is `ThreadLocal.withInitial` with no `set`
   (`pmd/ThreadLocalNeverRemoved`).
+- Never build a Spring component with `new` when it has injected fields, lifecycle callbacks or proxy annotations:
+  inject the bean (`pmd/HandBuiltBean`).
+- A service, repository, controller or component takes its outbound client as a constructor parameter and does not
+  build one (`pmd/SelfBuiltClient`).
+- In a Spring Security chain, write the narrower `requestMatchers` rule before the broader one: the first match wins,
+  so `"/api/**"` before `"/api/admin/**"` leaves the admin rule unused (`pmd/SpringSecurityShadowedMatcher`).
+- In a Spring Boot application with Actuator or tracing, build an HTTP client with its own timeouts from the injected
+  `RestClient.Builder`, `WebClient.Builder` or `RestTemplateBuilder`, so its calls are still measured and traced
+  (`pmd/HttpClientWithoutBootBuilder`).
+- A class that is given a clock, random source, executor, HTTP client or JSON mapper uses that one in every instance
+  method, not `System.currentTimeMillis()`, `new Date()`, `Math.random()`, the common pool or a new client, so a fake
+  or a configured one passed in applies everywhere (`pmd/BypassedCollaborator`).
 - Wrap the body of a task given to `scheduleAtFixedRate` or `scheduleWithFixedDelay` in a try that catches and logs
   `RuntimeException`, because one failed database or remote call otherwise cancels every later run without a log
   line (`pmd/ScheduledTaskStopsOnFailure`).
@@ -173,7 +200,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A `CompletableFuture` field returned on later calls is reset when the attempt fails
   (`whenComplete`, or `AtomicReference.compareAndSet(future, null)`), `pmd/CachedFutureKeepsFailure`.
 - A `Map`, `Set` or `List` field of a singleton bean that a method adds to per request is removed from when the
-  request ends, or is a bounded cache (`pmd/UnboundedCollectionField`).
+  request ends, or is a bounded cache. A Caffeine or Guava cache always gets a maximum size or an expiry
+  (`pmd/UnboundedCollectionField`, a hint).
 - Child processes: wait with a deadline and destroy the child when it runs over,
   `if (!process.waitFor(30, TimeUnit.SECONDS)) process.destroyForcibly()`, reading the output on
   another thread first; never `waitFor()` or `getInputStream().readAllBytes()` alone
@@ -196,12 +224,13 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   warnings and notices such as the JVM's `Picked up JAVA_TOOL_OPTIONS` (`pmd/StderrAsFailure`).
 - Waits for other work have a deadline: `future.get(30, TimeUnit.SECONDS)`, `latch.await(30, TimeUnit.SECONDS)`,
   `thread.join(30_000)`, `future.orTimeout(30, TimeUnit.SECONDS).join()`, and `mono.block(Duration.ofSeconds(30))`
-  (also `blockOptional`, `blockFirst`, `blockLast`); never the no-argument form
+  (also `blockOptional`, `blockFirst`, `blockLast`) or `mono.timeout(...).block()`; never without a limit
   (`pmd/UnboundedWait`, `pmd/ReactorBlockWithoutTimeout`; a command's `main` that waits for its work takes an exception).
 - Wait for a future started earlier where its result is first used, not before independent work: start the task,
   do the other work, then `future.get(30, TimeUnit.SECONDS)`; the same for `thread.join()`
   (`pmd/EarlyWaitOnStartedWork`).
-- HTTP calls: every request has a deadline. `HttpRequest.newBuilder(uri).timeout(...)`,
+- HTTP calls: every request has a deadline. `HttpRequest.newBuilder(uri).timeout(...)` (or, for `sendAsync`,
+  `orTimeout(...)` on the answer),
   `setReadTimeout` on an `HttpURLConnection`, `setDefaultRequestConfig(...)` on an Apache client
   builder, `readTimeout` on a JAX-RS `ClientBuilder`; not `URL.openStream()` or
   `HttpClients.createDefault()` (`pmd/HttpWithoutTimeout`).

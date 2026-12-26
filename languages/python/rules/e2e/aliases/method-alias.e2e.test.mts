@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import { ingestRulesReport } from '../../../ingest/rules-report.mts';
-import { applyRuleHints, exceptionRoute } from '../../typed/rule-hint-views.mts';
+import { applyRuleHints } from '../../rule-hints.mts';
+import { route } from '../../test-support/hint-samples.mts';
 import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
 import {
   createScripts,
@@ -293,18 +294,14 @@ describe.skipIf(!enabled)('forwarding-method-alias', () => {
       applyRuleHints(ingestRulesReport(JSON.stringify(reportOf({ 'src/cart.py': code })))).map(
         ({ message }) => message,
       );
-    const route = exceptionRoute({
-      rule: 'forwarding-method-alias',
-      path: 'src/cart.py',
-      key: 'python.exceptions',
-    });
+    const allowed = route('forwarding-method-alias', 'src/cart.py');
 
     expect([messages(PUBLIC_TARGET), messages(withSum(ALIAS))]).toEqual([
       [
-        `\`total\` only forwards its parameters to \`compute\` and has the same signature. Call \`compute\` directly and delete the alias. ${route}`,
+        `\`total\` only forwards its parameters to \`compute\` and has the same signature. Call \`compute\` directly and delete the alias. ${allowed}`,
       ],
       [
-        `\`total\` only forwards its parameters to \`_sum\` and has the same signature. Rename \`_sum\` to \`total\` and delete the alias. ${route}`,
+        `\`total\` only forwards its parameters to \`_sum\` and has the same signature. Rename \`_sum\` to \`total\` and delete the alias. ${allowed}`,
       ],
     ]);
   });

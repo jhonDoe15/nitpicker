@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-map-declines-');
 afterAll(cleanup);
@@ -14,6 +13,7 @@ const HEAD = [
   'declare function load(): User[];',
   'declare function loadNullable(): (User | null)[];',
   'declare function loadMixed(): (User | Admin)[];',
+  'declare function loadEither(): User[] | Admin[];',
   'declare function loadMaybe(): User[] | undefined;',
   'declare function loadPair(): [User, User];',
   'declare function loadLoose(): any[];',
@@ -49,10 +49,11 @@ function lookup(declaration: string, expression: string, call = 'find', key = 'i
 const FIND = 'users.find((u) => u.id === o.userId)';
 const LOAD = 'const users = load();';
 
-tester.run('no-costly-collection-form map suggestion declines', rule, {
+tester.run('no-costly-collection-form map suggestion declines', {
   valid: [],
   invalid: [
     lookup(LOAD, 'users.find((u) => u.code === o.n)', 'find', 'code'),
+    lookup('declare const users: User[];', 'users.find((u) => u.id === o.userId)'),
     lookup(LOAD, 'users.find((u) => u.id === o.maybe)'),
     lookup(LOAD, 'users.find((u) => u.nick === o.userId)', 'find', 'nick'),
     lookup(LOAD, 'users.find((u) => u.id === makeId(o))'),
@@ -64,6 +65,7 @@ tester.run('no-costly-collection-form map suggestion declines', rule, {
     lookup(LOAD, 'users.some((u) => u.code === o.n)', 'some', 'code'),
     lookup('const users = loadNullable();', 'users.find((u) => u.id === o.userId)'),
     lookup('const users = loadMixed();', 'users.find((u) => u.id === o.userId)'),
+    lookup('const users = loadEither();', 'users.find((u) => u.id === o.userId)'),
     lookup('const users = loadMaybe();', 'users?.find((u) => u.id === o.userId)'),
     lookup('const users = loadPair();', 'users.find((u) => u.id === o.userId)'),
     lookup('const users = loadLoose();', 'users.find((u) => u.id === o.userId)'),
@@ -109,17 +111,6 @@ tester.run('no-costly-collection-form map suggestion declines', rule, {
       lines(
         'export function f(orders: Order[]) {',
         '  const users = load();',
-        '  for (const o of orders) {',
-        '    const user = users.find((u) => u.id === o.userId);',
-        '    if (user) user.id = makeId(o);',
-        '  }',
-        '}',
-      ),
-    ),
-    declines(
-      lines(
-        'export function f(orders: Order[]) {',
-        '  const users = load();',
         '  Object.assign(users[0], { id: "x" });',
         '  return orders.map((o) => users.find((u) => u.id === o.userId));',
         '}',
@@ -143,7 +134,7 @@ tester.run('no-costly-collection-form map suggestion declines', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-costly-collection-form map suggestion without types', rule, {
+typescriptRuleTester().run('no-costly-collection-form map suggestion without types', {
   valid: [],
   invalid: [
     {

@@ -1,19 +1,22 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside } from '../../../../shared/filesystem.mts';
 import { byCodeUnits, listedProjectFiles } from '../../../../core/scope/mutation-scope.mts';
 import { isMultiModule, repositoryChangeKey } from './affected/changed-files.mts';
 import { isJvmProductionPath, isJvmTestPath } from './jvm-paths.mts';
 import type { ChangedTests, ComparisonRoots } from './comparison-changes.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 type ProductionIndex = {
   readonly root: string;
   readonly byName: Map<string, string[]>;
   readonly packages: Map<string, string>;
 };
-type Imports = { readonly types: Set<string>; readonly packages: Set<string> };
+type Imports = {
+  readonly types: Map<string, Set<string>>;
+  readonly packages: Set<string>;
+};
 type TestedSources = { readonly sources: string[]; readonly capped: string[] };
 type ChangedTestsRequest = {
   readonly touchedPaths: readonly string[];
@@ -33,15 +36,9 @@ const HEADER_LINE = /^\s*(?:package|import)\s[^\n]*$/gmu;
 const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
 const TEST_AFFIXES = /^Test(?=[A-Z])|(?:Tests?|IT|ITCase|Specs?)$/gu;
 
-function sourcePath(root: string, file: string): string | undefined {
-  const full: unknown = pathInside(root, file);
-  return typeof full === 'string' ? full : undefined;
-}
-
 function readText(root: string, file: string): string | undefined {
-  const full = sourcePath(root, file);
   try {
-    return full === undefined ? undefined : readFileSync(full, 'utf8').replace(/^\uFEFF/u, '');
+    return readFileSync(insideFolder(root, file, 'Source file'), 'utf8').replace(/^\uFEFF/u, '');
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {
       return undefined;
@@ -54,8 +51,18 @@ function packageOf(text: string): string {
   return PACKAGE.exec(text)?.[1]?.replaceAll('`', '') ?? '';
 }
 
+function addType(types: Imports['types'], qualified: string): void {
+  const dot = qualified.lastIndexOf('.');
+  if (dot === -1) {
+    return;
+  }
+  const owner = qualified.slice(0, dot);
+  const names = types.get(owner) ?? new Set<string>();
+  types.set(owner, names.add(qualified.slice(dot + 1)));
+}
+
 function importsOf(text: string): Imports {
-  const types = new Set<string>();
+  const types: Imports['types'] = new Map();
   const packages = new Set<string>();
   for (const [, isStatic, rawName = '', wildcard] of text.matchAll(IMPORT)) {
     const name = rawName.replaceAll('`', '');
@@ -63,8 +70,8 @@ function importsOf(text: string): Imports {
     if (wildcard !== undefined && isStatic === undefined) {
       packages.add(name);
     }
-    types.add(name);
-    types.add(owner);
+    addType(types, name);
+    addType(types, owner);
   }
   return { types, packages };
 }
@@ -76,11 +83,8 @@ function namesInOrder(testPath: string, text: string): string[] {
 }
 
 function productionIndex(root: string): ProductionIndex {
-  const byName = new Map<string, string[]>();
-  for (const file of textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath)) {
-    const name = path.posix.basename(file).replace(/\.\w+$/u, '');
-    byName.set(name, [...(byName.get(name) ?? []), file]);
-  }
+  const files = textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath);
+  const byName = Map.groupBy(files, (file) => path.posix.basename(file).replace(/\.\w+$/u, ''));
   return { root, byName, packages: new Map() };
 }
 
@@ -104,7 +108,7 @@ function referencedSources(index: ProductionIndex, testPath: string): string[] {
   return namesInOrder(testPath, text).flatMap((name) =>
     (index.byName.get(name) ?? []).filter((file) => {
       const owner = packageOfFile(index, file);
-      return owner === own || packages.has(owner) || types.has(`${owner}.${name}`);
+      return owner === own || packages.has(owner) || types.get(owner)?.has(name) === true;
     }),
   );
 }
@@ -128,10 +132,10 @@ export function testedSources(tests: ChangedTests, roots: ComparisonRoots): Test
 }
 
 function contentDigest(root: string, file: string): string {
-  const full = sourcePath(root, file);
-  return full === undefined || !existsSync(full)
-    ? 'absent'
-    : createHash('sha256').update(readFileSync(full)).digest('hex');
+  const full = insideFolder(root, file, 'Test file');
+  return existsSync(full)
+    ? createHash('sha256').update(readFileSync(full)).digest('hex')
+    : 'absent';
 }
 
 export function changedTestsKey({

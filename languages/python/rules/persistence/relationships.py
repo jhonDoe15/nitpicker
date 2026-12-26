@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding
+from nodes.enclosing import enclosing_class
 
 SQLALCHEMY_ROOTS = ("sqlalchemy.", "flask_sqlalchemy.")
 RELATIONSHIP_NAMES = {"relationship", "relation"}
@@ -97,13 +98,6 @@ def relations(context):
         return found
 
     return context.project.memo(("orm-relations", context.path), build)
-
-
-def enclosing_class(node, context):
-    current = context.parents.get(id(node))
-    while current is not None and not isinstance(current, ast.ClassDef):
-        current = context.parents.get(id(current))
-    return current
 
 
 def target_name(assignment):

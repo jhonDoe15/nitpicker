@@ -1,39 +1,39 @@
+import assert from 'node:assert/strict';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { chainOf, depthFirst } from '../../../../../shared/traversal.mts';
-import { syntaxChildren as untypedSyntaxChildren } from '../../syntax/children.mts';
 
 const api = typescriptApi();
 
 export { chainOf, depthFirst };
 
-export const syntaxChildren: (node: TypeScript.Node) => TypeScript.Node[] = untypedSyntaxChildren;
+export function chainEnd<Item extends object>(
+  start: Item,
+  next: (item: Item) => Item | undefined,
+): Item {
+  return chainOf(start, next).reduce((_, item) => item, start);
+}
 
-const effectiveFlags: unknown = Reflect.get(api, 'getEffectiveModifierFlags');
-
-const combinedFlags: unknown = Reflect.get(api, 'getCombinedModifierFlags');
+function apiResult(name: string, node: TypeScript.Node): unknown {
+  const method: unknown = Reflect.get(api, name);
+  assert.ok(typeof method === 'function');
+  return Reflect.apply(method, api, [node]);
+}
 
 function combinedModifierFlags(node: TypeScript.Node): number {
-  const flags: unknown =
-    typeof combinedFlags === 'function' ? Reflect.apply(combinedFlags, api, [node]) : 0;
-  return typeof flags === 'number' ? flags : 0;
+  return Number(apiResult('getCombinedModifierFlags', node));
 }
 
 function effectiveModifierFlags(node: TypeScript.Node): number {
-  const flags: unknown =
-    typeof effectiveFlags === 'function' ? Reflect.apply(effectiveFlags, api, [node]) : 0;
-  return typeof flags === 'number' ? flags : 0;
+  return Number(apiResult('getEffectiveModifierFlags', node));
 }
-
-const typeAnnotation: unknown = Reflect.get(api, 'getEffectiveTypeAnnotationNode');
 
 function isNodeValue(value: unknown): value is TypeScript.Node {
   return typeof value === 'object' && value !== null && 'kind' in value;
 }
 
 function effectiveTypeAnnotation(node: TypeScript.Node): TypeScript.TypeNode | undefined {
-  const result: unknown =
-    typeof typeAnnotation === 'function' ? Reflect.apply(typeAnnotation, api, [node]) : undefined;
+  const result = apiResult('getEffectiveTypeAnnotationNode', node);
   return isNodeValue(result) && api.isTypeNode(result) ? result : undefined;
 }
 

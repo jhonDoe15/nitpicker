@@ -25,12 +25,17 @@ const BOXES: &[(&str, &str)] = &[
 ];
 
 fn box_of(primitive: &str) -> Option<&'static str> {
-    BOXES.iter().find(|(kind, _)| *kind == primitive).map(|(_, boxed)| *boxed)
+    BOXES
+        .iter()
+        .find(|(kind, _)| *kind == primitive)
+        .map(|(_, boxed)| *boxed)
 }
 
 fn primitive(context: &Context, node: Node) -> Option<&'static str> {
     if node.kind() == "ternary_expression" {
-        return conditional(context, node).filter(|(_, boxed)| !boxed).map(|(kind, _)| kind);
+        return conditional(context, node)
+            .filter(|(_, boxed)| !boxed)
+            .map(|(kind, _)| kind);
     }
     match context.resolver.type_of(node)? {
         Type::Primitive(kind) if kind != "void" => Some(kind),
@@ -46,7 +51,10 @@ fn branch(context: &Context, node: Node) -> Option<(&'static str, bool)> {
     }
     match context.resolver.type_of(node)? {
         Type::Primitive(kind) if kind != "void" => Some((kind, false)),
-        Type::Class(name, _) => BOXES.iter().find(|(_, boxed)| *boxed == name).map(|(kind, _)| (*kind, true)),
+        Type::Class(name, _) => BOXES
+            .iter()
+            .find(|(_, boxed)| *boxed == name)
+            .map(|(kind, _)| (*kind, true)),
         _ => None,
     }
 }
@@ -54,17 +62,21 @@ fn branch(context: &Context, node: Node) -> Option<(&'static str, bool)> {
 /// The type of a conditional whose branches are primitives or boxes: a box only when both branches are that box,
 /// else the primitive (the wider one for two numeric types).
 fn conditional(context: &Context, node: Node) -> Option<(&'static str, bool)> {
+    const WIDER: &[&str] = &["double", "float", "long", "int"];
     let (first, first_boxed) = branch(context, node.child_by_field_name("consequence")?)?;
     let (second, second_boxed) = branch(context, node.child_by_field_name("alternative")?)?;
     if first == second {
         return Some((first, first_boxed && second_boxed));
     }
-    const WIDER: &[&str] = &["double", "float", "long", "int"];
     let numeric = |kind: &str| kind != "boolean";
     if !numeric(first) || !numeric(second) {
         return None;
     }
-    let widest = WIDER.iter().find(|kind| **kind == first || **kind == second).copied().unwrap_or("int");
+    let widest = WIDER
+        .iter()
+        .find(|kind| **kind == first || **kind == second)
+        .copied()
+        .unwrap_or("int");
     Some((widest, false))
 }
 
@@ -72,16 +84,30 @@ fn conditional(context: &Context, node: Node) -> Option<(&'static str, bool)> {
 fn ends_unboxed(context: &Context, node: Node, kind: &str, boxed: &str) -> bool {
     let node = unwrap(node);
     match node.kind() {
-        "ternary_expression" => node.child_by_field_name("alternative").is_some_and(|other| ends_unboxed(context, other, kind, boxed)),
+        "ternary_expression" => node
+            .child_by_field_name("alternative")
+            .is_some_and(|other| ends_unboxed(context, other, kind, boxed)),
         "cast_expression" => {
-            let to_box = node.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)).is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed));
-            let Some(value) = node.child_by_field_name("value") else { return false };
+            let to_box = node
+                .child_by_field_name("type")
+                .and_then(|kind| context.resolver.type_node(kind))
+                .is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed));
+            let Some(value) = node.child_by_field_name("value") else {
+                return false;
+            };
             to_box || ends_unboxed(context, value, kind, boxed)
         }
         "method_invocation" => {
-            let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == format!("{kind}Value"));
-            let empty = node.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
-            let on_box = node.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|on| on.erased().name() == boxed);
+            let named = node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == format!("{kind}Value"));
+            let empty = node
+                .child_by_field_name("arguments")
+                .is_some_and(|arguments| arguments.named_child_count() == 0);
+            let on_box = node
+                .child_by_field_name("object")
+                .and_then(|object| context.resolver.type_of(object))
+                .is_some_and(|on| on.erased().name() == boxed);
             (named && empty && on_box) || is_box(context, node, boxed)
         }
         _ => is_box(context, node, boxed),
@@ -89,7 +115,10 @@ fn ends_unboxed(context: &Context, node: Node, kind: &str, boxed: &str) -> bool 
 }
 
 fn is_box(context: &Context, node: Node, boxed: &str) -> bool {
-    context.resolver.type_of(node).is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed))
+    context
+        .resolver
+        .type_of(node)
+        .is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed))
 }
 
 /// The box an expression of a primitive type is converted to by its place, when the place asks for a reference.
@@ -100,27 +129,42 @@ fn boxed_by_place(context: &Context, node: Node, kind: &str) -> Option<&'static 
         inner = holder;
         holder = parent(holder)?;
     }
-    let reference = |kind: &Type| matches!(kind, Type::Class(..) | Type::Variable(_));
     let asked = match holder.kind() {
-        "ternary_expression" if holder.child_by_field_name("condition").is_some_and(|condition| condition.id() == inner.id()) => return None,
+        "ternary_expression"
+            if holder
+                .child_by_field_name("condition")
+                .is_some_and(|condition| condition.id() == inner.id()) =>
+        {
+            return None;
+        }
         "ternary_expression" if conditional(context, holder).is_some() => None,
-        "ternary_expression" => context.resolver.type_of(holder).filter(reference),
-        "cast_expression" => holder.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)).filter(reference),
+        "ternary_expression" => context.resolver.type_of(holder).filter(Type::is_class_or_variable),
+        "cast_expression" => holder
+            .child_by_field_name("type")
+            .and_then(|kind| context.resolver.type_node(kind))
+            .filter(Type::is_class_or_variable),
         "expression_statement" | "binary_expression" | "unary_expression" => None,
-        _ => context.resolver.expected(node).filter(reference),
+        _ => context.resolver.expected(node).filter(Type::is_class_or_variable),
     };
     asked.and_then(|_| box_of(kind))
 }
 
 /// The expression a written `Box.valueOf(value)` boxes.
 fn written_box<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, &'static str)> {
-    if call.child_by_field_name("name").is_none_or(|name| context.text(name) != "valueOf") {
+    if call
+        .child_by_field_name("name")
+        .is_none_or(|name| context.text(name) != "valueOf")
+    {
         return None;
     }
     let arguments = call.child_by_field_name("arguments")?;
-    let [value] = crate::engine::source::named_children(arguments)[..] else { return None };
+    let [value] = crate::engine::source::named_children(arguments)[..] else {
+        return None;
+    };
     let resolved = context.resolver.resolve_call(call)?;
-    let Some(Type::Primitive(kind)) = resolved.method.parameters.first() else { return None };
+    let Some(Type::Primitive(kind)) = resolved.method.parameters.first() else {
+        return None;
+    };
     let boxed = box_of(kind)?;
     let fits = resolved.declaring == boxed && resolved.method.is_static;
     fits.then_some((value, boxed))
@@ -130,14 +174,33 @@ pub fn boxes(context: &Context) {
     let mut seen = HashSet::new();
     let package = context.resolver.scope.package.clone();
     walk(context.file.tree.root_node(), |node| {
-        let written = (node.kind() == "method_invocation").then(|| written_box(context, node)).flatten();
-        let found = written.map(|(value, boxed)| (value, boxed, node.child_by_field_name("arguments").map_or(context.line(node), |arguments| context.line(arguments)))).or_else(|| {
-            let candidate = node.kind() != "parenthesized_expression" && (node.kind().ends_with("expression") || matches!(node.kind(), "method_invocation" | "identifier" | "field_access" | "array_access"));
-            let kind = primitive(context, node).filter(|_| candidate)?;
-            boxed_by_place(context, node, kind).map(|boxed| (node, boxed, context.line(node)))
-        });
+        let written = (node.kind() == "method_invocation")
+            .then(|| written_box(context, node))
+            .flatten();
+        let found = written
+            .map(|(value, boxed)| {
+                (
+                    value,
+                    boxed,
+                    node.child_by_field_name("arguments")
+                        .map_or(context.line(node), |arguments| context.line(arguments)),
+                )
+            })
+            .or_else(|| {
+                let candidate = node.kind() != "parenthesized_expression"
+                    && (node.kind().ends_with("expression")
+                        || matches!(
+                            node.kind(),
+                            "method_invocation" | "identifier" | "field_access" | "array_access"
+                        ));
+                let kind = primitive(context, node).filter(|_| candidate)?;
+                boxed_by_place(context, node, kind).map(|boxed| (node, boxed, context.line(node)))
+            });
         let Some((value, boxed, line)) = found else { return };
-        let kind = BOXES.iter().find(|(_, other)| *other == boxed).map(|(kind, _)| *kind).unwrap_or_default();
+        let kind = BOXES
+            .iter()
+            .find(|(_, other)| *other == boxed)
+            .map_or_default(|(kind, _)| *kind);
         if !ends_unboxed(context, value, kind, boxed) {
             return;
         }

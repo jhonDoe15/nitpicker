@@ -1,7 +1,6 @@
-//! `require-atomic-updates` on the engine against what its ESLint-plugin rule reports for the same files, once per
-//! option set. Each expected file comes from `parity/typescript-lint-expected.mts <list> <out> require-atomic-updates
-//! '{"require-atomic-updates":[{"allowProperties":<bool>}]}'` over every file of `fixtures/typescript-atomic-updates`;
-//! the node-globals set also runs with `NITPICKER_PARITY_GLOBALS=node`.
+//! `require-atomic-updates` on the engine against what the ESLint version of the rule reported for the same files,
+//! once per option set. The node-globals set also runs with the globals of Node configured.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -16,38 +15,61 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 }
 
 fn fixtures() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-atomic-updates")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("typescript-atomic-updates")
 }
 
 fn engine_rows(settings: &str, name: &str) -> Vec<Row> {
-    let mut names: Vec<String> = std::fs::read_dir(fixtures()).expect("fixtures").map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = std::fs::read_dir(fixtures())
+        .expect("fixtures")
+        .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
-    let lines: Vec<String> = names.iter().map(|file| format!("{}\t{file}\t{settings}", fixtures().join(file).display())).collect();
+    let lines: Vec<String> = names
+        .iter()
+        .map(|file| format!("{}\t{file}\t{settings}", fixtures().join(file).display()))
+        .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-atomic-{name}-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", "require-atomic-updates", "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", "require-atomic-updates", "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    sorted(serde_json::from_slice(&output.stdout).expect("json"))
+    sorted(lint_rows::rows(&output.stdout))
 }
 
 fn expected(name: &str) -> Vec<Row> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join(format!("typescript-atomic-updates-{name}.json"));
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("expected")
+        .join(format!("typescript-atomic-updates-{name}.json"));
     sorted(serde_json::from_str(&std::fs::read_to_string(file).expect("rows")).expect("json"))
 }
 
 #[test]
 fn property_writes_are_reported_as_eslint_reports_them() {
-    assert_eq!(engine_rows("require-atomic-updates.allowProperties=false", "properties"), expected("property-writes"));
+    assert_eq!(
+        engine_rows("require-atomic-updates.allowProperties=false", "properties"),
+        expected("property-writes")
+    );
 }
 
 #[test]
 fn allowed_properties_leave_only_variable_writes() {
-    assert_eq!(engine_rows("require-atomic-updates.allowProperties=true", "allowed"), expected("allowed-properties"));
+    assert_eq!(
+        engine_rows("require-atomic-updates.allowProperties=true", "allowed"),
+        expected("allowed-properties")
+    );
 }
 
 #[test]
 fn configured_globals_count_as_outer_variables() {
-    let settings = format!("require-atomic-updates.allowProperties=false\trequire-atomic-updates.globals={NODE_GLOBALS}");
+    let settings =
+        format!("require-atomic-updates.allowProperties=false\trequire-atomic-updates.globals={NODE_GLOBALS}");
     assert_eq!(engine_rows(&settings, "globals"), expected("node-globals"));
 }

@@ -24,10 +24,15 @@ fn in_order<'a>(node: Node<'a>, wanted: &HashSet<usize>, out: &mut Vec<Node<'a>>
             let parts = [field("init"), field("condition"), field("body"), field("update")];
             parts.iter().flatten().for_each(|part| in_order(*part, wanted, out));
         }
-        "try_statement" | "try_with_resources_statement" if children(node).iter().any(|part| part.kind() == "finally_clause") => {
+        "try_statement" | "try_with_resources_statement"
+            if children(node).iter().any(|part| part.kind() == "finally_clause") =>
+        {
             let finally = children(node).into_iter().find(|part| part.kind() == "finally_clause");
-            let mut finished = |out: &mut Vec<Node<'a>>| finally.iter().for_each(|clause| in_order(*clause, wanted, out));
-            for part in children(node).into_iter().filter(|part| !matches!(part.kind(), "catch_clause" | "finally_clause")) {
+            let finished = |out: &mut Vec<Node<'a>>| finally.iter().for_each(|clause| in_order(*clause, wanted, out));
+            for part in children(node)
+                .into_iter()
+                .filter(|part| !matches!(part.kind(), "catch_clause" | "finally_clause"))
+            {
                 in_order(part, wanted, out);
             }
             finished(out);
@@ -56,8 +61,17 @@ fn emitted<'a>(method: &Compiled<'a>, class: Node<'a>) -> Vec<Node<'a>> {
         "lambda_expression" => method.member.child_by_field_name("body").into_iter().collect(),
         "method_declaration" => vec![method.member],
         _ => {
-            let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-            let mut roots: Vec<Node> = body.map(super::super::place::members).unwrap_or_default().into_iter().filter(|member| !member.kind().ends_with("_declaration") || matches!(member.kind(), "field_declaration" | "constant_declaration")).collect();
+            let body = class
+                .child_by_field_name("body")
+                .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+            let mut roots: Vec<Node> = body
+                .map_or_default(super::super::place::members)
+                .into_iter()
+                .filter(|member| {
+                    !member.kind().ends_with("_declaration")
+                        || matches!(member.kind(), "field_declaration" | "constant_declaration")
+                })
+                .collect();
             if method.member.kind().ends_with("constructor_declaration") {
                 roots.push(method.member);
             }
@@ -72,8 +86,13 @@ fn emitted<'a>(method: &Compiled<'a>, class: Node<'a>) -> Vec<Node<'a>> {
 
 fn called(context: &Context, own: &str, node: Node, class: &str, name: &str) -> bool {
     node.kind() == "method_invocation"
-        && node.child_by_field_name("name").is_some_and(|written| context.text(written) == name)
-        && context.resolver.resolve_call(node).is_some_and(|call| call.declaring == class)
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|written| context.text(written) == name)
+        && context
+            .resolver
+            .resolve_call(node)
+            .is_some_and(|call| call.declaring == class)
         && (name != "digest" || written_owner(context, own, node).as_deref() == Some(class))
 }
 
@@ -83,25 +102,46 @@ fn first_line(context: &Context, own: &str, method: &Compiled, class: Node) -> u
         "method_declaration" => method_start(context, member),
         "constructor_declaration" | "compact_constructor_declaration" => constructor_start(context, member),
         "lambda_expression" => member.child_by_field_name("body").map(|body| match body.kind() {
-            "block" => statement_start(context, body).unwrap_or_else(|| context.line_at(body.end_byte().saturating_sub(1))),
+            "block" => {
+                statement_start(context, body).unwrap_or_else(|| context.line_at(body.end_byte().saturating_sub(1)))
+            }
             _ => context.line(body),
         }),
         _ if method.label.contains("<static initializer") => {
-            let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+            let body = class
+                .child_by_field_name("body")
+                .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
             let interface = class.kind() == "interface_declaration";
-            let statics = body.map(super::super::place::members).unwrap_or_default().into_iter().filter(|member| {
-                matches!(member.kind(), "static_initializer" | "constant_declaration" | "enum_constant") || (member.kind() == "field_declaration" && (interface || crate::java::helpers::has_modifier(*member, "static")))
-            });
-            statics.flat_map(|member| initializer_lines(context, own, member, interface)).next()
+            let statics = body
+                .map_or_default(super::super::place::members)
+                .into_iter()
+                .filter(|member| {
+                    matches!(
+                        member.kind(),
+                        "static_initializer" | "constant_declaration" | "enum_constant"
+                    ) || (member.kind() == "field_declaration"
+                        && (interface || crate::java::helpers::has_modifier(*member, "static")))
+                });
+            statics
+                .flat_map(|member| initializer_lines(context, own, member, interface))
+                .next()
         }
-        _ => children(class).into_iter().find(|part| part.kind() == "class").map(|keyword| context.line(keyword)).or_else(|| Some(context.line(class))),
+        _ => children(class)
+            .into_iter()
+            .find(|part| part.kind() == "class")
+            .map(|keyword| context.line(keyword))
+            .or_else(|| Some(context.line(class))),
     };
     line.unwrap_or_else(|| context.line(member))
 }
 
 pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, methods: &[Compiled<'a>]) {
     for method in methods {
-        if !method.nodes.iter().any(|node| called(context, own, *node, "java.lang.Integer", "toHexString")) {
+        if !method
+            .nodes
+            .iter()
+            .any(|node| called(context, own, *node, "java.lang.Integer", "toHexString"))
+        {
             continue;
         }
         let mut digested = false;
@@ -111,7 +151,15 @@ pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, methods: &[C
         });
         if let Some(at) = found {
             let message = "Leading zeros are omitted in the concatenation increasing collision potential".to_string();
-            context.report_listed(BAD_HEXA, at, first_line(context, own, method, class), message, place::function(&method.label), 2, Vec::new());
+            context.report_listed(
+                BAD_HEXA,
+                at,
+                first_line(context, own, method, class),
+                message,
+                place::function(&method.label),
+                2,
+                Vec::new(),
+            );
         }
     }
 }

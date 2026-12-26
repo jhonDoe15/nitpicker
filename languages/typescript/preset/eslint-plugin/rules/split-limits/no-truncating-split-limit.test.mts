@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-truncating-split-limit.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'truncated' }] };
 }
 
-tester.run('no-truncating-split-limit', rule, {
+tester.run('no-truncating-split-limit', {
   valid: [
     'const head = text.split(":", 1)[0];',
     'const [head] = text.split(":", 1);',
@@ -28,6 +27,8 @@ tester.run('no-truncating-split-limit', rule, {
     'const [a, , c] = text.split(":", 3).slice(0);',
     'const [a, b] = text.split(sep, 1);',
     'const [all, val] = value.split(/[=](.+)/, 2);',
+    'const take = text.split(":", 2).pop;',
+    'use(text.split(":", 2).at);',
   ],
   invalid: [
     'const [username, password] = decoded.split(":", 2);',

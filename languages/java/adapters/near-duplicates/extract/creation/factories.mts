@@ -13,7 +13,7 @@ import type {
   ShapeRequest,
   Site,
 } from '../../extract-types.mts';
-import { nameHoles } from '../../jvm-views.mts';
+import { nameHoles } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { NO_SHAPE } from '../render.mts';
 import { namedChildren, parentOf, present, required, squashed } from '../syntax.mts';
 import { argumentTypes, declaredTypes, importsOf } from './arg-types.mts';
@@ -116,10 +116,10 @@ function analysed({
     .flatMap((hole) =>
       hole.occurrences.map((occurrence) => ({ hole, occurrence, ...siteOf(occurrence.a) })),
     );
-  const ids = new Set(creations.map(({ occurrence }) => occurrence.a.id));
   if (found.declined !== undefined) {
     return { declined: found.declined };
   }
+  const ids = new Set(creations.map(({ occurrence }) => occurrence.a.id));
   const problem =
     (sites.some(({ hole }) => isNotException(hole)) ? NOT_EXCEPTION : undefined) ??
     creations.map(({ occurrence }) => resultProblem(parentOf(occurrence.a))).find(Boolean) ??

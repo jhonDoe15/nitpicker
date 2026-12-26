@@ -50,7 +50,7 @@ impl State {
                 self.pop_choice(graph);
                 let dest = context.continue_dest.clone().unwrap_or_default();
                 let head = graph.head(fork);
-                    self.make_looped(graph, &head, &dest);
+                self.make_looped(graph, &head, &dest);
             }
             LoopKind::DoWhile => {
                 let choice = self.pop_choice(graph);
@@ -72,7 +72,11 @@ impl State {
                 self.make_looped(graph, &head, &left);
             }
         }
-        let next = if graph.is_empty(broken) { graph.make_unreachable(fork, (-1, -1)) } else { graph.make_next(broken, (0, -1)) };
+        let next = if graph.is_empty(broken) {
+            graph.make_unreachable(fork, (-1, -1))
+        } else {
+            graph.make_next(broken, (0, -1))
+        };
         graph.replace_head(fork, next);
     }
 
@@ -179,16 +183,15 @@ impl State {
             self.current_loop().end_of_init = Some(head);
         }
         let context = self.loops.last().expect("loop");
-        let body = match &context.end_of_test {
-            Some(end_of_test) => end_of_test.clone(),
-            None => {
-                let previous = graph.new_fork(fork, false);
-                graph.add(previous, context.end_of_init.clone().unwrap_or_default());
-                if let Some(end_of_update) = &context.end_of_update {
-                    graph.add(previous, end_of_update.clone());
-                }
-                graph.make_next(previous, (0, -1))
+        let body = if let Some(end_of_test) = &context.end_of_test {
+            end_of_test.clone()
+        } else {
+            let previous = graph.new_fork(fork, false);
+            graph.add(previous, context.end_of_init.clone().unwrap_or_default());
+            if let Some(end_of_update) = &context.end_of_update {
+                graph.add(previous, end_of_update.clone());
             }
+            graph.make_next(previous, (0, -1))
         };
         let context = self.current_loop();
         if context.continue_dest.is_none() {
@@ -221,7 +224,10 @@ impl State {
         let temporary = graph.new_fork(fork, false);
         graph.add(temporary, self.current_loop().end_of_left.clone().unwrap_or_default());
         let body = graph.make_next(temporary, (-1, -1));
-        let (head, left) = (graph.head(fork), self.current_loop().left_segments.clone().unwrap_or_default());
+        let (head, left) = (
+            graph.head(fork),
+            self.current_loop().left_segments.clone().unwrap_or_default(),
+        );
         self.make_looped(graph, &head, &left);
         let broken = self.current_loop().broken;
         graph.add(broken, graph.head(fork));
@@ -235,12 +241,20 @@ impl State {
         }
         let found = match label {
             None => self.loops.len().checked_sub(1),
-            Some(label) => self.loops.iter().rposition(|context| context.label.as_deref() == Some(label)),
+            Some(label) => self
+                .loops
+                .iter()
+                .rposition(|context| context.label.as_deref() == Some(label)),
         };
         if let Some(at) = found {
             let (dest, kind, broken, continued) = {
                 let context = &self.loops[at];
-                (context.continue_dest.clone(), context.kind, context.broken, context.continue_fork)
+                (
+                    context.continue_dest.clone(),
+                    context.kind,
+                    context.broken,
+                    context.continue_fork,
+                )
             };
             match dest {
                 Some(dest) => {

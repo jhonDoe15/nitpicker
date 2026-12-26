@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { useGitFixtures } from '../../test-support/git-fixtures.mts';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { runRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
 import { scriptRecipes } from '../python-recipes.mts';
 import { localRunScript } from '../script-edits.mts';
+import { directWriter } from '../../../../../core/fix/engine/writer.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -32,6 +33,7 @@ export function applyRecipes(
   const outcome = runRecipes({
     projectRoot,
     files: Object.keys(files).map((name) => ({ path: name })),
+    writer: directWriter(projectRoot),
     recipes,
     preset: 'python',
     selectedRules,

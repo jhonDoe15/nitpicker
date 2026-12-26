@@ -22,7 +22,7 @@ pub struct Use {
     pub captured: usize,
 }
 
-const FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
+pub(super) const FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
 
 fn consumer(flow: &MethodFlow, created: usize) -> (Option<usize>, usize) {
     if !flow.analyzed() {
@@ -35,8 +35,8 @@ fn consumer(flow: &MethodFlow, created: usize) -> (Option<usize>, usize) {
         }
         let operands = flow.operands(index);
         let offset = usize::from(!flow.is(index, INVOKESTATIC));
-        for position in offset..operands.len() {
-            if origins.identity(Some(operands[position])).terminals.contains(created as u32) {
+        for (position, operand) in operands.iter().enumerate().skip(offset) {
+            if origins.identity(Some(*operand)).terminals.contains(created as u32) {
                 return (Some(index), position - offset);
             }
         }
@@ -60,10 +60,22 @@ fn lambda(program: &Program, flow: &MethodFlow, index: usize, captured: usize, h
     let body = target
         .filter(|(owner, method)| owner.method(*method).access & ACC_SYNTHETIC != 0 || handle.name.contains("lambda$"));
     match body {
-        Some((owner, method)) => {
-            Use { index, reference: None, bodies: vec![program.flow(&owner, method)], consumer, argument, captured }
-        }
-        None => Use { index, reference: Some(handle.clone()), bodies: Vec::new(), consumer, argument, captured },
+        Some((owner, method)) => Use {
+            index,
+            reference: None,
+            bodies: vec![program.flow(&owner, method)],
+            consumer,
+            argument,
+            captured,
+        },
+        None => Use {
+            index,
+            reference: Some(handle.clone()),
+            bodies: Vec::new(),
+            consumer,
+            argument,
+            captured,
+        },
     }
 }
 
@@ -71,12 +83,27 @@ fn lambda(program: &Program, flow: &MethodFlow, index: usize, captured: usize, h
 pub(super) fn of(program: &Program, flow: &MethodFlow) -> Vec<Use> {
     let mut uses = Vec::new();
     for index in 0..flow.len() {
-        let made = flow.dynamic(index).filter(|call| &*call.bootstrap.member.owner == FACTORY);
+        let made = flow
+            .dynamic(index)
+            .filter(|call| &*call.bootstrap.member.owner == FACTORY);
         if let Some((call, Some(Const::Handle(handle)))) = made.map(|call| (call, call.arguments.get(1))) {
-            uses.push(lambda(program, flow, index, descriptor::argument_count(&call.desc), &handle.member));
+            uses.push(lambda(
+                program,
+                flow,
+                index,
+                descriptor::argument_count(&call.desc),
+                &handle.member,
+            ));
         } else if let Some(node) = anonymous_type(program, flow, index).and_then(|kind| program.index.node(kind)) {
             let (consumer, argument) = consumer(flow, index);
-            uses.push(Use { index, reference: None, bodies: program.bodies(node), consumer, argument, captured: 0 });
+            uses.push(Use {
+                index,
+                reference: None,
+                bodies: program.bodies(node),
+                consumer,
+                argument,
+                captured: 0,
+            });
         }
     }
     uses

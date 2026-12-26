@@ -5,6 +5,7 @@ import type { AlignState, KeyCache, TreeNode } from '../tree/tree-types.mts';
 import { ROOT_CONTEXT, childContext, patternContext } from './context.mts';
 import type { AlignContext } from './context.mts';
 import { alignedSlots } from './lists.mts';
+import { isUnlike, sameMeaning } from './meaning.mts';
 import { addConflict, addGap, addHole, createState, mapBound, sharedNode } from './state.mts';
 
 type Entry = {
@@ -27,7 +28,7 @@ export type Alignment = {
 function sameHead(left: TreeNode, right: TreeNode): boolean {
   return (
     left.kind === right.kind &&
-    left.value === right.value &&
+    sameMeaning(left, right) &&
     left.literal === right.literal &&
     left.children.length === right.children.length
   );
@@ -54,7 +55,7 @@ function alignName(state: AlignState, { left, right }: Entry): TreeNode | undefi
   if (isBound(left) && isBound(right)) {
     return mapBound(state, [left, right]);
   }
-  if (!isBound(left) && !isBound(right) && left.value === right.value) {
+  if (!isBound(left) && !isBound(right) && sameMeaning(left, right)) {
     return sharedNode(state, left);
   }
   return undefined;
@@ -76,7 +77,7 @@ function boundMethod(node: TreeNode): boolean {
 }
 
 function valueHole(state: AlignState, { left, right, context }: Entry): Decision {
-  if (context.callee && (boundMethod(left) || boundMethod(right))) {
+  if (isUnlike(left, right) || (context.callee && (boundMethod(left) || boundMethod(right)))) {
     return leaf(addConflict(state));
   }
   return leaf(addHole(state, { kind: 'value', pair: [left, right] }));
@@ -102,8 +103,11 @@ function alignType(state: AlignState, entry: Entry): Decision {
   if (left.kind !== 'type' || right.kind !== 'type') {
     return leaf(addConflict(state));
   }
-  if (left.value === right.value) {
+  if (sameMeaning(left, right)) {
     return leaf(sharedNode(state, left));
+  }
+  if (isUnlike(left, right)) {
+    return leaf(addConflict(state));
   }
   return leaf(addHole(state, { kind: 'type', pair: [left, right] }));
 }
@@ -144,6 +148,10 @@ function alignStructure(state: AlignState, entry: Entry): Decision {
   return sameHead(left, right) ? descend(state, entry) : leaf(addConflict(state));
 }
 
+function concernsType({ left, right, context }: Entry): boolean {
+  return context.type || categoryOf(left) === 'type' || categoryOf(right) === 'type';
+}
+
 function decide(state: AlignState, entry: Entry): Decision {
   const { left, right, context } = entry;
   if (left.kind === 'none' && right.kind === 'none') {
@@ -152,7 +160,7 @@ function decide(state: AlignState, entry: Entry): Decision {
   if (context.write) {
     return alignTarget(state, entry);
   }
-  if (context.type || categoryOf(left) === 'type' || categoryOf(right) === 'type') {
+  if (concernsType(entry)) {
     return alignType(state, entry);
   }
   if (categoryOf(left) === 'expression' && categoryOf(right) === 'expression') {
@@ -162,7 +170,7 @@ function decide(state: AlignState, entry: Entry): Decision {
 }
 
 function run(state: AlignState, start: Entry): void {
-  for (const entry of depthFirst(start, (current) => current.next ?? [])) {
+  for (const entry of depthFirst(start, (current) => present(current.next))) {
     const { template, next } = decide(state, entry);
     entry.into.children[entry.slot] = template;
     entry.next = next;

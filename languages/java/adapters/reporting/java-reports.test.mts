@@ -1,10 +1,9 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as parseAnalyzerReportUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
 import { ingestFormatCheck } from '../../../../shared/ingest/format-check.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { readJavaFindings as readFindings } from './java-reports.mts';
@@ -15,11 +14,6 @@ import {
 } from './__tests__/java-report-project.mts';
 
 const readReadout = readingFrom(readFindings);
-
-const parseAnalyzerReport: (
-  report: { readonly findings: unknown },
-  preset: string,
-) => { readonly findings: readonly Finding[] } = parseAnalyzerReportUntyped;
 
 type Options = Readonly<Record<string, unknown>>;
 type Row = (string | RegExp)[];
@@ -130,6 +124,13 @@ describe('readJavaFindings', () => {
       'pmd enforceable',
       'spotbugs enforceable',
     ]);
+  });
+
+  it('leaves the default charset alone in a module for Java 18 or later', () => {
+    const rulesFor = (release: string): string[] =>
+      readJavaFindings(projectWithReports({ release })).findings.map(({ rule }) => rule);
+    expect(rulesFor('17')).toContain('DM_DEFAULT_ENCODING');
+    expect(rulesFor('21')).toEqual(rulesFor('17').filter((rule) => rule !== 'DM_DEFAULT_ENCODING'));
   });
 
   it('applies the configured CRAP limit instead of the default', () => {
@@ -428,13 +429,13 @@ describe('readJavaFindings with the effects engine running beside it', () => {
     writeFileSync(serial.report, DEGRADED);
     const beside = effectsProject();
     const joins: number[] = [];
-    function awaitEffects(): void {
+    function awaitEngineReports(): void {
       joins.push(joins.length);
       writeFileSync(beside.report, DEGRADED);
     }
 
     const before = readJavaFindings(serial.root).findings;
-    const after = readJavaFindings(beside.root, { awaitEffects }).findings;
+    const after = readJavaFindings(beside.root, { awaitEngineReports }).findings;
 
     expect(after).toEqual(before);
     expect(joins).toEqual([0]);
@@ -454,6 +455,36 @@ describe('ingestFormatCheck', () => {
     expect(findings.map(({ path: file, identity }) => [file, identity])).toEqual([
       ['src/A.java', 'format'],
       ['src/B.java', 'format'],
+    ]);
+  });
+});
+
+describe('readJavaFindings of a build that skipped tools', () => {
+  it('reads neither Checkstyle nor the structure reports, nor the project-wide checks', () => {
+    const root = projectWithReports();
+    const rules = (options: Options) => [
+      ...new Set(
+        readJavaFindings(root, options).findings.map(({ tool, rule }) => `${tool}/${rule}`),
+      ),
+    ];
+    const all = rules({});
+    writeFileSync(path.join(rootReports(root), 'checkstyle-skipped.txt'), 'no JDK 21\n');
+    writeFileSync(path.join(rootReports(root), 'structure-skipped.txt'), 'no JDK 21\n');
+
+    const left = rules({ projectWide: false });
+
+    expect([
+      all.filter((rule) => !left.includes(rule)),
+      left.filter((rule) => !all.includes(rule)),
+    ]).toEqual([
+      [
+        'checkstyle/Indentation',
+        'checkstyle/LineLength',
+        'crap/crap-score-limit',
+        'duplicates/duplicate-clone',
+        'duplicates/duplicate-clone-size',
+      ],
+      ['checkstyle/tool-skipped', 'structure/tool-skipped', 'crap/tool-skipped'],
     ]);
   });
 });

@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
 import { DOM_GLOBAL_NAMES } from './dom-globals.mts';
 import { stubbedGlobalOf, testApiNames, unwrappedExpression } from './dom-stubs.mts';
-import { isOpaqueModuleCall, moduleSpecifierOf } from './module-specifiers.mts';
+import { isOpaqueModuleCall, moduleSpecifierOf, type ModuleImport } from './module-specifiers.mts';
 
 type Node = TypeScript.Node;
 type Declaration =
@@ -18,7 +18,6 @@ type Declaration =
 type MemberAccess = { readonly object: TypeScript.Expression; readonly name: string };
 
 export type DomEvidence = {
-  usesDom: boolean;
   touchesDom: boolean;
   opaque: boolean;
   readonly specifiers: string[];
@@ -168,7 +167,6 @@ export function scanDomEvidence(text: string, fileName: string): DomEvidence {
   const testApis = testApiNames(sourceFile);
   const specifiers: string[] = [];
   const evidence: DomEvidence = {
-    usesDom: false,
     touchesDom: false,
     opaque: false,
     specifiers,
@@ -197,18 +195,23 @@ function noteEvidence(
   const imported = moduleSpecifierOf(node);
   const stubbed = stubbedGlobalOf(node, context.testApis);
   const touches =
-    (imported !== undefined && (imported.forced || isDomPackage(imported.specifier))) ||
+    (imported !== undefined && loadsDom(imported)) ||
     stubbed === 'dom' ||
     isDomMember(node) ||
     isDomGlobalReference(node, context.declared);
   evidence.opaque = evidence.opaque || isOpaqueModuleCall(node) || stubbed === 'opaque';
-  if (touches) {
-    evidence.usesDom = true;
-    evidence.touchesDom = true;
-  }
+  evidence.touchesDom = evidence.touchesDom || touches;
+  noteSpecifier(evidence, imported);
+}
+
+function noteSpecifier(evidence: DomEvidence, imported: ModuleImport | undefined): void {
   if (imported !== undefined) {
     evidence.specifiers.push(imported.specifier);
   }
+}
+
+function loadsDom({ forced, specifier }: ModuleImport): boolean {
+  return forced || isDomPackage(specifier);
 }
 
 function isDomGlobalReference(node: Node, declared: ReadonlySet<string>): boolean {

@@ -3,12 +3,10 @@ import path from 'node:path';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { SPRING_ARCH_REPORT } from '../spring-arch/spring-arch.mts';
 import { featureUnits } from './feature-units.mts';
-import { byText as byTextUntyped } from '../../../../shared/text-order/by-text.mts';
+import { byText } from '../../../../shared/text-order/by-text.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { ClassEntry, ClassProject, ResolvedGraph } from '../domain/domain-types.mts';
 import type { FeatureLayout, FeaturePlan, SpringReport } from './feature-types.mts';
-
-const byText: (left: string, right: string) => number = byTextUntyped;
 
 export const SPRING_LAYER_PACKAGES = [
   'controller',
@@ -50,8 +48,11 @@ export const SPRING_LAYER_PACKAGES = [
   'usecases',
   'helper',
   'helpers',
+  'db',
+  'database',
 ];
 const SHARED_PACKAGE = 'shared';
+export const SPRING_WIRING_PACKAGES = ['config', 'configuration', 'properties'];
 const ARCHUNIT_EDGE_RULES = new Set(['spring-feature-boundary', 'spring-shared-pure']);
 const GLOB_CHARACTERS = /[\\*?{}[\]]/gu;
 
@@ -105,7 +106,7 @@ function springLayout(folders: readonly string[], layout: FeatureLayout): Featur
   return {
     featureRoots: globs,
     sharedRoots: layout.sharedRoots ?? globs.map((glob) => `${glob}/${SHARED_PACKAGE}`),
-    notFeatures: [SHARED_PACKAGE, ...SPRING_LAYER_PACKAGES],
+    notFeatures: [SHARED_PACKAGE, ...SPRING_LAYER_PACKAGES, ...SPRING_WIRING_PACKAGES],
   };
 }
 

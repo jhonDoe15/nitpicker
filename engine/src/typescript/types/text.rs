@@ -26,8 +26,13 @@ impl SourceText {
         SourceText { text, bytes_of_units }
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.text
+    /// Bytes held.
+    pub fn size(&self) -> usize {
+        self.text.len()
+            + self
+                .bytes_of_units
+                .as_ref()
+                .map_or(0, |offsets| offsets.len() * size_of::<u32>())
     }
 
     fn byte(&self, unit: u32) -> usize {
@@ -39,7 +44,9 @@ impl SourceText {
 
     /// Length in UTF-16 units.
     pub fn units(&self) -> u32 {
-        self.bytes_of_units.as_ref().map_or(self.text.len(), |offsets| offsets.len() - 1) as u32
+        self.bytes_of_units
+            .as_ref()
+            .map_or(self.text.len(), |offsets| offsets.len() - 1) as u32
     }
 
     pub fn slice(&self, start: u32, end: u32) -> &str {
@@ -79,7 +86,9 @@ impl SourceText {
         let mut pos = pos;
         let mut can_consume_star = false;
         loop {
-            let Some(character) = (pos < end).then(|| self.unit_at(pos)).flatten() else { return pos };
+            let Some(character) = (pos < end).then(|| self.unit_at(pos)).flatten() else {
+                return pos;
+            };
             match character {
                 '\r' | '\n' => {
                     pos += 1;
@@ -166,7 +175,10 @@ impl SourceText {
         }
         while pos < end {
             let current = self.unit_at(pos);
-            if (current == Some('=') || current == Some('>')) && current != Some(character) && self.is_conflict_marker(pos, current.expect("character")) {
+            if (current == Some('=') || current == Some('>'))
+                && current != Some(character)
+                && self.is_conflict_marker(pos, current.expect("character"))
+            {
                 break;
             }
             pos += 1;
@@ -183,7 +195,8 @@ fn is_white_space_like(character: char) -> bool {
     is_line_break(character)
         || matches!(
             character,
-            ' ' | '\t' | '\u{b}' | '\u{c}' | '\u{a0}' | '\u{85}' | '\u{1680}' | '\u{2000}'..='\u{200b}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+            ' ' | '\t' | '\u{b}' | '\u{c}' | '\u{a0}' | '\u{85}' | '\u{1680}' | '\u{2000}'
+                ..='\u{200b}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
         )
 }
 
@@ -210,7 +223,10 @@ mod tests {
     #[test]
     fn skips_conflict_markers_at_line_starts() {
         let text = SourceText::of(b"<<<<<<< HEAD\na;\n=======\nb;\n>>>>>>> other\nc;");
-        assert_eq!(text.slice(text.skip_trivia(0, false), text.units()), "a;\n=======\nb;\n>>>>>>> other\nc;");
+        assert_eq!(
+            text.slice(text.skip_trivia(0, false), text.units()),
+            "a;\n=======\nb;\n>>>>>>> other\nc;"
+        );
         let after = text.skip_trivia(16, false);
         assert_eq!(text.slice(after, text.units()), "c;");
     }

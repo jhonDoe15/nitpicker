@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
 import { FAN_OUT_LEAD, FAN_OUT_RULE } from '../../../messages/fan-out/fan-out-details.mts';
 import { exceptionRoute } from '../../../../../shared/exceptions/rule-names.mts';
-import { appendSentence as appendUntyped } from '../../../../../shared/messages/exception-sentence.mts';
+import { appendSentence } from '../../../../../shared/messages/exception-sentence.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { callUntyped, type JavaFinding } from '../../typed/java-values.mts';
+import { type JavaFinding } from '../../typed/java-values.mts';
 import {
   enabled,
   gradle,
@@ -24,11 +24,13 @@ import {
 import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 
 const environment = { ...process.env };
-const RULES_THE_ENGINE_DECIDES = withoutEngine('ThreadLocalNeverRemoved', 'IoCallInLoop');
+const RULES_THE_ENGINE_DECIDES = withoutEngine(
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'IoCallInLoop',
+);
 
 type Runs = { markers: string[]; gradle: JavaFinding[]; maven: JavaFinding[] };
-
-const appendSentence: (message: string, route: string) => string = appendUntyped;
 
 const PREFETCH = 'src/main/java/shop/Prefetch.java';
 const RULESET = path.resolve(import.meta.dirname, '../../../gradle/pmd-main-ruleset.xml');
@@ -51,6 +53,7 @@ const FAN_OUT_LEADS: [string, string?][] = [
   ['getUrls()', 'CompletableFuture.supplyAsync'],
   ['urls', 'CompletableFuture.supplyAsync'],
   ['getUrls()', 'CompletableFuture.supplyAsync'],
+  ['urls', 'CompletableFuture.supplyAsync'],
 ];
 
 function fanOutRest(): string {
@@ -59,7 +62,7 @@ function fanOutRest(): string {
   const message = textOf(/message="([^"]*)"/u.exec(rule)?.[1]).slice(FAN_OUT_LEAD.length);
   return appendSentence(
     message,
-    textOf(callUntyped(exceptionRoute, { rule: `pmd/${FAN_OUT_RULE}`, path: PREFETCH })),
+    textOf(exceptionRoute({ rule: `pmd/${FAN_OUT_RULE}`, path: PREFETCH })),
   );
 }
 

@@ -18,7 +18,7 @@ import {
 import { failureReason, isolatedExtract } from './extract-dependencies.mts';
 import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
-import { requiredTypeScript, resolve } from './register.mts';
+import { installResolveHook, requiredTypeScript, resolve } from './register.mts';
 import { inputFileName, withInputFileName } from './typescript-wrap.mts';
 
 const CRUISER = path.join(
@@ -125,8 +125,8 @@ describe('dependency-cruiser hooks', () => {
     expect(fieldOf(lib, 'dependencyTypes')).toEqual(['npm', 'npm-bundled', 'import']);
   });
 
-  it('builds the shared project graph for a plugin entry that re-exports ./module', () => {
-    const report = loadProjectModules({
+  it('builds the shared project graph for a plugin entry that re-exports ./module', async () => {
+    const report = await loadProjectModules({
       projectRoot: pluginProject({ bundleDependencies: true }),
       policyRoot: PACKAGE_ROOT,
       patterns: ['src'],
@@ -336,5 +336,33 @@ describe('the hook shims', () => {
     expect(() => shimUrl('extract-index', 'not a url')).toThrow(
       'Cannot place ./gather-initial-sources.mjs next to not a url',
     );
+  });
+});
+
+describe('the guards of the cruiser hooks', () => {
+  function registry(registerHooks?: () => never) {
+    const registered: string[] = [];
+    return { registered, registerHooks, register: (url: string) => registered.push(url) };
+  }
+
+  it.each([
+    ['on the main thread', true, 1],
+    ['inside a loader worker', false, 0],
+  ])('registers an asynchronous hook %s only once', (_place, mainThread, count) => {
+    const older = registry();
+
+    installResolveHook(older, { isMainThread: mainThread });
+
+    expect(older.registered).toHaveLength(count);
+  });
+
+  it('keeps the message itself when every line of it is a frame', () => {
+    const header = 'Extracting dependencies ran afoul of...';
+
+    expect(failureReason(new Error(`${header}\n`))).toBe(header);
+  });
+
+  it('bundles nothing for a manifest without dependencies', () => {
+    expect(normalizedManifest({ bundleDependencies: true })).toEqual({ bundleDependencies: [] });
   });
 });

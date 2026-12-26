@@ -89,6 +89,80 @@ let $proxyNames := (
       exists($method/ModifierList/Annotation[$proxyAnnotation(.)][not($joins(., $callerAnnotations))])
       or $validated($method)
     },
+    $argumentType := function($argument) {
+      if ($argument/self::ArrayAllocation) then 'array'
+      else (for $name in ('boolean', 'byte', 'short', 'char', 'int', 'long', 'float', 'double',
+          'java.lang.Boolean', 'java.lang.Byte', 'java.lang.Short', 'java.lang.Character', 'java.lang.Integer',
+          'java.lang.Long', 'java.lang.Float', 'java.lang.Double', 'java.lang.String')
+        return if ($argument[pmd-java:typeIsExactly($name)]) then replace($name, '^java\.lang\.', '') else ())[1]
+    },
+    $parameterType := function($method, $position) {
+      let $type := $method/FormalParameters/FormalParameter[$position]/*[self::PrimitiveType or self::ClassType or self::ArrayType]
+      return if ($type/self::ArrayType or $method/FormalParameters/FormalParameter[$position]/VariableId/ArrayDimensions)
+        then 'array' else string(($type/@Kind, $type/@SimpleName)[1])
+    },
+    $numbers := ('byte', 'short', 'char', 'int', 'long', 'float', 'double',
+      'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'),
+    $closedTypes := ('boolean', 'Boolean', 'String', 'CharSequence', 'array', $numbers),
+    $accepts := function($argument, $parameter) {
+      empty($argument) or not($parameter = $closedTypes)
+      or ($argument = ('boolean', 'Boolean') and $parameter = ('boolean', 'Boolean'))
+      or ($argument = $numbers and $parameter = $numbers)
+      or ($argument = 'String' and $parameter = ('String', 'CharSequence'))
+      or ($argument = 'array' and $parameter = 'array')
+    },
+    $textual := ('CharSequence', 'Comparable', 'Serializable', 'Constable', 'ConstantDesc', 'Object'),
+    $boxed := ('Comparable', 'Serializable', 'Constable', 'Object'),
+    $numeric := ('Number', $boxed),
+    $widenings := map {
+      'byte': ('short', 'int', 'long', 'float', 'double'),
+      'short': ('int', 'long', 'float', 'double'),
+      'char': ('int', 'long', 'float', 'double'),
+      'int': ('long', 'float', 'double'),
+      'long': ('float', 'double'),
+      'float': ('double'),
+      'String': $textual,
+      'Integer': $numeric,
+      'Long': $numeric,
+      'Short': $numeric,
+      'Byte': $numeric,
+      'Double': $numeric,
+      'Float': $numeric,
+      'Boolean': $boxed,
+      'Character': $boxed,
+      'array': ('Cloneable', 'Serializable', 'Object'),
+      'CharSequence': ('Object'),
+      'Number': ('Serializable', 'Object'),
+      'Comparable': ('Object'),
+      'Serializable': ('Object'),
+      'Constable': ('Object'),
+      'ConstantDesc': ('Object'),
+      'Cloneable': ('Object')
+    },
+    $widens := function($from, $to) { $from != '' and ($from = $to or $to = $widenings($from)) },
+    $parameterTypes := function($method) {
+      for $position in (1 to count($method/FormalParameters/FormalParameter)) return $parameterType($method, $position)
+    },
+    $narrower := function($one, $other) {
+      let $first := $parameterTypes($one), $second := $parameterTypes($other)
+      return (every $position in (1 to count($first)) satisfies $widens($first[$position], $second[$position]))
+        and not(deep-equal($first, $second))
+    },
+    $overloads := function($call, $name) {
+      let $arity := count($call/ArgumentList/*),
+          $named := $typeOf($call)/self::ClassDeclaration/ClassBody/MethodDeclaration[@Name = $name]
+            [@Arity = $arity or (@Varargs = true() and $arity >= @Arity - 1)],
+          $types := for $argument in $call/ArgumentList/* return string($argumentType($argument)),
+          $exact := $named[@Arity = $arity]
+            [every $position in (1 to $arity) satisfies $parameterType(., $position) = $types[$position]],
+          $widened := $named[@Arity = $arity][@Varargs = false()]
+            [every $position in (1 to $arity) satisfies $widens($types[$position], $parameterType(., $position))]
+      return if (exists($exact)) then $exact
+        else if (exists($widened))
+        then $widened[not(some $other in $widened satisfies $narrower($other, .))]
+        else $named[@Varargs = true() or (every $position in (1 to $arity)
+          satisfies $accepts($types[$position][. != ''], $parameterType(., $position)))]
+    },
     $transactional := function($node) {
       let $caller := $node/ancestor::MethodDeclaration[1],
           $own := $caller/ModifierList/Annotation[pmd-java:typeIs($transactionType)]
@@ -98,12 +172,8 @@ let $proxyNames := (
     }
 return (
   //MethodCall[*[1][self::ArgumentList or self::TypeArguments or self::ThisExpression[not(*)]]][
-    let $name := @MethodName,
-        $arity := count(ArgumentList/*),
-        $callerAnnotations := $transactional(.)
-    return exists($typeOf(.)/self::ClassDeclaration/ClassBody/MethodDeclaration[@Name = $name]
-      [@Arity = $arity or (@Varargs and $arity >= @Arity - 1)]
-      [$proxied(., $callerAnnotations)])
+    let $callerAnnotations := $transactional(.)
+    return exists($overloads(., @MethodName)[$proxied(., $callerAnnotations)])
   ]
   |
   //MethodReference[*[1][self::ThisExpression[not(*)]]][

@@ -1,20 +1,19 @@
 # TypeScript single command
 
-Status: decided, in progress. This is phase 1: a TypeScript service adds one dev dependency and
-runs `npx nitpicker`.
+A TypeScript service adds one dev dependency and runs `npx nitpicker`.
 
 ## One command
 
-- `nitpicker` replaces `nitpicker changes` and `nitpicker working-tree`. It compares the merge base
+- `nitpicker` compares the merge base
   with the current checkout: committed, staged, unstaged, and untracked changes. Ignored files are
   excluded. In CI the checkout is clean, so the same command checks the committed `HEAD`.
-- `nitpicker --all` replaces `nitpicker snapshot`: it reports every finding, without a baseline.
-- `nitpicker --fix` replaces `--fix-safe`. It applies ESLint and Prettier fixes to the changed files
-  in the checkout, using the gate's own configs and the old safety rules, then runs the
+- `nitpicker --all` reports every finding, without a baseline.
+- `nitpicker --fix` applies ESLint and Prettier fixes to the changed files
+  in the checkout, using the gate's own configs, then runs the
   comparison. A fixer that fails is reported as a tool error; the other fixer and the comparison
   still run. `--fix` cannot be combined with `--all`.
 - Both modes use the diff engine and its full analyzer set. Every finding keeps the
-  enforceable/descriptive/tool-error classification and its fingerprint. The old CLIs are removed.
+  enforceable/descriptive/tool-error classification and its fingerprint.
 
 ## The head side
 
@@ -35,12 +34,14 @@ The first match wins:
 2. The pull request's target branch from CI: `CHANGE_TARGET`, `GITHUB_BASE_REF`, or
    `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`.
 3. A `base:` value in the config file.
-4. `git symbolic-ref refs/remotes/<remote>/HEAD`, using the remote `upstream` if it exists and
-   `origin` otherwise.
-5. `origin/main`, then `origin/master`, whichever exists.
-6. `@{upstream}`, but only when it names another branch: a feature branch pushed with
-   `git push -u` tracks its own copy (`origin/feature`), which is not a base.
-7. A local `main`, then `master`, unless HEAD is on one of them, for repositories without a remote.
+4. The nearest of three: the default branch from `git symbolic-ref refs/remotes/<remote>/HEAD`
+   (the remote `upstream` if it exists, else `origin`; when that is missing, `origin/main`, then
+   `origin/master`), the remote's `integration` branch when it exists, and `@{upstream}` when it
+   names another branch. A feature branch pushed with `git push -u` tracks its own copy
+   (`origin/feature`), which is not a base. The nearest is the candidate that lacks the fewest
+   commits of your branch; a tie goes to the default branch, then to `integration`, then to the
+   upstream.
+5. A local `main`, then `master`, unless HEAD is on one of them, for repositories without a remote.
 
 ## Config file
 
@@ -59,7 +60,7 @@ The file is `nitpicker.config.json` at the project root. The head is measured wi
 and the base with its own when it differs (see [Using nitpicker](usage.md#configuration)); a change
 that checks less fails until a person accepts it. Keys are `base`, `preset` (`typescript`,
 `javascript`, `java`, `kotlin` or `python`), `disable` (analyzer names),
-`thresholds` (`crapLimit` replaces the old `QUALITY_CRAP_SCORE_LIMIT` variable), `exclude`,
+`thresholds`, `exclude`,
 `layout`, `exceptions`, `analyzers`, and `legacyInventory`. Unknown keys are an error. `$schema`, the line that
 points an editor at `spec/config.schema.json` for completion and inline errors (see
 [Editor support](usage.md#editor-support)), is allowed and ignored. `exclude` and `layout` are
@@ -67,17 +68,19 @@ applied everywhere (see below); `analyzers` are run as custom analyzers (see bel
 
 ### Head policy delivery
 
-Decision (proposed, pending owner review): the resolved head policy reaches every runner by one
+The resolved head policy reaches every runner by one
 JSON file and one environment variable.
 
 - The CLI reduces the validated config to `{ exclude, layout, thresholds }` and, once per run,
   writes it to a file in a fresh temporary directory outside both worktrees. Base and head runs
   get the same file, so the base tree cannot choose its own policy. The directory is removed when
   the run ends.
-- The path travels in `NITPICKER_POLICY`, set on the environment of the analyzer scheduler.
-  The scheduler, every runner, and every grandchild (ESLint, depcruise, vitest, Stryker, the
-  package-owned configs in `languages/typescript/preset/defaults/`) already spawn with `{ ...process.env }`, so the
-  variable reaches all of them without per-runner plumbing.
+- The path travels in `NITPICKER_POLICY`. The analyzer scheduler runs inside the nitpicker process
+  and does not change its environment: it builds one environment per run with this variable and
+  hands it to every analyzer it starts. Every runner and every grandchild (ESLint, depcruise,
+  vitest, Stryker, the package-owned configs in `languages/typescript/preset/defaults/`) spawns
+  with `{ ...process.env }`, so the variable reaches all of them without per-runner plumbing, and
+  two runs in one process each see their own policy.
 - One reader, `readHeadPolicy()` in `languages/typescript/preset/head-policy.mts`, is the only code that parses the
   file. It returns `{ exclude, layout, thresholds }`, with `layout` merged over the defaults
   exported by `languages/typescript/preset/layout.mts`. With no variable (a runner started by hand, or no config) the
@@ -86,24 +89,7 @@ JSON file and one environment variable.
 - Delivering the policy and applying it are separate: the next section covers how runners and
   tools honor `exclude` and `layout`.
 
-Alternatives considered:
-
-- Filter findings after the run: ruled out, because excluded files would still be analyzed and
-  could still fail or shape cross-file results.
-- One environment variable per key (`NITPICKER_EXCLUDE`, ...): lists and nested layout need
-  encoding anyway, and each new key would touch every spawn site.
-- A CLI argument on each runner: runners spawn grandchildren and package-owned configs that
-  take no arguments, so this needs plumbing at every level.
-- Link a policy file into each worktree, as `linkPolicyFile` does for project-owned files:
-  writes into the analyzed tree, needs a link per snapshot, and the child configs would still
-  need to find it. The tree's own files are also what the policy must not be read from.
-- Let each runner read `nitpicker.config.json` from the head worktree: the base run would need
-  the head path, and each runner would repeat validation.
-- Inline JSON in the variable: risks the environment size limit with long glob lists.
-
 ### Exclude and layout in every runner and tool
-
-Decision (proposed, pending owner review):
 
 - `layout` accepts `sourceRoots` and `testRoots`: non-empty arrays of project-relative directories
   (no absolute paths, `..` or globs), `entryPoints`: an array of globs of files started or loaded by path rather than imported (the dead-code check adds them to knip's entries), and `excludedGlobs`: an array of globs that replaces the
@@ -174,12 +160,11 @@ To adopt nitpicker without fixing everything first:
    code to the inventory.
 
 The file is read from the head commit and applied to both sides, and its content is part of the
-policy hash. An entry the head adds, or a raised `count`, fails as `baseline-expansion`. The old nitpicker-internal path `languages/typescript/preset/coding-standards/legacy-sites.json` is no
-longer read.
+policy hash. An entry the head adds, or a raised `count`, fails as `baseline-expansion`.
 
 ## Packaging
 
-Status: implemented. The consumer installs one npm dev dependency and runs `npx nitpicker`.
+The consumer installs one npm dev dependency and runs `npx nitpicker`.
 
 - The preset comes from the installed nitpicker package. Only project-owned files, such as the
   config file and the coding-standards legacy inventory, come from the analyzed commits. The legacy
@@ -204,7 +189,7 @@ Not yet addressed: ESLint plugin versions are not part of the policy hash.
 
 ## Findings cache
 
-Status: implemented for the base side. The head side is not cached across runs, because it changes
+The base side is cached. The head side is not cached across runs, because it changes
 with every edit; the base is a committed tree and cannot change under its key. The head side of an
 unfinished run is kept for a resume (see below).
 

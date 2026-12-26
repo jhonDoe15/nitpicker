@@ -5,11 +5,10 @@ import {
   GENERIC_EXCLUDE,
   GENERIC_MEMBERS,
   GENERIC_SUPERCLASS,
-  MEMBER_CYCLE_RULE,
-  SKIPPED_SUPER_RULE,
   withGeneratedMembers,
 } from './generated-members.mts';
-import { temporaryProjectMaker } from '../../__tests__/temporary-roots.mts';
+import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
+import { temporaryProjectMaker } from '../../../../core/test-support/temporary-roots.mts';
 
 type Candidate = {
   tool: string;
@@ -323,5 +322,20 @@ describe('generated equals that skips the superclass', () => {
 
     expect(reported([empty, child], SKIPPED_SUPER_RULE)).toEqual([]);
     expect(reported([base, child, config], SKIPPED_SUPER_RULE)).toEqual([]);
+  });
+});
+
+describe('generated members in the default package', () => {
+  it('follows a cycle between classes without a package, written with the lombok prefix', () => {
+    const files = {
+      'src/main/java/Order.java': '@lombok.Data\npublic class Order {\n  private Item item;\n}\n',
+      'src/main/java/Item.java': '@lombok.Data\npublic class Item {\n  private Order order;\n}\n',
+      'src/main/java/Broken.java': '{ run(); }\n',
+    };
+    const findings = withGeneratedMembers(candidates(files, MEMBER_CYCLE_RULE, FIELD), {
+      projectRoot: project(files),
+    });
+
+    expect(summary(findings)).toEqual(['Order.java:3']);
   });
 });

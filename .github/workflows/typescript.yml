@@ -11,15 +11,18 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vitest.config.mts'
+      - 'tsconfig.json'
       - 'nitpicker.config.json'
       - '.npmrc'
       - 'spec/**'
       - 'evals/**'
       - 'skills/**'
+      - 'engine/**'
       - 'Dockerfile'
       - '.dockerignore'
       - 'README.md'
       - 'LICENSE'
+      - '.github/actions/engine/**'
       - '.github/workflows/typescript.yml'
       # docs/compatibility.md is generated from these; the staleness test checks it.
       - '.github/workflows/java-e2e.yml'
@@ -100,13 +103,33 @@ jobs:
           nitpicker --all
           SMOKE
 
+  # Builds the engine once for the test, self-gate and installed jobs. Without it the lint runner, the typed fact
+  # checks, the structure analyzer and the near-duplicate search write a notice instead of checking, so their
+  # tests and the gate's own checks have nothing to check.
+  # It runs whenever either of them does, and reuses the no-LTO build and cache of java-e2e.yml.
+  engine:
+    if: >-
+      github.ref != 'refs/heads/main' || github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/engine
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: typescript-engine
+          path: engine/target/release/nitpicker-engine
+          if-no-files-found: error
+          retention-days: 1
+
   # The suite runs in parallel jobs, each on its own shard of the test files (Vitest --shard), so the
   # slowest shard sets the time instead of the whole suite. The required `test` check is the job
   # below that passes only when every shard passed. scripts/test-shards/sequencer.mts balances them.
   test-shard:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     name: test shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    needs: changes
+    needs: [changes, engine]
     runs-on: ubuntu-latest
     env:
       # A shard that holds none of the selected files still runs, so the job names stay the same,
@@ -132,6 +155,13 @@ jobs:
         if: env.SHARD_RUNS == 'true'
       - run: npm ci
         if: env.SHARD_RUNS == 'true'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/target/release
+        if: env.SHARD_RUNS == 'true'
+      - run: chmod +x engine/target/release/nitpicker-engine
+        if: env.SHARD_RUNS == 'true'
       # The dependency hook tests install fixtures with the real pnpm, Yarn and Bun, whose versions
       # the fixtures pin; in CI a manager that is missing or has another version fails the test.
       - run: corepack enable
@@ -144,6 +174,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: 21
         if: env.SHARD_RUNS == 'true'
       # The selection of this run, when the changes job made one, for Vitest to intersect with its files.
@@ -206,6 +237,7 @@ jobs:
   self-gate-shard:
     if: github.ref != 'refs/heads/main'
     name: self-gate shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: engine
     runs-on: ubuntu-latest
     # A healthy shard takes about 15 minutes, nearly all of it ESLint on the two snapshots.
     timeout-minutes: 30
@@ -226,6 +258,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
       # ESLint over this repository takes about seven minutes on a CI runner and the structure
       # analyzer, which shares its shard, about five: at or over the five-minute default. The longer
       # budgets are set for CI only, in the checkout, and both snapshots run with them. Coverage and
@@ -246,6 +283,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
           SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
         run: |
           node core/cli.mts --base "$SELF_GATE_BASE" --shard-count "$SHARD_COUNT" --shard-index "$((SHARD - 1))" \
             --output "reports/shards/$((SHARD - 1))"
@@ -267,7 +305,8 @@ jobs:
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.shards != '[]'
     needs: [changes, test-shard]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Includes the wait for the end-to-end suites of the commit, at most an hour.
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -294,6 +333,29 @@ jobs:
           npx vitest --merge-reports=reports/test-blobs
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/test-results
           --reporter=json --outputFile=reports/test-results/test-report.json
+      # The end-to-end suites run in their own workflows and record what they reach. Their counts are
+      # added to the entries of the test shards, so what they cover is not reported as never run.
+      - name: Wait for the end-to-end suites of this commit
+        id: suites
+        uses: actions/github-script@v8.0.0
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        with:
+          script: |
+            const { recordedSuiteRuns } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/test-coverage/e2e/suite-runs.mts`);
+            await recordedSuiteRuns({ github, context, core, headSha: process.env.HEAD_SHA });
+      - name: Download the coverage the end-to-end suites recorded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ steps.suites.outputs.runs }}
+        run: |
+          for id in $RUNS; do
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --pattern 'e2e-coverage-*' --dir "reports/e2e-coverage/$id" ||
+              echo "::warning::Run $id has no end-to-end coverage"
+          done
+      - run: >-
+          node scripts/test-coverage/e2e/add-recorded.mts
+          reports/test-results/coverage-final.json reports/e2e-coverage
       # A push run of this workflow on the base commit recorded the base test results: reading them
       # lets the gate compare coverage with the base instead of judging the base as not run. A push
       # run records the whole suite, so this is done only when the head ran the whole suite too
@@ -314,6 +376,7 @@ jobs:
             blobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("test-blob-")) and (.expired | not))] | length')
             if [ "$shards" -gt 0 ] && [ "$shards" = "$blobs" ]; then
               echo "run=$id" >> "$GITHUB_OUTPUT"
+              git show "$base:package-lock.json" | jq -r '"vitest=\(.packages["node_modules/vitest"].version)"' >> "$GITHUB_OUTPUT"
               break
             fi
           done
@@ -325,10 +388,14 @@ jobs:
           merge-multiple: true
           run-id: ${{ steps.base-run.outputs.run }}
           github-token: ${{ github.token }}
+      # Vitest merges only blobs of its own version, and the base can have an older one.
       - name: Merge the base test results
         if: steps.base-run.outputs.run != ''
+        env:
+          BASE_VITEST: ${{ steps.base-run.outputs.vitest }}
         run: >-
-          npx vitest --merge-reports=reports/base-test-blobs
+          npx --yes --package "vitest@$BASE_VITEST" --package "@vitest/coverage-v8@$BASE_VITEST"
+          vitest --merge-reports=reports/base-test-blobs
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/base-test-results
           --reporter=json --outputFile=reports/base-test-results/test-report.json
       - name: nitpicker coverage and CRAP on the recorded test results
@@ -346,12 +413,116 @@ jobs:
           path: reports/self-gate-tests
           if-no-files-found: ignore
 
+  # The engine and the helpers this repository ships in other languages are projects of their own with their own
+  # preset (a nitpicker.config.json in each folder), held to the changed code like the gate above.
+  # A project runs only when its folder changed. Mutation testing is off, as for the rest.
+  self-gate-helpers:
+    if: github.ref != 'refs/heads/main'
+    name: self-gate ${{ matrix.project }}
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [engine, languages/go/inspect, languages/go/lint, languages/java, languages/python]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The merge base with the target branch must be reachable.
+          fetch-depth: 0
+      - name: Run only when the folder changed
+        id: changed
+        env:
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          base=$(git merge-base "$SELF_GATE_BASE" HEAD)
+          if [ ! -f "$PROJECT/nitpicker.config.json" ]; then
+            echo "::error::$PROJECT has no nitpicker.config.json: remove it from this job's matrix too."
+            exit 1
+          fi
+          # The change that adds a project has no project on the base to compare with.
+          git cat-file -e "$base:$PROJECT/nitpicker.config.json" || exit 0
+          sources=("$PROJECT")
+          # The Java helpers share languages/java with the TypeScript adapters, and their tests read the engine's.
+          if [ "$PROJECT" = languages/java ]; then
+            sources=("$PROJECT/gradle" "$PROJECT/helper-tests" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json" engine/tests/fixtures/cpd engine/tests/fixtures/cpd-errors engine/tests/fixtures/java-structure engine/tests/expected/cpd.txt engine/tests/expected/java-structure.json engine/tests/expected/java-structure-classes.json)
+          fi
+          if ! git diff --quiet "$base" HEAD -- "${sources[@]}"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7.1.0
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+        if: steps.changed.outputs.run == 'true'
+      - uses: actions/setup-go@v7.0.0
+        if: steps.changed.outputs.run == 'true' && startsWith(matrix.project, 'languages/go/')
+        with:
+          go-version: '1.27'
+          cache: false
+      # rust-toolchain.toml names the version; the clippy and the rustfmt of that version check the engine.
+      - name: Install clippy and rustfmt
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'engine'
+        working-directory: engine
+        run: rustup component add clippy rustfmt
+      - uses: taiki-e/install-action@v2.77.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'engine'
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete
+      - uses: actions/setup-python@v7.1.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v6.1.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/java'
+        with:
+          distribution: temurin
+          verify-signature: true
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/java'
+        with:
+          gradle-version: 8.14.3
+          # Keep the MIT implementation; v6 defaults to a proprietary provider.
+          cache-provider: basic
+      - uses: actions/download-artifact@v8.0.2
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: typescript-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
+        if: steps.changed.outputs.run == 'true'
+      - run: pip install -c .github/python-e2e-constraints.txt coverage mypy ruff
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
+      - name: nitpicker on the helper project
+        if: steps.changed.outputs.run == 'true'
+        working-directory: ${{ matrix.project }}
+        env:
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
+          # Only the engine uses cargo. Its program and its unit tests take 5 to 6 GB each to compile, so one at a time.
+          CARGO_BUILD_JOBS: 1
+          CARGO_INCREMENTAL: 0
+          SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
+        run: node "$GITHUB_WORKSPACE/core/cli.mts" --base "$SELF_GATE_BASE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure() && steps.changed.outputs.run == 'true'
+        with:
+          name: self-gate-helpers-${{ strategy.job-index }}
+          path: ${{ matrix.project }}/reports/quality
+          if-no-files-found: ignore
+          overwrite: true
+
   # The required check. It runs when a shard failed or was cancelled too (`always()`), since GitHub
   # counts a skipped required check as passed: it reports the findings of every shard together, and
   # a shard without a report fails the aggregation. It also fails when the self-gate-tests job failed.
   self-gate:
     if: always() && github.ref != 'refs/heads/main'
-    needs: [self-gate-shard, self-gate-tests]
+    needs: [self-gate-shard, self-gate-tests, self-gate-helpers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -390,11 +561,23 @@ jobs:
             echo "::error::The self-gate-tests job (coverage and CRAP) ended with: $RESULT"
             exit 1
           fi
+      - name: The helper projects passed
+        env:
+          RESULT: ${{ needs.self-gate-helpers.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The self-gate-helpers jobs ended with: $RESULT"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: nitpicker-report
           path: reports/nitpicker
+      # The gate type-checks the source roots only; this covers every `.mts` file of tsconfig.json.
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
 
   # Packs the tarball and installs it into consumer projects (hoisted, nested and linked layouts, and
   # one on TypeScript 7), then runs the gate from node_modules the way a user does. It catches what the
@@ -403,6 +586,7 @@ jobs:
   # oldest supported version; its bundled npm 10 installs the repository from the lockfile.
   installed:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
+    needs: engine
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -417,4 +601,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      # The packed tarball carries the engine under engine/bin/<platform>-<arch>/, where a release
+      # puts its prebuilt binaries; without one the consumer gets engine notices instead of lint.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/bin/linux-x64
+      - run: chmod +x engine/bin/linux-x64/nitpicker-engine
       - run: npm run test:installed

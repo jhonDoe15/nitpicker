@@ -4,14 +4,10 @@ import { once } from 'node:events';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import {
-  installShutdownHandlers,
-  signalChildProcess,
-  trackChild,
-  untrackChild,
-} from './children.mts';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { signalChildProcess, stopActiveChildren, trackChild, untrackChild } from './children.mts';
 import { openedIfPresent, type RunningTask, startHostedTask } from './host-pool.mts';
+import { endIdleHosts, endJob, keepIdleHosts, startJob } from './idle-hosts.mts';
 
 type Outcome = {
   readonly status: unknown;
@@ -35,6 +31,18 @@ const echoRunner = script(
   output.stdout.write(\`\${process.pid} \${environment.PROBE ?? 'unset'} \${process.cwd()}\\n\`);
   output.stderr.write(\`warn \${args[0]}\\n\`);
   return Number(args[1] ?? 0);
+}
+`,
+);
+
+const otherRunner = script('other-runner.mjs', "export { hostedRun } from './echo-runner.mjs';\n");
+
+const unlinkRunner = script(
+  'unlink-runner.mjs',
+  `import { unlinkSync } from 'node:fs';
+export async function hostedRun([file]) {
+  unlinkSync(file);
+  return 0;
 }
 `,
 );
@@ -113,7 +121,7 @@ async function runHosted(
 ): Promise<Outcome> {
   const stdoutFile = emptyStdoutFile();
   const run = startHostedTask({ command: process.execPath, args, cwd: directory, env }, stdoutFile);
-  return outcomeOf(run, stdoutFile);
+  return await outcomeOf(run, stdoutFile);
 }
 
 afterAll(() => {
@@ -131,10 +139,6 @@ async function startedChild(script: string): Promise<ChildProcess> {
   return child;
 }
 
-function added<T>(before: readonly T[], after: readonly T[]): readonly T[] {
-  return after.filter((listener) => !before.includes(listener));
-}
-
 describe('analyzer child processes', () => {
   it('leaves a child that never started alone', () => {
     expect(signalChildProcess(new ChildProcess(), 'SIGTERM')).toBeUndefined();
@@ -150,39 +154,17 @@ describe('analyzer child processes', () => {
     expect(failure?.error).toBeInstanceOf(TypeError);
   });
 
-  it('stops tracked children on the first shutdown signal and kills those that stay', async () => {
+  it('stops tracked children with SIGTERM and kills those that stay', async () => {
     const child = await startedChild('trap "" TERM; echo ready; exec sleep 30');
     trackChild(child);
-    const controller = new AbortController();
-    const interruptsBefore = process.listeners('SIGINT');
-    const terminationsBefore = process.listeners('SIGTERM');
-    installShutdownHandlers(controller, { forceKillDelayMs: 50 });
-    const interrupts = added(interruptsBefore, process.listeners('SIGINT'));
-    const terminations = added(terminationsBefore, process.listeners('SIGTERM'));
     const exited = once(child, 'exit');
     try {
-      for (const listener of [...terminations, ...terminations]) {
-        listener('SIGTERM');
-      }
+      stopActiveChildren({ forceKillDelayMs: 50 });
       const closed: unknown[] = await exited;
-      const [status, signal] = closed;
 
-      expect([status, signal, controller.signal.aborted, process.exitCode]).toEqual([
-        null,
-        'SIGKILL',
-        true,
-        2,
-      ]);
-      expect([interrupts.length, terminations.length]).toEqual([1, 1]);
+      expect(closed).toEqual([null, 'SIGKILL']);
     } finally {
-      process.exitCode = undefined;
       untrackChild(child);
-      for (const listener of interrupts) {
-        process.off('SIGINT', listener);
-      }
-      for (const listener of terminations) {
-        process.off('SIGTERM', listener);
-      }
     }
   });
 });
@@ -221,6 +203,23 @@ describe('analyzer host pool', () => {
     expect(secondProbe?.split(' ')[0]).toBe(firstProbe?.split(' ')[0]);
     expect(first.stderr).toBe('warn one\n');
     expect(second.stderr).toBe('warn two\n');
+  });
+
+  it('reports no error output when the task removed the file it goes to', async () => {
+    const stdoutFile = emptyStdoutFile();
+    const args = [unlinkRunner, `${stdoutFile}.stderr`];
+    const env = { PATH: process.env['PATH'] };
+    const run = startHostedTask(
+      { command: process.execPath, args, cwd: directory, env },
+      stdoutFile,
+    );
+
+    await expect(outcomeOf(run, stdoutFile)).resolves.toEqual({
+      status: 0,
+      signal: undefined,
+      stdout: '',
+      stderr: '',
+    });
   });
 
   it('starts a fresh host after a task fails', async () => {
@@ -341,3 +340,78 @@ describe('analyzer host pool', () => {
     }
   });
 });
+
+describe('analyzer hosts of a project worker', () => {
+  it('keeps an idle host past its idle exit while a job runs, for the next task', async () => {
+    keepIdleHosts({ maxIdle: 2, lingerMs: 5_000, memory: undefined });
+    startJob();
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const first = await runHosted([echoRunner, 'first', '0']);
+      vi.advanceTimersByTime(60_000);
+      vi.useRealTimers();
+      const second = await runHosted([echoRunner, 'second', '0']);
+      const pidOf = (outcome: Outcome): string | undefined =>
+        outcome.stdout.split('\n')[1]?.split(' ')[0];
+
+      expect(pidOf(first)).toMatch(/^\d+$/u);
+      expect(pidOf(second)).toBe(pidOf(first));
+    } finally {
+      vi.useRealTimers();
+      endIdleHosts();
+      keepIdleHosts(undefined);
+      endJob();
+    }
+  });
+
+  it('gives each kind of check to the host that has done it before', async () => {
+    const works = [
+      [echoRunner, 'check', '0', '--kind', 'format'],
+      [echoRunner, 'check', '0', '--kind', 'types'],
+      [echoRunner, 'check', '0'],
+      [otherRunner, 'check', '0'],
+    ];
+    const { before, after } = await inOneJob(async () => {
+      const first = await Promise.all(works.map((work) => hostOf(work)));
+      const later: (string | undefined)[] = [];
+      for (const work of works) {
+        later.push(await hostOf(work), await hostOf(work));
+      }
+      return { before: first, after: later };
+    });
+
+    expect(new Set(before).size).toBe(4);
+    expect(after).toEqual(before.flatMap((pid) => [pid, pid]));
+  });
+
+  it('gives work that a host refused to run to another idle host next', async () => {
+    const [refusing, other, next] = await inOneJob(async () => {
+      const both = await Promise.all([
+        hostOf([echoRunner, 'graph', '0']),
+        hostOf([otherRunner, 'graph', '0']),
+      ]);
+      const refused = await hostOf([echoRunner, 'graph', '75']);
+      expect(refused).toBe(both[0]);
+      return [...both, await hostOf([echoRunner, 'graph', '0'])];
+    });
+
+    expect(refusing).not.toBe(other);
+    expect(next).toBe(other);
+  });
+});
+
+async function hostOf(args: readonly string[]): Promise<string | undefined> {
+  return (await runHosted(args)).stdout.split('\n')[1]?.split(' ')[0];
+}
+
+async function inOneJob<Result>(job: () => Promise<Result>): Promise<Result> {
+  keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory: undefined });
+  startJob();
+  try {
+    return await job();
+  } finally {
+    endIdleHosts();
+    keepIdleHosts(undefined);
+    endJob();
+  }
+}

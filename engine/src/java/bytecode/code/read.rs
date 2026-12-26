@@ -16,7 +16,9 @@ pub(super) struct Labels {
 impl Labels {
     /// `createLabel` and `createDebugLabel`: an offset outside `0..=code length` fails as the array access does.
     pub fn create(&mut self, offset: i64) -> Read<()> {
-        let slot = usize::try_from(offset).ok().and_then(|offset| self.nodes.get_mut(offset));
+        let slot = usize::try_from(offset)
+            .ok()
+            .and_then(|offset| self.nodes.get_mut(offset));
         slot.ok_or(Malformed("label outside the code"))?.get_or_insert(NO_NODE);
         Ok(())
     }
@@ -53,8 +55,42 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
     if length > size.saturating_sub(12) || length > pool.data.len().saturating_sub(start) {
         return Err(Malformed("code longer than its attribute"));
     }
-    let mut code = Code { max_stack: pool.u2(at)?, max_locals: pool.u2(at + 2)?, ..Code::default() };
-    let mut labels = Labels { nodes: vec![None; length + 1] };
+    let mut code = Code {
+        max_stack: pool.u2(at)?,
+        max_locals: pool.u2(at + 2)?,
+        ..Code::default()
+    };
+    let mut labels = Labels {
+        nodes: vec![None; length + 1],
+    };
+    let decoded = decoded(pool, start, &mut labels)?;
+    code.try_catch = try_catch(pool, start + length, &mut labels)?;
+    let after = start + length + 2 + 8 * code.try_catch.len();
+    let mut tables = attributes(pool, after, options, &mut labels)?;
+    if options.skip_debug {
+        tables.lines.clear();
+    }
+    if let Some(map) = &tables.stack_map {
+        map.uninitialized_labels(pool, start, &mut labels)?;
+    }
+    let mut emitter = Emitter {
+        pool,
+        labels: &mut labels,
+        nodes: &mut code.nodes,
+        lines: tables.lines.into_iter().peekable(),
+        stack_map: tables.stack_map,
+    };
+    emitter.emit(decoded)?;
+    if let Some(table) = tables.variables {
+        code.locals = variables(pool, table, tables.variable_types)?;
+    }
+    resolve(&mut code, &labels)?;
+    Ok(code)
+}
+
+/// Each instruction with its offset; the offsets it jumps to get a label.
+fn decoded(pool: &Pool, start: usize, labels: &mut Labels) -> Read<Vec<(usize, super::Insn)>> {
+    let length = labels.code_length();
     let mut decoded = Vec::new();
     let mut offset = 0;
     while offset < length {
@@ -62,26 +98,34 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
         match &insn.operand {
             Operand::Jump(target) => labels.create(i64::from(*target))?,
             Operand::Switch(switch) => {
-                labels.create(i64::from(switch.default))?;
-                switch.targets.iter().try_for_each(|target| labels.create(i64::from(*target)))?;
+                for target in std::iter::once(&switch.default).chain(&switch.targets) {
+                    labels.create(i64::from(*target))?;
+                }
             }
             _ => {}
         }
         decoded.push((offset, insn));
         offset += size;
     }
-    let mut at = start + length;
+    Ok(decoded)
+}
+
+/// The exception table at `at`; the bounds and handler of each entry get a label.
+fn try_catch(pool: &Pool, mut at: usize, labels: &mut Labels) -> Read<Vec<TryCatch>> {
+    let mut found = Vec::new();
     for _ in 0..pool.u2(at)? {
         let range = [pool.u2(at + 2)?, pool.u2(at + 4)?, pool.u2(at + 6)?].map(u32::from);
         range.iter().try_for_each(|offset| labels.create(i64::from(*offset)))?;
         let kind = pool.optional_text(pool.entry(pool.u2(at + 8)?)?)?;
-        code.try_catch.push(TryCatch { start: range[0], end: range[1], handler: range[2], kind });
+        found.push(TryCatch {
+            start: range[0],
+            end: range[1],
+            handler: range[2],
+            kind,
+        });
         at += 8;
     }
-    let tables = attributes(pool, at + 2, options, &mut labels)?;
-    emit(pool, start, decoded, tables, options, &mut labels, &mut code)?;
-    resolve(&mut code, &labels)?;
-    Ok(code)
+    Ok(found)
 }
 
 /// The attributes of the `Code` attribute at `at` (its `attributes_count`), with the labels they create.
@@ -123,59 +167,61 @@ fn attributes(pool: &Pool, at: usize, options: Options, labels: &mut Labels) -> 
     Ok(tables)
 }
 
-/// The second pass of `readCode`: for each instruction its label and lines, then its frames, then the instruction.
-fn emit(
-    pool: &Pool,
-    start: usize,
-    decoded: Vec<(usize, super::Insn)>,
-    mut tables: Tables,
-    options: Options,
-    labels: &mut Labels,
-    code: &mut Code,
-) -> Read<()> {
-    if let Some(map) = &tables.stack_map {
-        map.uninitialized_labels(pool, start, labels)?;
-    }
-    let mut next_line = 0;
-    for (offset, insn) in decoded {
-        if labels.nodes[offset].is_some() {
-            let label = code.nodes.len() as u32;
-            labels.nodes[offset] = Some(label);
-            code.nodes.push(Node::Label);
-            while next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) < offset {
-                next_line += 1;
+struct Emitter<'a, L: Iterator<Item = (u16, u16)>> {
+    pool: &'a Pool<'a>,
+    labels: &'a mut Labels,
+    nodes: &'a mut Vec<Node>,
+    lines: std::iter::Peekable<L>,
+    stack_map: Option<StackMap>,
+}
+
+impl<L: Iterator<Item = (u16, u16)>> Emitter<'_, L> {
+    /// The second pass of `readCode`: for each instruction its label and lines, then its frames, then the instruction.
+    fn emit(&mut self, decoded: Vec<(usize, super::Insn)>) -> Read<()> {
+        for (offset, insn) in decoded {
+            if self.labels.nodes[offset].is_some() {
+                self.label(offset);
             }
-            let mut lined = false;
-            while !options.skip_debug && next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) == offset {
-                let line = tables.lines[next_line].1;
-                lined |= line != 0;
-                if lined {
-                    code.nodes.push(Node::Line { line, start: label });
-                }
-                next_line += 1;
+            self.frames(offset)?;
+            self.nodes.push(Node::Insn(insn));
+        }
+        let end = self.labels.code_length();
+        if self.labels.nodes[end].is_some() {
+            self.labels.nodes[end] = Some(self.nodes.len() as u32);
+            self.nodes.push(Node::Label);
+        }
+        Ok(())
+    }
+
+    /// The label at an offset, then its lines from the first that is not zero on.
+    fn label(&mut self, offset: usize) {
+        let start = self.nodes.len() as u32;
+        self.labels.nodes[offset] = Some(start);
+        self.nodes.push(Node::Label);
+        while self.lines.next_if(|(at, _)| usize::from(*at) < offset).is_some() {}
+        let mut lined = false;
+        while let Some((_, line)) = self.lines.next_if(|(at, _)| usize::from(*at) == offset) {
+            lined |= line != 0;
+            if lined {
+                self.nodes.push(Node::Line { line, start });
             }
         }
-        while let Some(map) = tables.stack_map.as_mut().filter(|map| map.offset == offset as i64 || map.offset == -1) {
+    }
+
+    fn frames(&mut self, offset: usize) -> Read<()> {
+        let due = |map: &&mut StackMap| map.offset == offset as i64 || map.offset == -1;
+        while let Some(map) = self.stack_map.as_mut().filter(due) {
             if map.offset != -1 {
-                code.nodes.push(Node::Frame { kind: map.kind() });
+                self.nodes.push(Node::Frame { kind: map.kind() });
             }
             if map.exhausted() {
-                tables.stack_map = None;
+                self.stack_map = None;
             } else {
-                map.advance(pool, labels)?;
+                map.advance(self.pool, self.labels)?;
             }
         }
-        code.nodes.push(Node::Insn(insn));
+        Ok(())
     }
-    let end = labels.code_length();
-    if labels.nodes[end].is_some() {
-        labels.nodes[end] = Some(code.nodes.len() as u32);
-        code.nodes.push(Node::Label);
-    }
-    if let Some(table) = tables.variables {
-        code.locals = variables(pool, table, tables.variable_types)?;
-    }
-    Ok(())
 }
 
 /// The `LocalVariableTable` entries; the signature comes from the last matching `LocalVariableTypeTable` entry.
@@ -195,7 +241,14 @@ fn variables(pool: &Pool, table: usize, types: Option<usize>) -> Read<Vec<LocalV
         };
         let end = u32::from(start) + u32::from(pool.u2(at + 2)?);
         let (name, desc) = (pool.text(at + 4)?, pool.text(at + 6)?);
-        found.push(LocalVariable { name, desc, signature, start: u32::from(start), end, index });
+        found.push(LocalVariable {
+            name,
+            desc,
+            signature,
+            start: u32::from(start),
+            end,
+            index,
+        });
     }
     Ok(found)
 }
@@ -204,8 +257,14 @@ fn variables(pool: &Pool, table: usize, types: Option<usize>) -> Read<Vec<LocalV
 fn resolve(code: &mut Code, labels: &Labels) -> Read<()> {
     for node in &mut code.nodes {
         match node {
-            Node::Insn(super::Insn { operand: Operand::Jump(target), .. }) => *target = labels.node(*target)?,
-            Node::Insn(super::Insn { operand: Operand::Switch(switch), .. }) => {
+            Node::Insn(super::Insn {
+                operand: Operand::Jump(target),
+                ..
+            }) => *target = labels.node(*target)?,
+            Node::Insn(super::Insn {
+                operand: Operand::Switch(switch),
+                ..
+            }) => {
                 let switch = Arc::get_mut(switch).ok_or(Malformed("shared switch"))?;
                 switch.default = labels.node(switch.default)?;
                 for target in &mut switch.targets {
@@ -216,7 +275,11 @@ fn resolve(code: &mut Code, labels: &Labels) -> Read<()> {
         }
     }
     for block in &mut code.try_catch {
-        (block.start, block.end, block.handler) = (labels.node(block.start)?, labels.node(block.end)?, labels.node(block.handler)?);
+        (block.start, block.end, block.handler) = (
+            labels.node(block.start)?,
+            labels.node(block.end)?,
+            labels.node(block.handler)?,
+        );
     }
     for local in &mut code.locals {
         local.start = labels.node(local.start).unwrap_or(NOT_IN_LIST);

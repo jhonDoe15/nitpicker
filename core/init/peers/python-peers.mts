@@ -1,19 +1,16 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import {
-  readFileEntries,
-  requirementFiles,
-} from '../../../languages/python/catalog/python-project.mts';
 import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { readFileEntries, requirementFiles } = DESCRIPTORS.python.init;
 
 type PythonTools = { readonly testRunner?: string; readonly typeChecker?: string };
 
 const entriesOf: (projectRoot: string, files: readonly string[]) => (readonly [string, string])[] =
   readFileEntries;
 const requirementFilesOf: (projectRoot: string) => string[] = requirementFiles;
-
-const escaped: (value: string) => string = escapeRegExp;
 
 const MUTMUT = 'mutmut>=3,<4';
 const RUNNER_PEERS: Readonly<Record<string, readonly string[]>> = {
@@ -50,11 +47,11 @@ export function requiredPythonPeers({ testRunner, typeChecker }: PythonTools): s
 }
 
 function distributionName(requirement: string): string {
-  return /^[A-Za-z0-9_.-]+/u.exec(requirement)?.[0] ?? '';
+  return textOf(/^[A-Za-z0-9_.-]+/u.exec(requirement)?.[0]);
 }
 
 function namePattern(name: string): RegExp {
-  const parts = name.split(/[-_.]+/u).map((part) => escaped(part));
+  const parts = name.split(/[-_.]+/u).map((part) => escapeRegExp(part));
   return new RegExp(parts.join('[-_.]'), 'u');
 }
 

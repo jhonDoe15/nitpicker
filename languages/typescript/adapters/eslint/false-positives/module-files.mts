@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { JAVASCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const ts = typescriptApi();
 
@@ -17,7 +18,7 @@ export function moduleFile(fromFile: string, specifier: string): string | undefi
     return undefined;
   }
   const base = path.resolve(path.dirname(fromFile), specifier);
-  const stem = base.replace(/\.[cm]?jsx?$/u, '');
+  const stem = base.replace(JAVASCRIPT_FILE, '');
   const candidates = [
     ...MODULE_SUFFIXES.map((suffix) => `${base}${suffix}`),
     ...MODULE_SUFFIXES.slice(1).map((suffix) => `${stem}${suffix}`),

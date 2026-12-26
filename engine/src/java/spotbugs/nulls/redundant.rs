@@ -42,9 +42,7 @@ fn successors(cfg: &Cfg, block: usize) -> Vec<usize> {
 }
 
 fn passes_on(cfg: &Cfg, block: usize) -> bool {
-    cfg.blocks[block].steps.is_empty()
-        && matches!(cfg.blocks[block].exit, Exit::Jump(_))
-        && block != cfg.end
+    cfg.blocks[block].steps.is_empty() && matches!(cfg.blocks[block].exit, Exit::Jump(_)) && block != cfg.end
 }
 
 /// The first block on the way that does something, past blocks that only pass on.
@@ -77,8 +75,7 @@ fn throws(cfg: &Cfg, mut block: usize) -> bool {
         let current = &cfg.blocks[block];
         if let Some(first) = current.steps.first() {
             const THROWING: &[&str] = &["throw_statement", "assert_statement"];
-            return THROWING.contains(&first.kind())
-                || crate::engine::source::ancestor(*first, THROWING).is_some();
+            return THROWING.contains(&first.kind()) || crate::engine::source::ancestor(*first, THROWING).is_some();
         }
         match current.exit {
             Exit::Jump(to) => block = to,
@@ -102,7 +99,7 @@ pub fn way(cfg: &Cfg, dead: usize) -> Way {
 /// The priority SpotBugs gives, if it reports it at all at medium priority.
 fn priority(kind: Kind, way: &Way) -> Option<u8> {
     match (kind, way) {
-        (Kind::Dereferenced, Way::Own) | (Kind::Proved, Way::Own) => Some(1),
+        (Kind::Dereferenced | Kind::Proved, Way::Own) => Some(1),
         (Kind::Dereferenced, _) | (Kind::Proved, Way::Empty) => Some(2),
         (Kind::Created, Way::Own) => Some(2),
         _ => None,
@@ -114,9 +111,7 @@ fn returned(node: Node) -> bool {
     while let Some(above) = parent(inner) {
         match above.kind() {
             "parenthesized_expression" | "cast_expression" => inner = above,
-            "ternary_expression" if above.child_by_field_name("condition") != Some(inner) => {
-                inner = above
-            }
+            "ternary_expression" if above.child_by_field_name("condition") != Some(inner) => inner = above,
             "return_statement" => return true,
             _ => return false,
         }
@@ -188,9 +183,8 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
     loop {
         let part = cursor.node();
         let inside = around.last().copied().flatten();
-        let elsewhere = inside.is_some_and(|nested| {
-            !(nested.start_byte() <= node.start_byte() && node.end_byte() <= nested.end_byte())
-        });
+        let elsewhere = inside
+            .is_some_and(|nested| !(nested.start_byte() <= node.start_byte() && node.end_byte() <= nested.end_byte()));
         let call = part.kind() == "method_invocation" && part.end_byte() <= offset && !elsewhere;
         let mark = if call {
             Some((
@@ -204,7 +198,11 @@ pub fn line_before(context: &Context, node: Node, offset: usize) -> usize {
             last = (at, line);
         }
         if cursor.goto_first_child() {
-            around.push(if matches!(part.kind(), "class_body" | "lambda_expression") { Some(part) } else { inside });
+            around.push(if matches!(part.kind(), "class_body" | "lambda_expression") {
+                Some(part)
+            } else {
+                inside
+            });
             continue;
         }
         while !cursor.goto_next_sibling() {
@@ -230,10 +228,18 @@ fn place_of(label: &str, named: &paths::Path) -> String {
 fn place_made_by(context: &Context, unit: &Unit, label: &str, named: &paths::Path, producer: Option<&str>) -> String {
     let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
     if named.field {
-        let shown = named.full.strip_prefix(&format!("{package}.")).filter(|_| !package.is_empty()).unwrap_or(&named.full);
+        let shown = named
+            .full
+            .strip_prefix(&format!("{package}."))
+            .filter(|_| !package.is_empty())
+            .unwrap_or(&named.full);
         format!("member:{}|{package}@{shown}", named.full)
     } else {
-        format!("{}|{package}@{}", super::super::place::variable(producer.unwrap_or(label), &named.shown), named.shown)
+        format!(
+            "{}|{package}@{}",
+            super::super::place::variable(producer.unwrap_or(label), &named.shown),
+            named.shown
+        )
     }
 }
 
@@ -261,11 +267,8 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
         else {
             continue;
         };
-        let sides = [
-            node.child_by_field_name("left"),
-            node.child_by_field_name("right"),
-        ]
-        .map(|side| side.map(paths::strip));
+        let sides =
+            [node.child_by_field_name("left"), node.child_by_field_name("right")].map(|side| side.map(paths::strip));
         let [Some(left), Some(right)] = sides else {
             continue;
         };
@@ -277,11 +280,7 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
         if !unit.nonnull_calls.contains_key(&call.id()) {
             continue;
         }
-        let dead = if operator.kind() == "==" {
-            holds
-        } else {
-            fails
-        };
+        let dead = if operator.kind() == "==" { holds } else { fails };
         let own = way(&unit.cfg, dead) == Way::Own;
         let entry = ways.entry(node.id()).or_insert_with(|| {
             order.push(node.id());
@@ -293,22 +292,17 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
         let (node, call, own) = ways[&id];
         if own {
             let name = &unit.nonnull_calls[&call.id()];
-            let message =
-                format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
+            let message = format!("Redundant nullcheck of {name}, which is known to be non-null in {label}");
             let listed = vec![name.clone(), label.to_string()];
-            let package = super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
+            let package =
+                super::super::names::package_of(&super::super::names::binary(context, unit.finder.class)).to_string();
             let place = format!("{}|{package}@{name}", super::super::place::function(name));
             context.report_listed(NONNULL_CHECK, node, load_line(context, node), message, place, 2, listed);
         }
     }
 }
 
-pub fn report<'a>(
-    context: &Context<'a>,
-    unit: &Unit<'_, 'a>,
-    flow: &Flow<'_, '_, 'a>,
-    label: &str,
-) {
+pub fn report<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>, label: &str) {
     calls(context, unit, flow, label);
     let cfg = &unit.cfg;
     let mut seen = HashSet::new();
@@ -335,11 +329,7 @@ pub fn report<'a>(
             continue;
         };
         let null_dead = state.tag == NONNULL;
-        let dead = if null_holds == null_dead {
-            holds
-        } else {
-            fails
-        };
+        let dead = if null_holds == null_dead { holds } else { fails };
         let way = way(cfg, dead);
         let named = &unit.finder.all[if state.same == copies::NONE {
             test.path
@@ -371,15 +361,25 @@ pub fn report<'a>(
         };
         let candidate = Candidate {
             rank,
-            place: place_made_by(context, unit, label, named, flow.origins.get(origin.value as usize).and_then(|made| made.producer.as_deref()).or(origin.producer.as_deref())),
+            place: place_made_by(
+                context,
+                unit,
+                label,
+                named,
+                flow.origins
+                    .get(origin.value as usize)
+                    .and_then(|made| made.producer.as_deref())
+                    .or(origin.producer.as_deref()),
+            ),
             node: *node,
             line,
             name: name.clone(),
             full: full.clone(),
         };
-        if found.get(&origin.value).is_none_or(|(_, known)| {
-            (rank, node.start_byte()) < (known.rank, known.node.start_byte())
-        }) {
+        if found
+            .get(&origin.value)
+            .is_none_or(|(_, known)| (rank, node.start_byte()) < (known.rank, known.node.start_byte()))
+        {
             found.insert(origin.value, (state.origin, candidate));
         }
     }
@@ -400,22 +400,25 @@ pub fn report<'a>(
         let origin = &flow.origins[key as usize];
         if origin.kind == Kind::Dereferenced {
             let at = flow.dereferenced.get(&key).copied().unwrap_or(node);
-            let message = format!(
-                "Nullcheck of {name} at line {line} of value previously dereferenced in {label}"
-            );
+            let message = format!("Nullcheck of {name} at line {line} of value previously dereferenced in {label}");
             let listed = vec![name, format!("line {line}"), label.to_string()];
             context.report_listed(WOULD_THROW, at, context.line(at), message, place, rank, listed);
         } else {
             let message = format!("Redundant nullcheck of {full}, which is known to be non-null in {label}");
-            context.report_listed(NONNULL_CHECK, node, line, message, place, rank, vec![full, label.to_string()]);
+            context.report_listed(
+                NONNULL_CHECK,
+                node,
+                line,
+                message,
+                place,
+                rank,
+                vec![full, label.to_string()],
+            );
         }
     }
     let mut resource_copies: HashMap<usize, Vec<u8>> = HashMap::new();
     for (node, _, _, state) in &flow.resource_checks {
-        resource_copies
-            .entry(node.id())
-            .or_default()
-            .push(state.tag);
+        resource_copies.entry(node.id()).or_default().push(state.tag);
     }
     let mut seen_resources = HashSet::new();
     for (node, path, try_body, state) in &flow.resource_checks {
@@ -461,7 +464,8 @@ pub fn report<'a>(
         if !named.insert(*origin) {
             continue;
         }
-        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line and place.
+        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line
+        // and place.
         let place = match flow.origins[*origin].name.as_deref() {
             Some(name) => super::super::place::variable(label, name),
             None => super::super::place::value(context, label, *node),

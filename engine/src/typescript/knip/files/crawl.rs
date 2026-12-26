@@ -15,7 +15,10 @@ pub fn glob(cwd: &str, patterns: &[String], ignore: &[String]) -> Option<Vec<Str
     if cwd.contains(['(', ')', '[', ']', '{', '}', '*', '?', '|', '\\', '!', '+', '@']) {
         return None;
     }
-    let mut root = Root { path: cwd.to_string(), common: None };
+    let mut root = Root {
+        path: cwd.to_string(),
+        common: None,
+    };
     let mut ignores = Vec::new();
     for pattern in ignore {
         if !pattern.is_empty() && (!pattern.starts_with('!') || pattern[1..].starts_with('(')) {
@@ -42,7 +45,12 @@ pub fn glob(cwd: &str, patterns: &[String], ignore: &[String]) -> Option<Vec<Str
         return None;
     }
     let mut found = Vec::new();
-    let crawler = Crawler { start: cwd.len() + 1, matcher: &matcher, ignorer: &ignorer, partial: &partial };
+    let crawler = Crawler {
+        start: cwd.len() + 1,
+        matcher: &matcher,
+        ignorer: &ignorer,
+        partial: &partial,
+    };
     crawler.walk(&crawl_root, &mut found)?;
     Some(found)
 }
@@ -59,7 +67,11 @@ fn normalize_pattern(pattern: &str, cwd: &str, root: &mut Root, is_ignore: bool)
     }
     let mut result = pattern.strip_suffix('/').unwrap_or(pattern).to_string();
     let unescaped: String = strip_escaping_backslashes(&result);
-    result = if unescaped.starts_with('/') { posix_relative(cwd, &result) } else { normalize(&result) };
+    result = if unescaped.starts_with('/') {
+        posix_relative(cwd, &result)
+    } else {
+        normalize(&result)
+    };
     if result.starts_with("..") || result.starts_with("/..") {
         return None;
     }
@@ -109,13 +121,20 @@ fn strip_escaping_backslashes(pattern: &str) -> String {
 /// `splitPattern`: picomatch's scanned parts, or the whole pattern.
 fn split(pattern: &str) -> Vec<String> {
     let parts = scan(pattern, true).parts;
-    if parts.is_empty() { vec![pattern.to_string()] } else { parts }
+    if parts.is_empty() {
+        vec![pattern.to_string()]
+    } else {
+        parts
+    }
 }
 
 fn partial(pattern: &str, opts: Options) -> Option<Partial> {
     let parts = split(pattern);
     Some(Partial {
-        parts: parts.into_iter().map(|part| Matcher::new(&part, opts).map(|m| (part, m))).collect::<Option<_>>()?,
+        parts: parts
+            .into_iter()
+            .map(|part| Matcher::new(&part, opts).map(|m| (part, m)))
+            .collect::<Option<_>>()?,
     })
 }
 
@@ -128,7 +147,9 @@ struct Crawler<'a> {
 
 impl Crawler<'_> {
     fn walk(&self, dir: &str, found: &mut Vec<String>) -> Option<()> {
-        let Ok(entries) = std::fs::read_dir(dir) else { return Some(()) };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return Some(());
+        };
         let mut folders = Vec::new();
         for entry in entries {
             let Ok(entry) = entry else { continue };

@@ -2,7 +2,9 @@
 //! file uses the DOM (`dom`) or may (`opaque`).
 use super::modules::{bare, string_like};
 use super::names::is_stubbable;
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -17,18 +19,14 @@ const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "global", "self", "window"];
 const TEST_API_STUBS: [&str; 2] = ["spyOn", "replaceProperty"];
 
 /// `unwrappedExpression`: the expression under parentheses, `as`, `satisfies`, `<T>` and `!`.
-pub fn unwrapped(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSTypeAssertion" | "TSSatisfiesExpression" | "TSNonNullExpression" | "ChainExpression") {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    unwrap(node, TYPE_WRAPPERS)
 }
 
 fn identifier_name(node: Node) -> Option<String> {
-    node.is("Identifier").then(|| node.name().map(|name| name.into_owned())).flatten()
+    node.is("Identifier")
+        .then(|| node.name().map(Cow::into_owned))
+        .flatten()
 }
 
 fn is_method_body(function: Node) -> bool {
@@ -48,7 +46,9 @@ fn declared_depth(node: Node) -> i32 {
                 "ChainExpression" | "ClassBody" => -1,
                 "VariableDeclaration" if !ancestor.parent().is_some_and(|parent| parent.kind().starts_with("For")) => 1,
                 "ExportNamedDeclaration" | "ExportDefaultDeclaration"
-                    if ancestor.node("declaration").is_some_and(|inner| inner.kind().ends_with("Declaration")) =>
+                    if ancestor
+                        .node("declaration")
+                        .is_some_and(|inner| inner.kind().ends_with("Declaration")) =>
                 {
                     -1
                 }
@@ -64,21 +64,30 @@ fn declared_depth(node: Node) -> i32 {
 
 fn imported_alias(node: Node) -> Option<String> {
     let imported = node.node("imported")?;
-    let name = if imported.is("Identifier") { imported.name().map(|name| name.into_owned()) } else { string_like(Some(imported)) }?;
+    let name = if imported.is("Identifier") {
+        imported.name().map(Cow::into_owned)
+    } else {
+        string_like(Some(imported))
+    }?;
     let declaration = node.parent()?;
-    let from_test_module = string_like(declaration.node("source")).is_some_and(|source| TEST_API_MODULES.contains(&source.as_str()));
-    (TEST_API_OBJECTS.contains(&name.as_str()) && from_test_module).then(|| node.node("local").and_then(identifier_name)).flatten()
+    let from_test_module =
+        string_like(declaration.node("source")).is_some_and(|source| TEST_API_MODULES.contains(&source.as_str()));
+    (TEST_API_OBJECTS.contains(&name.as_str()) && from_test_module)
+        .then(|| node.node("local").and_then(identifier_name))
+        .flatten()
 }
 
 fn variable_alias(node: Node, names: &HashSet<String>) -> Option<String> {
     let name = identifier_name(node.node("id")?)?;
     let initializer = unwrapped(node.node("init")?);
-    identifier_name(initializer).filter(|source| names.contains(source)).map(|_| name)
+    identifier_name(initializer)
+        .filter(|source| names.contains(source))
+        .map(|_| name)
 }
 
 /// `testApiNames`: `vi`, `vitest` and `jest`, and what the file imports or assigns them as, found level by level.
 pub fn test_api_names(view: &View) -> HashSet<String> {
-    let mut names: HashSet<String> = TEST_API_OBJECTS.iter().map(|name| name.to_string()).collect();
+    let mut names: HashSet<String> = TEST_API_OBJECTS.iter().map(ToString::to_string).collect();
     let mut candidates: Vec<(i32, u32, Node)> = view
         .nodes()
         .filter(|node| node.is("ImportSpecifier") || node.is("VariableDeclarator"))
@@ -86,7 +95,11 @@ pub fn test_api_names(view: &View) -> HashSet<String> {
         .collect();
     candidates.sort_by_key(|(depth, start, _)| (*depth, *start));
     for (_, _, node) in candidates {
-        let alias = if node.is("ImportSpecifier") { imported_alias(node) } else { variable_alias(node, &names) };
+        let alias = if node.is("ImportSpecifier") {
+            imported_alias(node)
+        } else {
+            variable_alias(node, &names)
+        };
         names.extend(alias);
     }
     names
@@ -103,7 +116,11 @@ fn member_name(callee: Node, call: Node) -> Option<String> {
         return None;
     }
     let property = callee.node("property")?;
-    if callee.flag("computed") { string_like(Some(property)) } else { property.name().map(|name| name.into_owned()) }
+    if callee.flag("computed") {
+        string_like(Some(property))
+    } else {
+        property.name().map(Cow::into_owned)
+    }
 }
 
 fn owner_name(callee: Node, call: Node) -> Option<String> {
@@ -115,7 +132,14 @@ fn owner_name(callee: Node, call: Node) -> Option<String> {
         return identifier_name(owner);
     }
     let dotted = owner.is("MemberExpression") && !owner.flag("computed");
-    dotted.then(|| owner.node("property").and_then(|property| property.name()).map(|name| name.into_owned())).flatten()
+    dotted
+        .then(|| {
+            owner
+                .node("property")
+                .and_then(|property| property.name())
+                .map(Cow::into_owned)
+        })
+        .flatten()
 }
 
 fn name_verdict(name: Option<&str>) -> Option<Stub> {
@@ -139,14 +163,18 @@ fn combined(verdicts: &[Option<Stub>]) -> Option<Stub> {
 }
 
 fn is_global_object(node: Option<Node>) -> bool {
-    node.map(unwrapped).and_then(identifier_name).is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_str()))
+    node.map(unwrapped)
+        .and_then(identifier_name)
+        .is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_str()))
 }
 
 fn property_verdict(property: Node) -> Option<Stub> {
     if !property.is("Property") || property.flag("computed") {
         return Some(Stub::Opaque);
     }
-    let Some(key) = property.node("key") else { return Some(Stub::Opaque) };
+    let Some(key) = property.node("key") else {
+        return Some(Stub::Opaque);
+    };
     match key.kind() {
         "Identifier" => name_verdict(key.name().as_deref()),
         "Literal" => string_like(Some(key)).map_or(Some(Stub::Opaque), |text| name_verdict(Some(&text))),
@@ -155,7 +183,9 @@ fn property_verdict(property: Node) -> Option<Stub> {
 }
 
 fn property_verdicts(argument: Option<Node>) -> Vec<Option<Stub>> {
-    let Some(literal) = argument.map(unwrapped) else { return Vec::new() };
+    let Some(literal) = argument.map(unwrapped) else {
+        return Vec::new();
+    };
     if !literal.is("ObjectExpression") {
         return vec![Some(Stub::Opaque)];
     }
@@ -175,7 +205,10 @@ fn call_verdict(call: Node, apis: &HashSet<String>) -> Option<Stub> {
     let method = member_name(callee, call);
     let owner = owner_name(callee, call);
     let arguments = call.list("arguments");
-    let (target, second) = (arguments.first().copied().flatten(), arguments.get(1).copied().flatten());
+    let (target, second) = (
+        arguments.first().copied().flatten(),
+        arguments.get(1).copied().flatten(),
+    );
     let from_test_api = owner.as_ref().is_none_or(|owner| apis.contains(owner));
     if method.as_deref() == Some("stubGlobal") && from_test_api {
         return key_verdict(target);
@@ -202,7 +235,9 @@ fn destructured_verdict(declarator: Node) -> Option<Stub> {
         .nodes("properties")
         .into_iter()
         .map(|element| {
-            let key = element.node("key").filter(|key| element.is("Property") && !element.flag("computed") && key.is("Identifier"));
+            let key = element
+                .node("key")
+                .filter(|key| element.is("Property") && !element.flag("computed") && key.is("Identifier"));
             match key {
                 Some(key) => name_verdict(key.name().as_deref()),
                 None => Some(Stub::Opaque),

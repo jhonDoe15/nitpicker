@@ -21,9 +21,9 @@ export function uninstrumentedFile(message: string): UninstrumentedFile | undefi
   }
   return {
     file: groups['file'].replaceAll('\\', '/'),
-    line: groups['line'] ?? '',
-    placer: groups['placer'] ?? '',
-    mutators: groups['mutators'] ?? '',
+    line: String(groups['line']),
+    placer: String(groups['placer']),
+    mutators: String(groups['mutators']),
   };
 }
 

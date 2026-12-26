@@ -1,21 +1,28 @@
 import { realpathSync } from 'node:fs';
 import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
-import { precedenceToolNames } from '../../java/catalog/gradle-presets.mts';
+import { parseJsonTexts } from '../../../core/tooling/runner-options/json-options.mts';
+import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { describeError } from '../../../shared/messages/error-chain.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { toolErrorRow } from '../../../core/tooling/runner-language/runner/runner-parts.mts';
+import { reportWithEngineNotices } from '../../../shared/engine/notices/notice-scope.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   CARGO_DENY_TOOL,
+  LIVE_ROOT_OPTION,
+  NESTED_PROJECTS_OPTION,
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
   RUST_LINT_TOOLS,
   RUST_PART_NAMES,
 } from '../catalog/rust-config.mts';
+import { canReuseBuild } from './execution/build-folders/reusable-build.mts';
+import { withLeasedFolder } from './execution/build-folders/leased-folder.mts';
 import { createRustContext, runRustSteps } from './rust-steps.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import type { FindingRow, RustPolicy, Spawn, ToolFailure } from './rust-types.mts';
+import type { FindingRow, RustContext, RustPolicy, Spawn } from './rust-types.mts';
 
 type Output = { write(text: string): unknown };
 
@@ -28,15 +35,13 @@ function rustRouteRule(finding: { tool: string; rule: string }): string | undefi
     : sharedRouteRule(finding);
 }
 
-function toolError({ rule, message }: ToolFailure, part: string): FindingRow {
-  return {
-    tool: part,
-    rule,
-    path: '.',
-    identity: rule,
-    message,
-    classification: 'tool-error',
-  };
+type Given = Parameters<typeof createRustContext>[0] & { readonly policy: RustPolicy };
+
+function buildContext(given: Given): RustContext {
+  const context = createRustContext(given);
+  return given.policy['buildOff'] === true || canReuseBuild(context)
+    ? context
+    : createRustContext({ ...given, policy: { ...given.policy, liveRoot: undefined } });
 }
 
 /**
@@ -56,8 +61,12 @@ export function analyzeRustSnapshot({
   spawn?: Spawn | undefined;
   part?: string | undefined;
 }): { findings: FindingRow[] } {
-  const context = createRustContext({ projectRoot, policy, environment, spawn });
-  const { findings, failures } = runRustSteps(context, policy, part);
+  const context = buildContext({ projectRoot, policy, environment, spawn });
+  const { findings, failures } = withLeasedFolder(
+    context.targetDirectory,
+    part,
+    (targetDirectory) => runRustSteps({ ...context, targetDirectory }, policy, part),
+  );
   const kept = applyFindingPolicy(findings, {
     exclude: policy.exclude ?? [],
     exceptions: policy.exceptions ?? [],
@@ -72,7 +81,7 @@ export function analyzeRustSnapshot({
   return {
     findings: [
       ...kept.map((finding) => ({ ...finding })),
-      ...failures.map((failure) => toolError(failure, part)),
+      ...failures.map((failure) => toolErrorRow(failure, part)),
     ],
   };
 }
@@ -89,19 +98,44 @@ function partOf(commandArguments: readonly string[]): { part: string; rest: stri
   return { part, rest: commandArguments.toSpliced(at, 2) };
 }
 
+function nestedProjectsOf(commandArguments: readonly string[]): {
+  nestedProjects: string[] | undefined;
+  rest: string[];
+} {
+  const at = commandArguments.indexOf(NESTED_PROJECTS_OPTION);
+  return at === -1
+    ? { nestedProjects: undefined, rest: [...commandArguments] }
+    : {
+        nestedProjects: parseJsonTexts(commandArguments[at + 1], NESTED_PROJECTS_OPTION),
+        rest: commandArguments.toSpliced(at, 2),
+      };
+}
+
+function liveRootOf(commandArguments: readonly string[]): {
+  liveRoot: string | undefined;
+  rest: string[];
+} {
+  const at = commandArguments.indexOf(LIVE_ROOT_OPTION);
+  return at === -1
+    ? { liveRoot: undefined, rest: [...commandArguments] }
+    : { liveRoot: textOf(commandArguments[at + 1]), rest: commandArguments.toSpliced(at, 2) };
+}
+
 function parseRustArguments(commandArguments: readonly string[]): {
   projectRoot: string;
   policy: RustPolicy;
   part: string;
 } {
-  const { part, rest } = partOf(commandArguments);
+  const { nestedProjects, rest: own } = nestedProjectsOf(commandArguments);
+  const { liveRoot, rest: shared } = liveRootOf(own);
+  const { part, rest } = partOf(shared);
   const { projectRoot, policy } = parseRunnerArguments(rest, {
     runner: `nitpicker ${RUST_ANALYZER_COMMAND}`,
     precedenceTools: precedenceToolNames(),
   });
   return {
     projectRoot: realpathSync(textOf(projectRoot)),
-    policy,
+    policy: { ...policy, nestedProjects, liveRoot },
     part,
   };
 }
@@ -119,7 +153,9 @@ export function runRustCli({
 }): number {
   try {
     const { projectRoot, policy, part } = parseRustArguments(commandArguments);
-    const result = analyzeRustSnapshot({ projectRoot, policy, environment, part });
+    const result = reportWithEngineNotices(() =>
+      analyzeRustSnapshot({ projectRoot, policy, environment, part }),
+    );
     stdout.write(`${JSON.stringify(result)}\n`);
     return 0;
   } catch (error) {

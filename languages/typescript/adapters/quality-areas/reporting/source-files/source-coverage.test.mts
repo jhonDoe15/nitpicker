@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import {
   COVERAGE_REPORT_PATH,
   coverageReportProblem,
@@ -59,6 +59,35 @@ describe('coverage findings of a package with its code at the project root', () 
       'index.js',
       'lib/x.js',
     ]);
+  });
+});
+
+describe('coverage findings of a fallback that can never run', () => {
+  it('does not count it, and still counts one that can', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-fallback-coverage-'));
+    roots.push(root);
+    const lines = ["text.split('/')[0] ?? '';", "text.split('/')[1] ?? '';"];
+    const file = path.join(root, 'src/parts.ts');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, lines.join('\n'));
+    const branches = lines.map((text, index) => ({
+      type: 'binary-expr',
+      loc: { start: { line: index + 1, column: 0 } },
+      locations: [0, text.lastIndexOf("'';")].map((column) => ({
+        start: { line: index + 1, column },
+      })),
+    }));
+    const coverage = {
+      [file]: { b: { 0: [1, 0], 1: [1, 0] }, branchMap: Object.fromEntries(branches.entries()) },
+    };
+    mkdirSync(path.join(root, path.dirname(COVERAGE_REPORT_PATH)), { recursive: true });
+    writeFileSync(path.join(root, COVERAGE_REPORT_PATH), JSON.stringify(coverage));
+
+    const missed = readCoverageFindings(testOptions({ projectRoot: root }), {})
+      .filter(({ rule }) => rule === 'changed-branch-coverage')
+      .map(({ message }) => /Not taken: (.*?)\./u.exec(message)?.[1]);
+
+    expect(missed).toEqual(['the right side of ?? at 2:23']);
   });
 });
 

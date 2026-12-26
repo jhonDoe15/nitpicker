@@ -1,7 +1,14 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../languages/java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../test-support/temporary-roots.mts';
 import { acquireFileLock, withWaitedLock } from './file-lock.mts';
 
 const makeRoot = temporaryRootMaker('nitpicker-lock-');
@@ -37,6 +44,30 @@ describe('a lock other processes wait for', () => {
   });
 });
 
+describe('a lock whose process id was reused', () => {
+  const REUSED = 43;
+  const owner = {
+    pid: 42,
+    isAlive: () => true,
+    identityOf: () => 'boot:2',
+  };
+
+  it('is taken over when the process that has the id now started later', () => {
+    const file = lockPath();
+    writeFileSync(file, `${String(REUSED)}\nboot:1\n`);
+
+    expect(acquireFileLock(file, owner).acquired).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe('42\nboot:2\n');
+  });
+
+  it.each(['boot:2\n', '\n', ''])('stays with the holder recorded as %j', (identity) => {
+    const file = lockPath();
+    writeFileSync(file, `${String(REUSED)}\n${identity}`);
+
+    expect(acquireFileLock(file, owner)).toEqual({ acquired: false, holder: REUSED });
+  });
+});
+
 describe('taking over a lock whose holder is gone', () => {
   const GONE = 41;
   const STEALER = 42;
@@ -61,7 +92,52 @@ describe('taking over a lock whose holder is gone', () => {
     const lock = acquireFileLock(file, { pid: STEALER, isAlive });
 
     expect(lock.acquired).toBe(true);
-    expect(readFileSync(file, 'utf8')).toBe(`${String(STEALER)}\n`);
+    expect(readFileSync(file, 'utf8').split('\n')[0]).toBe(String(STEALER));
     expect(readdirSync(path.dirname(file))).toEqual(['dependencies.lock']);
+  });
+});
+
+describe('a lock path in an unusual state', () => {
+  const GONE = 41;
+  const STEALER = 42;
+  const OTHER = 43;
+  const isAlive = (pid: number) => pid === OTHER;
+
+  it('is taken over when it leads nowhere', () => {
+    const file = lockPath();
+    symlinkSync(`${file}.gone`, file);
+
+    expect(acquireFileLock(file, { pid: STEALER, isAlive }).acquired).toBe(true);
+  });
+
+  it('reports a lock it cannot read', () => {
+    const file = lockPath();
+    mkdirSync(file);
+
+    expect(() => acquireFileLock(file, { pid: STEALER, isAlive })).toThrow('EISDIR');
+  });
+
+  it('reports a lock it cannot create', () => {
+    const file = `${lockPath()}/`;
+
+    expect(() => acquireFileLock(file, { pid: STEALER, isAlive })).toThrow('ENOENT');
+  });
+
+  it('keeps the lock a live process took while the stale one was being removed', () => {
+    const file = lockPath();
+    writeFileSync(file, `${String(GONE)}\n`);
+    const calls: number[] = [];
+    const identityOf = (pid: number) => {
+      calls.push(pid);
+      if (calls.length > 1) {
+        writeFileSync(file, `${String(OTHER)}\n`);
+      }
+      return undefined;
+    };
+
+    expect(acquireFileLock(file, { pid: STEALER, isAlive, identityOf })).toEqual({
+      acquired: false,
+      holder: OTHER,
+    });
   });
 });

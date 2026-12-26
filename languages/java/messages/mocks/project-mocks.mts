@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { MOCKED_SUBJECT_RULE, STATIC_MOCK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import {
@@ -12,8 +13,8 @@ type MockFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly location?: { readonly line: number; readonly column?: number } | undefined;
+  readonly message?: string | undefined;
+  readonly location?: { readonly line?: number; readonly column?: number } | undefined;
 };
 type MockContext = { projectRoot: string; isProject: (qualified: string) => boolean };
 
@@ -38,7 +39,7 @@ function typeAt(text: string, location: MockFinding['location']): string | undef
 }
 
 function wildcardCandidates(name: string, text: string): string[] {
-  return [...text.matchAll(WILDCARD_IMPORT)].map((match) => `${match[1] ?? ''}.${name}`);
+  return [...text.matchAll(WILDCARD_IMPORT)].map((match) => `${String(match[1])}.${name}`);
 }
 
 function projectMainFiles(projectRoot: string): Set<string> {
@@ -81,11 +82,14 @@ function projectType(
   { projectRoot, isProject }: MockContext,
 ): string | undefined {
   const text = readJavaSource(pathInside(projectRoot, finding.path));
-  const name = text === undefined ? undefined : typeAt(text, finding.location);
+  if (text === undefined) {
+    return undefined;
+  }
+  const name = typeAt(text, finding.location);
   if (name === undefined) {
     return undefined;
   }
-  const candidates = [...candidatesOf(name, text ?? ''), ...wildcardCandidates(name, text ?? '')];
+  const candidates = [...candidatesOf(name, text), ...wildcardCandidates(name, text)];
   return candidates.some(isProject) ? name.split('.').at(-1) : undefined;
 }
 
@@ -112,9 +116,14 @@ export function withProjectTypeMocks<Finding extends MockFinding>(
       return [finding];
     }
     const type = projectType(finding, context);
-    const generic = GENERIC_TYPES[finding.rule] ?? '';
+    const generic = String(GENERIC_TYPES[finding.rule]);
     return type === undefined
       ? []
-      : [{ ...finding, message: finding.message.replace(generic, `${type}, ${generic}`) }];
+      : [
+          {
+            ...finding,
+            message: textOf(finding.message).replace(generic, () => `${type}, ${generic}`),
+          },
+        ];
   });
 }

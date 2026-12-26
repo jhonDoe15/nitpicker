@@ -6,18 +6,29 @@ fn lines(source: &str) -> Vec<u64> {
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join("Cases.java"), source).expect("source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut rows: Vec<u64> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["file"].as_str().is_some_and(|file| file.ends_with("Cases.java")) && finding["rule"].as_str() == Some("DefaultLocale"))
+        .filter(|finding| {
+            finding["file"]
+                .as_str()
+                .is_some_and(|file| file.ends_with("Cases.java"))
+                && finding["rule"].as_str() == Some("DefaultLocale")
+        })
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
-    rows.sort();
+    rows.sort_unstable();
     rows
 }
 

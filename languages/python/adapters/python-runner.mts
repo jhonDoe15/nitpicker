@@ -1,7 +1,9 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { untrackTemporaryPath } from '../../../core/tooling/temporary-files.mts';
+import { realpathSync } from 'node:fs';
+import {
+  splitRunnerOptions,
+  toolErrorRow,
+  withReportRoot,
+} from '../../../core/tooling/runner-language/runner/runner-parts.mts';
 import { MUTATION_ANALYZER_NAME, PYTHON_ANALYZER_NAME } from './python-analyzer.mts';
 import { applyPythonExceptions, pythonRouteRule } from './configuration/python-exceptions.mts';
 import { readPythonFindings } from './python-reports.mts';
@@ -14,6 +16,7 @@ import {
 import {
   TROUBLESHOOTING_ANCHORS,
   testsFailAnchor,
+  withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import type { IngestedFinding } from './typed/report/report-types.mts';
@@ -23,19 +26,18 @@ import type {
   RunnerReport,
   ToolFailure,
 } from './typed/runner/runner-types.mts';
-import {
-  analyzerDeadlineMs,
-  applyFindingPolicy,
-  applyRuleHints,
-  createToolContext,
-  mutationFindings,
-  parseSharedArguments,
-  runPythonTools,
-  trackTemporaryPath,
-  withTroubleshooting,
-} from './typed/runner/runner-views.mts';
+import type { ToolContext } from './typed/context/tool-context-types.mts';
+import type { SpawnFunction } from './execution/typed/process-types.mts';
+import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
+import { applyRuleHints } from '../rules/rule-hints.mts';
+import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
+import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
+import { mutationFindings } from './mutation/python-mutation.mts';
+import { createToolContext, runPythonTools } from './python-tools.mts';
+import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
+import { reportWithEngineNotices } from '../../../shared/engine/notices/notice-scope.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 
 const UNEXPECTED_FAILURE_RULES: Readonly<Record<string, string>> = {
@@ -44,23 +46,17 @@ const UNEXPECTED_FAILURE_RULES: Readonly<Record<string, string>> = {
 };
 const PYTHON_OPTIONS = ['--live-root', '--python-settings', '--part', '--baseline-moves-file'];
 
-function toolError(
-  { rule, message }: ToolFailure,
-  part: string = PYTHON_ANALYZER_NAME,
-): IngestedFinding {
-  return {
-    tool: part,
-    rule,
-    path: '.',
-    identity: rule,
-    message,
-    classification: 'tool-error',
-  };
+function toolError(failure: ToolFailure, part: string = PYTHON_ANALYZER_NAME): IngestedFinding {
+  return toolErrorRow(failure, part);
 }
 
 const TEST_RULES = new Set([TESTS_FAILED_RULE, TESTS_FAILED_SKIPPED_RULE, TESTS_NOT_RUN_RULE]);
 
-function fixAnchor({ rule }: IngestedFinding, part: string, snapshot: string | undefined): unknown {
+function fixAnchor(
+  { rule }: IngestedFinding,
+  part: string,
+  snapshot: string | undefined,
+): string | undefined {
   if (TEST_RULES.has(rule)) {
     return testsFailAnchor(snapshot);
   }
@@ -90,7 +86,7 @@ function withFixLinks(
 function toolContext(
   { projectRoot, liveRoot, settings, policy, spawn }: RunnerOptions,
   reportRoot: string,
-): unknown {
+): ToolContext {
   return createToolContext({
     spawn,
     projectRoot,
@@ -103,7 +99,7 @@ function toolContext(
     quick: policy.quick,
     baselineRoot: policy.baselineRoot,
     conventions: policy.conventions,
-    layout: policy.layout,
+    layout: fieldsOf(policy.layout),
     policyRoot: policy.policyRoot,
     toolPrecedence: policy.toolPrecedence,
     mutationScope: policy.mutationScope,
@@ -112,19 +108,8 @@ function toolContext(
   });
 }
 
-function withReportRoot<Result>(step: (reportRoot: string) => Result): Result {
-  const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-python-'));
-  trackTemporaryPath(reportRoot);
-  try {
-    return step(reportRoot);
-  } finally {
-    rmSync(reportRoot, { recursive: true, force: true });
-    untrackTemporaryPath(reportRoot);
-  }
-}
-
-function collectMutationFindings(options: RunnerOptions): IngestedFinding[] {
-  return withReportRoot((reportRoot: string) =>
+function collectMutationFindings(options: RunnerOptions): readonly IngestedFinding[] {
+  return withReportRoot(PYTHON_ANALYZER_NAME, (reportRoot: string) =>
     applyFindingPolicy(
       applyPythonExceptions(
         applyRuleHints(mutationFindings(toolContext(options, reportRoot))),
@@ -146,7 +131,7 @@ function collectPythonFindings({
   policy,
   spawn,
 }: RunnerOptions): RunnerReport {
-  return withReportRoot((reportRoot: string) => {
+  return withReportRoot(PYTHON_ANALYZER_NAME, (reportRoot: string) => {
     const failures = runPythonTools(
       toolContext({ projectRoot, liveRoot, settings, policy, spawn }, reportRoot),
     );
@@ -205,18 +190,11 @@ export function analyzePythonSnapshot({
 }
 
 export function parsePythonArguments(argumentList: readonly string[]): ParsedArguments {
-  const own = new Map<string, string | undefined>();
-  const shared: string[] = [];
-  const remaining = argumentList.values();
-  for (const argument of remaining) {
-    if (PYTHON_OPTIONS.includes(argument)) {
-      const next = remaining.next();
-      own.set(argument, next.done === true ? undefined : next.value);
-    } else {
-      shared.push(argument);
-    }
-  }
-  const { projectRoot, policy } = parseSharedArguments(shared);
+  const { own, shared } = splitRunnerOptions(argumentList, PYTHON_OPTIONS);
+  const { projectRoot = '', policy } = parseRunnerArguments(shared, {
+    runner: 'python-runner.mjs',
+    precedenceTools: precedenceToolNames(),
+  });
   const part = own.get('--part') ?? PYTHON_ANALYZER_NAME;
   if (!(part in UNEXPECTED_FAILURE_RULES)) {
     throw new Error(`--part must be one of: ${Object.keys(UNEXPECTED_FAILURE_RULES).join(', ')}`);
@@ -232,19 +210,22 @@ export function parsePythonArguments(argumentList: readonly string[]): ParsedArg
 
 export function runPython(
   runnerArguments: readonly string[],
-  { spawn }: { readonly spawn?: unknown } = {},
+  { spawn }: { readonly spawn?: SpawnFunction | undefined } = {},
 ): RunnerReport {
   const { part, projectRoot, liveRoot, settings, policy } = parsePythonArguments(runnerArguments);
   const headPolicy = readHeadPolicyFile(process.env);
-  const { conventions, layout, history } = headPolicy;
-  return analyzePythonSnapshot({
-    part,
-    projectRoot: realpathSync(projectRoot),
-    liveRoot: realpathSync(liveRoot),
-    settings,
-    policy: { ...policy, conventions, layout, history, headPolicy },
-    spawn,
-  });
+  const { layout, history } = headPolicy;
+  const conventions = fieldsOf(headPolicy['conventions']);
+  return reportWithEngineNotices(() =>
+    analyzePythonSnapshot({
+      part,
+      projectRoot: realpathSync(projectRoot),
+      liveRoot: realpathSync(liveRoot),
+      settings,
+      policy: { ...policy, conventions, layout, history, headPolicy },
+      spawn,
+    }),
+  );
 }
 
 function main(runnerArguments: readonly string[]): void {

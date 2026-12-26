@@ -134,6 +134,13 @@ describe('dropInheritedVersions in a Git checkout', () => {
     return { projectRoot: root, sourceRoots: SOURCE_ROOTS };
   }
 
+  it('keeps a finding whose reported file is a folder', () => {
+    const root = project({ 'Order.java/Order.java': '' });
+    const onFolder = { ...finding, path: 'src/main/java/Order.java' };
+
+    expect(dropInheritedVersions([onFolder], options(root))).toEqual([onFolder]);
+  });
+
   it('looks for the superclass in the checkout, not in ignored folders or nested checkouts', () => {
     const hidden = gitCheckout(
       {
@@ -150,5 +157,26 @@ describe('dropInheritedVersions in a Git checkout', () => {
 
     expect(dropInheritedVersions([finding], options(hidden))).toEqual([finding]);
     expect(dropInheritedVersions([finding], options(visible))).toEqual([]);
+  });
+});
+
+describe('results and findings with parts left out', () => {
+  it('keeps them', () => {
+    const root = project({
+      'Child.java': 'class Child extends Parent {}\n',
+      'Parent.java': 'class Parent {}\n',
+    });
+    const bare: SarifLog = { version: '2.1.0', runs: [{ results: [{ message: {} }] }, {}] };
+    const unplaced = { tool: 'pmd', rule: 'JpaVersion', path: 'src/main/java/Child.java' };
+
+    expect([
+      dropEntityAssociations({ version: '2.1.0' }, root),
+      dropEntityAssociations(bare, root).runs,
+      dropInheritedVersions([unplaced], { projectRoot: root }),
+    ]).toEqual([
+      { version: '2.1.0', runs: [] },
+      [{ results: [{ message: {} }] }, { results: [] }],
+      [unplaced],
+    ]);
   });
 });

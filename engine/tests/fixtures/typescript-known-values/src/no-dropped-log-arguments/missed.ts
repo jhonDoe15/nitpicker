@@ -1,0 +1,11 @@
+import type pino from 'pino';
+import type { Logger } from 'winston';
+declare const config: { a: number };
+declare const text: string;
+declare const items: string[];
+declare const failure: Error;
+declare const pinoLog: pino.Logger;
+declare const maybeLog: pino.Logger | undefined;
+declare const winstonLog: Logger;
+declare const other: { info(message: string, ...values: unknown[]): void };
+pinoLog.info('loaded config', config);

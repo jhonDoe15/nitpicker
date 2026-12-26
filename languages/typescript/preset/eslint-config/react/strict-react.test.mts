@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { reactRuleIds, reactTestRuleIds, restrictedBrowserGlobals } from './react-rules.mts';
 import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from '../strict.mts';
-import { failureMessagesFor } from '../typed/lint-fixture.mts';
+import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
@@ -89,7 +89,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number | null>(null);',
   ])('allows %s only with the React scope on', (code) => {
     expect(nullMessages(reactConfig, code)).toEqual([]);
-    expect(nullMessages(strictSyntaxConfig(), code).length).toBeGreaterThan(0);
+    expect(nullMessages(strictSyntaxConfig(), code)).toHaveLength(code.split('null').length - 1);
   });
 
   it.each([
@@ -101,7 +101,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number>(undefined) ?? null;',
     'export const ref = notUseRef(null);',
   ])('still bans %s', (code) => {
-    expect(nullMessages(reactConfig, code).length).toBeGreaterThan(0);
+    expect(nullMessages(reactConfig, code)).toHaveLength(1);
   });
 
   it('names the allowed React form in the message', () => {
@@ -167,13 +167,17 @@ describe('the preset config', () => {
     expect(
       sourceRestrictedSyntax(config).every((selector) => !selector.includes('Component')),
     ).toBe(true);
-    expect(sourceRestrictedSyntax(config)).not.toHaveLength(0);
+    expect(sourceRestrictedSyntax(config)).toHaveLength(4);
   });
 
   it('turns the React scope on when package.json lists react', async () => {
     const config = await presetConfigFor({ manifest: reactManifest });
 
-    expect([...reactRuleIds, ...reactTestRuleIds]).not.toHaveLength(0);
+    expect(
+      [...reactRuleIds, ...reactTestRuleIds].filter(
+        (id) => id === 'nitpicker/hover-test-needs-keyboard',
+      ),
+    ).toEqual(['nitpicker/hover-test-needs-keyboard']);
     expect(
       [...reactRuleIds, ...reactTestRuleIds].filter((id) => !ruleIdsOf(config).has(id)),
     ).toEqual([]);

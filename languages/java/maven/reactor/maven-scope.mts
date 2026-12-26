@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { affectedModules as untypedAffectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
+import { affectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
 
 type ScopeModule = {
   readonly coordinates: string;
@@ -24,11 +24,6 @@ type Scope<T> = {
   readonly notAffected: string[];
   readonly selection: string[];
 };
-
-const affectedModules: (options: {
-  readonly modules: readonly GraphModule[];
-  readonly changedFiles: readonly string[] | undefined;
-}) => ReadonlySet<string> | undefined = untypedAffectedModules;
 
 function posix(from: string, to: string): string {
   return path.relative(from, to).replaceAll('\\', '/') || '.';
@@ -55,7 +50,7 @@ function graphOf(modules: readonly ScopeModule[], projectRoot: string): GraphMod
     hasSources: module.packaging !== 'pom',
     requires: module.requires.flatMap((coordinates) => {
       const dir = dirs.get(coordinates);
-      return dir === undefined || dir === '' ? [] : [dir];
+      return dir === undefined ? [] : [dir];
     }),
   }));
 }
@@ -97,4 +92,19 @@ export function holdsWholeReactor<T extends { readonly packaging: string }>(run:
   return run.reactor
     .filter((module) => module.packaging !== 'pom')
     .every((module) => run.checked.includes(module));
+}
+
+export function missesUsers({
+  reactor,
+  failed,
+  projectRoot,
+}: {
+  readonly reactor: readonly { readonly packaging: string; readonly basedir: string }[];
+  readonly failed: number;
+  readonly projectRoot: string;
+}): boolean {
+  return (
+    failed > 0 ||
+    reactor.some((module) => module.packaging !== 'pom' && !isInside(projectRoot, module.basedir))
+  );
 }

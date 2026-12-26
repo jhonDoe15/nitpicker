@@ -22,11 +22,17 @@ impl Types {
         let literals = self
             .parts(&found)
             .iter()
-            .filter_map(|member| match (&member.value, member.flags & type_flags::STRING_OR_NUMBER_LITERAL) {
-                (Some(serde_json::Value::String(text)), flag) if flag == type_flags::STRING_LITERAL => Some(Literal::Text(text.clone())),
-                (Some(serde_json::Value::Number(number)), flag) if flag == type_flags::NUMBER_LITERAL => number.as_f64().map(Literal::Number),
-                _ => None,
-            })
+            .filter_map(
+                |member| match (&member.value, member.flags & type_flags::STRING_OR_NUMBER_LITERAL) {
+                    (Some(serde_json::Value::String(text)), flag) if flag == type_flags::STRING_LITERAL => {
+                        Some(Literal::Text(text.clone()))
+                    }
+                    (Some(serde_json::Value::Number(number)), flag) if flag == type_flags::NUMBER_LITERAL => {
+                        number.as_f64().map(Literal::Number)
+                    }
+                    _ => None,
+                },
+            )
             .collect();
         Some((found, literals))
     }
@@ -50,7 +56,10 @@ impl Types {
         }
         let symbol = self.symbol_at_extent(start, end)?;
         let declaration = symbol.value_declaration.clone()?;
-        let found: Result<Option<Type>, String> = self.session.ask("getTypeOfSymbolAtLocation", json!({ "symbol": symbol.id, "location": declaration }));
+        let found: Result<Option<Type>, String> = self.session.ask(
+            "getTypeOfSymbolAtLocation",
+            json!({ "symbol": symbol.id, "location": declaration }),
+        );
         let declared = self.answered(found)?;
         self.declared_alias(&declared)
     }
@@ -61,20 +70,31 @@ impl Types {
     }
 
     fn has_type_annotation(&mut self, declaration: &str) -> bool {
-        let Some((index, _, path)) = parse_handle(declaration) else { return false };
-        self.table_of(path).is_some_and(|table| table.child(index, "type").is_some())
+        let Some((index, _, path)) = parse_handle(declaration) else {
+            return false;
+        };
+        self.table_of(path)
+            .is_some_and(|table| table.child(index, "type").is_some())
     }
 
     /// Whether the alias is declared, or without one the value is annotated, in a file of the project.
     pub fn is_written_in_project(&mut self, alias: Option<&Symbol>, start: u32, end: u32) -> bool {
-        let declarations = match alias {
-            Some(alias) => alias.declarations.clone(),
-            None => {
-                let Some(symbol) = self.symbol_at_extent(start, end) else { return false };
-                symbol.declarations.iter().filter(|declaration| self.has_type_annotation(declaration)).cloned().collect()
-            }
+        let declarations = if let Some(alias) = alias {
+            alias.declarations.clone()
+        } else {
+            let Some(symbol) = self.symbol_at_extent(start, end) else {
+                return false;
+            };
+            symbol
+                .declarations
+                .iter()
+                .filter(|declaration| self.has_type_annotation(declaration))
+                .cloned()
+                .collect()
         };
-        declarations.iter().any(|declaration| self.is_project_declaration(declaration))
+        declarations
+            .iter()
+            .any(|declaration| self.is_project_declaration(declaration))
     }
 
     /// Whether the type of the value with this extent, without null and undefined, is a union.

@@ -60,7 +60,7 @@ function findingsAt(root: string, placements: readonly Placement[]): JavaFinding
   writeFileSync(path.join(reportRoot, 'pmd.sarif'), JSON.stringify(pmd));
   writeFileSync(path.join(reportRoot, 'spotbugs.sarif'), '');
   return findingsOf(
-    callUntyped(sarifFindings, {
+    sarifFindings({
       projectRoot: root,
       reportRoot,
       roots: [root],
@@ -156,8 +156,8 @@ describe('ForwardingMethodAlias findings', () => {
     ]);
 
     expect(found).toHaveLength(3);
-    expect(
-      findingsOf(callUntyped(withoutGeneratedSources, found, root)).map(({ path: file }) => file),
-    ).toEqual([HAND_WRITTEN]);
+    expect(withoutGeneratedSources(found, root).map(({ path: file }) => file)).toEqual([
+      HAND_WRITTEN,
+    ]);
   });
 });

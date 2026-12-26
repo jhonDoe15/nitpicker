@@ -6,12 +6,28 @@ use std::collections::HashSet;
 const LOOPS: &[&str] = &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement"];
 
 pub fn can_complete_normally(ctx: &Ctx, statement: u32) -> bool {
-    Reach { ctx, breaks: HashSet::new(), continues: HashSet::new(), ignoring: 0 }.statement(statement)
+    Reach {
+        ctx,
+        breaks: HashSet::new(),
+        continues: HashSet::new(),
+        ignoring: 0,
+    }
+    .statement(statement)
 }
 
 /// The statement a `break` leaves: the labeled statement of its label, else the innermost loop or switch statement.
 pub fn break_target(ctx: &Ctx, statement: u32) -> Option<u32> {
-    target(ctx, statement, &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement", "SwitchStatement"])
+    target(
+        ctx,
+        statement,
+        &[
+            "WhileStatement",
+            "DoStatement",
+            "ForStatement",
+            "ForeachStatement",
+            "SwitchStatement",
+        ],
+    )
 }
 
 pub fn is_break_target(ctx: &Ctx, statement: u32) -> bool {
@@ -23,7 +39,8 @@ fn target(ctx: &Ctx, statement: u32, unlabeled: &[&str]) -> Option<u32> {
     if label.is_empty() {
         ctx.enclosing(statement, unlabeled)
     } else {
-        ctx.ancestors(statement).find(|at| ctx.is(*at, "LabeledStatement") && ctx.text(*at, "Label") == label)
+        ctx.ancestors(statement)
+            .find(|at| ctx.is(*at, "LabeledStatement") && ctx.text(*at, "Label") == label)
     }
 }
 
@@ -41,7 +58,11 @@ impl Reach<'_, '_, '_, '_> {
 
     fn leave(&mut self, target: Option<u32>, continuing: bool) -> bool {
         if let Some(target) = target.filter(|_| self.ignoring == 0) {
-            if continuing { self.continues.insert(target) } else { self.breaks.insert(target) };
+            if continuing {
+                self.continues.insert(target)
+            } else {
+                self.breaks.insert(target)
+            };
         }
         false
     }
@@ -65,7 +86,9 @@ impl Reach<'_, '_, '_, '_> {
                 then || otherwise
             }
             "SynchronizedStatement" => kids.last().is_none_or(|body| self.statement(*body)),
-            "LabeledStatement" => kids.first().is_none_or(|inner| self.statement(*inner)) || self.breaks.contains(&statement),
+            "LabeledStatement" => {
+                kids.first().is_none_or(|inner| self.statement(*inner)) || self.breaks.contains(&statement)
+            }
             "ForeachStatement" => {
                 kids.last().map(|body| self.statement(*body));
                 true
@@ -106,7 +129,7 @@ impl Reach<'_, '_, '_, '_> {
                     _ => true,
                 },
                 "SwitchFallthroughBranch" => {
-                    self.sequence(&ctx.kids(branch)[1.min(ctx.kids(branch).len())..].to_vec())
+                    self.sequence(&ctx.kids(branch)[1.min(ctx.kids(branch).len())..])
                         || self.breaks.contains(&statement)
                 }
                 _ => continue,
@@ -123,12 +146,20 @@ impl Reach<'_, '_, '_, '_> {
 
     fn attempt(&mut self, kids: &[u32]) -> bool {
         let ctx = self.ctx;
-        let finally = kids.iter().copied().find(|kid| ctx.is(*kid, "FinallyClause")).and_then(|clause| ctx.kid(clause, "Block"));
+        let finally = kids
+            .iter()
+            .copied()
+            .find(|kid| ctx.is(*kid, "FinallyClause"))
+            .and_then(|clause| ctx.kid(clause, "Block"));
         let finally_completes = finally.is_none_or(|block| self.statement(block));
         if !finally_completes {
             self.ignoring += 1;
         }
-        let body = kids.iter().copied().find(|kid| ctx.is(*kid, "Block")).is_none_or(|block| self.statement(block));
+        let body = kids
+            .iter()
+            .copied()
+            .find(|kid| ctx.is(*kid, "Block"))
+            .is_none_or(|block| self.statement(block));
         let mut any_catch = false;
         for clause in kids.iter().copied().filter(|kid| ctx.is(*kid, "CatchClause")) {
             any_catch |= ctx.kid(clause, "Block").is_none_or(|block| self.statement(block));

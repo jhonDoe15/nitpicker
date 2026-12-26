@@ -5,17 +5,15 @@ import {
   COPIED_CONSTANT_EXCEPTION_RULE,
   UNRUN_TEST_EXCEPTION_RULE,
 } from '../catalog/rules/review-rule-names.mts';
-import {
-  adviceOf,
-  asSentence,
-  counterpartsOf,
-  guideCell,
-  ruleEntry,
-} from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { adviceOf } from '../../../shared/reference/build/messages.mts';
+import { asSentence, ruleEntry } from '../../../shared/reference/entry.mts';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { guideCell } from '../../../shared/reference/build/guide-tables.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { SAMPLE_DETAILS, SAMPLE_TARGET, SPRING_CONFIG_WHY } from './typed/rule-samples.mts';
 import { UNRUN_TEST_ADVICE } from '../adapters/test-runs/unrun-tests.mts';
-import { SPRING_ARCH_MESSAGES, SPRING_ARCH_RULES } from '../adapters/spring-arch/spring-arch.mts';
+import { SPRING_ARCH_MESSAGES } from '../adapters/spring-arch/spring-arch-messages.mts';
+import { SPRING_ARCH_RULES } from '../adapters/spring-arch/spring-arch.mts';
 import { CONTRACT_RULE, contractEntry } from '../adapters/spring-arch/contract-types.mts';
 import { JAVA_FORMATTER_TOOLS } from '../adapters/style/java-style.mts';
 import { javaFormatMessage } from '../adapters/reporting/format-findings.mts';
@@ -34,6 +32,8 @@ import { valueCheckEntries } from './review-entries/mined/value-checks.mts';
 import { minedEntries } from './review-entries/mined/mined-rules.mts';
 import { commentEntries } from './review-entries/comments/comment-entries.mts';
 import { fixedDelayEntry } from './review-entries/fixed-delay.mts';
+import { needlessPublicEntry } from './review-entries/visibility/needless-public.mts';
+import { classUseEntries } from './review-entries/visibility/class-use.mts';
 import { mutatingMethodEntry } from './review-entries/mutating-method.mts';
 import { delegateSkipsDefaultEntry } from './review-entries/wrappers/delegate-skips-default.mts';
 import { hiddenInheritedFieldEntry } from './review-entries/fields/hidden-inherited-field.mts';
@@ -43,6 +43,7 @@ import { springContextEntry } from './review-entries/tests/spring-context.mts';
 import { selfRecursionEntry } from './review-entries/self-recursion.mts';
 import { springConfigForms } from './spring-config-messages.mts';
 import { roundTripMessage } from '../../../shared/rules/round-trips/round-trips.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 const GUIDE = 'docs/java-preset.md';
 const GUIDE_LABEL = 'Java preset guide';
@@ -58,10 +59,7 @@ const TEST_RULES = new Set(['spring-test-placement', 'spring-no-dirties-context'
 const DDD_PREFIX = 'ddd-';
 
 function archunitAdvice(rule: string): string {
-  const message = SPRING_ARCH_MESSAGES[rule];
-  if (message === undefined) {
-    throw new Error(`No ArchUnit message for ${rule}`);
-  }
+  const message = required(SPRING_ARCH_MESSAGES[rule], `ArchUnit message for ${rule}`);
   return message({
     simple: TEST_RULES.has(rule) ? '<Name>Test' : '<Class>',
     detail: SAMPLE_DETAILS[rule] ?? '<detail>',
@@ -135,7 +133,7 @@ function springConfigEntries(): RuleEntry[] {
 }
 
 function formatEntry(style: string): RuleEntry {
-  const { tool, label } = JAVA_FORMATTER_TOOLS[style] ?? { tool: style, label: style };
+  const { tool, label } = required(JAVA_FORMATTER_TOOLS[style], `Java formatter ${style}`);
   return ruleEntry({
     ...JVM,
     tool,
@@ -257,6 +255,8 @@ export function jvmNitpickerEntries(): RuleEntry[] {
     selfRecursionEntry(),
     fixedDelayEntry(),
     mutatingMethodEntry(),
+    needlessPublicEntry(),
+    ...classUseEntries(),
     delegateSkipsDefaultEntry(),
     hiddenInheritedFieldEntry(),
     formatEntry('google'),

@@ -26,7 +26,8 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", dir.display());
@@ -46,12 +47,15 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
 }
 
 fn return_null_findings(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
-    rows.iter().filter(|row| row.1.ends_with("_RETURN_NULL")).cloned().collect()
+    rows.iter()
+        .filter(|row| row.1.ends_with("_RETURN_NULL"))
+        .cloned()
+        .collect()
 }
 
 #[test]
 fn nullable_annotations_on_overridden_methods_and_maybe_nonnull_silence_return_null() {
-    let src = r#"package p;
+    let src = r"package p;
 import java.util.Optional;
 interface Api {
     @javax.annotation.Nullable Boolean jsr();
@@ -71,13 +75,16 @@ public class Impl extends Base implements Api {
     @javax.annotation.Nonnull(when = javax.annotation.meta.When.NEVER) Boolean never() { return null; }
     @edu.umd.cs.findbugs.annotations.UnknownNullness Boolean own() { return null; }
 }
-"#;
-    assert_eq!(return_null_findings(&run_spotbugs("silent", &[("p/Impl.java", src)])), BTreeSet::new());
+";
+    assert_eq!(
+        return_null_findings(&run_spotbugs("silent", &[("p/Impl.java", src)])),
+        BTreeSet::new()
+    );
 }
 
 #[test]
 fn plain_and_always_nonnull_methods_still_report_return_null() {
-    let src = r#"package p;
+    let src = r"package p;
 interface Api {
     Boolean plain();
     @javax.annotation.Nonnull(when = javax.annotation.meta.When.ALWAYS) Boolean always();
@@ -86,7 +93,7 @@ public class Impl implements Api {
     public Boolean plain() { return null; }
     public Boolean always() { return null; }
 }
-"#;
+";
     let found = return_null_findings(&run_spotbugs("loud", &[("p/Impl.java", src)]));
     let lines: BTreeSet<u64> = found.iter().map(|row| row.2).collect();
     assert_eq!(lines, BTreeSet::from([7, 8]));

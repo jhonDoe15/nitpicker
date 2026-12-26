@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './hover-test-needs-keyboard.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/test/ui/tooltip.test.tsx';
@@ -12,7 +11,7 @@ function spec(...tests: string[]) {
 
 const error = { messageId: 'hoverWithoutKeyboard' };
 
-tester.run('hover-test-needs-keyboard', rule, {
+tester.run('hover-test-needs-keyboard', {
   valid: [
     spec('await userEvent.click(screen.getByRole("button"));'),
     spec('const user = userEvent.setup(); await user.hover(a); await user.tab();'),
@@ -50,6 +49,10 @@ tester.run('hover-test-needs-keyboard', rule, {
     { code: spec('await userEvent.hover(a);'), errors: [error] },
     { code: spec('const user = userEvent.setup(); await user.hover(a);'), errors: [error] },
     { code: spec('fireEvent.mouseEnter(a);'), errors: [error] },
+    {
+      code: spec('await user.hover(a);', 'await screen.getByRole("button").click();'),
+      errors: [error],
+    },
     { code: spec('fireEvent.mouseOver(a);'), errors: [error] },
     { code: spec('await user.pointer({ target: a });'), errors: [error] },
     { code: spec('await user.pointer([{ target: a }]);'), errors: [error] },

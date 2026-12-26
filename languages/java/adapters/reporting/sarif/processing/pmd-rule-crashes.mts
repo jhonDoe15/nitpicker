@@ -4,7 +4,7 @@ import { ENGINE_LOG } from '../../../../builds/rulesets/engine/pmd-engine.mts';
 
 export const PMD_LOG = 'pmd-log.txt';
 
-type CrashNote = {
+export type CrashNote = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
@@ -32,8 +32,8 @@ function relativeFile(file: string, projectRoot: string): string {
 function crashedFiles(log: string, projectRoot: string): Map<string, string[]> {
   const files = new Map<string, string[]>();
   for (const match of log.matchAll(CRASH_WARNING)) {
-    const rule = match.groups?.['rule'] ?? '';
-    const file = relativeFile(match.groups?.['file'] ?? '', projectRoot);
+    const rule = String(match.groups?.['rule']);
+    const file = relativeFile(String(match.groups?.['file']), projectRoot);
     const known = files.get(rule) ?? [];
     files.set(rule, known.includes(file) ? known : [...known, file]);
   }
@@ -52,7 +52,7 @@ export function pmdRuleCrashNotes(log: string, projectRoot: string): CrashNote[]
     return {
       tool: 'pmd',
       rule: RULE_CRASHED,
-      path: files[0] ?? '.',
+      path: String(files[0]),
       identity: `${RULE_CRASHED}:${rule}`,
       message:
         `PMD's ${rule} crashed on ${String(files.length)} ${files.length === 1 ? 'file' : 'files'} ` +
@@ -63,7 +63,7 @@ export function pmdRuleCrashNotes(log: string, projectRoot: string): CrashNote[]
   });
 }
 
-function pmdLog(reportRoot: string): string {
+export function pmdLog(reportRoot: string): string {
   return [PMD_LOG, ENGINE_LOG]
     .map((name) => path.join(reportRoot, name))
     .filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true)
@@ -78,7 +78,7 @@ export function pmdLogRuleCrashes(reportRoot: string, projectRoot: string): Cras
 export function pmdLoggedCrashFiles(reportRoot: string, projectRoot: string): ReadonlySet<string> {
   return new Set(
     [...pmdLog(reportRoot).matchAll(CRASH_WARNING)].map((match) =>
-      path.resolve(projectRoot, match.groups?.['file'] ?? ''),
+      path.resolve(projectRoot, String(match.groups?.['file'])),
     ),
   );
 }

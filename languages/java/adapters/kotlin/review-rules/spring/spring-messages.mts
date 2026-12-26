@@ -1,7 +1,7 @@
 import * as springRules from '../../../../catalog/kotlin/rules/spring-review-names.mts';
 const ALLOWED: Record<string, string> = {
   [springRules.SPRING_CONSTRUCTOR_INJECTION]:
-    'Inject through the primary constructor into private val properties. Do not put @Autowired, @Inject, @Resource or @Value on properties, lateinit vars or setter functions, and drop @Autowired from the only constructor.',
+    'Inject through the primary constructor into private val properties. Do not put @Autowired, @Inject, @Resource or @Value on properties, lateinit vars or setter functions, and drop @Autowired from the only constructor. In a companion object Spring skips them and only logs it, so the value never arrives.',
   [springRules.SPRING_IMMUTABLE_BEANS]:
     'Make this property of a bean a val. Beans are shared singletons, so keep per-call state in locals.',
   [springRules.SPRING_NO_SERVICE_LOCATOR]:
@@ -45,7 +45,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_NO_TRANSACTIONAL_CONTROLLER]:
     'Put @Transactional on a service function, not on a controller; a controller transaction spans the whole request and response serialization.',
   [springRules.SPRING_NO_REQUIRES_NEW]:
-    'Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load.',
+    'Keep the default REQUIRED propagation and drop Propagation.REQUIRES_NEW: each nested transaction holds a second connection and can exhaust the pool under load. It is right for a write that must survive the rollback of the caller, such as recording a failure status: keep that one with an exception, after checking that the caller holds no lock on the same row.',
   [springRules.SPRING_NO_SWALLOWED_TRANSACTION_EXCEPTION]:
     'Rethrow a broad or persistence exception caught inside a @Transactional function (throw, error(), getOrThrow(), or a getOrElse, onFailure or fold that throws), or catch it in the caller. Swallowed there, by a catch without throw or a runCatching that never rethrows, it leaves the transaction rollback-only, so the commit fails anyway.',
   [springRules.SPRING_TRANSACTIONAL_CHECKED_ROLLBACK]:
@@ -59,9 +59,9 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_LOCAL_CACHE_WRITE_IN_TRANSACTION]:
     'Write this in-memory cache or memo map after the commit (in a TransactionSynchronization afterCommit callback, a @TransactionalEventListener, or the caller once the transactional call returns). Written inside the transaction, it keeps a value or a generated id that a rollback undoes, and other threads read it until it expires.',
   [springRules.SPRING_ASYNC_EXECUTOR]:
-    'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture so failures reach the caller.',
+    'Name a bounded executor bean, @Async("executorName"), and return CompletableFuture when the caller needs the outcome. A function that returns Unit never hands its failure to the caller: it goes to the AsyncUncaughtExceptionHandler, which logs it by default.',
   [springRules.SPRING_SCHEDULED_FIXED_DELAY]:
-    'Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.',
+    'Use fixedDelay and drop @Async, so the next run waits for the last one. Runs of this fixedRate task can overlap, and an @Async method returns before its work ends.',
   [springRules.SPRING_COMPOSED_MAPPING]:
     'Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on functions, one per HTTP verb. A function-level @RequestMapping without a single method accepts every verb it lists, or all of them, so a state-changing handler also answers GET. @RequestMapping belongs only on the class, for the path prefix.',
   [springRules.SPRING_REST_CONTROLLER]:
@@ -83,7 +83,7 @@ const ALLOWED: Record<string, string> = {
   [springRules.SPRING_PERMIT_ALL_ANY_REQUEST]:
     'Name the public paths in requestMatchers(...).permitAll() (authorize("/public/**", permitAll) in the Kotlin DSL), or pathMatchers(...).permitAll() on WebFlux, and end with anyRequest().authenticated() (authorize(anyRequest, authenticated)), or anyExchange().authenticated(), so a new endpoint is protected by default.',
   [springRules.SPRING_CSRF_DISABLED]:
-    'Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt or opaqueToken and every login form disabled.',
+    'Keep CSRF protection on for session-based security. Turn it off only for a stateless API, in the same filter chain: SessionCreationPolicy.STATELESS or a NullSecurityContextRepository on servlet security, NoOpServerSecurityContextRepository on WebFlux, or oauth2ResourceServer with jwt, opaqueToken or authenticationManagerResolver and every login form disabled.',
   [springRules.SPRING_OUTBOUND_URL]:
     'Keep the host of an outgoing request fixed: a base URL from a @ConfigurationProperties class, with the changing parts as URI template variables, such as client.get().uri("/rates/{currency}", currency). A URL built from a function parameter, also through a string template such as "https://$host/rates", can reach any host.',
   [springRules.SPRING_OPEN_REDIRECT]:

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-selector-result.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-selector-results-'));
 mkdirSync(path.join(root, 'src/state'), { recursive: true });
@@ -45,6 +44,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCalendarStore, usePlainStore, useShallowStore, useWrappedStore, useAppSelector, useTypedSelector, useShallowSelector, useRenamedStore } from '../state/stores';
 import { useCalendar, useShallowStore as useBarrelShallow } from '../state';
 import { useOtherStore } from 'store-kit';
+import { askedRule } from '../../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('react-no-unstable-selector-result');
 const useLocalStore = create((set) => ({ items: [] }));
 const useLocalSelector = useSelector.withTypes<RootState>();`;
 
@@ -56,7 +58,7 @@ function selector(body: string, messageId: 'reduxSelector' | 'zustandSelector', 
   return { filename, code: inPanel(body), errors: [{ messageId, data: { what } }] };
 }
 
-tester.run('react-no-unstable-selector-result', rule, {
+tester.run('react-no-unstable-selector-result', {
   valid: [
     'const todos = useSelector((state) => state.todos);',
     'const count = useSelector((state) => state.todos.length);',
@@ -171,4 +173,59 @@ tester.run('react-no-unstable-selector-result', rule, {
       'the new object from `Object.fromEntries(...)`',
     ),
   ],
+});
+
+writeFileSync(
+  path.join(root, 'src/state/shapes.ts'),
+  [
+    "import { create } from 'zustand';",
+    "import './side-effect';",
+    "import fallback from './fallback';",
+    "import * as kit from 'store-kit';",
+    'import broken from unquoted;',
+    'export const useParenthesized = (create((set) => ({ items: [] }))) as Store;',
+    'export const useIndexed = makers[0]((set) => ({}));',
+    'export const useNamespaced = kit.create((set) => ({}));',
+    'export const useEmpty = create();',
+    'export default useParenthesized;',
+  ].join('\n'),
+);
+writeFileSync(
+  path.join(root, 'src/state/huge.ts'),
+  `import { create } from 'zustand';\nexport const useHuge = create((set) => ({}));\n${' '.repeat(1_000_001)}`,
+);
+const picks = '((state) => ({ a: state.a }))';
+
+function fromShapes(name: string, module = 'shapes') {
+  return {
+    filename,
+    code: `import { ${name} } from '../state/${module}'; export function P() { ${name}${picks}; return <div />; }`,
+  };
+}
+
+tester.run('react-no-unstable-selector-result with stores it may not recognise', {
+  valid: [
+    fromShapes('useIndexed'),
+    fromShapes('useNamespaced'),
+    fromShapes('useEmpty'),
+    fromShapes('useNotExported'),
+    fromShapes('useHuge', 'huge'),
+    {
+      filename,
+      code: `import useThing from 'react-redux'; export function P() { useThing${picks}; return <div />; }`,
+    },
+    {
+      filename,
+      code: `import { 'other name' as useOther } from 'react-redux'; export function P() { useOther${picks}; return <div />; }`,
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('react-no-unstable-selector-result on calls that build nothing new', {
+  valid: [
+    'const one = useSelector((state) => build(state));',
+    'const two = useSelector((state) => state.items[method]());',
+  ].map((body) => ({ filename, code: inPanel(body) })),
+  invalid: [],
 });

@@ -1,7 +1,8 @@
 import { leftIsolated, rightIsolated } from '../../../shared/boundaries.mts';
 import { kotlinRecipe } from '../../../shared/kotlin-recipe.mts';
-import { splitArguments } from '../../../shared/kotlin-scan.mts';
-import type { KotlinEdit, KotlinFound, ScannedKotlin, Span } from '../../../shared/kotlin-scan.mts';
+import { splitArguments } from '../../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../../adapters/near-duplicates/extract-types.mts';
 import { type RepositoryTypes, repositoryTypes } from '../../../project/repository-types.mts';
 import { removalSpan } from '../../../../shared/spans.mts';
 import { isRepositoryName } from '../declared-names.mts';
@@ -115,19 +116,15 @@ export const entityExistsRecipe = kotlinRecipe({
     if (removal === undefined) {
       return sites.map(({ offset, edit }) => ({ offset, edits: [edit] }));
     }
-    const [first, ...others] = sites.filter(({ orNull }) => orNull);
-    const plain = sites.filter(({ orNull }) => !orNull);
+    const orNull = sites.filter((site) => site.orNull);
+    const plain = sites.filter((site) => !site.orNull);
     return [
       ...plain.map(({ offset, edit }) => ({ offset, edits: [edit] })),
-      ...(first === undefined
-        ? []
-        : [
-            {
-              offset: first.offset,
-              alsoOffsets: others.map(({ offset }) => offset),
-              edits: [first.edit, ...others.map(({ edit }) => edit), removal],
-            },
-          ]),
+      ...orNull.slice(0, 1).map(({ offset }) => ({
+        offset,
+        alsoOffsets: orNull.slice(1).map((site) => site.offset),
+        edits: [...orNull.map(({ edit }) => edit), removal],
+      })),
     ];
   },
 });

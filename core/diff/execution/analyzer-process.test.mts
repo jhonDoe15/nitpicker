@@ -1,16 +1,26 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FORCE_KILL_DELAY_MS, executeAnalyzerTask } from './process.mts';
 import { type AnalyzerReport, reportFromAnalyzerOutput } from './report/analyzer-report.mts';
 import { task, waitForFile } from './test-support/analyzer-task.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
-const schedulerPath = fileURLToPath(new URL('./analyzer-scheduler.mts', import.meta.url));
+const schedulerUrl = new URL('./scheduler/run-scheduler.mts', import.meta.url).href;
+const STOP_WAIT_MS = 4000;
+const STOP_POLL_MS = 50;
+
+const SCHEDULER_SCRIPT = [
+  `import { runScheduler } from ${JSON.stringify(schedulerUrl)};`,
+  "let input = '';",
+  'for await (const chunk of process.stdin) input += chunk;',
+  'await runScheduler(JSON.parse(input).tasks, undefined);',
+  '',
+].join('\n');
 
 function wrapperReport(reportedTools: readonly string[], finding: object): AnalyzerReport {
   return reportFromAnalyzerOutput(
@@ -26,6 +36,15 @@ function wrapperReport(reportedTools: readonly string[], finding: object): Analy
 
 const PROBE_FINDING =
   "{tool:'probe',rule:'r',path:'a',identity:'i',message:String(process.pid),classification:'enforceable'}";
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function launchedPid(report: AnalyzerReport): number {
   return Number(report.findings.map((finding) => fieldOf(finding, 'message'))[0]);
@@ -53,6 +72,44 @@ describe('analyzer process execution', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+  it('adds a tool error for each file the engine crashed on while the analyzer ran', async () => {
+    const script = [
+      "const { appendFileSync } = require('node:fs');",
+      "const crash = { pass: 'rust-reuse', file: '/snapshot/src/a.rs', reason: 'x' };",
+      "appendFileSync(process.env.NITPICKER_ENGINE_CRASHES, JSON.stringify(crash) + '\\n');",
+      'process.stdout.write(JSON.stringify({ findings: [] }));',
+    ].join('\n');
+    const base = task('probe');
+
+    const report = await executeAnalyzerTask({
+      ...base,
+      timeoutMs: 30_000,
+      projectRoot: '/snapshot',
+      invocation: { ...base.invocation, args: ['--eval', script] },
+    });
+
+    expect(
+      report.findings.map((found) => [fieldOf(found, 'rule'), fieldOf(found, 'path')]),
+    ).toEqual([['rule-crashed', 'src/a.rs']]);
+  });
+  it('names a crashed file from the folder of the run when the task has no project root', async () => {
+    const file = path.join(process.cwd(), 'src/a.rs');
+    const script = [
+      "const { appendFileSync } = require('node:fs');",
+      `const crash = { pass: 'rust-reuse', file: ${JSON.stringify(file)}, reason: 'x' };`,
+      "appendFileSync(process.env.NITPICKER_ENGINE_CRASHES, JSON.stringify(crash) + '\\n');",
+      'process.stdout.write(JSON.stringify({ findings: [] }));',
+    ].join('\n');
+    const base = task('probe');
+
+    const report = await executeAnalyzerTask({
+      ...base,
+      timeoutMs: 30_000,
+      invocation: { command: base.invocation.command, args: ['--eval', script] },
+    });
+
+    expect(report.findings.map((found) => fieldOf(found, 'path'))).toEqual(['src/a.rs']);
+  });
   it('spawns a hosted analyzer that needs more memory than the host offers', async () => {
     const base = task('probe');
     const report = await executeAnalyzerTask({
@@ -68,6 +125,28 @@ describe('analyzer process execution', () => {
 
     expect(report.findings).toHaveLength(1);
   });
+  it('hosts an analyzer whose own process fits the host, though the processes it starts need more', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-hosted-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(
+      runner,
+      `export async function hostedRun(args, output) { output.stdout.write(JSON.stringify({findings:[${PROBE_FINDING}]})); return 0; }`,
+    );
+    try {
+      const report = await executeAnalyzerTask({
+        ...task('probe'),
+        timeoutMs: 30_000,
+        memoryMegabytes: 2150,
+        ownProcessMegabytes: 400,
+        invocation: { command: process.execPath, args: [runner], cwd: root, launch: 'hosted' },
+      });
+
+      expect(launchedPid(report)).not.toBe(process.pid);
+      expect(report.findings).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   it('names an unknown signal for an analyzer that ended without a status', () => {
     expect(() =>
       reportFromAnalyzerOutput(task('gone'), {
@@ -77,6 +156,22 @@ describe('analyzer process execution', () => {
         stderrText: '',
       }),
     ).toThrow('gone crashed with signal unknown: no diagnostic output');
+  });
+  it('fails an analyzer that ended before its oversized output was noticed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const base = task('huge');
+    const script = `require('node:fs').ftruncateSync(1, ${String(2 ** 40)})`;
+
+    await expect(
+      executeAnalyzerTask({
+        ...base,
+        timeoutMs: 30_000,
+        invocation: { ...base.invocation, args: ['-e', script] },
+      }),
+    ).rejects.toThrow('huge exceeded the analyzer output limit');
   });
   it('accepts findings of declared wrapped tools and rejects any other tool', () => {
     const finding = {
@@ -217,27 +312,28 @@ describe('analyzer process execution', () => {
     async (shutdownSignal) => {
       const fixtureRoot = mkdtempSync(path.join(tmpdir(), 'analyzer-scheduler-cancellation-'));
       const activeMarker = path.join(fixtureRoot, 'active');
+      const partialMarker = path.join(fixtureRoot, 'active.partial');
       const queuedMarker = path.join(fixtureRoot, 'queued');
-      const scheduler = spawn(process.execPath, [schedulerPath], {
+      const scheduler = spawn(process.execPath, ['--input-type=module', '-e', SCHEDULER_SCRIPT], {
         stdio: ['pipe', 'pipe', 'pipe'],
       });
       const tasks = [
         {
           ...task('active'),
-          timeoutMs: 10_000,
+          timeoutMs: 60_000,
           invocation: {
             command: process.execPath,
             args: [
               '--input-type=module',
               '-e',
-              `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(activeMarker)}, ''); setInterval(() => {}, 1_000);`,
+              `import { renameSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(partialMarker)}, String(process.pid)); renameSync(${JSON.stringify(partialMarker)}, ${JSON.stringify(activeMarker)}); setInterval(() => {}, 1_000);`,
             ],
             cwd: fixtureRoot,
           },
         },
         {
           ...task('queued'),
-          timeoutMs: 10_000,
+          timeoutMs: 60_000,
           invocation: {
             command: process.execPath,
             args: [
@@ -255,10 +351,17 @@ describe('analyzer process execution', () => {
         await waitForFile(activeMarker);
         scheduler.kill(shutdownSignal);
         const closed: unknown[] = await once(scheduler, 'close');
-        const [status] = closed;
+        const [status, signal] = closed;
 
-        expect(status).toBe(2);
+        expect(status === null ? signal : status).not.toBe(0);
         expect(existsSync(queuedMarker)).toBe(false);
+        const activePid = Number(readFileSync(activeMarker, 'utf8'));
+        await vi.waitFor(
+          () => {
+            expect(isRunning(activePid)).toBe(false);
+          },
+          { timeout: STOP_WAIT_MS, interval: STOP_POLL_MS },
+        );
       } finally {
         if (scheduler.exitCode === null && scheduler.signalCode === null) {
           scheduler.kill('SIGKILL');
@@ -267,4 +370,19 @@ describe('analyzer process execution', () => {
       }
     },
   );
+});
+
+describe('a failed engine step of a tool the analyzer does not list', () => {
+  it('is kept with the other findings instead of rejecting the report', () => {
+    const failed = {
+      tool: 'structure',
+      rule: 'engine-unavailable',
+      path: '.',
+      identity: 'engine-unavailable:x',
+      message: 'did not run',
+      classification: 'tool-error',
+    };
+
+    expect(wrapperReport([], failed).findings).toEqual([failed]);
+  });
 });

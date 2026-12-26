@@ -1,4 +1,5 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { isCompositionRoot } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 
@@ -21,7 +22,7 @@ const ROOT_TYPES = [
 ];
 
 function usePattern(qualified: string): (code: string) => boolean {
-  const name = escapeRegExp(qualified.split('.').at(-1) ?? '');
+  const name = escapeRegExp(textOf(qualified.split('.').at(-1)));
   const imported = new RegExp(`^[ \\t]*import[ \\t]+${escapeRegExp(qualified)}[ \\t]*$`, 'mu');
   const used = new RegExp(
     `@${name}\\b|(?:\\)|\\bclass\\s+\\w+|\\bobject\\s+\\w+)\\s*:[^{=]*?(?<![\\w.])${name}\\b`,

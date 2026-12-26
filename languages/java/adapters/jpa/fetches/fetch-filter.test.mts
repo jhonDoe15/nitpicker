@@ -2,22 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  COLLECTION_FETCH_RULE,
-  PAGED_FETCH_RULE,
-  withCrossedFetches as filterUntyped,
-} from './fetch-filter.mts';
+import { COLLECTION_FETCH_RULE, PAGED_FETCH_RULE, withCrossedFetches } from './fetch-filter.mts';
 import { SOURCES } from './test-support/fetch-sources.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
-
-type FilterOptions = { projectRoot: string; sourceRoots: string[] };
-
-function withCrossedFetches(
-  findings: readonly JavaFinding[],
-  options: FilterOptions,
-): JavaFinding[] {
-  return findingsOf(callUntyped(filterUntyped, findings, options));
-}
+import { type JavaFinding } from '../../typed/java-values.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-collection-fetch-'));
 for (const [file, text] of Object.entries(SOURCES)) {
@@ -75,6 +62,12 @@ describe('withCrossedFetches', () => {
         sourceRoots: ['src'],
       }),
     ).toEqual([]);
+  });
+
+  it('reads a finding without a location from the first line', () => {
+    const unplaced = { tool: 'pmd', rule: COLLECTION_FETCH_RULE, path: 'src/shop/Odd.java' };
+
+    expect(withCrossedFetches([unplaced], { projectRoot: root, sourceRoots: ['src'] })).toEqual([]);
   });
 
   it('leaves other rules, Kotlin files and missing files alone', () => {

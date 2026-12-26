@@ -39,3 +39,15 @@ describe('roundTripPairs', () => {
     expect(pairs.map(({ earlier, later }) => [earlier.line, later.line])).toEqual([[1, 3]]);
   });
 });
+
+describe('which half of a round trip is applied first', () => {
+  it('runs `parse` on the output of `format`, whatever the order in the source', () => {
+    const [pair] = roundTripPairs([member('formatDate', 1), member('parseDate', 2)]);
+
+    expect([pair?.inner.name, pair?.outer.name]).toEqual(['formatDate', 'parseDate']);
+  });
+
+  it('pairs nothing from a name without words', () => {
+    expect(roundTripPairs([member('$$', 1), member('__', 2)])).toEqual([]);
+  });
+});

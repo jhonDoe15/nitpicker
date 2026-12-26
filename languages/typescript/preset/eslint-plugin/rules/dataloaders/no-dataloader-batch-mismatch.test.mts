@@ -1,9 +1,8 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dataloader-batch-mismatch.mts';
 
 const head = "import DataLoader from 'dataloader';\n";
 
-typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
+typescriptRuleTester().run('no-dataloader-batch-mismatch', {
   valid: cases([
     `${head}new DataLoader(async (keys) => { const unique = [...new Set(keys)]; if (unique.length === 0) { return []; } const byId = await load(unique); return keys.map((key) => byId.get(key) ?? null); });`,
     `${head}new DataLoader(async (keys) => db.query('select * from t where id = any($1)', [keys]));`,
@@ -19,6 +18,7 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
     `${head}new DataLoader(async (keys) => { const found = await db.user.findMany(); const lookup = new Map(found.map((u) => [u.id, u])); return keys.map((k) => lookup.get(k)); });`,
     "import DataLoader from 'other-loader';\nnew DataLoader(async (keys) => []);",
     'const Loader = class {};\nnew Loader(async (keys) => []);',
+    `${head}new loaders.DataLoader(async (keys) => []);`,
     `${head}new DataLoader(async (keys) => keys.map((key) => key.toString()));`,
     `${head}function other(keys) { return []; }\nnew DataLoader(async (keys) => keys.map((key) => key));`,
     `${head}new DataLoader(async (keys) => { const rows = rows; return rows; });`,
@@ -69,6 +69,33 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
     {
       code: "import Loader from 'dataloader';\nnew Loader<string, User>(async (keys: readonly string[]) => { const rows = await db.user.findMany(); return rows; });",
       messageId: 'unmapped',
+    },
+  ].map(({ code, messageId }) => ({ code, errors: [{ messageId }] })),
+});
+
+const loader = (body: string) => `${head}new DataLoader(async (keys) => { ${body} });`;
+
+typescriptRuleTester().run('no-dataloader-batch-mismatch with other shapes', {
+  valid: cases([
+    `${head}new DataLoader();`,
+    `${head}new DataLoader(unknownBatch);`,
+    `${head}new DataLoader(async ({ ids }) => []);`,
+    loader('return Promise[method](keys);'),
+    loader('return Promise[pick()](keys);'),
+    loader('return cache.find((entry) => entry.fresh);'),
+    loader('return keys.map((key) => compute(key)!);'),
+    loader('return keys.map(toRow);'),
+  ]),
+  invalid: [
+    { code: loader('return (await db.user.findMany()) as User[];'), messageId: 'unmapped' },
+    { code: loader('return db.user.findMany() satisfies Promise<User[]>;'), messageId: 'unmapped' },
+    { code: loader('if (disabled) { return []; } return load(keys);'), messageId: 'empty' },
+    { code: loader('return keys.map((key) => this.cache.get(key)!);'), messageId: 'lookup' },
+    {
+      code: loader(
+        "const byId = await load(keys); return keys.map((key) => { const row = byId.get(key); if (!row || !row.id) { throw new Error('missing'); } return row; });",
+      ),
+      messageId: 'lookup',
     },
   ].map(({ code, messageId }) => ({ code, errors: [{ messageId }] })),
 });

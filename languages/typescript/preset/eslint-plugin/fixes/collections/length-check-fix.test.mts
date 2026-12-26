@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/collections/pipelines/no-wasted-collection-step.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-length-check-');
 afterAll(cleanup);
@@ -62,7 +61,7 @@ const EMPTY = [
   '1 > xs.length',
 ];
 
-tester.run('length check fix', rule, {
+tester.run('no-wasted-collection-step: length check fix', {
   valid: [
     typed(program('xs.length > 0 && ro.some((x) => x.ok)')),
     typed(program('xs.length && xs.some((x) => x.ok)')),
@@ -118,7 +117,7 @@ tester.run('length check fix', rule, {
 
 const script = '/repo/src/main/features/billing/domain/totals.ts';
 
-untyped.run('length check fix without types', rule, {
+untyped.run('no-wasted-collection-step: length check fix without types', {
   valid: [],
   invalid: [
     {

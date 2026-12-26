@@ -1,23 +1,24 @@
+import { realpathSync } from 'node:fs';
 import type { FixFile } from '../../../core/fix/typed/fix-types.mts';
 import {
   changedFiles,
-  formatNotes,
   readBytes,
-  rewriteFormatted,
   splitByEncoding,
-  withFixedLineEndingsOf,
-  writeTexts,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { formatNotes } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
+import { withFixedLineEndingsOf } from '../../../core/fix/tool-steps/rewrite/line-endings.mts';
+import { writeTexts } from '../../../core/fix/engine/write-texts.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type { FormatterInfo, RunSettings, StepInput } from './typed/python-fix-types.mts';
-import { failure } from '../adapters/execution/python-process.mts';
-import { onlyUnparsableFiles } from '../adapters/python-tools.mts';
+import { failure } from '../adapters/execution/processes/python-process.mts';
+import { normalizeReportPath } from '../../../shared/ingest/report-records.mts';
 import {
+  onlyUnparsableFiles,
+  unformattedFiles,
   FORMAT_FAILURE_STATUS,
-  formatStdinCommand,
-  lintFixCommands,
-  reviewFixCommands,
-} from './python-fix-commands.mts';
+} from '../adapters/python-tools.mts';
+import { formatStdinCommand, lintFixCommands, reviewFixCommands } from './python-fix-commands.mts';
 import { reviewCodesSelected, selectedRuffCodes } from '../catalog/rules/review-rules.mts';
 import type { commandRunner } from './python-fix-session.mts';
 
@@ -26,12 +27,12 @@ type FormatResult = { formatted: Map<string, string>; unformattable: string[] };
 
 const JUPYTER_MISSING = 'Jupyter dependencies are not installed';
 const FORMATTERS: Record<string, FormatterInfo> = {
-  ruff: { operation: 'ruff-format-fix', label: 'ruff format' },
-  black: { operation: 'black-fix', label: 'black' },
+  ruff: { operation: 'ruff-format-fix', label: 'ruff format', rule: 'ruff-format/format' },
+  black: { operation: 'black-fix', label: 'black', rule: 'black/format' },
 };
 
 export function formatterOf(formatter: string): FormatterInfo {
-  return FORMATTERS[formatter] ?? { operation: '', label: '' };
+  return FORMATTERS[formatter] ?? { operation: '', label: '', rule: '' };
 }
 
 function notebookNote(skipped: Set<string>): string[] {
@@ -57,7 +58,7 @@ function stdinFormatter(
       const result = run({
         operation,
         command,
-        acceptedStatuses: [0, FORMAT_FAILURE_STATUS[formatter] ?? 0],
+        acceptedStatuses: [0, Number(FORMAT_FAILURE_STATUS[formatter])],
         input: source,
       });
       if (result.status === 0 && result.stderr.includes(JUPYTER_MISSING)) {
@@ -92,14 +93,14 @@ export function lintStep({ context, run, projectRoot, files, selectedRules, writ
   const decodable = splitByEncoding(projectRoot, files).files;
   const before = readBytes(projectRoot, decodable);
   const codes = selectedRuffCodes(selectedRules);
-  if (selectedRules.length > 0 && codes.length === 0) {
+  if (decodable.length === 0 || (selectedRules.length > 0 && codes.length === 0)) {
     return { written: [], notes: [] };
   }
-  const commandsFor = decodable.length === 0 ? undefined : lintCommands(context, selectedRules);
+  const commandsFor = lintCommands(context, selectedRules);
   const planned = decodable.flatMap(({ path: name }) => {
-    const original = before.get(name)?.toString('utf8') ?? '';
+    const original = String(before.get(name));
     let source = original;
-    for (const command of commandsFor?.(name) ?? []) {
+    for (const command of commandsFor(name)) {
       const result = run({
         operation: 'ruff-fix',
         command,
@@ -143,24 +144,41 @@ export function formatStep({ context, run, settings, files, mergeBaseSha }: Step
   ];
 }
 
+function reportedFiles(context: ToolContext, files: readonly FixFile[]): readonly FixFile[] {
+  const roots = [context.projectRoot, realpathSync(context.projectRoot)];
+  const reported = new Set(
+    unformattedFiles(context).flatMap((file) =>
+      roots.map((root) => normalizeReportPath(file, root)),
+    ),
+  );
+  return files.filter(({ path: name }) => reported.has(name));
+}
+
 export function formattedFiles(
   {
     files,
     settings,
     projectRoot,
     before,
+    context,
   }: {
     files: readonly FixFile[];
     settings: RunSettings;
     projectRoot: string;
     before: ReadonlyMap<string, Buffer>;
+    context: ToolContext;
   },
   written: string[],
 ): readonly FixFile[] {
-  return settings.selectedRules.length === 0
-    ? files
-    : files.filter(
-        ({ path: name }) =>
-          written.includes(name) || changedFiles(projectRoot, [{ path: name }], before).length > 0,
-      );
+  const { selectedRules } = settings;
+  if (selectedRules.length === 0) {
+    return files;
+  }
+  if (!selectedRules.includes(formatterOf(context.project.formatter).rule)) {
+    return files.filter(
+      ({ path: name }) =>
+        written.includes(name) || changedFiles(projectRoot, [{ path: name }], before).length > 0,
+    );
+  }
+  return settings.allFiles ? reportedFiles(context, files) : files;
 }

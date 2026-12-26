@@ -1,24 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
-import { hash as untypedHash } from '../../../../../shared/rules/finding-parts.mts';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
+import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compilerWarningRule } from './kotlin-rules.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 
 type Warning = { file: string; line: number; rule: string; text: string };
 type Kind = 'main' | 'test';
-
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const hash: (value: string) => string = untypedHash;
-const createIdentityCounter: () => (identity: string) => string = untypedCreateIdentityCounter;
 
 const TOOL = 'kotlinc';
 const REPORTS = { main: 'kotlinc.json', test: 'kotlinc-test.json' };
 const LINT_NOT_RUN = 'lint-not-run';
 const WARNING = /^(.+\.kt):(\d+):\d+: warning: \[([A-Z_]+)\] (.+)$/;
-const ERROR = /^(?:.+\.kt:\d+:\d+: )?error: (.+)$/;
+const ERROR = /^(?:(?:.+\.kt:\d+:\d+: )?error|exception): (.+)$/;
 export const KOTLINC_ADVICE = {
   unchecked:
     'Use a typed API, a checked conversion (`as? List<*>` and a check of each element) or a reified generic function instead of the unchecked cast.',
@@ -32,15 +30,15 @@ const advice: Readonly<Record<string, string>> = KOTLINC_ADVICE;
 export function parseCompilerWarnings(text: string): Warning[] {
   return text.split(/\r?\n/).flatMap((line) => {
     const match = WARNING.exec(line);
-    const rule = match === null ? undefined : compilerWarningRule(match[3] ?? '');
+    const rule = match === null ? undefined : compilerWarningRule(textOf(match[3]));
     return match === null || rule === undefined
       ? []
       : [
           {
-            file: match[1] ?? '',
+            file: textOf(match[1]),
             line: Number(match[2]),
             rule: rule.slice(TOOL.length + 1),
-            text: match[4] ?? '',
+            text: textOf(match[4]),
           },
         ];
   });
@@ -65,24 +63,36 @@ export function lintNotRun(output: string, kind: string | undefined): Finding {
   };
 }
 
+const OLDER_WORDINGS: readonly (readonly [wording: RegExp, current: string])[] = [
+  [/^No cast needed\.?$/, 'Cast is redundant.'],
+  [/^Unchecked cast: (.+) to (.+?)\.?$/, "Unchecked cast of '$1' to '$2'."],
+  [/(?<=^Unchecked cast .*)\bkotlin\.(?:collections\.)?(?=[A-Z])/g, ''],
+];
+
+function comparableText(text: string): string {
+  return OLDER_WORDINGS.reduce(
+    (current, [wording, replacement]) => current.replace(wording, replacement),
+    text,
+  ).replaceAll(/\b\d+\b/g, '#');
+}
+
 function warningFinding(
   { file, line, rule, text }: Warning,
   next: (identity: string) => string,
 ): Finding {
-  const subject = text.replaceAll(/\b\d+\b/g, '#');
   return {
     tool: TOOL,
     rule,
     path: file,
-    identity: next(`${rule}:${hash(subject)}`),
-    message: `${advice[rule] ?? ''} The compiler warns: ${text.replace(/\.$/, '')}.`,
+    identity: next(`${rule}:${hash(comparableText(text))}`),
+    message: `${present(advice[rule])} The compiler warns: ${text.replace(/\.$/, '')}.`,
     classification: 'enforceable',
     location: { line },
   };
 }
 
 function inRoots(file: string, sourceRoots: readonly string[]): boolean {
-  return sourceRoots.some((root) => file.startsWith(`${root}/`));
+  return sourceRoots.some((root) => liesUnderRoot(root, file));
 }
 
 function readReport(reportRoot: string, kind: Kind, sourceRoots: readonly string[]): Finding[] {

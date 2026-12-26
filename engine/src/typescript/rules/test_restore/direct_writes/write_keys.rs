@@ -1,7 +1,9 @@
 //! `write-keys`: the state key a write targets (`process.env`, a global, an overridden built-in) and its message.
 use super::state_writes::{COOKIE_KEY, DIRECTORY_KEY, STORAGE_KEYS, cookie_key, is_unshadowed, property_key};
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// A member access, or the one `writingCallKey` builds for a call that writes `target[name]`.
 #[derive(Clone, Copy)]
@@ -15,16 +17,32 @@ const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "global", "window", "self"];
 const OVERRIDDEN_OBJECTS: [&str; 5] = ["Date", "Math", "Intl", "console", "navigator"];
 const COMPUTED_KEY: &str = "[computed]";
 pub const ENV_KEY: &str = "process.env";
-const WRITING_CALLS: [&str; 5] =
-    ["Object.assign", "Object.defineProperty", "Reflect.set", "Reflect.deleteProperty", "Reflect.defineProperty"];
-const FILE_SETUP_CALLS: [&str; 7] =
-    ["beforeAll", "beforeEach", "vi.hoisted", "vi.mock", "vi.doMock", "jest.mock", "jest.doMock"];
+const WRITING_CALLS: [&str; 5] = [
+    "Object.assign",
+    "Object.defineProperty",
+    "Reflect.set",
+    "Reflect.deleteProperty",
+    "Reflect.defineProperty",
+];
+const FILE_SETUP_CALLS: [&str; 7] = [
+    "beforeAll",
+    "beforeEach",
+    "vi.hoisted",
+    "vi.mock",
+    "vi.doMock",
+    "jest.mock",
+    "jest.doMock",
+];
 
 pub fn member_of(node: Node) -> Option<Member> {
     if !node.is("MemberExpression") {
         return None;
     }
-    Some(Member { object: node.node("object")?, property: node.node("property")?, computed: node.flag("computed") })
+    Some(Member {
+        object: node.node("object")?,
+        property: node.node("property")?,
+        computed: node.flag("computed"),
+    })
 }
 
 fn key_of(member: Member, fallback: &str) -> String {
@@ -55,20 +73,26 @@ pub fn target_key(scopes: &Scopes, target: Option<Member>) -> Option<String> {
     if GLOBAL_OBJECTS.contains(&name.as_ref()) {
         return Some(format!("globalThis.{}", key_of(target, COMPUTED_KEY)));
     }
-    OVERRIDDEN_OBJECTS.contains(&name.as_ref()).then(|| format!("{name}.{}", key_of(target, COMPUTED_KEY)))
+    OVERRIDDEN_OBJECTS
+        .contains(&name.as_ref())
+        .then(|| format!("{name}.{}", key_of(target, COMPUTED_KEY)))
 }
 
 fn callee_name(callee: Node) -> String {
     let object = callee.node("object").filter(|object| object.is("Identifier"));
     let property = callee.node("property").filter(|property| property.is("Identifier"));
-    match (callee.is("MemberExpression") && !callee.flag("computed"), object, property) {
+    match (
+        callee.is("MemberExpression") && !callee.flag("computed"),
+        object,
+        property,
+    ) {
         (true, Some(object), Some(property)) => format!("{}.{}", name_of(object), name_of(property)),
         _ => String::new(),
     }
 }
 
 fn name_of(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn writing_call_key(scopes: &Scopes, call: Node) -> Option<String> {
@@ -82,7 +106,14 @@ fn writing_call_key(scopes: &Scopes, call: Node) -> Option<String> {
         return is_unshadowed(scopes, env.object).then(|| ENV_KEY.to_string());
     }
     let name = name.filter(|name| name.is("Literal") && callee != "Object.assign")?;
-    target_key(scopes, Some(Member { object: target, property: name, computed: true }))
+    target_key(
+        scopes,
+        Some(Member {
+            object: target,
+            property: name,
+            computed: true,
+        }),
+    )
 }
 
 pub fn direct_write_key(scopes: &Scopes, node: Node) -> Option<String> {
@@ -100,23 +131,32 @@ pub fn direct_write_key(scopes: &Scopes, node: Node) -> Option<String> {
 }
 
 fn setup_name(call: Node) -> String {
-    let Some(callee) = call.node("callee") else { return String::new() };
-    if callee.is("Identifier") { name_of(callee) } else { callee_name(callee) }
+    let Some(callee) = call.node("callee") else {
+        return String::new();
+    };
+    if callee.is("Identifier") {
+        name_of(callee)
+    } else {
+        callee_name(callee)
+    }
 }
 
 fn is_file_setup(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let statement = call.parent().filter(|statement| statement.is("ExpressionStatement"));
-    statement.and_then(|statement| statement.parent()).is_some_and(|program| program.is("Program"))
+    statement
+        .and_then(|statement| statement.parent())
+        .is_some_and(|program| program.is("Program"))
         && FILE_SETUP_CALLS.contains(&setup_name(call).as_str())
 }
 
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
 pub fn runs_per_test(node: Node) -> bool {
-    node.ancestors().filter(|ancestor| is_function(*ancestor)).last().is_some_and(|outermost| !is_file_setup(outermost))
+    node.ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .last()
+        .is_some_and(|outermost| !is_file_setup(outermost))
 }
 
 pub fn write_message(key: &str) -> &'static str {
@@ -129,7 +169,11 @@ pub fn write_message(key: &str) -> &'static str {
     if key == COOKIE_KEY {
         return UNRESTORED_COOKIE_WRITE;
     }
-    if key == DIRECTORY_KEY { UNRESTORED_DIRECTORY_CHANGE } else { UNRESTORED_GLOBAL_WRITE }
+    if key == DIRECTORY_KEY {
+        UNRESTORED_DIRECTORY_CHANGE
+    } else {
+        UNRESTORED_GLOBAL_WRITE
+    }
 }
 
 const UNRESTORED_ENV_WRITE: &str = "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.";

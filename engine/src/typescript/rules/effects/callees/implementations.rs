@@ -4,11 +4,11 @@
 use super::super::flow::is_function_like;
 use super::super::views::At;
 use super::declarations::{function_like, nodes, resolved_symbol, unwrapped};
-use crate::typescript::types::nodes::ROOT;
 use super::test_sources::TestSources;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
-use crate::typescript::types::tables::kind as k;
+use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
+use crate::typescript::types::tables::kind as k;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -17,34 +17,70 @@ use std::rc::Rc;
 pub type Index = HashMap<Option<u64>, Vec<(String, bool)>>;
 
 fn returned_objects(function: &At) -> Vec<(At, At)> {
-    let (Some(body), Some(written)) = (function.child("body"), function.child("type")) else { return Vec::new() };
-    let Some(name) = written.child("typeName").filter(|_| written.is(k::TYPE_REFERENCE)) else { return Vec::new() };
+    let (Some(body), Some(written)) = (function.child("body"), function.child("type")) else {
+        return Vec::new();
+    };
+    let Some(name) = written.child("typeName").filter(|_| written.is(k::TYPE_REFERENCE)) else {
+        return Vec::new();
+    };
     let returned: Vec<At> = if body.is(k::BLOCK) {
-        body.listed("statements").into_iter().filter(|statement| statement.is(k::RETURN_STATEMENT)).filter_map(|statement| statement.child("expression")).collect()
+        body.listed("statements")
+            .into_iter()
+            .filter(|statement| statement.is(k::RETURN_STATEMENT))
+            .filter_map(|statement| statement.child("expression"))
+            .collect()
     } else {
         vec![body]
     };
-    returned.iter().map(unwrapped).filter(|object| object.is(k::OBJECT_LITERAL_EXPRESSION)).map(|object| (name.clone(), object)).collect()
+    returned
+        .iter()
+        .map(unwrapped)
+        .filter(|object| object.is(k::OBJECT_LITERAL_EXPRESSION))
+        .map(|object| (name.clone(), object))
+        .collect()
 }
 
 fn implemented_types(node: &At) -> Vec<(At, At)> {
     let kind = node.kind();
-    if (kind == k::CLASS_DECLARATION || kind == k::CLASS_EXPRESSION) && node.table.has_list(node.index, "heritageClauses") {
+    if (kind == k::CLASS_DECLARATION || kind == k::CLASS_EXPRESSION)
+        && node.table.has_list(node.index, "heritageClauses")
+    {
         let clauses = node.listed("heritageClauses");
-        return clauses.iter().flat_map(|clause| clause.listed("types")).filter_map(|each| each.child("expression").or_else(|| each.child("typeName"))).map(|expression| (expression, node.clone())).collect();
+        return clauses
+            .iter()
+            .flat_map(|clause| clause.listed("types"))
+            .filter_map(|each| each.child("expression").or_else(|| each.child("typeName")))
+            .map(|expression| (expression, node.clone()))
+            .collect();
     }
     if kind == k::VARIABLE_DECLARATION {
-        let Some(written) = node.child("type").filter(|written| written.is(k::TYPE_REFERENCE)) else { return Vec::new() };
-        let value = node.child("initializer").map(|initializer| unwrapped(&initializer)).filter(|value| value.is(k::OBJECT_LITERAL_EXPRESSION));
-        return value.into_iter().filter_map(|value| Some((written.child("typeName")?, value))).collect();
+        let Some(written) = node.child("type").filter(|written| written.is(k::TYPE_REFERENCE)) else {
+            return Vec::new();
+        };
+        let value = node
+            .child("initializer")
+            .map(|initializer| unwrapped(&initializer))
+            .filter(|value| value.is(k::OBJECT_LITERAL_EXPRESSION));
+        return value
+            .into_iter()
+            .filter_map(|value| Some((written.child("typeName")?, value)))
+            .collect();
     }
-    if is_function_like(kind) { returned_objects(node) } else { Vec::new() }
+    if is_function_like(kind) {
+        returned_objects(node)
+    } else {
+        Vec::new()
+    }
 }
 
-fn project_files(types: &mut Types, tests: &TestSources) -> Vec<(String, bool)> {
+pub fn project_files(types: &mut Types, tests: &TestSources) -> Vec<(String, bool)> {
     let mut found = Vec::new();
     let files = types.program_files();
-    let candidates: Vec<String> = files.iter().filter(|file| !is_declaration_file(file) && !file.contains("/node_modules/")).cloned().collect();
+    let candidates: Vec<String> = files
+        .iter()
+        .filter(|file| !is_declaration_file(file) && !file.contains("/node_modules/"))
+        .cloned()
+        .collect();
     types.file_origins_ahead(&candidates);
     for file in files {
         if is_declaration_file(&file) || file.contains("/node_modules/") || types.file_origin(&file).external_library {
@@ -67,7 +103,11 @@ pub fn index(types: &mut Types, tests: &TestSources) -> Index {
     for (number, (file, known)) in project_files(types, tests).into_iter().enumerate() {
         let kept = types.session.has_table(&file) || file == types.file();
         let Some(table) = types.table_of(&file) else { continue };
-        let mut level = vec![At { table, path: Rc::from(file.as_str()), index: ROOT }];
+        let mut level = vec![At {
+            table,
+            path: Rc::from(file.as_str()),
+            index: ROOT,
+        }];
         let (mut depth, mut place) = (0, 0);
         while !level.is_empty() {
             let mut next = Vec::new();
@@ -90,7 +130,10 @@ pub fn index(types: &mut Types, tests: &TestSources) -> Index {
     for chunk in names.chunks(4096) {
         let ahead = types.session.symbols_ahead(chunk);
         types.answered(ahead.map(Some));
-        let symbols: Vec<Rc<Symbol>> = chunk.iter().filter_map(|name| types.session.known_symbol_at(name).flatten()).collect();
+        let symbols: Vec<Rc<Symbol>> = chunk
+            .iter()
+            .filter_map(|name| types.session.known_symbol_at(name).flatten())
+            .collect();
         let aliases = types.session.aliased_ahead(symbols.iter().map(|symbol| &**symbol));
         types.answered(aliases.map(Some));
     }
@@ -106,7 +149,10 @@ pub fn index(types: &mut Types, tests: &TestSources) -> Index {
 fn owner_name(container: &At) -> Option<At> {
     match container.kind() {
         k::INTERFACE_DECLARATION | k::CLASS_DECLARATION => container.child("name"),
-        k::TYPE_LITERAL => container.parent().filter(|alias| alias.is(k::TYPE_ALIAS_DECLARATION)).and_then(|alias| alias.child("name")),
+        k::TYPE_LITERAL => container
+            .parent()
+            .filter(|alias| alias.is(k::TYPE_ALIAS_DECLARATION))
+            .and_then(|alias| alias.child("name")),
         _ => None,
     }
 }
@@ -123,7 +169,12 @@ fn is_bodiless(declaration: &At) -> bool {
 fn member_function(types: &mut Types, implementation: &At, name: &str) -> Option<At> {
     let object = implementation.is(k::OBJECT_LITERAL_EXPRESSION);
     let members = implementation.listed(if object { "properties" } else { "members" });
-    let member = members.into_iter().find(|member| member.child("name").and_then(|named| named.identifier()).is_some_and(|text| text == name));
+    let member = members.into_iter().find(|member| {
+        member
+            .child("name")
+            .and_then(|named| named.identifier())
+            .is_some_and(|text| text == name)
+    });
     let Some(member) = member else {
         if object {
             return None;
@@ -145,14 +196,24 @@ pub fn implementations_of(types: &mut Types, index: &Index, declaration: &At) ->
         return Vec::new();
     }
     let owner = declaration.parent().as_ref().and_then(owner_name);
-    let member = declaration.child("name").and_then(|name| name.identifier()).unwrap_or_default();
-    let Some(owner) = owner.filter(|_| !member.is_empty() && is_bodiless(declaration)) else { return Vec::new() };
+    let member = declaration
+        .child("name")
+        .and_then(|name| name.identifier())
+        .unwrap_or_default();
+    let Some(owner) = owner.filter(|_| !member.is_empty() && is_bodiless(declaration)) else {
+        return Vec::new();
+    };
     let symbol = resolved_symbol(types, &owner);
     let entries = index.get(&symbol).cloned().unwrap_or_default();
     if let Some((unknown, _)) = entries.iter().find(|(_, known)| !known) {
-        types.refuse(&format!("{unknown} is outside the file listing, so whether it is a test source is unknown"));
+        types.refuse(&format!(
+            "{unknown} is outside the file listing, so whether it is a test source is unknown"
+        ));
         return Vec::new();
     }
     let handles: Vec<String> = entries.into_iter().map(|(handle, _)| handle).collect();
-    nodes(types, &handles).iter().filter_map(|implementation| member_function(types, implementation, &member)).collect()
+    nodes(types, &handles)
+        .iter()
+        .filter_map(|implementation| member_function(types, implementation, &member))
+        .collect()
 }

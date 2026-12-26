@@ -1,7 +1,7 @@
 import { isExplainedCycle } from '../../../../shared/graph/explained-cycles.mts';
-import { stronglyConnected as untypedStronglyConnected } from '../../../../shared/graph/strongly-connected.mts';
-import { listed as untypedListed } from '../../../../shared/rules/features/feature-boundaries.mts';
-import { importEdges as untypedImportEdges } from '../analysis/python-coupling.mts';
+import { stronglyConnected } from '../../../../shared/graph/strongly-connected.mts';
+import { listed } from '../../../../shared/rules/features/feature-boundaries.mts';
+import { importEdges } from '../analysis/python-coupling.mts';
 import type {
   Finding,
   ImportEdge,
@@ -13,15 +13,10 @@ import type {
 import {
   entryOf,
   type FeatureView,
-  type ImportEdges,
   type ModuleIndex,
   type PackageEdge,
-  type StronglyConnected,
 } from './typed/import-rule-types.mts';
 
-const importEdges: ImportEdges = untypedImportEdges;
-const listed: (names: readonly string[]) => string = untypedListed;
-const stronglyConnected: StronglyConnected = untypedStronglyConnected;
 const ENFORCEABLE = 'enforceable';
 const COUPLING_TOOL = 'coupling';
 const PACKAGE_CYCLE_RULE = 'package-cycle';
@@ -87,7 +82,7 @@ function packageCycles(
       members.map((member) => ({
         tool: COUPLING_TOOL,
         rule: PACKAGE_CYCLE_RULE,
-        path: anchor.get(member),
+        path: String(anchor.get(member)),
         identity: `cycle:${member}`,
         message: `Package ${member} is in a dependency cycle with ${listed(members.filter((other) => other !== member))}. Move the shared types down into one of them, or invert one dependency behind an interface`,
         classification: ENFORCEABLE,

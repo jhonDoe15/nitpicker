@@ -162,7 +162,10 @@ impl Scanner<'_> {
             }
             self.at += 1;
         }
-        let text: String = self.text[start..self.at].iter().filter(|character| **character != '_').collect();
+        let text: String = self.text[start..self.at]
+            .iter()
+            .filter(|character| **character != '_')
+            .collect();
         let lower = text.to_ascii_lowercase();
         let radix = |prefix: &str, radix: u32| {
             lower
@@ -170,8 +173,10 @@ impl Scanner<'_> {
                 .and_then(|digits| u64::from_str_radix(digits, radix).ok())
                 .map(|value| value as f64)
         };
-        let value =
-            radix("0x", 16).or_else(|| radix("0o", 8)).or_else(|| radix("0b", 2)).or_else(|| text.parse::<f64>().ok());
+        let value = radix("0x", 16)
+            .or_else(|| radix("0o", 8))
+            .or_else(|| radix("0b", 2))
+            .or_else(|| text.parse::<f64>().ok());
         value.map_or_else(
             || {
                 self.broken = true;
@@ -187,7 +192,9 @@ impl Scanner<'_> {
 
     fn token(&mut self) -> Token {
         self.trivia();
-        let Some(character) = self.peek(0) else { return Token::End };
+        let Some(character) = self.peek(0) else {
+            return Token::End;
+        };
         match character {
             '{' | '[' | '(' => {
                 self.at += 1;
@@ -206,7 +213,10 @@ impl Scanner<'_> {
             digit if digit.is_ascii_digit() => self.number(),
             letter if letter.is_alphabetic() || letter == '_' || letter == '$' => {
                 let start = self.at;
-                while self.peek(0).is_some_and(|next| next.is_alphanumeric() || next == '_' || next == '$') {
+                while self
+                    .peek(0)
+                    .is_some_and(|next| next.is_alphanumeric() || next == '_' || next == '$')
+                {
                     self.at += 1;
                 }
                 Token::Name(self.text[start..self.at].iter().collect())
@@ -216,7 +226,7 @@ impl Scanner<'_> {
                 let found = PUNCTUATION
                     .iter()
                     .find(|written| rest.starts_with(**written))
-                    .map_or_else(|| character.to_string(), |written| written.to_string());
+                    .map_or_else(|| character.to_string(), ToString::to_string);
                 if !"=<>!+*/%&|^~?.;@#`".contains(character) {
                     self.broken = true;
                 }
@@ -235,7 +245,11 @@ impl Scanner<'_> {
 /// The tokens of the text, and whether the scanner met an error on the way.
 pub fn tokens(text: &str) -> (Vec<Token>, bool) {
     let characters: Vec<char> = text.chars().collect();
-    let mut scanner = Scanner { text: &characters, at: 0, broken: false };
+    let mut scanner = Scanner {
+        text: &characters,
+        at: 0,
+        broken: false,
+    };
     let mut found = Vec::new();
     loop {
         let token = scanner.token();

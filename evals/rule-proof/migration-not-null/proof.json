@@ -1,0 +1,77 @@
+{
+  "issue": 5028,
+  "language": "java",
+  "gate": ["repository-hygiene"],
+  "rules": ["migration-not-null"],
+  "expect": "Reports a new migration that fails on a table with rows, which no other check finds: the migration passes on the empty database of a test run. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "migrations",
+    "--root",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--base",
+    "{base}",
+    "--base-files",
+    "{baseList}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "seeded-column-on-user",
+      "kind": "seeded",
+      "repo": "https://github.com/documenso/documenso",
+      "base": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": ["packages/prisma/migrations"],
+      "patch": "seeded-column-on-user.patch",
+      "at": [
+        {
+          "file": "packages/prisma/migrations/29990101000000_add_region/migration.sql",
+          "lines": [1, 1]
+        }
+      ]
+    },
+    {
+      "name": "seeded-column-on-booking",
+      "kind": "seeded",
+      "repo": "https://github.com/calcom/cal.com",
+      "base": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": ["packages/prisma/migrations"],
+      "patch": "seeded-column-on-booking.patch",
+      "at": [
+        {
+          "file": "packages/prisma/migrations/29990101000000_add_channel/migration.sql",
+          "lines": [1, 1]
+        }
+      ]
+    },
+    {
+      "name": "documenso-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "base": "d02f6774b21bf0dcdc67722824962b0ff810ead5",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": ["packages/prisma/migrations"]
+    },
+    {
+      "name": "calcom-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/calcom/cal.com",
+      "base": "6f942cfcacfc2a086f059dcc295a86c0bc38351d",
+      "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": ["packages/prisma/migrations"]
+    },
+    {
+      "name": "monitorfish-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/MTES-MCT/monitorfish",
+      "base": "5e9dd30e74a56ccf0b8f57b8480ff00dc39691ab",
+      "commit": "500cbafa572c6d8a5874ac69f6c2771629a5b57d",
+      "files": ["backend/src/main/resources/db/migration"]
+    }
+  ]
+}

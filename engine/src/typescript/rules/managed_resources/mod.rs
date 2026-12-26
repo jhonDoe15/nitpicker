@@ -1,9 +1,11 @@
 //! `no-managed-resource-construction-outside-composition-roots`: long-lived resources (services, clients, pools,
-//! servers and the like) are built only in the composition root and passed in as parameters.
+//! servers and the like) are built only in the composition root and passed in as parameters. A construction that is
+//! only the default of a parameter is allowed (#5064): a caller can already pass another one.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-managed-resource-construction-outside-composition-roots";
@@ -27,14 +29,14 @@ fn message(name: &str) -> String {
     )
 }
 
-/// `calleeName` of `call-text.mts`: an identifier, or the identifier property of a member that is not computed.
+/// An identifier, or the identifier property of a member that is not computed.
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if callee.is("MemberExpression") && !callee.flag("computed") {
         let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     None
 }
@@ -46,8 +48,43 @@ fn is_resource_factory_call(callee: Node, name: &str) -> bool {
     callee.is("MemberExpression")
         && callee.node("object").is_some_and(|object| {
             object.is("Identifier")
-                && object.name().is_some_and(|object| RESOURCE_FACTORY_MEMBERS.contains(&format!("{object}.{name}").as_str()))
+                && object
+                    .name()
+                    .is_some_and(|object| RESOURCE_FACTORY_MEMBERS.contains(&format!("{object}.{name}").as_str()))
         })
+}
+
+/// Expressions that hand their one value on unchanged.
+const WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "AwaitExpression",
+];
+const PATTERNS: [&str; 6] = [
+    "AssignmentPattern",
+    "ObjectPattern",
+    "ArrayPattern",
+    "Property",
+    "RestElement",
+    "TSParameterProperty",
+];
+
+/// Whether the node is the default value of a function's parameter, also inside a destructured one.
+fn parameter_default(node: Node) -> bool {
+    let mut value = node;
+    while let Some(wrapper) = value.parent().filter(|parent| WRAPPERS.contains(&parent.kind())) {
+        value = wrapper;
+    }
+    let is_default = value.parent().is_some_and(|parent| {
+        parent.is("AssignmentPattern") && parent.node("right").is_some_and(|right| right.start() == value.start())
+    });
+    is_default
+        && value
+            .ancestors()
+            .find(|at| !PATTERNS.contains(&at.kind()))
+            .is_some_and(|at| at.kind().contains("Function"))
 }
 
 fn finding(node: Node) -> Option<String> {
@@ -66,8 +103,11 @@ pub fn check(context: &mut Context) {
     if is_composition_root(context, RULE) {
         return;
     }
-    let found: Vec<(u32, u32, String)> =
-        view.nodes().filter_map(|node| finding(node).map(|text| (node.start(), node.end(), text))).collect();
+    let found: Vec<(u32, u32, String)> = view
+        .nodes()
+        .filter(|node| !parameter_default(*node))
+        .filter_map(|node| finding(node).map(|text| (node.start(), node.end(), text)))
+        .collect();
     for (start, end, text) in found {
         context.report_range(RULE, start, Some(end), text);
     }

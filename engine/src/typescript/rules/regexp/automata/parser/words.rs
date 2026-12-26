@@ -50,7 +50,11 @@ fn union_of(alternatives: &[Concat], cap: usize) -> Result<Vec<Vec<CharSet>>, Fa
 }
 
 fn concat_sets(concat: &Concat, cap: usize) -> Result<Vec<Vec<CharSet>>, Fail> {
-    let lists = concat.elements.iter().map(|element| element_sets(element, cap)).collect::<Result<Vec<_>, _>>()?;
+    let lists = concat
+        .elements
+        .iter()
+        .map(|element| element_sets(element, cap))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(product(lists, cap))
 }
 
@@ -58,8 +62,18 @@ fn element_sets(element: &Element, cap: usize) -> Result<Vec<Vec<CharSet>>, Fail
     match element {
         Element::Alternation { alternatives, .. } => union_of(alternatives, cap),
         Element::Assertion { .. } | Element::Unknown { .. } => Err(Fail::Thrown),
-        Element::Class { chars, .. } => Ok(if chars.is_empty() { Vec::new() } else { vec![vec![chars.clone()]] }),
-        Element::Quantifier { alternatives, min, max, lazy, .. } => {
+        Element::Class { chars, .. } => Ok(if chars.is_empty() {
+            Vec::new()
+        } else {
+            vec![vec![chars.clone()]]
+        }),
+        Element::Quantifier {
+            alternatives,
+            min,
+            max,
+            lazy,
+            ..
+        } => {
             if max.is_infinite() {
                 return Err(Fail::Thrown);
             }
@@ -106,7 +120,10 @@ fn logical_chars(set: &CharSet, folding: Option<&Folding>, cap: usize) -> Vec<Ve
         match folding.orbit(code) {
             Some(orbit) => {
                 seen.extend_from_slice(orbit);
-                out.push(vec![LogicalChar::Set(CharSet::of_chars(set.max, orbit.iter().copied()))]);
+                out.push(vec![LogicalChar::Set(CharSet::of_chars(
+                    set.max,
+                    orbit.iter().copied(),
+                ))]);
             }
             None => out.push(vec![LogicalChar::Char(code)]),
         }
@@ -122,7 +139,7 @@ pub enum Source<'t> {
 
 /// `atMostK(iterateLogicalWords(node), k)`: the words, or `Thrown` when there are more than `k` or the node is not
 /// finite and plain.
-pub fn at_most(source: Source, folding: Option<&Folding>, k: usize) -> Result<Vec<Word>, Fail> {
+pub fn at_most(source: &Source, folding: Option<&Folding>, k: usize) -> Result<Vec<Word>, Fail> {
     let cap = k + 1;
     let sets = match source {
         Source::Element(element) => element_sets(element, cap)?,

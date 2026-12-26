@@ -38,11 +38,11 @@ func perItem(pass *analysis.Pass, cursor inspector.Cursor) bool {
 	for each := range cursor.Enclosing(nodes...) {
 		switch node := each.Node().(type) {
 		case *ast.RangeStmt:
-			if within(node.Body, cursor.Node()) && overItems(pass, node.X) {
+			if support.Contains(node.Body, cursor.Node()) && overItems(pass, node.X) {
 				return true
 			}
 		case *ast.ForStmt:
-			if within(node.Body, cursor.Node()) && countsItems(pass.TypesInfo, node.Cond) {
+			if support.Contains(node.Body, cursor.Node()) && countsItems(pass.TypesInfo, node.Cond) {
 				return true
 			}
 		case *ast.FuncLit:
@@ -54,10 +54,6 @@ func perItem(pass *analysis.Pass, cursor inspector.Cursor) bool {
 		}
 	}
 	return false
-}
-
-func within(body *ast.BlockStmt, node ast.Node) bool {
-	return body.Pos() <= node.Pos() && node.End() <= body.End()
 }
 
 func concurrent(info *types.Info, literal inspector.Cursor) bool {

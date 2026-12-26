@@ -8,6 +8,7 @@ import { readImportsReport } from '../analysis/python-coupling.mts';
 import { snapshotScope } from '../test-runs/test-failures.mts';
 import { impliedDistributions, topLevelImports } from './python-frameworks.mts';
 import { probedTops, unresolvedImportFindings } from '../imports/unresolved-imports.mts';
+import { topPackage } from '../../libraries/import-names.mts';
 import {
   normalizeRequirementName,
   readPythonDependencies,
@@ -28,6 +29,9 @@ import {
   type ImportedTop,
   type State,
 } from './typed/scan-types.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { floorOf } from '../../../../shared/support/versions.mts';
 
 const DEPENDENCIES_TOOL = 'dependencies';
 const DEPENDENCY_RULES = {
@@ -38,7 +42,7 @@ const DEPENDENCY_RULES = {
 const DEPENDENCIES_REPORT = 'dependencies.json';
 const SCAN_REQUEST = 'distribution-scan-request.json';
 const SCAN_SCRIPT = path.join(fileURLToPath(new URL('.', import.meta.url)), 'distribution-scan.py');
-const MINIMUM_PYTHON = [3, 10];
+const MINIMUM_PYTHON = floorOf('python').split('.').map(Number);
 const LOADED_BY_NAME = new Set(
   [
     'psycopg2',
@@ -67,7 +71,8 @@ export function scanDependencies<Active extends Context>(
   const imports = readImportsReport(reportRoot);
   const request = path.join(reportRoot, SCAN_REQUEST);
   const files = [...imports.modules, ...(imports.others ?? [])].map(({ file }) => file);
-  writeFileSync(request, JSON.stringify({ root: projectRoot, files, tops: probedTops(imports) }));
+  const header = { root: projectRoot, tops: probedTops(imports) };
+  writeLines(request, [header, ...files], (entry) => JSON.stringify(entry));
   const result = run(context, ['python', '-I', SCAN_SCRIPT, request], {
     rule: 'dependencies-failed',
   });
@@ -100,10 +105,10 @@ function pythonTooOld(version: readonly number[]): boolean {
 
 function installedModules(scan: DistributionScan): Map<string, string[]> {
   const byDistribution = new Map<string, string[]>();
-  for (const [module, distributions] of Object.entries(scan.modules ?? {})) {
+  for (const [module, distributions] of Object.entries(scan.modules)) {
     for (const distribution of distributions) {
       const name = normalizeRequirementName(distribution);
-      byDistribution.set(name, [...(byDistribution.get(name) ?? []), module]);
+      addToGroup(byDistribution, name, module);
     }
   }
   return byDistribution;
@@ -118,8 +123,8 @@ function dependencyState(
     declared,
     scan,
     imports,
-    projectModules: new Set(project.map(({ module }) => module.split('.')[0] ?? '')),
-    stdlib: new Set([...(scan.stdlib ?? []), '__future__']),
+    projectModules: new Set(project.map(({ module }) => topPackage(module))),
+    stdlib: new Set([...scan.stdlib, '__future__']),
     declaredBy: Map.groupBy(declared.dependencies, ({ normalized }) => normalized),
   };
 }
@@ -130,7 +135,7 @@ function importedTops(state: State, entry: FileEntry): ImportedTop[] {
       .filter((top) => !(state.projectModules.has(top) || state.stdlib.has(top)))
       .map((top) => ({
         top,
-        distributions: (state.scan.modules?.[top] ?? []).map((name) =>
+        distributions: (state.scan.modules[top] ?? []).map((name) =>
           normalizeRequirementName(name),
         ),
         typeOnly: statement.typeOnly === true,
@@ -194,7 +199,7 @@ function usedDistributions(state: FullState): Set<string> {
       importedTops(state, entry).flatMap(({ distributions }) => distributions),
     ),
   );
-  for (const name of state.scan.entryPoints ?? []) {
+  for (const name of state.scan.entryPoints) {
     used.add(normalizeRequirementName(name));
   }
   for (const name of optionalOfDeclared(state)) {
@@ -207,7 +212,7 @@ function usedDistributions(state: FullState): Set<string> {
 }
 
 function optionalOfDeclared(state: State): string[] {
-  return Object.entries(state.scan.optional ?? {})
+  return Object.entries(state.scan.optional)
     .filter(([owner]) => state.declaredBy.has(normalizeRequirementName(owner)))
     .flatMap(([, optional]) => optional);
 }
@@ -228,13 +233,13 @@ function lineOf(projectRoot: string, file: string, name: string): number | undef
 function unusedFindings(state: FullState, projectRoot: string): IngestedFinding[] {
   const used = usedDistributions(state);
   const installed = installedModules(state.scan);
-  const references = new Set(state.scan.references ?? []);
+  const references = new Set(state.scan.references);
   return state.declared.dependencies
     .filter(({ group, normalized }) => group === 'production' && installed.has(normalized))
     .filter(({ normalized }) => !(used.has(normalized) || LOADED_BY_NAME.has(normalized)))
     .filter(
       ({ normalized }) =>
-        !(installed.get(normalized) ?? []).some((module) => references.has(module)),
+        installed.get(normalized)?.some((module) => references.has(module)) !== true,
     )
     .map(({ name, normalized, file }) => {
       const line = lineOf(projectRoot, file, name);

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-host-port-colon-split.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'hostSplit' }] };
 }
 
-tester.run('no-host-port-colon-split', rule, {
+tester.run('no-host-port-colon-split', {
   valid: [
     `export const url = new URL(\`http://\${req.get("host")}\`);`,
     'export const parts = value.split(":");',
@@ -44,4 +43,15 @@ tester.run('no-host-port-colon-split', rule, {
     ),
     flagged('export const name = req.headers.host.substring(0, req.headers.host.indexOf(":"));'),
   ],
+});
+
+tester.run('no-host-port-colon-split computed reads', {
+  valid: [
+    'export const p = (req, how) => req[how]("host").split(":");',
+    'export const p = (req, name) => req.get(name).split(":");',
+    'export const p = (req) => req.get().split(":");',
+    'export const p = (req, name) => req.headers[name].split(":");',
+    'export const p = (value, key) => value[key].split(":");',
+  ],
+  invalid: [flagged('export const p = (req) => req.headers["x-forwarded-host"].split(":");')],
 });

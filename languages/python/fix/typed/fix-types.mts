@@ -88,8 +88,6 @@ type RecipeOf<Output> = {
 export type FileRecipe = RecipeOf<Planned>;
 export type ScriptRecipe = RecipeOf<ScriptPlanned>;
 
-export type ProjectRecipe = FileRecipe & { readonly accepts: (name: string) => boolean };
-
 export type TomlKey = {
   readonly key: string;
   readonly lineStart: number;

@@ -1,5 +1,5 @@
-use crate::engine::source::Up;
 use crate::engine::source::SourceFile;
+use crate::engine::source::Up;
 use crate::java::checkstyle::report::Report;
 use tree_sitter::Node;
 
@@ -137,9 +137,7 @@ fn target_line(node: Node) -> usize {
     while let Some(parent) = current.up() {
         let operator = match parent.kind() {
             "binary_expression" => parent.child_by_field_name("operator"),
-            "method_invocation" | "field_access"
-                if parent.child_by_field_name("object") == Some(current) =>
-            {
+            "method_invocation" | "field_access" if parent.child_by_field_name("object") == Some(current) => {
                 crate::engine::source::children(parent)
                     .into_iter()
                     .find(|part| part.kind() == ".")
@@ -147,10 +145,9 @@ fn target_line(node: Node) -> usize {
             "ternary_expression" => crate::engine::source::children(parent)
                 .into_iter()
                 .find(|part| part.kind() == "?"),
-            "cast_expression"
-            | "parenthesized_expression"
-            | "unary_expression"
-            | "instanceof_expression" => Some(parent),
+            "cast_expression" | "parenthesized_expression" | "unary_expression" | "instanceof_expression" => {
+                Some(parent)
+            }
             _ => break,
         };
         if let Some(operator) = operator {
@@ -162,7 +159,7 @@ fn target_line(node: Node) -> usize {
 }
 
 fn trailing_comment(file: &SourceFile, comments: &[Node], line: usize) -> bool {
-    let after = comments.partition_point(|comment| comment.start_position().row + 1 <= line);
+    let after = comments.partition_point(|comment| comment.start_position().row < line);
     let Some(comment) = after.checked_sub(1).map(|at| comments[at]) else {
         return false;
     };
@@ -170,26 +167,25 @@ fn trailing_comment(file: &SourceFile, comments: &[Node], line: usize) -> bool {
         return false;
     }
     let rest = &file.text[comment.end_byte()..];
-    rest[..rest.find('\n').unwrap_or(rest.len())]
-        .trim()
-        .is_empty()
+    rest[..rest.find('\n').unwrap_or(rest.len())].trim().is_empty()
+}
+
+fn starts_escape(text: &str, backslash: usize) -> bool {
+    let before = text.as_bytes()[..backslash].iter().rev();
+    before.take_while(|byte| **byte == b'\\').count() % 2 == 0
 }
 
 fn illegal_text(node: Node, text: &str, report: &mut Report) {
     static FORMAT: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let format = FORMAT.get_or_init(|| {
-        regex::Regex::new(
-            r"\\u00(08|09|0(a|A)|0(c|C)|0(d|D)|20|22|27|5(C|c))|\\(0(10|11|12|14|15|40|42|47)|134)",
-        )
-        .expect("format")
+        regex::Regex::new(r"\\u00(08|09|0(a|A)|0(c|C)|0(d|D)|20|22|27|5(C|c))|\\(0(10|11|12|14|15|40|42|47)|134)")
+            .expect("format")
     });
-    if !format.is_match(text) {
+    if !format.find_iter(text).any(|found| starts_escape(text, found.start())) {
         return;
     }
     let source = "com.puppycrawl.tools.checkstyle.checks.coding.IllegalTokenTextCheck";
-    let message =
-        "Consider using special escape sequence instead of octal value or Unicode escaped value."
-            .to_string();
+    let message = "Consider using special escape sequence instead of octal value or Unicode escaped value.".to_string();
     let block = text.starts_with("\"\"\"");
     let column = report.unit_column(node) + if block { 3 } else { 0 };
     report.at(node.start_position().row + 1, Some(column), source, message);

@@ -11,7 +11,13 @@ const ALLOWED_GETTERS: &[&str] = &[
     "java.security.PrivilegedActionException#getException()",
     "java.security.PrivilegedActionException#getCause()",
 ];
-const QUALIFIABLE: &[&str] = &["ArrayAccess", "ConstructorCall", "FieldAccess", "MethodCall", "MethodReference"];
+const QUALIFIABLE: &[&str] = &[
+    "ArrayAccess",
+    "ConstructorCall",
+    "FieldAccess",
+    "MethodCall",
+    "MethodReference",
+];
 
 struct Walk<'c, 'm, 'a, 't> {
     ctx: &'c Ctx<'m, 'a, 't>,
@@ -19,9 +25,14 @@ struct Walk<'c, 'm, 'a, 't> {
 }
 
 pub fn preserve_stack_trace(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let mut walk = Walk { ctx, recursing: HashSet::new() };
+    let mut walk = Walk {
+        ctx,
+        recursing: HashSet::new(),
+    };
     for &catch in ctx.all("CatchClause") {
-        let Some(parameter) = ctx.kid(catch, "CatchParameter").and_then(|parameter| ctx.kid(parameter, "VariableId"))
+        let Some(parameter) = ctx
+            .kid(catch, "CatchParameter")
+            .and_then(|parameter| ctx.kid(parameter, "VariableId"))
         else {
             continue;
         };
@@ -30,7 +41,11 @@ pub fn preserve_stack_trace(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         }
         let Some(body) = ctx.kid(catch, "Block") else { continue };
-        for throw in ctx.descendants(body).into_iter().filter(|at| ctx.is(*at, "ThrowStatement")) {
+        for throw in ctx
+            .descendants(body)
+            .into_iter()
+            .filter(|at| ctx.is(*at, "ThrowStatement"))
+        {
             let Some(thrown) = ctx.nth(throw, 0) else { continue };
             if !walk.consumes(&[parameter], Some(thrown), true) {
                 out.push(hit_with(thrown, &[&name]));
@@ -80,13 +95,17 @@ impl Walk<'_, '_, '_, '_> {
         if !ctx.resolves(access) {
             return true;
         }
-        let Some(declaration) = ctx.usages().declaration(access) else { return false };
+        let Some(declaration) = ctx.usages().declaration(access) else {
+            return false;
+        };
         if params.contains(&declaration) {
             return may_be_self;
         }
         let parent = ctx.parent(declaration);
         let formal = parent.is_some_and(|parent| matches!(ctx.name(parent), "FormalParameter" | "LambdaParameter"));
-        let field = parent.and_then(|parent| ctx.parent(parent)).is_some_and(|at| ctx.is(at, "FieldDeclaration"));
+        let field = parent
+            .and_then(|parent| ctx.parent(parent))
+            .is_some_and(|at| ctx.is(at, "FieldDeclaration"));
         if formal || field || !self.recursing.insert(declaration) {
             return false;
         }
@@ -100,8 +119,10 @@ impl Walk<'_, '_, '_, '_> {
             if self.assigned_consumes(params, declaration, usage) {
                 return true;
             }
-            let chain: Vec<u32> =
-                ctx.ancestors(usage).take_while(|at| QUALIFIABLE.contains(&ctx.name(*at))).collect();
+            let chain: Vec<u32> = ctx
+                .ancestors(usage)
+                .take_while(|at| QUALIFIABLE.contains(&ctx.name(*at)))
+                .collect();
             if chain.into_iter().any(|at| self.consumes_directly(params, at)) {
                 return true;
             }
@@ -111,18 +132,23 @@ impl Walk<'_, '_, '_, '_> {
 
     fn assigned_consumes(&mut self, params: &[u32], variable: u32, usage: u32) -> bool {
         let ctx = self.ctx;
-        let Some(assignment) = ctx.parent(usage).filter(|parent| ctx.is(*parent, "AssignmentExpression")) else {
+        let Some(assignment) = ctx
+            .parent(usage)
+            .filter(|parent| ctx.is(*parent, "AssignmentExpression"))
+        else {
             return false;
         };
         if ctx.nth(assignment, 0) != Some(usage) {
             return false;
         }
-        let Some(value) = ctx.nth(assignment, 1) else { return false };
+        let Some(value) = ctx.nth(assignment, 1) else {
+            return false;
+        };
         let mut nodes = vec![value];
         nodes.extend(ctx.descendants(value));
-        let referencing = nodes.into_iter().any(|at| {
-            ctx.is(at, "VariableAccess") && ctx.usages().declaration(at) == Some(variable)
-        });
+        let referencing = nodes
+            .into_iter()
+            .any(|at| ctx.is(at, "VariableAccess") && ctx.usages().declaration(at) == Some(variable));
         !referencing && self.consumes(params, Some(value), true)
     }
 
@@ -143,16 +169,13 @@ impl Walk<'_, '_, '_, '_> {
 
     fn init_cause_inside(&mut self, params: &[u32], anonymous: u32) -> bool {
         let ctx = self.ctx;
-        let members: Vec<u32> = ctx
-            .kid(anonymous, "ClassBody")
-            .map(|body| {
-                ctx.kids(body)
-                    .iter()
-                    .copied()
-                    .filter(|member| matches!(ctx.name(*member), "FieldDeclaration" | "Initializer"))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let members: Vec<u32> = ctx.kid(anonymous, "ClassBody").map_or_default(|body| {
+            ctx.kids(body)
+                .iter()
+                .copied()
+                .filter(|member| matches!(ctx.name(*member), "FieldDeclaration" | "Initializer"))
+                .collect()
+        });
         let calls: Vec<u32> = members
             .into_iter()
             .flat_map(|member| ctx.descendants(member))
@@ -169,12 +192,17 @@ impl Walk<'_, '_, '_, '_> {
         if self.any_argument(params, call) {
             return true;
         }
-        let Some(qualifier) = ctx.qualifier(call) else { return false };
+        let Some(qualifier) = ctx.qualifier(call) else {
+            return false;
+        };
         let may_be_self = ALLOWED_GETTERS.iter().any(|getter| ctx.matches_sig(call, getter));
         self.consumes(params, Some(qualifier), may_be_self)
     }
 
     fn any_argument(&mut self, params: &[u32], call: u32) -> bool {
-        self.ctx.arguments(call).into_iter().any(|argument| self.consumes(params, Some(argument), true))
+        self.ctx
+            .arguments(call)
+            .into_iter()
+            .any(|argument| self.consumes(params, Some(argument), true))
     }
 }

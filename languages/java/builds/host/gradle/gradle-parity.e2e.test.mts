@@ -1,30 +1,22 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { collectJavaFindings } from '../../../adapters/java-diff.mts';
 import { HOSTS_OFF_VARIABLE, TRACE_VARIABLE } from '../config/host-environment.config.mts';
+import { hostedEvery, otherOutcomes } from '../session/test-support/report-parity.mts';
 import {
-  hostedEvery,
-  otherOutcomes,
-  reportsUnder,
-} from '../session/test-support/report-parity.mts';
+  analyzedRun,
+  fixtureProject,
+  gradleModulesProject,
+  type ParityModules,
+  type ParityRun,
+} from '../session/test-support/parity-project.mts';
 
 const BUILD_TIMEOUT_MS = 300_000;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
-const fixtures = path.resolve(import.meta.dirname, '../../../adapters/fixtures');
-type Modules = readonly (readonly [string, string])[];
-const JAVA_MODULES: Modules = [
+const JAVA_MODULES: ParityModules = [
   ['guards-project', 'guards'],
   ['effects-project', 'effects'],
   ['guards-project', 'guards-again'],
@@ -38,16 +30,24 @@ const JAVA_TOOLS = [
   'javac',
   'jdeps',
 ];
-const ENGINE_TOOLS = ['net.sourceforge.pmd.cli.PmdCli', 'CpdReport', 'StructureMetrics'];
+const ENGINE_TOOLS = [
+  'net.sourceforge.pmd.cli.PmdCli',
+  'de.thetaphi.forbiddenapis.cli.CliMain',
+  'CpdReport',
+  'StructureMetrics',
+  'jdeps',
+];
 const engineOn = findEngine(process.env) !== undefined;
 const JAVA_STARTED = engineOn
   ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))
   : JAVA_TOOLS;
 const JAVA_SKIPPED = engineOn ? ENGINE_TOOLS : [];
-const KOTLIN_TOOLS = ['io.gitlab.arturbosch.detekt.cli.Main', 'nitpicker.kotlinpsi.KotlinPsi'];
+const KOTLIN_TOOLS = [
+  'io.gitlab.arturbosch.detekt.cli.Main',
+  'nitpicker.kotlinpsi.KotlinPsi',
+  'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
+];
 const KOTLIN_MODULES = 2;
-const DUPLICATE_REPORTS =
-  /(?:^|\/)(?:jscpd(?:-renamed)?\/|(?:renamed-)?(?:kotlin-)?duplicates\.json$)/u;
 const base = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-hosts-'));
 
 afterAll(() => {
@@ -55,46 +55,25 @@ afterAll(() => {
 });
 
 function javaProject(): string {
-  const root = path.join(base, 'java');
-  mkdirSync(root);
-  writeFileSync(
-    path.join(root, 'settings.gradle'),
-    `rootProject.name = 'hosts'\n${JAVA_MODULES.map(([, name]) => `include '${name}'\n`).join('')}`,
-  );
-  for (const [sources, name] of JAVA_MODULES) {
-    cpSync(path.join(fixtures, sources), path.join(root, name), { recursive: true });
-    rmSync(path.join(root, name, 'settings.gradle'), { force: true });
-  }
-  return root;
+  return gradleModulesProject(path.join(base, 'java'), 'hosts', JAVA_MODULES);
 }
 
 function kotlinProject(): string {
-  const root = path.join(base, 'kotlin');
-  cpSync(path.join(fixtures, 'kotlin-multi-project'), root, { recursive: true });
+  const root = fixtureProject('kotlin-multi-project', path.join(base, 'kotlin'));
+  appendFileSync(
+    path.join(root, 'lib', 'build.gradle.kts'),
+    '\nkotlin {\n    jvmToolchain(11)\n}\n',
+  );
   return root;
 }
 
-type Run = { readonly reports: Record<string, string>; readonly findings: unknown };
-
-function analyze(root: string, preset: string, trace: string | undefined): Run {
-  const reportDirectory = path.join(root, 'reports');
+function analyze(root: string, preset: string, trace: string | undefined): ParityRun {
   vi.stubEnv(HOSTS_OFF_VARIABLE, trace === undefined ? '1' : undefined);
   vi.stubEnv(TRACE_VARIABLE, trace);
   try {
-    const findings = collectJavaFindings(root, {
-      gradle,
-      policy: { quick: true, preset },
-      reportDirectory,
-    });
-    const reports = Object.fromEntries(
-      Object.entries(reportsUnder(reportDirectory, root)).filter(
-        ([name]) => !DUPLICATE_REPORTS.test(name),
-      ),
-    );
-    return { reports, findings };
+    return analyzedRun(root, { gradle, preset });
   } finally {
     vi.unstubAllEnvs();
-    rmSync(reportDirectory, { recursive: true, force: true });
   }
 }
 
@@ -128,8 +107,8 @@ describe.skipIf(!enabled).each(CASES)(
   'the shared tool JVMs of a Gradle build with $preset subprojects',
   ({ preset, project, tools, skipped, modules }) => {
     let root: string;
-    let fresh: Run;
-    let hosted: Run;
+    let fresh: ParityRun;
+    let hosted: ParityRun;
 
     beforeAll(() => {
       root = project();

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-orm-query-logging.mts';
 
 const tester = typescriptRuleTester();
 const fixes = (form: string, output: string) => [
@@ -13,11 +12,13 @@ const MIKRO = 'import { defineConfig } from "@mikro-orm/postgresql";';
 const PRISMA = 'import { PrismaClient } from "@prisma/client";';
 const DRIZZLE = 'import { drizzle } from "drizzle-orm/node-postgres";';
 
-tester.run('no-orm-query-logging', rule, {
+tester.run('no-orm-query-logging', {
   valid: [
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: false, maxQueryExecutionTime: 500 });`,
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: ["error", "warn", "migration"] });`,
     'export const options = { logging: true };',
+    'export const { logging } = options;',
+    'export const level = config.database.connect(1);',
     `${SEQUELIZE} export const db = new Sequelize(process.env.DATABASE_URL, { logging: false });`,
     `${SEQUELIZE} export const db = new Sequelize(url, { benchmark: true, logging: (sql, ms) => { if (ms > 500) logger.warn({ ms }, "slow query"); } });`,
     `${SEQUELIZE} export const db = new Sequelize(config);`,
@@ -38,8 +39,15 @@ tester.run('no-orm-query-logging', rule, {
     `${PRISMA} export const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }, "error"] });`,
     'export function create(base) { return { __proto__: base, name: "x" }; }',
     'export const names = { constructor: 1, toString: 2, hasOwnProperty: 3, valueOf: 4 };',
+    'export const options = { dbName: "app", driver, entities, logging: false };',
+    `${SEQUELIZE} export const db = new Sequelize(url, { logging: [, false] });`,
+    `${SEQUELIZE} export const db = ({ logging: false }).connect();`,
   ],
   invalid: [
+    {
+      code: 'export const options = { driver: Driver, entities: [], debug: true };',
+      errors: logs('debug'),
+    },
     {
       code: `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: true });`,
       errors: fixes(

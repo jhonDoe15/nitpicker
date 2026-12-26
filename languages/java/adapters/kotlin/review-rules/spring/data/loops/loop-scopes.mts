@@ -1,6 +1,7 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { ENTITY_MANAGER, group } from '../../spring-types.mts';
 import { elementOf, isCollectionType } from '../../view/member-types.mts';
-import { ENTITY_WRITES } from '../data-types.mts';
+import { ENTITY_WRITES } from '../../types/data-types.mts';
 import type { InvocationFact, ScopeFact, SpringView } from '../../typed/spring-shapes.mts';
 
 export const ITERATING: Set<string | undefined> = group([
@@ -101,23 +102,25 @@ export function elementIsCollection(
 }
 
 function previousCall(view: SpringView, invocation: InvocationFact): InvocationFact | undefined {
-  const previous = invocation.previous?.name;
-  return view.file.invocations
-    .filter(
-      (candidate) =>
-        previous !== undefined &&
-        candidate.name === previous &&
-        candidate.scope === invocation.scope &&
-        (candidate.after ?? []).includes(invocation.name) &&
-        (invocation.receiver ?? '').startsWith(candidate.receiver ?? '\0'),
-    )
-    .reduce<InvocationFact | undefined>(
-      (closest, candidate) =>
-        closest === undefined || (candidate.receiver ?? '').length > (closest.receiver ?? '').length
-          ? candidate
-          : closest,
-      undefined,
-    );
+  const { previous, receiver } = invocation;
+  if (previous === undefined || receiver === undefined) {
+    return undefined;
+  }
+  const candidates = view.file.invocations.filter(
+    (candidate): candidate is InvocationFact & { receiver: string } =>
+      candidate.name === previous.name &&
+      candidate.scope === invocation.scope &&
+      (candidate.after ?? []).includes(invocation.name) &&
+      candidate.receiver !== undefined &&
+      receiver.startsWith(candidate.receiver),
+  );
+  return candidates.reduce<(InvocationFact & { receiver: string }) | undefined>(
+    (longest, candidate) =>
+      longest === undefined || candidate.receiver.length > longest.receiver.length
+        ? candidate
+        : longest,
+    undefined,
+  );
 }
 
 export function chainOf(view: SpringView, start: InvocationFact | undefined): InvocationFact[] {
@@ -221,7 +224,7 @@ function referenced(
   const match = REFERENCE.exec(text.trim());
   return match === null
     ? localReference(view, invocation, text.trim())
-    : [match[1] ?? '', match[2] ?? ''];
+    : [present(match[1]), present(match[2])];
 }
 
 function references(view: SpringView, invocation: InvocationFact): InvocationFact[] {

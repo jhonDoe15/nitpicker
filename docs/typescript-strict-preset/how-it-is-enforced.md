@@ -49,13 +49,14 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   selector to the list of its scope; a test proves that a file under `features/x/domain/` gets both
   the global and the domain bans.
 - The React scope lives in `languages/typescript/preset/eslint-config/react/react-scope.mjs`; see "React"
-  above and `docs/internals.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
+  above and `docs/internals/presets/typescript.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
 - The i18n scope lives in `languages/typescript/preset/eslint-config/i18n/i18n-scope.mjs`; see
-  "Internationalized messages" above and `docs/internals.md`. Its rules are strict rules too
+  "Internationalized messages" above and `docs/internals/presets/typescript.md`. Its rules are strict rules too
   (`i18n-rules.mjs` lists them).
 - The server scope lives in `languages/typescript/preset/eslint-config/server/server-scope.mjs`; see
   "Server code" above. Its rules, `nitpicker/no-local-time-zone` and
-  `nitpicker/no-uncoerced-request-input`, are strict rules too.
+  `nitpicker/no-uncoerced-request-input`, are strict rules too. The same file turns on the boolean-cast
+  part of the second rule for browser apps.
 - The test rules live in `languages/typescript/preset/eslint-config/strict-tests.mts` (`strictTestConfigFor(layout)`),
   which `strictPresetConfig()` includes. They follow the layout's test roots and are strict rules,
   so the differential gate holds touched test code to them. The test `no-restricted-syntax` list
@@ -82,6 +83,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   into a sibling package through; the import rules of that package do not see it.
 - `src/main/composition-root.{ts,tsx,mts,js,jsx,mjs}` and `src/main/composition-root/index.*` are knip entry
   points, since nothing imports the composition root.
+- An export that a Gradle script calls by name is used: `exports` and `test-only-export` skip it when one
+  `*.gradle` or `*.gradle.kts` file of the project quotes its file name, names its folder and passes
+  the export's name as a later argument (`nodeCalls.run(file('tools/effects.mts'), 'submit')`), outside comments.
 - Touched code is enforced by the diff engine (see "How touched code is detected").
 - Exceptions go through `exceptions` in `nitpicker.config.json`. An exception names one rule id and
   turns that rule off for the listed paths. For a dependency-cruiser boundary rule (the `domain-*`
@@ -96,18 +100,46 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   (`nitpicker/no-ui-framework-in-domain`), used to be `no-restricted-syntax` selectors. An existing
   `no-restricted-syntax` exception no longer lifts them; add an entry for the new rule id with the
   same paths.
-- The rules nitpicker adds are not ESLint rules, but the same `exceptions` key accepts them:
-  `file-lines-limit`, `line-length-limit`, `folder-files-limit`, `function-lines-limit`,
-  `function-statements-limit`, `function-control-nesting-limit`, `function-parameters-limit`,
-  `folder-depth-limit`, `package-cycle`, `class-methods-limit`, `class-fields-limit`, `inheritance-depth-limit`, `crap-score-limit`, `crap-coverage-unknown`, `changed-branch-coverage`, `mutant-survived`,
-  `mutant-nocoverage`, `stability-direction`, and the dead-code findings `files`,
-  `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
+- The rules nitpicker adds are not ESLint rules, but the same `exceptions` key accepts them: `file-lines-limit`,
+  `line-length-limit`, `folder-files-limit`, `function-lines-limit`, `function-statements-limit`,
+  `function-control-nesting-limit`, `function-parameters-limit`, `folder-depth-limit`, `package-cycle`,
+  `class-methods-limit`, `class-fields-limit`, `inheritance-depth-limit`, `crap-score-limit`, `crap-coverage-unknown`,
+  `changed-branch-coverage`, `mutant-survived`, `mutant-nocoverage`, `stability-direction`, and the dead-code findings
+  `files`, `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
-  `redefined-library-component`, `new-icon-asset`),
-  the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
-  ESLint; the JavaScript preset runs them too. The structure, CRAP and coverage rules take an optional `function`
-  (required for `changed-branch-coverage`) that limits the entry to one function. The message of
-  each finding prints the entry. See [Exceptions for rules nitpicker adds](../usage.md#exceptions-for-rules-nitpicker-adds).
+  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
+  `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
+  `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
+  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`, `rescanned-stream-text`,
+  `work-outlives-timeout`, `unchanged-search-in-loop`, `overwritten-optional-spread`,
+  `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, `unrounded-cents`,
+  `ignored-falsy-value`, `payment-amount-from-request`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
+  `structure` checks, not from ESLint; the JavaScript preset runs them too, except
+  `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
+  and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
+  function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
+  adds](../usage.md#exceptions-for-rules-nitpicker-adds).
+- `function-parameters-limit` leaves alone a parameter list that somebody else's type fixes. In a TypeScript file this
+  covers an arrow function, function expression or object method given to a call (directly or in an array argument) or
+  to a JSX prop, held by an object, or in a default export checked with `satisfies` or a cast. One assigned to a
+  variable or class property is covered only when the assignment has an annotation, `satisfies` or a cast. It is then
+  not counted when none of its parameters has a type, a default or `...`, or when the variable or property is annotated
+  with a named type (`: ErrorRequestHandler`). An annotation written out in place, or naming a type alias or interface
+  of the same file, is still counted, since it can be changed there. A four-parameter function ending in Express's
+  `NextFunction` is an error handler and is not counted. In a JavaScript file only the four-parameter callbacks of
+  `reduce` and `reduceRight` are left alone.
+- `function-control-nesting-limit` counts a function written in place as the argument of a list call (`forEach`,
+  `map`, `flatMap`, `filter`, `some`, `every`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`,
+  `reduceRight`) as one level, like the loop it replaces, when it holds a control statement. The finding is on the
+  function around it. A callback whose own statements are over the limit keeps its own finding and is left out of that
+  function. In Java the calls are `forEach`, `forEachOrdered`, `map`, `mapToInt`, `mapToLong`, `mapToDouble`,
+  `mapToObj`, `flatMap`, `filter`, `peek`, `anyMatch`, `allMatch`, `noneMatch`, `removeIf`, `replaceAll`, `ifPresent`
+  and `ifPresentOrElse`. Callbacks of other calls, functions stored in a variable first and anonymous classes start
+  again at zero. A callback written in a condition, a loop header or a `switch` subject counts from the depth of that
+  statement.
+- The `else` after a branch that always leaves is reported on the first `else` of an `if` chain only, and not when the
+  `else` block declares a name (`let`, `const`, a class, a function, a type, an interface or an enum). After `return`
+  it fails the run; after `throw`, `continue` or `break` it is report-only.
 - `folder-depth-limit`: code may sit at most one folder below `features/<feature>/<layer>/` (a file in
   `domain/orders/x.ts` is fine, one in `domain/orders/rules/x.ts` is not), so nesting cannot dodge
   the 6-files-per-folder limit. `thresholds.folderDepth` changes the one folder. `__tests__` and `__mocks__` folders do not
@@ -116,16 +148,23 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - `class-methods-limit` (20), `class-fields-limit` (10) and `inheritance-depth-limit` (3) hold a class in the
   production sources to the same limits as the Java, Kotlin and Python presets, and the JavaScript preset runs
   them too. A class declaration or class expression counts; an object literal or a module does not. Methods
-  include accessors and static methods but not the constructor, and an overload counts once. Fields are the
+  include accessors and static methods but not the constructor, and an overload counts once. A method that only calls
+  the same method, with the same parameters, of a field typed as an interface the class `implements` does not count. Fields are the
   instance fields: class fields and constructor parameter properties, not static ones. The depth is the length of
   the `extends` chain through the project's classes; a base class outside the project (a library class or a mixin
   call) ends the chain and counts one level, as in Java. `thresholds.classMethods`, `classFields` and
   `inheritanceDepth` change the limits, a class already over a limit on the base fails only when it grows, and
   the rules take exceptions like the file limits.
-- The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
-  `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `redefined-library-component`, `new-icon-asset`) come from the
-  `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
-  JavaScript preset runs them too.
+- The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`, `near-duplicate`,
+  `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
+  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`,
+  `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
+  `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
+  `failed-read-as-empty`, `rescanned-stream-text`, `work-outlives-timeout`, `unchanged-search-in-loop`,
+  `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`,
+  `unrounded-cents`, `ignored-falsy-value` and `payment-amount-from-request` come from the `coupling` and `structure` checks, not from ESLint, and
+  take exceptions the same way; the JavaScript preset runs them too, except `restated-schema`, `lossy-json-type` and
+  `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and
   `foreign-feature-persistence` treat as shared and as features; `[]` in `featureRoots` turns it off. The ESLint boundary rules keep the default layout.

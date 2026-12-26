@@ -32,7 +32,9 @@ impl Parser {
             while parser.peek().is_some_and(|c| c.is_ascii_digit()) {
                 parser.at += 1;
             }
-            parser.eat(".").then(|| parser.chars[start..parser.at].iter().collect::<String>())
+            parser
+                .eat(".")
+                .then(|| parser.chars[start..parser.at].iter().collect::<String>())
         });
         let start = self.at;
         while self.peek().is_some_and(|c| c.is_ascii_digit()) {

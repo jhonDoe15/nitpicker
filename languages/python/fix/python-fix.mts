@@ -2,14 +2,14 @@ import type { FixFile, FixOutcome } from '../../../core/fix/typed/fix-types.mts'
 import {
   collectFixFiles,
   excludedBy,
-  fixerError,
-  linkNote,
   rewrittenPaths,
-  runRecipes,
-  SHARED_RECIPES,
   readBytes,
-  sharedInputs,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { runRecipes } from '../../../core/fix/engine/run-recipes.mts';
+import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
+import { sharedInputs } from '../../../core/fix/recipes/shared-inputs.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type {
   FixersResult,
@@ -54,32 +54,38 @@ const DEPENDENCY_SELECTIONS = [
   'dependencies/no-dev-dependency-in-production',
 ];
 
+function gathered(read: () => Gathered['inputs']): Pick<Gathered, 'inputs' | 'toolErrors'> {
+  try {
+    return { inputs: read(), toolErrors: [] };
+  } catch (error) {
+    return { inputs: {}, toolErrors: [fixFailure('python-recipe-inputs', error)] };
+  }
+}
+
 function recipeInputs(
   context: ToolContext,
   files: readonly FixFile[],
   selectedRules: readonly string[],
-): Gathered {
-  try {
-    return {
-      inputs: {
-        pythonDocstrings: docstringInputs(context, files),
-        ...(selectedRules.some((rule) => DEPENDENCY_SELECTIONS.includes(rule))
-          ? { pythonDependencies: dependencyInputs(context) }
-          : {}),
-        ...(selectedRules.includes('mypy/unused-ignore')
-          ? { pythonUnusedIgnores: unusedIgnoreInputs(context, files) }
-          : {}),
-      },
-      toolErrors: [],
-      notes: [],
-    };
-  } catch (error) {
-    return { inputs: {}, toolErrors: [fixFailure('python-recipe-inputs', error)], notes: [] };
-  }
+): Pick<Gathered, 'inputs' | 'toolErrors'> {
+  const docstrings = gathered(() => ({ pythonDocstrings: docstringInputs(context, files) }));
+  const dependencies = gathered(() =>
+    selectedRules.some((rule) => DEPENDENCY_SELECTIONS.includes(rule))
+      ? { pythonDependencies: dependencyInputs(context) }
+      : {},
+  );
+  const unusedIgnores = gathered(() =>
+    selectedRules.includes('mypy/unused-ignore')
+      ? { pythonUnusedIgnores: unusedIgnoreInputs(context, files) }
+      : {},
+  );
+  return {
+    inputs: { ...docstrings.inputs, ...dependencies.inputs, ...unusedIgnores.inputs },
+    toolErrors: [docstrings, dependencies, unusedIgnores].flatMap(({ toolErrors }) => toolErrors),
+  };
 }
 
 function firstLine(error: unknown): string {
-  return error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error);
+  return error instanceof Error ? error.message.replace(/\n[\s\S]*$/u, '') : String(error);
 }
 
 function commentedCode(
@@ -132,7 +138,7 @@ function recipeStep({
     headPolicy: settings.headPolicy,
     selectedRules,
   });
-  const gathered = recipeInputs(context, files, selectedRules);
+  const recipeData = recipeInputs(context, files, selectedRules);
   const commented = commentedCode(context, files, selectedRules);
   const recipes = runRecipes({
     projectRoot: settings.projectRoot,
@@ -142,12 +148,12 @@ function recipeStep({
     preset: settings.config.preset ?? 'python',
     selectedRules,
     accepts,
-    inputs: { ...shared.inputs, ...gathered.inputs, ...commented.inputs },
+    inputs: { ...shared.inputs, ...recipeData.inputs, ...commented.inputs },
   });
   return {
     files: recipes.files,
     fixedFindings: recipes.fixedFindings,
-    toolErrors: [...shared.toolErrors, ...gathered.toolErrors, ...recipes.toolErrors],
+    toolErrors: [...shared.toolErrors, ...recipeData.toolErrors, ...recipes.toolErrors],
     notes: [...commented.notes, ...recipes.notes],
   };
 }

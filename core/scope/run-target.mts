@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { GIT_OUTPUT_LIMIT_BYTES } from '../../shared/processes/deadlines.mts';
+import { present } from '../../shared/near-duplicates/tree/nodes.mts';
 
 type TargetRequest = {
   readonly options: { readonly paths?: readonly string[] | undefined };
@@ -19,13 +20,6 @@ type RunTarget = {
 
 type Target = { readonly given: string; readonly absolute: string };
 
-const projectRootOf: (
-  start?: string,
-  hooks?: {
-    readonly noProjectAdvice?: ((repositoryRoot: string) => string | undefined) | undefined;
-  },
-) => string = resolveProjectRoot;
-
 const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export function resolveRunTarget({
@@ -40,7 +34,7 @@ export function resolveRunTarget({
     return {
       currentProjectRoot:
         currentProjectRoot === undefined
-          ? projectRootOf(workingDirectory, { noProjectAdvice })
+          ? resolveProjectRoot(workingDirectory, { noProjectAdvice })
           : realpathSync(currentProjectRoot),
     };
   }
@@ -50,7 +44,7 @@ export function resolveRunTarget({
     given,
     absolute: existingPath({ base, repositoryRoot, given, missingPathHint }),
   }));
-  const projectRoot = projectOf(targets[0]?.absolute ?? base);
+  const projectRoot = projectOf(present(targets[0]).absolute);
   const relativePaths = targets.map((target) => scopePath(projectRoot, target));
   return {
     currentProjectRoot: projectRoot,
@@ -107,7 +101,7 @@ function existingPath({
 }
 
 function projectOf(absolute: string): string {
-  return projectRootOf(statSync(absolute).isDirectory() ? absolute : path.dirname(absolute));
+  return resolveProjectRoot(statSync(absolute).isDirectory() ? absolute : path.dirname(absolute));
 }
 
 function scopePath(projectRoot: string, { given, absolute }: Target): string {

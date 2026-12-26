@@ -10,6 +10,7 @@ import {
   present,
   typeNode,
 } from '../tree/nodes.mts';
+import { operatorText } from './prefixes.mts';
 
 const BLOCK_KIND = 'block';
 const CONDITION_FIELD = 'condition';
@@ -26,10 +27,6 @@ const STATEMENT_KINDS = new Set([
 ]);
 const LOOP_KINDS = new Set(['for', 'foreach', 'while', 'do', BLOCK_KIND, 'statement']);
 
-function isList(value: ShapeNode | readonly ShapeNode[]): value is readonly ShapeNode[] {
-  return Array.isArray(value);
-}
-
 function typeChild(source: Node): ShapeNode {
   return typeNode(codeChildren(source).find((child) => child.type.endsWith('_type')));
 }
@@ -42,12 +39,15 @@ function asStatement(node: ShapeNode, source: Node): ShapeNode {
 }
 
 function statementOf(source: Node, context: KotlinContext): readonly ShapeNode[] {
-  const converted = context.raw(source);
-  return isList(converted) ? converted : [asStatement(converted, source)];
+  return [asStatement(context.get(source), source)];
 }
 
 export function bodyOf(source: Node | undefined, context: KotlinContext): ShapeNode {
   return blockOrStatements(source, context, statementOf);
+}
+
+function requiredBodyOf(owner: Node, body: Node | undefined, context: KotlinContext): ShapeNode {
+  return body === undefined ? at(BLOCK_KIND, owner, []) : bodyOf(body, context);
 }
 
 function blockOf(source: Node, context: KotlinContext): PlacedNode {
@@ -119,7 +119,7 @@ function ifOf(source: Node, context: KotlinContext): PlacedNode {
   if (context.isStatement(source)) {
     return at('if', source, [
       condition,
-      bodyOf(consequence, context),
+      requiredBodyOf(source, consequence, context),
       bodyOf(alternative, context),
     ]);
   }
@@ -137,13 +137,18 @@ function loopParts(source: Node): Node[] {
 function forOf(source: Node, context: KotlinContext): PlacedNode {
   const [declaration, iterable, body] = loopParts(source);
   const { type, name } = declaredOf(present(declaration), context);
-  return at('foreach', source, [type, name, context.get(iterable), bodyOf(body, context)]);
+  return at('foreach', source, [
+    type,
+    name,
+    context.get(iterable),
+    requiredBodyOf(source, body, context),
+  ]);
 }
 
 function conditionAndBody(source: Node, context: KotlinContext): ShapeNode[] {
   const condition = field(source, CONDITION_FIELD);
   const body = loopParts(source).find((child) => child.id !== condition?.id);
-  return [context.get(condition), bodyOf(body, context)];
+  return [context.get(condition), requiredBodyOf(source, body, context)];
 }
 
 function whileOf(source: Node, context: KotlinContext): PlacedNode {
@@ -220,7 +225,7 @@ export const STATEMENTS: Readonly<Record<string, KotlinConverter>> = {
   property_declaration: propertyOf,
   assignment: (source, context) =>
     at(EVALUATE_KIND, source, [
-      at({ kind: 'assign', value: field(source, 'operator')?.type ?? '=' }, source, [
+      at({ kind: 'assign', value: operatorText(source) }, source, [
         context.get(field(source, 'left')),
         context.get(field(source, 'right')),
       ]),

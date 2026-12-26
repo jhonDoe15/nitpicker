@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { hash as untypedHash } from '../../../../shared/rules/finding-parts.mts';
+import { readFileSync, statSync } from 'node:fs';
+import { testResourceRoots } from '../spring/spring-profiles.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
 import {
   FRAMEWORK_BRIDGE,
   classifyTestRuntime,
@@ -10,12 +11,18 @@ import {
   TEST_RUNTIME_ANALYZER,
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
-import { pathInside as untypedPathInside } from '../review-rules/java-sources.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { readDeclarations } from '../review-rules/source-declarations.mts';
 import { readTestGraph, type TestProject } from './test-graph.mts';
-import { isAbstract as untypedIsAbstract, namesProductionCode } from './test-sources.mts';
+import {
+  isAbstract,
+  namesMainResource,
+  namesProductionCode,
+  type ResourceRoots,
+} from './test-sources.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { required } from '../../../../shared/values/required.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import { completeProjects } from '../typed/complete-projects.mts';
 
 type Judged = {
@@ -23,18 +30,29 @@ type Judged = {
   readonly file: string;
   readonly sourceHash: string;
   readonly namesProduction: boolean;
+  readonly namesMainResource: boolean;
 };
-
-const hash: (text: string) => string = untypedHash;
-const pathInside: (root: string, file: string) => string = untypedPathInside;
-const isAbstract: (text: string, simple: string, options: { kotlinOpen?: true }) => boolean =
-  untypedIsAbstract;
-const isEndToEnd: (file: string) => boolean = isEndToEndPath;
 
 const REPORTS = ['jdeps-classes.txt', 'jdeps-test.txt'];
 
 function testRoots(project: TestProject): string[] {
   return [...(project.testSourceRoots ?? []), ...(project.kotlinTestSourceRoots ?? [])];
+}
+
+function resourceRootsOf(projectRoot: string, project: TestProject): ResourceRoots {
+  return {
+    main: project.resourceRoots ?? [],
+    test: testResourceRoots(testRoots(project)),
+    isFile: (file) => isRegularFile(projectRoot, file),
+  };
+}
+
+function isRegularFile(projectRoot: string, file: string): boolean {
+  try {
+    return statSync(pathInside(projectRoot, file), { throwIfNoEntry: false })?.isFile() === true;
+  } catch {
+    return false;
+  }
 }
 
 function declaredTests(
@@ -45,15 +63,21 @@ function declaredTests(
     productionNames,
   }: { declaring: ReadonlySet<string>; productionNames: ReadonlySet<string> },
 ): Judged[] {
-  return projects.flatMap((project) => {
-    const nodes = [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`));
-    if (nodes.length === 0) {
-      return [];
-    }
-    const declarations = readDeclarations(projectRoot, testRoots(project));
-    return nodes.flatMap((node) => {
-      const className = node.slice(project.qualifier.length + 1);
-      const declared = declarations.get(className);
+  return projects
+    .map((project) => ({
+      project,
+      nodes: [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`)),
+    }))
+    .filter(({ nodes }) => nodes.length > 0)
+    .flatMap(({ project, nodes }) => {
+      const resources = resourceRootsOf(projectRoot, project);
+      const declarations = readDeclarations(projectRoot, testRoots(project));
+      return nodes.map((node) => {
+        const className = node.slice(project.qualifier.length + 1);
+        return { node, className, resources, declared: declarations.get(className) };
+      });
+    })
+    .flatMap(({ node, className, resources, declared }) => {
       if (declared === undefined) {
         return [];
       }
@@ -67,36 +91,28 @@ function declaredTests(
               file: declared.file,
               sourceHash: hash(text),
               namesProduction: namesProductionCode(text, productionNames),
+              namesMainResource: namesMainResource(text, resources),
             },
           ];
     });
-  });
 }
 
-function isJudged({ file, namesProduction }: Judged): boolean {
-  return !(isEndToEnd(file) || namesProduction);
+function isJudged({ file, namesProduction, namesMainResource }: Judged): boolean {
+  return !(isEndToEndPath(file) || namesProduction || namesMainResource);
 }
 
 function findingsByFile(
   report: unknown,
   judged: readonly Judged[],
 ): { test: string; category: unknown; sourceHash: string }[] {
-  const byNode = new Map(judged.map((test) => [test.node, test]));
+  const judgedAt = Map.groupBy(judged, ({ node }) => node);
   const files = new Map(
     listOf(fieldOf(report, 'findings')).flatMap((finding) => {
-      const found = byNode.get(textOf(fieldOf(finding, 'test')));
-      return found === undefined
-        ? []
-        : [
-            [
-              found.file,
-              {
-                test: found.file,
-                category: fieldOf(finding, 'category'),
-                sourceHash: found.sourceHash,
-              },
-            ] as const,
-          ];
+      const tests = judgedAt.get(textOf(fieldOf(finding, 'test')));
+      const category = fieldOf(finding, 'category');
+      return required(tests, 'judged test of a finding').map(
+        ({ file, sourceHash }) => [file, { test: file, category, sourceHash }] as const,
+      );
     }),
   );
   return [...files.values()].toSorted((left, right) => left.test.localeCompare(right.test));
@@ -117,22 +133,19 @@ export function readTestRuntimeFindings(
   if (declared.length === 0) {
     return [];
   }
-  const report: unknown = callUntyped(testRuntimeReport, {
+  const report = testRuntimeReport({
     tests: judged.map(({ node }) => node).toSorted(),
     excluded,
     classify: (node: string) =>
-      callUntyped(classifyTestRuntime, node, {
+      classifyTestRuntime(node, {
         edges: graph.edges,
         isProduction: graph.isProduction,
         bridgesOf: graph.bridgesOf,
         bridgeCategory: FRAMEWORK_BRIDGE,
       }),
   });
-  return findingsOf(
-    callUntyped(
-      evaluateTestRuntime,
-      { summary: fieldOf(report, 'summary'), findings: findingsByFile(report, judged) },
-      TEST_RUNTIME_ANALYZER,
-    ),
+  return evaluateTestRuntime(
+    { summary: fieldOf(report, 'summary'), findings: findingsByFile(report, judged) },
+    TEST_RUNTIME_ANALYZER,
   );
 }

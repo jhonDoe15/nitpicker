@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../typed/java-values.mts';
 import { describe, expect, it } from 'vitest';
 import { IGNORED_RESULT_FLOOD, withGroupedTestCalls } from './ignored-result-floods.mts';
 
@@ -18,7 +19,7 @@ function sites(count: number, file: (index: number) => string, call?: string) {
   return Array.from({ length: count }, (_, index) => ignored(file(index), index + 1, call));
 }
 
-function grouped(findings: readonly Readonly<Record<string, unknown>>[]) {
+function grouped(findings: readonly JavaFinding[]) {
   return withGroupedTestCalls(findings, (file) => file.startsWith(`${TESTS}/`));
 }
 
@@ -61,5 +62,16 @@ describe('ignored results of one method across the tests', () => {
     );
 
     expect(grouped([...main, ...other])).toEqual([...main, ...other]);
+  });
+});
+
+describe('ignored results without a line', () => {
+  it('are ordered as line zero', () => {
+    const findings = sites(IGNORED_RESULT_FLOOD, () => `${TESTS}/A.java`).map((finding) => ({
+      ...finding,
+      location: {},
+    }));
+
+    expect(grouped(findings).map(({ location }) => location)).toEqual([{}]);
   });
 });

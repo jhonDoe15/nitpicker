@@ -1,14 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
-import { readManifest } from '../../../languages/typescript/preset/eslint-config/scope-support.mts';
-import {
-  MINIMUM_NODE,
-  supportsRedirect,
-} from '../../../languages/typescript/typescript-api/api-redirect.mts';
 import { packageVersion } from '../../help/package-version.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import {
   cappedRange,
@@ -18,11 +13,11 @@ import {
   typescriptRequirement,
 } from './peer-pins.mts';
 import type { FoundVersion, VitestPeerTable } from './peer-pins.mts';
-import { satisfiesRange } from './version-range.mts';
+import { isSupported, rangeOn, supportedRange } from './peer-support.mts';
+import type { PeerVersions } from './peer-support.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 const PEER_DEPENDENCIES = 'peerDependencies';
-
-type PeerVersions = { readonly installed?: unknown; readonly declared?: unknown };
 
 type PeerStatus = PeerVersions & { readonly name: string; readonly supported: boolean };
 
@@ -32,11 +27,9 @@ type PeerOptions = {
 };
 
 type ProjectTypeScript = { readonly version: unknown; readonly source: string };
-
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
-const manifestOf: (projectRoot: string) => unknown = readManifest;
-const redirects: (versions: NodeJS.ProcessVersions) => boolean = supportsRedirect;
-const minimumNode: readonly number[] = MINIMUM_NODE;
+const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
+const redirects: (versions: NodeJS.ProcessVersions) => boolean = typescriptRuntime.supportsRedirect;
+const minimumNode: readonly number[] = typescriptRuntime.MINIMUM_NODE;
 
 export type PeerNeeds = {
   readonly add: string[];
@@ -62,7 +55,6 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependenc
 const TYPESCRIPT = 'typescript';
 const NITPICKER = 'nitpicker';
 const FIRST_VERSION = /(?<major>\d+)(?:\.(?<minor>\d+))?(?:\.(?<patch>\d+))?/u;
-const PEER_RANGES = fieldOf(manifestOf(PACKAGE_ROOT), PEER_DEPENDENCIES);
 const NATIVE_TYPESCRIPT_MAJOR = 7;
 const OTHER_VITEST_PEERS: VitestPeerTable = {
   3: { vite: '^5.0.0 || ^6.0.0 || ^7.0.0' },
@@ -80,9 +72,10 @@ function javascriptApiTypeScript(): string {
   return `${TYPESCRIPT}@${cappedRange('^6', typescriptToolRange())}`;
 }
 
-export function vitestPeers(): VitestPeerTable {
-  const own = installedManifest(PACKAGE_ROOT, VITEST);
-  const major = Number(/\d+/u.exec(textOf(fieldOf(own, 'version')))?.[0]);
+export function vitestPeers(
+  own: unknown = installedManifest(PACKAGE_ROOT, VITEST),
+): VitestPeerTable {
+  const major = Number.parseInt(textOf(fieldOf(own, 'version')), 10);
   const vite = fieldOf(fieldOf(own, PEER_DEPENDENCIES), 'vite');
   return typeof vite === 'string' && Number.isFinite(major)
     ? { ...OTHER_VITEST_PEERS, [major]: { vite } }
@@ -98,7 +91,7 @@ export function requiredNodePeers(testRunner: string | undefined): string[] {
 }
 
 function installedManifest(projectRoot: string, name: string): unknown {
-  const found = ancestorsOf(projectRoot)
+  const found = ancestorDirectories(projectRoot)
     .map((directory) => path.join(directory, 'node_modules', name, 'package.json'))
     .find((file) => existsSync(file));
   return found === undefined ? undefined : JSON.parse(readFileSync(found, 'utf8'));
@@ -110,50 +103,28 @@ function declaredSpecifier(manifest: unknown, name: string): unknown {
   );
 }
 
-function versionParts(text: unknown): number[] {
-  const found = FIRST_VERSION.exec(String(text))?.groups;
-  return [found?.['major'], found?.['minor'], found?.['patch']]
-    .filter((part) => part !== undefined)
-    .map(Number);
-}
-
-function declaredVersionParts(declared: unknown): number[] {
-  const protocol = /^(?<name>[\w+-]+):/u.exec(String(declared))?.groups?.['name'];
-  return protocol === undefined || protocol === 'npm' ? versionParts(declared).slice(0, 2) : [];
-}
-
-function isAtLeast(version: readonly number[], minimum: readonly number[]): boolean {
-  const index = version.findIndex((part, position) => part !== (minimum[position] ?? 0));
-  return index === -1 || (version[index] ?? 0) > (minimum[index] ?? 0);
-}
-
-function supportedRange(name: string): unknown {
-  return fieldOf(PEER_RANGES, name);
-}
-
-function isSupported(name: string, { installed, declared }: PeerVersions): boolean {
-  const minimum = versionParts(supportedRange(name));
-  const version =
-    installed === undefined ? declaredVersionParts(declared) : versionParts(installed);
-  const floor = minimumOf(supportedRange(name));
-  const prerelease = installed !== undefined && /^\d+\.\d+\.\d+-/u.test(textOf(installed));
-  if (prerelease && floor !== undefined) {
-    return satisfiesRange(textOf(installed), `>=${floor}`);
-  }
-  return version.length === 0 || minimum.length === 0 || isAtLeast(version, minimum);
-}
+type WantedPeer = {
+  readonly name: string;
+  readonly loadedFrom: string | undefined;
+  readonly range: unknown;
+};
 
 function peerStatus(
   projectRoot: string,
   manifest: unknown,
-  { name, loadedFrom }: { readonly name: string; readonly loadedFrom: string | undefined },
+  { name, loadedFrom, range }: WantedPeer,
 ): PeerStatus {
   const found = installedManifest(projectRoot, name);
   const fallback =
     loadedFrom === undefined || loadedFrom === '' ? undefined : installedManifest(loadedFrom, name);
   const installed = fieldOf(found ?? fallback, 'version');
   const declared = declaredSpecifier(manifest, name);
-  return { name, installed, declared, supported: isSupported(name, { installed, declared }) };
+  return {
+    name,
+    installed,
+    declared,
+    supported: isSupported(name, { installed, declared }, range),
+  };
 }
 
 function needsAdding({ installed, declared, supported }: PeerStatus): boolean {
@@ -188,7 +159,13 @@ export function nodePeerNeeds(
   const { nodeVersion = process.versions.node, loadedFrom = {} } = options;
   const manifest = manifestOf(projectRoot);
   const statuses = names
-    .map((name) => peerStatus(projectRoot, manifest, { name, loadedFrom: loadedFrom[name] }))
+    .map((name) =>
+      peerStatus(projectRoot, manifest, {
+        name,
+        loadedFrom: loadedFrom[name],
+        range: rangeOn(name, nodeVersion),
+      }),
+    )
     .filter(({ installed, supported }) => installed === undefined || !supported);
   const added = statuses.filter(needsAdding);
   const choice = added.some(({ name }) => name === VITEST) ? vitestChoice(projectRoot) : undefined;
@@ -205,7 +182,7 @@ export function nodePeerNeeds(
     absent: statuses.filter(({ installed }) => installed === undefined).map(({ name }) => name),
     outdated: statuses
       .filter(({ installed }) => installed !== undefined)
-      .map(({ name, installed }) => ({ name, installed, range: supportedRange(name) })),
+      .map(({ name, installed }) => ({ name, installed, range: rangeOn(name, nodeVersion) })),
     blockers: choice?.kind === 'blocked' ? [choice.advice] : [],
   };
 }
@@ -228,11 +205,20 @@ function chosenVitest(name: string, choice: RequirementContext['choice']): strin
   return chosen === name ? undefined : chosen;
 }
 
+function isOutdated(
+  { name, supported, declared }: PeerStatus,
+  { vitestIsOld }: RequirementContext,
+): boolean {
+  const declaredFine = declared !== undefined && isSupported(name, { declared });
+  return !(supported || declaredFine) || (name === COVERAGE_PACKAGE && vitestIsOld);
+}
+
 function requirementOf(
   projectRoot: string,
-  { name, supported, declared }: PeerStatus,
+  status: PeerStatus,
   context: RequirementContext,
 ): string {
+  const { name } = status;
   if (name === NITPICKER) {
     return `${NITPICKER}@${textOf(packageVersion())}`;
   }
@@ -245,15 +231,14 @@ function requirementOf(
   if (chosen !== undefined) {
     return chosen;
   }
-  const declaredFine = declared !== undefined && isSupported(name, { declared });
-  const old = !(supported || declaredFine) || (name === COVERAGE_PACKAGE && context.vitestIsOld);
+  const old = isOutdated(status, context);
   const range = lowestRange(name === COVERAGE_PACKAGE ? VITEST : name);
   return old && range !== undefined ? `${name}@${range}` : pinnedToVitest(projectRoot, name);
 }
 
 function pinnedToVitest(projectRoot: string, name: string): string {
-  const version = fieldOf(installedManifest(projectRoot, 'vitest'), 'version');
-  const pinned = version !== undefined && isSupported('vitest', { installed: version });
+  const version = fieldOf(installedManifest(projectRoot, VITEST), 'version');
+  const pinned = version !== undefined && isSupported(VITEST, { installed: version });
   return name === COVERAGE_PACKAGE && pinned ? `${name}@${textOf(version)}` : name;
 }
 

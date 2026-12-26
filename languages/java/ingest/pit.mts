@@ -1,8 +1,11 @@
-import { mutantFindings } from '../../../shared/rules/mutation.mts';
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
+import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { decodeEntities } from '../../../shared/ingest/report-records.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
-import { escapeRegExp as escapedText } from '../../../shared/paths/glob.mts';
-import { listOf, textOf } from '../../../shared/values/readers.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
+import { textOf } from '../../../shared/values/readers.mts';
+
+const KILLED_STATUS = 'Killed';
 
 type Mutant = {
   readonly status: string;
@@ -29,13 +32,11 @@ type GroupEntry = Grouped & { readonly key: string };
 type Groups = Map<string, GroupEntry[]>;
 type LineAt = (filePath: string, line: number) => string | undefined;
 
-const escapeRegExp: (value: string) => string = escapedText;
-
 const PIT_WAY_OUT =
   'If no input can tell the two apart (a compareTo boundary, a discarded lambda return, a field set to the value it already has, a redundant trim() or sorted()), simplify the code so this mutant disappears.';
 
 const STATUS_NAMES: Readonly<Record<string, string>> = {
-  KILLED: 'Killed',
+  KILLED: KILLED_STATUS,
   SURVIVED: 'Survived',
   NO_COVERAGE: 'NoCoverage',
   TIMED_OUT: 'Timeout',
@@ -45,7 +46,7 @@ const STATUS_NAMES: Readonly<Record<string, string>> = {
   STARTED: 'Ignored',
 };
 
-export function ingestPit(xml: string, options: PitOptions = {}): { findings: unknown[] } {
+export function ingestPit(xml: string, options: PitOptions = {}): { findings: JavaFinding[] } {
   if (!/<mutations[\s>]|<mutations\/>/u.test(xml)) {
     throw new TypeError('PIT report root element must be <mutations>');
   }
@@ -57,9 +58,7 @@ export function ingestPit(xml: string, options: PitOptions = {}): { findings: un
     .filter((mutant) => mutant !== undefined);
 
   const { groups, statusCounts, leftOut } = groupMutants(mutants, { resolvePath, generated });
-  const findings = listOf(
-    mutantFindings(neutralMutants(groups, options), { tool, wayOut: PIT_WAY_OUT }),
-  );
+  const findings = mutantFindings(neutralMutants(groups, options), { tool, wayOut: PIT_WAY_OUT });
   return {
     findings: [
       ...findings,
@@ -71,6 +70,14 @@ export function ingestPit(xml: string, options: PitOptions = {}): { findings: un
 
 function keepSourceFile(_className: string, sourceFile: string): unknown {
   return sourceFile;
+}
+
+function locatedPath(mutant: Mutant, unneeded: boolean, resolvePath: ResolvePath): unknown {
+  return unneeded ? undefined : resolvePath(mutant.className, mutant.sourceFile);
+}
+
+function count(statusCounts: Map<string, number>, status: string): void {
+  statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
 }
 
 function groupMutants(
@@ -86,16 +93,17 @@ function groupMutants(
   const judge = generated?.(mutants);
   for (const mutant of mutants) {
     const status = STATUS_NAMES[mutant.status] ?? 'Unknown';
-    const filePath =
-      status === 'Killed' && judge === undefined
-        ? undefined
-        : resolvePath(mutant.className, mutant.sourceFile);
+    const filePath = locatedPath(
+      mutant,
+      status === KILLED_STATUS && judge === undefined,
+      resolvePath,
+    );
     if (judge?.(mutant, filePath) !== undefined) {
       leftOut += 1;
       continue;
     }
-    statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
-    if (status !== 'Killed' && typeof filePath === 'string') {
+    count(statusCounts, status);
+    if (status !== KILLED_STATUS && typeof filePath === 'string') {
       addToGroup(groups, { mutant, status, filePath });
     }
   }
@@ -103,15 +111,15 @@ function groupMutants(
 }
 
 function addToGroup(groups: Groups, { mutant, status, filePath }: Grouped): void {
-  const key = [
+  const parts = [
     withoutSyntheticNumbers(simpleClassName(mutant.className)),
     `${withoutSyntheticNumbers(mutant.method)}${simpleDescriptor(mutant.methodDescription)}`,
     mutant.mutatorName,
     withoutSyntheticNumbers(withoutPackages(mutant.description)),
-  ].join('|');
-  const groupKey = `${status}\0${filePath}\0${key}`;
+  ];
+  const groupKey = JSON.stringify([status, filePath, ...parts]);
   const group = groups.get(groupKey) ?? [];
-  group.push({ mutant, status, key, filePath });
+  group.push({ mutant, status, key: parts.join('|'), filePath });
   groups.set(groupKey, group);
 }
 
@@ -166,7 +174,7 @@ function neutralMutants(groups: Groups, { functionAt, sourceText }: PitOptions):
   return neutral;
 }
 
-function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string): unknown[] {
+function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string): JavaFinding[] {
   return [...statusCounts].map(([status, value]) => ({
     tool,
     rule: 'mutation-summary',
@@ -178,7 +186,7 @@ function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string
   }));
 }
 
-function leftOutSummary(count: number, tool: string): unknown[] {
+function leftOutSummary(count: number, tool: string): JavaFinding[] {
   return count === 0
     ? []
     : [
@@ -218,28 +226,35 @@ function mutator(qualifiedName: string): string {
   return qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1);
 }
 
-function parseMutant(attributes: string, body: string): Mutant | undefined {
-  const status = /\bstatus\s*=\s*['"]([^'"]*)['"]/u.exec(attributes)?.[1];
-  function field(name: string): string | undefined {
+function fieldReader(body: string): (name: string) => string | undefined {
+  return (name) => {
     const match = new RegExp(`<${escapeRegExp(name)}>([^<]*)</${escapeRegExp(name)}>`, 'u').exec(
       body,
     );
-    return match === null ? undefined : textOf(decodeEntities(match[1] ?? ''));
-  }
+    return match === null ? undefined : textOf(decodeEntities(String(match[1])));
+  };
+}
+
+function parseMutant(attributes: string, body: string): Mutant | undefined {
+  const status = /\bstatus\s*=\s*['"]([^'"]*)['"]/u.exec(attributes)?.[1];
+  const field = fieldReader(body);
   const className = field('mutatedClass');
   const sourceFile = field('sourceFile');
   if (status === undefined || className === undefined || sourceFile === undefined) {
     return undefined;
   }
+  function text(name: string): string {
+    return field(name) ?? '';
+  }
   return {
     status,
     className,
     sourceFile,
-    method: field('mutatedMethod') ?? '',
-    methodDescription: field('methodDescription') ?? '',
+    method: text('mutatedMethod'),
+    methodDescription: text('methodDescription'),
     mutatorName: mutator(field('mutator') ?? 'unknown'),
-    description: field('description') ?? '',
-    line: Number.parseInt(field('lineNumber') ?? '', 10) || 0,
-    block: Number.parseInt(/\d+/u.exec(field('blocks') ?? '')?.[0] ?? '', 10) || 0,
+    description: text('description'),
+    line: Number.parseInt(text('lineNumber'), 10) || 0,
+    block: Number(/\d+/u.exec(text('blocks'))?.[0] ?? 0),
   };
 }

@@ -8,15 +8,12 @@ import {
   type JavaSource,
   type Member,
 } from '../source-facts/java-model.mts';
-import { depthChange as depthChangeUntyped } from '../../../../../shared/source-text/brackets/balanced.mts';
-import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
+import { depthChange } from '../../../../../shared/source-text/brackets/balanced.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { sourceIndex, type IndexRoots, type SourceIndex } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
 import { endingCalls, type EndingCalls } from './ending-calls/ending-calls.mts';
 import { branchEnds, openBraces } from './ending-calls/type-text.mts';
-
-const depthChange: (character: string, left: string, right: string) => number = depthChangeUntyped;
-const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
 const NULL_RULES = new Set([
   'NP_NULL_ON_SOME_PATH',
@@ -136,11 +133,11 @@ export function lazyNullFacts(roots: IndexRoots, neverReturns: readonly string[]
  * be a term of the condition's outermost `||`; under an `&&` the branch need not run whenever `x` is
  * null. `neverReturns` is the `java.neverReturns` setting, read only when `facts` are not built yet.
  */
-export function withoutNeverReturningNulls(
-  findings: readonly unknown[],
+export function withoutNeverReturningNulls<Found>(
+  findings: readonly Found[],
   facts: IndexRoots | (() => NullFacts),
   neverReturns: readonly string[] = [],
-): unknown[] {
+): Found[] {
   const candidates = new Set(findings.filter((finding) => isNullFinding(viewOf(finding))));
   if (candidates.size === 0) {
     return [...findings];

@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { typescriptStructureProjectFindings } from '../project-findings.mts';
-import { reuseFindings } from '../typed/rule-views.mts';
+import type { PolicyInput } from './policy-views.mts';
+import { reuseFindings } from '../reuse/reuse-findings.mts';
 import {
-  type PolicyInput,
   headPolicyEnvironment,
   resolveHeadPolicy,
   withHeadPolicyFile,
-} from './policy-views.mts';
+} from '../../head-policy.mts';
+
+const ANALYZER = 'structure';
 
 export type ProjectFiles = Readonly<Record<string, string | { readonly link: string }>>;
 
@@ -44,8 +46,11 @@ function withFiles<Result>(files: ProjectFiles, operation: (root: string) => Res
   try {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
-      if (typeof text === 'string') writeFileSync(path.join(root, file), text);
-      else symlinkSync(text.link, path.join(root, file));
+      if (typeof text === 'string') {
+        writeFileSync(path.join(root, file), text);
+      } else {
+        symlinkSync(text.link, path.join(root, file));
+      }
     }
     return operation(root);
   } finally {
@@ -67,7 +72,7 @@ function withProject<Result>(
 
 export function findingsOf(files: ProjectFiles, policy: PolicyInput = {}): Finding[] {
   return withProject(files, policy, ({ root, environment }) =>
-    reuseFindings({ projectRoot: root, analyzerName: 'structure' }, environment),
+    reuseFindings({ projectRoot: root, analyzerName: ANALYZER }, environment),
   );
 }
 
@@ -87,7 +92,7 @@ export function bothSides(
     function run(root: string): Finding[] {
       return withHeadPolicyFile(policy, (policyFile) =>
         reuseFindings(
-          { projectRoot: root, analyzerName: 'structure' },
+          { projectRoot: root, analyzerName: ANALYZER },
           headPolicyEnvironment(policyFile),
         ),
       );
@@ -108,7 +113,7 @@ export function changeFindings(
     withFiles(baseFiles, (baselineRoot) =>
       withHeadPolicyFile(resolveHeadPolicy(config, headRoot), (policyFile) =>
         reuseFindings(
-          { projectRoot: headRoot, analyzerName: 'structure', baselineRoot, baselinePaths },
+          { projectRoot: headRoot, analyzerName: ANALYZER, baselineRoot, baselinePaths },
           headPolicyEnvironment(policyFile),
         ),
       ),
@@ -125,7 +130,7 @@ export function projectChangeFindings(
     withFiles(baseFiles, (baselineRoot) =>
       withHeadPolicyFile(resolveHeadPolicy({}, projectRoot), (policyFile) =>
         typescriptStructureProjectFindings(
-          { projectRoot, baselineRoot, analyzerName: 'structure', snapshot },
+          { projectRoot, baselineRoot, analyzerName: ANALYZER, snapshot },
           headPolicyEnvironment(policyFile),
         ),
       ),

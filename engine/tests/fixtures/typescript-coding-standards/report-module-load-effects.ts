@@ -112,3 +112,15 @@ Tabs.label = `Tabs`;
 Tabs.guard = isTabs as unknown;
 Tabs.prefetch = fetch('/data');
 Tabs.title = `Tabs ${Date.now()}`;
+
+module.exports = { PATTERN: /a/u, LIMIT: -1, WAIT_MS: 60 * 1000, NAMES: ['a', 'b'] };
+exports.NAMES = ['a'];
+exports = module.exports = { kind: `a` };
+module.exports = { value: load() };
+module.exports = [...names];
+module.exports = 1 + load();
+exports['key'] = 1;
+module.exports = class {
+  static db = connect();
+};
+exports = { kind: 'b' };

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { SIMPLER_BOOLEAN_LOGIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { ends, isBlockStatement, standsFree } from './kotlin-context.mts';
@@ -74,8 +75,18 @@ function literalBranch(code: string): Branch | undefined {
   return {
     length: match[0].length + closed.length,
     returns: match[2] !== undefined,
-    literal: match[3] ?? '',
+    literal: textOf(match[3]),
   };
+}
+
+function elsePair(code: string, tail: string, first: Branch): Pair | undefined {
+  const second = literalBranch(tail);
+  if (second === undefined) {
+    return undefined;
+  }
+  const valid = second.returns === first.returns && ends(tail.slice(second.length));
+  const end = code.length - tail.length + second.length;
+  return valid ? { first, second, returns: first.returns, end } : undefined;
 }
 
 function literalPair(
@@ -90,18 +101,13 @@ function literalPair(
   const afterFirst = rest.slice(first.length);
   const elseMatch = ELSE.exec(afterFirst);
   if (elseMatch !== null) {
-    const tail = afterFirst.slice(elseMatch[0].length);
-    const second = literalBranch(tail);
-    const valid =
-      second !== undefined && second.returns === first.returns && ends(tail.slice(second.length));
-    const end = code.length - tail.length + (second?.length ?? 0);
-    return valid ? { first, second, returns: first.returns, end } : undefined;
+    return elsePair(code, afterFirst.slice(elseMatch[0].length), first);
   }
-  const next =
-    first.returns && isBlockStatement(code, start)
-      ? (NEXT_RETURN.exec(afterFirst) ?? undefined)
-      : undefined;
-  return next !== undefined && ends(afterFirst.slice(next[0].length))
+  if (!(first.returns && isBlockStatement(code, start))) {
+    return undefined;
+  }
+  const next = NEXT_RETURN.exec(afterFirst);
+  return next !== null && ends(afterFirst.slice(next[0].length))
     ? { first, second: { literal: next[1] }, returns: true }
     : undefined;
 }
@@ -118,7 +124,7 @@ function booleanReturn(scanned: PrintScan, { start, open, close }: Head): Report
     pair === undefined ||
     pair.first.literal === pair.second.literal ||
     !foldable(condition) ||
-    !(pair.returns || standsFree(scanned.code, start, pair.end ?? 0))
+    !(pair.returns || standsFree(scanned.code, start, Number(pair.end)))
   ) {
     return undefined;
   }
@@ -127,7 +133,7 @@ function booleanReturn(scanned: PrintScan, { start, open, close }: Head): Report
 }
 
 function thenBranchEnd(code: string, close: number): { end: number; block: boolean } | undefined {
-  const start = close + 1 + (/^\s*/.exec(code.slice(close + 1))?.[0].length ?? 0);
+  const start = code.length - code.slice(close + 1).trimStart().length;
   if (code[start] === '{') {
     return { end: closingIndex(code, start) + 1, block: true };
   }
@@ -137,13 +143,17 @@ function thenBranchEnd(code: string, close: number): { end: number; block: boole
   return elseAt === -1 || STOPS.test(between) ? undefined : { end: start + elseAt, block: false };
 }
 
+function hasPlainElse(rest: string): boolean {
+  return ELSE.test(rest) && !ELSE_IF.test(rest);
+}
+
 function swappedIf(scanned: PrintScan, open: number, close: number): Report | undefined {
   const { code } = scanned;
   const operand = negatedOperand(view(scanned, open + 1, close));
   const branch =
     operand === undefined || !foldable(operand) ? undefined : thenBranchEnd(code, close);
   const rest = branch === undefined ? '' : code.slice(branch.end);
-  if (operand === undefined || branch === undefined || !ELSE.test(rest) || ELSE_IF.test(rest)) {
+  if (operand === undefined || branch === undefined || !hasPlainElse(rest)) {
     return undefined;
   }
   const head = `if (${printed(bare(operand))})`;
@@ -218,7 +228,7 @@ function factoredFindings(scanned: PrintScan): Report[] {
   }));
   const values = [...code.matchAll(RETURN_VALUE), ...code.matchAll(ASSIGNED_VALUE)]
     .map((match) => {
-      const value = match[1] ?? '';
+      const value = textOf(match[1]);
       const start = match.index + match[0].length - value.length;
       return { start, end: start + valueLength(value) };
     })

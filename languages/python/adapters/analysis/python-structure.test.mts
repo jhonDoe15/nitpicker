@@ -7,16 +7,10 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { createScratch } from '../test-support/scratch.mts';
-import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
-import {
-  fieldOf,
-  fieldsOf,
-  listOf,
-  parseJson,
-  textOf,
-} from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import {
   pythonFileLimitFindings,
+  readPythonFunctions,
   readPythonStructureFindings,
   structure,
   STRUCTURE_REPORT,
@@ -25,9 +19,6 @@ import { failureOf } from '../test-support/runs/failure-of.mts';
 
 type Row = Readonly<Record<string, unknown>>;
 type Files = Readonly<Record<string, string>>;
-
-const readFindings: (reportRoot: string, projectRoot: string) => IngestedFinding[] =
-  readPythonStructureFindings;
 
 const { gitCheckout } = useGitCheckouts();
 
@@ -73,7 +64,7 @@ describe('the structure step', () => {
       entry({}),
     ]);
     expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe(
-      'src/demo/service.py',
+      'src/demo/service.py\n',
     );
   });
 
@@ -93,7 +84,7 @@ describe('reading the structure report', () => {
   function findingsFor(entries: readonly Row[], files?: Files) {
     const { root, reportRoot } = project(files);
     writeFileSync(path.join(reportRoot, STRUCTURE_REPORT), JSON.stringify(entries));
-    return readFindings(reportRoot, root);
+    return readPythonStructureFindings(reportRoot, root);
   }
 
   it('reports only the limit violations, with the shared messages', () => {
@@ -114,7 +105,7 @@ describe('reading the structure report', () => {
         rule: 'function-control-nesting-limit',
         symbol: 'Service.run',
         message:
-          'Service.run nests control flow 3 deep (limit 2). Return early instead of nesting. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/demo/service.py"],"function":"Service.run","reason":"..."} to "exceptions" in nitpicker.config.json.',
+          'Service.run nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first. An if/elif chain counts as one level; use match, a dict lookup or a helper function for what nests inside a branch. If this is intended, add {"rule":"function-control-nesting-limit","paths":["src/demo/service.py"],"function":"Service.run","reason":"..."} to "exceptions" in nitpicker.config.json.',
       },
     ]);
     expect(
@@ -194,9 +185,9 @@ function write(files: readonly string[], text = 'VALUE = 1\n'): void {
 }
 
 function findingsWith(policy: Row): unknown[][] {
-  return listOf(Reflect.apply(pythonFileLimitFindings, undefined, [projectRoot, policy]))
-    .map(fieldsOf)
-    .map(({ rule, path: findingPath, identity }) => [rule, findingPath, identity]);
+  return pythonFileLimitFindings(projectRoot, policy).map(
+    ({ rule, path: findingPath, identity }) => [rule, findingPath, identity],
+  );
 }
 
 const limits = { folderFiles: 2 };
@@ -300,5 +291,17 @@ describe('Python file limits', () => {
     );
 
     expect(pythonFileLimitFindings(root, { fileLimits: limits })).toEqual([]);
+  });
+});
+
+describe('the functions the structure step measured', () => {
+  it('are none before the step has run, and the stored entries after it', () => {
+    const { reportRoot } = project();
+
+    expect(readPythonFunctions(reportRoot)).toEqual([]);
+
+    writeFileSync(path.join(reportRoot, STRUCTURE_REPORT), JSON.stringify([entry({})]));
+
+    expect(readPythonFunctions(reportRoot)).toEqual([entry({})]);
   });
 });

@@ -1,16 +1,11 @@
 import { realpathSync, writeSync } from 'node:fs';
-import path from 'node:path';
 import { dropJournal, journalPath, recoverInterruptedRun, saveJournal } from './journal-file.mts';
 import { unifiedPatch } from './patch.mts';
 import { currentOf, restoreJournal, savedOf } from './restore.mts';
-import {
-  trackCleanup,
-  type Change,
-  type DryRunResult,
-  type FileState,
-  type Journal,
-} from './journal-types.mts';
+import type { Change, DryRunResult, FileState, Journal } from './journal-types.mts';
+import { trackCleanup } from '../../tooling/temporary-files.mts';
 import type { DryRunPlan } from '../typed/fix-types.mts';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 
 function differs(before: FileState | undefined, after: FileState | undefined) {
   return before === undefined || after === undefined
@@ -18,20 +13,16 @@ function differs(before: FileState | undefined, after: FileState | undefined) {
     : !before.bytes.equals(after.bytes);
 }
 
-function repositoryName(repositoryRoot: string, file: string) {
-  return path.relative(repositoryRoot, file).split(path.sep).join('/');
-}
-
 type DryRunRequest<Result> = {
   readonly repositoryRoot: string;
   readonly journal: Journal;
-  readonly run: () => Result;
+  readonly run: () => Promise<Result>;
 };
 
 function changesOf(journal: Journal, repositoryRoot: string): Change[] {
   return [...journal.originals]
     .map(([file, original]) => ({
-      name: repositoryName(repositoryRoot, file),
+      name: posixRelative(repositoryRoot, file),
       before: savedOf(original),
       after: currentOf(file),
     }))
@@ -46,7 +37,7 @@ function restore(journal: Journal) {
 }
 
 function fixesOf(journal: Journal, repositoryRoot: string): DryRunPlan['fixes'] {
-  const prefix = repositoryName(repositoryRoot, realpathSync(journal.projectRoot));
+  const prefix = posixRelative(repositoryRoot, realpathSync(journal.projectRoot));
   return journal.events.map(({ files, scope: _scope, lines: _lines, ...event }) => ({
     ...event,
     files: files.map((name) => (prefix === '' ? name : `${prefix}/${name}`)),
@@ -62,11 +53,11 @@ function restoreOnExit(journal: Journal) {
   };
 }
 
-export function dryRun<Result>({
+export async function dryRun<Result>({
   repositoryRoot,
   journal,
   run,
-}: DryRunRequest<Result>): DryRunResult<Result> {
+}: DryRunRequest<Result>): Promise<DryRunResult<Result>> {
   const recovered = recoverInterruptedRun(journal.projectRoot);
   const record = journalPath(journal.projectRoot);
   const { savers } = journal;
@@ -75,7 +66,7 @@ export function dryRun<Result>({
   });
   const stopTracking = trackCleanup(restoreOnExit(journal));
   try {
-    const result = run();
+    const result = await run();
     const changes = changesOf(journal, repositoryRoot);
     return {
       result,

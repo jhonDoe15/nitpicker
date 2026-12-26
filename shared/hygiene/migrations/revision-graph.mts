@@ -8,6 +8,7 @@ import type {
   RevisionGraphs,
   RevisionNode,
 } from './migration-types.mts';
+import { textOf } from '../../values/readers.mts';
 
 type ScanState = { readonly depth: number; readonly quote: string | undefined };
 type Revision =
@@ -31,7 +32,14 @@ export function readSource(root: string, file: string): string | undefined {
 }
 
 function quotedTexts(value: string): string[] {
-  return [...value.matchAll(QUOTED)].map((match) => match.groups?.['text'] ?? '');
+  return [...value.matchAll(QUOTED)].map((match) => textOf(match.groups?.['text']));
+}
+
+const NO_BRANCH_LABELS = new Set(['None', '()', '[]']);
+
+function startsBranch(text: string): boolean {
+  const branch = ALEMBIC_BRANCH.exec(text)?.groups?.['value']?.trim() ?? 'None';
+  return !NO_BRANCH_LABELS.has(branch);
 }
 
 function alembicNode(file: string, text: string): RevisionNode | undefined {
@@ -40,12 +48,11 @@ function alembicNode(file: string, text: string): RevisionNode | undefined {
   if (revision === null || parent === null) {
     return undefined;
   }
-  const branch = ALEMBIC_BRANCH.exec(text)?.groups?.['value']?.trim() ?? 'None';
   return {
     path: file,
-    id: revision.groups?.['id'] ?? '',
-    parents: quotedTexts(parent.groups?.['value'] ?? ''),
-    starts: branch !== 'None' && branch !== '()' && branch !== '[]',
+    id: textOf(revision.groups?.['id']),
+    parents: quotedTexts(textOf(parent.groups?.['value'])),
+    starts: startsBranch(text),
   };
 }
 
@@ -90,8 +97,8 @@ function djangoNode(file: string, text: string): DjangoNode | undefined {
     path: file,
     id: path.posix.basename(file, '.py'),
     dependencies: [...body.matchAll(DJANGO_PAIR)].map(({ groups }): DjangoDependency => ({
-      app: groups?.['app'] ?? '',
-      name: groups?.['name'] ?? '',
+      app: textOf(groups?.['app']),
+      name: textOf(groups?.['name']),
     })),
     starts: DJANGO_REPLACES.test(text),
   };

@@ -1,11 +1,13 @@
 //! `no-string-length-as-byte-count`: `string.length` compared with, stepped by or cut at a limit named in bytes.
-//! Ported from `no-string-length-as-byte-count.mts` and `string-lengths.mts`, on the path without type answers
-//! (the rule runs without types in oxlint, so `valueKind` is always unknown).
 use crate::typescript::rules::Context;
+use crate::typescript::rules::generated_code::plain_name;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::typed::values::ValueKind;
 use crate::typescript::rules::urls::values::SPACE;
+use crate::wording::CASE_CHANGE;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -16,7 +18,6 @@ const SLICES: [&str; 3] = ["slice", "substring", "substr"];
 const MEASURES: [&str; 5] = ["bytelength", "byteoffset", "bytesread", "byteswritten", "bytesreceived"];
 const STRING_CALLS: [&str; 5] = ["stringify", "String", "trim", "toString", "toLowerCase"];
 
-static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([a-z0-9])([A-Z])").expect("pattern"));
 static SEPARATORS: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?:{SPACE}|[_$-])+")).expect("pattern"));
 
 fn is_byte_name(name: Option<String>) -> bool {
@@ -24,8 +25,10 @@ fn is_byte_name(name: Option<String>) -> bool {
     if MEASURES.contains(&name.to_lowercase().as_str()) {
         return false;
     }
-    let spaced = CAMEL.replace_all(&name, "$1 $2");
-    SEPARATORS.split(&spaced).any(|word| matches!(word.to_lowercase().as_str(), "byte" | "bytes"))
+    let spaced = CASE_CHANGE.replace_all(&name, "$1 $2");
+    SEPARATORS
+        .split(&spaced)
+        .any(|word| matches!(word.to_lowercase().as_str(), "byte" | "bytes"))
 }
 
 /// The terms of a `+`, `-` and `*` expression.
@@ -44,16 +47,6 @@ fn leaves(node: Node) -> Vec<Node> {
     found
 }
 
-/// `plainName`: an identifier's name, or the property name of a member that is not computed.
-fn plain_name(node: Node) -> Option<String> {
-    let plain = unwrapped(node);
-    if plain.is("Identifier") {
-        return plain.name().map(|name| name.into_owned());
-    }
-    let property = plain.node("property").filter(|_| plain.is("MemberExpression") && !plain.flag("computed"))?;
-    property.name().map(|name| name.into_owned())
-}
-
 fn has_byte_name(node: Node) -> bool {
     leaves(node).into_iter().any(|leaf| is_byte_name(plain_name(leaf)))
 }
@@ -63,19 +56,17 @@ fn is_text_literal(node: Node) -> bool {
     plain.is("TemplateLiteral") || (plain.is("Literal") && matches!(plain.get("value"), Value::Text(..)))
 }
 
-/// typescript-estree drops the parentheses around a type; the engine's view keeps them.
-fn unparenthesized(mut node: Node) -> Node {
-    while let Some(inner) = node.node("typeAnnotation").filter(|_| node.is("TSParenthesizedType")) {
-        node = inner;
-    }
-    node
-}
-
 fn annotated_as_string<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
     let definitions = defs(scopes, identifier);
-    let Some(definition) = definitions.first() else { return false };
+    let Some(definition) = definitions.first() else {
+        return false;
+    };
     let name = definition.name;
-    let annotation = name.node("typeAnnotation").filter(|_| name.is("Identifier")).and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized);
+    let annotation = name
+        .node("typeAnnotation")
+        .filter(|_| name.is("Identifier"))
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .map(unparenthesized_type);
     if let Some(annotation) = annotation {
         return annotation.is("TSStringKeyword");
     }
@@ -85,6 +76,10 @@ fn annotated_as_string<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> boo
 
 fn is_text<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     let plain = unwrapped(node);
+    match scopes.ask(|types| types.value_kind(plain)) {
+        ValueKind::Unknown => {}
+        kind => return kind != ValueKind::Number,
+    }
     if plain.is("Identifier") {
         return annotated_as_string(scopes, plain);
     }
@@ -97,31 +92,58 @@ fn is_text<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 
 fn has_text_length<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     leaves(node).into_iter().any(|leaf| {
-        leaf.is("MemberExpression") && member_name(leaf).as_deref() == Some("length") && leaf.node("object").is_some_and(|object| is_text(scopes, object))
+        leaf.is("MemberExpression")
+            && member_name(leaf).as_deref() == Some("length")
+            && leaf.node("object").is_some_and(|object| is_text(scopes, object))
     })
 }
 
 fn is_comparison(node: Node) -> bool {
-    node.is("BinaryExpression") && node.text("operator").is_some_and(|operator| COMPARISONS.contains(&operator.as_ref()))
+    node.is("BinaryExpression")
+        && node
+            .text("operator")
+            .is_some_and(|operator| COMPARISONS.contains(&operator.as_ref()))
 }
 
 fn compares_length_to_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return false };
-    is_comparison(node) && ((has_text_length(scopes, left) && has_byte_name(right)) || (has_text_length(scopes, right) && has_byte_name(left)))
+    let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+        return false;
+    };
+    is_comparison(node)
+        && ((has_byte_name(right) && has_text_length(scopes, left))
+            || (has_byte_name(left) && has_text_length(scopes, right)))
 }
 
 fn steps_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let update = node.node("update").filter(|update| update.is("AssignmentExpression") && update.text("operator").as_deref() == Some("+="));
-    let Some(test) = node.node("test").filter(|test| is_comparison(*test)) else { return false };
-    update.and_then(|update| update.node("right")).is_some_and(has_byte_name)
-        && [test.node("left"), test.node("right")].into_iter().flatten().any(|side| has_text_length(scopes, side))
+    let update = node
+        .node("update")
+        .filter(|update| update.is("AssignmentExpression") && update.text("operator").as_deref() == Some("+="));
+    let Some(test) = node.node("test").filter(|test| is_comparison(*test)) else {
+        return false;
+    };
+    update
+        .and_then(|update| update.node("right"))
+        .is_some_and(has_byte_name)
+        && [test.node("left"), test.node("right")]
+            .into_iter()
+            .flatten()
+            .any(|side| has_text_length(scopes, side))
 }
 
 fn slices_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let Some(callee) = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = node
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     member_name(callee).is_some_and(|name| SLICES.contains(&name.as_str()))
+        && node
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| !argument.is("SpreadElement") && has_byte_name(argument))
         && callee.node("object").is_some_and(|object| is_text(scopes, object))
-        && node.nodes("arguments").into_iter().any(|argument| !argument.is("SpreadElement") && has_byte_name(argument))
 }
 
 pub fn check(context: &mut Context) {

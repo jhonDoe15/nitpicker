@@ -1,0 +1,5 @@
+[
+  { "name": "shop", "dir": "packages/shop", "entries": ["packages/shop/src/index.ts"] },
+  { "name": "app", "dir": "packages/app", "entries": ["packages/app/src/main.ts"] },
+  { "name": "built", "dir": "packages/built", "entries": [], "unmapped": true }
+]

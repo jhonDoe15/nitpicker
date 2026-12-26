@@ -1,7 +1,11 @@
-import { configError, validateFileGlobs, validateStringArray } from '../../../shared/config.mts';
-import { isPlainObject } from '../views/config-views.mts';
-import { isNonEmptyString } from '../views/validation-views.mts';
-import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
+import {
+  configError,
+  validateFileGlobs,
+  validateStringArray,
+  isNonEmptyString,
+} from '../../../shared/config.mts';
+import { validateEntries } from '../views/validation-views.mts';
+import { fieldOf, textsOf, isPlainObject } from '../../../shared/values/readers.mts';
 import { hasSpecificText } from '../../../shared/rules/console/console-messages.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 
@@ -40,15 +44,10 @@ export function validateTestConsole(testConsole: unknown): void {
   if (!Array.isArray(allow)) {
     throw configError('"testConsole.allow" must be an array');
   }
-  for (const [index, entry] of allow.entries()) {
-    validateAllowEntry(entry, `testConsole.allow[${String(index)}]`);
-  }
+  validateEntries(allow, 'testConsole.allow', validateAllowEntry);
 }
 
-function validateAllowEntry(entry: unknown, label: string): void {
-  if (!isPlainObject(entry)) {
-    throw configError(`"${label}" must be an object`);
-  }
+function validateAllowKeys(entry: Record<string, unknown>, label: string): void {
   for (const key of Object.keys(entry)) {
     if (!ALLOW_KEYS.includes(key)) {
       const hint =
@@ -58,6 +57,13 @@ function validateAllowEntry(entry: unknown, label: string): void {
       throw configError(`unknown key "${key}" in "${label}"${hint}`);
     }
   }
+}
+
+function validateAllowEntry(entry: unknown, label: string): void {
+  if (!isPlainObject(entry)) {
+    throw configError(`"${label}" must be an object`);
+  }
+  validateAllowKeys(entry, label);
   if (typeof entry['contains'] !== 'string' || !hasSpecificText(entry['contains'])) {
     throw configError(
       `"${label}.contains" must keep at least 3 characters once numbers and ids become <n> and <id>`,

@@ -1,5 +1,6 @@
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import { lazyMeasure } from '../parsing/lazy-measure.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { authEvidence as AuthEvidence } from './route-evidence.mts';
 
 type Counts = Readonly<Record<string, number>>;
@@ -69,24 +70,29 @@ function totals(counts: Counts, framework: string): Sums {
   return sums;
 }
 
-function followedFor(framework: string, counts: Counts): string[] {
-  const sums = totals(counts, framework);
-  if (sums.g > 0) {
-    return [];
-  }
+function dominantShape(sums: Sums): string | undefined {
   const shapes = [...sums.shapes];
   const best =
     shapes.length === 0
       ? undefined
       : shapes.reduce((top, entry) => (entry[1].s > top[1].s ? entry : top));
   const covered = best === undefined ? 0 : best[1].s + sums.p - best[1].sp;
-  if (
-    sums.h >= MIN_HANDLERS &&
+  return sums.h >= MIN_HANDLERS &&
     best !== undefined &&
     best[1].s / sums.h >= MIN_TOP_SHARE &&
     covered / sums.h >= MIN_SHARE
-  ) {
-    return [`${framework}__${best[0]}`];
+    ? best[0]
+    : undefined;
+}
+
+function followedFor(framework: string, counts: Counts): string[] {
+  const sums = totals(counts, framework);
+  if (sums.g > 0) {
+    return [];
+  }
+  const shape = dominantShape(sums);
+  if (shape !== undefined) {
+    return [`${framework}__${shape}`];
   }
   const guardsMostly = framework === 'nest' && sums.a * 2 > sums.h;
   return guardsMostly && sums.h >= MIN_FALLBACK_HANDLERS ? ['nest__fallback'] : [];

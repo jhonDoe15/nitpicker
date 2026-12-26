@@ -15,6 +15,7 @@ import {
   NAME_EXCEPTION_RULES,
 } from '../policy.mts';
 import { PACKAGE_EXCEPTION_RULES } from '../project-rules/hygiene-rules.mts';
+import { isUnreportedBy } from './presets/preset-rules.mts';
 import { canonicalRule, toolPrefixError } from './rule-names.mts';
 import { suggestionOrAllowed } from '../messages/closest-match.mts';
 import { fieldOf, listOf, textOf } from '../values/readers.mts';
@@ -73,7 +74,7 @@ export function validateExceptions(
   {
     preset,
     matchesOwnGlobs = () => true,
-  }: { readonly preset?: string | undefined; readonly matchesOwnGlobs?: OwnGlobs } = {},
+  }: { readonly preset?: string | undefined; readonly matchesOwnGlobs?: OwnGlobs | undefined } = {},
 ): void {
   if (!Array.isArray(exceptions)) {
     throw configError(`"${name}" must be an array`);
@@ -109,6 +110,11 @@ function validateExceptionRule(entry: Entry, label: string, preset: string | und
   const prefixError = toolPrefixError(rule, preset);
   if (prefixError !== undefined) {
     throw configError(`"${label}.rule" has an ${prefixError}`);
+  }
+  if (isUnreportedBy(preset, canonicalRule(rule))) {
+    throw configError(
+      `"${label}.rule" is "${rule}", which is not supported with "preset": "${String(preset)}": that preset does not run the rule, so the exception would lift nothing`,
+    );
   }
 }
 
@@ -179,7 +185,6 @@ function validateExceptionPaths(entry: Entry, label: string, matchesOwnGlobs: Ow
 }
 
 function validateNarrowing(entry: Entry, label: string): void {
-  const rule = canonicalRule(textOf(entry['rule']));
   validateNarrowingKey(entry, label, {
     key: 'function',
     supported: FUNCTION_EXCEPTION_RULES,
@@ -191,9 +196,6 @@ function validateNarrowing(entry: Entry, label: string): void {
     supported: NAME_EXCEPTION_RULES,
     required: [],
   });
-  if (entry['function'] !== undefined && entry['name'] !== undefined) {
-    throw configError(`"${label}" takes either "function" or "name", not both (rule ${rule})`);
-  }
 }
 
 function validateNarrowingKey(

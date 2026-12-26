@@ -4,21 +4,35 @@ use std::process::Command;
 
 /// The `(line, symbol)` of each finding of the pattern in a single-file program.
 fn found(name: &str, source: &str) -> Vec<(u64, String)> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-thread-passed-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-thread-passed-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), source).expect("write source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str() == Some("DMI_THREAD_PASSED_WHERE_RUNNABLE_EXPECTED"))
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["symbol"].as_str().unwrap_or_default().to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["data"]["symbol"].as_str().unwrap_or_default().to_string(),
+            )
+        })
         .collect();
     rows.sort();
     rows
@@ -39,7 +53,11 @@ class B {
 }
 ";
     let rows = found("ctor", source);
-    assert_eq!(rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(), vec![2, 7], "{rows:?}");
+    assert_eq!(
+        rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(),
+        vec![2, 7],
+        "{rows:?}"
+    );
     assert!(rows[0].1.contains("new C(Runnable)"), "{rows:?}");
     assert!(rows[1].1.contains("new D(Runnable)"), "{rows:?}");
 }
@@ -59,10 +77,24 @@ fn anonymous_classes_are_named_as_their_own_constructor() {
 ";
     let rows = found("anonymous", source);
     let symbols: Vec<&str> = rows.iter().map(|(_, symbol)| symbol.as_str()).collect();
-    assert!(symbols.iter().any(|symbol| symbol.contains("new A$1(A, Runnable)")), "{rows:?}");
-    assert!(symbols.iter().any(|symbol| symbol.contains("new A$2(A, Runnable)")), "{rows:?}");
-    assert!(symbols.iter().any(|symbol| symbol.contains("new A$3(Runnable)")), "{rows:?}");
-    assert!(!symbols.iter().any(|symbol| symbol.contains("new Thread(Runnable)") || symbol.contains("A$Q")), "{rows:?}");
+    assert!(
+        symbols.iter().any(|symbol| symbol.contains("new A$1(A, Runnable)")),
+        "{rows:?}"
+    );
+    assert!(
+        symbols.iter().any(|symbol| symbol.contains("new A$2(A, Runnable)")),
+        "{rows:?}"
+    );
+    assert!(
+        symbols.iter().any(|symbol| symbol.contains("new A$3(Runnable)")),
+        "{rows:?}"
+    );
+    assert!(
+        !symbols
+            .iter()
+            .any(|symbol| symbol.contains("new Thread(Runnable)") || symbol.contains("A$Q")),
+        "{rows:?}"
+    );
 }
 
 #[test]
@@ -89,5 +121,9 @@ fn upcast_and_ternary_still_hand_over_a_thread() {
 }
 ";
     let rows = found("cast_ternary", source);
-    assert_eq!(rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(), vec![3, 4], "{rows:?}");
+    assert_eq!(
+        rows.iter().map(|(line, _)| *line).collect::<Vec<_>>(),
+        vec![3, 4],
+        "{rows:?}"
+    );
 }

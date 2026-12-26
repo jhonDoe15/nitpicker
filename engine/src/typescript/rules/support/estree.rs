@@ -17,7 +17,10 @@ pub fn parent<'a, 's>(context: &'s Context<'a, '_>, id: NodeId) -> &'s AstNode<'
 pub fn is_assertion_wrapper(kind: AstKind) -> bool {
     matches!(
         kind,
-        AstKind::TSAsExpression(_) | AstKind::TSSatisfiesExpression(_) | AstKind::TSTypeAssertion(_) | AstKind::TSNonNullExpression(_)
+        AstKind::TSAsExpression(_)
+            | AstKind::TSSatisfiesExpression(_)
+            | AstKind::TSTypeAssertion(_)
+            | AstKind::TSNonNullExpression(_)
     )
 }
 
@@ -49,7 +52,9 @@ pub struct Member<'a> {
 pub fn literal_text(expression: &Expression) -> Option<String> {
     match expression {
         Expression::StringLiteral(literal) => literal.value.as_str().map(String::from),
-        Expression::NumericLiteral(literal) if literal.value.fract() == 0.0 && literal.value.abs() < 1e21 => Some(format!("{}", literal.value as i128)),
+        Expression::NumericLiteral(literal) if literal.value.fract() == 0.0 && literal.value.abs() < 1e21 => {
+            Some(format!("{}", literal.value as i128))
+        }
         Expression::NumericLiteral(literal) => Some(literal.value.to_string()),
         Expression::BooleanLiteral(literal) => Some(literal.value.to_string()),
         Expression::NullLiteral(_) => Some("null".to_string()),
@@ -57,7 +62,7 @@ pub fn literal_text(expression: &Expression) -> Option<String> {
     }
 }
 
-pub fn member<'a>(kind: AstKind<'a>) -> Option<Member<'a>> {
+pub fn member(kind: AstKind<'_>) -> Option<Member<'_>> {
     match kind {
         AstKind::StaticMemberExpression(found) => Some(Member {
             id: found.node_id(),
@@ -73,9 +78,13 @@ pub fn member<'a>(kind: AstKind<'a>) -> Option<Member<'a>> {
             name: literal_text(found.expression.without_parentheses()),
             property: found.expression.without_parentheses().span(),
         }),
-        AstKind::PrivateFieldExpression(found) => {
-            Some(Member { id: found.node_id(), span: found.span, object: &found.object, name: None, property: found.field.span })
-        }
+        AstKind::PrivateFieldExpression(found) => Some(Member {
+            id: found.node_id(),
+            span: found.span,
+            object: &found.object,
+            name: None,
+            property: found.field.span,
+        }),
         _ => None,
     }
 }
@@ -93,9 +102,12 @@ pub fn member_of<'a>(expression: &'a Expression<'a>) -> Option<Member<'a>> {
 pub fn string_value(expression: &Expression) -> Option<String> {
     match expression {
         Expression::StringLiteral(literal) => literal.value.as_str().map(String::from),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            template.quasis.first().and_then(|quasi| quasi.value.cooked.as_ref()).and_then(|cooked| cooked.as_str()).map(String::from)
-        }
+        Expression::TemplateLiteral(template) if template.expressions.is_empty() => template
+            .quasis
+            .first()
+            .and_then(|quasi| quasi.value.cooked.as_ref())
+            .and_then(|cooked| cooked.as_str())
+            .map(String::from),
         _ => None,
     }
 }
@@ -105,14 +117,20 @@ pub fn key_name(key: &PropertyKey, computed: bool) -> Option<String> {
     match key {
         PropertyKey::StaticIdentifier(name) if !computed => Some(name.name.to_string()),
         PropertyKey::StaticIdentifier(_) | PropertyKey::PrivateIdentifier(_) => None,
-        other => other.as_expression().and_then(|expression| string_value(expression.without_parentheses())),
+        other => other
+            .as_expression()
+            .and_then(|expression| string_value(expression.without_parentheses())),
     }
 }
 
 /// The variable an identifier in expression position resolves to.
 pub fn symbol_of(context: &Context, expression: &Expression) -> Option<SymbolId> {
     match expression {
-        Expression::Identifier(identifier) => context.semantic.scoping().get_reference(identifier.reference_id()).symbol_id(),
+        Expression::Identifier(identifier) => context
+            .semantic
+            .scoping()
+            .get_reference(identifier.reference_id())
+            .symbol_id(),
         _ => None,
     }
 }

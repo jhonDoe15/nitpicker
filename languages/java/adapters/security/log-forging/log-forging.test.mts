@@ -197,6 +197,36 @@ describe('withTracedLogForging', () => {
     expect(withTracedLogForging(empty, { projectRoot: '/missing', resourceRoots: [] })).toBe(empty);
   });
 
+  it('drops a statement that logs only numbers and notes one that logs only an exception message', () => {
+    const source = [
+      'class Api {',
+      '    public void save(int page) {',
+      '        log.info("page {}", page);',
+      '        try {',
+      '            store.save(page);',
+      '        } catch (StoreException e) {',
+      '            log.warn("failed {}", e.getMessage());',
+      '        }',
+      '    }',
+      '}',
+    ].join('\n');
+    const traced = rows(
+      withTracedLogForging(
+        { runs: [{ results: [result(3, 'warning'), result(7, 'warning')] }] },
+        { projectRoot: project({ [FILE]: source }), resourceRoots: [] },
+      ),
+    );
+
+    expect(traced).toEqual([
+      [
+        7,
+        'note',
+        "Log input as a {} argument. Only a caught exception's text is logged here, which the code that throws it" +
+          ' writes. Log the exception as the last argument, not through getMessage().',
+      ],
+    ]);
+  });
+
   it('leaves a log without the pattern as it is', () => {
     const other: SarifLog = { runs: [{ results: [result(5, 'note', 'OTHER')] }] };
 

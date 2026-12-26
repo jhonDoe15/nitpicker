@@ -1,249 +1,463 @@
-//! Rust functions as units for the shared near-duplicate rules: the same tree kinds the TypeScript units use
-//! (`function`, `block`, `if`, `foreach`, `call`, `name`...), so one search compares them. A name is `bound` when
-//! the function declares it (parameters, `let`, loop and closure patterns, match arms) and `free` otherwise.
+//! Rust functions as units for the shared near-duplicate rules: tree-sitter-rust's kinds in the shared walker's
+//! table, and hooks for the kinds a table cannot describe (unary, reference, `?` and `.await` operators, closures,
+//! ranges, `let`, `if`, loops, `match`, `break` and `continue`, blocks).
+//! A name is `bound` when the function declares it (parameters, `let`, loop and closure patterns, match arms) and
+//! `free` otherwise.
+use super::standing::{Reader, places_any, rendered};
 use super::structure;
-use crate::engine::source::{SourceFile, named_children};
-use crate::typescript::structure::reuse::trees::TreeNode;
-use crate::typescript::structure::reuse::units::{Unit, token_count};
-use std::collections::HashSet;
+use crate::engine::source::{SourceFile, children, named_children};
+use crate::near::units::{
+    Functions, Grammar, Hooks, Kinds, Part, SNIPPET_LENGTH, Shape, TreeNode, Unit, Value, Walker, none,
+};
 use tree_sitter::Node;
 
-const SKIPPED: &[&str] = &["line_comment", "block_comment", "attribute_item", "inner_attribute_item"];
-const STATEMENTS: &[&str] = &["if_expression", "match_expression", "for_expression", "while_expression", "loop_expression", "return_expression", "break_expression", "continue_expression"];
-const PATTERNS: &[(&str, &str)] = &[("let_declaration", "pattern"), ("parameter", "pattern"), ("for_expression", "pattern"), ("let_condition", "pattern"), ("match_pattern", ""), ("closure_parameters", "")];
+pub const GRAMMAR: Grammar = Grammar {
+    functions: Functions {
+        kinds: &["function_item"],
+        name: "name",
+        parameters: "parameters",
+        result: "return_type",
+        body: "body",
+        modifiers: Some("function_modifiers"),
+    },
+    skipped: &[
+        "line_comment",
+        "block_comment",
+        "attribute_item",
+        "inner_attribute_item",
+    ],
+    wildcard: Some("_"),
+    expressions: &[
+        ("identifier", Shape::Name),
+        ("scoped_identifier", Shape::FreeName),
+        ("self", Shape::This),
+        ("integer_literal", Shape::Literal("number")),
+        ("float_literal", Shape::Literal("number")),
+        ("string_literal", Shape::Literal("string")),
+        ("raw_string_literal", Shape::Literal("string")),
+        ("char_literal", Shape::Literal("string")),
+        ("boolean_literal", Shape::Literal("boolean")),
+        ("parenthesized_expression", Shape::Inner),
+        (
+            "binary_expression",
+            Shape::Node {
+                kind: "binary",
+                value: Value::Operator("operator"),
+                parts: &[Part::Field("left"), Part::Field("right")],
+                snippet: true,
+            },
+        ),
+        (
+            "assignment_expression",
+            Shape::Node {
+                kind: "assign",
+                value: Value::Fixed("="),
+                parts: &[Part::Field("left"), Part::Field("right")],
+                snippet: true,
+            },
+        ),
+        (
+            "compound_assignment_expr",
+            Shape::Node {
+                kind: "assign",
+                value: Value::Operator("operator"),
+                parts: &[Part::Field("left"), Part::Field("right")],
+                snippet: true,
+            },
+        ),
+        (
+            "call_expression",
+            Shape::Node {
+                kind: "call",
+                value: Value::None,
+                parts: &[Part::Field("function"), Part::Each("arguments")],
+                snippet: true,
+            },
+        ),
+        (
+            "field_expression",
+            Shape::Node {
+                kind: "member",
+                value: Value::Text("field"),
+                parts: &[Part::Field("value")],
+                snippet: true,
+            },
+        ),
+        (
+            "index_expression",
+            Shape::Node {
+                kind: "index",
+                value: Value::None,
+                parts: &[Part::Child(0), Part::Child(1)],
+                snippet: true,
+            },
+        ),
+        ("type_identifier", Shape::Type),
+        ("macro_invocation", Shape::Opaque),
+        ("if_expression", Shape::Opaque),
+        ("match_expression", Shape::Opaque),
+        ("loop_expression", Shape::Opaque),
+        ("block", Shape::Opaque),
+        ("unsafe_block", Shape::Opaque),
+        ("async_block", Shape::Opaque),
+    ],
+    types: Kinds {
+        exact: &[],
+        suffixes: &["_type"],
+    },
+    statements: &[(
+        "return_expression",
+        Shape::Node {
+            kind: "return",
+            value: Value::None,
+            parts: &[Part::Child(0)],
+            snippet: false,
+        },
+    )],
+    wrappers: &["expression_statement"],
+    ignored: &["empty_statement"],
+    opaque_statements: Kinds {
+        exact: &["macro_definition"],
+        suffixes: &["_item"],
+    },
+    no_value: &[
+        "let_declaration",
+        "if_expression",
+        "match_expression",
+        "for_expression",
+        "while_expression",
+        "loop_expression",
+        "return_expression",
+        "break_expression",
+        "continue_expression",
+    ],
+    parameter_type: "type",
+    parameters: &[("parameter", Part::Field("pattern")), ("self_parameter", Part::This)],
+    declares: &[
+        ("let_declaration", "pattern"),
+        ("parameter", "pattern"),
+        ("for_expression", "pattern"),
+        ("let_condition", "pattern"),
+        ("match_pattern", ""),
+        ("closure_parameters", ""),
+    ],
+    pattern_reads: &["type", "condition"],
+    upper_case_constants: true,
+    identifier: "identifier",
+    quotes: &['"', '\'', '`'],
+    snippet: SNIPPET_LENGTH,
+};
 
-fn none() -> TreeNode {
-    TreeNode { kind: "none", ..TreeNode::default() }
+/// The functions of one file, named as the structure facts name them.
+struct RustHooks<'r> {
+    names: Vec<structure::Function>,
+    reader: Option<&'r Reader<'r>>,
 }
 
-fn flat(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-struct Trees<'f> {
-    file: &'f SourceFile,
-    bound: HashSet<String>,
-}
-
-/// The names the patterns under `node` declare.
-fn declared(file: &SourceFile, node: Node, found: &mut HashSet<String>) {
-    let declares = PATTERNS.iter().find(|(kind, _)| *kind == node.kind()).map(|(_, field)| *field);
-    let pattern = match declares {
-        Some("") => Some(node),
-        Some(field) => node.child_by_field_name(field),
-        None => None,
-    };
-    if let Some(pattern) = pattern {
-        crate::engine::source::walk(pattern, |inner| {
-            if inner.kind() == "identifier" {
-                found.insert(file.text_of(inner).to_string());
-            }
-        });
-    }
-    for child in named_children(node) {
-        declared(file, child, found);
+/// The branch of an `if` or the value of a match arm as a block: a block as itself, anything else as a block of one
+/// statement.
+fn as_block(walker: &Walker, branch: Node) -> TreeNode {
+    if branch.kind() == "block" {
+        walker.block(branch, false)
+    } else {
+        walker.at("block", branch, vec![walker.statement(branch)])
     }
 }
 
-impl Trees<'_> {
-    fn at(&self, kind: &'static str, node: Node, children: Vec<TreeNode>) -> TreeNode {
-        let (start, end) = (node.start_position().row as u32 + 1, node.end_position().row as u32 + 1);
-        TreeNode { kind, children, start: Some(start), end: Some(end), ..TreeNode::default() }
-    }
+fn label(walker: &Walker, node: Node) -> Option<String> {
+    named_children(node)
+        .into_iter()
+        .find(|kid| kid.kind() == "label")
+        .map(|label| walker.text(label))
+}
 
-    fn valued(&self, kind: &'static str, value: impl Into<String>, node: Node, children: Vec<TreeNode>) -> TreeNode {
-        TreeNode { value: Some(value.into()), ..self.at(kind, node, children) }
+fn range(walker: &Walker, node: Node) -> TreeNode {
+    let (mut operator, mut start, mut end) = ("", None, None);
+    for kid in children(node) {
+        match kid.kind() {
+            ".." | "..=" | "..." => operator = kid.kind(),
+            _ if !kid.is_named() || walker.grammar.skipped.contains(&kid.kind()) => {}
+            _ if operator.is_empty() => start = Some(kid),
+            _ => end = Some(kid),
+        }
     }
+    let ends = [start, end].map(|end| end.map_or_else(none, |end| walker.expression(end)));
+    walker.snippet(walker.valued("binary", operator, node, ends.into()), node)
+}
 
-    fn text(&self, node: Node) -> String {
-        flat(self.file.text_of(node))
+fn shaped_by_tokens(walker: &Walker, node: Node) -> Option<TreeNode> {
+    let kids = walker.kids(node);
+    let tokens: Vec<&str> = children(node)
+        .into_iter()
+        .filter(|kid| {
+            !walker.grammar.skipped.contains(&kid.kind())
+                && !matches!(kid.kind(), "(" | ")" | "[" | "]" | "{" | "}" | ",")
+        })
+        .map(|kid| if kids.contains(&kid) { "." } else { kid.kind() })
+        .collect();
+    let parts = kids.iter().map(|kid| walker.expression(*kid)).collect();
+    (!kids.is_empty()).then(|| {
+        walker.snippet(
+            walker.valued(
+                "expression",
+                format!("{} {}", node.kind(), tokens.join(" ")),
+                node,
+                parts,
+            ),
+            node,
+        )
+    })
+}
+
+fn closure_header(walker: &Walker, node: Node) -> Option<String> {
+    let mut words: Vec<String> = children(node)
+        .into_iter()
+        .map(|kid| kid.kind())
+        .filter(|kind| matches!(*kind, "static" | "async" | "move"))
+        .map(String::from)
+        .collect();
+    words.extend(
+        node.child_by_field_name("return_type")
+            .map(|result| format!("-> {}", walker.text(result))),
+    );
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+fn declaration(walker: &Walker, node: Node) -> TreeNode {
+    let mut value = walker.field(node, "value");
+    if let Some(otherwise) = node.child_by_field_name("alternative") {
+        value = walker.valued(
+            "expression",
+            "let_else",
+            node,
+            vec![value, walker.block(otherwise, false)],
+        );
     }
+    walker.at(
+        "declare",
+        node,
+        vec![walker.type_of(node, "type"), walker.field(node, "pattern"), value],
+    )
+}
 
-    fn opaque(&self, kind: &'static str, node: Node) -> TreeNode {
-        self.valued(kind, format!("{}:{}", node.kind(), self.text(node)), node, Vec::new())
+/// What an arm matches, then its guard: a pattern cannot be passed as a value, and a part of the guard can.
+fn arm_pattern(walker: &Walker, pattern: Node) -> TreeNode {
+    let guard = pattern.child_by_field_name("condition");
+    let matched = walker
+        .kids(pattern)
+        .into_iter()
+        .find(|kid| Some(*kid) != guard)
+        .map_or_else(none, |kid| walker.expression(kid));
+    let guard = guard.map_or_else(none, |guard| walker.expression(guard));
+    walker.snippet(
+        walker.valued("expression", pattern.kind(), pattern, vec![matched, guard]),
+        pattern,
+    )
+}
+
+fn operator(walker: &Walker, node: Node) -> String {
+    match node.kind() {
+        "try_expression" => "?".to_string(),
+        "await_expression" => "await".to_string(),
+        "reference_expression" => {
+            let tokens = children(node);
+            tokens[..tokens.len() - 1]
+                .iter()
+                .filter(|token| !walker.grammar.skipped.contains(&token.kind()))
+                .map(|token| walker.text(*token))
+                .collect()
+        }
+        _ => crate::engine::source::children(node)
+            .first()
+            .map_or_else(String::new, |first| first.kind().to_string()),
     }
+}
 
-    fn field(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(none, |child| self.expression(child))
-    }
-
-    fn type_of(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(none, |kind| self.valued("type", self.text(kind), kind, Vec::new()))
-    }
-
-    fn name(&self, node: Node) -> TreeNode {
-        let text = self.file.text_of(node).to_string();
-        let binding = if self.bound.contains(&text) { "bound" } else { "free" };
-        TreeNode { binding: Some(binding), text: Some(text.clone()), ..self.valued("name", text, node, Vec::new()) }
-    }
-
-    fn literal(&self, literal: &'static str, node: Node) -> TreeNode {
-        TreeNode { literal: Some(literal), ..self.valued("literal", self.file.text_of(node), node, Vec::new()) }
-    }
-
-    fn snippet(&self, mut node: TreeNode, from: Node) -> TreeNode {
-        node.text = Some(self.text(from).chars().take(60).collect());
-        node
-    }
-
-    fn operator(&self, node: Node) -> String {
-        node.child_by_field_name("operator").map_or_else(String::new, |operator| operator.kind().to_string())
-    }
-
-    fn expression(&self, node: Node) -> TreeNode {
-        let kids = || named_children(node).into_iter().filter(|kid| !SKIPPED.contains(&kid.kind())).collect::<Vec<_>>();
+impl Hooks for RustHooks<'_> {
+    fn expression(&self, walker: &Walker, node: Node) -> Option<TreeNode> {
         match node.kind() {
-            "identifier" => self.name(node),
-            "scoped_identifier" => TreeNode { binding: Some("free"), text: Some(self.text(node)), ..self.valued("name", self.text(node), node, Vec::new()) },
-            "self" => self.at("this", node, Vec::new()),
-            "integer_literal" | "float_literal" => self.literal("number", node),
-            "string_literal" | "raw_string_literal" | "char_literal" => self.literal("string", node),
-            "boolean_literal" => self.literal("boolean", node),
-            "parenthesized_expression" => kids().first().map_or_else(none, |inner| self.expression(*inner)),
-            "binary_expression" | "range_expression" => {
-                let operator = if node.kind() == "range_expression" { "..".to_string() } else { self.operator(node) };
-                let parts = vec![self.field(node, "left"), self.field(node, "right")];
-                let parts = if node.kind() == "range_expression" { kids().iter().map(|kid| self.expression(*kid)).chain(std::iter::repeat_with(none)).take(2).collect() } else { parts };
-                self.snippet(self.valued("binary", operator, node, parts), node)
-            }
             "unary_expression" | "reference_expression" | "try_expression" | "await_expression" => {
-                let operator = match node.kind() {
-                    "try_expression" => "?".to_string(),
-                    "await_expression" => "await".to_string(),
-                    "reference_expression" => self.text(node).chars().take_while(|letter| *letter == '&').collect::<String>() + if kids().len() > 1 { "mut" } else { "" },
-                    _ => crate::engine::source::children(node).first().map_or_else(String::new, |first| first.kind().to_string()),
-                };
-                let inner = kids().last().map_or_else(none, |inner| self.expression(*inner));
-                self.snippet(self.valued("unary", operator, node, vec![inner]), node)
-            }
-            "assignment_expression" | "compound_assignment_expr" => {
-                let operator = if node.kind() == "assignment_expression" { "=".to_string() } else { self.operator(node) };
-                self.snippet(self.valued("assign", operator, node, vec![self.field(node, "left"), self.field(node, "right")]), node)
-            }
-            "call_expression" => {
-                let mut parts = vec![self.field(node, "function")];
-                if let Some(arguments) = node.child_by_field_name("arguments") {
-                    parts.extend(named_children(arguments).into_iter().filter(|kid| !SKIPPED.contains(&kid.kind())).map(|kid| self.expression(kid)));
-                }
-                self.snippet(self.at("call", node, parts), node)
-            }
-            "field_expression" => {
-                let field = node.child_by_field_name("field").map_or_else(String::new, |field| self.text(field));
-                self.snippet(self.valued("member", field, node, vec![self.field(node, "value")]), node)
-            }
-            "index_expression" => {
-                let parts: Vec<TreeNode> = kids().iter().map(|kid| self.expression(*kid)).chain(std::iter::repeat_with(none)).take(2).collect();
-                self.snippet(self.at("index", node, parts), node)
+                let inner = walker
+                    .kids(node)
+                    .last()
+                    .map_or_else(none, |inner| walker.expression(*inner));
+                Some(walker.snippet(walker.valued("unary", operator(walker, node), node, vec![inner]), node))
             }
             "closure_expression" => {
-                let parameters = node.child_by_field_name("parameters").map_or_else(none, |list| self.parameters(list));
+                let parameters = node
+                    .child_by_field_name("parameters")
+                    .map_or_else(none, |list| walker.parameters(list));
                 let body = match node.child_by_field_name("body") {
-                    Some(body) if body.kind() == "block" => self.block(body, true),
-                    Some(body) => self.at("block", body, vec![self.at("return", body, vec![self.expression(body)])]),
-                    None => self.at("block", node, Vec::new()),
+                    Some(body) if body.kind() == "block" => walker.block(body, true),
+                    Some(body) => walker.at(
+                        "block",
+                        body,
+                        vec![walker.at("return", body, vec![walker.expression(body)])],
+                    ),
+                    None => walker.at("block", node, Vec::new()),
                 };
-                self.snippet(self.at("lambda", node, vec![parameters, body]), node)
+                let value = closure_header(walker, node);
+                Some(walker.snippet(
+                    TreeNode {
+                        value,
+                        ..walker.at("lambda", node, vec![parameters, body])
+                    },
+                    node,
+                ))
             }
-            kind if kind.ends_with("_type") || kind == "type_identifier" => self.valued("type", self.text(node), node, Vec::new()),
-            "macro_invocation" | "if_expression" | "match_expression" | "loop_expression" | "block" | "unsafe_block" | "async_block" => self.opaque("expression", node),
-            kind => match kids().as_slice() {
-                [] => self.opaque("expression", node),
-                parts => self.snippet(self.valued("expression", kind, node, parts.iter().map(|part| self.expression(*part)).collect()), node),
-            },
+            "range_expression" => Some(range(walker, node)),
+            "array_expression" | "range_pattern" | "field_pattern" => shaped_by_tokens(walker, node),
+            _ => None,
         }
     }
 
-    fn parameters(&self, list: Node) -> TreeNode {
-        let mut children = Vec::new();
-        for parameter in named_children(list).into_iter().filter(|kid| !SKIPPED.contains(&kid.kind())) {
-            let target = match parameter.kind() {
-                "parameter" => self.field(parameter, "pattern"),
-                "self_parameter" => self.at("this", parameter, Vec::new()),
-                _ => self.expression(parameter),
-            };
-            children.push(self.at("parameter", parameter, vec![self.type_of(parameter, "type"), target]));
-        }
-        self.at("parameters", list, children)
-    }
-
-    fn block(&self, block: Node, returns: bool) -> TreeNode {
-        let kids: Vec<Node> = named_children(block).into_iter().filter(|kid| !SKIPPED.contains(&kid.kind())).collect();
-        let mut children = Vec::new();
-        for (index, kid) in kids.iter().enumerate() {
-            let tail = index + 1 == kids.len() && !matches!(kid.kind(), "expression_statement" | "let_declaration") && !kid.kind().ends_with("_item");
-            match kid.kind() {
-                "let_declaration" => children.push(self.at("declare", *kid, vec![self.type_of(*kid, "type"), self.field(*kid, "pattern"), self.field(*kid, "value")])),
-                "expression_statement" => children.extend(named_children(*kid).first().map(|inner| self.statement(*inner))),
-                "empty_statement" => {}
-                kind if kind.ends_with("_item") || kind == "macro_definition" => children.push(self.opaque("statement", *kid)),
-                _ if tail && returns && !STATEMENTS.contains(&kid.kind()) => children.push(self.at("return", *kid, vec![self.expression(*kid)])),
-                _ => children.push(self.statement(*kid)),
-            }
-        }
-        self.at("block", block, children)
-    }
-
-    fn body(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(|| self.at("block", node, Vec::new()), |body| self.block(body, false))
-    }
-
-    fn statement(&self, node: Node) -> TreeNode {
-        match node.kind() {
-            "if_expression" => {
-                let otherwise = node.child_by_field_name("alternative").and_then(|clause| named_children(clause).into_iter().next());
-                let otherwise = otherwise.map_or_else(none, |branch| if branch.kind() == "block" { self.block(branch, false) } else { self.at("block", branch, vec![self.statement(branch)]) });
-                self.at("if", node, vec![self.field(node, "condition"), self.body(node, "consequence"), otherwise])
-            }
-            "while_expression" => self.at("while", node, vec![self.field(node, "condition"), self.body(node, "body")]),
-            "loop_expression" => self.at("while", node, vec![TreeNode { literal: Some("boolean"), value: Some("true".into()), ..self.at("literal", node, Vec::new()) }, self.body(node, "body")]),
-            "for_expression" => self.at("foreach", node, vec![none(), self.field(node, "pattern"), self.field(node, "value"), self.body(node, "body")]),
-            "match_expression" => {
-                let mut children = vec![self.field(node, "value")];
-                let arms = node.child_by_field_name("body").map(named_children).unwrap_or_default();
-                for arm in arms.into_iter().filter(|arm| arm.kind() == "match_arm") {
-                    let pattern = arm.child_by_field_name("pattern").map_or_else(none, |pattern| self.opaque("expression", pattern));
-                    let value = arm.child_by_field_name("value").map_or_else(|| self.at("block", arm, Vec::new()), |value| if value.kind() == "block" { self.block(value, false) } else { self.at("block", value, vec![self.statement(value)]) });
-                    children.push(self.valued("statement", "case", arm, vec![pattern, value]));
+    fn statement(&self, walker: &Walker, node: Node) -> Option<TreeNode> {
+        Some(match node.kind() {
+            "let_declaration" => declaration(walker, node),
+            "while_expression" => {
+                let children = vec![walker.field(node, "condition"), walker.body(node, "body")];
+                TreeNode {
+                    value: label(walker, node),
+                    ..walker.at("while", node, children)
                 }
-                self.valued("statement", "match", node, children)
             }
-            "return_expression" => self.at("return", node, vec![named_children(node).first().map_or_else(none, |value| self.expression(*value))]),
+            "for_expression" => {
+                let children = vec![
+                    none(),
+                    walker.field(node, "pattern"),
+                    walker.field(node, "value"),
+                    walker.body(node, "body"),
+                ];
+                TreeNode {
+                    value: label(walker, node),
+                    ..walker.at("foreach", node, children)
+                }
+            }
+            "if_expression" => {
+                let otherwise = node
+                    .child_by_field_name("alternative")
+                    .and_then(|clause| walker.kids(clause).into_iter().next());
+                let otherwise = otherwise.map_or_else(none, |branch| as_block(walker, branch));
+                walker.at(
+                    "if",
+                    node,
+                    vec![
+                        walker.field(node, "condition"),
+                        walker.body(node, "consequence"),
+                        otherwise,
+                    ],
+                )
+            }
+            "loop_expression" => {
+                let always = TreeNode {
+                    literal: Some("boolean"),
+                    value: Some("true".into()),
+                    ..walker.at("literal", node, Vec::new())
+                };
+                TreeNode {
+                    value: label(walker, node),
+                    ..walker.at("while", node, vec![always, walker.body(node, "body")])
+                }
+            }
+            "match_expression" => {
+                let mut children = vec![walker.field(node, "value")];
+                let arms = node.child_by_field_name("body").map_or_default(named_children);
+                for arm in arms.into_iter().filter(|arm| arm.kind() == "match_arm") {
+                    let pattern = arm
+                        .child_by_field_name("pattern")
+                        .map_or_else(none, |pattern| arm_pattern(walker, pattern));
+                    let value = arm
+                        .child_by_field_name("value")
+                        .map_or_else(|| walker.at("block", arm, Vec::new()), |value| as_block(walker, value));
+                    children.push(walker.valued("statement", "case", arm, vec![pattern, value]));
+                }
+                walker.valued("statement", "match", node, children)
+            }
             "break_expression" | "continue_expression" => {
-                let kind = if node.kind() == "break_expression" { "break" } else { "continue" };
-                let label = named_children(node).into_iter().find(|kid| kid.kind() == "label").map(|label| self.text(label));
-                TreeNode { value: label, ..self.at(kind, node, Vec::new()) }
+                let kind = if node.kind() == "break_expression" {
+                    "break"
+                } else {
+                    "continue"
+                };
+                let carried = walker
+                    .kids(node)
+                    .into_iter()
+                    .filter(|kid| kid.kind() != "label")
+                    .map(|kid| walker.expression(kid))
+                    .collect();
+                TreeNode {
+                    value: label(walker, node),
+                    ..walker.at(kind, node, carried)
+                }
             }
-            "block" | "unsafe_block" => self.block(if node.kind() == "block" { node } else { named_children(node).into_iter().find(|kid| kid.kind() == "block").unwrap_or(node) }, false),
-            _ => self.at("evaluate", node, vec![self.expression(node)]),
+            "block" => walker.block(node, false),
+            "unsafe_block" => walker.block(
+                named_children(node)
+                    .into_iter()
+                    .find(|kid| kid.kind() == "block")
+                    .unwrap_or(node),
+                false,
+            ),
+            _ => return None,
+        })
+    }
+
+    fn label(&self, node: Node) -> Option<String> {
+        Some(
+            self.names
+                .iter()
+                .find(|function| function.at == node.start_byte())
+                .map_or_else(|| "fn".to_string(), |function| function.function.clone()),
+        )
+    }
+
+    fn item(&self, walker: &Walker, node: Node) -> Option<String> {
+        let reader = self.reader?;
+        let node = reader.placed(node)?;
+        if node.kind() == "field_expression" {
+            return reader.method(node).map(|word| rendered(&[word]));
         }
+        let words = reader.words(node, &|_, name| walker.binds(name));
+        places_any(&words).then(|| rendered(&words))
+    }
+
+    /// A function of a trait can be overridden by its impls.
+    fn is_final(&self, node: Node) -> bool {
+        crate::engine::source::parent(node)
+            .and_then(crate::engine::source::parent)
+            .is_none_or(|holder| holder.kind() != "trait_item")
     }
 }
 
 /// The units of the file's functions with a body, named as the structure facts name them.
 pub fn units(file: &SourceFile, display: &str) -> Vec<Unit> {
-    let mut seen = std::collections::HashMap::new();
-    let mut found = Vec::new();
-    let mut functions = Vec::new();
+    placed_units(file, display, None)
+}
+
+pub fn placed_units<'r>(file: &'r SourceFile, display: &str, reader: Option<&'r Reader<'r>>) -> Vec<Unit> {
+    let mut units = crate::near::units::units(
+        file,
+        display,
+        &GRAMMAR,
+        &RustHooks {
+            names: structure::functions(file),
+            reader,
+        },
+    );
+    let mut changing: std::collections::HashMap<u32, std::collections::HashSet<String>> = Default::default();
     crate::engine::source::walk(file.tree.root_node(), |node| {
-        if node.kind() == "function_item" && node.child_by_field_name("body").is_some() {
-            functions.push(node);
+        if node.kind() == "function_item" {
+            changing
+                .entry(node.start_position().row as u32 + 1)
+                .or_default()
+                .extend(super::unstable::names(file, node));
         }
     });
-    let names = structure::functions(file);
-    for node in functions {
-        let label = names.iter().find(|function| function.at == node.start_byte()).map_or_else(|| "fn".to_string(), |function| function.function.clone());
-        let mut bound = HashSet::new();
-        declared(file, node, &mut bound);
-        let trees = Trees { file, bound };
-        let parameters = node.child_by_field_name("parameters").map_or_else(none, |list| trees.parameters(list));
-        let body = node.child_by_field_name("body").map_or_else(none, |body| trees.block(body, true));
-        let modifiers = named_children(node).into_iter().find(|kid| kid.kind() == "function_modifiers").map(|kid| trees.text(kid));
-        let tree = TreeNode { value: modifiers, ..trees.at("function", node, vec![trees.type_of(node, "return_type"), parameters, body]) };
-        let count = seen.entry(label.clone()).or_insert(0);
-        *count += 1;
-        let name = if *count == 1 { label } else { format!("{label}#{count}") };
-        let in_trait = crate::engine::source::parent(node).and_then(crate::engine::source::parent).is_some_and(|holder| holder.kind() == "trait_item");
-        found.push(Unit { id: format!("{display}#{name}"), file: display.to_string(), name, start: tree.start, end: tree.end, tokens: token_count(file.text_of(node)), is_final: !in_trait, tree });
+    for unit in &mut units {
+        if let Some(names) = unit.start.and_then(|line| changing.get(&line)) {
+            unit.changing = names.iter().cloned().collect();
+            unit.changing.sort();
+        }
     }
-    found
+    units
 }

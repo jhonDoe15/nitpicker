@@ -1,0 +1,84 @@
+plugins {
+    id 'java'
+}
+
+def initScript = file('gradle/nitpicker.init.gradle').getText('UTF-8')
+def pinned = { String name ->
+    def found = initScript =~ "(?m)^\\s*${name}\\s*:\\s*'([^']+)'"
+    if (!found.find()) {
+        throw new GradleException("nitpicker.init.gradle pins no ${name}")
+    }
+    found.group(1)
+}
+
+def compilerPackages = ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util']
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['gradle']
+            include '**/*.java'
+        }
+        resources {
+            srcDirs = ['gradle/errorprone/fix-checks']
+            include 'META-INF/**'
+        }
+    }
+    test {
+        java {
+            srcDirs = ['helper-tests']
+        }
+    }
+}
+
+configurations {
+    lombok
+}
+
+dependencies {
+    lombok 'org.projectlombok:lombok:1.18.36'
+    implementation "com.google.errorprone:error_prone_check_api:${pinned('errorProne')}"
+    implementation "org.ow2.asm:asm:${pinned('asm')}"
+    implementation "org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned('kotlinCompiler')}"
+    implementation "net.sourceforge.pmd:pmd-core:${pinned('pmd')}"
+    implementation "net.sourceforge.pmd:pmd-java:${pinned('pmd')}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly "com.google.errorprone:error_prone_core:${pinned('errorProne')}"
+    testRuntimeOnly "com.uber.nullaway:nullaway:${pinned('nullAway')}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    compilerPackages.each { jvmArgs "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED" }
+    ['code', 'comp'].each { jvmArgs "--add-opens=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED" }
+    def lombokJar = configurations.lombok
+    inputs.files(lombokJar).withPropertyName('lombok').withNormalizer(ClasspathNormalizer)
+    inputs.dir('gradle/errorprone/fix-checks').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('gradle/errorprone/checks.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    doFirst {
+        systemProperty 'helper.lombok', lombokJar.asPath
+    }
+    inputs.dir('adapters/design/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('../../engine/tests') {
+        include 'fixtures/cpd/**', 'fixtures/cpd-errors/**', 'fixtures/java-structure/**'
+        include 'expected/cpd.txt', 'expected/java-structure*.json'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/design/expected').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/published').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('helper-tests/nitpicker/kotlinpsi/expected').withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    compilerPackages.each {
+        options.compilerArgs << "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
+    }
+}

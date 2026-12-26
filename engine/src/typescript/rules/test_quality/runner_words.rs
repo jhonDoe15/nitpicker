@@ -7,9 +7,15 @@ const VITEST: &[(&str, &str)] = &[
     ("shared-setup-hook", "beforeAll"),
     ("poll-instead", "vi.waitFor / expect.poll"),
     ("whole-output", "`toEqual` or `toBe`"),
-    ("fragment-forms", "`toContain`, or `toMatch` with a pattern that is not anchored `^...$`"),
+    (
+        "fragment-forms",
+        "`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag",
+    ),
     ("whole-value", "`toEqual`"),
-    ("partial-forms", "`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`"),
+    (
+        "partial-forms",
+        "`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`",
+    ),
     ("varied-field", "Use `expect.any(Type)` for a field that varies."),
     ("wait-on-condition", "vi.waitFor or expect.poll"),
     ("advance-fake-time", "vi.advanceTimersByTime"),
@@ -20,6 +26,9 @@ const VITEST: &[(&str, &str)] = &[
 
 /// The runner's word for `word` in messages of `rule`.
 pub fn runner_word<'c>(context: &'c Context, rule: &str, word: &str) -> &'c str {
-    let fallback = VITEST.iter().find(|(name, _)| *name == word).map_or("", |(_, text)| *text);
+    let fallback = VITEST
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map_or("", |(_, text)| *text);
     context.setting(&format!("{rule}.{word}")).unwrap_or(fallback)
 }

@@ -1,9 +1,9 @@
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { resolveDependencyHook } from '../dependency-graph/dependency-hooks.mts';
-import { detectPackageManager } from '../dependency-graph/package-managers/detect.mts';
-import { containedPath } from '../dependency-graph/package-managers/contained-path.mts';
-import { missingDependenciesMessage } from '../dependency-graph/package-managers/install.mts';
-import { linkMemberDependencies } from '../dependency-graph/package-managers/member-links.mts';
+import { detectPackageManager } from '../dependency-graph/dependency-install/detect.mts';
+import { containedPath } from '../dependency-graph/dependency-install/contained-path.mts';
+import { missingDependenciesMessage } from '../dependency-graph/dependency-install/install.mts';
+import { linkMemberDependencies } from '../dependency-graph/dependency-install/member-links.mts';
 import { removeLocalPackages } from '../dependency-graph/local-packages.mts';
 import {
   existsSync,
@@ -16,6 +16,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+
+const INSTALL = 'install';
 
 type DependencyHook = ReturnType<typeof resolveDependencyHook>;
 
@@ -46,7 +48,7 @@ export function dependencyPreparationMode({
   projectRoot,
   liveProjectRoot = PACKAGE_ROOT,
   dependencyHook = resolveDependencyHook(),
-}: PreparationRequest): 'existing' | 'link' | 'install' {
+}: PreparationRequest): 'existing' | 'link' | typeof INSTALL {
   if (projectRoot === liveProjectRoot) {
     return 'existing';
   }
@@ -54,9 +56,7 @@ export function dependencyPreparationMode({
   if (!existsSync(containedPath(projectRoot, projectManifest))) {
     return 'link';
   }
-  return dependencyManifestsDiffer(projectRoot, liveProjectRoot, dependencyHook)
-    ? 'install'
-    : 'link';
+  return dependencyManifestsDiffer(projectRoot, liveProjectRoot, dependencyHook) ? INSTALL : 'link';
 }
 
 function sameFile(left: string, right: string): boolean {
@@ -64,7 +64,15 @@ function sameFile(left: string, right: string): boolean {
   if (!(leftExists && existsSync(right))) {
     return leftExists === existsSync(right);
   }
-  return readFileSync(left).equals(readFileSync(right));
+  return comparable(left).equals(comparable(right));
+}
+
+function comparable(file: string): Buffer {
+  const content = readFileSync(file);
+  if (content.includes(0)) {
+    return content;
+  }
+  return Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
 }
 
 function dependencyManifestsDiffer(
@@ -110,14 +118,9 @@ export function prepareSnapshotDependencies(
     }
     return undefined;
   }
-  switch (mode) {
-    case 'install':
-      return dependencyHook.install(options.projectRoot, liveProjectRoot);
-    case 'link':
-      return linkDependencies(options, dependencyHook);
-    default:
-      throw new Error('Unsupported dependency preparation mode');
-  }
+  return mode === INSTALL
+    ? dependencyHook.install(options.projectRoot, liveProjectRoot)
+    : linkDependencies(options, dependencyHook);
 }
 
 function validatePreparedDependencies({
@@ -126,13 +129,13 @@ function validatePreparedDependencies({
   liveProjectRoot,
   dependencyHook,
 }: {
-  readonly mode: 'link' | 'install';
+  readonly mode: 'link' | typeof INSTALL;
   readonly dependencyPath: string;
   readonly liveProjectRoot: string;
   readonly dependencyHook: DependencyHook;
 }): void {
   const entry = lstatSync(dependencyPath);
-  if (mode === 'install' && entry.isDirectory() && !entry.isSymbolicLink()) {
+  if (mode === INSTALL && entry.isDirectory() && !entry.isSymbolicLink()) {
     return;
   }
   const dependencyRoot = liveDependencyRoot(liveProjectRoot, dependencyHook);
@@ -151,19 +154,12 @@ function linkDependencies(
   dependencyHook: DependencyHook,
 ): PreparedDependencies | undefined {
   const liveProjectRoot = options.liveProjectRoot ?? PACKAGE_ROOT;
-  if (options.projectRoot === liveProjectRoot) {
+  if (path.relative(options.projectRoot, liveProjectRoot) === '') {
     return undefined;
   }
   const dependencyRoot = liveDependencyRoot(liveProjectRoot, dependencyHook);
   const snapshotRoot = dependencyHook.dependencyRoot(options.projectRoot);
   const linkPath = containedPath(snapshotRoot, dependencyHook.directory);
-  if (existsSync(linkPath)) {
-    const entry = lstatSync(linkPath);
-    if (entry.isSymbolicLink() && realpathSync(linkPath) === dependencyRoot) {
-      return undefined;
-    }
-    throw new Error(`Refusing to replace existing dependencies at ${linkPath}`);
-  }
   symlinkSync(dependencyRoot, linkPath, 'dir');
   const memberPaths = linkMembersOrUnlink({
     snapshotRoot,
@@ -233,7 +229,8 @@ function removeRootDependencies(dependencies: PreparedDependencies): void {
   }
   if (
     !entry.isSymbolicLink() ||
-    realpathSync(dependencies.dependencyPath) !== dependencies.dependencyRoot
+    path.relative(realpathSync(dependencies.dependencyPath), dependencies.dependencyRoot ?? '') !==
+      ''
   ) {
     throw new Error(`Refusing to remove replaced dependency link: ${dependencies.dependencyPath}`);
   }

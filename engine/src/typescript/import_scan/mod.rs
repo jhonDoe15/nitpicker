@@ -25,9 +25,16 @@ pub struct Scanned {
 /// name holds a lone surrogate (cooked from an escape), which JSON written here cannot carry as Node keeps it.
 pub fn scanned(text: &str) -> Option<Scanned> {
     let units: Vec<u16> = text.encode_utf16().collect();
-    let names = preprocess::imported_files(&units).into_iter().chain(patterns::template_prefixes(&units));
-    let imports = names.map(|name| String::from_utf16(&name).ok()).collect::<Option<Vec<String>>>()?;
-    Some(Scanned { imports, reexports: patterns::reexports(&units) })
+    let names = preprocess::imported_files(&units)
+        .into_iter()
+        .chain(patterns::template_prefixes(&units));
+    let imports = names
+        .map(|name| String::from_utf16(&name).ok())
+        .collect::<Option<Vec<String>>>()?;
+    Some(Scanned {
+        imports,
+        reexports: patterns::reexports(&units),
+    })
 }
 
 fn line(path: &str, display: &str) -> Value {
@@ -39,10 +46,13 @@ fn line(path: &str, display: &str) -> Value {
     });
     match read {
         Ok((metadata, bytes)) => {
-            let Some(scan) = scanned(&String::from_utf8_lossy(&bytes)) else {
+            let Some(scan) = scanned(&crate::engine::encoding::typescript_lossy(&bytes)) else {
                 return json!({"file": display, "unread": "a module name holds a lone surrogate"});
             };
-            let mtime = metadata.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+            let mtime = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
             json!({
                 "file": display,
                 "size": metadata.len(),
@@ -59,7 +69,10 @@ fn line(path: &str, display: &str) -> Value {
 pub fn run(args: &[String]) {
     let started = Instant::now();
     let (files, out) = crate::cli::typescript::listed_files("typescript-import-scan", args);
-    let lines: Vec<String> = files.par_iter().map(|(path, display)| line(path, display).to_string()).collect();
+    let lines: Vec<String> = files
+        .par_iter()
+        .map(|(path, display)| line(path, display).to_string())
+        .collect();
     let mut sink = crate::cli::args::sink(out.as_deref());
     for text in &lines {
         writeln!(sink, "{text}").expect("write");

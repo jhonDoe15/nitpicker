@@ -1,6 +1,7 @@
 //! Custom TypeScript rules that ask for types (`type`, `subtypeOf`) run in the typed pass against a TypeScript 7
 //! compiler, when one is installed; the other custom rules stay in the untyped pass. Without a compiler, only the
 //! files a typed rule targets get a `!types` row.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -20,7 +21,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -29,18 +31,40 @@ fn root() -> PathBuf {
 }
 
 fn lint(compiler: Option<&Path>) -> Vec<String> {
-    let list = std::env::temp_dir().join(format!("custom-rules-typed-{}-{}.tsv", std::process::id(), compiler.is_some()));
-    std::fs::write(&list, "src/values.ts\tsrc/values.ts\nother/outside.ts\tother/outside.ts\n").expect("list");
+    let list = std::env::temp_dir().join(format!(
+        "custom-rules-typed-{}-{}.tsv",
+        std::process::id(),
+        compiler.is_some()
+    ));
+    std::fs::write(
+        &list,
+        "src/values.ts\tsrc/values.ts\nother/outside.ts\tother/outside.ts\n",
+    )
+    .expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--custom-rules", "rules", "--files"]).arg(&list);
+    command
+        .args([
+            "typescript-lint",
+            "--rules",
+            RULES,
+            "--custom-rules",
+            "rules",
+            "--files",
+        ])
+        .arg(&list);
     if let Some(compiler) = compiler {
-        command.arg("--compiler").arg(compiler).args(["--project", "tsconfig.json"]);
+        command
+            .arg("--compiler")
+            .arg(compiler)
+            .args(["--project", "tsconfig.json"]);
     }
     let output = command.current_dir(root()).output().expect("engine");
     let _ = std::fs::remove_file(list);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let rows: serde_json::Value = serde_json::from_slice(&output.stdout).expect("rows");
-    rows.as_array().expect("rows").iter().map(ToString::to_string).collect()
+    lint_rows::rows(&output.stdout)
+        .into_iter()
+        .map(|row| serde_json::Value::Array(row).to_string())
+        .collect()
 }
 
 fn test_rules(compiler: Option<&Path>) -> Output {
@@ -87,11 +111,21 @@ fn typed_examples_run_with_the_compiler_and_are_named_without_it() {
     let output = test_rules(None);
     assert_eq!(output.status.code(), Some(0));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("warning: rules/app-error.yaml: app-error: the examples ask for types and did not run; give --compiler"), "{stderr}");
+    assert!(
+        stderr.contains(
+            "warning: rules/app-error.yaml: app-error: the examples ask for types and did not run; give --compiler"
+        ),
+        "{stderr}"
+    );
     assert!(stderr.ends_with("0 examples, 0 failed\n"), "{stderr}");
     let Some(compiler) = compiler() else { return };
     let output = test_rules(Some(&compiler));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(0), "{}{stderr}", String::from_utf8_lossy(&output.stdout));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}{stderr}",
+        String::from_utf8_lossy(&output.stdout)
+    );
     assert!(stderr.ends_with("4 examples, 0 failed\n"), "{stderr}");
 }

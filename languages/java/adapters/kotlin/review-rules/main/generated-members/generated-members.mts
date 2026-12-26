@@ -14,8 +14,8 @@ import type {
   RuleOptions,
 } from '../../typed/review-finding-types.mts';
 import {
-  cycleText as untypedCycleText,
-  memberCycles as untypedMemberCycles,
+  cycleText,
+  memberCycles,
 } from '../../../../../../../shared/rules/generated-members/member-cycles.mts';
 import {
   type ClassEntry,
@@ -24,9 +24,7 @@ import {
   kotlinTypeReferences,
   resolveKotlinClass,
 } from './kotlin-types.mts';
-import { appendAll as untypedAppendAll } from '../../../../../../../shared/lists/items.mjs';
-
-export { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE };
+import { appendAll } from '../../../../../../../shared/lists/items.mjs';
 
 type MemberEdge = {
   from: string;
@@ -41,11 +39,6 @@ type MemberEdge = {
 type MemberKind = { label: string; declared: [string, number][] };
 type EntryLike = { klass: ClassFact; file: KotlinFile };
 type Inherited = { name: string; parent: ClassEntry };
-
-const memberCycles: (edges: MemberEdge[]) => { edge: MemberEdge; cycle: unknown }[] =
-  untypedMemberCycles;
-const cycleText: (cycle: unknown, edge: MemberEdge) => string = untypedCycleText;
-const appendAll: <Item>(target: Item[], items: Item[]) => Item[] = untypedAppendAll;
 
 const MAX_SUPERCLASSES = 10;
 const MEMBERS: { toString: MemberKind; equals: MemberKind } = {
@@ -123,14 +116,15 @@ function memberEdges(classes: ClassIndex, kind: MemberKind): MemberEdge[] {
       kotlinTypeReferences(parameter.type).flatMap(({ name, many: nested }) => {
         const many = nested || parameter.vararg;
         const target = resolveKotlinClass(name, { classes, file, owner: klass.qualified });
-        return target === undefined || !generated.has(target)
+        const reached = target === undefined ? undefined : generated.get(target);
+        return reached === undefined
           ? []
           : [
               {
                 from: qualified,
-                to: target,
+                to: reached.qualified,
                 fromName: klass.qualified,
-                toName: generated.get(target)?.klass.qualified ?? '',
+                toName: reached.klass.qualified,
                 field: parameter.name,
                 file: file.file,
                 line: parameter.line,
@@ -223,35 +217,34 @@ function superFindings(
   own: KotlinFile[],
   finding: FindingFactory,
 ): ReviewFinding[] {
-  return own.flatMap((file) =>
-    file.classes
-      .filter((klass) => klass.data && !klass.local)
-      .flatMap((klass) => {
-        const entry: EntryLike = { klass, file };
-        const inherited = declaresAll(entry, MEMBERS.equals.declared)
-          ? []
-          : inheritedState(classes, entry);
-        const [first] = inherited;
-        if (first === undefined) {
-          return [];
-        }
-        const parent = first.parent.klass.qualified;
-        const names = inherited.filter((item) => item.parent === first.parent);
-        return [
-          finding({
-            rule: SKIPPED_SUPER_RULE,
-            file: file.file,
-            line: klass.line,
-            symbol: klass.qualified,
-            message: superMessage({
-              owner: klass.qualified,
-              parent,
-              names: names.map(({ name }) => name),
-            }),
+  return own
+    .flatMap((file) => file.classes.map((klass): EntryLike => ({ klass, file })))
+    .filter(({ klass }) => klass.data && !klass.local)
+    .flatMap((entry) => {
+      const { klass, file } = entry;
+      const inherited = declaresAll(entry, MEMBERS.equals.declared)
+        ? []
+        : inheritedState(classes, entry);
+      const [first] = inherited;
+      if (first === undefined) {
+        return [];
+      }
+      const parent = first.parent.klass.qualified;
+      const names = inherited.filter((item) => item.parent === first.parent);
+      return [
+        finding({
+          rule: SKIPPED_SUPER_RULE,
+          file: file.file,
+          line: klass.line,
+          symbol: klass.qualified,
+          message: superMessage({
+            owner: klass.qualified,
+            parent,
+            names: names.map(({ name }) => name),
           }),
-        ];
-      }),
-  );
+        }),
+      ];
+    });
 }
 
 export function generatedMemberFindings(

@@ -1,6 +1,7 @@
+import { mavenModule } from './test-support/maven-module.mts';
 import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   archunitMatcher,
   collectTestResults,
@@ -12,11 +13,9 @@ import {
 } from './maven-tests.mts';
 import { javaArgumentFile, runPit } from './pit/maven-pit.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { readPitMutators as untypedPitMutators } from '../catalog/java-build.mts';
-import { pitTargets } from './module/pit-scope.mts';
-import { temporaryProjectMaker } from '../__tests__/temporary-roots.mts';
-
-const readPitMutators: () => string[] = untypedPitMutators;
+import { readPitMutators } from '../catalog/java-build.mts';
+import { pitTargets } from './pit/pit-scope.mts';
+import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
 const tree = temporaryProjectMaker('nitpicker-maven-tests-');
 
@@ -130,7 +129,7 @@ describe('pitClasspath', () => {
 });
 
 describe('collectTestResults', () => {
-  const since = Date.now() - 1000;
+  const since = new Date(2021, 0, 1).getTime();
 
   it('copies ArchUnit reports and ignores their failures and stale reports', () => {
     const reports = tree({
@@ -146,6 +145,7 @@ describe('collectTestResults', () => {
     const reportDir = tree({});
 
     collectTestResults({
+      retriesPass: false,
       module: {
         basedir: '/m',
         testOutputDirectory: '/missing',
@@ -169,6 +169,7 @@ describe('collectTestResults', () => {
     const reports = tree({ 'TEST-shop.OrderTest.xml': suite('shop.OrderTest', cases) });
 
     const { failure } = collectTestResults({
+      retriesPass: false,
       module: {
         basedir: '/m',
         testOutputDirectory: '/missing',
@@ -193,6 +194,7 @@ describe('collectTestResults', () => {
     const failsafe = tree({ 'TEST-shop.OrderIT.xml': suite('shop.OrderIT', [['stores', 'gone']]) });
     const run = (failsafeReports: string) =>
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           testOutputDirectory: '/missing',
@@ -213,6 +215,7 @@ describe('collectTestResults', () => {
   it('reports whether any test ran', () => {
     const run = (files: Readonly<Record<string, string>>) =>
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           surefireReports: tree(files),
@@ -237,6 +240,7 @@ describe('collectTestResults', () => {
 
     expect(
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           testOutputDirectory: '/missing',
@@ -263,6 +267,7 @@ describe('collectTestResults', () => {
 
     expect(() => {
       collectTestResults({
+        retriesPass: false,
         module: {
           basedir: '/m',
           surefireReports: tree({
@@ -294,7 +299,7 @@ describe('freshExecFiles', () => {
     expect(
       freshExecFiles(
         ['unit.exec', 'it.exec', 'unit.exec', 'old.exec', 'missing.exec'].map(file),
-        Date.now() - 1000,
+        new Date(2021, 0, 1).getTime(),
       ),
     ).toEqual([file('unit.exec'), file('it.exec')]);
   });
@@ -352,6 +357,38 @@ describe('runJacocoReport', () => {
 });
 
 describe('runPit', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the engine's log from the tests of the project", () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
+    const environments: (Readonly<Record<string, string | undefined>> | undefined)[] = [];
+    runPit({
+      module: mavenModule({
+        basedir: root,
+        outputDirectory: path.join(root, 'classes'),
+        testOutputDirectory: path.join(root, 'test-classes'),
+        sourceRoots: [],
+        testJvmArgs: [],
+      }),
+      reportDir: root,
+      tools: { pit: [] },
+      configs: {},
+      classpaths: { testRuntime: [] },
+      isArchunit: () => false,
+      spawn: (_command, _args, options) => {
+        environments.push(options.env);
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [passed] = environments;
+
+    expect(passed?.['PATH']).toBe(process.env['PATH']);
+    expect(passed).not.toHaveProperty('NITPICKER_ENGINE_CRASHES');
+  });
+
   it('passes the mutators listed in the Gradle init script', () => {
     const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
     const module = {
@@ -370,6 +407,7 @@ describe('runPit', () => {
       module,
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn,
@@ -383,19 +421,20 @@ describe('runPit', () => {
     const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
     const calls: string[][] = [];
     runPit({
-      module: {
+      module: mavenModule({
         basedir: root,
         buildDirectory: path.join(root, 'target'),
         outputDirectory: path.join(root, 'classes'),
         testOutputDirectory: path.join(root, 'test-classes'),
         sourceRoots: [],
         testJvmArgs: [],
-      },
+      }),
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
-      history: { snapshot: 'base', projectRoot: root },
+      history: { snapshot: 'base', baselineRoot: undefined, projectRoot: root },
       spawn: (_command: string, [argumentFile]: readonly string[]) => {
         calls.push(readFileSync(textOf(argumentFile).slice(1), 'utf8').split('\n'));
         return { status: 0, stdout: '', stderr: '' };
@@ -406,5 +445,47 @@ describe('runPit', () => {
     expect(tokens[tokens.indexOf('"--historyOutputLocation"') + 1]).toBe(
       `"${path.join(root, 'target', 'nitpicker-pit-history', 'test.history')}"`,
     );
+  });
+});
+
+describe('runPit with test JVM arguments', () => {
+  it.each([
+    ['double quotes', 'plain', '"'],
+    ['single quotes in a folder whose name holds a double quote', 'a"b', "'"],
+  ])('hands them to PIT in an argument file, named between %s', (_name, folder, quote) => {
+    const root = path.join(
+      tree({
+        [`${folder}/classes/demo/A.class`]: '',
+        [`${folder}/test-classes/demo/ATest.class`]: '',
+      }),
+      folder,
+    );
+    const calls: string[][] = [];
+    runPit({
+      module: mavenModule({
+        basedir: root,
+        outputDirectory: path.join(root, 'classes'),
+        testOutputDirectory: path.join(root, 'test-classes'),
+        sourceRoots: [],
+        testJvmArgs: ['-Xmx1g'],
+      }),
+      reportDir: root,
+      tools: { pit: [] },
+      configs: {},
+      classpaths: { testRuntime: [] },
+      isArchunit: () => false,
+      spawn: (_command: string, [argumentFile]: readonly string[]) => {
+        calls.push(readFileSync(textOf(argumentFile).slice(1), 'utf8').split('\n'));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [tokens = []] = calls;
+    const jvmArguments = path.join(root, 'pit', 'jvm-arguments');
+
+    const argument = tokens[tokens.indexOf('"--argLine"') + 1] ?? '';
+    expect(argument.slice(1, -1).replaceAll('\\', '')).toBe(
+      `${quote}@${jvmArguments}${quote}`.replaceAll('\\', ''),
+    );
+    expect(readFileSync(jvmArguments, 'utf8')).toBe('"-Xmx1g"\n');
   });
 });

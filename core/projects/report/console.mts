@@ -1,5 +1,5 @@
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { firstLine, textOf } from '../../../shared/values/readers.mts';
 import { DECLARED_ORIGIN } from '../discovery/declared-projects.mts';
 import type { MonorepoPlan, PlanProject } from '../project-types.mts';
 import type { CombinedSummary } from './combined-summary.mts';
@@ -118,10 +118,6 @@ export function renderPlan({
   return `${lines.join('\n')}\n`;
 }
 
-function firstLine(text: string): string {
-  return text.split('\n')[0] ?? '';
-}
-
 function resultText({
   status,
   newEnforceableFindings = 0,
@@ -173,7 +169,7 @@ function summaryLines(projects: readonly SummaryEntry[], details: boolean): stri
   return [
     ...ran.map(summaryLine),
     ...skippedLines(skipped, ({ reason }) => reason).map((line) =>
-      line.replace('  skip ', `  ${textOf(MARKS['skipped'])} `),
+      line.replace('  skip ', () => `  ${textOf(MARKS['skipped'])} `),
     ),
   ];
 }

@@ -80,7 +80,9 @@ impl Analysis<'_> {
         if target.len() < 2 {
             return Ok(true);
         }
-        let Some(parent) = self.pattern.parent(target[0]) else { return Ok(true) };
+        let Some(parent) = self.pattern.parent(target[0]) else {
+            return Ok(true);
+        };
         let siblings = self.pattern.children(parent);
         let (mut min, mut max) = (target.len(), 0);
         for (index, sibling) in siblings.iter().enumerate() {
@@ -89,8 +91,10 @@ impl Analysis<'_> {
                 max = max.max(index);
             }
         }
-        let slice: Vec<Id> = siblings.get(min..=max).map(<[Id]>::to_vec).unwrap_or_default();
-        let backward = slice.first().is_some_and(|first| matches_backward(self.pattern, *first));
+        let slice: Vec<Id> = siblings.get(min..=max).map_or_default(<[Id]>::to_vec);
+        let backward = slice
+            .first()
+            .is_some_and(|first| matches_backward(self.pattern, *first));
         let classes = self.determinism_classes(&slice, backward)?;
         if !self.can_reorder_groups(&target, &slice, &classes) {
             return Ok(false);
@@ -138,18 +142,23 @@ impl Analysis<'_> {
 
     /// `canReorderBasedOnConsumedChars`.
     fn by_consumed_chars(&self, class: &[Id], backward: bool) -> bool {
-        let lists: Vec<Vec<Id>> =
-            class.iter().map(|alternative| self.pattern.children(*alternative).to_vec()).collect();
+        let lists: Vec<Vec<Id>> = class
+            .iter()
+            .map(|alternative| self.pattern.children(*alternative).to_vec())
+            .collect();
         let (left, rest) = self.pure_char_prefix(lists, false);
         let (right, rest) = self.pure_char_prefix(rest, true);
-        let consumed =
-            rest.iter().flatten().fold(self.empty(), |union, element| union.union(&self.consumed_chars(*element).0));
+        let consumed = rest.iter().flatten().fold(self.empty(), |union, element| {
+            union.union(&self.consumed_chars(*element).0)
+        });
         let suffix = if backward { &left } else { &right };
         if suffix.iter().any(|chars| chars.is_disjoint_with(&consumed)) {
             return true;
         }
-        let Some(parent) = self.pattern.parent(class[0]) else { return false };
-        if matches!(self.pattern.node(parent).kind, Kind::Pattern | Kind::Assertion(_)) {
+        let Some(parent) = self.pattern.parent(class[0]) else {
+            return false;
+        };
+        if self.pattern.node(parent).kind.is_boundary() {
             return false;
         }
         self.first_char_after(parent, backward).char.is_disjoint_with(&consumed)
@@ -166,10 +175,7 @@ impl Analysis<'_> {
                 }
                 let element = elements[if backward { elements.len() - 1 - index } else { index }];
                 let kind = self.pattern.node(element).kind;
-                if !matches!(
-                    kind,
-                    Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass
-                ) {
+                if !kind.is_one_character() {
                     break 'outer;
                 }
                 let set = self.set(element);
@@ -190,11 +196,13 @@ impl Analysis<'_> {
         let count = prefix.len();
         let rest = lists
             .into_iter()
-            .map(
-                |elements| {
-                    if backward { elements[..elements.len() - count].to_vec() } else { elements[count..].to_vec() }
-                },
-            )
+            .map(|elements| {
+                if backward {
+                    elements[..elements.len() - count].to_vec()
+                } else {
+                    elements[count..].to_vec()
+                }
+            })
             .collect();
         (prefix, rest)
     }

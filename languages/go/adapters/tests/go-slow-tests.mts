@@ -1,13 +1,13 @@
 import path from 'node:path';
+import { buildFlags } from '../build/go-vet.mts';
+import { execute } from '../execution/go-process.mts';
+import { inspectBaseline } from '../structure/go-inspect.mts';
+import { moduleFileText, readGoModule } from '../execution/go-module.mts';
+import { parseTestEvents } from '../test-output/test-events.mts';
 import {
-  buildFlags,
-  execute,
-  inspectBaseline,
-  moduleFileText,
-  parseTestEvents,
-  readGoModule,
-} from '../typed/go-readers.mts';
-import { slowTestBudget, slowTestFindings } from '../typed/shared-readers.mts';
+  slowTestBudget,
+  slowTestFindings,
+} from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
 import type {
   FindingRow,
   GoContext,
@@ -18,7 +18,10 @@ import type {
   TestRun,
 } from '../go-types.mts';
 
-type SlowContext = Pick<GoContext, 'projectRoot' | 'settings' | 'snapshot' | 'testSeconds'> & {
+type SlowContext = Pick<
+  GoContext,
+  'environment' | 'projectRoot' | 'settings' | 'snapshot' | 'testSeconds'
+> & {
   baselineRoot?: string | undefined;
   reportRoot: string;
 };

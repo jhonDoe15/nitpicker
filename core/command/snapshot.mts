@@ -7,16 +7,11 @@ import {
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
 import { headReport } from './all-snapshot/head-checkout.mts';
-import type { HeadBuild } from '../../languages/java/catalog/discovery/head-cone.mts';
-import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { type QualitySnapshot, runQualitySnapshot } from '../snapshot/run-snapshot.mts';
-import {
-  colorEnabled as untypedColorEnabled,
-  displayPath as untypedDisplayPath,
-} from '../../shared/messages/terminal/terminal-text.mts';
+import { colorEnabled, displayPath } from '../../shared/messages/terminal/terminal-text.mts';
 import { realpathSync } from 'node:fs';
 import { runGit } from '../diff/git/repository/command.mts';
 import { writeGithubOutput } from '../diff/reporting/github/emit.mts';
@@ -24,7 +19,7 @@ import { captureWorkingTree } from '../diff/git/repository/git.mts';
 import { runProfileSummary } from '../quick/summary.mts';
 import { outputRootFor } from '../diff/reporting/reporters.mts';
 import { assertHasCommit } from '../diff/git/repository/base-ref.mts';
-import { runStamp as untypedRunStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
+import { runStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
 import { partialRunField, partialRunOf } from '../diff/reporting/partial-run/partial-run.mts';
 import { failingHeadTests as failingTestsOf } from '../diff/reporting/failing-tests/failing-tests.mts';
 import { snapshotJson } from '../diff/reporting/json-output/json-output.mts';
@@ -36,10 +31,8 @@ import { projectHeader } from './comparison/outcome.mts';
 import { finishSnapshotResume, snapshotResume } from '../diff/cache/resume/snapshot-resume.mts';
 import type { Scope } from '../scope/scope-findings.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
-
-const displayPath: (absolutePath: string) => string = untypedDisplayPath;
-const colorEnabled: (stream: unknown, environment: NodeJS.ProcessEnv) => boolean =
-  untypedColorEnabled;
+import type { HeadBuild } from '../languages/descriptors.mts';
+import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
 type SnapshotCli = {
   readonly options: {
@@ -64,7 +57,7 @@ type SnapshotCli = {
   readonly scope: Scope | undefined;
   readonly labels?: LabelFilter | undefined;
   readonly setupErrors: readonly object[];
-  readonly additionalToolErrors?: readonly unknown[];
+  readonly additionalToolErrors: readonly unknown[];
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
   readonly build: HeadBuild;
 };
@@ -83,12 +76,6 @@ type WorktreeRun = {
   readonly sharedHead?: SharedWorktree | undefined;
 };
 
-const runStampOf: (request: {
-  readonly projectRoot: string;
-  readonly outputRoot: string;
-}) => object = untypedRunStamp;
-const capturedTree: Capture = captureWorkingTree;
-
 function isCapture(value: unknown): value is Capture {
   return typeof value === 'function';
 }
@@ -99,7 +86,7 @@ function stderrWarning(stderr: TextOutput): (message: string) => void {
   };
 }
 
-export function runSnapshotCli(cli: SnapshotCli): number {
+export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
   const { options, currentProjectRoot, analyzers, headPolicy, runTasks, scope, setupErrors } = cli;
   const outputRoot = textOf(outputRootFor(currentProjectRoot, options.outputRoot, 'snapshot'));
   const selectedAnalyzers = selectAnalyzers(analyzers, options.analyzerNames);
@@ -107,7 +94,7 @@ export function runSnapshotCli(cli: SnapshotCli): number {
     throw new Error('No quality analyzers are configured.');
   }
   clearSnapshotReports(outputRoot);
-  const stamp = runStampOf({ projectRoot: currentProjectRoot, outputRoot });
+  const stamp = runStamp({ projectRoot: currentProjectRoot, outputRoot });
 
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = capturedRun(
     cli,
@@ -115,7 +102,10 @@ export function runSnapshotCli(cli: SnapshotCli): number {
   );
   const sharedHead =
     cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
-  function inSnapshot(worktreeRoot: string, head: SharedWorktree | undefined): SnapshotReport {
+  function inSnapshot(
+    worktreeRoot: string,
+    head: SharedWorktree | undefined,
+  ): Promise<SnapshotReport> {
     return runInSnapshotWorktree(
       {
         snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
@@ -129,11 +119,11 @@ export function runSnapshotCli(cli: SnapshotCli): number {
       { ...analyzerRunOptions({ outputRoot, runTasks }), labels: cli.labels, resume },
     );
   }
-  const report = headReport(
+  const report = await headReport(
     { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
     inSnapshot,
   );
-  addToolErrors(report, cli.additionalToolErrors ?? []);
+  addToolErrors(report, cli.additionalToolErrors);
   Object.assign(
     report.summary,
     { headSha: capturedSha },
@@ -149,7 +139,7 @@ export function runSnapshotCli(cli: SnapshotCli): number {
 function capturedRun(cli: SnapshotCli, selectedAnalyzers: readonly unknown[]) {
   const captured = captureSnapshot(
     cli.currentProjectRoot,
-    isCapture(cli.captureHead) ? cli.captureHead : capturedTree,
+    isCapture(cli.captureHead) ? cli.captureHead : captureWorkingTree,
   );
   const { repositoryRoot, relativeProjectPath, capturedSha } = captured;
   return {
@@ -236,7 +226,7 @@ function snapshotExitCode({ summary, toolErrors }: SnapshotReport): number {
   return fieldOf(summary, 'overallStatus') === 'tool-error' ? 2 : 0;
 }
 
-function runInSnapshotWorktree(
+async function runInSnapshotWorktree(
   {
     snapshotRoot,
     selectedAnalyzers,
@@ -247,7 +237,7 @@ function runInSnapshotWorktree(
     sharedHead,
   }: WorktreeRun,
   execution: object,
-): SnapshotReport {
+): Promise<SnapshotReport> {
   const needsDependencies = selectedAnalyzers.some(
     (analyzer) => fieldOf(analyzer, 'requiresDependencies') === true,
   );
@@ -259,7 +249,7 @@ function runInSnapshotWorktree(
       )
     : undefined;
   try {
-    return runQualitySnapshot({
+    return await runQualitySnapshot({
       analyzers: selectedAnalyzers,
       projectRoot: snapshotRoot,
       policyRoot: snapshotRoot,
@@ -271,7 +261,7 @@ function runInSnapshotWorktree(
       ...execution,
     });
   } finally {
-    removeSnapshotDependencies(dependencies);
+    typescriptRuntime.removeSnapshotDependencies(dependencies);
   }
 }
 

@@ -31,8 +31,8 @@ describe.skipIf(!enabled)('nitpicker init then --all on a Java project', () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  it('runs a Gradle project without a setup error', () => {
-    const result = setUp(GRADLE_FIXTURE, 'nitpicker-init-gradle-');
+  it('runs a Gradle project without a setup error', async () => {
+    const result = await setUp(GRADLE_FIXTURE, 'nitpicker-init-gradle-');
 
     expect(result.init.exitCode, result.init.text).toBe(0);
     expect(result.init.text.split('\n').slice(0, 6)).toEqual([
@@ -49,8 +49,8 @@ describe.skipIf(!enabled)('nitpicker init then --all on a Java project', () => {
     expect(fieldOf(result.summary, 'overallStatus')).not.toBe('tool-error');
   });
 
-  it('runs a Maven project without a setup error', () => {
-    const result = setUp(MAVEN_FIXTURE, 'nitpicker-init-maven-');
+  it('runs a Maven project without a setup error', async () => {
+    const result = await setUp(MAVEN_FIXTURE, 'nitpicker-init-maven-');
 
     expect(result.init.exitCode, result.init.text).toBe(0);
     expect(result.init.text.split('\n').slice(0, 6)).toEqual([

@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { unpinnedActions } from '../../../scripts/action-pins/action-pins.mts';
 import type { InitProject, Peers, WorkflowContext } from '../init-types.mts';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { readText, useProjects } from '../test-support/projects.mts';
 import { unifiedDiff } from './line-diff.mts';
-import { placeWorkflow, renderWorkflow, workflowPath } from './ci-workflow.mts';
+import { placeWorkflow, workflowDocument, workflowPath } from './ci-workflow.mts';
 
 const project = useProjects();
 const VERSION = '1.2.3';
@@ -22,6 +22,10 @@ const PINNED = { package: 'nitpicker@1.2.3' };
 
 function projectOf(project: Partial<InitProject> & { readonly family: string }): InitProject {
   return { preset: '', summary: '', notes: [], ...project };
+}
+
+function renderWorkflow(projectRoot: string, context: WorkflowContext): string {
+  return workflowDocument(projectRoot, context).content;
 }
 
 function workflowOf(text: string): unknown {
@@ -332,7 +336,10 @@ describe('workflow for Java and Kotlin projects', () => {
     };
 
     expect(stepList(renderWorkflow(root, context)).slice(2)).toEqual([
-      { uses: 'actions/setup-java@v6.1.0', with: { distribution: 'temurin', 'java-version': 21 } },
+      {
+        uses: 'actions/setup-java@v6.1.0',
+        with: { distribution: 'temurin', 'java-version': 21, 'verify-signature': true },
+      },
       gateStep(PINNED),
     ]);
   });
@@ -365,6 +372,10 @@ describe('workflow location', () => {
     expect(workflowPath('/repo/apps/Web App', '/repo')).toBe(
       '.github/workflows/nitpicker-apps--web-app-60d39972.yml',
     );
+  });
+
+  it('names a folder without any letter or digit by its digest alone', () => {
+    expect(workflowPath('/repo/___', '/repo')).toBe('.github/workflows/nitpicker-bda25155.yml');
   });
 
   it.each([

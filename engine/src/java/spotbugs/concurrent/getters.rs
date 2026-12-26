@@ -19,31 +19,69 @@ fn named<'a>(context: &Context<'a>, method: Node<'a>, prefix: &str) -> Option<&'
 }
 
 pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, members: &[Node<'a>]) {
-    let methods: Vec<Node> = members.iter().copied().filter(|member| member.kind() == "method_declaration" && !has_modifier(*member, "static")).collect();
-    let eligible = |getter: &Node| !has_modifier(*getter, "synchronized") && !has_modifier(*getter, "private") && getter.child_by_field_name("body").is_some();
+    let methods: Vec<Node> = members
+        .iter()
+        .copied()
+        .filter(|member| member.kind() == "method_declaration" && !has_modifier(*member, "static"))
+        .collect();
+    let eligible = |getter: &Node| {
+        !has_modifier(*getter, "synchronized")
+            && !has_modifier(*getter, "private")
+            && getter.child_by_field_name("body").is_some()
+    };
     for getter in &methods {
-        let Some(suffix) = named(context, *getter, "get") else { continue };
+        let Some(suffix) = named(context, *getter, "get") else {
+            continue;
+        };
         if !eligible(getter) {
             continue;
         }
-        let last = methods.iter().rev().find(|other| named(context, **other, "get") == Some(suffix) && eligible(other));
-        if last.map(|other| other.id()) != Some(getter.id()) {
+        let last = methods
+            .iter()
+            .rev()
+            .find(|other| named(context, **other, "get") == Some(suffix) && eligible(other));
+        if last.map(Node::id) != Some(getter.id()) {
             continue;
         }
-        let setter = methods.iter().rev().find(|setter| has_modifier(**setter, "synchronized") && named(context, **setter, "set") == Some(suffix));
-        let (Some(setter), Some(line)) = (setter, lines::method_start(context, *getter)) else { continue };
-        let (get, set) = (names::method(context, own, *getter, None), names::method(context, own, *setter, None));
+        let setter = methods
+            .iter()
+            .rev()
+            .find(|setter| has_modifier(**setter, "synchronized") && named(context, **setter, "set") == Some(suffix));
+        let (Some(setter), Some(line)) = (setter, lines::method_start(context, *getter)) else {
+            continue;
+        };
+        let (get, set) = (
+            names::method(context, own, *getter, None),
+            names::method(context, own, *setter, None),
+        );
         let message = format!("{get} is unsynchronized, {set} is synchronized");
-        context.report_listed(PATTERN, *getter, line, message, place::function(&set), 2, vec![get, set]);
+        context.report_listed(
+            PATTERN,
+            *getter,
+            line,
+            message,
+            place::function(&set),
+            2,
+            vec![get, set],
+        );
     }
     for m in lombok::written(context, own) {
-        let Some(suffix) = m.name.strip_prefix("get") else { continue };
+        let Some(suffix) = m.name.strip_prefix("get") else {
+            continue;
+        };
         if m.access & (ACC_PRIVATE | ACC_STATIC | ACC_NATIVE) != 0 || m.access & ACC_SYNCHRONIZED != 0 {
             continue;
         }
-        let setter = methods.iter().find(|setter| has_modifier(**setter, "synchronized") && named(context, **setter, "set") == Some(suffix));
-        let (Some(setter), Some(line)) = (setter, m.line) else { continue };
-        let (get, set) = (lombok::label(context, own, m), names::method(context, own, *setter, None));
+        let setter = methods
+            .iter()
+            .find(|setter| has_modifier(**setter, "synchronized") && named(context, **setter, "set") == Some(suffix));
+        let (Some(setter), Some(line)) = (setter, m.line) else {
+            continue;
+        };
+        let (get, set) = (
+            lombok::label(context, own, m),
+            names::method(context, own, *setter, None),
+        );
         let message = format!("{get} is unsynchronized, {set} is synchronized");
         context.report_listed(PATTERN, class, line, message, place::function(&set), 2, vec![get, set]);
     }

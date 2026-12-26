@@ -3,6 +3,7 @@ import { UNUSED_API_RULE_IDS } from '../../unused-api/unused-api-policy.mts';
 import { exceptionText } from '../exceptions.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf } from '../../values/readers.mts';
+import { TEST_SUPPORT_FOLDER_PATH } from '../../patterns/file-patterns.mts';
 
 export type TestOnlyItem = {
   readonly file: string;
@@ -18,7 +19,6 @@ type Judging = {
   readonly messages: unknown;
 };
 
-const TEST_SUPPORT = /(?:^|\/)test-support\//u;
 const FILES = 'files';
 const RULE = UNUSED_API_RULE_IDS.testOnlyExport;
 
@@ -36,7 +36,7 @@ export const NEUTRAL_TEST_ONLY_MESSAGES = {
 
 function isJudgedTestOnly(item: TestOnlyItem, { isPublished, isExcepted }: Judging): boolean {
   return !(
-    (item.category === FILES && TEST_SUPPORT.test(item.file)) ||
+    (item.category === FILES && TEST_SUPPORT_FOLDER_PATH.test(item.file)) ||
     isPublished(item.file) ||
     isExcepted(RULE, item.file)
   );

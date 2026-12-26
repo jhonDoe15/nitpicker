@@ -27,7 +27,12 @@ export type Ratchet = {
   readonly mustKeepUnchangedLines?: readonly LineSpan[];
 };
 
-export type Anchor = { readonly key: string; readonly requireUnchangedLine?: true };
+export type Anchor = {
+  readonly key: string;
+  readonly requireUnchangedLine?: true;
+  readonly otherKeys?: readonly string[];
+  readonly moveKey?: string;
+};
 
 export type FixEdit = {
   readonly type: 'replace' | 'write';

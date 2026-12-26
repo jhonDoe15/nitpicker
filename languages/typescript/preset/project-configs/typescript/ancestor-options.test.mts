@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { resolveLayout } from '../../layout.mts';
+import { tsconfigTransform } from '../../layout/test-support/layout-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
-import { withAncestorSourceOptions, withRootFiles } from './ancestor-options.mts';
+import {
+  ancestorAmbientFiles,
+  withAncestorSourceOptions,
+  withRootFiles,
+} from './ancestor-options.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-ancestor-options-', {
   resolveSymlinks: true,
@@ -40,6 +47,11 @@ describe('the options a project takes from an ancestor tsconfig', () => {
   });
 
   it.each([
+    [
+      'an edition only TypeScript 7 knows',
+      { lib: ['ES2026.Math', 'dom'] },
+      { ...own, lib: ['es2026.math', 'dom'] },
+    ],
     ['no jsx mode', { lib: ['es2022'] }, { ...own, lib: ['es2022'] }],
     [
       'a preserved jsx mode',
@@ -72,5 +84,58 @@ describe('the root files a project lists', () => {
     const result = withRootFiles(text, files);
 
     expect(typeof expected === 'string' ? result : JSON.parse(result)).toEqual(expected);
+  });
+});
+
+describe('the ambient files a project takes from an ancestor tsconfig', () => {
+  it('takes global scripts, global and module blocks and UMD globals, not plain modules', () => {
+    const root = projectWith({
+      ...repository,
+      'tsconfig.json': JSON.stringify({ include: ['app', 'shared', 'types'] }),
+      'app/src/main.ts': 'export const main = 1;\n',
+      'types/assets.d.ts': 'declare const VERSION: string;\n',
+      'types/config.d.ts':
+        "import type { Shape } from './shape';\nexport interface Config { shape: Shape }\n",
+      'types/shape.d.ts': 'export interface Shape {\n  declare: boolean;\n}\n',
+      'types/umd.d.ts':
+        'export = Widget;\nexport as namespace Widget;\ndeclare const Widget: number;\n',
+      'types/commented.d.ts':
+        '/*\nexport nothing\n*/\ndeclare namespace Env {\nexport const mode: string;\n}\n',
+      'types/indented.d.ts': 'export {};\n  declare global {\n    var flag: boolean;\n  }\n',
+      'shared/setup.ts': 'declare global {\n  var mock: number;\n}\nexport {};\n',
+      'shared/http.ts':
+        "import 'node:http';\ndeclare module 'node:http' {\n  interface Agent { id: string }\n}\n",
+      'shared/helper.ts': 'export const helper = 1;\n',
+    });
+
+    expect(ancestorAmbientFiles(`${root}/app`)).toEqual([
+      '../shared/http.ts',
+      '../shared/setup.ts',
+      '../types/assets.d.ts',
+      '../types/commented.d.ts',
+      '../types/indented.d.ts',
+      '../types/umd.d.ts',
+    ]);
+  });
+
+  it.each([
+    [true, ['../types/assets.d.ts']],
+    [false, undefined],
+  ])('are listed in its own config when it asks for root files: %s', (projectRootFiles, files) => {
+    const root = projectWith({
+      ...repository,
+      'tsconfig.json': JSON.stringify({ include: ['app', 'types'] }),
+      'app/src/main.ts': 'export const main = 1;\n',
+      'types/assets.d.ts': 'declare const VERSION: string;\n',
+    });
+    const transform = tsconfigTransform('tsconfig.quality.json', resolveLayout(), {
+      projectRootFiles,
+    });
+
+    const config = fieldsOf(
+      JSON.parse(transform('{"include":[],"exclude":[]}', `${root}/app/config.json`)),
+    );
+
+    expect([config['extends'], config['files']]).toEqual(['../tsconfig.json', files]);
   });
 });

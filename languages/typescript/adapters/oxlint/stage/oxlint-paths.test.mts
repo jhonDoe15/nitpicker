@@ -36,6 +36,21 @@ afterAll(() => {
 });
 
 describe('stageConfigOptions', () => {
+  it('gives the lint stage the defaults of a project below TypeScript 6', () => {
+    const { options } = optionsFor(
+      { 'node_modules/typescript/package.json': '{"version":"5.9.3"}' },
+      { compilerOptions: {} },
+    );
+
+    expect(options).toEqual({
+      types: ['*'],
+      module: 'preserve',
+      resolvePackageJsonExports: false,
+      resolvePackageJsonImports: false,
+      useDefineForClassFields: false,
+    });
+  });
+
   it('rewrites paths relative to a dot baseUrl and unsets baseUrl', () => {
     const { root, options } = optionsFor(
       {},
@@ -162,6 +177,8 @@ describe('stageConfigOptions', () => {
 
     expect(options).toEqual({
       isolatedDeclarations: false,
+      resolvePackageJsonExports: false,
+      resolvePackageJsonImports: false,
       target: null,
       module: null,
       moduleResolution: null,
@@ -271,6 +288,19 @@ describe('directiveComments', () => {
 
     expect(directiveComments(text, 'a.tsx').map(({ line, column }) => [line, column])).toEqual([
       [1, 25],
+    ]);
+  });
+
+  it('reads no directive in JSX text, after a tag, an expression or a line break', () => {
+    const text = [
+      'export const v = <div>// eslint-disable-line nitpicker/x',
+      '  // eslint-disable-line nitpicker/x',
+      '  {1} /* eslint-disable */ {/* eslint-enable */}',
+      '</div>;',
+    ].join('\n');
+
+    expect(directiveComments(text, 'a.tsx').map(({ line, column }) => [line, column])).toEqual([
+      [3, 29],
     ]);
   });
 });

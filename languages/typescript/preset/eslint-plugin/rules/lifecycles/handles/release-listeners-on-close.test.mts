@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './release-listeners-on-close.mts';
 import { type Build, factory, inClass } from '../../../test-support/lifecycle-cases.mts';
 
 const tester = typescriptRuleTester();
@@ -10,8 +9,9 @@ const bad = (build: Build, body: string, messageId: string) => ({
 
 const LISTEN = 'start() { this.socket.on("data", this.onData); }';
 
-tester.run('release-listeners-on-close', rule, {
+tester.run('release-listeners-on-close', {
   valid: [
+    { filename: '/repo/src/main/composition-root.ts', code: `class Client { ${LISTEN} }` },
     inClass('start() { process.on("SIGTERM", this.h); } close() {}'),
     inClass('start() { this.t = setInterval(() => {}, 1); } close() { clearInterval(this.t!); }'),
     inClass(
@@ -52,6 +52,9 @@ tester.run('release-listeners-on-close', rule, {
       filename: '/repo/src/main/composition/root.ts',
       code: 'process.on("SIGTERM", () => {}); class A { close() {} }',
     },
+    factory(
+      'function start() { this.socket.on("data", handle); } function stop() {} return { start, stop };',
+    ),
   ],
   invalid: [
     bad(inClass, `${LISTEN} close() { this.stopped = true; }`, 'listener'),
@@ -74,5 +77,6 @@ tester.run('release-listeners-on-close', rule, {
       'let timer; function start() { timer = setInterval(() => {}, 10); } function close() {} return { start, close };',
       'timer',
     ),
+    bad(inClass, 'start() { this.client.socket.on("data", this.onData); } close() {}', 'listener'),
   ],
 });

@@ -1,6 +1,6 @@
-//! `schema-libraries.mts`: calls into zod and valibot, by the import their first name comes from.
+//! Calls into zod and valibot, by the import their first name comes from.
 use super::super::bindings::{base_identifier, import_of, is_from_package};
-use super::super::tree::{is_pa, member_text, Tree, T};
+use super::super::tree::{T, Tree, is_pa, member_text};
 use super::Kind;
 use crate::typescript::rules::support::view::Node;
 
@@ -13,12 +13,11 @@ pub struct Library {
 }
 
 impl Library {
-    /// `library.kinds[name]`: a plain object, so an inherited name gives a value that is no kind.
     pub fn kind(&self, name: &str) -> Option<Kind> {
-        if let Some((_, kind)) = self.kinds.iter().find(|(key, _)| *key == name) {
-            return Some(kind.clone());
-        }
-        super::super::tree::inherited(name).map(Kind::Other)
+        self.kinds
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, kind)| kind.clone())
     }
 }
 
@@ -33,7 +32,15 @@ const ZOD: Library = Library {
     id: "zod",
     packages: &["zod", "nestjs-zod"],
     objects: &["object", "strictObject", "looseObject"],
-    wrappers: &["optional", "nullable", "nullish", "array", "readonly", "nonoptional", "default"],
+    wrappers: &[
+        "optional",
+        "nullable",
+        "nullish",
+        "array",
+        "readonly",
+        "nonoptional",
+        "default",
+    ],
     kinds: &[
         ("number", Kind::Number),
         ("int", Kind::Number),
@@ -67,7 +74,12 @@ const VALIBOT: Library = Library {
         "pipeAsync",
         "fallback",
     ],
-    kinds: &[("number", Kind::Number), ("bigint", Kind::Bigint), ("boolean", Kind::Boolean), ("date", Kind::Date)],
+    kinds: &[
+        ("number", Kind::Number),
+        ("bigint", Kind::Bigint),
+        ("boolean", Kind::Boolean),
+        ("date", Kind::Date),
+    ],
 };
 
 static LIBRARIES: [Library; 2] = [ZOD, VALIBOT];
@@ -77,7 +89,9 @@ pub fn listed(names: &[&str], name: Option<&str>) -> bool {
 }
 
 fn library_of(tree: &Tree, identifier: Node) -> Option<&'static Library> {
-    LIBRARIES.iter().find(|library| is_from_package(tree, Some(identifier), library.packages))
+    LIBRARIES
+        .iter()
+        .find(|library| is_from_package(tree, Some(identifier), library.packages))
 }
 
 fn namespace_call(tree: &Tree, callee: Node, library: &'static Library) -> Option<LibraryCall> {
@@ -85,13 +99,26 @@ fn namespace_call(tree: &Tree, callee: Node, library: &'static Library) -> Optio
     let owner = tree.field(callee, "object")?.bare()?;
     if owner.is("Identifier") {
         let display = format!("{}.{name}()", owner.name()?);
-        return Some(LibraryCall { library, name: Some(name), coerce: false, display: Some(display) });
+        return Some(LibraryCall {
+            library,
+            name: Some(name),
+            coerce: false,
+            display: Some(display),
+        });
     }
-    let inner = tree.field(owner, "object").and_then(T::bare).filter(|inner| inner.is("Identifier"));
+    let inner = tree
+        .field(owner, "object")
+        .and_then(T::bare)
+        .filter(|inner| inner.is("Identifier"));
     match inner {
         Some(inner) if is_pa(owner) && member_text(owner).as_deref() == Some("coerce") => {
             let display = format!("{}.coerce.{name}()", inner.name()?);
-            Some(LibraryCall { library, name: Some(name), coerce: true, display: Some(display) })
+            Some(LibraryCall {
+                library,
+                name: Some(name),
+                coerce: true,
+                display: Some(display),
+            })
         }
         _ => None,
     }
@@ -107,10 +134,19 @@ pub fn library_call(tree: &Tree, node: T) -> Option<LibraryCall> {
         let imported = import_of(tree, callee_node).and_then(|binding| binding.imported);
         return match imported.as_deref() {
             Some("*" | "default") => None,
-            _ => Some(LibraryCall { library, name: imported, coerce: false, display: None }),
+            _ => Some(LibraryCall {
+                library,
+                name: imported,
+                coerce: false,
+                display: None,
+            }),
         };
     }
-    if is_pa(callee_node) { namespace_call(tree, callee_node, library) } else { None }
+    if is_pa(callee_node) {
+        namespace_call(tree, callee_node, library)
+    } else {
+        None
+    }
 }
 
 /// `isMethodCall`: a call of a property that is not a library call.

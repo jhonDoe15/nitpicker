@@ -1,5 +1,5 @@
 import type { ChainReads } from './query-types.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const LAMBDA_PARAMETERS = /(?:\(([^()]*)\)|(?<![\w$.])([A-Za-z_$][\w$]*))\s*->/gu;
 const GETTER_REFERENCE = /(?<![\w$.])([A-Za-z_$][\w$.]*)\s*::\s*((?:get|is)\p{Lu}[\w$]*)/gu;
@@ -44,7 +44,7 @@ export function loadsAll(text: string, chain: string, offset: number): boolean {
 function lambdaParameters(chain: string): string[] {
   return [...chain.matchAll(LAMBDA_PARAMETERS)].flatMap((match) =>
     match[2] === undefined
-      ? (match[1] ?? '')
+      ? String(match[1])
           .split(',')
           .map((parameter) => NAME.exec(parameter)?.[1])
           .filter((name): name is string => name !== undefined)
@@ -65,8 +65,8 @@ export function readsOf(chain: string): ChainReads {
   return {
     paths: [...parameters].flatMap((parameter) => getterPaths(chain, parameter)),
     references: [...chain.matchAll(GETTER_REFERENCE)].map((match) => ({
-      type: match[1] ?? '',
-      getter: match[2] ?? '',
+      type: String(match[1]),
+      getter: String(match[2]),
     })),
   };
 }

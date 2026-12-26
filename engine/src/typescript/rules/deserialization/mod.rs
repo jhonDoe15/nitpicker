@@ -3,12 +3,15 @@
 mod messages;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function, is_module_value, loaded_module};
+use crate::typescript::rules::module_values::{
+    Bindings, bindings_of, imported_function, is_module_value, loaded_module,
+};
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{property_named, resolve_constant, static_key, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 
 const RULE: &str = "no-unsafe-deserialization";
 const CODE_REBUILDING_PACKAGES: [&str; 3] = ["node-serialize", "funcster", "cryo"];
@@ -33,9 +36,14 @@ fn has(set: &[&str], name: Option<&str>) -> bool {
 
 fn imported_source(node: Node) -> Option<String> {
     match node.kind() {
-        "ImportDeclaration" => node.node("source").and_then(|source| source.text("value")).map(|value| value.into_owned()),
+        "ImportDeclaration" => node
+            .node("source")
+            .and_then(|source| source.text("value"))
+            .map(Cow::into_owned),
         "TSImportEqualsDeclaration" => {
-            let reference = node.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
+            let reference = node
+                .node("moduleReference")
+                .filter(|reference| reference.is("TSExternalModuleReference"))?;
             string_value(reference.node("expression"))
         }
         _ => loaded_module(Some(node)),
@@ -54,15 +62,20 @@ impl<'s> Scope<'_, '_, 's> {
 
     fn is_true(&self, node: Option<Node<'s>>) -> bool {
         node.is_some_and(|node| {
-            leaf_values(self.scopes, Some(node)).into_iter().any(|leaf| leaf.is("Literal") && leaf.get("value") == Value::Bool(true))
+            leaf_values(self.scopes, Some(node))
+                .into_iter()
+                .any(|leaf| leaf.is("Literal") && leaf.get("value") == Value::Bool(true))
         })
     }
 
     fn runs_text_as_code(&self, node: Node<'s>) -> Option<String> {
         let runner = imported_function(self.scopes, node.node("callee")?, &self.vm);
-        let known = has(&VM_RUNNERS, runner.as_deref()) || (node.is("NewExpression") && has(&VM_CONSTRUCTORS, runner.as_deref()));
+        let known = has(&VM_RUNNERS, runner.as_deref())
+            || (node.is("NewExpression") && has(&VM_CONSTRUCTORS, runner.as_deref()));
         let text = argument(node, 0);
-        (known && !text.is_some_and(|text| self.is_fixed_text(text))).then_some(runner).flatten()
+        (known && !text.is_some_and(|text| self.is_fixed_text(text)))
+            .then_some(runner)
+            .flatten()
     }
 
     fn is_serialize_call(&self, node: Option<Node<'s>>) -> bool {
@@ -76,9 +89,14 @@ impl<'s> Scope<'_, '_, 's> {
         let reader = imported_function(self.scopes, node.node("callee")?, &self.v8);
         if let Some(reader) = reader.filter(|reader| reader == "deserialize" || reader == "Deserializer") {
             let clone = reader == "deserialize" && self.is_serialize_call(argument(node, 0));
-            return Some(if clone { messages::v8_clone() } else { messages::v8_deserialize(&reader) });
+            return Some(if clone {
+                messages::v8_clone()
+            } else {
+                messages::v8_deserialize(&reader)
+            });
         }
-        self.runs_text_as_code(node).map(|runner| messages::runs_text(&format!("vm.{runner}")))
+        self.runs_text_as_code(node)
+            .map(|runner| messages::runs_text(&format!("vm.{runner}")))
     }
 
     fn legacy_yaml_load(&self, node: Node<'s>) -> Option<String> {
@@ -92,7 +110,9 @@ impl<'s> Scope<'_, '_, 's> {
     }
 
     fn yaml_pattern(&self, node: Node<'s>, found: &mut Vec<(Node<'s>, String)>) {
-        let Some(pattern) = node.node("id").filter(|id| id.is("ObjectPattern")) else { return };
+        let Some(pattern) = node.node("id").filter(|id| id.is("ObjectPattern")) else {
+            return;
+        };
         if !is_module_value(self.scopes, node.node("init"), &self.yaml) {
             return;
         }
@@ -118,13 +138,24 @@ impl<'s> Scope<'_, '_, 's> {
 
 fn yaml_import(node: Node) -> Option<String> {
     let source = node.parent()?.node("source")?.text("value")?;
-    let imported = node.node(if node.is("ExportSpecifier") { "local" } else { "imported" })?;
-    let name = if imported.is("Identifier") { imported.name() } else { imported.text("value") }?;
-    (YAML_MODULES.contains(&source.as_ref()) && has(&YAML_FULL_SCHEMAS, Some(&name))).then(|| messages::yaml_full_schema(&name))
+    let imported = node.node(if node.is("ExportSpecifier") {
+        "local"
+    } else {
+        "imported"
+    })?;
+    let name = if imported.is("Identifier") {
+        imported.name()
+    } else {
+        imported.text("value")
+    }?;
+    (YAML_MODULES.contains(&source.as_ref()) && has(&YAML_FULL_SCHEMAS, Some(&name)))
+        .then(|| messages::yaml_full_schema(&name))
 }
 
 fn source_finding(node: Node) -> Option<String> {
-    imported_source(node).filter(|source| CODE_REBUILDING_PACKAGES.contains(&source.as_str())).map(|source| messages::rebuilds_code(&source))
+    imported_source(node)
+        .filter(|source| CODE_REBUILDING_PACKAGES.contains(&source.as_str()))
+        .map(|source| messages::rebuilds_code(&source))
 }
 
 pub fn check(context: &mut Context) {
@@ -141,7 +172,9 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes() {
         match node.kind() {
-            "ImportDeclaration" | "TSImportEqualsDeclaration" | "ImportExpression" => found.extend(source_finding(node).map(|message| (node, message))),
+            "ImportDeclaration" | "TSImportEqualsDeclaration" | "ImportExpression" => {
+                found.extend(source_finding(node).map(|message| (node, message)));
+            }
             "CallExpression" => {
                 found.extend(source_finding(node).map(|message| (node, message)));
                 found.extend(scope.invocation(node).map(|message| (node, message)));
@@ -151,7 +184,8 @@ pub fn check(context: &mut Context) {
             "VariableDeclarator" => scope.yaml_pattern(node, &mut found),
             "ExportSpecifier" | "ImportSpecifier" => found.extend(yaml_import(node).map(|message| (node, message))),
             "MemberExpression" => {
-                let schema = imported_function(scopes, node, &scope.yaml).filter(|schema| has(&YAML_FULL_SCHEMAS, Some(schema)));
+                let schema =
+                    imported_function(scopes, node, &scope.yaml).filter(|schema| has(&YAML_FULL_SCHEMAS, Some(schema)));
                 found.extend(schema.map(|schema| (node, messages::yaml_full_schema(&schema))));
             }
             "Property" => found.extend(scope.property(node).map(|message| (node, message))),

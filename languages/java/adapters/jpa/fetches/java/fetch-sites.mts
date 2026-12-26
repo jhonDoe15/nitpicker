@@ -9,11 +9,11 @@ import {
   BRACES,
   argumentsAt,
   braceDepths,
-  closingOf,
   graphPaths,
   namedGraphPaths,
   stringsIn,
 } from '../graph-texts.mts';
+import { closingOrEnd } from '../../../../source/frames/bracket-depths.mts';
 
 const SITES: readonly (readonly [string, RegExp])[] = [
   ['query', /@\s*(?:[\w.]*\.)?(?:Query|NamedQuery)\s*\(/gu],
@@ -64,14 +64,14 @@ function repositoryEntity(prepared: FetchSource, at: number): string | undefined
     prepared.blanked.indexOf('{', declared.index),
   );
   const repository = [...header.matchAll(GENERIC)].find(([, name]) =>
-    (name ?? '').endsWith(REPOSITORY_SUFFIX),
+    String(name).endsWith(REPOSITORY_SUFFIX),
   );
   return repository?.[2]?.split('.').at(-1);
 }
 
 function enclosingOpens({ blanked, depths }: FetchSource, at: number): number[] {
   const opens: number[] = [];
-  let wanted = (depths[at] ?? 0) - 1;
+  let wanted = Number(depths[at]) - 1;
   for (const { index } of [...blanked.slice(0, at).matchAll(OPEN)].toReversed()) {
     if (depths[index] === wanted) {
       opens.push(index);
@@ -101,14 +101,12 @@ function enclosingBody(prepared: FetchSource, at: number): string {
   const { source, blanked } = prepared;
   const opens = enclosingOpens(prepared, at);
   const kinds = opens.map((open) => headerKind(blanked, open));
-  const chosen =
-    opens[kinds.indexOf('method')] ??
-    opens[kinds.indexOf('lambda')] ??
-    opens[opens.length - 2] ??
-    opens[0];
+  const chosen = [kinds.indexOf('method'), kinds.indexOf('lambda'), opens.length - 2, 0]
+    .map((index) => opens[index])
+    .find((open) => open !== undefined);
   return chosen === undefined
     ? ''
-    : source.slice(headerStart(blanked, chosen), closingOf(blanked, chosen, BRACES) + 1);
+    : source.slice(headerStart(blanked, chosen), closingOrEnd(blanked, chosen, BRACES) + 1);
 }
 
 function queryText(source: string, at: number): string {

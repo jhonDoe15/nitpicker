@@ -1,5 +1,5 @@
 import { TESTS_FAILED_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
-import { execute, run } from '../../execution/python-process.mts';
+import { execute, run } from '../../execution/processes/python-process.mts';
 import { pytestCommand } from '../../execution/python-test-runner.mts';
 import { failingModules, readJunit } from '../../test-runs/junit-results.mts';
 import { snapshotScope } from '../../test-runs/test-failures.mts';
@@ -7,12 +7,16 @@ import { MUTANTS_DIRECTORY } from '../python-mutation-data.mts';
 import { mutmutEnvironment } from './python-mutation-runner.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
+import { floorOf } from '../../../../../shared/support/versions.mts';
+
+const PYTHON = 'python';
 
 type Version = readonly [number, number];
 
 const MUTMUT_TOOL = 'mutmut';
-const MINIMUM_PYTHON: Version = [3, 10];
-const PYTHON_VERSION_PROBE = ['python', '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'];
+const [floorMajor = 0, floorMinor = 0] = floorOf(PYTHON).split('.').map(Number);
+const MINIMUM_PYTHON: Version = [floorMajor, floorMinor];
+const PYTHON_VERSION_PROBE = [PYTHON, '-c', 'import sys; print("%d.%d" % sys.version_info[:2])'];
 const VERSION = /^(\d+)\.(\d+)$/mu;
 const STATS_FAILURE = /failed to collect stats\. runner returned (\d+)/u;
 const NO_TESTS_EXIT = '5';
@@ -57,7 +61,7 @@ export function failedOnProjectTests(message: string): boolean {
 }
 
 export function failingTestModules(context: ToolContext): string[] {
-  run(context, ['python', ...pytestCommand(context), `--ignore=${MUTANTS_DIRECTORY}`], {
+  run(context, [PYTHON, ...pytestCommand(context), `--ignore=${MUTANTS_DIRECTORY}`], {
     accepted: () => true,
     rule: 'mutation-failed',
     ...mutmutEnvironment(context),

@@ -2,17 +2,14 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPlainObject, listOf as untypedListOf } from '../../../../shared/config.mts';
+import { isPlainObject, listOf } from '../../../../shared/config.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { isRealPathInside } from '../../../../shared/conventions/read-inside.mts';
-import { withDependencyCruiserFiles as untypedWithDependencyCruiserFiles } from './config-values.mts';
+import { withDependencyCruiserFiles } from './config-values.mts';
 import { importToolFile, toolFunction } from './typed/tool-modules.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const FILE_PROTOCOL = 'file:';
-const listOf: (value: unknown) => unknown[] = untypedListOf;
-const withDependencyCruiserFiles: (config: unknown, root: string) => unknown =
-  untypedWithDependencyCruiserFiles;
 
 const TOOL = 'dependency-cruiser';
 const CONFIG_EXTENSIONS = ['', '.js', '.json', '.cjs', '.mjs', '.ts', '.cts', '.mts'];
@@ -33,6 +30,18 @@ function isProjectFile(root: string, file: string): boolean {
   );
 }
 
+function filePathOf(url: string | undefined): string | undefined {
+  return url?.startsWith(FILE_PROTOCOL) ? fileURLToPath(url) : undefined;
+}
+
+function escapes(
+  root: string,
+  specifier: string,
+  { parent, target }: { readonly parent: string; readonly target: string },
+): boolean {
+  return isLocalSpecifier(specifier) && isProjectFile(root, parent) && !isInside(root, target);
+}
+
 function containLocalImports(root: string): void {
   if (typeof nodeModule.registerHooks !== 'function') {
     return;
@@ -40,18 +49,12 @@ function containLocalImports(root: string): void {
   nodeModule.registerHooks({
     resolve(specifier, context, nextResolve) {
       const resolved = nextResolve(specifier, context);
-      const parent = context.parentURL?.startsWith(FILE_PROTOCOL)
-        ? fileURLToPath(context.parentURL)
-        : undefined;
-      const target = resolved.url.startsWith(FILE_PROTOCOL)
-        ? fileURLToPath(resolved.url)
-        : undefined;
+      const parent = filePathOf(context.parentURL);
+      const target = filePathOf(resolved.url);
       if (
         parent !== undefined &&
         target !== undefined &&
-        isLocalSpecifier(specifier) &&
-        isProjectFile(root, parent) &&
-        !isInside(root, target)
+        escapes(root, specifier, { parent, target })
       ) {
         throw new Error(`${specifier} in ${path.relative(root, parent)} is outside the project`);
       }

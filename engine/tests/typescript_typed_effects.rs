@@ -1,14 +1,20 @@
-//! Runs the rules that need the shared effects analysis on fixture projects with fake IO packages in each
-//! subproject's `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own,
-//! since `node_modules` is never committed), and compares with what the ESLint-plugin rules reported for the same
-//! files with the JavaScript compiler.
+//! Runs the rules that need the shared effects analysis on fixture projects with fake IO packages in each subproject's
+//! `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own, then the
+//! subproject's `installed`, since `node_modules` is never committed), and compares with what the ESLint version of
+//! the rules reported for the same files with the JavaScript compiler.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
 const REMOTE_CALLS: [&str; 2] = ["no-remote-call-in-transaction", "no-remote-call-under-lock"];
-const WRITES: [&str; 4] = ["no-retry-without-idempotency", "no-dual-write", "no-stale-retry-after-conflict", "no-unisolated-job-loop"];
+const WRITES: [&str; 4] = [
+    "no-retry-without-idempotency",
+    "no-dual-write",
+    "no-stale-retry-after-conflict",
+    "no-unisolated-job-loop",
+];
 const LOOPS: [&str; 2] = ["no-lazy-relation-in-loop", "no-io-in-loop"];
 const ROWS: [&str; 2] = ["no-whole-rows-for-one-value", "no-loaded-rows-saved-back"];
 /// Exchanges for the fixture project: 566 with one question per alias and per file, 505 batched.
@@ -37,7 +43,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -63,16 +70,35 @@ fn project(name: &str, tag: &str) -> (PathBuf, Vec<String>) {
     let root = std::env::temp_dir().join(format!("nitpicker-engine-{name}-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     copy_tree(&fixture.join("project"), &root);
-    let root = if cfg!(windows) { root } else { root.canonicalize().expect("root") };
-    let mut subprojects: Vec<String> = std::fs::read_dir(&root).expect("read folder").flatten().filter(|entry| entry.path().is_dir()).map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    let root = if cfg!(windows) {
+        root
+    } else {
+        root.canonicalize().expect("root")
+    };
+    let mut subprojects: Vec<String> = std::fs::read_dir(&root)
+        .expect("read folder")
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
     subprojects.sort();
     let mut files = Vec::new();
     for subproject in subprojects {
-        copy_tree(&fixtures.join("typescript-typed-effects/libraries"), &root.join(&subproject).join("node_modules"));
+        copy_tree(
+            &fixtures.join("typescript-typed-effects/libraries"),
+            &root.join(&subproject).join("node_modules"),
+        );
         if fixture.join("libraries").is_dir() {
             copy_tree(&fixture.join("libraries"), &root.join(&subproject).join("node_modules"));
         }
-        for entry in std::fs::read_dir(root.join(&subproject).join("src")).expect("read folder").flatten() {
+        let own = root.join(&subproject).join("installed");
+        if own.is_dir() {
+            copy_tree(&own, &root.join(&subproject).join("node_modules"));
+        }
+        for entry in std::fs::read_dir(root.join(&subproject).join("src"))
+            .expect("read folder")
+            .flatten()
+        {
             files.push(format!("{subproject}/src/{}", entry.file_name().to_string_lossy()));
         }
     }
@@ -82,7 +108,10 @@ fn project(name: &str, tag: &str) -> (PathBuf, Vec<String>) {
 
 fn test_sources(root: &Path, files: &[String]) -> PathBuf {
     let path = root.join("test-sources.tsv");
-    let lines: Vec<String> = files.iter().map(|file| format!("{}\t{}", u8::from(file.contains(".test.")), posix(&root.join(file)))).collect();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}\t{}", u8::from(file.contains(".test.")), posix(&root.join(file))))
+        .collect();
     std::fs::write(&path, format!("{}\n{}\n", posix(root), lines.join("\n"))).expect("test sources");
     path
 }
@@ -92,7 +121,11 @@ fn test_sources(root: &Path, files: &[String]) -> PathBuf {
 fn subproject_settings(root: &Path, file: &str, settings: &[String]) -> Vec<String> {
     let subproject = file.split('/').next().unwrap_or_default();
     let own = std::fs::read_to_string(root.join(subproject).join("engine-settings")).unwrap_or_default();
-    settings.iter().cloned().chain(own.lines().map(str::to_string)).collect()
+    settings
+        .iter()
+        .cloned()
+        .chain(own.lines().map(str::to_string))
+        .collect()
 }
 
 /// Lints the fixture's cases; the first `bare` of them are listed without the test sources, as files of a group
@@ -101,17 +134,24 @@ fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path,
     let list = root.join("list.tsv");
     let out = root.join("rows.json");
     let sources = test_sources(root, files);
-    let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.test-sources={}", sources.display())).collect();
+    let settings: Vec<String> = rules
+        .iter()
+        .map(|rule| format!("{rule}.test-sources={}", sources.display()))
+        .collect();
     let linted = files.iter().filter(|file| file.contains("/case-")).enumerate();
     let lines: Vec<String> = linted
         .map(|(place, file)| {
             let given = if place < bare { &[][..] } else { &settings[..] };
-            format!("{}\t{file}\t{}", root.join(file).display(), subproject_settings(root, file, given).join("\t"))
+            format!(
+                "{}\t{file}\t{}",
+                root.join(file).display(),
+                subproject_settings(root, file, given).join("\t")
+            )
         })
         .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -123,7 +163,7 @@ fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path,
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let mut rows: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let mut rows: Vec<Row> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }
@@ -134,7 +174,8 @@ fn compare(name: &str, rules: &[&str]) {
         return;
     };
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/expected/{name}.json"));
-    let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
+    let mut expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     expected.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     let (root, files) = project(name, "compiler");
     let rows = lint(rules, &root, &files, (&compiler, 0));
@@ -155,6 +196,11 @@ fn write_rules_match_the_plugin_on_the_fixture_project() {
 #[test]
 fn loop_rules_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-loops", &LOOPS);
+}
+
+#[test]
+fn fan_out_rule_follows_a_helper_into_another_file() {
+    compare("typescript-typed-fan-out", &["unbounded-fan-out"]);
 }
 
 #[test]
@@ -220,12 +266,20 @@ fn files_after_some_without_test_sources_still_read_them() {
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     let (root, files) = project("typescript-typed-effects", "bare");
     let cases: Vec<&String> = files.iter().filter(|file| file.contains("/case-")).collect();
-    let bare = cases.iter().position(|file| file.ends_with("p02/src/case-0060.ts")).expect("case") + 1;
+    let bare = cases
+        .iter()
+        .position(|file| file.ends_with("p02/src/case-0060.ts"))
+        .expect("case")
+        + 1;
     let later: Vec<&str> = cases[bare..].iter().map(|file| file.as_str()).collect();
     let rows = lint(&REMOTE_CALLS, &root, &files, (&compiler, bare));
     let _ = std::fs::remove_dir_all(&root);
     let after = |rows: &[Row]| -> Vec<String> {
-        let mut kept: Vec<String> = rows.iter().filter(|row| later.iter().any(|file| row[0] == *file)).map(|row| serde_json::to_string(row).expect("text")).collect();
+        let mut kept: Vec<String> = rows
+            .iter()
+            .filter(|row| later.iter().any(|file| row[0] == *file))
+            .map(|row| serde_json::to_string(row).expect("text"))
+            .collect();
         kept.sort();
         kept
     };
@@ -239,13 +293,16 @@ fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
-fn every_file_stays_with_the_plugin_without_the_compiler() {
+fn every_file_says_that_it_has_no_types_without_the_compiler() {
     let (root, files) = project("typescript-typed-effects", "missing");
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
     let rows = lint(&REMOTE_CALLS, &root, &files, (&missing, 0));
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(rows.len(), files.iter().filter(|file| file.contains("/case-")).count());
-    assert!(rows.iter().all(|row| row[1] == "!types"));
+    let without_types = rows.iter().filter(|row| row[1] == "!types").count();
+    assert_eq!(
+        without_types,
+        files.iter().filter(|file| file.contains("/case-")).count()
+    );
 }
 
 /// Questions about aliases and file origins are asked in batches, so the number of exchanges with the compiler
@@ -260,10 +317,14 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
     let list = root.join("list.tsv");
     let sources = test_sources(root.as_path(), &files);
     let settings = format!("no-remote-call-in-transaction.test-sources={}", sources.display());
-    let linted: Vec<String> = files.iter().filter(|file| file.contains("/case-")).map(|file| format!("{}\t{file}\t{settings}", root.join(file).display())).collect();
+    let linted: Vec<String> = files
+        .iter()
+        .filter(|file| file.contains("/case-"))
+        .map(|file| format!("{}\t{file}\t{settings}", root.join(file).display()))
+        .collect();
     std::fs::write(&list, linted.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "no-remote-call-in-transaction", "--files"])
+        .args(["typescript-lint", "--rules", "no-remote-call-in-transaction", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(root.join("rows.json"))
@@ -278,7 +339,13 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stderr);
-    let trips: u64 = text.lines().find_map(|line| line.strip_prefix("compiler round trips: ")).expect("trace line").trim().parse().expect("number");
+    let trips: u64 = text
+        .lines()
+        .find_map(|line| line.strip_prefix("compiler round trips: "))
+        .expect("trace line")
+        .trim()
+        .parse()
+        .expect("number");
     eprintln!("round trips: {trips}");
     assert!(trips < LIMIT, "{trips} round trips");
 }

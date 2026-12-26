@@ -1,19 +1,15 @@
-import type { FileKind, LineTable, LocateEntry } from '../locate/locate-types.mts';
-
-export type SpringEntry = LocateEntry & { readonly line: number };
-
-export type SpringDocument = {
-  readonly path: string;
-  readonly main: boolean;
-  readonly entries: readonly SpringEntry[];
-};
+import type {
+  ConfigEntry,
+  ProfiledDocument,
+} from '../../../../adapters/spring/typed/config-types.mts';
+import type { FileKind, LineTable } from '../locate/locate-types.mts';
 
 export type ConfigTarget = {
-  readonly document: SpringDocument;
-  readonly entry: SpringEntry | undefined;
+  readonly document: ProfiledDocument;
+  readonly entry: ConfigEntry | undefined;
   readonly rule: string;
   readonly path: string;
-  readonly documents: readonly SpringDocument[];
+  readonly documents: readonly ProfiledDocument[];
 };
 
 type Plain = { readonly skip?: undefined };

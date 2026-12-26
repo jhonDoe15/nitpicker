@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-production-console.mts';
 
 const tester = typescriptRuleTester();
 const root = '/repo/src/main/composition-root.ts';
@@ -8,7 +7,7 @@ const stream = (name: string) => [{ messageId: 'streamOutsideRoot', data: { stre
 const consoleUse = (reference: string) => [{ messageId: 'consoleCall', data: { reference } }];
 const entry = [{ allowStandardStreams: true }];
 
-tester.run('no-production-console', rule, {
+tester.run('no-production-console', {
   valid: [
     { code: 'logger.info("x");' },
     { code: 'out.write("x"); process.stdin.write("x");' },
@@ -41,6 +40,11 @@ tester.run('no-production-console', rule, {
     { filename: root, code: 'const out = globalThis.process.stdout; run(out, process["stderr"]);' },
   ],
   invalid: [
+    {
+      code: 'console.log("x");',
+      languageOptions: { globals: { console: 'readonly' } },
+      errors: consoleUse('console.log()'),
+    },
     { code: 'console.log("x");', errors: consoleUse('console.log()') },
     { code: 'console["error"]("x");', errors: consoleUse('console.error()') },
     { code: 'console[method]("x");', errors: consoleUse('console[method]()') },
@@ -145,6 +149,11 @@ tester.run('no-production-console', rule, {
       filename: adapter,
       code: 'const p = process; p.stdout.write("x");',
       errors: stream('stdout'),
+    },
+    {
+      filename: adapter,
+      code: '({ ...rest } = process); process.stderr.write("x");',
+      errors: stream('stderr'),
     },
   ],
 });

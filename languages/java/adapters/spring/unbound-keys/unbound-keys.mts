@@ -3,6 +3,7 @@ import { readSpringDocuments } from '../spring-config-files.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { testResourceRoots } from '../spring-profiles.mts';
 import { propertyClassKeys } from './classes/property-classes.mts';
+import { jarReferenceKeys, withJarKeys } from './jars/jar-keys.mts';
 import { knownKeys, unboundKey } from './known-keys.mts';
 import { readClasspathMetadata } from './metadata/classpath-metadata.mts';
 import { referencedKeys, sourcesUnder } from './source-keys.mts';
@@ -35,7 +36,7 @@ function messageOf(written: string, verdict: Verdict): string {
   }
   const fix =
     verdict.replacement === undefined
-      ? `use a key that the ${verdict.prefix ?? ''} properties define.`
+      ? `use a key that the ${String(verdict.prefix)} properties define.`
       : `did you mean ${verdict.replacement}?`;
   return `${written} binds to no property, so Spring ignores it; ${fix} ${UNDECLARED_ROUTE}`;
 }
@@ -56,21 +57,20 @@ function overrideKeys(projectRoot: string, sources: readonly UnboundSource[]): W
   );
 }
 
-function knownIndex({
-  projectRoot,
-  classpath,
-  roots,
-  sources,
-}: KnownIndexInput): KnownIndex | undefined {
+function knownIndex(
+  { projectRoot, classpath, roots, sources }: KnownIndexInput,
+  readsJars: boolean,
+): KnownIndex | undefined {
   const metadata = readClasspathMetadata(
     classpath,
     roots.resources.map((root) => path.join(projectRoot, root)),
   );
+  const source = referencedKeys({ projectRoot, sources, resourceRoots: roots.resources });
   return metadata.boot
     ? knownKeys({
         metadata,
         classes: propertyClassKeys(sources),
-        references: referencedKeys({ projectRoot, sources, resourceRoots: roots.resources }),
+        references: readsJars ? withJarKeys(source, jarReferenceKeys(classpath)) : source,
       })
     : undefined;
 }
@@ -78,22 +78,23 @@ function knownIndex({
 function uniqueByLine(keys: readonly WrittenKey[]): WrittenKey[] {
   const seen = new Set<string>();
   return keys.filter(({ path: file, line, key }) => {
-    const id = `${file}\0${String(line)}\0${judgedKey(key)}`;
+    const id = JSON.stringify([file, line, judgedKey(key)]);
     const fresh = !seen.has(id);
     seen.add(id);
     return fresh;
   });
 }
 
-export function unboundPropertyProblems(
+function problemsOf(
   projectRoot: string,
   { classpath = [], sourceRoots, testSourceRoots, resourceRoots }: UnboundOptions,
+  readsJars: boolean,
 ): SpringProblem[] {
   const testResources = testResourceRoots(testSourceRoots);
   const roots = { resources: [...resourceRoots, ...testResources] };
   const testSources = sourcesUnder(projectRoot, testSourceRoots);
   const sources = [...sourcesUnder(projectRoot, sourceRoots), ...testSources];
-  const index = knownIndex({ projectRoot, classpath, roots, sources });
+  const index = knownIndex({ projectRoot, classpath, roots, sources }, readsJars);
   if (index === undefined) {
     return [];
   }
@@ -101,11 +102,29 @@ export function unboundPropertyProblems(
     ...documentKeys(readSpringDocuments(projectRoot, roots.resources)),
     ...overrideKeys(projectRoot, testSources),
   ];
+  const testWritten = new Set(
+    [
+      ...documentKeys(readSpringDocuments(projectRoot, testResources)),
+      ...overrideKeys(projectRoot, testSources),
+    ].map(({ key }) => judgedKey(key)),
+  );
   return uniqueByLine(written).flatMap(({ path: file, line, key }) => {
     const judged = judgedKey(key);
     const verdict = judged === '' ? undefined : unboundKey(index, judged);
+    const presenceOnly = index.presence.has(judged) && testWritten.has(judged);
+    if (verdict !== undefined && !verdict.removed && presenceOnly) {
+      return [];
+    }
     return verdict === undefined
       ? []
       : [{ path: file, line, key: judged, message: messageOf(key.trim(), verdict) }];
   });
+}
+
+export function unboundPropertyProblems(
+  projectRoot: string,
+  options: UnboundOptions,
+): SpringProblem[] {
+  const found = problemsOf(projectRoot, options, false);
+  return found.length === 0 ? found : problemsOf(projectRoot, options, true);
 }

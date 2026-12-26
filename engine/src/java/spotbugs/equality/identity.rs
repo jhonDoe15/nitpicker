@@ -49,7 +49,12 @@ const COMPARING: &[(&str, &str)] = &[
 ];
 
 fn persistence(names: &[String], kinds: &[&str]) -> bool {
-    let kind = |name: &String| PERSISTENCE.iter().filter_map(|prefix| name.strip_prefix(prefix)).any(|rest| kinds.contains(&rest));
+    let kind = |name: &String| {
+        PERSISTENCE
+            .iter()
+            .filter_map(|prefix| name.strip_prefix(prefix))
+            .any(|rest| kinds.contains(&rest))
+    };
     names.iter().any(kind)
 }
 
@@ -78,20 +83,39 @@ struct Reading {
 pub fn by_design(context: &Context, own: &str, declaring: &ClassInfo) -> bool {
     let index = context.resolver.index;
     // A class below the declaring one with a `hashCode()` of its own hashes what the inherited `equals` leaves out.
-    let mut below = Some(own.to_string());
-    while let Some(name) = below.filter(|name| *name != declaring.name) {
+    for name in index
+        .superclasses(own)
+        .into_iter()
+        .take_while(|name| *name != declaring.name)
+    {
         let Some(info) = index.get(&name) else { return false };
-        if info.methods.iter().any(|method| method.name == "hashCode" && method.parameters.is_empty()) {
+        if info
+            .methods
+            .iter()
+            .any(|method| method.name == "hashCode" && method.parameters.is_empty())
+        {
             return false;
         }
-        below = info.superclass.clone();
     }
-    let Some(reading) = read(context, declaring) else { return false };
-    let keys = |field: &String| index.field(&declaring.name, field).is_some_and(|(_, field)| persistence(&field.annotations, KEYS));
-    let persistent = index.get(own).is_some_and(|info| persistence(&info.class_annotations, PERSISTENT))
+    let Some(reading) = read(context, declaring) else {
+        return false;
+    };
+    let keys = |field: &String| {
+        index
+            .field(&declaring.name, field)
+            .is_some_and(|(_, field)| persistence(&field.annotations, KEYS))
+    };
+    let persistent = index
+        .get(own)
+        .is_some_and(|info| persistence(&info.class_annotations, PERSISTENT))
         && persistence(&declaring.class_annotations, MAPPED)
         && reading.compared.iter().all(keys);
-    let omitted: Vec<Held> = reading.fields.iter().filter(|(field, _)| !reading.compared.contains(*field)).map(|(_, held)| *held).collect();
+    let omitted: Vec<Held> = reading
+        .fields
+        .iter()
+        .filter(|(field, _)| !reading.compared.contains(*field))
+        .map(|(_, held)| *held)
+        .collect();
     let own = reading.compared.iter().all(|field| reading.fields.contains_key(field));
     let keyed = reading.exact && own && omitted.contains(&Held::State) && !omitted.contains(&Held::Unknown);
     !reading.compared.is_empty() && (persistent || keyed)
@@ -102,26 +126,41 @@ fn read(context: &Context, declaring: &ClassInfo) -> Option<Reading> {
         return read_in(context, *class, &declaring.name);
     }
     let within = |other: &Context| read_in(other, *other.classes.get(&declaring.name)?, &declaring.name);
-    context.elsewhere.within(context.project, &declaring.name, within).flatten()
+    context
+        .elsewhere
+        .within(context.project, &declaring.name, within)
+        .flatten()
 }
 
 fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Reading> {
-    let members = class.child_by_field_name("body").map(named_children).unwrap_or_default();
-    let instance = members.iter().filter(|member| member.kind() == "field_declaration" && !has_modifier(**member, "static"));
+    let members = class.child_by_field_name("body").map_or_default(named_children);
+    let instance = members
+        .iter()
+        .filter(|member| member.kind() == "field_declaration" && !has_modifier(**member, "static"));
     let names: Vec<String> = instance
         .filter(|member| !has_modifier(**member, "transient"))
         .flat_map(|member| declarators(*member))
-        .filter_map(|declarator| declarator.child_by_field_name("name").map(|written| context.text(written).to_string()))
+        .filter_map(|declarator| {
+            declarator
+                .child_by_field_name("name")
+                .map(|written| context.text(written).to_string())
+        })
         .collect();
     let equals = members.iter().find(|member| {
         let parameters = member.child_by_field_name("parameters");
-        let named = member.child_by_field_name("name").is_some_and(|written| context.text(written) == "equals");
+        let named = member
+            .child_by_field_name("name")
+            .is_some_and(|written| context.text(written) == "equals");
         member.kind() == "method_declaration" && named && takes(&context.resolver.parameters(parameters).0, OBJECT)
     });
     let equals = equals?;
     let body = equals.child_by_field_name("body")?;
     let argument = argument_names(context, *equals, body);
-    let mut reading = Reading { compared: HashSet::new(), exact: false, fields: HashMap::new() };
+    let mut reading = Reading {
+        compared: HashSet::new(),
+        exact: false,
+        fields: HashMap::new(),
+    };
     let mut closed = true;
     walk(body, |node| {
         reading.exact |= compares_classes(context, &argument, node);
@@ -133,8 +172,14 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
                 None => closed &= comparing(context, node),
             },
             "identifier" | "field_access" => {
-                let Some((holder, field)) = super::super::fields::field_key(context, node) else { return };
-                let constant = context.resolver.index.field(&holder, &field).is_some_and(|(_, found)| found.flags & flag::STATIC != 0);
+                let Some((holder, field)) = super::super::fields::field_key(context, node) else {
+                    return;
+                };
+                let constant = context
+                    .resolver
+                    .index
+                    .field(&holder, &field)
+                    .is_some_and(|(_, found)| found.flags & flag::STATIC != 0);
                 if holder == name {
                     reading.compared.extend((!constant).then_some(field));
                 } else {
@@ -144,15 +189,19 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
             _ => {}
         }
     });
-    reading.fields = held(context, class, &members, name, names, &reading.compared);
+    reading.fields = held(context, class, &members, name, &names, &reading.compared);
     closed.then_some(reading)
 }
 
 /// A call `equals` makes only to compare: one of `COMPARING`, or `equals(Object)` on a value other than `this` or
 /// `super`, as the call resolves.
 fn comparing(context: &Context, call: Node) -> bool {
-    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
-    let value = call.child_by_field_name("object").is_some_and(|object| !matches!(object.kind(), "this" | "super"));
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return false;
+    };
+    let value = call
+        .child_by_field_name("object")
+        .is_some_and(|object| !matches!(object.kind(), "this" | "super"));
     let equals = value && resolved.method.name == "equals" && takes(&resolved.method.parameters, OBJECT);
     equals || COMPARING.contains(&(resolved.declaring.as_str(), resolved.method.name.as_str()))
 }
@@ -178,9 +227,21 @@ const VALUES: &[&str] = &[
 /// every left-out field unknown. A left-out field then holds state when it is private or final and the class
 /// writes it with `=` from a parameter its method uses nowhere else; a write in `hashCode()` or `toString()` is a
 /// cache; any other write leaves it unknown.
-fn held<'a>(context: &Context<'a>, class: Node<'a>, members: &[Node<'a>], name: &str, names: Vec<String>, compared: &HashSet<String>) -> HashMap<String, Held> {
+fn held<'a>(
+    context: &Context<'a>,
+    class: Node<'a>,
+    members: &[Node<'a>],
+    name: &str,
+    names: &[String],
+    compared: &HashSet<String>,
+) -> HashMap<String, Held> {
     let index = context.resolver.index;
-    let declared = |field: &str| index.field(name, field).filter(|(owner, _)| owner.name == name).map(|(_, found)| found);
+    let declared = |field: &str| {
+        index
+            .field(name, field)
+            .filter(|(owner, _)| owner.name == name)
+            .map(|(_, found)| found)
+    };
     let sealed = |field: &str| declared(field).is_some_and(|found| found.is_private || found.flags & flag::FINAL != 0);
     let value = |field: &str| {
         declared(field).is_some_and(|found| match &found.kind {
@@ -192,19 +253,34 @@ fn held<'a>(context: &Context<'a>, class: Node<'a>, members: &[Node<'a>], name: 
     let mut closed = compared.iter().all(|field| sealed(field) && value(field));
     for member in members.iter().filter(|member| member.kind() == "field_declaration") {
         for declarator in declarators(*member) {
-            let field = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-            let initial = declarator.child_by_field_name("value").filter(|_| compared.contains(field));
+            let field = declarator
+                .child_by_field_name("name")
+                .map_or_default(|name| context.text(name));
+            let initial = declarator
+                .child_by_field_name("value")
+                .filter(|_| compared.contains(field));
             closed &= initial.is_none_or(|initial| literal(unwrap(initial)));
         }
     }
-    let own = |node: Node| super::super::fields::field_key(context, node).filter(|(holder, _)| holder == name).map(|(_, field)| field);
+    let own = |node: Node| {
+        super::super::fields::field_key(context, node)
+            .filter(|(holder, _)| holder == name)
+            .map(|(_, field)| field)
+    };
     let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
-    let Some(body) = class.child_by_field_name("body") else { return HashMap::new() };
+    let Some(body) = class.child_by_field_name("body") else {
+        return HashMap::new();
+    };
     walk(body, |node| {
         let (target, written) = match node.kind() {
             "assignment_expression" => {
-                let plain = node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=");
-                (node.child_by_field_name("left"), node.child_by_field_name("right").filter(|_| plain).map(unwrap))
+                let plain = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| operator.kind() == "=");
+                (
+                    node.child_by_field_name("left"),
+                    node.child_by_field_name("right").filter(|_| plain).map(unwrap),
+                )
             }
             "update_expression" => (named_children(node).into_iter().next(), None),
             _ => return,
@@ -213,13 +289,18 @@ fn held<'a>(context: &Context<'a>, class: Node<'a>, members: &[Node<'a>], name: 
         let Some(field) = own(target) else { return };
         let (member, nested) = enclosing(body, node);
         let written = written.filter(|_| !nested);
-        let stored = written.is_some_and(|written| member.is_some_and(|member| sole_parameter(context, member, written)));
+        let stored =
+            written.is_some_and(|written| member.is_some_and(|member| sole_parameter(context, member, written)));
         if compared.contains(&field) {
             closed &= stored || written.is_some_and(literal);
         } else if let Some(kinds) = writes.get_mut(&field) {
             let cache = member.is_some_and(|member| {
-                let named = member.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "hashCode" | "toString"));
-                let bare = member.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() == 0);
+                let named = member
+                    .child_by_field_name("name")
+                    .is_some_and(|name| matches!(context.text(name), "hashCode" | "toString"));
+                let bare = member
+                    .child_by_field_name("parameters")
+                    .is_some_and(|list| list.named_child_count() == 0);
                 member.kind() == "method_declaration" && named && bare
             });
             kinds.push(if cache {
@@ -258,7 +339,10 @@ fn enclosing<'a>(body: Node<'a>, node: Node<'a>) -> (Option<Node<'a>>, bool) {
         if parent.id() == body.id() {
             return (Some(current), nested);
         }
-        nested |= matches!(current.kind(), "lambda_expression" | "class_body" | "enum_body" | "interface_body");
+        nested |= matches!(
+            current.kind(),
+            "lambda_expression" | "class_body" | "enum_body" | "interface_body"
+        );
         current = parent;
     }
     (None, nested)
@@ -266,15 +350,28 @@ fn enclosing<'a>(body: Node<'a>, node: Node<'a>) -> (Option<Node<'a>>, bool) {
 
 /// Whether `value` is a bare parameter of `member` (a method or constructor) that appears nowhere else in its body.
 fn sole_parameter(context: &Context, member: Node, value: Node) -> bool {
-    let named = value.kind() == "identifier" && matches!(member.kind(), "method_declaration" | "constructor_declaration");
-    let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let parameter = named && list.iter().filter_map(|parameter| parameter.child_by_field_name("name")).any(|name| context.text(name) == context.text(value));
-    let Some(body) = member.child_by_field_name("body").filter(|_| parameter) else { return false };
+    let named =
+        value.kind() == "identifier" && matches!(member.kind(), "method_declaration" | "constructor_declaration");
+    let list = member.child_by_field_name("parameters").map_or_default(named_children);
+    let parameter = named
+        && list
+            .iter()
+            .filter_map(|parameter| parameter.child_by_field_name("name"))
+            .any(|name| context.text(name) == context.text(value));
+    let Some(body) = member.child_by_field_name("body").filter(|_| parameter) else {
+        return false;
+    };
     let mut uses = 0;
     walk(body, |node| {
         let member_name = node.parent().is_some_and(|parent| {
-            let field = parent.kind() == "field_access" && parent.child_by_field_name("field").is_some_and(|field| field.id() == node.id());
-            let method = parent.kind() == "method_invocation" && parent.child_by_field_name("name").is_some_and(|name| name.id() == node.id());
+            let field = parent.kind() == "field_access"
+                && parent
+                    .child_by_field_name("field")
+                    .is_some_and(|field| field.id() == node.id());
+            let method = parent.kind() == "method_invocation"
+                && parent
+                    .child_by_field_name("name")
+                    .is_some_and(|name| name.id() == node.id());
             field || method
         });
         uses += usize::from(node.kind() == "identifier" && !member_name && context.text(node) == context.text(value));
@@ -284,18 +381,30 @@ fn sole_parameter(context: &Context, member: Node, value: Node) -> bool {
 
 /// The field a call without arguments to a method of `class` reads, when its whole body is `return field;`.
 fn getter(context: &Context, class: Node, call: Node) -> Option<String> {
-    let none = call.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0);
+    let none = call
+        .child_by_field_name("arguments")
+        .is_some_and(|list| list.named_child_count() == 0);
     let resolved = context.resolver.resolve_call(call).filter(|_| none)?;
-    let owner = context.classes.get(&resolved.declaring).filter(|owner| owner.id() == class.id())?;
-    let members = owner.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let owner = context
+        .classes
+        .get(&resolved.declaring)
+        .filter(|owner| owner.id() == class.id())?;
+    let members = owner.child_by_field_name("body").map_or_default(named_children);
     let method = members.into_iter().find(|member| {
-        let named = member.child_by_field_name("name").is_some_and(|name| context.text(name) == resolved.method.name);
-        let bare = member.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() == 0);
+        let named = member
+            .child_by_field_name("name")
+            .is_some_and(|name| context.text(name) == resolved.method.name);
+        let bare = member
+            .child_by_field_name("parameters")
+            .is_some_and(|list| list.named_child_count() == 0);
         member.kind() == "method_declaration" && named && bare
     })?;
-    let statements = method.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let statements = method.child_by_field_name("body").map_or_default(named_children);
     let [statement] = statements[..] else { return None };
-    let value = named_children(statement).into_iter().next().filter(|_| statement.kind() == "return_statement")?;
+    let value = named_children(statement)
+        .into_iter()
+        .next()
+        .filter(|_| statement.kind() == "return_statement")?;
     let (holder, field) = super::super::fields::field_key(context, unwrap(value))?;
     (resolved.declaring == holder).then_some(field)
 }
@@ -310,13 +419,23 @@ enum Side {
 
 fn class_call(context: &Context, argument: &HashSet<String>, node: Option<Node>) -> Option<Side> {
     let node = node.map(unwrap).filter(|node| node.kind() == "method_invocation")?;
-    let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getClass");
-    let bare = node.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0);
+    let named = node
+        .child_by_field_name("name")
+        .is_some_and(|name| context.text(name) == "getClass");
+    let bare = node
+        .child_by_field_name("arguments")
+        .is_some_and(|list| list.named_child_count() == 0);
     if !(named && bare) {
         return None;
     }
-    let Some(object) = node.child_by_field_name("object").map(unwrap) else { return Some(Side::Receiver) };
-    let object = if object.kind() == "cast_expression" { object.child_by_field_name("value").map(unwrap)? } else { object };
+    let Some(object) = node.child_by_field_name("object").map(unwrap) else {
+        return Some(Side::Receiver);
+    };
+    let object = if object.kind() == "cast_expression" {
+        object.child_by_field_name("value").map(unwrap)?
+    } else {
+        object
+    };
     match object.kind() {
         "this" => Some(Side::Receiver),
         "identifier" if argument.contains(context.text(object)) => Some(Side::Argument),
@@ -328,29 +447,61 @@ fn class_call(context: &Context, argument: &HashSet<String>, node: Option<Node>)
 /// on the argument: only objects of one class are equal.
 fn compares_classes(context: &Context, argument: &HashSet<String>, node: Node) -> bool {
     let (left, right) = match node.kind() {
-        "binary_expression" if matches!(node.child_by_field_name("operator").map(|operator| operator.kind()), Some("==" | "!=")) => {
+        "binary_expression"
+            if matches!(
+                node.child_by_field_name("operator").map(|operator| operator.kind()),
+                Some("==" | "!=")
+            ) =>
+        {
             (node.child_by_field_name("left"), node.child_by_field_name("right"))
         }
-        "method_invocation" if node.child_by_field_name("name").is_some_and(|name| context.text(name) == "equals") => {
-            (node.child_by_field_name("object"), node.child_by_field_name("arguments").and_then(|list| list.named_child(0)))
+        "method_invocation"
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "equals") =>
+        {
+            (
+                node.child_by_field_name("object"),
+                node.child_by_field_name("arguments")
+                    .and_then(|list| list.named_child(0)),
+            )
         }
         _ => return false,
     };
-    let sides = [class_call(context, argument, left), class_call(context, argument, right)];
+    let sides = [
+        class_call(context, argument, left),
+        class_call(context, argument, right),
+    ];
     sides.contains(&Some(Side::Receiver)) && sides.contains(&Some(Side::Argument))
 }
 
 /// The names that stand for the argument of `equals`: its parameter and every local initialized with a cast of it.
 fn argument_names(context: &Context, equals: Node, body: Node) -> HashSet<String> {
-    let list = equals.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let mut names: HashSet<String> = list.iter().filter_map(|parameter| parameter.child_by_field_name("name")).map(|name| context.text(name).to_string()).collect();
+    let list = equals.child_by_field_name("parameters").map_or_default(named_children);
+    let mut names: HashSet<String> = list
+        .iter()
+        .filter_map(|parameter| parameter.child_by_field_name("name"))
+        .map(|name| context.text(name).to_string())
+        .collect();
     let parameter = names.clone();
     walk(body, |node| {
-        let Some(value) = node.child_by_field_name("value").map(unwrap).filter(|_| node.kind() == "variable_declarator") else { return };
+        let Some(value) = node
+            .child_by_field_name("value")
+            .map(unwrap)
+            .filter(|_| node.kind() == "variable_declarator")
+        else {
+            return;
+        };
         let cast = value.kind() == "cast_expression"
-            && value.child_by_field_name("value").map(unwrap).is_some_and(|inner| inner.kind() == "identifier" && parameter.contains(context.text(inner)));
+            && value
+                .child_by_field_name("value")
+                .map(unwrap)
+                .is_some_and(|inner| inner.kind() == "identifier" && parameter.contains(context.text(inner)));
         if cast {
-            names.extend(node.child_by_field_name("name").map(|name| context.text(name).to_string()));
+            names.extend(
+                node.child_by_field_name("name")
+                    .map(|name| context.text(name).to_string()),
+            );
         }
     });
     names

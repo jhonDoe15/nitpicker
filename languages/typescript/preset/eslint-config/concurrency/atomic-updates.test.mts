@@ -2,13 +2,17 @@ import { parseForESLint, type ParserOptions } from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { routedEslintFields } from '../../../adapters/hints/eslint-hints.mts';
+import { routedEslintFields } from '../../../adapters/hints/test-support/hint-input.mts';
 import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
-import { applyJavascriptDialect, applyRuleExceptions } from '../typed/policy-views.mts';
-import { hintInput } from '../typed/hints/hint-input.mts';
+import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
+import { applyRuleExceptions } from '../exceptions.mts';
 import { atomicUpdateConfigFor } from './atomic-updates.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+import { ruleMessages } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
+import { namedMessage } from '../../eslint-plugin/test-support/engine-cases/message-ids.mts';
 
 const rule = 'nitpicker/require-atomic-updates';
+const texts = ruleMessages('require-atomic-updates');
 const parser = { languageOptions: { parser: tseslint.parser } };
 const config = [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...parser }];
 const javascriptLayout = resolveLayout({}, [], { javascript: true });
@@ -22,9 +26,12 @@ function messages(
   entries: Linter.Config[] = config,
   filename = 'src/main/update.ts',
 ) {
-  return new Linter()
-    .verify(code, entries, { filename })
-    .map(({ ruleId, messageId }) => ({ ruleId, messageId }));
+  return verifyOnEngine(new Linter(), { code, config: entries, filename }).map(
+    ({ ruleId, message }) => ({
+      ruleId,
+      messageId: namedMessage(texts, message)?.messageId,
+    }),
+  );
 }
 
 const propertyUpdate = 'export async function update(state, load) { state.total += await load(); }';
@@ -285,7 +292,11 @@ describe('atomic updates', () => {
   it('explains the mechanism, the remediation and the exception route', () => {
     const text =
       'Possible race condition: `state.total` might be assigned based on an outdated state of `state`.';
-    const { message } = routedEslintFields(hintInput(rule, text, 'src/main/update.ts'));
+    const { message } = routedEslintFields({
+      ruleId: rule,
+      text,
+      relativePath: 'src/main/update.ts',
+    });
     expect(message).toBe(
       `${text} Another call can change it during the \`await\`, and this write then overwrites that change. ` +
         'Await the new value into a local first and then read and write the shared state in one step with no ' +

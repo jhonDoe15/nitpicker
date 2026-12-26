@@ -1,9 +1,10 @@
 import type TypeScript from 'typescript';
-import { ts, chainOf } from '../../syntax/typed.mts';
+import { ts, chainOf, chainEnd } from '../../syntax/typed.mts';
 import { isClosure, isWrapper, isWrite, lineOf, unwrap } from '../../syntax/nodes.mts';
 import { isOwnerThis, localKey } from '../scope.mts';
 import { branchesOf } from './branches.mts';
 import { mutationOfCall } from './mutation.mts';
+import { placeOf } from '../statements.mts';
 import { targetSite, valueSite } from './targets.mts';
 import type { Fact, Scope, Site } from '../../design-types.mts';
 
@@ -40,16 +41,8 @@ function receiverKey(scope: Scope, expression: Node): string | undefined {
 }
 
 function calleeReceiver(scope: Scope, node: Node): string | undefined {
-  if (ts.isPropertyAccessExpression(node)) {
-    return receiverKey(scope, node.expression);
-  }
-  if (!ts.isCallExpression(node)) {
-    return undefined;
-  }
-  const callee = unwrap(node.expression);
-  const isMemberCall =
-    ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee);
-  return isMemberCall ? receiverKey(scope, callee.expression) : undefined;
+  const callee = ts.isCallExpression(node) ? unwrap(node.expression) : node;
+  return ts.isPropertyAccessExpression(callee) ? receiverKey(scope, callee.expression) : undefined;
 }
 
 function callLine(node: CallNode | TypeScript.PropertyAccessExpression): number {
@@ -82,15 +75,27 @@ function hasInstanceReceiver(site: Site): boolean {
   );
 }
 
-function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpression, site: Site) {
+function receiverFacts(
+  scope: Scope,
+  node: CallNode | TypeScript.PropertyAccessExpression,
+  site: Site,
+): { receiver?: string; statement?: string } {
   const receiver = hasInstanceReceiver(site) ? calleeReceiver(scope, node) : undefined;
+  if (receiver === undefined) {
+    return {};
+  }
+  const statement = placeOf(node);
+  return statement === undefined ? { receiver } : { receiver, statement };
+}
+
+function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpression, site: Site) {
   const isValue = ts.isCallExpression(node) || ts.isPropertyAccessExpression(node);
   const mutation = isValue ? mutationOfCall(scope, node) : undefined;
   const branch = branchesOf(scope, node);
   return {
     target: site.id,
     line: callLine(node),
-    ...(receiver === undefined ? {} : { receiver }),
+    ...receiverFacts(scope, node, site),
     ...(isInFinally(node, scope.site.node) ? { cleanup: true } : {}),
     ...(branch.length === 0 ? {} : { branch }),
     ...(mutation === undefined ? {} : { mutation }),
@@ -131,7 +136,7 @@ function disposalCall(
     fact: {
       target: site.id,
       line: lineOf(declaration),
-      ...(receiver === undefined ? {} : { receiver }),
+      ...(receiver && { receiver }),
       cleanup: true,
     },
   };
@@ -144,9 +149,9 @@ function usingCalls(scope: Scope): Counted[] {
 }
 
 function isCallee(node: Node): boolean {
-  const value =
-    chainOf(node, (current) => (isWrapper(current.parent) ? current.parent : undefined)).at(-1) ??
-    node;
+  const value = chainEnd(node, (current) =>
+    isWrapper(current.parent) ? current.parent : undefined,
+  );
   const { parent } = value;
   return (
     (ts.isCallExpression(parent) || ts.isNewExpression(parent) || ts.isDecorator(parent)) &&

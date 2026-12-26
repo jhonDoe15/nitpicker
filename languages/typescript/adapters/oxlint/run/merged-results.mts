@@ -1,9 +1,16 @@
-import type { LintResult } from '../plan/oxlint-shapes.mts';
+import type { LintResult, OxlintPlan, Translation } from '../plan/oxlint-shapes.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { messageIdResolver } from '../oxlint-translation.mts';
 
 export function mergeResults(results: readonly LintResult[]): LintResult[] {
   const byFile = new Map<string, LintResult['messages'][number][]>();
   for (const result of results) {
-    byFile.set(result.filePath, [...(byFile.get(result.filePath) ?? []), ...result.messages]);
+    const messages = byFile.get(result.filePath);
+    if (messages === undefined) {
+      byFile.set(result.filePath, [...result.messages]);
+    } else {
+      appendAll(messages, result.messages);
+    }
   }
   return [...byFile]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -20,4 +27,22 @@ function byPosition(
     String(left.ruleId).localeCompare(String(right.ruleId)) ||
     left.message.localeCompare(right.message)
   );
+}
+
+export function namingOf(
+  plan: OxlintPlan,
+  ruleNames: Translation['ruleNames'],
+  neutralized: ReadonlyMap<string, ReadonlySet<string>>,
+): {
+  readonly ruleNames: Translation['ruleNames'];
+  readonly messageIdOf: ReturnType<typeof messageIdResolver>;
+  readonly ruleMessages: OxlintPlan['ruleMessages'];
+  readonly neutralized: ReadonlyMap<string, ReadonlySet<string>>;
+} {
+  return {
+    ruleNames,
+    messageIdOf: messageIdResolver(plan.ruleMessages),
+    ruleMessages: plan.ruleMessages,
+    neutralized,
+  };
 }

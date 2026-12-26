@@ -7,8 +7,9 @@ use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-static SERVER_MODULES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:node:)?(?:https?|net|http2)$|^(?:express|koa|connect|polka|restify)$").expect("pattern"));
+static SERVER_MODULES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:node:)?(?:https?|net|http2)$|^(?:express|koa|connect|polka|restify)$").expect("pattern")
+});
 const FACTORIES: [&str; 2] = ["createServer", "createSecureServer"];
 const CONSTRUCTORS: [&str; 2] = ["Koa", "Server"];
 const CHAINED: [&str; 8] = ["use", "get", "post", "put", "delete", "set", "on", "once"];
@@ -40,14 +41,29 @@ pub fn server_bindings(context: &Context) -> Bindings {
     for node in context.semantic.nodes().iter() {
         match node.kind() {
             AstKind::ImportDeclaration(import) => {
-                let Some(source) = import.source.value.as_str() else { continue };
+                let Some(source) = import.source.value.as_str() else {
+                    continue;
+                };
                 bindings.modules.insert(source.to_string());
                 if SERVER_MODULES.is_match(source) {
-                    bindings.names.extend(import.specifiers.iter().flatten().map(|specifier| local_name(specifier).to_string()));
+                    bindings.names.extend(
+                        import
+                            .specifiers
+                            .iter()
+                            .flatten()
+                            .map(|specifier| local_name(specifier).to_string()),
+                    );
                 }
             }
-            AstKind::CallExpression(call) if matches!(call.callee.without_parentheses(), Expression::Identifier(callee) if callee.name == "require") => {
-                let Some(source) = literal_argument(call.arguments.first()) else { continue };
+            AstKind::CallExpression(call)
+                if matches!(
+                    call.callee.without_parentheses(),
+                    Expression::Identifier(callee) if callee.name == "require"
+                ) =>
+            {
+                let Some(source) = literal_argument(call.arguments.first()) else {
+                    continue;
+                };
                 if let AstKind::VariableDeclarator(declarator) = parent(context, node.id()).kind()
                     && let BindingPattern::BindingIdentifier(name) = &declarator.id
                     && SERVER_MODULES.is_match(&source)
@@ -82,7 +98,12 @@ pub fn callee_name<'a>(callee: &Expression<'a>) -> Option<&'a str> {
 }
 
 fn is_bound(callee: &Expression, names: &HashSet<String>) -> bool {
-    let named = |expression: &Expression| matches!(expression, Expression::Identifier(identifier) if names.contains(identifier.name.as_str()));
+    let named = |expression: &Expression| {
+        matches!(
+            expression,
+            Expression::Identifier(identifier) if names.contains(identifier.name.as_str())
+        )
+    };
     named(callee) || object_of(callee).is_some_and(|object| named(object.without_parentheses()))
 }
 
@@ -93,12 +114,14 @@ enum Step<'a> {
 
 fn initializer<'a>(context: &Context<'a, '_>, identifier: &Expression<'a>) -> Step<'a> {
     let scoping = context.semantic.scoping();
-    let init = symbol_of(context, identifier).filter(|symbol| scoping.symbol_redeclarations(*symbol).is_empty()).and_then(|symbol| {
-        match context.semantic.nodes().kind(scoping.symbol_declaration(symbol)) {
-            AstKind::VariableDeclarator(declarator) => declarator.init.as_ref(),
-            _ => None,
-        }
-    });
+    let init = symbol_of(context, identifier)
+        .filter(|symbol| scoping.symbol_redeclarations(*symbol).is_empty())
+        .and_then(
+            |symbol| match context.semantic.nodes().kind(scoping.symbol_declaration(symbol)) {
+                AstKind::VariableDeclarator(declarator) => declarator.init.as_ref(),
+                _ => None,
+            },
+        );
     init.map_or(Step::Server(false), Step::Follow)
 }
 
@@ -106,7 +129,9 @@ fn next_step<'a>(context: &Context<'a, '_>, expression: &'a Expression<'a>, name
     match expression {
         Expression::NewExpression(created) => {
             let callee = created.callee.without_parentheses();
-            Step::Server(is_bound(callee, names) && callee_name(callee).is_some_and(|name| CONSTRUCTORS.contains(&name)))
+            Step::Server(
+                is_bound(callee, names) && callee_name(callee).is_some_and(|name| CONSTRUCTORS.contains(&name)),
+            )
         }
         Expression::CallExpression(call) => {
             let callee = call.callee.without_parentheses();
@@ -140,8 +165,14 @@ pub fn is_server<'a>(context: &Context<'a, '_>, start: &'a Expression<'a>, names
 pub fn creation_arguments<'a>(context: &Context<'a, '_>, receiver: &'a Expression<'a>) -> &'a [Argument<'a>] {
     let made = match receiver {
         Expression::Identifier(_) => symbol_of(context, receiver).and_then(|symbol| {
-            match context.semantic.nodes().kind(context.semantic.scoping().symbol_declaration(symbol)) {
-                AstKind::VariableDeclarator(declarator) => declarator.init.as_ref().map(Expression::without_parentheses),
+            match context
+                .semantic
+                .nodes()
+                .kind(context.semantic.scoping().symbol_declaration(symbol))
+            {
+                AstKind::VariableDeclarator(declarator) => {
+                    declarator.init.as_ref().map(Expression::without_parentheses)
+                }
                 _ => None,
             }
         }),

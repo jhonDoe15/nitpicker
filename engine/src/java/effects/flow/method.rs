@@ -2,11 +2,16 @@
 //! frames come from the shared class; the name, the external flag and the loops belong to the module view.
 use super::loops::Loop;
 use crate::java::bytecode::class::{ACC_STATIC, Method};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ARETURN, ARRAYLENGTH, ASTORE, ATHROW, CHECKCAST, DCMPG, DREM, DRETURN, DSTORE, FRETURN, FSTORE, GETFIELD, I2L,
+    IADD, IALOAD, IASTORE, IF_ACMPNE, IF_ICMPEQ, IFEQ, IFLE, IFNONNULL, IFNULL, INEG, INSTANCEOF, INVOKESTATIC,
+    IRETURN, ISHL, ISTORE, L2I, LCMP, LNEG, LOOKUPSWITCH, LRETURN, LSTORE, LXOR, MONITORENTER, MONITOREXIT, PUTFIELD,
+    PUTSTATIC, SALOAD, SASTORE, SWAP, TABLESWITCH,
+};
 use crate::java::bytecode::code::{Insn, InvokeDynamic, NOT_IN_LIST, Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::classes::store::Loaded;
+use crate::java::effects::classes::{index::ClassIndex, store::Loaded};
 use crate::java::effects::frames::{Analysis, Frames};
 use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
@@ -26,7 +31,11 @@ impl Budget {
     pub fn begin(seconds: i64) -> Budget {
         let nanoseconds = (if seconds > 0 { seconds } else { 240 }).wrapping_mul(1_000_000_000);
         let limit = u64::try_from(nanoseconds).ok().map(Duration::from_nanos);
-        Budget { start: Instant::now(), limit, oversized: Cell::new(0) }
+        Budget {
+            start: Instant::now(),
+            limit,
+            oversized: Cell::new(0),
+        }
     }
 
     pub fn expired(&self) -> bool {
@@ -46,9 +55,9 @@ pub struct MethodFlow {
     pub id: usize,
     pub owner: Arc<Loaded>,
     pub method: usize,
-    pub file: String,
-    pub name: String,
     pub external: bool,
+    pub(super) index: Rc<ClassIndex>,
+    pub(super) name: OnceCell<String>,
     budget: Rc<Budget>,
     asked: OnceCell<bool>,
     pub(super) loops: OnceCell<Rc<[Loop]>>,
@@ -59,12 +68,20 @@ impl MethodFlow {
         id: usize,
         owner: Arc<Loaded>,
         method: usize,
-        name: String,
-        external: bool,
+        index: Rc<ClassIndex>,
         budget: Rc<Budget>,
     ) -> MethodFlow {
-        let file = owner.lines().file().or(owner.class.source_file.as_deref()).unwrap_or("").to_string();
-        MethodFlow { id, owner, method, file, name, external, budget, asked: OnceCell::new(), loops: OnceCell::new() }
+        MethodFlow {
+            id,
+            external: index.is_external(&owner.class.name),
+            owner,
+            method,
+            index,
+            name: OnceCell::new(),
+            budget,
+            asked: OnceCell::new(),
+            loops: OnceCell::new(),
+        }
     }
 
     pub fn def(&self) -> &Method {
@@ -96,6 +113,11 @@ impl MethodFlow {
         self.insn(index).is_some_and(|insn| insn.opcode == opcode)
     }
 
+    /// Whether the instruction calls a method of one of these names.
+    pub fn calls_one_of(&self, index: usize, names: &[&str]) -> bool {
+        self.call(index).is_some_and(|call| names.contains(&&*call.name))
+    }
+
     /// The method of a `MethodInsnNode`.
     pub fn call(&self, index: usize) -> Option<&Arc<Member>> {
         match &self.insn(index)?.operand {
@@ -110,6 +132,12 @@ impl MethodFlow {
             Operand::Field(member) => Some(member),
             _ => None,
         }
+    }
+
+    /// Whether an instruction stores into this field.
+    pub fn stores_to(&self, index: usize, field: &Member) -> bool {
+        let is_same = |put: &Arc<Member>| put.owner == field.owner && put.name == field.name;
+        (self.is(index, PUTFIELD) || self.is(index, PUTSTATIC)) && self.field(index).is_some_and(is_same)
     }
 
     pub fn dynamic(&self, index: usize) -> Option<&Arc<InvokeDynamic>> {
@@ -157,10 +185,6 @@ impl MethodFlow {
         self.frames().is_some()
     }
 
-    pub fn kotlin(&self) -> bool {
-        self.file.ends_with(".kt")
-    }
-
     pub fn line(&self, index: usize) -> i32 {
         self.owner.method_lines(self.method).get(index).copied().unwrap_or(0)
     }
@@ -177,6 +201,18 @@ impl MethodFlow {
         (size > 0).then(|| frames.stack(index, size - 1))
     }
 
+    /// Whether nothing is on the operand stack before the node.
+    pub fn stack_empty(&self, index: usize) -> bool {
+        self.frames().is_none_or(|frames| frames.stack_size(index) == 0)
+    }
+
+    /// The value under the top of the operand stack before the node.
+    pub fn below_top(&self, index: usize) -> Option<Sources<'_>> {
+        let frames = self.frames()?;
+        let below = frames.stack_size(index).checked_sub(2)?;
+        Some(frames.stack(index, below))
+    }
+
     /// The producers of the local a load, store or `iinc` names; `None` without a frame.
     pub fn local(&self, index: usize) -> Option<Sources<'_>> {
         self.frames()?.local(index)
@@ -184,12 +220,16 @@ impl MethodFlow {
 
     /// The values the instruction takes from the stack, first pushed first.
     pub fn operands(&self, index: usize) -> Vec<Sources<'_>> {
-        let (Some(frames), Some(insn)) = (self.frames(), self.insn(index)) else { return Vec::new() };
+        let (Some(frames), Some(insn)) = (self.frames(), self.insn(index)) else {
+            return Vec::new();
+        };
         let (count, size) = (consumed(insn), frames.stack_size(index));
         if !frames.reached(index) || count > size {
             return Vec::new();
         }
-        (size - count..size).map(|position| frames.stack(index, position)).collect()
+        (size - count..size)
+            .map(|position| frames.stack(index, position))
+            .collect()
     }
 
     pub fn argument(&self, call: usize, argument: usize) -> Option<Sources<'_>> {

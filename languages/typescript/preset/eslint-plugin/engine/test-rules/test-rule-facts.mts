@@ -1,15 +1,25 @@
+import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
 import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
-import { readLayout } from '../../rules/typed/policy-views.mts';
-import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
+import { readLayout } from '../../../head-policy.mts';
+import path from 'node:path';
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
-import { productionModulePath } from '../../test-isolation/production-source.mts';
-import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
+import { loadsProductionModule } from '../../test-isolation/production-source.mts';
+import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
 import { kebab } from '../fact-builders.mts';
 import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
 import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
+
+function isProductionModule(filename: string, source: string): boolean {
+  if (!source.startsWith('.')) {
+    return readLayout().sourceRootOf(source) !== undefined;
+  }
+  const resolved = path.resolve(path.dirname(filename), source).replaceAll('\\', '/');
+  const projectRelative = readLayout().sourcePathOf(resolved);
+  return projectRelative !== undefined && !readLayout().isTestFile(projectRelative);
+}
 
 const TOP_LEVEL_TEST_CALL = /^\s*(?:describe|suite|context|it|test|specify|xit|fit|xtest)\b/mu;
 
@@ -31,9 +41,8 @@ function optionJson(options: readonly unknown[], name: string): string {
   return JSON.stringify(Reflect.get(Object(options[0]), name) ?? null);
 }
 
-function isIntegrationTest(filename: string): boolean {
-  const normalized = filename.replaceAll('\\', '/');
-  return readLayout().testRoots.some((root) => normalized.includes(`/${root}/integration/`));
+function isIntegrationTest(filename: string, cwd: string): boolean {
+  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration', cwd });
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {
@@ -47,8 +56,8 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'integration-test-uses-approved-harness',
     {
-      facts: (filename, options) => ({
-        integration: String(isIntegrationTest(filename)),
+      facts: (filename, options, { root }) => ({
+        integration: String(isIntegrationTest(filename, root)),
         'approved-functions': optionJson(options, 'approvedFunctions'),
         'approved-subprocesses': optionJson(options, 'approvedSubprocesses'),
       }),
@@ -107,8 +116,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     'no-production-imports-in-setup-files',
     {
       conditions: {
-        'production-module': (value, filename) =>
-          productionModulePath(value, filename) !== undefined,
+        'production-module': loadsProductionModule,
       },
     },
   ],
@@ -123,7 +131,15 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['no-shared-temp-path-in-tests', {}],
   ['no-test-retry', {}],
-  ['no-uncleared-shared-mock', {}],
+  [
+    'no-uncleared-shared-mock',
+    {
+      facts: (_filename, options) => ({
+        'restores-all': String(Reflect.get(Object(options[0]), 'restoresAll') === true),
+      }),
+    },
+  ],
+  ['no-undefined-orm-filter', {}],
   [
     'no-uncollected-tests',
     {

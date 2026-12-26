@@ -6,8 +6,16 @@ use std::process::Command;
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 fn engine(args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(args).current_dir(ROOT).output().expect("engine runs");
-    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(args)
+        .current_dir(ROOT)
+        .output()
+        .expect("engine runs");
+    assert!(
+        output.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8(output.stdout).expect("utf-8")
 }
 
@@ -21,13 +29,26 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     let broken_java = folder.join("Broken.java");
     std::fs::write(&broken_java, "class Broken {\n").expect("java");
     let sources = format!("{ROOT}/tests/fixtures/custom-rules/java/src");
-    let java = engine(&[&sources, broken_java.to_str().expect("path"), "--custom-rules", "tests/fixtures/custom-rules/java/rules", "--rules", "NeedBraces,SystemOut"]);
+    let java = engine(&[
+        &sources,
+        broken_java.to_str().expect("path"),
+        "--custom-rules",
+        "tests/fixtures/custom-rules/java/rules",
+        "--rules",
+        "NeedBraces,SystemOut",
+    ]);
     let typescript_sources = format!("{ROOT}/tests/fixtures/custom-rules/typescript/src");
     let mut lines: Vec<String> = std::fs::read_dir(&typescript_sources)
         .expect("sources")
         .map(|entry| entry.expect("entry").path())
         .filter(|path| path.is_file())
-        .map(|path| format!("{}\t{}", path.display(), path.file_name().expect("name").to_string_lossy()))
+        .map(|path| {
+            format!(
+                "{}\t{}",
+                path.display(),
+                path.file_name().expect("name").to_string_lossy()
+            )
+        })
         .collect();
     let broken_typescript = folder.join("broken.ts");
     std::fs::write(&broken_typescript, "let = ;\n").expect("typescript");
@@ -35,10 +56,30 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     let list = folder.join("list.txt");
     std::fs::write(&list, lines.join("\n")).expect("list");
     let list = list.to_str().expect("path");
-    let custom = engine(&["typescript-lint", "--files", list, "--custom-rules", "tests/fixtures/custom-rules/typescript/rules"]);
-    let typed = engine(&["typescript-lint", "--files", list, "--rules", "strict-boolean-expressions,no-generic-name"]);
+    let custom = engine(&[
+        "typescript-lint",
+        "--files",
+        list,
+        "--custom-rules",
+        "tests/fixtures/custom-rules/typescript/rules",
+    ]);
+    let typed = engine(&[
+        "typescript-lint",
+        "--files",
+        list,
+        "--rules",
+        "strict-boolean-expressions,no-generic-name",
+    ]);
     let rust_sources = format!("{ROOT}/tests/fixtures/rust/rules/sample.rs");
-    let rust = engine(&["rust", &rust_sources, "--custom-rules", "tests/fixtures/rust/rules", "--duplicates", "100"]);
+    let rust = engine(&[
+        "rust",
+        &rust_sources,
+        "--custom-rules",
+        "tests/fixtures/rust/rules",
+        "--duplicates",
+        "100",
+        "--depth",
+    ]);
     vec![
         ("java".into(), java),
         ("typescript-lint custom".into(), custom),
@@ -47,7 +88,7 @@ fn reports(folder: &Path) -> Vec<(String, String)> {
     ]
 }
 
-const VALIDATE: &str = r#"
+const VALIDATE: &str = r"
 const Ajv = require('ajv');
 const fs = require('node:fs');
 const [schema, ...files] = process.argv.slice(1);
@@ -60,7 +101,7 @@ for (const file of files) {
   }
 }
 process.exit(failed === 0 ? 0 : 1);
-"#;
+";
 
 #[test]
 fn each_findings_report_holds_to_the_schema() {
@@ -83,7 +124,14 @@ fn each_findings_report_holds_to_the_schema() {
         std::fs::write(&file, report).expect("report");
         written.push(file);
     }
-    for expected in ["java finding", "typescript-lint custom finding", "rust finding", "end", "unparsed", "no-types"] {
+    for expected in [
+        "java finding",
+        "typescript-lint custom finding",
+        "rust finding",
+        "end",
+        "unparsed",
+        "no-types",
+    ] {
         assert!(seen.contains(expected), "no {expected} to check: {seen:?}");
     }
     let output = Command::new("node")
@@ -92,32 +140,59 @@ fn each_findings_report_holds_to_the_schema() {
         .args(&written)
         .output()
         .expect("node runs");
-    assert!(output.status.success(), "{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
-fn sarif_and_legacy_formats_write_the_same_findings() {
+fn the_sarif_format_writes_the_same_findings() {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-report-formats-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
     let source = folder.join("A.java");
-    std::fs::write(&source, "class A {\n  void f(int a) {\n    if (a > 1) return;\n    System.out.println(a);\n  }\n}\n").expect("java");
+    std::fs::write(
+        &source,
+        "class A {\n  void f(int a) {\n    if (a > 1) return;\n    System.out.println(a);\n  }\n}\n",
+    )
+    .expect("java");
     let source = source.to_str().expect("path");
-    let report: serde_json::Value = serde_json::from_str(&engine(&[source, "--rules", "NeedBraces,SystemOut"])).expect("report");
-    let sarif: serde_json::Value = serde_json::from_str(&engine(&[source, "--rules", "NeedBraces,SystemOut", "--format", "sarif"])).expect("sarif");
-    let legacy: serde_json::Value = serde_json::from_str(&engine(&["--format", "legacy", source, "--rules", "NeedBraces,SystemOut"])).expect("legacy");
+    let report: serde_json::Value =
+        serde_json::from_str(&engine(&[source, "--rules", "NeedBraces,SystemOut"])).expect("report");
+    let sarif: serde_json::Value = serde_json::from_str(&engine(&[
+        source,
+        "--rules",
+        "NeedBraces,SystemOut",
+        "--format",
+        "sarif",
+    ]))
+    .expect("sarif");
     let rules = |findings: &serde_json::Value, key: &str| -> Vec<String> {
-        let mut rules: Vec<String> = findings.as_array().expect("list").iter().map(|finding| finding[key].as_str().expect("rule").to_string()).collect();
+        let mut rules: Vec<String> = findings
+            .as_array()
+            .expect("list")
+            .iter()
+            .map(|finding| finding[key].as_str().expect("rule").to_string())
+            .collect();
         rules.sort();
         rules
     };
     assert_eq!(rules(&report["findings"], "rule"), ["NeedBraces", "SystemOut"]);
     assert_eq!(sarif["version"], "2.1.0");
-    assert_eq!(rules(&sarif["runs"][0]["results"], "ruleId"), ["NeedBraces", "SystemOut"]);
-    assert_eq!(rules(&legacy["findings"], "rule"), ["NeedBraces", "SystemOut"]);
-    assert!(legacy.get("schemaVersion").is_none() && legacy["syntaxErrorFiles"].is_array());
+    assert_eq!(
+        rules(&sarif["runs"][0]["results"], "ruleId"),
+        ["NeedBraces", "SystemOut"]
+    );
     let location = &sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"];
-    assert!(location["artifactLocation"]["uri"].as_str().is_some_and(|uri| uri.starts_with("file:///")), "{location}");
+    assert!(
+        location["artifactLocation"]["uri"]
+            .as_str()
+            .is_some_and(|uri| uri.starts_with("file:///")),
+        "{location}"
+    );
     assert!(location["region"]["startLine"].as_u64().is_some_and(|line| line >= 1));
     let _ = std::fs::remove_dir_all(&folder);
 }

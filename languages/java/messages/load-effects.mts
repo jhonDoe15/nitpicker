@@ -1,13 +1,12 @@
 import { LOAD_EFFECT_RULE } from '../catalog/rules/review-rule-names.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { blankLiterals, expressionAt, offsetOf } from '../adapters/review-rules/java-sources.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import type { Fields } from '../../../shared/values/readers.mts';
 import { javaOutline, placeAt } from '../source/frames/java-members.mts';
 import { factsReader, mapResults, factsAt, withEvidence } from './sarif-results.mts';
 import type { Member, OutlineType } from '../source/frames/java-members.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
+import { shortened } from '../../../shared/values/text/cut.mts';
 
 type Facts = { source: string; text: string; types: OutlineType[] };
 
@@ -49,7 +48,7 @@ export function shortCall(text: string): string {
     /\s+/gu,
     ' ',
   );
-  return call.length > MAX_CALL_LENGTH ? `${call.slice(0, MAX_CALL_LENGTH)}...` : call;
+  return shortened(call, MAX_CALL_LENGTH, '...');
 }
 
 function callText(facts: Facts, start: number): string {
@@ -73,11 +72,11 @@ function siteCalling(
 ): Member | undefined {
   const call = new RegExp(String.raw`(?<![\w$])${escapeRegExp(name)}\s*\(`, 'u');
   return type.members
-    .filter((member) => member.kind in SITE_ORDER && member.end !== undefined)
+    .filter((member) => Object.hasOwn(SITE_ORDER, member.kind) && member.end !== undefined)
     .filter((member) => call.test(text.slice(member.start, member.end)))
     .reduce<Member | undefined>(
       (best, member) =>
-        best === undefined || (SITE_ORDER[member.kind] ?? 0) < (SITE_ORDER[best.kind] ?? 0)
+        best === undefined || Number(SITE_ORDER[member.kind]) < Number(SITE_ORDER[best.kind])
           ? member
           : best,
       undefined,
@@ -85,14 +84,16 @@ function siteCalling(
 }
 
 function memberText(member: Member): string {
-  const texts: Record<string, string | undefined> = {
+  const texts: Record<string, string> = {
+    method: `method ${textOf(member.name)}`,
+    type: `nested type ${textOf(member.name)}`,
     field: `${member.isStatic ? 'static ' : ''}field ${textOf(member.name)}`,
     'static-block': 'a static block',
     initializer: 'an instance initializer',
     constant: `enum constant ${textOf(member.name)}`,
     constructor: `constructor ${textOf(member.name)}`,
   };
-  return texts[member.kind] ?? `method ${textOf(member.name)}`;
+  return String(texts[member.kind]);
 }
 
 function placeText({ type, member }: { type: OutlineType; member: Member }, text: string): string {
@@ -127,7 +128,7 @@ function named(result: unknown, readFacts: (file: string) => Facts | undefined):
   const subject = `${place.type.name}.${memberKey(place.member)}: ${call}`;
   const evidence = `\`${call}\` runs while ${place.type.name} loads (${placeText({ type: place.type, member: place.member }, facts.text)})`;
   return withEvidence(result, {
-    text: (current) => current.replace(GENERIC_PLACE, evidence),
+    text: (current) => current.replace(GENERIC_PLACE, () => evidence),
     subject,
   });
 }

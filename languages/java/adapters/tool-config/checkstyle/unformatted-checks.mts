@@ -1,13 +1,11 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const TREE_WALKER = '<module name="TreeWalker">';
 const WIDE_PROPERTIES: readonly (readonly [string, string])[] = [
   ['basicOffset', '4'],
   ['braceAdjustment', '0'],
   ['caseIndent', '4'],
-  ['arrayInitIndent', '4'],
+  ['arrayInitIndent', '8'],
 ];
 const TAB_MODULES = ['Indentation', 'FileTabCharacter'];
 const WIDE_INDENTATION = '4';

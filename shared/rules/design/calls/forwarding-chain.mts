@@ -1,5 +1,6 @@
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { displayName } from '../design-index.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -27,29 +28,52 @@ function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boo
   );
 }
 
-function sameContract(from: DesignCallable, forward: DesignForward, to: DesignCallable): boolean {
+export function plainForward(callable: DesignCallable): DesignForward | undefined {
+  const { forward } = callable;
+  return forward !== undefined && callable.entry !== true && passesAllInOrder(callable, forward)
+    ? forward
+    : undefined;
+}
+
+function sameTypedParameters(from: DesignCallable, to: DesignCallable): boolean {
   const params = from.params ?? [];
   const targetParams = to.params ?? [];
   return (
     params.length === targetParams.length &&
-    params.every(({ type }, index) => isTyped(type) && type === targetParams[index]?.type) &&
+    params.every(({ type }, index) => isTyped(type) && type === targetParams[index]?.type)
+  );
+}
+
+export function sameContract(
+  from: DesignCallable,
+  forward: DesignForward,
+  to: DesignCallable,
+): boolean {
+  return (
+    sameTypedParameters(from, to) &&
     from.returns === to.returns &&
     (from.returns === undefined || isTyped(from.returns)) &&
     (forward.returned || from.returns === undefined)
   );
 }
 
+function canHopTo(from: DesignCallable, target: DesignCallable, index: DesignIndex): boolean {
+  return (
+    (target.exported || !from.exported) &&
+    target.entry !== true &&
+    target.file !== from.file &&
+    index.isProduction(target)
+  );
+}
+
 function hopTarget(callable: DesignCallable, index: DesignIndex): DesignCallable | undefined {
-  const { forward } = callable;
-  if (forward === undefined || callable.entry === true || !passesAllInOrder(callable, forward)) {
+  const forward = plainForward(callable);
+  if (forward === undefined) {
     return undefined;
   }
   const target = index.callable(forward.target);
-  const reachable = target !== undefined && (target.exported || !callable.exported);
-  return reachable &&
-    target.entry !== true &&
-    target.file !== callable.file &&
-    index.isProduction(target) &&
+  return target !== undefined &&
+    canHopTo(callable, target, index) &&
     sameContract(callable, forward, target)
     ? target
     : undefined;
@@ -72,11 +96,8 @@ function chainFinding(
   chain: readonly DesignCallable[],
   { index, finding }: { readonly index: DesignIndex; readonly finding: DesignFinding },
 ): Finding[] {
-  const [head] = chain;
-  if (head === undefined) {
-    return [];
-  }
-  const last = chain.at(-1) ?? head;
+  const head = present(chain[0]);
+  const last = present(chain.at(-1));
   const path = chain.map((callable) => `${displayName(callable, index)} (${callable.file})`);
   const modules = new Set(chain.map(({ file }) => file)).size;
   return finding({

@@ -4,36 +4,43 @@ import {
   TEST_ONLY_EXCEPTION_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
 import { existsSync, readFileSync } from 'node:fs';
-import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
+import { outerClass } from '../../../ingest/class-names.mts';
 import { parseJdeps } from '../../metrics/java-coupling.mts';
 import type { CouplingEdge } from '../../metrics/java-coupling-types.mts';
-import { exceptionText as untypedExceptionText } from '../../../../../shared/rules/exceptions.mts';
-import {
-  EXCEPTION_HINT,
-  allowedForm as untypedAllowedForm,
-  messageFields as untypedMessageFields,
-} from '../../../../../shared/policy.mts';
-import { pathInside as untypedPathInside } from '../java-sources.mts';
+import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
+import { pathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
-import { mainUsages, type Resolve, type UsageProject } from './test-only-usage.mts';
+import {
+  classKey,
+  mainUsages,
+  type Resolve,
+  type UsageProject,
+  type Usages,
+} from './test-only-usage.mts';
 import { isScannedSubtype, scannedSubtypes } from './scanned-subtypes.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { classpathAnnotations } from '../../../builds/jar-annotations/classpath-annotations.mts';
+import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { completeProjects } from '../../typed/complete-projects.mts';
 
-type ReportProject = {
+export type ReportProject = {
   readonly reportRoot: string;
   readonly qualifier: string;
   readonly sourceRoots: readonly string[];
   readonly kotlinSourceRoots?: readonly string[] | undefined;
   readonly resourceRoots?: readonly string[] | undefined;
+  readonly testSourceRoots?: readonly string[] | undefined;
+  readonly kotlinTestSourceRoots?: readonly string[] | undefined;
 };
 
-type ReadProject = ReportProject &
+export type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
+    readonly runtimeModules: readonly string[] | undefined;
+    readonly classpath: readonly string[];
     readonly testEdges: readonly CouplingEdge[];
   };
 
@@ -50,15 +57,6 @@ type Candidate = {
 
 type TestOnlyFinding = JavaFinding & { readonly location: { readonly line: number } };
 
-const outerClass: (className: string) => string = untypedOuterClass;
-const exceptionText: (rule: string, file: string) => string = untypedExceptionText;
-const allowedForm: (text: string) => string = untypedAllowedForm;
-const messageFields: (
-  message: string,
-  values: Readonly<Record<string, string>>,
-) => Readonly<Record<string, unknown>> = untypedMessageFields;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;
 
@@ -70,15 +68,22 @@ function readProject(project: ReportProject): ReadProject {
   const manifest: unknown = existsSync(manifestFile)
     ? JSON.parse(readFileSync(manifestFile, 'utf8'))
     : {};
+  const runtime = fieldOf(manifest, 'runtimeModules');
   return {
     ...project,
     kotlinSourceRoots: project.kotlinSourceRoots ?? [],
     resourceRoots: project.resourceRoots ?? [],
     publishes: fieldOf(manifest, 'published') === true,
+    runtimeModules: Array.isArray(runtime) ? textsOf(runtime) : undefined,
+    classpath: textsOf(fieldOf(manifest, 'springClasspath')),
     classes: report('jdeps-classes.txt').split(/\r?\n/u).filter(Boolean),
     mainEdges: parseJdeps(report('jdeps.txt')),
     testEdges: parseJdeps(report('jdeps-test.txt')),
   };
+}
+
+export function readCompleteProjects(projects: readonly ReportProject[]): ReadProject[] {
+  return completeProjects(projects, REPORTS).map(readProject);
 }
 
 export function ownersOf(projects: readonly UsageProject[]): Map<string, string[]> {
@@ -97,13 +102,13 @@ export function resolver(owners: ReadonlyMap<string, readonly string[]>): Resolv
   return (target, qualifier) => {
     const found = owners.get(outerClass(target)) ?? [];
     if (found.includes(qualifier)) {
-      return `${qualifier}\0${outerClass(target)}`;
+      return classKey(qualifier, outerClass(target));
     }
-    return found.length === 1 ? `${String(found[0])}\0${outerClass(target)}` : undefined;
+    return found.length === 1 ? classKey(String(found[0]), outerClass(target)) : undefined;
   };
 }
 
-function testUsages(projects: readonly ReadProject[], resolve: Resolve): Set<string> {
+export function testUsages(projects: readonly ReadProject[], resolve: Resolve): Set<string> {
   return new Set(
     projects
       .flatMap((project) =>
@@ -139,12 +144,34 @@ function finding({ file, className, line }: Candidate): TestOnlyFinding {
   };
 }
 
+export function unusedKeys(
+  read: readonly ReadProject[],
+  resolve: Resolve,
+  unused: (usages: Usages) => string[],
+): { readonly keys: string[]; readonly usages: Usages } {
+  const usages = mainUsages(read, resolve);
+  const keys = unused(usages);
+  const { metas } =
+    keys.length === 0
+      ? { metas: new Map() }
+      : classpathAnnotations(read.flatMap(({ classpath }) => classpath));
+  if (metas.size === 0) {
+    return { keys, usages };
+  }
+  const wider = mainUsages(read, resolve, metas);
+  return { keys: unused(wider), usages: wider };
+}
+
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
   const resolve = resolver(ownersOf(read));
-  const { production, wired, applications } = mainUsages(read, resolve);
-  const keys = [...testUsages(read, resolve)].filter(
-    (key) => !(production.has(key) || wired.has(key)),
-  );
+  const tested = testUsages(read, resolve);
+  function unused(usages: Usages): string[] {
+    return [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
+  }
+  const {
+    keys,
+    usages: { applications },
+  } = unusedKeys(read, resolve, unused);
   const involved = new Set(keys.map((key) => key.split('\0')[0]));
   const byQualifier = new Map(
     read
@@ -173,13 +200,15 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
 
 export function readTestOnlyClassFindings(
   projectRoot: string,
-  { projects }: { readonly projects: readonly ReportProject[] },
+  {
+    projects,
+    unseenModules,
+  }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
+  read: readonly ReadProject[] = readCompleteProjects(projects),
 ): TestOnlyFinding[] {
-  const complete = completeProjects(projects, REPORTS);
-  if (complete.length === 0) {
+  if (unseenModules || read.length === 0) {
     return [];
   }
-  const read = complete.map(readProject);
   const found = candidates(projectRoot, read);
   if (found.length === 0) {
     return [];

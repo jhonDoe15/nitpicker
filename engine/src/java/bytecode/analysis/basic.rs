@@ -1,7 +1,14 @@
 //! ASM's `BasicInterpreter`: every value is its kind (int, float, long, double, reference), and two different kinds
 //! merge into "uninitialised". It is the second interpreter of the analyser, next to `source`.
 use super::{Analysed, Interpreter, Unanalyzable, Value};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    AALOAD, ACONST_NULL, ANEWARRAY, ARRAYLENGTH, BALOAD, BIPUSH, CALOAD, CHECKCAST, D2F, D2I, D2L, DADD, DALOAD, DCMPG,
+    DCMPL, DCONST_0, DCONST_1, DDIV, DMUL, DNEG, DREM, DSUB, F2D, F2I, F2L, FADD, FALOAD, FCMPG, FCMPL, FCONST_0,
+    FCONST_2, FDIV, FMUL, FNEG, FREM, FSUB, GETFIELD, GETSTATIC, I2B, I2C, I2D, I2F, I2L, I2S, IADD, IALOAD, IAND,
+    ICONST_5, ICONST_M1, IDIV, IINC, IMUL, INEG, INSTANCEOF, IOR, IREM, ISHL, ISHR, ISUB, IUSHR, IXOR, JSR, L2D, L2F,
+    L2I, LADD, LALOAD, LAND, LCMP, LCONST_0, LCONST_1, LDC, LDIV, LMUL, LNEG, LOR, LREM, LSHL, LSHR, LSUB, LUSHR, LXOR,
+    NEW, NEWARRAY, SALOAD, SIPUSH,
+};
 use crate::java::bytecode::code::{Insn, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Const;
@@ -84,15 +91,24 @@ impl Interpreter for BasicInterpreter {
             LNEG | I2L | F2L | D2L => BasicValue::Long,
             DNEG | I2D | L2D | F2D => BasicValue::Double,
             GETFIELD => field(insn),
-            NEWARRAY if !matches!(insn.operand, Operand::Int(4..=11)) => return Err(Unanalyzable("Invalid array type")),
+            NEWARRAY if !matches!(insn.operand, Operand::Int(4..=11)) => {
+                return Err(Unanalyzable("Invalid array type"));
+            }
             NEWARRAY | ANEWARRAY | CHECKCAST => BasicValue::Reference,
             _ => BasicValue::Uninitialized,
         })
     }
 
-    fn binary_operation(&mut self, _at: usize, insn: &Insn, _first: &BasicValue, _second: &BasicValue) -> Analysed<BasicValue> {
+    fn binary_operation(
+        &mut self,
+        _at: usize,
+        insn: &Insn,
+        _first: &BasicValue,
+        _second: &BasicValue,
+    ) -> Analysed<BasicValue> {
         Ok(match insn.opcode {
-            IALOAD | BALOAD | CALOAD | SALOAD | IADD | ISUB | IMUL | IDIV | IREM | ISHL | ISHR | IUSHR | IAND | IOR | IXOR => BasicValue::Int,
+            IALOAD | BALOAD | CALOAD | SALOAD | IADD | ISUB | IMUL | IDIV | IREM | ISHL | ISHR | IUSHR | IAND | IOR
+            | IXOR => BasicValue::Int,
             FALOAD | FADD | FSUB | FMUL | FDIV | FREM => BasicValue::Float,
             LALOAD | LADD | LSUB | LMUL | LDIV | LREM | LSHL | LSHR | LUSHR | LAND | LOR | LXOR => BasicValue::Long,
             DALOAD | DADD | DSUB | DMUL | DDIV | DREM => BasicValue::Double,
@@ -115,6 +131,10 @@ impl Interpreter for BasicInterpreter {
     }
 
     fn merge(&mut self, first: &BasicValue, second: &BasicValue) -> BasicValue {
-        if first == second { *first } else { BasicValue::Uninitialized }
+        if first == second {
+            *first
+        } else {
+            BasicValue::Uninitialized
+        }
     }
 }

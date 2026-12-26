@@ -1,20 +1,27 @@
 //! Rust on the engine: tree-sitter-rust, the structure facts of each `fn`, token duplicates, near-duplicate units
 //! and custom rules with `language: rust`. Types stay with clippy.
 pub mod bindings;
+pub mod calls;
 pub mod cli;
-/// Read by the rules for popular crates as they move off callee text; until the first one does, only its tests use it.
-#[cfg_attr(not(test), allow(dead_code))]
+pub mod context;
 pub mod crates;
+pub mod design;
+mod grammar;
+pub mod repeats;
 pub mod rules;
+mod standing;
 pub mod structure;
-pub mod tree;
-pub mod units;
+pub mod test_modules;
 #[cfg(test)]
 mod tests;
+pub mod tree;
+pub mod typed;
+pub mod units;
+mod unstable;
 
+use crate::engine::nodes::sitter::token_kind;
 use crate::engine::source::{SourceFile, Token};
 use crate::engine::{FileFacts, FileRule, FunctionMetric, Language};
-use std::hash::{Hash, Hasher};
 use tree_sitter::Node;
 
 pub struct Rust;
@@ -34,6 +41,52 @@ impl FileRule for CustomRules {
     }
 }
 
+#[derive(Default)]
+pub struct Settings {
+    pub tests: std::sync::Arc<test_modules::TestModules>,
+}
+
+struct OutsideTests {
+    rule: Box<dyn FileRule>,
+    tests: std::sync::Arc<test_modules::TestModules>,
+}
+
+impl OutsideTests {
+    fn applies(&self, file: &SourceFile) -> bool {
+        self.rule.id().ends_with("-in-tests") || !self.tests.holds(std::path::Path::new(&file.path))
+    }
+}
+
+impl FileRule for OutsideTests {
+    fn id(&self) -> &'static str {
+        self.rule.id()
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<crate::engine::finding::Finding>) {
+        if self.applies(file) {
+            self.rule.check(file, out);
+        }
+    }
+    fn needs_project(&self) -> bool {
+        self.rule.needs_project()
+    }
+    fn check_in(
+        &self,
+        file: &SourceFile,
+        project: &crate::engine::Project,
+        out: &mut Vec<crate::engine::finding::Finding>,
+    ) {
+        if self.applies(file) {
+            self.rule.check_in(file, project, out);
+        }
+    }
+    fn selected(&self, only: Option<&[String]>) -> bool {
+        self.rule.selected(only)
+    }
+    fn finish(&self, project: &crate::engine::Project, out: &mut Vec<crate::engine::finding::Finding>) {
+        self.rule.finish(project, out);
+    }
+}
+
 impl Language for Rust {
     fn id(&self) -> &'static str {
         "rust"
@@ -44,14 +97,31 @@ impl Language for Rust {
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
     }
-    fn rules(&self) -> Vec<Box<dyn FileRule>> {
+    fn second_text(&self, text: &str) -> Option<String> {
+        grammar::masked(text)
+    }
+    fn rules(&self, options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
+        let tests = options
+            .language::<Settings>()
+            .map_or_default(|settings| settings.tests.clone());
         let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
-        rules.extend(rules::all());
+        rules.extend(rules::all().into_iter().map(|rule| {
+            Box::new(OutsideTests {
+                rule,
+                tests: tests.clone(),
+            }) as Box<dyn FileRule>
+        }));
         rules
     }
     fn facts(&self, file: &SourceFile) -> FileFacts {
-        let functions = structure::functions(file).into_iter().map(|function| metric(file, function)).collect();
-        FileFacts { tokens: tokens(file), functions }
+        let functions = structure::functions(file)
+            .into_iter()
+            .map(|function| metric(file, function))
+            .collect();
+        FileFacts {
+            tokens: tokens(file),
+            functions,
+        }
     }
 }
 
@@ -68,16 +138,14 @@ fn metric(file: &SourceFile, function: structure::Function) -> FunctionMetric {
 }
 
 /// Items left out of the token stream: they repeat by design (imports, attributes) or are not code (comments).
-const UNTOKENED: &[&str] = &["use_declaration", "attribute_item", "inner_attribute_item", "line_comment", "block_comment", "extern_crate_declaration"];
-
-fn token_kind(file: &SourceFile, node: Node) -> u32 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    node.kind_id().hash(&mut hasher);
-    if node.is_named() {
-        file.text_of(node).hash(&mut hasher);
-    }
-    hasher.finish() as u32
-}
+const UNTOKENED: &[&str] = &[
+    "use_declaration",
+    "attribute_item",
+    "inner_attribute_item",
+    "line_comment",
+    "block_comment",
+    "extern_crate_declaration",
+];
 
 /// The leaves of the file in order, for the token-window duplicate pass.
 pub fn tokens(file: &SourceFile) -> Vec<Token> {
@@ -87,7 +155,10 @@ pub fn tokens(file: &SourceFile) -> Vec<Token> {
         let node = cursor.node();
         let skipped = UNTOKENED.contains(&node.kind());
         if !skipped && node.child_count() == 0 {
-            found.push(Token { kind: token_kind(file, node), line: node.start_position().row as u32 + 1 });
+            found.push(Token {
+                kind: token_kind(file, node),
+                line: node.start_position().row as u32 + 1,
+            });
         }
         if !skipped && cursor.goto_first_child() {
             continue;
@@ -103,19 +174,9 @@ pub fn tokens(file: &SourceFile) -> Vec<Token> {
     }
 }
 
-/// The text of the attributes written right before an item, comments between them skipped.
+/// The text of the attributes written right before an item, nearest first, comments between them skipped.
 pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
-    let mut found = Vec::new();
-    let mut before = item.prev_sibling();
-    while let Some(node) = before {
-        match node.kind() {
-            "attribute_item" => found.push(file.text_of(node)),
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        before = node.prev_sibling();
-    }
-    found
+    file.attributes_above(item)
 }
 
 /// Whether the attributes mark the item as test code: `#[test]` and test macros like `#[tokio::test]`, or
@@ -124,7 +185,11 @@ pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
 pub fn is_test(attributes: &[&str]) -> bool {
     attributes.iter().any(|attribute| {
         let flat: String = attribute.chars().filter(|letter| !letter.is_whitespace()).collect();
-        let inner = flat.trim_start_matches('#').trim_start_matches('!').trim_start_matches('[').trim_end_matches(']');
+        let inner = flat
+            .trim_start_matches('#')
+            .trim_start_matches('!')
+            .trim_start_matches('[')
+            .trim_end_matches(']');
         let path = inner.split('(').next().unwrap_or_default();
         path == "test" || path.ends_with("::test") || (path == "cfg" && needs_test(inner))
     })
@@ -133,9 +198,13 @@ pub fn is_test(attributes: &[&str]) -> bool {
 /// Whether a `cfg(..)` condition holds only when `test` is set: `test` itself, an `all` with such a part, or an
 /// `any` whose every part is one.
 fn needs_test(condition: &str) -> bool {
-    static QUOTED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r#""[^"]*""#).expect("regex"));
+    static QUOTED: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r#""[^"]*""#).expect("regex"));
     let condition = QUOTED.replace_all(condition, "\"\"");
-    let inside = condition.strip_prefix("cfg(").and_then(|rest| rest.strip_suffix(')')).unwrap_or_default();
+    let inside = condition
+        .strip_prefix("cfg(")
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or_default();
     parts(inside).iter().any(|part| requires(part))
 }
 

@@ -17,9 +17,14 @@ pub struct Options {
 
 impl Options {
     pub fn of(text: Option<&str>) -> Options {
-        let value: serde_json::Value = text.and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default();
+        let value: serde_json::Value = text
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or_default();
         let flag = |key: &str| value.get(key).and_then(serde_json::Value::as_bool) == Some(true);
-        let ignore = value.get("ignore").and_then(serde_json::Value::as_array).map(|items| items.iter().filter_map(Number::of_option).collect()).unwrap_or_default();
+        let ignore = value
+            .get("ignore")
+            .and_then(serde_json::Value::as_array)
+            .map_or_default(|items| items.iter().filter_map(Number::of_option).collect());
         Options {
             detect_objects: flag("detectObjects"),
             enforce_const: flag("enforceConst"),

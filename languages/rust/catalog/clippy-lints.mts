@@ -16,11 +16,37 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
   unreadable_literal: 'only restates how a number literal is grouped with underscores',
   too_many_lines:
     "function size is nitpicker's own function-lines-limit, so clippy's longer limit would only repeat it",
+  assert_is_empty:
+    'its rewrite compares with `[] as [T; 0]`, which is harder to read than `is_empty()` and can name a type that is out of scope',
+  must_use_candidate:
+    'asks for an attribute on every small public getter; a dropped result of one is already dead code to the reader',
+  similar_names:
+    'most names that differ by a letter or two, such as `line` and `lint` or `owner` and `owned`, are the clearest names there are',
+  cast_possible_truncation:
+    'nearly every cast turns a length, an index or a number checked before into a smaller type, and `try_from` then adds an error that never happens',
+  cast_sign_loss:
+    'as `cast_possible_truncation`: the sign was checked before, or the cut is the point',
+  cast_possible_wrap: 'as `cast_possible_truncation`: no length or index gets near the limit',
+  cast_precision_loss:
+    'a count becomes a float for a ratio or a time, where the lost digits do not matter',
+  case_sensitive_file_extension_comparisons:
+    'compilers match extensions such as `.rs` exactly, and the text is often no path at all',
+  default_trait_access:
+    '`Default::default()` is used where the field or parameter already names the type; writing it again only adds an import',
+  verbose_bit_mask:
+    '`flags & 0x0007 == 0` says it tests a mask; `trailing_zeros() >= 3` hides that',
+  float_cmp:
+    'nearly every comparison is exact on purpose: with a constant, or with a value that was assigned and not computed',
+  format_collect: 'its rewrite is a `fold` with `write!`, three lines in place of one',
+  struct_excessive_bools:
+    'a record of independent facts needs one flag for each; the lint cannot tell flags that exclude each other from these',
 };
+
+export const TOO_NEW_TO_NAME: readonly string[] = ['assert_is_empty'];
 
 export const RESTRICTION_ON: Readonly<Record<string, string>> = {
   let_underscore_must_use:
-    '`let _ = value_that_must_be_used();` drops a result silently; handle it or say why with `.ok()`',
+    '`let _ = value_that_must_be_used();` drops a result silently; handle it, or keep it with an exception that gives the reason',
   unwrap_used:
     '`unwrap()` panics without saying why; return the error, or use `expect` only where a test may panic',
   expect_used:
@@ -36,6 +62,13 @@ export const RESTRICTION_ON: Readonly<Record<string, string>> = {
     'an `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here',
 };
 
+export const RUSTC_ON: Readonly<Record<string, string>> = {
+  unreachable_pub:
+    'nothing outside the library can reach this item, so write `pub(crate)` or `pub(super)` and `pub` keeps meaning public API',
+};
+
+export const LIBRARY_ONLY: readonly string[] = ['unreachable_pub'];
+
 export const OUTSIDE_TESTS: readonly string[] = ['unwrap_used', 'expect_used'];
 
 export const OUTSIDE_ENTRY_POINTS: readonly string[] = ['print_stdout', 'print_stderr'];
@@ -47,8 +80,11 @@ function flagName(lint: string): string {
 export function clippyLintFlags(): string[] {
   return [
     ...CLIPPY_GROUPS.flatMap((group) => ['-W', flagName(group)]),
-    ...Object.keys(PEDANTIC_OFF).flatMap((lint) => ['-A', flagName(lint)]),
+    ...Object.keys(PEDANTIC_OFF)
+      .filter((lint) => !TOO_NEW_TO_NAME.includes(lint))
+      .flatMap((lint) => ['-A', flagName(lint)]),
     ...Object.keys(RESTRICTION_ON).flatMap((lint) => ['-W', flagName(lint)]),
+    ...Object.keys(RUSTC_ON).flatMap((lint) => ['--force-warn', lint]),
   ];
 }
 
@@ -72,7 +108,7 @@ type Lint = { readonly name: string; readonly group: string };
 const LINT_LINE = /^\s*clippy::([a-z0-9-]+)\s+(?:allow|warn|deny)\s/u;
 const GROUP_LINE = /^\s*clippy::([a-z]+)\s+(clippy::.+)$/u;
 const VERSION = /^clippy (\S+)/u;
-const COMBINED_GROUP = 'all';
+const COMBINED_GROUPS: readonly string[] = ['all', 'default'];
 const RUN_TIMEOUT_MS = 120_000;
 
 function snakeCase(name: string): string {
@@ -83,7 +119,7 @@ function groupsOf(lines: readonly string[]): Map<string, string> {
   const groups = new Map<string, string>();
   for (const line of lines) {
     const [, group = '', members = ''] = GROUP_LINE.exec(line) ?? [];
-    if (group === '' || group === COMBINED_GROUP) {
+    if (group === '' || COMBINED_GROUPS.includes(group)) {
       continue;
     }
     for (const member of members.split(',')) {

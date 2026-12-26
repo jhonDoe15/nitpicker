@@ -1,7 +1,6 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule, taggedForm as untypedTaggedForm } from './no-sql-string-building.mts';
+import { taggedForm } from './test-support/tagged-form.mts';
 
-const taggedForm: (library?: string) => string = untypedTaggedForm;
 const tester = typescriptRuleTester();
 const built = (kind: string, library?: string) => [
   { messageId: 'sqlBuilt', data: { kind, tagged: taggedForm(library) } },
@@ -10,7 +9,7 @@ const template = built('a template literal');
 const concatenation = built('concatenation');
 const script = (code: string) => ({ code, filename: 'src/db.js' });
 
-tester.run('no-sql-string-building on prose and builders', rule, {
+tester.run('no-sql-string-building on prose and builders', {
   valid: [
     'export const label = (dir: string) => `Showing files and folders in ${dir}`;',
     'export const m = (folder: string) => `Click on items in ${folder} to open them`;',

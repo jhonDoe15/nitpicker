@@ -1,6 +1,6 @@
-import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
+import { reachableFrom } from '../../../../../shared/lists/lists.mts';
+import { outerClass } from '../../../ingest/class-names.mts';
 import type { CouplingEdge } from '../../metrics/java-coupling-types.mts';
-import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 export type UsageProject = {
   readonly qualifier: string;
@@ -10,13 +10,12 @@ export type UsageProject = {
 
 export type Resolve = (target: string, qualifier: string) => string | undefined;
 
-type Usages = {
+export type Usages = {
   readonly production: Set<string>;
+  readonly users: ReadonlyMap<string, ReadonlySet<string>>;
   readonly wired: Set<string>;
   readonly applications: Set<string>;
 };
-
-const outerClass: (className: string) => string = untypedOuterClass;
 
 const ANNOTATION_TYPE = 'java.lang.annotation.Annotation';
 const APPLICATION = 'org.springframework.boot.autoconfigure.SpringBootApplication';
@@ -119,23 +118,34 @@ function isWiring(target: string): boolean {
 }
 
 function grownWiring(candidates: readonly CouplingEdge[]): Set<string> {
+  const direct = candidates.filter(({ target }) => isWiring(target)).map(({ source }) => source);
+  return reachableFrom(direct, (annotation) =>
+    candidates.filter(({ target }) => target === annotation).map(({ source }) => source),
+  );
+}
+
+function metaWiring(metas: ReadonlyMap<string, readonly string[]>): Set<string> {
   const wiring = new Set<string>();
-  const pending = candidates.filter(({ target }) => isWiring(target)).map(({ source }) => source);
-  for (const annotation of pending) {
-    if (!wiring.has(annotation)) {
+  Array.from(metas.keys()).some(() => {
+    const grown = [...metas]
+      .filter(
+        ([annotation, parents]) =>
+          !wiring.has(annotation) &&
+          parents.some((parent) => isWiring(parent) || wiring.has(parent)),
+      )
+      .map(([annotation]) => annotation);
+    for (const annotation of grown) {
       wiring.add(annotation);
-      appendAll(
-        pending,
-        candidates.filter(({ target }) => target === annotation).map(({ source }) => source),
-      );
     }
-  }
+    return grown.length === 0;
+  });
   return wiring;
 }
 
 function wiringAnnotations(
   edges: readonly CouplingEdge[],
   owned: ReadonlySet<string>,
+  metas: ReadonlyMap<string, readonly string[]>,
 ): (target: string) => boolean {
   const annotations = new Set(
     edges
@@ -143,7 +153,8 @@ function wiringAnnotations(
       .map(({ source }) => source),
   );
   const wiring = grownWiring(edges.filter(({ source }) => annotations.has(source)));
-  return (target) => isWiring(target) || wiring.has(target);
+  const external = metaWiring(metas);
+  return (target) => isWiring(target) || wiring.has(target) || external.has(target);
 }
 
 function ownedClasses(
@@ -156,16 +167,24 @@ function ownedClasses(
   ]);
 }
 
-export function mainUsages(projects: readonly UsageProject[], resolve: Resolve): Usages {
-  const production = new Set<string>();
+export function classKey(qualifier: string, className: string): string {
+  return `${qualifier}\0${className}`;
+}
+
+export function mainUsages(
+  projects: readonly UsageProject[],
+  resolve: Resolve,
+  metas: ReadonlyMap<string, readonly string[]> = new Map(),
+): Usages {
+  const users = new Map<string, Set<string>>();
   const wired = new Set<string>();
   const applications = new Set<string>();
   const edges = projects.flatMap(({ qualifier, mainEdges }) =>
     mainEdges.map((edge) => ({ ...edge, qualifier })),
   );
-  const wires = wiringAnnotations(edges, ownedClasses(projects, edges));
+  const wires = wiringAnnotations(edges, ownedClasses(projects, edges), metas);
   for (const { source, target, qualifier } of edges) {
-    const own = `${qualifier}\0${outerClass(source)}`;
+    const own = classKey(qualifier, outerClass(source));
     const used = resolve(target, qualifier);
     if (wires(target)) {
       wired.add(own);
@@ -174,8 +193,8 @@ export function mainUsages(projects: readonly UsageProject[], resolve: Resolve):
       applications.add(qualifier);
     }
     if (used !== undefined && used !== own) {
-      production.add(used);
+      users.set(used, (users.get(used) ?? new Set()).add(own));
     }
   }
-  return { production, wired, applications };
+  return { production: new Set(users.keys()), users, wired, applications };
 }

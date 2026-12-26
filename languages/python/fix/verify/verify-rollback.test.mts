@@ -3,12 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import { fakePythonTools } from '../test-support/fake-python-fix.mts';
+import { fixOptions } from '../../../../core/fix/test-support/fix-options.mts';
 import {
-  fixOptions,
   fixtureGit,
   useGitFixtures,
-  writeFiles,
-} from '../test-support/git-fixtures.mts';
+} from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);
@@ -39,11 +39,11 @@ const FINDING = {
 type Report = { findings: (typeof FINDING)[] };
 type Analyze = (request: unknown, root: string) => Report;
 
-function fixTopic(analyzeFixes: Analyze) {
+async function fixTopic(analyzeFixes: Analyze) {
   const repository = createGitRepository({ 'pyproject.toml': PYPROJECT }, { baseRef: 'base' });
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(repository.root, { 'app/load.py': LOADER });
-  const result = fixWorkingTree(
+  const result = await fixWorkingTree(
     fixOptions({
       repositoryRoot: repository.root,
       projectRoot: repository.root,
@@ -66,8 +66,8 @@ function reportsWhenMissing(_request: unknown, root: string): Report {
 }
 
 describe('--fix verifies the Python recipe it applied', () => {
-  it('rolls back python-exc-info when its finding is still reported', () => {
-    const { result, text } = fixTopic(stillReported);
+  it('rolls back python-exc-info when its finding is still reported', async () => {
+    const { result, text } = await fixTopic(stillReported);
 
     expect({ text, fixedFiles: result.fixedFiles, notes: result.notes }).toEqual({
       text: LOADER,
@@ -77,8 +77,8 @@ describe('--fix verifies the Python recipe it applied', () => {
       ],
     });
   });
-  it('keeps python-exc-info when the finding is gone', () => {
-    const { result, text } = fixTopic(reportsWhenMissing);
+  it('keeps python-exc-info when the finding is gone', async () => {
+    const { result, text } = await fixTopic(reportsWhenMissing);
 
     expect({ text, fixedFiles: result.fixedFiles }).toEqual({
       text: LOADER.replace('path, error)', 'path, error, exc_info=True)').replaceAll(

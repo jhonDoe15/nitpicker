@@ -17,14 +17,13 @@ struct Tree {
 fn at_path(trees: &mut Vec<Tree>, path: &str) -> usize {
     let mut node = 0;
     for key in path.split('.') {
-        node = match trees[node].children.iter().find(|(name, _)| name == key) {
-            Some((_, child)) => *child,
-            None => {
-                trees.push(Tree::default());
-                let child = trees.len() - 1;
-                trees[node].children.push((key.to_string(), child));
-                child
-            }
+        node = if let Some((_, child)) = trees[node].children.iter().find(|(name, _)| name == key) {
+            *child
+        } else {
+            trees.push(Tree::default());
+            let child = trees.len() - 1;
+            trees[node].children.push((key.to_string(), child));
+            child
         };
     }
     node
@@ -67,7 +66,9 @@ pub fn collect(hook: &Hook, declared: &[String], external: &[String], effect: bo
         trees[node].used = true;
         let mut parent = 0;
         for name in key.split('.') {
-            let Some((_, child)) = trees[parent].children.iter().find(|(found, _)| found == name).cloned() else { break };
+            let Some((_, child)) = trees[parent].children.iter().find(|(found, _)| found == name).cloned() else {
+                break;
+            };
             trees[child].subtree_used = true;
             parent = child;
         }
@@ -93,7 +94,12 @@ pub fn collect(hook: &Hook, declared: &[String], external: &[String], effect: bo
         }
     }
     suggested.extend(missing.iter().cloned());
-    Recommendations { suggested, unnecessary, duplicate, missing }
+    Recommendations {
+        suggested,
+        unnecessary,
+        duplicate,
+        missing,
+    }
 }
 
 /// `Array.prototype.sort` on strings: by UTF-16 code units.
@@ -122,7 +128,11 @@ fn format(hook: &Hook, path: &str) -> String {
     for (at, member) in members.iter().enumerate() {
         if at != 0 {
             let so_far = members[..=at].join(".");
-            formatted.push_str(if hook.optional_chains.get(&so_far) == Some(&true) { "?." } else { "." });
+            formatted.push_str(if hook.optional_chains.get(&so_far) == Some(&true) {
+                "?."
+            } else {
+                "."
+            });
         }
         formatted.push_str(member);
     }
@@ -139,7 +149,11 @@ fn warning(hook: &Hook, deps: &[String], prefix: &str, label: &str, verb: &str) 
     let many = deps.len() > 1;
     let head = if many { String::new() } else { format!("{prefix} ") };
     let noun = if many { "dependencies" } else { "dependency" };
-    Some(format!("{head}{label} {noun}: {}. Either {verb} {} or remove the dependency array.", join_english(&names), if many { "them" } else { "it" }))
+    Some(format!(
+        "{head}{label} {noun}: {}. Either {verb} {} or remove the dependency array.",
+        join_english(&names),
+        if many { "them" } else { "it" }
+    ))
 }
 
 impl<'s> Lint<'_, '_, 's> {
@@ -167,20 +181,42 @@ impl<'s> Lint<'_, '_, 's> {
             .or_else(|| warning(hook, &found.duplicate, "a", "duplicate", "omit"))
             .unwrap_or_default();
         let Some(extra) = extra else { return Ok(()) };
-        let list = suggested.iter().map(|key| format(hook, key)).collect::<Vec<_>>().join(", ");
+        let list = suggested
+            .iter()
+            .map(|key| format(hook, key))
+            .collect::<Vec<_>>()
+            .join(", ");
         let edit = Edit::replace(declared.start(), declared.end(), format!("[{list}]"));
-        self.suggest(declared, format!("React Hook {hook_text} has {problem}{extra}"), format!("Update the dependencies array to be: [{list}]"), vec![edit]);
+        self.suggest(
+            declared,
+            format!("React Hook {hook_text} has {problem}{extra}"),
+            format!("Update the dependencies array to be: [{list}]"),
+            vec![edit],
+        );
         Ok(())
     }
 
     /// The hint after the list of dependencies; `None` where the plugin returns without a report.
-    fn extra_warning(&self, hook: &Hook<'s>, call: &Call<'s>, found: &Recommendations, external: &[String]) -> Option<String> {
+    fn extra_warning(
+        &self,
+        hook: &Hook<'s>,
+        call: &Call<'s>,
+        found: &Recommendations,
+        external: &[String],
+    ) -> Option<String> {
         if !found.unnecessary.is_empty() {
             if let Some(bad) = found.unnecessary.iter().find(|key| key.ends_with(".current")) {
-                return Some(format!(" Mutable values like '{bad}' aren't valid dependencies because mutating them doesn't re-render the component."));
+                return Some(format!(
+                    " Mutable values like '{bad}' aren't valid dependencies because mutating them doesn't re-render the component."
+                ));
             }
-            if let Some(dep) = external.first().filter(|dep| self.variables.in_scope(hook.scope, dep).is_none()) {
-                return Some(format!(" Outer scope values like '{dep}' aren't valid dependencies because mutating them doesn't re-render the component."));
+            if let Some(dep) = external
+                .first()
+                .filter(|dep| self.variables.in_scope(hook.scope, dep).is_none())
+            {
+                return Some(format!(
+                    " Outer scope values like '{dep}' aren't valid dependencies because mutating them doesn't re-render the component."
+                ));
             }
         }
         if found.missing.iter().any(|key| key == "props") {
@@ -197,23 +233,36 @@ impl<'s> Lint<'_, '_, 's> {
                 ));
             }
         }
-        if let Some(callback) = found.missing.iter().find(|missing| self.callback_from_props(hook, missing)) {
-            return Some(format!(" If '{callback}' changes too often, find the parent component that defines it and wrap that definition in useCallback."));
+        if let Some(callback) = found
+            .missing
+            .iter()
+            .find(|missing| self.callback_from_props(hook, missing))
+        {
+            return Some(format!(
+                " If '{callback}' changes too often, find the parent component that defines it and wrap that definition in useCallback."
+            ));
         }
         Some(self.set_state_hint(hook, &found.missing).unwrap_or_default())
     }
 
     fn callback_from_props(&self, hook: &Hook<'s>, missing: &str) -> bool {
         let top = self.variables.in_scope(hook.pure.component, missing);
-        let Some(used) = hook.dependency(missing) else { return false };
-        let Some(top) = top.filter(|top| used.references.first().map(|(_, key)| key) == Some(top)) else { return false };
+        let Some(used) = hook.dependency(missing) else {
+            return false;
+        };
+        let Some(top) = top.filter(|top| used.references.first().map(|(_, key)| key) == Some(top)) else {
+            return false;
+        };
         let var = self.variables.var(top);
         if var.defs.first().is_none_or(|def| def.kind != DefKind::Parameter) {
             return false;
         }
         used.references.iter().any(|(reference, _)| {
             let parent = reference.identifier.parent();
-            parent.is_some_and(|parent| (parent.is("CallExpression") || parent.is("OptionalCallExpression")) && parent.node("callee") == Some(reference.identifier))
+            parent.is_some_and(|parent| {
+                (parent.is("CallExpression") || parent.is("OptionalCallExpression"))
+                    && parent.node("callee") == Some(reference.identifier)
+            })
         })
     }
 
@@ -225,17 +274,28 @@ impl<'s> Lint<'_, '_, 's> {
                 let mut maybe = identifier.parent();
                 while let Some(call) = maybe.filter(|call| *call != hook.pure.component.block) {
                     let callee = call.node("callee").filter(|_| call.is("CallExpression"));
-                    let state = callee.and_then(|callee| self.known.set_state_sites.get(&callee.index).copied().flatten());
+                    let state =
+                        callee.and_then(|callee| self.known.set_state_sites.get(&callee.index).copied().flatten());
                     if let (Some(callee), Some(state)) = (callee, state) {
                         let setter = callee.name().unwrap_or_default();
                         if state.name().is_some_and(|state| state == *name) {
                             let first: String = name.chars().take(1).collect();
-                            return Some(format!(" You can also do a functional update '{setter}({first} => ...)' if you only need '{name}' in the '{setter}' call."));
+                            return Some(format!(
+                                " You can also do a functional update '{setter}({first} => ...)' if you only need '{name}' in the '{setter}' call."
+                            ));
                         }
                         if self.known.state_variables.contains(&identifier.index) {
-                            return Some(format!(" You can also replace multiple useState variables with useReducer if '{setter}' needs the current value of '{name}'."));
+                            return Some(format!(
+                                " You can also replace multiple useState variables with useReducer if '{setter}' needs the current value of '{name}'."
+                            ));
                         }
-                        if self.variables.var(*key).defs.first().is_some_and(|def| def.kind == DefKind::Parameter) {
+                        if self
+                            .variables
+                            .var(*key)
+                            .defs
+                            .first()
+                            .is_some_and(|def| def.kind == DefKind::Parameter)
+                        {
                             return Some(format!(
                                 " If '{setter}' needs the current value of '{name}', you can also switch to useReducer instead of useState and read '{name}' in the reducer."
                             ));

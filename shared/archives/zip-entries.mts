@@ -6,18 +6,26 @@ import {
   LOCAL_FIELDS,
   type ZipEntry,
   zipDirectory,
+  zipEntryBytes,
   zipEntryText,
 } from './zip-format.mts';
+
+const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+const ZIP64 = 'zip64';
 
 export type Zip = {
   readonly names: Set<string>;
   text(name: string): string | undefined;
 };
+export type BinaryZip = {
+  readonly names: ReadonlySet<string>;
+  bytes(name: string): Buffer | undefined;
+};
 export type ZipRead =
   | { readonly kind: 'zip'; readonly zip: Zip }
   | { readonly kind: 'unreadable'; readonly error: unknown };
 
-export function withHandle<T>(file: string, use: (handle: number) => T): T {
+function withHandle<T>(file: string, use: (handle: number) => T): T {
   const handle = openSync(file, 'r');
   try {
     return use(handle);
@@ -26,7 +34,7 @@ export function withHandle<T>(file: string, use: (handle: number) => T): T {
   }
 }
 
-export function entryText(handle: number, entry: ZipEntry): string {
+function entryText(handle: number, entry: ZipEntry): string {
   const header = bytesAt(handle, entry.localOffset, LOCAL_FIELDS.name);
   const length =
     LOCAL_FIELDS.name +
@@ -57,7 +65,7 @@ function wholeZip(file: string): Zip {
  */
 export function readZip(file: string): Zip {
   const directory = withHandle(file, (handle) => fileDirectory(handle, fstatSync(handle).size));
-  if (directory === 'zip64') {
+  if (directory === ZIP64) {
     return wholeZip(file);
   }
   return zipFrom(entriesOf(directory), (entry) =>
@@ -77,9 +85,7 @@ export type CentralDirectory =
 export function centralDirectory(file: string): CentralDirectory {
   try {
     const directory = withHandle(file, (handle) => fileDirectory(handle, fstatSync(handle).size));
-    return directory === 'zip64'
-      ? { kind: 'zip64' }
-      : { kind: 'directory', bytes: directory.bytes };
+    return directory === ZIP64 ? { kind: 'zip64' } : { kind: 'directory', bytes: directory.bytes };
   } catch (error) {
     return { kind: 'unreadable', error };
   }
@@ -91,4 +97,49 @@ export function readZipOrFailure(file: string): ZipRead {
   } catch (error) {
     return { kind: 'unreadable', error };
   }
+}
+
+function binaryZipFrom(
+  entries: readonly ZipEntry[],
+  bytesOf: (entry: ZipEntry) => Buffer | undefined,
+): BinaryZip {
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  return {
+    names: new Set(byName.keys()),
+    bytes(name) {
+      const entry = byName.get(name);
+      return entry === undefined ? undefined : bytesOf(entry);
+    },
+  };
+}
+
+function handleBytes(file: string, entry: ZipEntry): Buffer | undefined {
+  return withHandle(file, (handle) => {
+    const header = bytesAt(handle, entry.localOffset, LOCAL_FIELDS.name);
+    const length =
+      LOCAL_FIELDS.name +
+      header.readUInt16LE(LOCAL_FIELDS.nameLength) +
+      header.readUInt16LE(LOCAL_FIELDS.extraLength) +
+      entry.compressedSize;
+    return zipEntryBytes(
+      bytesAt(handle, entry.localOffset, length),
+      { ...entry, localOffset: 0 },
+      MAX_ENTRY_BYTES,
+    );
+  });
+}
+
+/**
+ * Reads the entry names of an archive from its central directory; `bytes` inflates one entry's data when asked.
+ * A zip64 archive is read whole.
+ */
+export function readBinaryZip(file: string): BinaryZip {
+  const directory = withHandle(file, (handle) => fileDirectory(handle, fstatSync(handle).size));
+  if (directory === ZIP64) {
+    const whole = readFileSync(file);
+    return binaryZipFrom(zipDirectory(whole), (entry) =>
+      zipEntryBytes(whole, entry, MAX_ENTRY_BYTES),
+    );
+  }
+  return binaryZipFrom(entriesOf(directory), (entry) => handleBytes(file, entry));
 }

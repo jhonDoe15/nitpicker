@@ -1,30 +1,21 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { layoutTransformFor } from '../preset/tool-configs.mts';
-import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import type { FixFile, FixStep } from '../../../core/fix/typed/fix-types.mts';
+import type { LinkedPolicyFile } from '../adapters/typed/tooling.mts';
 import {
-  linkPolicyFile,
-  type LinkedPolicyFile,
   trackTemporaryPath,
   untrackTemporaryPath,
-} from '../adapters/typed/tooling.mts';
+} from '../../../core/tooling/temporary-files.mts';
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
 import { type FixLoop, LOOP_PASSES, loopedFile, type LoopStep } from './eslint-loop/fix-loop.mts';
-import {
-  eslintPolicy,
-  type EslintSettings,
-  lintPass,
-  type LintPass,
-} from './eslint-loop/eslint-run.mts';
-import {
-  fixerError,
-  formatNotes,
-  readBytes,
-  type Bytes,
-} from '../../../core/fix/typed/views/fix-views.mts';
+import { type EslintSettings, lintPass, type LintPass } from './eslint-loop/eslint-run.mts';
+import { linkFixTsconfig } from './eslint-loop/fix-tsconfig.mts';
+import type { Bytes } from '../../../core/fix/typed/command-types.mts';
+import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../core/fix/tool-steps/fix-files.mts';
 
 type Attempt = {
   readonly linked: LinkedPolicyFile | undefined;
@@ -151,15 +142,7 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
   let failure: unknown;
   const worker = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-eslint-fix-')));
   try {
-    const [policyFile] = eslintPolicy.policyFiles;
-    if (policyFile === undefined) {
-      throw new Error('The eslint-lint check names no policy file');
-    }
-    linked = linkPolicyFile(
-      path.join(PACKAGE_ROOT, policyFile),
-      path.join(projectRoot, '.nitpicker-fix-tsconfig.json'),
-      layoutTransformFor(policyFile, layout),
-    );
+    linked = linkFixTsconfig(projectRoot, layout);
     runPasses(settings, { files, linked, totals, workerDirectory: worker });
   } catch (error) {
     failure = error;

@@ -45,7 +45,7 @@ export function countInMessage(
   }
   const [start, end] = span;
   return {
-    value: Number((match[1] ?? '').replaceAll(',', '')),
+    value: Number(message.slice(start, end).replaceAll(',', '')),
     subject: `${message.slice(0, start)}#${message.slice(end)}`,
   };
 }

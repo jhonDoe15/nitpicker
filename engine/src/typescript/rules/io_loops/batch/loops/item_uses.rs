@@ -6,17 +6,49 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags as f;
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 const DELETE: &str = "delete";
 const READING_METHODS: [&str; 19] = [
-    "toString", "toLowerCase", "toUpperCase", "trim", "startsWith", "endsWith", "includes", "indexOf", "join", "slice", "at", "get", "has",
-    "hasOwnProperty", "toISOString", "getTime", "valueOf", "localeCompare", "concat",
+    "toString",
+    "toLowerCase",
+    "toUpperCase",
+    "trim",
+    "startsWith",
+    "endsWith",
+    "includes",
+    "indexOf",
+    "join",
+    "slice",
+    "at",
+    "get",
+    "has",
+    "hasOwnProperty",
+    "toISOString",
+    "getTime",
+    "valueOf",
+    "localeCompare",
+    "concat",
 ];
 const COLLECTING_METHODS: [&str; 4] = ["push", "unshift", "add", "set"];
 const PURE_FUNCTIONS: [&str; 16] = [
-    "String", "Number", "Boolean", "BigInt", "parseInt", "parseFloat", "isNaN", "Array.isArray", "Number.isInteger", "Number.isFinite",
-    "JSON.stringify", "Object.keys", "Object.values", "Object.entries", "Object.hasOwn", "Object.is",
+    "String",
+    "Number",
+    "Boolean",
+    "BigInt",
+    "parseInt",
+    "parseFloat",
+    "isNaN",
+    "Array.isArray",
+    "Number.isInteger",
+    "Number.isFinite",
+    "JSON.stringify",
+    "Object.keys",
+    "Object.values",
+    "Object.entries",
+    "Object.hasOwn",
+    "Object.is",
 ];
 const SCALAR_FLAGS: u32 = f::STRING_LIKE | f::NUMBER_LIKE | f::BOOLEAN_LIKE | f::BIG_INT_LIKE | f::NULL | f::UNDEFINED;
 const PATTERNS: [&str; 4] = ["ArrayPattern", "ObjectPattern", "RestElement", "AssignmentPattern"];
@@ -35,7 +67,9 @@ pub struct Uses<'c, 'a, 'v> {
 }
 
 fn is_transparent(parent: Node, top: Node) -> bool {
-    (parent.is("MemberExpression") && parent.node("object") == Some(top)) || parent.is("TSNonNullExpression") || parent.is("ChainExpression")
+    (parent.is("MemberExpression") && parent.node("object") == Some(top))
+        || parent.is("TSNonNullExpression")
+        || parent.is("ChainExpression")
 }
 
 fn use_of(identifier: Node) -> (Node, Node) {
@@ -50,11 +84,15 @@ fn use_of(identifier: Node) -> (Node, Node) {
 }
 
 fn method_name(top: Node) -> String {
-    let property = top.node("property").filter(|property| top.is("MemberExpression") && property.is("Identifier"));
-    property.and_then(|property| property.name()).map(|name| name.into_owned()).unwrap_or_default()
+    let property = top
+        .node("property")
+        .filter(|property| top.is("MemberExpression") && property.is("Identifier"));
+    property
+        .and_then(|property| property.name())
+        .map_or_default(Cow::into_owned)
 }
 
-impl<'v> Uses<'_, '_, 'v> {
+impl Uses<'_, '_, '_> {
     fn source(&self, node: Node) -> &str {
         &self.text[node.start() as usize..node.end() as usize]
     }
@@ -64,9 +102,14 @@ impl<'v> Uses<'_, '_, 'v> {
     }
 
     fn is_harmless_call(&self, call: Node) -> bool {
-        let Some(callee) = call.node("callee") else { return false };
+        let Some(callee) = call.node("callee") else {
+            return false;
+        };
         let text = self.source(callee);
-        PURE_FUNCTIONS.contains(&text) || text.starts_with("console.") || text.starts_with("Math.") || COLLECTING_METHODS.contains(&method_name(callee).as_str())
+        PURE_FUNCTIONS.contains(&text)
+            || text.starts_with("console.")
+            || text.starts_with("Math.")
+            || COLLECTING_METHODS.contains(&method_name(callee).as_str())
     }
 
     fn is_unsafe_call_use(&self, top: Node, parent: Node) -> bool {
@@ -102,16 +145,22 @@ impl<'v> Uses<'_, '_, 'v> {
 
     /// `isItemStable`: outside the repeated call, the loop only reads the item, by plain reading methods.
     pub fn is_item_stable(&self, item: Node, scope: LoopScope) -> bool {
-        let Some(variable) = self.scopes.variable_named(item) else { return true };
+        let Some(variable) = self.scopes.variable_named(item) else {
+            return true;
+        };
         self.scopes
             .references(variable)
             .into_iter()
-            .filter(|reference| scope.body.contains(reference.identifier) && !scope.target.contains(reference.identifier))
-            .all(|reference| reference.identifier.is("Identifier") && !reference.write && !self.is_unsafe_use(reference.identifier))
+            .filter(|reference| {
+                scope.body.contains(reference.identifier) && !scope.target.contains(reference.identifier)
+            })
+            .all(|reference| {
+                reference.identifier.is("Identifier") && !reference.write && !self.is_unsafe_use(reference.identifier)
+            })
     }
 
     fn is_pure_call(&self, call: Node) -> bool {
-        let method = call.node("callee").map(method_name).unwrap_or_default();
+        let method = call.node("callee").map_or_default(method_name);
         self.is_harmless_call(call) || READING_METHODS.contains(&method.as_str())
     }
 
@@ -121,7 +170,10 @@ impl<'v> Uses<'_, '_, 'v> {
             return true;
         }
         scope.body.descendants().into_iter().all(|node| {
-            let called = matches!(node.kind(), "CallExpression" | "NewExpression" | "TaggedTemplateExpression");
+            let called = matches!(
+                node.kind(),
+                "CallExpression" | "NewExpression" | "TaggedTemplateExpression"
+            );
             !called || scope.target.contains(node) || (node.is("CallExpression") && self.is_pure_call(node))
         })
     }

@@ -12,7 +12,7 @@ import {
   mutationRunnerConfig,
   unsupportedMutationRunner,
 } from './mutation-runner-config.mts';
-import { testOptions } from './typed/test-options.mts';
+import { testOptions } from './test-support/test-options.mts';
 import type { RunnerCommand } from './typed/runner-types.mts';
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
 import type { StrykerConfig } from '../../preset/project-configs/project-config-types.mts';
@@ -132,6 +132,17 @@ describe('the Stryker runner for each test runner', () => {
     },
   );
 
+  it.each([[{ arguments_: ['--ci'] }], [{ arguments_: ['--config'] }]])(
+    'leaves Jest to find its config when the command %j names none',
+    (command) => {
+      expect(configFor('jest', command)['jest']).toEqual({
+        projectType: 'custom',
+        enableFindRelatedTests: false,
+        config: { restoreMocks: true },
+      });
+    },
+  );
+
   it('builds the Jest config of a craco project the way craco test does', async () => {
     const lib = 'node_modules/@craco/craco/dist/lib';
     const root = project({
@@ -231,14 +242,22 @@ describe('the Stryker runner for each test runner', () => {
     });
   });
 
-  it('explains that the Stryker Mocha runner cannot run Mocha 12', () => {
-    const root = mochaProject({});
+  it('explains that the Stryker Mocha runner cannot run a Mocha newer than 12', () => {
+    const root = project({
+      'node_modules/mocha/package.json': '{"name":"mocha","version":"13.0.0"}',
+    });
 
     expect(unsupportedMutationRunner(testOptions({ projectRoot: root }), 'mocha')).toBe(
-      "mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha up to 11, " +
-        'and this project uses Mocha 12. Coverage and CRAP still run; use Mocha 11 to get mutation testing.',
+      "mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha up to 12, " +
+        'and this project uses Mocha 13. Coverage and CRAP still run; use Mocha 12 to get mutation testing.',
     );
     expect(unsupportedMutationRunner(testOptions({ projectRoot: root }), 'jest')).toBeUndefined();
+  });
+
+  it('runs mutation testing on Mocha 12, and leaves a project without Mocha to the runner', () => {
+    expect(
+      unsupportedMutationRunner(testOptions({ projectRoot: mochaProject({}) }), 'mocha'),
+    ).toBeUndefined();
     expect(
       unsupportedMutationRunner(testOptions({ projectRoot: project({}) }), 'mocha'),
     ).toBeUndefined();

@@ -5,9 +5,9 @@ mod branches;
 mod eval;
 mod fields;
 
-pub use fields::FieldRef;
 use super::Context;
 use crate::engine::source::{children, named_children};
+pub use fields::FieldRef;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -34,7 +34,9 @@ impl Item {
     }
     fn meet(self, other: &Item) -> Item {
         match (self, other) {
-            (Item::Param(place, exact), Item::Param(second, also)) => Item::Param(place, exact && *also && place == *second),
+            (Item::Param(place, exact), Item::Param(second, also)) => {
+                Item::Param(place, exact && *also && place == *second)
+            }
             (item, other) if item.same(other) => item,
             _ => Item::Other,
         }
@@ -62,11 +64,15 @@ pub struct Trace<'t> {
 pub type State = HashMap<String, Item>;
 
 pub(super) fn meet(a: State, b: &State) -> State {
-    a.into_iter().filter_map(|(name, item)| b.get(&name).map(|other| (name, item.meet(other)))).collect()
+    a.into_iter()
+        .filter_map(|(name, item)| b.get(&name).map(|other| (name, item.meet(other))))
+        .collect()
 }
 
 fn same(a: &State, b: &State) -> bool {
-    a.len() == b.len() && a.iter().all(|(name, item)| b.get(name).is_some_and(|other| item.same(other)))
+    a.len() == b.len()
+        && a.iter()
+            .all(|(name, item)| b.get(name).is_some_and(|other| item.same(other)))
 }
 
 pub(super) struct Walker<'c, 'a, 't> {
@@ -83,13 +89,27 @@ pub fn trace<'t>(context: &Context, parameters: &[Node<'t>], body: Node<'t>) -> 
     let mut state = State::new();
     for (place, parameter) in parameters.iter().enumerate() {
         let name = super::expose::parameter_name(*parameter);
-        let item = if parameter.kind() == "spread_parameter" { Item::Spread } else { Item::Param(place, true) };
+        let item = if parameter.kind() == "spread_parameter" {
+            Item::Spread
+        } else {
+            Item::Param(place, true)
+        };
         state.extend(name.map(|name| (context.text(name).to_string(), item)));
     }
     let slots = eval::slots(context, parameters, body);
-    let mut walker = Walker { context, returns: HashMap::new(), stores: HashMap::new(), breaks: Vec::new(), continues: Vec::new(), slots };
+    let mut walker = Walker {
+        context,
+        returns: HashMap::new(),
+        stores: HashMap::new(),
+        breaks: Vec::new(),
+        continues: Vec::new(),
+        slots,
+    };
     let completes = walker.exec(body, &mut state);
-    let mut trace = Trace { end: completes.then_some(state), ..Trace::default() };
+    let mut trace = Trace {
+        end: completes.then_some(state),
+        ..Trace::default()
+    };
     trace.returns = walker.returns.into_values().collect();
     trace.stores = walker.stores.into_values().collect();
     trace.returns.sort_by_key(|(node, _)| node.start_byte());
@@ -107,7 +127,10 @@ impl<'t> Walker<'_, '_, 't> {
         let mut completes = true;
         for statement in statements {
             if statement.kind() == "local_variable_declaration" {
-                let names = children(statement).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|d| d.child_by_field_name("name"));
+                let names = children(statement)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                    .filter_map(|d| d.child_by_field_name("name"));
                 declared.extend(names.map(|name| self.text(name).to_string()));
             }
             // A pattern variable ends with its statement; after an `if` on a negated test it goes on to the end
@@ -121,7 +144,9 @@ impl<'t> Walker<'_, '_, 't> {
                 });
             }
             let done = self.exec(statement, state);
-            let test = statement.child_by_field_name("condition").map(|test| self.text(test)).unwrap_or_default();
+            let test = statement
+                .child_by_field_name("condition")
+                .map_or_default(|test| self.text(test));
             if statement.kind() == "if_statement" && (test.contains('!') || test.contains("||")) {
                 declared.append(&mut tested);
             }
@@ -166,9 +191,18 @@ impl<'t> Walker<'_, '_, 't> {
         match node.kind() {
             "block" | "constructor_body" => self.sequence(named_children(node), state),
             "local_variable_declaration" => {
-                for declarator in children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
-                    let item = declarator.child_by_field_name("value").map_or(Item::Other, |value| self.eval(value, state));
-                    state.extend(declarator.child_by_field_name("name").map(|name| (self.text(name).to_string(), item)));
+                for declarator in children(node)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                {
+                    let item = declarator
+                        .child_by_field_name("value")
+                        .map_or(Item::Other, |value| self.eval(value, state));
+                    state.extend(
+                        declarator
+                            .child_by_field_name("name")
+                            .map(|name| (self.text(name).to_string(), item)),
+                    );
                 }
                 true
             }
@@ -183,8 +217,12 @@ impl<'t> Walker<'_, '_, 't> {
                     self.eval(condition, state);
                 }
                 let mut yes = state.clone();
-                let first = node.child_by_field_name("consequence").is_none_or(|then| self.exec(then, &mut yes));
-                let second = node.child_by_field_name("alternative").is_none_or(|other| self.exec(other, state));
+                let first = node
+                    .child_by_field_name("consequence")
+                    .is_none_or(|then| self.exec(then, &mut yes));
+                let second = node
+                    .child_by_field_name("alternative")
+                    .is_none_or(|other| self.exec(other, state));
                 match (first, second) {
                     (true, true) => *state = meet(yes, state),
                     (true, false) => *state = yes,
@@ -197,25 +235,40 @@ impl<'t> Walker<'_, '_, 't> {
                 for part in children(node) {
                     if part.kind() == "local_variable_declaration" && node.kind() == "for_statement" {
                         self.exec(part, state);
-                        let names = children(part).into_iter().filter(|d| d.kind() == "variable_declarator").filter_map(|d| d.child_by_field_name("name"));
+                        let names = children(part)
+                            .into_iter()
+                            .filter(|d| d.kind() == "variable_declarator")
+                            .filter_map(|d| d.child_by_field_name("name"));
                         declared.extend(names.map(|name| self.text(name).to_string()));
                     }
                 }
-                if let Some(init) = node.child_by_field_name("init").filter(|init| init.kind() != "local_variable_declaration") {
+                if let Some(init) = node
+                    .child_by_field_name("init")
+                    .filter(|init| init.kind() != "local_variable_declaration")
+                {
                     self.eval(init, state);
                 }
-                if let Some(value) = node.child_by_field_name("value").filter(|_| node.kind() == "enhanced_for_statement") {
+                if let Some(value) = node
+                    .child_by_field_name("value")
+                    .filter(|_| node.kind() == "enhanced_for_statement")
+                {
                     self.eval(value, state);
                 }
                 let condition = node.child_by_field_name("condition");
                 let body = node.child_by_field_name("body");
-                let updates: Vec<Node> = { let mut cursor = node.walk(); node.children_by_field_name("update", &mut cursor).collect() };
+                let updates: Vec<Node> = {
+                    let mut cursor = node.walk();
+                    node.children_by_field_name("update", &mut cursor).collect()
+                };
                 self.looped(state, |walker, inside| {
                     if let Some(condition) = condition.filter(|_| node.kind() != "do_statement") {
                         walker.eval(condition, inside);
                     }
                     if node.kind() == "enhanced_for_statement" {
-                        inside.extend(node.child_by_field_name("name").map(|name| (walker.text(name).to_string(), Item::Other)));
+                        inside.extend(
+                            node.child_by_field_name("name")
+                                .map(|name| (walker.text(name).to_string(), Item::Other)),
+                        );
                     }
                     let completes = body.is_none_or(|body| walker.exec(body, inside));
                     if completes {
@@ -234,7 +287,10 @@ impl<'t> Walker<'_, '_, 't> {
                 true
             }
             "return_statement" => {
-                if let Some(value) = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")) {
+                if let Some(value) = named_children(node)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))
+                {
                     let item = self.eval(value, state);
                     self.returns.insert(node.id(), (node, item));
                 }
@@ -266,7 +322,10 @@ impl<'t> Walker<'_, '_, 't> {
                         self.eval(*part, state);
                     }
                 }
-                parts.iter().find(|part| part.kind() == "block").is_none_or(|body| self.exec(*body, state))
+                parts
+                    .iter()
+                    .find(|part| part.kind() == "block")
+                    .is_none_or(|body| self.exec(*body, state))
             }
             "try_statement" | "try_with_resources_statement" => self.attempt(node, state),
             "switch_expression" => self.switch(node, state),

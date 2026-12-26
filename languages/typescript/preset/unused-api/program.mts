@@ -3,10 +3,12 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import {
-  projectFilesUnder as untypedProjectFilesUnder,
+  projectFilesUnder,
   projectFilesUnderEach,
 } from '../../../../shared/project-files/project-files.mts';
+import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 import { codeExtensionNames } from '../layout.mts';
+import { isPackageReportFolder } from '../layout/code-files/report-folders.mts';
 import { workspacePaths } from './workspace/entries.mts';
 import { sharedWithin } from './inputs/shared-inputs.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
@@ -20,18 +22,11 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { matchesPathGlob } from '../../../../shared/paths/path-glob/path-glob.mts';
 
 const ts = typescriptApi();
 
 type WalkedLayout = Pick<ProgramLayout, 'excludedGlobs'>;
-
-const projectFilesUnder: (
-  root: string,
-  options: {
-    readonly includeIgnored: true;
-    readonly skipDirectory?: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => string[] = untypedProjectFilesUnder;
 
 const NO_INPUTS = 18_003;
 const SCRIPT_DIRECTORIES = ['scripts'];
@@ -50,16 +45,18 @@ function configError(diagnostics: readonly TypeScript.Diagnostic[]): Error {
 
 function parseConfig(configPath: string, projectRoot: string): TypeScript.ParsedCommandLine {
   const configFile = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  if (configFile.error !== undefined) throw configError([configFile.error]);
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    projectRoot,
-    { allowJs: true },
+  if (configFile.error !== undefined) {
+    throw configError([configFile.error]);
+  }
+  const parsed = parsedByOlderApi(ts, configFile.config, {
+    directory: projectRoot,
     configPath,
-  );
+    added: { allowJs: true },
+  });
   const errors = parsed.errors.filter(({ code }) => code !== NO_INPUTS);
-  if (errors.length > 0) throw configError(errors);
+  if (errors.length > 0) {
+    throw configError(errors);
+  }
   return parsed;
 }
 
@@ -87,7 +84,8 @@ function isSkippedDirectory(
   const relative = path.relative(projectRoot, absolute).split(path.sep).join('/');
   return (
     entry.name.startsWith('.') ||
-    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob))
+    layout.excludedGlobs.some((glob) => matchesPathGlob(`${relative}/x`, glob)) ||
+    isPackageReportFolder(absolute)
   );
 }
 

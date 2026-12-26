@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-hardcoded-secret.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
@@ -7,7 +6,7 @@ const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
 const secret = (name: string) => ({ messageId: 'hardcodedSecret', data: { name: `\`${name}\`` } });
 const credential = { messageId: 'credentialLiteral' };
 
-tester.run('no-hardcoded-secret', rule, {
+tester.run('no-hardcoded-secret', {
   valid: [
     'const token = "2024-01-01T00:00:00Z";',
     'const password = "2024-01-01";',
@@ -35,7 +34,15 @@ tester.run('no-hardcoded-secret', rule, {
     'enum Keys { Token = "abc123def" }',
     'function f({ password } = {}) { return password; }',
     'const apiKey = process.env.API_KEY || readKey();',
+    'let password;',
+    'class Client { password; }',
     'const text = "see the docs at https://example.com";',
+    'password += suffix;',
+    'const flag = process.env.API_TOKEN && "abc123def456";',
+    'const view = latex`\\unicode`;',
+    'class Client { #count; reset() { this.#count = "abc123def456"; } }',
+    'const value = getEnv().API_TOKEN ?? "abc123def456";',
+    'const value = Deno.env.get() ?? "abc123def456";',
   ].map((code) => ({ filename, code })),
   invalid: [
     { code: 'const password = "abc" + "123def456";', errors: [secret('password')] },
@@ -49,6 +56,7 @@ tester.run('no-hardcoded-secret', rule, {
       code: 'class Client { private secret = "abc123def456"; }',
       errors: [secret('secret')],
     },
+    { code: 'class Client { ["secret"] = "abc123def456"; }', errors: [secret('secret')] },
     { code: 'client.password = "Passw0rd!";', errors: [secret('password')] },
     { code: 'config["api_key"] = "abc123def456";', errors: [secret('api_key')] },
     { code: 'function f(token = "abc123def456") { return token; }', errors: [secret('token')] },
@@ -64,6 +72,11 @@ tester.run('no-hardcoded-secret', rule, {
       errors: [secret('VITE_API_TOKEN')],
     },
     { code: 'const url = "AKIAIOSFODNN7EXAMPLE";', errors: [credential] },
+    { code: 'const token = process.env.API_TOKEN ?? "abc123def456";', errors: [secret('token')] },
+    {
+      code: 'const key = Deno.env.get("API_TOKEN") ?? "abc123def456";',
+      errors: [secret('API_TOKEN')],
+    },
     { code: 'const url = "postgres://app:Hunter2x@db/app";', errors: [credential] },
     { code: 'const note = `ghp_0123456789abcdefghijklmnopqrstuvwxyz`;', errors: [credential] },
     { code: ['call("-----BEGIN PRIVATE', 'KEY-----");'].join(' '), errors: [credential] },

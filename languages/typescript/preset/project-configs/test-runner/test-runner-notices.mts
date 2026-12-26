@@ -1,5 +1,8 @@
 import { fieldOf, messageOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
-import { ignoredConfigNotice, precedenceLayers } from '../../project-tools/typed/shared-views.mts';
+import {
+  ignoredConfigNotice,
+  precedenceLayers,
+} from '../../../../../shared/conventions/tool-precedence.mts';
 import type { ToolPolicy } from '../../project-tools/typed/tool-types.mts';
 import type { RetryRead } from '../project-config-types.mts';
 import { TESTS_TOOL, readRunnerRetry } from './test-runner-config.mts';
@@ -28,6 +31,10 @@ function readable(projectRoot: string, runner: string | undefined): Readable {
   }
 }
 
+function measuresNoTests(config: ToolPolicy): boolean {
+  return (config.disable ?? []).includes('coverage');
+}
+
 export function testsIgnoredNotices({
   config,
   projectRoot,
@@ -37,24 +44,26 @@ export function testsIgnoredNotices({
 }): string[] {
   const settings = config.tools?.[TESTS_TOOL];
   const layers = precedenceLayers(settings?.precedence);
-  if ((config.disable ?? []).includes('coverage') || layers.nitpickerFirst) {
+  if (measuresNoTests(config) || layers.nitpickerFirst) {
     return [];
   }
   const found = readable(projectRoot, settings?.runner);
   if (found.failure !== undefined) {
     return [];
   }
-  return [
-    ...(layers.usesProject || retries(found.retry) === 0
-      ? []
-      : [
-          ignoredConfigNotice(
-            `${String(RETRY_SETTINGS[found.runner])} in ${found.file}`,
-            TESTS_TOOL,
-          ),
-        ]),
-    ...(found.ignored ?? [])
-      .filter((entry) => retries(fieldOf(entry, 'retry')) > 0)
-      .map((entry) => ignoredProjectNotice(textOf(fieldOf(entry, 'name')), found.file)),
-  ];
+  return [...(layers.usesProject ? [] : rootRetryNotices(found)), ...projectRetryNotices(found)];
+}
+
+type Read = { runner: string } & RetryRead;
+
+function rootRetryNotices({ runner, file, retry }: Read): string[] {
+  return retries(retry) === 0
+    ? []
+    : [ignoredConfigNotice(`${String(RETRY_SETTINGS[runner])} in ${file}`, TESTS_TOOL)];
+}
+
+function projectRetryNotices({ file, ignored }: Read): string[] {
+  return (ignored ?? [])
+    .filter((entry) => retries(fieldOf(entry, 'retry')) > 0)
+    .map((entry) => ignoredProjectNotice(textOf(fieldOf(entry, 'name')), file));
 }

@@ -3,12 +3,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import {
   EFFECTS_ENGINE_REQUEST,
-  finishGradleEffects,
   startGradleEffects,
+  submitGradleEffects,
 } from './gradle-effects.mts';
+import { requestedOutputs } from './test-support/requested-outputs.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-effects-');
 
@@ -51,10 +52,7 @@ type Started = { readonly modules: string[]; readonly jdk: unknown };
 
 function engine(started: Started[], status = 0) {
   return (argumentList: readonly string[]): EngineRun => {
-    const request = parseJson(readFileSync(argumentList[1] ?? '', 'utf8'));
-    const outputs = listOf(fieldOf(request, 'modules')).map((module) =>
-      textOf(fieldOf(module, 'output')),
-    );
+    const outputs = requestedOutputs(argumentList);
     const jdk = argumentList.indexOf('--jdk');
     started.push({ modules: outputs, jdk: jdk < 0 ? undefined : argumentList[jdk + 1] });
     if (status === 0) {
@@ -66,12 +64,12 @@ function engine(started: Started[], status = 0) {
   };
 }
 
-describe('finishGradleEffects', () => {
+describe('startGradleEffects joined at once', () => {
   it('runs the deferred modules in one engine run per JDK and cleans up the requests', () => {
     const { root, roots, environment } = setup();
     const started: Started[] = [];
 
-    finishGradleEffects(roots, { environment, run: engine(started) });
+    startGradleEffects(roots, { environment, run: engine(started) })();
 
     expect(started).toEqual([
       {
@@ -96,7 +94,7 @@ describe('finishGradleEffects', () => {
   it('reports every module of a failed engine run as not run, with the reason', () => {
     const { roots, environment } = setup();
 
-    finishGradleEffects(roots.slice(0, 2), { environment, run: engine([], 2) });
+    startGradleEffects(roots.slice(0, 2), { environment, run: engine([], 2) })();
 
     expect(
       roots
@@ -117,10 +115,10 @@ describe('finishGradleEffects', () => {
     const { roots } = setup();
     const started: Started[] = [];
 
-    finishGradleEffects(roots.slice(0, 1), {
+    startGradleEffects(roots.slice(0, 1), {
       environment: { NITPICKER_ENGINE: 'off' },
       run: engine(started),
-    });
+    })();
 
     expect(started).toEqual([]);
     expect(parseJson(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8'))).toEqual({
@@ -136,7 +134,7 @@ describe('finishGradleEffects', () => {
     const missing = path.join(roots[0] ?? '', 'effects-engine-input.txt');
     rmSync(missing);
 
-    finishGradleEffects(roots.slice(0, 2), { environment, run: engine(started) });
+    startGradleEffects(roots.slice(0, 2), { environment, run: engine(started) })();
 
     expect(started.map(({ modules }) => modules.length)).toEqual([1]);
     expect(
@@ -150,6 +148,14 @@ describe('finishGradleEffects', () => {
       `The effects rules did not run: its Gradle request could not be read: ENOENT: no such file or directory, open '${missing}'`,
     );
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
+  });
+});
+
+describe('submitGradleEffects', () => {
+  it('sends nothing for a report folder that holds no request', () => {
+    const { roots } = setup();
+
+    expect(submitGradleEffects(roots[3] ?? '', [])).toBe(false);
   });
 });
 

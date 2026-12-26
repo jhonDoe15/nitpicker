@@ -84,17 +84,19 @@ function errorDetailsProblem(entry: ConfigEntry, key: string): string | undefine
   return ERROR_DETAILS.find((detail) => detail.key === key && detail.sensitive(value))?.message;
 }
 
+function logsValues(key: string, level: string): boolean {
+  return (
+    key.startsWith('logging.level.') && logsBoundValues(key) && ['trace', 'all'].includes(level)
+  );
+}
+
 function diagnosticsProblem(entry: ConfigEntry, key: string): string | undefined {
   const value = effective(entry);
   const enabled = isTrue({ value });
   if (SHOW_SQL.includes(key) && enabled) {
     return `Log SQL with the logging.level.org.hibernate.SQL logger in a local profile and remove ${entry.key}=true, which prints SQL to standard output, outside logging.`;
   }
-  if (
-    key.startsWith('logging.level.') &&
-    logsBoundValues(key) &&
-    ['trace', 'all'].includes(value)
-  ) {
+  if (logsValues(key, value)) {
     return `Leave ${entry.key} at its default level; ${entry.value} logs bound SQL values, including passwords and personal data.`;
   }
   if (ALWAYS_VALUES.includes(key) && value === 'always') {

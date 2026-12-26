@@ -92,6 +92,20 @@ describe('coveredFunctions', () => {
     ]);
   });
 
+  it('leaves out a closure in a file without a named function', () => {
+    const functions = coveredFunctions(
+      report([
+        fn('_a', 1, [[1, 1, 6, 2, 1, 0, 0, 0]]),
+        fn('_closure', 0, [[5, 24, 5, 33, 0, 0, 0, 0]], '/work/src/table.rs'),
+      ]),
+      { projectRoot: '/work', lineOf },
+    );
+
+    expect(functions.map(({ name, regions }) => [name, regions.length])).toEqual([
+      ['discounted', 1],
+    ]);
+  });
+
   it('reads branch outcomes, sums them across builds and ignores other files', () => {
     const branches = [
       [2, 8, 2, 21, 1, 0, 0, 4, 0],

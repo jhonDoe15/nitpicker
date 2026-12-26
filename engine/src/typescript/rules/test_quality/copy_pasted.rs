@@ -15,8 +15,12 @@ const MIN_COPIES: usize = 3;
 type Case<'v> = (Node<'v>, Node<'v>);
 
 fn plain_case(statement: Node) -> Option<Case> {
-    let call = statement.node("expression").filter(|_| statement.is("ExpressionStatement"))?;
-    let each = call.node("callee").is_some_and(|callee| chain_has_property(callee, "each"));
+    let call = statement
+        .node("expression")
+        .filter(|_| statement.is("ExpressionStatement"))?;
+    let each = call
+        .node("callee")
+        .is_some_and(|callee| chain_has_property(callee, "each"));
     if !is_case_call(call) || each {
         return None;
     }
@@ -26,7 +30,12 @@ fn plain_case(statement: Node) -> Option<Case> {
 fn bodies(view: &View) -> Vec<Vec<Case<'_>>> {
     view.nodes()
         .filter(|node| node.is("Program") || node.is("BlockStatement"))
-        .map(|body| body.nodes("body").into_iter().filter_map(plain_case).collect::<Vec<_>>())
+        .map(|body| {
+            body.nodes("body")
+                .into_iter()
+                .filter_map(plain_case)
+                .collect::<Vec<_>>()
+        })
         .filter(|cases| cases.len() >= MIN_COPIES)
         .collect()
 }
@@ -36,7 +45,8 @@ fn bodies(view: &View) -> Vec<Vec<Case<'_>>> {
 fn literal_starts(view: &View) -> HashSet<u32> {
     view.nodes()
         .filter(|node| {
-            (node.is("Literal") && !node.parent().is_some_and(|parent| parent.is("JSXAttribute"))) || node.is("TSNullKeyword")
+            (node.is("Literal") && !node.parent().is_some_and(|parent| parent.is("JSXAttribute")))
+                || node.is("TSNullKeyword")
         })
         .map(|node| node.start())
         .collect()
@@ -54,7 +64,10 @@ fn token_type(kind: Kind) -> Option<&'static str> {
 }
 
 fn is_template(kind: Kind) -> bool {
-    matches!(kind, Kind::NoSubstitutionTemplate | Kind::TemplateHead | Kind::TemplateMiddle | Kind::TemplateTail)
+    matches!(
+        kind,
+        Kind::NoSubstitutionTemplate | Kind::TemplateHead | Kind::TemplateMiddle | Kind::TemplateTail
+    )
 }
 
 /// typescript-estree drops the first `<` of a `<<` that the compiler splits to open type parameters (`f<<T>() => T>`).
@@ -74,11 +87,22 @@ fn shapes(context: &Context, ranges: &[(u32, u32)], literals: &HashSet<u32>) -> 
                 let within: Vec<_> = tokens[first..].iter().take_while(|token| token.end() <= end).collect();
                 for (index, token) in within.iter().enumerate() {
                     let kind = token.kind();
-                    if dropped_less_than(kind, within.get(index + 1).map(|next| (next.kind(), next.start())), token.end()) {
+                    if dropped_less_than(
+                        kind,
+                        within.get(index + 1).map(|next| (next.kind(), next.start())),
+                        token.end(),
+                    ) {
                         continue;
                     }
-                    let typed = if is_template(kind) { Some("Template") } else { token_type(kind).filter(|_| literals.contains(&token.start())) };
-                    words.push(typed.map_or_else(|| file.slice(token.start(), token.end()).to_string(), |name| format!("<{name}>")));
+                    let typed = if is_template(kind) {
+                        Some("Template")
+                    } else {
+                        token_type(kind).filter(|_| literals.contains(&token.start()))
+                    };
+                    words.push(typed.map_or_else(
+                        || file.slice(token.start(), token.end()).to_string(),
+                        |name| format!("<{name}>"),
+                    ));
                 }
                 words.join(" ")
             })
@@ -93,7 +117,11 @@ pub fn check(context: &mut Context) {
         return;
     }
     let literals = literal_starts(view);
-    let ranges: Vec<(u32, u32)> = found.iter().flatten().map(|(_, callback)| (callback.start(), callback.end())).collect();
+    let ranges: Vec<(u32, u32)> = found
+        .iter()
+        .flatten()
+        .map(|(_, callback)| (callback.start(), callback.end()))
+        .collect();
     let mut keys = shapes(context, &ranges, &literals).into_iter();
     let each_case = runner_word(context, RULE, "each-case").to_string();
     let mut reports = Vec::new();

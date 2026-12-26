@@ -9,6 +9,7 @@ import {
   type FailedToolRecord,
   failedToolRecord,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
+import { isExplainedError } from '../../../../shared/messages/troubleshooting.mts';
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
 
 const temporaryRoots: string[] = [];
@@ -152,6 +153,30 @@ describe('assertGradleSucceeded', () => {
     });
   });
 
+  it('says that a wrapper which cannot download is an environment problem, not the change', () => {
+    const logs = logRoot();
+    const error = thrownBy(
+      {
+        status: 1,
+        stdout: 'Downloading https://services.gradle.org/distributions/gradle-7.6.2-bin.zip',
+        stderr: [
+          'Exception in thread "main" javax.net.ssl.SSLHandshakeException: PKIX path building failed',
+          '\tat org.gradle.wrapper.Download.downloadInternal(Download.java:86)',
+          'Caused by: sun.security.validator.ValidatorException: PKIX path building failed',
+        ].join('\n'),
+      },
+      '/none',
+      { policy: { logRoot: logs, logLabel: 'out/logs', snapshot: 'head' } },
+    );
+
+    expect(messageOf(error).split('\n')).toEqual([
+      'Could not download the Gradle wrapper distribution from services.gradle.org: ' +
+        'TLS certificate not trusted (PKIX). Check the proxy CA or trust store.',
+      'Full Gradle log: out/logs/java-head-gradle.log',
+    ]);
+    expect(isExplainedError(error)).toBe(true);
+  });
+
   it('is an ordinary build failure when a test task failed without naming a failing test', () => {
     const error = thrownBy(failed, '/none');
 
@@ -214,5 +239,34 @@ describe('assertGradleSucceeded', () => {
 
     expect(fieldOf(error, 'failures')).toBeUndefined();
     expect(messageOf(error)).toBe('timed out');
+  });
+});
+
+describe('a Gradle run that reports no output', () => {
+  const stage = (result: GradleResult): unknown => {
+    try {
+      assertGradleSucceeded(result, '/p', {
+        reportBase: '/none',
+        since: 0,
+        checkTests: false,
+        command: 'gradle',
+        budget: {},
+      });
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  it('says that there is no diagnostic output', () => {
+    expect(messageOf(stage({ status: 1 }))).toBe(
+      'Java preset failed on your change: no diagnostic output',
+    );
+  });
+
+  it('records a timeout of no stated minutes when the budget sets no command timeout', () => {
+    const error = stage({ error: Object.assign(new Error('late'), { code: 'ETIMEDOUT' }) });
+
+    expect(fieldOf(error, 'timedOut')).toEqual({ build: 'Gradle', minutes: 0 });
   });
 });

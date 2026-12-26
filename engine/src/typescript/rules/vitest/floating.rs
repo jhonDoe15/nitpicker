@@ -6,6 +6,7 @@ use super::jest_calls::is_function_expression;
 use super::{Found, Place};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{accessor, is_named};
+use std::borrow::Cow;
 
 pub const RULE: &str = "jest/valid-expect-in-promise";
 
@@ -18,7 +19,12 @@ pub struct FloatingPromise {
 
 /// `isPromiseChainCall`: `.then` with one or two arguments, `.catch` or `.finally` with one.
 fn is_chain_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression")) else { return false };
+    let Some(callee) = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     let count = node.nodes("arguments").len();
     count > 0
         && match accessor(callee.node("property")).as_deref() {
@@ -30,7 +36,12 @@ fn is_chain_call(node: Node) -> bool {
 
 fn parsed_kind<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) -> Option<(Kind, bool)> {
     match calls.call(node).as_deref() {
-        Some(Parsed::Call(call)) => Some((call.kind, call.members.iter().any(|member| accessor(Some(*member)).as_deref() == Some("each")))),
+        Some(Parsed::Call(call)) => Some((
+            call.kind,
+            call.members
+                .iter()
+                .any(|member| accessor(Some(*member)).as_deref() == Some("each")),
+        )),
         _ => None,
     }
 }
@@ -38,25 +49,38 @@ fn parsed_kind<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) -> Option<(Kin
 /// `isTestCaseCallWithCallbackArg`: a test whose callback takes `done`, or an untagged `each` test, which the plugin
 /// does not follow.
 fn takes_done<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) -> bool {
-    let Some((Kind::Test, each)) = parsed_kind(node, calls) else { return false };
-    let tagged = node.node("callee").is_some_and(|callee| callee.is("TaggedTemplateExpression"));
+    let Some((Kind::Test, each)) = parsed_kind(node, calls) else {
+        return false;
+    };
+    let tagged = node
+        .node("callee")
+        .is_some_and(|callee| callee.is("TaggedTemplateExpression"));
     if each && !tagged {
         return true;
     }
-    let callback = node.nodes("arguments").get(1).copied().filter(|callback| is_function_expression(*callback));
+    let callback = node
+        .nodes("arguments")
+        .get(1)
+        .copied()
+        .filter(|callback| is_function_expression(*callback));
     callback.is_some_and(|callback| callback.nodes("params").len() == 1 + usize::from(each))
 }
 
 /// `isPromiseMethodThatUsesValue`: an `await` or `return` of the value, alone or in `Promise.all`, `Promise.allSettled`,
 /// `Promise.resolve` or `Promise.reject`.
 fn uses_value(node: Node, name: &str) -> bool {
-    let Some(argument) = node.node("argument") else { return false };
+    let Some(argument) = node.node("argument") else {
+        return false;
+    };
     let arguments = argument.nodes("arguments");
     if argument.is("CallExpression") && !arguments.is_empty() {
         let called = node_name(argument).unwrap_or_default();
         if matches!(called.as_str(), "Promise.all" | "Promise.allSettled")
             && arguments[0].is("ArrayExpression")
-            && arguments[0].nodes("elements").into_iter().any(|element| is_named(Some(element), name))
+            && arguments[0]
+                .nodes("elements")
+                .into_iter()
+                .any(|element| is_named(Some(element), name))
         {
             return true;
         }
@@ -96,7 +120,7 @@ fn chain_calls(call: Node) -> Vec<Node> {
 
 /// `isValueAwaitedOrReturned`: a statement after the value's name awaits or returns it before it is reassigned.
 fn awaited_or_returned<'v>(identifier: Node<'v>, body: &[Node<'v>], calls: &mut Calls<'_, '_, 'v>) -> bool {
-    let name = identifier.name().map(|name| name.into_owned()).unwrap_or_default();
+    let name = identifier.name().map_or_default(Cow::into_owned);
     for statement in body.iter().filter(|statement| statement.start() > identifier.start()) {
         if statement.is("ReturnStatement") {
             return uses_value(*statement, &name);
@@ -104,7 +128,12 @@ fn awaited_or_returned<'v>(identifier: Node<'v>, body: &[Node<'v>], calls: &mut 
         if statement.is("BlockStatement") && awaited_or_returned(identifier, &statement.nodes("body"), calls) {
             return true;
         }
-        let Some(expression) = statement.node("expression").filter(|_| statement.is("ExpressionStatement")) else { continue };
+        let Some(expression) = statement
+            .node("expression")
+            .filter(|_| statement.is("ExpressionStatement"))
+        else {
+            continue;
+        };
         if expression.is("CallExpression") && call_awaits(expression, &name, calls) {
             return true;
         }
@@ -112,8 +141,16 @@ fn awaited_or_returned<'v>(identifier: Node<'v>, body: &[Node<'v>], calls: &mut 
             return true;
         }
         if expression.is("AssignmentExpression") {
-            let right = expression.node("right").map(|right| if right.is("ChainExpression") { right.node("expression").unwrap_or(right) } else { right });
-            let chained = right.is_some_and(|right| node_name(right).is_some_and(|called| called.starts_with(&format!("{name}."))) && is_chain_call(right));
+            let right = expression.node("right").map(|right| {
+                if right.is("ChainExpression") {
+                    right.node("expression").unwrap_or(right)
+                } else {
+                    right
+                }
+            });
+            let chained = right.is_some_and(|right| {
+                node_name(right).is_some_and(|called| called.starts_with(&format!("{name}."))) && is_chain_call(right)
+            });
             if is_named(expression.node("left"), &name) && chained {
                 continue;
             }
@@ -130,24 +167,38 @@ fn call_awaits<'v>(expression: Node<'v>, name: &str, calls: &mut Calls<'_, '_, '
         return true;
     }
     let left_most = chain.last().copied().unwrap_or(expression);
-    let first_is_value = left_most.nodes("arguments").first().is_some_and(|first| is_named(Some(*first), name));
+    let first_is_value = left_most
+        .nodes("arguments")
+        .first()
+        .is_some_and(|first| is_named(Some(*first), name));
     match calls.call(expression).as_deref() {
-        Some(Parsed::Call(call)) if call.kind == Kind::Expect && first_is_value => {
-            call.members.iter().any(|member| matches!(accessor(Some(*member)).as_deref(), Some("resolves" | "rejects")))
-        }
+        Some(Parsed::Call(call)) if call.kind == Kind::Expect && first_is_value => call
+            .members
+            .iter()
+            .any(|member| matches!(accessor(Some(*member)).as_deref(), Some("resolves" | "rejects"))),
         _ => false,
     }
 }
 
 /// `findFirstBlockBodyUp`.
 fn block_body_up(node: Node) -> Vec<Node> {
-    std::iter::once(node).chain(node.ancestors()).find(|at| at.is("BlockStatement")).map(|block| block.nodes("body")).unwrap_or_default()
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|at| at.is("BlockStatement"))
+        .map_or_default(|block| block.nodes("body"))
 }
 
 /// `isDirectlyWithinTestCaseCall`: the nearest enclosing function is the callback of a test.
 fn directly_in_test<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) -> bool {
-    let Some(function) = std::iter::once(node).chain(node.ancestors()).find(|at| is_function_expression(*at)) else { return false };
-    function.parent().is_some_and(|call| call.is("CallExpression") && calls.is(call, &[Kind::Test]))
+    let Some(function) = std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|at| is_function_expression(*at))
+    else {
+        return false;
+    };
+    function
+        .parent()
+        .is_some_and(|call| call.is("CallExpression") && calls.is(call, &[Kind::Test]))
 }
 
 impl FloatingPromise {
@@ -177,7 +228,9 @@ impl FloatingPromise {
         if !is_chain_call(node) || !self.chains.pop().unwrap_or(false) {
             return;
         }
-        let Some(mut parent) = top_most_call(node).parent() else { return };
+        let Some(mut parent) = top_most_call(node).parent() else {
+            return;
+        };
         if parent.is("ChainExpression") {
             let Some(above) = parent.parent() else { return };
             parent = above;
@@ -198,7 +251,8 @@ impl FloatingPromise {
             _ => true,
         };
         if !kept {
-            let message = "This promise should either be returned or awaited to ensure the expects in its chain are called";
+            let message =
+                "This promise should either be returned or awaited to ensure the expects in its chain are called";
             found.push((RULE, Place::Range(parent.start(), parent.end()), message.to_string()));
         }
     }

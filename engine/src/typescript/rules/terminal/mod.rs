@@ -25,10 +25,17 @@ static NODE_FILE: LazyLock<Regex> = LazyLock::new(|| {
     );
     Regex::new(&pattern.replace("SPACE", SPACE)).expect("pattern")
 });
-static BROWSER_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)document\.|(?-u:\b)window\.").expect("pattern"));
+static BROWSER_FILE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?-u:\b)document\.|(?-u:\b)window\.").expect("pattern"));
 
 fn is_terminal_sink(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     let method = member_name(callee).unwrap_or_default();
     let object = callee.node("object");
     let owner = plain_name(object);
@@ -53,8 +60,13 @@ fn carried_children(plain: Node) -> Option<Vec<Node>> {
     if callee.is("Identifier") && callee.name().as_deref() == Some("String") {
         return Some(plain.nodes("arguments"));
     }
-    let text_method = callee.is("MemberExpression") && TEXT_METHODS.contains(&member_name(callee).unwrap_or_default().as_str());
-    if text_method { callee.node("object").map(|object| vec![object]) } else { None }
+    let text_method =
+        callee.is("MemberExpression") && TEXT_METHODS.contains(&member_name(callee).unwrap_or_default().as_str());
+    if text_method {
+        callee.node("object").map(|object| vec![object])
+    } else {
+        None
+    }
 }
 
 fn is_remote<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
@@ -64,13 +76,12 @@ fn is_remote<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
         let (item, stringy) = pending[index];
         index += 1;
         let plain = unwrapped(item);
-        match carried_children(plain) {
-            Some(children) => pending.extend(children.into_iter().map(|child| (child, true))),
-            None => {
-                let taint = taint_of(scopes, plain);
-                if taint == Some(Taint::Text) || (taint == Some(Taint::Body) && (stringy || plain.is("MemberExpression"))) {
-                    return true;
-                }
+        if let Some(children) = carried_children(plain) {
+            pending.extend(children.into_iter().map(|child| (child, true)));
+        } else {
+            let taint = taint_of(scopes, plain);
+            if taint == Some(Taint::Text) || (taint == Some(Taint::Body) && (stringy || plain.is("MemberExpression"))) {
+                return true;
             }
         }
     }
@@ -84,8 +95,16 @@ pub fn check(context: &mut Context) {
         return;
     }
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression") && is_terminal_sink(*node)) {
-        found.extend(call.nodes("arguments").into_iter().filter(|argument| is_remote(scopes, *argument)).map(|argument| (argument.start(), argument.end())));
+    for call in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") && is_terminal_sink(*node))
+    {
+        found.extend(
+            call.nodes("arguments")
+                .into_iter()
+                .filter(|argument| is_remote(scopes, *argument))
+                .map(|argument| (argument.start(), argument.end())),
+        );
     }
     for (start, end) in found {
         context.report_range(RULE, start, Some(end), MESSAGE.to_string());

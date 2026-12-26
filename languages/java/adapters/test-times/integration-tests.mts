@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { escapeRegExp } from '../typed/regex-escape.mts';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import type { Locate } from './typed/locate-type.mts';
-
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 
 type SourceContext = { readonly locate: Locate; readonly projectRoot: string };
 type TypeSource = { readonly relative: string; readonly file: string };
@@ -14,6 +12,7 @@ const SUPERTYPE =
   /\bclass\s+\w+(?:<[^{]*?>)?\s+extends\s+([\w.]+)|\bclass\s+\w+(?=[^\w{])[^{]*?:\s*([\w.]+)\s*\(/gu;
 const ANNOTATION = /@([A-Z][\w.]*)/gu;
 const MAX_TYPES = 50;
+const NESTED_CLASSES = /\$.*$/su;
 const UNIT_TEST_TASKS = new Set(['test', 'surefire']);
 const INTEGRATION_CLASS = /(?:IT|ITCase|IntegrationTests?|IntegrationSpec|ISpec)$/u;
 const INTEGRATION_SEGMENTS = new Set(['integration', 'it', 'e2e']);
@@ -30,7 +29,7 @@ export function isIntegrationTest({
   unitSource: boolean;
 }): boolean {
   const segments = className.split('.');
-  const simple = (segments.pop() ?? '').split('$')[0] ?? '';
+  const simple = String(segments.pop()).replace(NESTED_CLASSES, '');
   return (
     !unitSource ||
     INTEGRATION_CLASS.test(simple) ||
@@ -75,7 +74,7 @@ export function sourceOfType(
   qualified: string,
 ): TypeSource | undefined {
   const parts = qualified.split('.');
-  const simple = parts.pop() ?? '';
+  const simple = String(parts.pop());
   const directory = parts.join('/');
   const relative = typeSource(locate, directory, simple);
   if (relative === undefined) {
@@ -113,7 +112,7 @@ export function isSpringBootTest(text: string, context: SourceContext): boolean 
 
 export function sourceOf(locate: Locate, className: string): string | undefined {
   const parts = className.split('.');
-  const simple = (parts.pop() ?? '').split('$')[0] ?? '';
+  const simple = String(parts.pop()).replace(NESTED_CLASSES, '');
   const directory = parts.join('/');
   return typeSource(locate, directory, simple);
 }

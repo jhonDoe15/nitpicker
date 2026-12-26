@@ -6,8 +6,10 @@ import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { shareLintRunState } from '../lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../../preset/eslint-config/fix-guards/guarded-plugins.mts';
 import { ENGINE_CORE_RULES } from '../../preset/eslint-plugin/engine/engine-requests.mts';
-import { nitpickerRulesNamed } from '../../preset/eslint-plugin/plugin-rules.mts';
+import { nitpickerRules } from '../../preset/eslint-plugin/index.mts';
 import { replayedByEngine } from '../../preset/eslint-plugin/replay/engine-replay.mts';
+import { policyPlugin } from '../../preset/eslint-config/registry/policy-plugins.mts';
+import { preloadLazy } from '../../preset/eslint-config/registry/lazy-rules.mts';
 
 type BridgeRequest = {
   readonly namespace: string;
@@ -17,7 +19,7 @@ type BridgeRequest = {
 
 type BridgedPlugin = { readonly meta: { readonly name: string }; readonly rules: unknown };
 
-type PolicyRules = (ruleNames: readonly string[]) => Promise<unknown>;
+type PolicyRules = () => Promise<unknown>;
 
 export const CORE_RULES_NAMESPACE = '';
 const RULES_FIELD = 'rules';
@@ -38,7 +40,7 @@ const SHIPPED_POLICIES: ReadonlySet<string> = new Set([
   ),
 ]);
 const POLICY_PLUGINS: ReadonlyMap<string, PolicyRules> = new Map<string, PolicyRules>([
-  ['nitpicker', nitpickerRulesNamed],
+  ['nitpicker', () => Promise.resolve(nitpickerRules.rules)],
   [
     'regexp',
     async () =>
@@ -46,7 +48,7 @@ const POLICY_PLUGINS: ReadonlyMap<string, PolicyRules> = new Map<string, PolicyR
   ],
   ['cypress', async () => (await browserTestPlugins()).cypress.rules],
   ['playwright', async () => (await browserTestPlugins()).playwright.rules],
-  ['vitest', async () => (await import('@vitest/eslint-plugin')).default.rules],
+  ['vitest', () => Promise.resolve(policyPlugin('@vitest/eslint-plugin').rules)],
 ]);
 const runState = { shared: false };
 
@@ -68,8 +70,9 @@ export async function bridgedPlugin({
   const policyRules = POLICY_PLUGINS.get(namespace);
   const rules =
     policyRules !== undefined && readsShippedPolicy(process.env)
-      ? await shippedPluginRules(namespace, await policyRules(ruleNames))
+      ? await shippedPluginRules(namespace, await policyRules())
       : await pluginRules(namespace);
+  await Promise.all(ruleNames.map((name) => preloadLazy(fieldOf(rules, name))));
   return { meta: { name: alias }, rules };
 }
 

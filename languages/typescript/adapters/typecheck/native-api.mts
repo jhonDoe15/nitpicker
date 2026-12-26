@@ -6,6 +6,8 @@ type Awaitable<T> = T | Promise<T>;
 
 const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 
+export type ReportsFile = (fileName: string) => boolean;
+
 export type NativeDiagnostic = {
   readonly fileName?: string | undefined;
   readonly pos: number;
@@ -14,16 +16,19 @@ export type NativeDiagnostic = {
   readonly category: TypeScript.DiagnosticCategory;
   readonly text: string;
   readonly messageChain?: readonly NativeDiagnostic[];
+  readonly relatedInformation?: readonly NativeDiagnostic[];
 };
 
-type DiagnosticRequest = () => Awaitable<readonly NativeDiagnostic[]>;
+export type DiagnosticRequest = () => Awaitable<readonly NativeDiagnostic[]>;
+
+type FileDiagnosticRequest = (files?: readonly string[]) => Awaitable<readonly NativeDiagnostic[]>;
 
 export type NativeProgram = {
-  readonly getSyntacticDiagnostics: DiagnosticRequest;
+  readonly getSyntacticDiagnostics: FileDiagnosticRequest;
   readonly getGlobalDiagnostics: DiagnosticRequest;
-  readonly getBindDiagnostics: DiagnosticRequest;
-  readonly getSemanticDiagnostics: DiagnosticRequest;
-  readonly getDeclarationDiagnostics: DiagnosticRequest;
+  readonly getBindDiagnostics: FileDiagnosticRequest;
+  readonly getSemanticDiagnostics: FileDiagnosticRequest;
+  readonly getDeclarationDiagnostics: FileDiagnosticRequest;
   readonly getConfigFileParsingDiagnostics: DiagnosticRequest;
   readonly getProgramDiagnostics: DiagnosticRequest;
   readonly getSourceFileNames: () => Awaitable<readonly string[]>;
@@ -94,6 +99,7 @@ export type NativeOutcome =
   | {
       readonly diagnostics: readonly TypeScript.Diagnostic[];
       readonly files?: ProgramFiles | undefined;
+      readonly callsNamespace: boolean;
       readonly unsupported?: undefined;
     }
   | {
@@ -112,6 +118,7 @@ export type NativeRequest = {
   readonly entry?: string;
   readonly scopedConfigPath?: string | undefined;
   readonly tsserverPath?: string | undefined;
+  readonly reportsFile?: ReportsFile | undefined;
 };
 
 function isApiConstructor(value: unknown): value is NativeApiConstructor {

@@ -1,5 +1,6 @@
 import type { Token } from '../jvm-reuse-types.mts';
 import type { Member, Range } from './jvm-source-types.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Tokens = readonly Token[];
 
@@ -172,7 +173,7 @@ function startsLine(tokens: Tokens, index: number): boolean {
   return (
     previous === undefined ||
     MEMBER_BOUNDARIES.has(previous.text) ||
-    (previous.line < (tokens[index]?.line ?? 0) && !CONTINUATIONS.has(previous.text))
+    (previous.line < present(tokens[index]).line && !CONTINUATIONS.has(previous.text))
   );
 }
 
@@ -223,11 +224,16 @@ function nameEnd(tokens: Tokens, from: number): number {
       positions.push(index + 2);
     }
   }
-  return positions.at(-1) ?? from;
+  return present(positions.at(-1));
 }
 
 function annotationEnd(tokens: Tokens, close: Int32Array, at: number): number {
-  const name = nameEnd(tokens, tokens[at + 1]?.text === '[' ? at + 1 : at + 2);
+  const targetLength = textAt(tokens, at + 2) === ':' ? 2 : 0;
+  const list = at + 1 + targetLength;
+  if (textAt(tokens, list) === '[') {
+    return skipNested(close, list) + 1;
+  }
+  const name = nameEnd(tokens, at + 2);
   return ARGUMENT_OPENERS.has(textAt(tokens, name)) ? skipNested(close, name) + 1 : name;
 }
 
@@ -242,7 +248,7 @@ export function annotationsEnd(tokens: Tokens, close: Int32Array, from: number):
       positions.push(annotationEnd(tokens, close, index));
     }
   }
-  return positions.at(-1) ?? from;
+  return present(positions.at(-1));
 }
 
 export function isKotlinModifier(text: string): boolean {

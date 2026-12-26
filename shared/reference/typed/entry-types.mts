@@ -1,3 +1,4 @@
+import type { SpawnSyncReturns } from 'node:child_process';
 export type PresetValues<Value> = Readonly<Record<string, Value>>;
 
 export type ExceptionRoute = {
@@ -46,6 +47,7 @@ export type EntryFields = {
   readonly samples?: readonly string[];
   readonly builds?: PresetValues<readonly string[]>;
   readonly scope?: string;
+  readonly versions?: string;
   readonly why?: string | undefined;
   readonly allowed?: string | undefined;
   readonly fix?: PresetValues<string>;
@@ -126,6 +128,17 @@ export type CounterpartPage = {
   readonly prefix?: string;
 };
 export type PageKey = 'java' | 'jvm' | 'typescript' | 'spring' | 'python' | 'go' | 'rust';
-export type Group = Readonly<Partial<Record<PageKey, string>>>;
+export type Group = Readonly<Partial<Record<PageKey | 'sharedConcept', string>>>;
 
 export type CounterpartEntry = readonly [string, readonly DocsLink[]];
+
+export type BuildResult = {
+  readonly status: SpawnSyncReturns<string>['status'];
+  readonly error?: Error | undefined;
+  readonly stderr: string;
+};
+export type BuildOptions = {
+  readonly data?: URL;
+  readonly generator?: URL;
+  readonly run?: (generator: URL) => BuildResult;
+};

@@ -1,20 +1,17 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cruiseInProcess as untypedCruise } from '../dependency-graph/test-support/in-process-cruise.mts';
-import type { AnalyzeOptions, Graph } from './analysis-types.mts';
+import { cruiseInProcess } from '../dependency-graph/test-support/in-process-cruise.mts';
+import type { AnalyzeOptions } from './analysis-types.mts';
 import { analyzeTestRuntime, loadModuleSources } from './analyze.mts';
 import { resolveLayout } from '../layout.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
-
-const cruise: (paths: string[], options: { typeScriptRoot: string }) => Promise<Graph> =
-  untypedCruise;
 
 const projectRoot = path.resolve(import.meta.dirname, '../../../..');
 const fixtureRoot = 'languages/typescript/preset/test-runtime/fixtures';
 
 async function analyzeFixture(name: string, options: AnalyzeOptions = {}) {
   const root = `${fixtureRoot}/${name}`;
-  const graph = await cruise([root], { typeScriptRoot: root });
+  const graph = await cruiseInProcess([root], { typeScriptRoot: root });
   return analyzeTestRuntime(graph, {
     productionRoots: [`${root}/src/main`],
     sourceTexts: await loadModuleSources(graph, projectRoot),
@@ -74,6 +71,25 @@ describe('resolved test runtime report', () => {
         subprocessBridges: [],
       },
     ]);
+  });
+
+  it.each([
+    ['import(name);', 'direct-production-runtime'],
+    ["import(name); import('../src/format');", 'dynamic-production-runtime'],
+  ])('reads the dynamic imports of %s', (sourceText, category) => {
+    const test = 'tests/format.test.ts';
+    const dependency = { module: '../src/format', resolved: 'src/format.ts' };
+    const graph = {
+      modules: [{ source: test, dependencies: [dependency] }, { source: 'src/format.ts' }],
+    };
+
+    const report = analyzeTestRuntime(graph, {
+      layout: resolveLayout({}),
+      productionRoots: ['src'],
+      sourceTexts: new Map([[test, sourceText]]),
+    });
+
+    expect(report.tests.map((entry) => entry.category)).toEqual([category]);
   });
 
   it('fails visibly for a malformed analyzer graph', () => {

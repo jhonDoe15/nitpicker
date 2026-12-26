@@ -26,11 +26,7 @@ export function copyPastedTestMessage({
 }
 
 function copiesIn(tests: readonly TestBody[]): TestBody[][] {
-  const groups = new Map<string, TestBody[]>();
-  for (const test of tests) {
-    const key = `${String(test.parent)}\0${test.shape}`;
-    groups.set(key, [...(groups.get(key) ?? []), test]);
-  }
+  const groups = Map.groupBy(tests, (test) => `${String(test.parent)}\0${test.shape}`);
   return [...groups.values()].filter((group) => group.length >= COPY_PASTED_TEST_MIN_COPIES);
 }
 
@@ -64,7 +60,7 @@ export function readCopyPastedTestFindings(
   }: {
     projects: readonly SourceProject[];
     kotlin: boolean;
-    policy?: { readonly exclude?: readonly string[] };
+    policy?: { readonly exclude?: readonly string[] | undefined };
   },
 ): ReviewFinding[] {
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];

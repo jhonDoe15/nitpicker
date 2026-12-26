@@ -3,7 +3,10 @@
 Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the start; the gate is a backstop.
 
 - A method in main sources: at most 50 lines, 15 statements, control nesting 2, 3 parameters. Each lambda and each static or instance
-  initializer block is a unit with the same limits, counted on its own and not toward the method around it. Return early instead of nesting; past 3 parameters, pass a `record`.
+  initializer block is a unit with the same limits, counted on its own and not toward the method around it, except that a lambda given to a list or stream call counts as a level of nesting.
+  Return early instead of nesting; past 3 parameters, pass a `record`.
+- No `else` after a branch that always leaves (`pmd/ElseAfterJump`, report-only), and no ternary inside a ternary
+  (`pmd/NestedTernary`, report-only).
 - A file: at most 300 lines (test file 500). A folder: at most 6 source files and, separately, 6
   test files directly in it; group the rest into sub-packages.
 - Keep classes small: split by responsibility and prefer holding a collaborator to extending one.
@@ -16,10 +19,24 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   other (`sibling-copy-edit`). Keep one and call it. A method or constructor proved to copy
   another (`near-duplicate`: the same tree apart from renamed locals, up to 4 changed values or
   types, a shared run of 3 or more statements, or the same logic written another way, such as a loop and the call that replaces it) fails too: extract one method with the changed
-  values as parameters. A condition that the guards before it already decide (`decided-condition`:
+  values as parameters, and generic or over a shared supertype where types changed. A condition that the guards before it already decide (`decided-condition`:
   `if (n > 20)` after `if (n > 10) return`) fails: remove it, or fix the condition you meant (`Boolean.TRUE.equals(x)` under `if (x != null && x)` is one: write `true`). A condition with an exactly equivalent shorter form (`shorter-condition`: `n > 3 && n > 5` is `n > 5`, `(a && b) || (a && !b)` is `a`) fails: write the printed form. Two arms of an `else if` chain or two `switch` cases with the same body (`duplicate-branch`) fail: merge them. `list.indexOf(x) > 0` misses a match at position 0 (`result-slip`): test `>= 0` or use `contains`. `a - b > 0`, a comparator that returns `a - b` and `Math.abs(hash) % n` break on overflow (`integer-slip`): use `Integer.compare` or `Math.floorMod`. Don't give two classes one name and use both in
   one file, one fully qualified (`exported-name-collision`): rename one.
 - A main class only tests use belongs in the test sources (`coupling/test-only-export`).
+- A type only its own package uses is package-private (`coupling/needless-public-type`, report-only).
+- A condition on a type of the project that several files need is one method of that type, such as
+  `loan.isSettled()` for `loan.isClosed() || loan.isOverpaid()` (`structure/repeated-condition`, fails).
+- A setting of a `@ConfigurationProperties` type that nothing in the build reads is used where it was meant to
+  apply, or deleted (`structure/unread-setting`, report-only).
+- Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,
+  test, resource or build file names it and no framework or scan may find it. Classes that only use each other are
+  listed together (report-only): delete them together. A nested type that nothing names is reported too (report-only).
+- Delete a method when its last call goes (`coupling/unused-method`, report-only): nothing in the whole build calls it,
+  or only tests do.
+- A parameter that no implementation of an interface method reads is removed from the interface, the implementations and
+  the callers (`coupling/unread-parameter`, report-only).
+- One class name lives in one module (`coupling/duplicate-class`): two modules on the same runtime class path that
+  declare the same class fail, because only one copy is loaded. Depend on the module that has it.
 - Read environment variables and system properties (`System.getenv`, `System.getProperty`, `Integer.getInteger`,
   `Long.getLong`, `Boolean.getBoolean`) once in the composition root: the class with `main`, a Guice or Dagger
   module, a CDI producer or Micronaut `@Factory`, or the framework's typed configuration (Spring or Micronaut

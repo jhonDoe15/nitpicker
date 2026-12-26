@@ -1,13 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { pathInside } from '../../../../shared/filesystem.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import {
   fileHasGeneratorHeader,
   hasGeneratorMarker,
 } from '../../../../shared/conventions/generated/generator-marker.mts';
 import { codeExtensionNames, mayBeGenerated } from '../layout.mts';
-
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 
 const CODE_FILE = new RegExp(`\\.(?:${codeExtensionNames.join('|')})$`, 'u');
 

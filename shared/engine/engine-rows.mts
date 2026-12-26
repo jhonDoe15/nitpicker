@@ -1,10 +1,8 @@
-import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
-import { textOf } from '../values/readers.mts';
+import { listOf, textOf } from '../values/readers.mts';
+import { byteChunks } from '../file-chunks/byte-chunks.mts';
 import { lintRows } from './report/engine-report.mts';
-
-const CHUNK_BYTES = 1024 * 1024;
 
 function parsed(text: string): unknown {
   const value: unknown = JSON.parse(text);
@@ -33,12 +31,8 @@ function endOf(line: unknown, column: unknown): Pick<EngineFinding, 'end'> {
   return typeof line === 'number' && typeof column === 'number' ? { end: { line, column } } : {};
 }
 
-function cellsOf(row: unknown): readonly unknown[] {
-  return Array.isArray(row) ? row : [];
-}
-
 function conditionsOf(cell: unknown): Pick<EngineFinding, 'conditions'> {
-  const conditions = cellsOf(cell).map((pair) => cellsOf(pair).map(String));
+  const conditions = listOf(cell).map((pair) => listOf(pair).map(String));
   return conditions.length === 0
     ? {}
     : { conditions: conditions.map(([kind = '', value = '']) => [kind, value] as const) };
@@ -52,7 +46,7 @@ function offeredOf(fix: unknown, suggest: unknown): Pick<EngineFinding, 'offered
 
 function findingOf(row: unknown): EngineFinding {
   const [file, rule, line, column, message, endLine, endColumn, conditions, fix, suggest] =
-    cellsOf(row);
+    listOf(row);
 
   if (
     typeof file !== 'string' ||
@@ -92,11 +86,7 @@ export function engineFindingOf(finding: unknown): EngineFinding {
 }
 
 export function engineFindings(report: unknown): EngineFinding[] {
-  const rows = lintRows(report);
-  if (!Array.isArray(rows)) {
-    throw new TypeError('nitpicker-engine did not write a list of findings');
-  }
-  return rows.map(findingOf);
+  return lintRows(report).map(findingOf);
 }
 
 export function readEngineFindings(file: string): EngineFinding[] {
@@ -132,6 +122,10 @@ export function isParseFailure({ rule }: EngineFinding): boolean {
   return rule === PARSE_FAILURE_RULE;
 }
 
+export function isWithoutTypes({ rule }: EngineFinding): boolean {
+  return rule === NO_TYPES_RULE;
+}
+
 export function isOutsideProject({ rule, message }: EngineFinding): boolean {
   return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
 }
@@ -139,8 +133,8 @@ export function isOutsideProject({ rule, message }: EngineFinding): boolean {
 function fallbackLine(finding: EngineFinding, outsideAnswered: (file: string) => boolean): string {
   const { file, rule, message } = finding;
   return isOutsideProject(finding) && outsideAnswered(file)
-    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that needs types runs on it\n`
-    : `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`;
+    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that cannot answer without types runs on it\n`
+    : `nitpicker: the engine has no answer for ${file} (${rule}): ${message}\n`;
 }
 
 export function fallbackLines(
@@ -182,31 +176,6 @@ export function typedFiles(
     (finding) => !(isOutsideProject(finding) && outsideAnswered(finding.file)),
   );
   return filesWithout(files, handedBack, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
-}
-
-export async function* readEngineLines(file: string): AsyncGenerator<unknown, void> {
-  const lines = createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity });
-  for await (const line of lines) {
-    if (line !== '') {
-      yield parsed(line);
-    }
-  }
-}
-
-export function byteChunks(descriptor: number): Iterable<Buffer> {
-  const buffer = Buffer.alloc(CHUNK_BYTES);
-  const reached = { position: 0 };
-  return {
-    [Symbol.iterator]: () => ({
-      next: (): IteratorResult<Buffer> => {
-        const read = readSync(descriptor, buffer, 0, buffer.length, reached.position);
-        reached.position += read;
-        return read > 0
-          ? { done: false, value: buffer.subarray(0, read) }
-          : { done: true, value: undefined };
-      },
-    }),
-  };
 }
 
 function* textChunks(descriptor: number): Generator<string, void> {

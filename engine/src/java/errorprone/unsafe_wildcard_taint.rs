@@ -5,8 +5,9 @@
 //! statement. The unit is the outermost statement of a body, or a field or an enum constant, with the lambdas and
 //! classes inside it; a unit that spells none of these, inside no class that inherits such a type and no method that
 //! returns one, cannot meet one.
-use crate::engine::source::Up;
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::Up;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::scope::{Resolver, TYPE_DECLARATIONS, enclosing_types};
 use crate::java::types::super_wildcards::{WrittenSafety, super_wildcard};
@@ -23,8 +24,26 @@ pub struct Taint<'c> {
     units: RefCell<HashMap<usize, bool>>,
 }
 
-const BODIES: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "static_initializer", "class_body", "enum_body"];
-const TYPED: &[&str] = &["local_variable_declaration", "field_declaration", "constant_declaration", "formal_parameter", "spread_parameter", "catch_formal_parameter", "enhanced_for_statement", "resource", "type_pattern", "record_pattern"];
+const BODIES: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "static_initializer",
+    "class_body",
+    "enum_body",
+];
+const TYPED: &[&str] = &[
+    "local_variable_declaration",
+    "field_declaration",
+    "constant_declaration",
+    "formal_parameter",
+    "spread_parameter",
+    "catch_formal_parameter",
+    "enhanced_for_statement",
+    "resource",
+    "type_pattern",
+    "record_pattern",
+];
 
 /// The outermost statement, field or enum constant a node is part of; the node itself outside any.
 pub fn unit(node: Node) -> Node {
@@ -32,8 +51,14 @@ pub fn unit(node: Node) -> Node {
     let mut inner = node;
     let mut current = parent(node);
     while let Some(holder) = current {
-        let in_body = matches!(holder.kind(), "block" | "constructor_body") && parent(holder).is_some_and(|member| BODIES.contains(&member.kind()));
-        if in_body || matches!(inner.kind(), "field_declaration" | "constant_declaration" | "enum_constant") {
+        let in_body = matches!(holder.kind(), "block" | "constructor_body")
+            && parent(holder).is_some_and(|member| BODIES.contains(&member.kind()));
+        if in_body
+            || matches!(
+                inner.kind(),
+                "field_declaration" | "constant_declaration" | "enum_constant"
+            )
+        {
             found = inner;
         }
         inner = holder;
@@ -43,7 +68,12 @@ pub fn unit(node: Node) -> Node {
 }
 
 impl<'c> Taint<'c> {
-    pub fn new(context: &'c Context<'c>, safety: &WrittenSafety, run: &HashSet<String>, classes: &'c HashSet<String>) -> Taint<'c> {
+    pub fn new(
+        context: &'c Context<'c>,
+        safety: &WrittenSafety,
+        run: &HashSet<String>,
+        classes: &'c HashSet<String>,
+    ) -> Taint<'c> {
         let file = context.file;
         let resolver = Resolver::new(context.resolver.index, file, context.resolver.scope);
         let mut wildcards = Vec::new();
@@ -52,17 +82,24 @@ impl<'c> Taint<'c> {
                 wildcards.push((node.start_byte(), node.end_byte()));
             }
         });
-        let mut taint = Taint { context, names: run.clone(), classes, wildcards, units: RefCell::new(HashMap::new()) };
+        let mut taint = Taint {
+            context,
+            names: run.clone(),
+            classes,
+            wildcards,
+            units: RefCell::new(HashMap::new()),
+        };
         taint.spread();
         taint
     }
 
-    /// Adds the file's variables declared with such a type, or inferred from a unit that meets one, until none is added.
+    /// Adds the file's variables declared with such a type, or inferred from a unit that meets one, until none is
+    /// added.
     fn spread(&mut self) {
         let file = self.context.file;
         let mut declared: Vec<(Node, Vec<String>)> = Vec::new();
         walk(file.tree.root_node(), |node| {
-            if TYPED.contains(&node.kind()) || matches!(node.kind(), "lambda_expression") {
+            if TYPED.contains(&node.tag()) || matches!(node.tag(), "lambda_expression") {
                 declared.push((node, declared_names(file, node)));
             }
         });
@@ -72,7 +109,9 @@ impl<'c> Taint<'c> {
                 if names.iter().all(|name| self.names.contains(name)) {
                     continue;
                 }
-                let written = node.child_by_field_name("type").filter(|kind| file.text_of(*kind) != "var");
+                let written = node
+                    .child_by_field_name("type")
+                    .filter(|kind| file.text_of(*kind) != "var");
                 let tainted = match written {
                     Some(kind) if node.kind() != "lambda_expression" => self.mentions(kind),
                     _ => self.mentions(*node) || self.mentions(unit(*node)),
@@ -96,7 +135,8 @@ impl<'c> Taint<'c> {
         }
         let mut found = false;
         walk(node, |part| {
-            found |= matches!(part.kind(), "identifier" | "type_identifier") && self.names.contains(self.context.file.text_of(part));
+            found |= matches!(part.tag(), "identifier" | "type_identifier")
+                && self.names.contains(self.context.file.text_of(part));
         });
         found
     }
@@ -104,17 +144,30 @@ impl<'c> Taint<'c> {
     /// Whether a class of the file sits below a class the run lists, or is one.
     fn inherits_listed(&self, at: Node) -> bool {
         let index = self.context.resolver.index;
-        enclosing_types(self.context.resolver.scope, at).iter().any(|class| index.lineage(class).iter().any(|ancestor| self.classes.contains(ancestor)))
+        enclosing_types(self.context.resolver.scope, at).iter().any(|class| {
+            index
+                .lineage(class)
+                .iter()
+                .any(|ancestor| self.classes.contains(ancestor))
+        })
     }
 
     /// Whether the header of the class around a node, or the return type of the method around it, meets such a type.
     fn around(&self, at: Node) -> bool {
         let method = crate::engine::source::ancestor(at, &["method_declaration"]);
-        if method.and_then(|method| method.child_by_field_name("type")).is_some_and(|kind| self.mentions(kind)) {
+        if method
+            .and_then(|method| method.child_by_field_name("type"))
+            .is_some_and(|kind| self.mentions(kind))
+        {
             return true;
         }
-        let Some(class) = crate::engine::source::ancestor(at, TYPE_DECLARATIONS) else { return false };
-        children(class).into_iter().filter(|part| !part.kind().ends_with("body")).any(|part| self.mentions(part))
+        let Some(class) = crate::engine::source::ancestor(at, TYPE_DECLARATIONS) else {
+            return false;
+        };
+        children(class)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("body"))
+            .any(|part| self.mentions(part))
     }
 
     /// Whether the unit of a node can meet a type with an unsafe `? super` argument.
@@ -135,7 +188,10 @@ fn declared_names(file: &crate::engine::source::SourceFile, node: Node) -> Vec<S
     let mut add = |name: Option<Node>| names.extend(name.map(|name| file.text_of(name).to_string()));
     match node.kind() {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => {
-            for declarator in children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
+            for declarator in children(node)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+            {
                 add(declarator.child_by_field_name("name"));
             }
         }
@@ -149,7 +205,9 @@ fn declared_names(file: &crate::engine::source::SourceFile, node: Node) -> Vec<S
             }
         }
         "spread_parameter" => {
-            let declarator = children(node).into_iter().find(|part| part.kind() == "variable_declarator");
+            let declarator = children(node)
+                .into_iter()
+                .find(|part| part.kind() == "variable_declarator");
             add(declarator.and_then(|declarator| declarator.child_by_field_name("name")));
         }
         "type_pattern" | "record_pattern" => walk(node, |part| {

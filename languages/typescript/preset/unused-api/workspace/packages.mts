@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import {
   fieldsOf,
   fieldOf,
@@ -8,10 +8,12 @@ import {
   listOf,
   parseJson,
 } from '../../../../../shared/values/readers.mts';
-import { globMatcher as untypedGlobMatcher } from '../../layout.mts';
+import { globMatcher } from '../../layout.mts';
+import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
 import { sharedWithin } from '../inputs/shared-inputs.mts';
 import type { PackagesInfo, ProgramLayout, PublishableEntry } from './workspace-types.mts';
+import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';
 
 type PackageLayout = Pick<ProgramLayout, 'excludedGlobs'>;
 type Manifest = {
@@ -20,15 +22,6 @@ type Manifest = {
   readonly workspaces?: unknown;
   readonly [field: string]: unknown;
 };
-
-const projectFilePaths: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string) => boolean;
-    readonly keepFile: (relative: string) => boolean;
-  },
-) => string[] = untypedProjectFilePaths;
-const globMatcher: (glob: string) => { test(value: string): boolean } = untypedGlobMatcher;
 
 const PNPM_WORKSPACE = 'pnpm-workspace.yaml';
 const MANIFEST = 'package.json';
@@ -64,22 +57,25 @@ function ancestorsUpToRepository(start: string): string[] {
   for (const directory of directories) {
     const parent = path.dirname(directory);
     const isRepositoryRoot = existsSync(path.join(directory, '.git'));
-    if (parent !== directory && !isRepositoryRoot) directories.push(parent);
+    if (parent !== directory && !isRepositoryRoot) {
+      directories.push(parent);
+    }
   }
   return directories;
 }
 
-function isSkippedDirectory(relative: string, layout: PackageLayout): boolean {
+function isSkippedDirectory(root: string, absolute: string, layout: PackageLayout): boolean {
+  const relative = path.relative(root, absolute).split(path.sep).join('/');
   return (
     path.posix.basename(relative).startsWith('.') ||
-    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob))
+    layout.excludedGlobs.some((glob) => matchesPathGlob(`${relative}/x`, glob)) ||
+    isPackageReportFolder(absolute)
   );
 }
 
 function directoriesUnder(root: string, layout: PackageLayout): string[] {
   const manifests = projectFilePaths(root, {
-    skipDirectory: (absolute) =>
-      isSkippedDirectory(path.relative(root, absolute).split(path.sep).join('/'), layout),
+    skipDirectory: (absolute) => isSkippedDirectory(root, absolute, layout),
     keepFile: (file) => path.posix.basename(file) === MANIFEST,
   });
   return [...new Set(manifests.map((file) => path.posix.dirname(file)))].filter(
@@ -104,7 +100,9 @@ function isPublished(manifest: Manifest): boolean {
 
 function packageEntry(directory: string): PublishableEntry | undefined {
   const manifest = readManifest(directory);
-  if (typeof manifest.name !== 'string') return undefined;
+  if (typeof manifest.name !== 'string') {
+    return undefined;
+  }
   return { dir: directory, name: manifest.name, manifest, published: isPublished(manifest) };
 }
 

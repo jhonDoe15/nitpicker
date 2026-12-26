@@ -1,5 +1,5 @@
 //! `time-unit-mismatch`: time values in different units mixed without a conversion, and epoch times cut to 32 bits.
-//! Written without type information, as the rule runs when the file has no program.
+//! The names of the parameters a call fills come from the compiler where it knows them.
 mod constants;
 mod names;
 mod nodes;
@@ -71,15 +71,19 @@ fn narrowed(value: &str, operator: &str) -> String {
     )
 }
 
-fn key_name<'v>(property: Node<'v>) -> Option<std::borrow::Cow<'v, str>> {
+fn key_name(property: Node<'_>) -> Option<std::borrow::Cow<'_, str>> {
     if property.flag("computed") {
         return None;
     }
     let key = property.node("key")?;
-    if key.is("Identifier") { key.name() } else { string_literal(key) }
+    if key.is("Identifier") {
+        key.name()
+    } else {
+        string_literal(key)
+    }
 }
 
-impl<'a, 's> Checker<'a, 's> {
+impl<'s> Checker<'_, 's> {
     fn text(&self, node: Node<'s>) -> String {
         shown(self.env.source, node)
     }
@@ -89,8 +93,12 @@ impl<'a, 's> Checker<'a, 's> {
     }
 
     fn named(&mut self, node: Node<'s>, name: Option<&str>, value: Option<Node<'s>>) {
-        let (Some(name), Some(value)) = (name, value) else { return };
-        let (Some(target), Some(found)) = (unit_of_name(name), value_unit(self.env, value)) else { return };
+        let (Some(name), Some(value)) = (name, value) else {
+            return;
+        };
+        let (Some(target), Some(found)) = (unit_of_name(name), value_unit(self.env, value)) else {
+            return;
+        };
         if found.unit != target {
             let text = self.text(value);
             self.push(node, assigned((name, target), (&text, found.unit)));
@@ -100,10 +108,16 @@ impl<'a, 's> Checker<'a, 's> {
     fn pattern(&mut self, property: Node<'s>) {
         let value = property.node("value");
         let local = value.and_then(|value| {
-            if value.is("AssignmentPattern") { value.node("left") } else { Some(value) }
+            if value.is("AssignmentPattern") {
+                value.node("left")
+            } else {
+                Some(value)
+            }
         });
         let key = key_name(property);
-        let local_name = local.filter(|local| local.is("Identifier")).and_then(|local| local.name());
+        let local_name = local
+            .filter(|local| local.is("Identifier"))
+            .and_then(|local| local.name());
         if let (Some(local), Some(key)) = (local_name, key)
             && let (Some(local_unit), Some(key_unit)) = (unit_of_name(&local), unit_of_name(&key))
             && local_unit != key_unit
@@ -116,21 +130,36 @@ impl<'a, 's> Checker<'a, 's> {
         let Some(callee_node) = node.node("callee") else { return };
         let callee = callee_text(callee_node).unwrap_or_else(|| self.text(callee_node));
         let arguments = node.nodes("arguments");
+        let unit_of = |argument: &Node<'s>| {
+            if argument.is("SpreadElement") {
+                None
+            } else {
+                value_unit(self.env, *argument).map(|found| found.unit)
+            }
+        };
+        let units: Vec<Option<Unit>> = arguments.iter().map(unit_of).collect();
+        if units.iter().all(Option::is_none) {
+            return;
+        }
         for parameter in parameter_units(self.env, node) {
-            let spread = |argument: &&Node| argument.is("SpreadElement");
-            let Some(argument_node) = arguments.get(parameter.index).filter(|argument| !spread(argument)) else {
+            let Some(unit) = units
+                .get(parameter.index)
+                .copied()
+                .flatten()
+                .filter(|unit| *unit != parameter.unit)
+            else {
                 continue;
             };
-            let Some(found) = value_unit(self.env, *argument_node) else { continue };
-            if found.unit != parameter.unit {
-                let text = self.text(*argument_node);
-                self.push(*argument_node, argument(&callee, &parameter.name, parameter.unit, (&text, found.unit)));
-            }
+            let given = arguments[parameter.index];
+            let text = self.text(given);
+            self.push(given, argument(&callee, &parameter.name, parameter.unit, (&text, unit)));
         }
     }
 
     fn narrowing(&mut self, node: Node<'s>, value: Node<'s>, operator: &str) {
-        let Some(UnitValue { unit, epoch: true }) = value_unit(self.env, value) else { return };
+        let Some(UnitValue { unit, epoch: true }) = value_unit(self.env, value) else {
+            return;
+        };
         if operator == ">>> 0" && matches!(unit, Unit::S | Unit::Min) {
             return;
         }
@@ -140,7 +169,9 @@ impl<'a, 's> Checker<'a, 's> {
 
     fn binary(&mut self, node: Node<'s>) {
         let operator = node.text("operator").unwrap_or_default();
-        let (Some(left_node), Some(right_node)) = (node.node("left"), node.node("right")) else { return };
+        let (Some(left_node), Some(right_node)) = (node.node("left"), node.node("right")) else {
+            return;
+        };
         if is_narrowing(self.env, node) {
             self.narrowing(node, left_node, &format!("{operator} 0"));
             return;
@@ -158,12 +189,16 @@ impl<'a, 's> Checker<'a, 's> {
     }
 
     fn unary(&mut self, node: Node<'s>) {
-        let Some(inner) = node.node("argument").map(unwrap) else { return };
+        let Some(inner) = node.node("argument").map(unwrap) else {
+            return;
+        };
         let tilde = |node: Node| node.text("operator").as_deref() == Some("~");
-        if tilde(node) && inner.is("UnaryExpression") && tilde(inner) {
-            if let Some(value) = inner.node("argument") {
-                self.narrowing(node, value, "~~");
-            }
+        if tilde(node)
+            && inner.is("UnaryExpression")
+            && tilde(inner)
+            && let Some(value) = inner.node("argument")
+        {
+            self.narrowing(node, value, "~~");
         }
     }
 
@@ -171,8 +206,14 @@ impl<'a, 's> Checker<'a, 's> {
         if !matches!(node.text("operator").as_deref(), Some("=" | "+=" | "-=")) {
             return;
         }
-        let Some(target) = node.node("left").map(unwrap) else { return };
-        let name = if target.is("Identifier") { target.name() } else { property_name(target) };
+        let Some(target) = node.node("left").map(unwrap) else {
+            return;
+        };
+        let name = if target.is("Identifier") {
+            target.name()
+        } else {
+            property_name(target)
+        };
         self.named(node, name.as_deref(), node.node("right"));
     }
 
@@ -190,11 +231,17 @@ impl<'a, 's> Checker<'a, 's> {
             "UnaryExpression" => self.unary(node),
             "AssignmentExpression" => self.assignment(node),
             "VariableDeclarator" => {
-                let id = node.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name());
+                let id = node
+                    .node("id")
+                    .filter(|id| id.is("Identifier"))
+                    .and_then(|id| id.name());
                 self.named(node, id.as_deref(), node.node("init"));
             }
             "AssignmentPattern" => {
-                let left = node.node("left").filter(|left| left.is("Identifier")).and_then(|left| left.name());
+                let left = node
+                    .node("left")
+                    .filter(|left| left.is("Identifier"))
+                    .and_then(|left| left.name());
                 if !node.parent().is_some_and(|parent| parent.is("Property")) {
                     self.named(node, left.as_deref(), node.node("right"));
                 }
@@ -209,7 +256,13 @@ impl<'a, 's> Checker<'a, 's> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let mut checker = Checker { env: Env { scopes, source: context.file.text }, found: Vec::new() };
+    let mut checker = Checker {
+        env: Env {
+            scopes,
+            source: context.file.text,
+        },
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         checker.visit(node);
     }

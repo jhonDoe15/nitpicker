@@ -1,7 +1,7 @@
 //! `state/Summaries.java` and `Reach.java`: for each method and argument, the state an argument's data ends up in
 //! (`sinks`) and the arguments it is kept in (`retains`), settled over the call graph (each method at most 64 times);
 //! `reach` then follows one source through a method with the settled summaries of its callees.
-use super::flow::{id, Call, Id, Ids, MethodFlow, ARG, FIELD, HELD, NEW, SELF, STATIC};
+use super::flow::{ARG, Call, FIELD, HELD, Id, Ids, MethodFlow, NEW, SELF, SINGLETON, STATIC, Target, id};
 use super::flows::Flows;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -29,70 +29,99 @@ pub struct Summaries<'s, 'a> {
     by_key: HashMap<String, usize>,
     analysed: &'s Flows<'a>,
     summaries: HashMap<usize, HashMap<usize, Reach>>,
-    targets: RefCell<HashMap<String, Rc<Vec<usize>>>>,
+    targets: RefCell<HashMap<Target, Rc<Vec<usize>>>>,
 }
 
-fn hits(values: &Ids, live: &HashSet<Id>) -> bool {
-    values.iter().any(|value| live.contains(value))
+/// What request data reaches inside one method: the values and objects that carry it, and the lambdas fed with it.
+struct Live {
+    ids: HashSet<Id>,
+    fed: BTreeSet<String>,
 }
 
-fn add_created(targets: &Ids, live: &mut HashSet<Id>) -> bool {
-    let mut changed = false;
-    for target in targets.iter().filter(|target| target.starts_with(NEW)) {
-        changed |= live.insert(target.clone());
+impl Live {
+    fn hits(&self, values: &Ids) -> bool {
+        values.iter().any(|value| self.ids.contains(value))
     }
-    changed
+
+    fn add_created(&mut self, targets: &Ids) -> bool {
+        let mut changed = false;
+        for target in targets.iter().filter(|target| target.starts_with(NEW)) {
+            changed |= self.ids.insert(target.clone());
+        }
+        changed
+    }
+
+    fn feed(&mut self, method: &MethodFlow, lambdas: &Ids) -> bool {
+        let mut changed = false;
+        for made in lambdas.iter().filter(|made| method.lambdas.contains_key(&***made)) {
+            changed |= self.fed.insert(made.to_string());
+        }
+        changed
+    }
+}
+
+/// The places request data ends up in, seen from one method.
+struct Reached<'m> {
+    method: &'m MethodFlow,
+    reach: Reach,
 }
 
 fn local_receiver(call: &Call) -> bool {
-    call.alias.first().is_some_and(|receiver| !receiver.is_empty() && receiver.iter().all(|found| found.starts_with(NEW)))
+    call.alias
+        .first()
+        .is_some_and(|receiver| !receiver.is_empty() && receiver.iter().all(|found| found.starts_with(NEW)))
 }
 
 impl<'s, 'a> Summaries<'s, 'a> {
     pub fn new(flows: &'s [Rc<MethodFlow>], analysed: &'s Flows<'a>) -> Self {
-        let by_key = flows.iter().enumerate().map(|(index, flow)| (flow.key(), index)).collect();
-        let mut summaries = Summaries { flows, by_key, analysed, summaries: HashMap::new(), targets: RefCell::default() };
+        let by_key = flows
+            .iter()
+            .enumerate()
+            .map(|(index, flow)| (flow.key(), index))
+            .collect();
+        let mut summaries = Summaries {
+            flows,
+            by_key,
+            analysed,
+            summaries: HashMap::new(),
+            targets: RefCell::default(),
+        };
         summaries.settle();
         summaries
     }
 
     pub fn reach(&self, method: &MethodFlow, initial: Id) -> Reach {
-        let mut live = HashSet::from([initial]);
-        let mut fed = BTreeSet::new();
-        while self.spread(method, &mut live, &mut fed) {}
-        let mut reach = Reach::default();
-        for store in method.stores.values() {
-            if hits(&store.values, &live) {
-                for target in &store.targets {
-                    self.classify(method, target, &store.op, &mut reach);
-                }
+        let mut live = Live {
+            ids: HashSet::from([initial]),
+            fed: BTreeSet::new(),
+        };
+        while self.spread(method, &mut live) {}
+        let mut into = Reached {
+            method,
+            reach: Reach::default(),
+        };
+        for store in method.stores.values().filter(|store| live.hits(&store.values)) {
+            let keyed = live.hits(&store.keys);
+            let targets = store.targets.iter();
+            for target in targets.filter(|target| keyed || !target.starts_with(SINGLETON)) {
+                self.classify(target, &store.op, &mut into);
             }
         }
         for call in method.all_calls() {
-            for index in 0..call.taint.len() {
-                if hits(&call.taint[index], &live) {
-                    self.apply(method, call, index, &mut reach);
-                }
+            for index in (0..call.taint.len()).filter(|index| live.hits(&call.taint[*index])) {
+                self.apply(call, index, &mut into);
             }
         }
-        for made in &fed {
-            let lambda = &method.lambdas[made];
+        for lambda in live.fed.iter().map(|made| &method.lambdas[made]) {
             for index in lambda.taint.len()..self.arguments(lambda) {
-                self.apply(method, lambda, index, &mut reach);
+                self.apply(lambda, index, &mut into);
             }
         }
-        reach
+        into.reach
     }
 
     fn settle(&mut self) {
-        let mut callers: HashMap<usize, BTreeSet<usize>> = HashMap::new();
-        for (index, method) in self.flows.iter().enumerate() {
-            for call in method.all_calls() {
-                for target in self.targets_of(call).iter() {
-                    callers.entry(*target).or_default().insert(index);
-                }
-            }
-        }
+        let callers = self.callers();
         let mut pending: VecDeque<usize> = (0..self.flows.len()).collect();
         let mut queued: HashSet<usize> = pending.iter().copied().collect();
         let mut visits: HashMap<usize, usize> = HashMap::new();
@@ -101,13 +130,20 @@ impl<'s, 'a> Summaries<'s, 'a> {
             let count = visits.entry(method).or_default();
             *count += 1;
             if *count <= VISITS && self.summarize(method) {
-                for caller in callers.get(&method).into_iter().flatten() {
-                    if queued.insert(*caller) {
-                        pending.push_back(*caller);
-                    }
-                }
+                let waiting = callers.get(&method).into_iter().flatten();
+                pending.extend(waiting.filter(|caller| queued.insert(**caller)));
             }
         }
+    }
+
+    fn callers(&self) -> HashMap<usize, BTreeSet<usize>> {
+        let mut callers: HashMap<usize, BTreeSet<usize>> = HashMap::new();
+        for (index, method) in self.flows.iter().enumerate() {
+            for target in method.all_calls().flat_map(|call| self.targets_of(call).to_vec()) {
+                callers.entry(target).or_default().insert(index);
+            }
+        }
+        callers
     }
 
     fn summarize(&mut self, index: usize) -> bool {
@@ -125,70 +161,79 @@ impl<'s, 'a> Summaries<'s, 'a> {
         changed
     }
 
-    fn spread(&self, method: &MethodFlow, live: &mut HashSet<Id>, fed: &mut BTreeSet<String>) -> bool {
+    fn spread(&self, method: &MethodFlow, live: &mut Live) -> bool {
         let mut changed = false;
         for store in method.stores.values() {
-            if hits(&store.values, live) {
-                changed |= add_created(&store.targets, live);
-            }
+            changed |= live.hits(&store.values) && live.add_created(&store.targets);
         }
         for call in method.all_calls() {
             for index in 0..call.taint.len() {
-                if hits(&call.taint[index], live) {
-                    let callee = self.summary_of(call, index);
-                    for retainer in &callee.retains {
-                        changed |= *retainer < call.alias.len() && add_created(&call.alias[*retainer], live);
-                    }
-                    if local_receiver(call) && callee.sinks.iter().any(|found| found.on_receiver) {
-                        changed |= add_created(&call.alias[0], live);
-                    }
-                }
+                changed |= live.hits(&call.taint[index]) && self.spread_argument(call, index, live);
             }
         }
         for feed in method.feeds.values() {
-            if hits(&feed.values, live) {
-                for made in &feed.lambdas {
-                    changed |= method.lambdas.contains_key(&**made) && fed.insert(made.to_string());
-                }
-            }
+            changed |= live.hits(&feed.values) && live.feed(method, &feed.lambdas);
         }
         changed
     }
 
-    fn apply(&self, method: &MethodFlow, call: &Call, index: usize, reach: &mut Reach) {
+    fn spread_argument(&self, call: &Call, index: usize, live: &mut Live) -> bool {
+        let mut changed = false;
+        let callee = self.summary_of(call, index);
+        for kept_in in callee.retains.iter().filter_map(|retainer| call.alias.get(*retainer)) {
+            changed |= live.add_created(kept_in);
+        }
+        if local_receiver(call) && callee.sinks.iter().any(|found| found.on_receiver) {
+            changed |= live.add_created(&call.alias[0]);
+        }
+        changed
+    }
+
+    fn apply(&self, call: &Call, index: usize, into: &mut Reached) {
         let callee = self.summary_of(call, index);
         let local = local_receiver(call);
         let on_self = call.alias.first().is_some_and(|receiver| receiver.contains(SELF));
-        for found in &callee.sinks {
-            if !found.on_receiver {
-                reach.sinks.insert(found.clone());
-            } else if !local {
-                reach.sinks.insert(Sink { on_receiver: on_self, ..found.clone() });
-            }
+        for found in callee.sinks.iter().filter(|found| !(found.on_receiver && local)) {
+            into.reach.sinks.insert(Sink {
+                on_receiver: found.on_receiver && on_self,
+                ..found.clone()
+            });
         }
         let instance = self.targets_of(call).iter().any(|target| self.flows[*target].instance);
-        for retainer in &callee.retains {
-            if let Some(targets) = call.alias.get(*retainer) {
-                let receiver = instance && *retainer == 0;
-                for target in targets.iter().filter(|target| !(receiver && target.starts_with(STATIC))) {
-                    self.classify(method, target, &call.name, reach);
-                }
+        for retainer in callee.retains {
+            let receiver = instance && retainer == 0;
+            let targets = call.alias.get(retainer).into_iter().flatten();
+            for target in
+                targets.filter(|target| !(receiver && target.starts_with(STATIC)) && !target.starts_with(SINGLETON))
+            {
+                self.classify(target, &call.target.name, into);
             }
         }
     }
 
-    fn classify(&self, method: &MethodFlow, target: &str, op: &str, reach: &mut Reach) {
+    fn classify(&self, target: &str, op: &str, into: &mut Reached) {
+        let (method, reach) = (into.method, &mut into.reach);
         let sets_up = method.sets_up.get();
-        if let Some(held) = target.strip_prefix(HELD) {
-            if !sets_up {
-                let (owner, field) = held.split_once('#').unwrap_or((held, ""));
-                if self.analysed.is_stateful(owner) {
-                    reach.sinks.insert(Sink { owner: owner.to_string(), field: field.to_string(), op: op.to_string(), on_receiver: false });
-                }
-                return;
+        if let Some(held) = target.strip_prefix(HELD)
+            && !sets_up
+        {
+            let (owner, field) = held.split_once('#').unwrap_or((held, ""));
+            if self.analysed.is_stateful(owner) {
+                reach.sinks.insert(Sink {
+                    owner: owner.to_string(),
+                    field: field.to_string(),
+                    op: op.to_string(),
+                    on_receiver: false,
+                });
             }
+            return;
         }
-        let sink = |field: &str, on_receiver: bool| Sink { owner: method.owner.clone(), field: field.to_string(), op: op.to_string(), on_receiver };
+        let sink = |field: &str, on_receiver: bool| Sink {
+            owner: method.owner.clone(),
+            field: field.to_string(),
+            op: op.to_string(),
+            on_receiver,
+        };
         if let Some(argument) = target.strip_prefix(ARG) {
             if let Ok(argument) = argument.parse() {
                 reach.retains.insert(argument);
@@ -199,13 +244,21 @@ impl<'s, 'a> Summaries<'s, 'a> {
             } else if !method.holds_state.get() && method.instance {
                 reach.retains.insert(0);
             }
-        } else if let Some(field) = target.strip_prefix(STATIC).filter(|_| method.name != "<clinit>") {
+        } else if let Some(field) = target
+            .strip_prefix(STATIC)
+            .or_else(|| target.strip_prefix(SINGLETON))
+            .filter(|_| method.name != "<clinit>")
+        {
             reach.sinks.insert(sink(field, false));
         }
     }
 
     fn arguments(&self, call: &Call) -> usize {
-        self.targets_of(call).iter().map(|target| self.flows[*target].arguments).max().unwrap_or(0)
+        self.targets_of(call)
+            .iter()
+            .map(|target| self.flows[*target].arguments)
+            .max()
+            .unwrap_or(0)
     }
 
     fn summary_of(&self, call: &Call, index: usize) -> Reach {
@@ -220,36 +273,14 @@ impl<'s, 'a> Summaries<'s, 'a> {
     }
 
     fn targets_of(&self, call: &Call) -> Rc<Vec<usize>> {
-        let key = format!("{}.{}{}{}", call.owner, call.name, call.desc, if call.dispatch { "*" } else { "" });
-        if let Some(found) = self.targets.borrow().get(&key) {
+        if let Some(found) = self.targets.borrow().get(&call.target) {
             return found.clone();
         }
-        let found = Rc::new(self.resolve(call));
-        self.targets.borrow_mut().insert(key, found.clone());
-        found
-    }
-
-    fn resolve(&self, call: &Call) -> Vec<usize> {
-        let mut found = Vec::new();
-        let signature = format!(".{}{}", call.name, call.desc);
-        let start = self.analysed.is_project_class(&call.owner);
-        let mut current = start.then(|| call.owner.clone());
-        while let Some(kind) = current {
-            if let Some(declared) = self.by_key.get(&format!("{kind}{signature}")) {
-                found.push(*declared);
-                break;
-            }
-            current = self.analysed.superclass(&kind).cloned();
-        }
-        if call.dispatch && start {
-            for subclass in self.analysed.subclasses(&call.owner) {
-                if let Some(declared) = self.by_key.get(&format!("{subclass}{signature}")) {
-                    if !found.contains(declared) {
-                        found.push(*declared);
-                    }
-                }
-            }
-        }
+        let found = Rc::new(
+            self.analysed
+                .versions(&call.target, &|key, _| self.by_key.get(key).copied()),
+        );
+        self.targets.borrow_mut().insert(call.target.clone(), found.clone());
         found
     }
 }

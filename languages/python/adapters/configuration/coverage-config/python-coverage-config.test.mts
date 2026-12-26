@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   readProjectCoverage,
   UNTESTABLE_LINES,
   writeCoverageConfig,
+  writeUnmeasuredConfig,
 } from './python-coverage-config.mts';
 import { javascriptPattern } from '../../../ingest/coverage-reports/exhaustive-match.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
@@ -340,12 +341,83 @@ describe('the project coverage config under tools.coverage', () => {
     expect(text).toBe(expected(projectRoot, { excluded: ['raise AssertionError(.*, .*)'] }));
   });
 
+  it('writes the disabled warnings one per line', () => {
+    const { text, projectRoot } = written(['project'], {
+      files: { '.coveragerc': '[run]\ndisable_warnings = no-data-collected, no-ctracer\n' },
+    });
+
+    expect(text).toBe(
+      expected(projectRoot, {
+        run: ['disable_warnings =', '    no-data-collected', '    no-ctracer'],
+      }),
+    );
+  });
+
+  it('fails on a coverage config that does not parse, even without the opt-in', () => {
+    expect(() => written(undefined, { files: { 'pyproject.toml': '[tool.coverage\n' } })).toThrow(
+      /^The coverage config could not be parsed \(pyproject\.toml: [\s\S]+\): fix it$/u,
+    );
+  });
+
   it('fails when the project is listed without a coverage config, or with one that does not parse', () => {
     expect(() => written(['project'], { files: { 'pyproject.toml': '[project]\n' } })).toThrow(
       /^"tools\.coverage\.precedence" lists "project" but a coverage config .* is missing/,
     );
     expect(() => written(['project'], { files: { 'pyproject.toml': '[tool.coverage\n' } })).toThrow(
       /^The coverage config pyproject\.toml could not be parsed/,
+    );
+  });
+});
+
+describe.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a coverage config that cannot be read',
+  () => {
+    it.each([
+      [
+        '.coveragerc',
+        undefined,
+        /^The coverage config could not be parsed \(\.coveragerc: EACCES/u,
+      ],
+      ['.coveragerc', ['project'], /^The coverage config \.coveragerc could not be parsed/u],
+      ['setup.cfg', ['project'], /^The coverage config setup\.cfg could not be parsed/u],
+    ])('is named: %s with precedence %j', (file, precedence, message) => {
+      const projectRoot = project({ [file]: '[coverage:run]\nbranch = true\n' });
+      chmodSync(path.join(projectRoot, file), 0);
+      const context = {
+        projectRoot,
+        reportRoot: project({}),
+        toolPrecedence: precedence === undefined ? undefined : { coverage: precedence },
+      };
+
+      expect(() => writeCoverageConfig(context, ['src'])).toThrow(message);
+    });
+  },
+);
+
+describe('the config of the report on files the tests did not measure', () => {
+  it('omits in the report what the test run and the opted-in project omit', () => {
+    const projectRoot = project({
+      '.coveragerc': '[run]\nomit = src/skipped.py\n[report]\nomit = */migrations/*\n',
+    });
+    const config = writeUnmeasuredConfig(
+      { projectRoot, reportRoot: projectRoot, toolPrecedence: { coverage: ['project'] } },
+      ['src'],
+    );
+    const [, report] = readFileSync(config, 'utf8').split('[report]\n');
+
+    expect(report?.split('exclude_lines')[0]).toBe(
+      [
+        'omit =',
+        '    */test_*.py',
+        '    */*_test.py',
+        '    */conftest.py',
+        '    */tests/*',
+        '    */test/*',
+        `    ${path.join(projectRoot, 'testing/*')}`,
+        `    ${path.join(projectRoot, 'src/skipped.py')}`,
+        '    */migrations/*',
+        '',
+      ].join('\n'),
     );
   });
 });

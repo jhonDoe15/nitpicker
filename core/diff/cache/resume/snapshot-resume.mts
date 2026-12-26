@@ -27,16 +27,22 @@ type ResumeRequest = {
   readonly stderr: { readonly write: (line: string) => unknown };
 };
 
-const gitOutput: (root: string, args: readonly string[]) => string = runGit;
-
-function cacheStoreOf({ options, currentProjectRoot, environment }: ResumeRequest) {
-  return options.cache
-    ? resolveCacheStore({ projectRoot: currentProjectRoot, environment }).store
-    : undefined;
+function cacheStoreOf({ options, currentProjectRoot, environment, stderr }: ResumeRequest) {
+  if (!options.cache) {
+    return undefined;
+  }
+  const { store, warnings } = resolveCacheStore({
+    projectRoot: currentProjectRoot,
+    environment,
+  });
+  for (const warning of warnings) {
+    stderr.write(`nitpicker: ${warning}\n`);
+  }
+  return store;
 }
 
 export function snapshotResume(request: ResumeRequest): SnapshotResume | undefined {
-  const treeSha = gitOutput(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
+  const treeSha = runGit(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
   const resume = createResumeCache({
     cacheStore: cacheStoreOf(request),
     kind: 'snapshot',
@@ -59,11 +65,14 @@ function isResume(value: unknown): value is SnapshotResume {
   return typeof fieldOf(value, 'directory') === 'string' && fieldOf(value, 'cache') !== undefined;
 }
 
-export function resumedAnalyzerRun(resume: unknown, request: AnalyzerRequest): AnalyzerRun {
+export async function resumedAnalyzerRun(
+  resume: unknown,
+  request: AnalyzerRequest,
+): Promise<AnalyzerRun> {
   if (!isResume(resume)) {
-    return runAnalyzers(request);
+    return await runAnalyzers(request);
   }
-  const result = runBaseWithCache({
+  const result = await runBaseWithCache({
     cache: resume.cache,
     analyzers: request.analyzers,
     run: (analyzers, checkpoints) => runAnalyzers({ ...request, analyzers, checkpoints }),
@@ -73,12 +82,7 @@ export function resumedAnalyzerRun(resume: unknown, request: AnalyzerRequest): A
   });
   return {
     reports: result.reports,
-    timings: new Map(
-      [...result.timings].map(([name, elapsed]) => [
-        name,
-        typeof elapsed === 'number' ? elapsed : undefined,
-      ]),
-    ),
+    timings: new Map(result.timings),
     toolErrors: [...result.toolErrors],
     skipped: 'skipped' in result ? result.skipped : new Map<string, unknown>(),
     metadata: result.metadata,

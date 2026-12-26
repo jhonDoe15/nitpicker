@@ -6,8 +6,9 @@ use super::path::ClassPath;
 use super::store::Loaded;
 use crate::java::bytecode::class::ClassFile;
 use crate::java::effects::kinds::imports::Exported;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -43,7 +44,11 @@ impl Header {
 
     pub fn annotated(&self, desc: &str) -> bool {
         let Some(class) = self.class() else { return false };
-        class.visible_annotations.iter().chain(&class.invisible_annotations).any(|annotation| &*annotation.desc == desc)
+        class
+            .visible_annotations
+            .iter()
+            .chain(&class.invisible_annotations)
+            .any(|annotation| &*annotation.desc == desc)
     }
 
     /// `ClassIndex.parents`: the superclass, then the interfaces.
@@ -57,7 +62,7 @@ impl Header {
 #[derive(Default)]
 pub struct Ancestors {
     pub order: Vec<Arc<str>>,
-    names: HashSet<Arc<str>>,
+    names: FxHashSet<Arc<str>>,
 }
 
 impl Ancestors {
@@ -76,18 +81,21 @@ impl Ancestors {
 
 /// Java's `String.compareTo`: by UTF-16 code units, the order of the `TreeMap` the pass keeps its classes in.
 fn java_order(first: &str, second: &str) -> std::cmp::Ordering {
+    if first.is_ascii() && second.is_ascii() {
+        return first.cmp(second);
+    }
     first.encode_utf16().cmp(second.encode_utf16())
 }
 
 pub struct ClassIndex {
-    project: HashMap<Arc<str>, Arc<Loaded>>,
+    project: FxHashMap<Arc<str>, Arc<Loaded>>,
     ordered: OnceCell<Vec<Arc<Loaded>>>,
-    external: HashSet<Arc<str>>,
-    imported: HashMap<Arc<str>, Arc<Exported>>,
-    headers: RefCell<HashMap<String, Header>>,
-    ancestors: RefCell<HashMap<String, Rc<Ancestors>>>,
-    libraries: RefCell<HashMap<String, Arc<ClassFile>>>,
-    implementors: OnceCell<HashMap<Arc<str>, Vec<Arc<Loaded>>>>,
+    external: FxHashSet<Arc<str>>,
+    imported: FxHashMap<Arc<str>, Arc<Exported>>,
+    headers: RefCell<FxHashMap<String, Header>>,
+    ancestors: RefCell<FxHashMap<String, Rc<Ancestors>>>,
+    libraries: RefCell<FxHashMap<String, Arc<ClassFile>>>,
+    implementors: OnceCell<FxHashMap<Arc<str>, Vec<Arc<Loaded>>>>,
     unreadable: Cell<u32>,
     class_path: ClassPath,
 }
@@ -95,10 +103,10 @@ pub struct ClassIndex {
 impl ClassIndex {
     pub fn new(class_path: ClassPath) -> ClassIndex {
         ClassIndex {
-            project: HashMap::new(),
+            project: FxHashMap::default(),
             ordered: OnceCell::new(),
-            external: HashSet::new(),
-            imported: HashMap::new(),
+            external: FxHashSet::default(),
+            imported: FxHashMap::default(),
             headers: RefCell::default(),
             ancestors: RefCell::default(),
             libraries: RefCell::default(),
@@ -111,7 +119,9 @@ impl ClassIndex {
     /// `addProject`: a later class of the same name replaces the earlier one.
     pub fn add_project(&mut self, loaded: Arc<Loaded>) {
         let name = loaded.class.name.clone();
-        self.headers.get_mut().insert(name.to_string(), Header::Project(loaded.clone()));
+        self.headers
+            .get_mut()
+            .insert(name.to_string(), Header::Project(loaded.clone()));
         self.project.insert(name, loaded);
     }
 
@@ -154,12 +164,16 @@ impl ClassIndex {
     }
 
     fn read(&self, name: &str) -> Option<Arc<ClassFile>> {
-        let (origin, bytes) = self.class_path.read(name)?;
-        let class = self.class_path.store().header(&origin, &bytes);
+        let class = self.class_path.store().header(&self.class_path.find(name)?)?;
         if class.is_none() {
             self.unreadable.set(self.unreadable.get() + 1);
         }
         class
+    }
+
+    /// The manifest of the library jar that has the class.
+    pub fn manifest(&self, name: &str) -> Option<String> {
+        self.class_path.manifest(name)
     }
 
     pub fn header(&self, name: &str) -> Header {
@@ -177,6 +191,13 @@ impl ClassIndex {
 
     pub fn is_subtype_of_any(&self, kind: &str, targets: &[&str]) -> bool {
         targets.iter().any(|target| self.is_subtype(kind, target))
+    }
+
+    pub fn lineage(&self, name: &str) -> Vec<String> {
+        let ancestors = self.ancestors(name);
+        std::iter::once(name.to_string())
+            .chain(ancestors.order.iter().map(ToString::to_string))
+            .collect()
     }
 
     pub fn ancestors(&self, kind: &str) -> Rc<Ancestors> {
@@ -205,7 +226,7 @@ impl ClassIndex {
     /// The concrete project classes below a type, in name order.
     pub fn implementations(&self, kind: &str) -> &[Arc<Loaded>] {
         let all = self.implementors.get_or_init(|| {
-            let mut found: HashMap<Arc<str>, Vec<Arc<Loaded>>> = HashMap::new();
+            let mut found: FxHashMap<Arc<str>, Vec<Arc<Loaded>>> = FxHashMap::default();
             for loaded in self.project_classes() {
                 if loaded.class.access & (ACC_INTERFACE | ACC_ABSTRACT) != 0 {
                     continue;
@@ -242,7 +263,11 @@ impl ClassIndex {
                 }
             }
         }
-        let missing = wanted.order.iter().filter(|parent| matches!(self.header(parent), Header::Missing)).count();
+        let missing = wanted
+            .order
+            .iter()
+            .filter(|parent| matches!(self.header(parent), Header::Missing))
+            .count();
         (missing, wanted.order.len())
     }
 
@@ -253,7 +278,11 @@ impl ClassIndex {
     /// The position of the method a project class declares with this name and descriptor.
     pub fn declared(&self, owner: &str, name: &str, desc: &str) -> Option<(Arc<Loaded>, usize)> {
         let loaded = self.project.get(owner)?;
-        let at = loaded.class.methods.iter().position(|method| &*method.name == name && &*method.desc == desc)?;
+        let at = loaded
+            .class
+            .methods
+            .iter()
+            .position(|method| &*method.name == name && &*method.desc == desc)?;
         Some((loaded.clone(), at))
     }
 }

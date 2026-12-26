@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { hasProjectFile, insideProject } from '../../support/inside-project.mts';
-import { MINIMUM_PYTHON } from '../../../../languages/python/catalog/python-config.mts';
 import { type StepSettings, repositoryPath } from './yaml-steps.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+
+const MINIMUM_PYTHON = DESCRIPTORS.python.init.minimumPython;
 
 type VersionChoice = { readonly settings: StepSettings; readonly notes: readonly string[] };
 
@@ -17,9 +20,7 @@ const PINNED_VERSION = /^\s*(?<version>\d+\.\d+)/mu;
 const FLOOR_CHECKS = 'the python-rules, mutmut and dependency checks';
 
 function isOlder(version: string, than: string): boolean {
-  const [major, minor] = version.split('.').map(Number);
-  const [thanMajor, thanMinor] = than.split('.').map(Number);
-  return major === thanMajor ? (minor ?? 0) < (thanMinor ?? 0) : (major ?? 0) < (thanMajor ?? 0);
+  return version.localeCompare(than, 'en', { numeric: true }) < 0;
 }
 
 function allowsFloor(spec: string): boolean {
@@ -30,7 +31,7 @@ function allowsFloor(spec: string): boolean {
   if (upper === undefined) {
     return true;
   }
-  const version = upper['version'] ?? '';
+  const version = textOf(upper['version']);
   return upper['inclusive'] === '='
     ? !isOlder(version, minimumPython)
     : isOlder(minimumPython, version);

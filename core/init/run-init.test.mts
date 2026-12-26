@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { textOf } from '../../shared/values/readers.mts';
 import { packageVersion } from '../help/package-version.mts';
 import type { FileMap } from '../diff/git/test-support/fixture-files.mts';
@@ -114,14 +114,14 @@ function npmReport({ config, offers }: Pick<ReportParts, 'config' | 'offers'>): 
 }
 
 describe('nitpicker init', () => {
-  it('writes the config and reports the setup of a TypeScript project', () => {
+  it('writes the config and reports the setup of a TypeScript project', async () => {
     const root = project({
       ...TYPESCRIPT,
       ...withPeers({ typescript: '6.0.3' }),
       'pnpm-lock.yaml': '',
     });
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: expectedReport({
@@ -137,7 +137,7 @@ describe('nitpicker init', () => {
     expect(readText(root, 'nitpicker.config.json')).toBe('{ "preset": "typescript" }\n');
   });
 
-  it('says there is nothing to install when the peers are there', () => {
+  it('says there is nothing to install when the peers are there', async () => {
     const deps = { nitpicker: '1', typescript: '6', '@types/node': '25', jest: '30' };
     const root = project({ ...TYPESCRIPT, ...withPeers(deps, { scripts: { test: 'jest' } }) });
     const report = expectedReport({
@@ -146,7 +146,7 @@ describe('nitpicker init', () => {
       skills: ['nitpicker-typescript'],
     });
 
-    expect(init(root).stdoutText).toBe(report.replace(SKILL, LOCAL_SKILL));
+    expect((await init(root)).stdoutText).toBe(report.replace(SKILL, LOCAL_SKILL));
   });
 
   it.each([
@@ -226,10 +226,10 @@ describe('nitpicker init', () => {
       },
       'kotlin',
     ],
-  ])('sets up %s', (_name, files, report, preset) => {
+  ])('sets up %s', async (_name, files, report, preset) => {
     const root = project(files);
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: expectedReport(report),
@@ -237,13 +237,13 @@ describe('nitpicker init', () => {
     expect(readText(root, 'nitpicker.config.json')).toBe(`{ "preset": "${preset}" }\n`);
   });
 
-  it('suggests declaring a peer that only the local .venv holds', () => {
+  it('suggests declaring a peer that only the local .venv holds', async () => {
     const root = project({
       'requirements.txt': 'coverage\nmypy\npytest\n',
       '.venv/lib/python3.13/site-packages/mutmut/__init__.py': '',
     });
 
-    expect(init(root).stdoutText).toBe(
+    expect((await init(root)).stdoutText).toBe(
       expectedReport({
         head: ['nitpicker init: Python, pip, pytest, mypy, ruff (preset "python")'],
         peers: [
@@ -257,10 +257,10 @@ describe('nitpicker init', () => {
 });
 
 describe('nitpicker init stops before it writes', () => {
-  it('when the folder holds no project', () => {
+  it('when the folder holds no project', async () => {
     const root = project({});
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 2,
       stdoutText: '',
       stderrText:
@@ -269,10 +269,10 @@ describe('nitpicker init stops before it writes', () => {
     });
   });
 
-  it('when the folder is not in a Git repository', () => {
+  it('when the folder is not in a Git repository', async () => {
     const root = createProject(TYPESCRIPT);
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 2,
       stdoutText: '',
       stderrText: `nitpicker failed: ${root} is not in a Git repository. nitpicker compares your changes with their merge base, so it needs one: run git init in the project folder or one above it, and run nitpicker init again.\n`,
@@ -280,28 +280,39 @@ describe('nitpicker init stops before it writes', () => {
     expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
   });
 
-  it('when Node.js is older than the engines field of nitpicker allows', () => {
-    const root = project(TYPESCRIPT);
+  it('when the current folder, used when none is given, is not in a Git repository', async () => {
+    const root = createProject(TYPESCRIPT);
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
 
-    expect(initWith({ currentProjectRoot: root, nodeVersion: '22.13.1' }).exitCode).toBe(2);
+    const result = await initWith({});
+    cwd.mockRestore();
+
+    expect(result.exitCode).toBe(2);
     expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
   });
 
-  it('when a Maven project has only Kotlin sources', () => {
+  it('when Node.js is older than the engines field of nitpicker allows', async () => {
+    const root = project(TYPESCRIPT);
+
+    expect((await initWith({ currentProjectRoot: root, nodeVersion: '22.13.1' })).exitCode).toBe(2);
+    expect(existsSync(path.join(root, 'nitpicker.config.json'))).toBe(false);
+  });
+
+  it('when a Maven project has only Kotlin sources', async () => {
     const root = project({ 'pom.xml': '', mvnw: '', 'src/main/kotlin/App.kt': '' });
 
-    expect(init(root).stderrText).toBe(
+    expect((await init(root)).stderrText).toBe(
       'nitpicker failed: This Maven project has Kotlin sources and no Java ones, and the kotlin preset needs a Gradle build today, so nitpicker cannot check it yet. Build it with Gradle to use the kotlin preset.\n',
     );
   });
 });
 
 describe('nitpicker init with an existing config', () => {
-  it('exits 0 and changes nothing when the config already sets the detected preset', () => {
+  it('exits 0 and changes nothing when the config already sets the detected preset', async () => {
     const text = '{\n  "preset": "typescript",\n  "disable": ["mutation"]\n}\n';
     const root = project({ ...TYPESCRIPT, 'nitpicker.config.json': text });
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: npmReport({ config: SET_UP }),
@@ -309,24 +320,24 @@ describe('nitpicker init with an existing config', () => {
     expect(readText(root, 'nitpicker.config.json')).toBe(text);
   });
 
-  it('exits 0 for a TypeScript project whose config sets no preset, the default one', () => {
+  it('exits 0 for a TypeScript project whose config sets no preset, the default one', async () => {
     const root = project({
       ...TYPESCRIPT,
       'nitpicker.config.json': '{ "disable": ["mutation"] }\n',
     });
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: npmReport({ config: SET_UP }),
     });
   });
 
-  it('exits 1 with the diff that adds the preset to a config without one', () => {
+  it('exits 1 with the diff that adds the preset to a config without one', async () => {
     const text = '{\n  "disable": ["mutation"]\n}\n';
     const root = project({ 'src/index.js': '', 'nitpicker.config.json': text });
 
-    expect(init(root)).toEqual({
+    expect(await init(root)).toEqual({
       exitCode: 1,
       stderrText: '',
       stdoutText: expectedReport({
@@ -351,9 +362,9 @@ describe('nitpicker init with an existing config', () => {
     expect(readText(root, 'nitpicker.config.json')).toBe(text);
   });
 
-  it('still does the rest of the setup when the config differs', () => {
+  it('still does the rest of the setup when the config differs', async () => {
     const root = project({ ...TYPESCRIPT, 'nitpicker.config.json': '{ "preset": "java" }\n' });
-    const result = init(root, '--agents-md');
+    const result = await init(root, '--agents-md');
 
     expect(result.exitCode).toBe(1);
     expect(readText(root, 'AGENTS.md')).toBe(`${readSnippet()}\n`);
@@ -363,11 +374,11 @@ describe('nitpicker init with an existing config', () => {
 describe('nitpicker init --agents-md', () => {
   const ciOffer = `To write ${WORKFLOW_PATH}, run: npx nitpicker init --ci github`;
 
-  it('appends the snippet once', () => {
+  it('appends the snippet once', async () => {
     const root = project({ ...TYPESCRIPT, 'AGENTS.md': '# Project\n' });
-    const first = init(root, '--agents-md');
+    const first = await init(root, '--agents-md');
     const afterFirst = readText(root, 'AGENTS.md');
-    const second = init(root, '--agents-md');
+    const second = await init(root, '--agents-md');
 
     expect(first.stdoutText).toBe(
       npmReport({ offers: ['appended the nitpicker section to AGENTS.md', ciOffer] }),
@@ -382,17 +393,17 @@ describe('nitpicker init --agents-md', () => {
     expect(readText(root, 'AGENTS.md')).toBe(afterFirst);
   });
 
-  it('creates AGENTS.md when there is none', () => {
+  it('creates AGENTS.md when there is none', async () => {
     const root = project(TYPESCRIPT);
 
-    expect(init(root, '--agents-md').stdoutText).toBe(
+    expect((await init(root, '--agents-md')).stdoutText).toBe(
       npmReport({ offers: ['created AGENTS.md with the nitpicker section', ciOffer] }),
     );
   });
 
-  it('only offers the snippet without the flag', () => {
+  it('only offers the snippet without the flag', async () => {
     const root = project(TYPESCRIPT);
-    init(root);
+    await init(root);
 
     expect(existsSync(path.join(root, 'AGENTS.md'))).toBe(false);
   });
@@ -412,10 +423,10 @@ describe('nitpicker init --ci github', () => {
       command: 'yarn nitpicker',
     });
 
-  it('writes the workflow for the package manager of the project', () => {
+  it('writes the workflow for the package manager of the project', async () => {
     const root = project({ ...TYPESCRIPT, 'yarn.lock': '' });
 
-    expect(init(root, '--ci', 'github')).toEqual({
+    expect(await init(root, '--ci', 'github')).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: yarnReport([`created ${WORKFLOW_PATH}`]),
@@ -423,9 +434,9 @@ describe('nitpicker init --ci github', () => {
     expect(readText(root, WORKFLOW_PATH)).toBe(YARN_WORKFLOW);
   });
 
-  it('names the workflow of a project in a subfolder after its path', () => {
+  it('names the workflow of a project in a subfolder after its path', async () => {
     const root = project({ 'apps/web/package.json': '{}', 'apps/web/src/a.ts': '' });
-    const result = init(path.join(root, 'apps/web'), '--ci', 'github');
+    const result = await init(path.join(root, 'apps/web'), '--ci', 'github');
 
     expect(result.stdoutText).toBe(
       npmReport({
@@ -438,12 +449,12 @@ describe('nitpicker init --ci github', () => {
     expect(existsSync(path.join(root, WORKFLOW_PATH))).toBe(false);
   });
 
-  it('exits 1 with the diff and leaves an existing workflow alone', () => {
+  it('exits 1 with the diff and leaves an existing workflow alone', async () => {
     const existing = 'name: nitpicker\non: push\n';
     const root = project({ ...TYPESCRIPT, 'yarn.lock': '', [WORKFLOW_PATH]: existing });
     const diff = unifiedDiff({ name: WORKFLOW_PATH, before: existing, after: YARN_WORKFLOW });
 
-    expect(init(root, '--ci', 'github')).toEqual({
+    expect(await init(root, '--ci', 'github')).toEqual({
       exitCode: 1,
       stderrText: '',
       stdoutText: yarnReport([
@@ -457,22 +468,25 @@ describe('nitpicker init --ci github', () => {
     expect(readText(root, WORKFLOW_PATH)).toBe(existing);
   });
 
-  it('exits 0 when the workflow is already what init would write', () => {
+  it('exits 0 when the workflow is already what init would write', async () => {
     const root = project({ ...TYPESCRIPT, 'yarn.lock': '' });
-    init(root, '--ci', 'github');
+    await init(root, '--ci', 'github');
 
-    expect(init(root, '--ci', 'github')).toEqual({
+    expect(await init(root, '--ci', 'github')).toEqual({
       exitCode: 0,
       stderrText: '',
       stdoutText: yarnReport([`${WORKFLOW_PATH} is already set up`], SET_UP),
     });
   });
 
-  it.each([['gitlab'], []])('rejects the provider %j, which it cannot write', (...provider) => {
-    expect(init(project(TYPESCRIPT), '--ci', ...provider)).toEqual({
-      exitCode: 2,
-      stdoutText: '',
-      stderrText: 'nitpicker failed: --ci takes one of: github\n',
-    });
-  });
+  it.each([['gitlab'], []])(
+    'rejects the provider %j, which it cannot write',
+    async (...provider) => {
+      expect(await init(project(TYPESCRIPT), '--ci', ...provider)).toEqual({
+        exitCode: 2,
+        stdoutText: '',
+        stderrText: 'nitpicker failed: --ci takes one of: github\n',
+      });
+    },
+  );
 });

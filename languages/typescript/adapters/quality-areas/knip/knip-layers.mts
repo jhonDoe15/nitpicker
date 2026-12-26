@@ -1,14 +1,13 @@
-import { listOf as untypedListOf, picked as untypedPicked } from '../../../../../shared/config.mts';
-import { precedenceLayers as untypedPrecedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
+import { listOf, picked } from '../../../../../shared/config.mts';
+import { precedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
+
+const RULES = 'rules';
+const PATHS = 'paths';
+const IGNORE_ISSUES = 'ignoreIssues';
 
 export type KnipLayer = { readonly precedence: string[] | undefined; readonly config: KnipConfig };
-
-const listOf: (value: unknown) => unknown[] = untypedListOf;
-const picked: (source: KnipConfig, keys: readonly string[]) => KnipConfig = untypedPicked;
-const precedenceLayers: (precedence: string[] | undefined) => { readonly nitpickerFirst: boolean } =
-  untypedPrecedenceLayers;
 
 const ENTRY = 'entry';
 const PROJECT = 'project';
@@ -23,7 +22,7 @@ const ADDED_LISTS = [
   'ignoreWorkspaces',
 ];
 const RANKED_KEYS = [
-  'rules',
+  RULES,
   'include',
   'exclude',
   'ignoreExportsUsedInFile',
@@ -34,7 +33,7 @@ const RANKED_KEYS = [
 const WORKSPACE_KEYS = [
   ENTRY,
   PROJECT,
-  'paths',
+  PATHS,
   'ignore',
   'ignoreFiles',
   'ignoreBinaries',
@@ -42,7 +41,7 @@ const WORKSPACE_KEYS = [
   'ignoreMembers',
   'ignoreUnresolved',
   'ignoreExportsUsedInFile',
-  'ignoreIssues',
+  IGNORE_ISSUES,
   'includeEntryExports',
 ];
 const ROOT_KEYS = new Set([
@@ -95,12 +94,12 @@ function rankedValues(
     return {};
   }
   const rules =
-    fieldOf(project, 'rules') === undefined
+    fieldOf(project, RULES) === undefined
       ? {}
       : {
           rules: {
-            ...fieldsOf(fieldOf(nitpicker, 'rules')),
-            ...fieldsOf(fieldOf(project, 'rules')),
+            ...fieldsOf(fieldOf(nitpicker, RULES)),
+            ...fieldsOf(fieldOf(project, RULES)),
           },
         };
   return { ...picked(project, RANKED_KEYS), ...rules };
@@ -120,7 +119,7 @@ function environment(
   nitpickerFirst: boolean,
 ): KnipConfig {
   const [low, high] = lowestFirst(nitpicker, project, nitpickerFirst);
-  const paths = { ...fieldsOf(fieldOf(low, 'paths')), ...fieldsOf(fieldOf(high, 'paths')) };
+  const paths = { ...fieldsOf(fieldOf(low, PATHS)), ...fieldsOf(fieldOf(high, PATHS)) };
   return {
     ...pluginsOf(low),
     ...pluginsOf(high),
@@ -143,7 +142,7 @@ export function layeredKnipConfig(nitpicker: KnipConfig, layer: KnipLayer | unde
         ([, values]) => values.length > 0,
       ),
     ),
-    ...ignoredIssues(fieldOf(nitpicker, 'ignoreIssues'), fieldOf(project, 'ignoreIssues')),
+    ...ignoredIssues(fieldOf(nitpicker, IGNORE_ISSUES), fieldOf(project, IGNORE_ISSUES)),
     entry: [
       ...listOf(fieldOf(nitpicker, ENTRY)),
       ...listOf(fieldOf(project, ENTRY)).filter((item) => !isNegated(item)),

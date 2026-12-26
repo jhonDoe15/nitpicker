@@ -1,4 +1,5 @@
-import { QUERY_TYPES } from '../data/data-types.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { QUERY_TYPES } from '../types/data-types.mts';
 import { typeArguments, typeName } from '../spring-names.mts';
 import { acceptsArguments, factoryType, returnTypeOf } from '../spring-scopes.mts';
 import { ENTITY_MANAGER } from '../spring-types.mts';
@@ -7,6 +8,7 @@ import { elementOf, isCollectionType, isMapType, memberOf, simpleName } from './
 import { ownersOf } from './project-types.mts';
 import type { Argument, Call, CallSite, SpringView } from '../typed/spring-shapes.mts';
 
+const ANY_LIST = 'List<Any>';
 const QUERY = 'jakarta.persistence.Query';
 const QUERY_CREATORS = new Set(['createQuery', 'createNamedQuery', 'createNativeQuery']);
 const QUERY_SETTERS = new Set([
@@ -112,7 +114,7 @@ const RECEIVER_FREE = new Set([
   'windowed',
 ]);
 const BUILDERS = new Map<string, string>([
-  ['buildList', 'List<Any>'],
+  ['buildList', ANY_LIST],
   ['buildSet', 'Set<Any>'],
   ['buildMap', 'Map<Any,Any>'],
 ]);
@@ -156,13 +158,14 @@ function collectionResult(ownerType: string, name: string): string | undefined {
   if (SAME_COLLECTION.has(name)) {
     return ownerType;
   }
-  if (isMapType(ownerType) && mapResult(ownerType, name) !== undefined) {
-    return mapResult(ownerType, name);
+  const mapped = isMapType(ownerType) ? mapResult(ownerType, name) : undefined;
+  if (mapped !== undefined) {
+    return mapped;
   }
   if (ELEMENTS.has(name) || (MAP_VALUES.has(name) && !isMapType(ownerType))) {
     return element;
   }
-  return MAPPED.has(name) ? 'List<Any>' : RESULTS.get(name)?.(element);
+  return MAPPED.has(name) ? ANY_LIST : RESULTS.get(name)?.(element);
 }
 
 function lambdaValue(
@@ -176,7 +179,7 @@ function lambdaValue(
     return undefined;
   }
   const [head, ...members] = body.split('.');
-  const index = head === undefined ? -1 : parts.params.indexOf(head);
+  const index = parts.params.indexOf(present(head));
   return members.reduce<string | undefined>(
     (type, member) => (type === undefined ? undefined : memberOf(view, type, member)),
     index < 0 ? undefined : parameterTypes[index],
@@ -191,7 +194,7 @@ function lambdaResult(view: SpringView, ownerType: string, call: Call): string |
     return undefined;
   }
   const value = lambdaValue(view, lambdas[shape.lambda], [element]);
-  return value === undefined ? undefined : (shape.result(value, element) ?? undefined);
+  return value === undefined ? undefined : shape.result(value, element);
 }
 
 function selfFunction(view: SpringView, id: number | undefined, call: Call): string | undefined {
@@ -214,7 +217,7 @@ function receiverless(view: SpringView, { id, call, head }: CallSite): string | 
     if (TYPE_NAME.test(call.name) && PACKAGE.test(head)) {
       return `${head}.${call.name}${call.typeArguments ?? ''}`;
     }
-    return RECEIVER_FREE.has(call.name) ? collectionResult('List<Any>', call.name) : undefined;
+    return RECEIVER_FREE.has(call.name) ? collectionResult(ANY_LIST, call.name) : undefined;
   }
   const factory = factoryType(call.name) ?? BUILDERS.get(call.name);
   if (factory !== undefined) {
@@ -237,7 +240,7 @@ function inheritedType(call: Call): string | undefined {
   if (!LISTED_FINDERS.test(call.name)) {
     return undefined;
   }
-  return call.arguments.some(({ text }) => PAGED.test(text)) ? 'Page<Any>' : 'List<Any>';
+  return call.arguments.some(({ text }) => PAGED.test(text)) ? 'Page<Any>' : ANY_LIST;
 }
 
 export function callResult(
@@ -264,6 +267,6 @@ export function callResult(
   return (
     declaredType(view, typeName(ownerType), call) ??
     (view.isRepository(ownerType) ? inheritedType(call) : undefined) ??
-    (RECEIVER_FREE.has(call.name) ? collectionResult('List<Any>', call.name) : undefined)
+    (RECEIVER_FREE.has(call.name) ? collectionResult(ANY_LIST, call.name) : undefined)
   );
 }

@@ -1,10 +1,6 @@
 import { loadDependencyCruiserConfig } from './dependency-cruiser-loader.mts';
-import {
-  encodedValue,
-  importToolFile,
-  loadResolvedConfigFile,
-  withoutKnipCompilers,
-} from './typed/tool-modules.mts';
+import { importToolFile, loadResolvedConfigFile } from './typed/tool-modules.mts';
+import { encodedValue, withoutKnipCompilers } from './config-values.mts';
 import type { LoaderEntry } from './typed/tool-modules.mts';
 
 const LOADERS = new Map<string, LoaderEntry>([

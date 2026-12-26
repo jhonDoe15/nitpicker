@@ -1,7 +1,8 @@
-import { configError } from '../../../../shared/config.mts';
+import { configError, isNonEmptyString } from '../../../../shared/config.mts';
 import { GitCommandError, listRemotes, runGit } from './command.mts';
 
 type BaseChoice = { readonly baseRef: string; readonly source: string };
+type Distance = { readonly ahead: number; readonly behind: number };
 
 type BaseRequest = {
   readonly repositoryRoot: string;
@@ -10,9 +11,6 @@ type BaseRequest = {
   readonly environment?: Readonly<Record<string, string | undefined>>;
   readonly staged: boolean;
 };
-
-const remotesOf: (repositoryRoot: string) => string[] = listRemotes;
-const git: (repositoryRoot: string, args: readonly string[]) => string = runGit;
 
 const COMMIT_ID = /^[0-9a-f]{7,40}$/iu;
 export const CI_TARGET_VARIABLES = [
@@ -29,6 +27,15 @@ const BRANCH_REF_PREFIX = 'refs/heads/';
 const HEAD_SYNTAX = /^(?:HEAD|@)(?:$|[~^@{])|@\{/u;
 
 const LOCAL_DEFAULT_BRANCHES = ['main', 'master'];
+const INTEGRATION_BRANCH = 'integration';
+const UPSTREAM_REMOTE = 'upstream';
+const ORIGIN_REMOTE = 'origin';
+const REV_PARSE = 'rev-parse';
+const QUIET = '--quiet';
+const UNRESOLVED_DISTANCE: Distance = {
+  ahead: Number.MAX_SAFE_INTEGER,
+  behind: Number.MAX_SAFE_INTEGER,
+};
 
 const NO_BASE_OPTIONS = [
   'Pass --base <ref>, set "base" in nitpicker.config.json,',
@@ -62,14 +69,14 @@ export function resolveBase({
   staged,
 }: BaseRequest): BaseChoice {
   assertHasCommit(repositoryRoot, staged ? NO_COMMITS_FOR_HOOK_MESSAGE : NO_COMMITS_MESSAGE);
-  if (isNonEmpty(explicitBase)) {
+  if (isNonEmptyString(explicitBase)) {
     return { baseRef: explicitBase, source: 'argument' };
   }
 
   const ciTarget = CI_TARGET_VARIABLES.map((name) => environment[name])
-    .filter(isNonEmpty)
+    .filter(isNonEmptyString)
     .map(branchName)
-    .find(isNonEmpty);
+    .find(isNonEmptyString);
   if (ciTarget !== undefined) {
     return {
       baseRef: ciTarget.startsWith('origin/') ? ciTarget : `origin/${ciTarget}`,
@@ -77,7 +84,7 @@ export function resolveBase({
     };
   }
 
-  if (isNonEmpty(configuredBase)) {
+  if (isNonEmptyString(configuredBase)) {
     return { baseRef: notCheckedOutCommit(repositoryRoot, configuredBase), source: 'config' };
   }
 
@@ -85,13 +92,11 @@ export function resolveBase({
 }
 
 function inferredBase(repositoryRoot: string, staged: boolean): BaseChoice {
-  const remotes = remotesOf(repositoryRoot);
+  const remotes = listRemotes(repositoryRoot);
   const branch = currentBranch(repositoryRoot);
   const onDefault = defaultBranchAtHead(repositoryRoot, branch);
   const found =
-    remoteBase(repositoryRoot, remotes) ??
-    upstreamBase(repositoryRoot, branch) ??
-    localBranchBase(repositoryRoot, onDefault);
+    nearestBase(repositoryRoot, remotes, branch) ?? localBranchBase(repositoryRoot, onDefault);
   if (found === undefined && staged) {
     return { baseRef: 'HEAD', source: 'staged, no remote base' };
   }
@@ -102,10 +107,10 @@ function inferredBase(repositoryRoot: string, staged: boolean): BaseChoice {
 }
 
 function remoteBase(repositoryRoot: string, remotes: readonly string[]): BaseChoice | undefined {
-  const remote = remotes.includes('upstream') ? 'upstream' : 'origin';
+  const remote = remoteNameOf(remotes);
   const remoteHead = gitOrUndefined(repositoryRoot, [
     'symbolic-ref',
-    '--quiet',
+    QUIET,
     `refs/remotes/${remote}/HEAD`,
   ])?.trim();
   if (remoteHead?.startsWith('refs/remotes/') === true) {
@@ -136,7 +141,52 @@ function upstreamBase(repositoryRoot: string, branch: string | undefined): BaseC
     '--symbolic-full-name',
     `${branch}@{upstream}`,
   ])?.trim();
-  return isNonEmpty(upstream) ? { baseRef: upstream, source: 'upstream' } : undefined;
+  return isNonEmptyString(upstream) ? { baseRef: upstream, source: 'upstream' } : undefined;
+}
+
+function nearestBase(
+  repositoryRoot: string,
+  remotes: readonly string[],
+  branch: string | undefined,
+): BaseChoice | undefined {
+  const integration = `${remoteNameOf(remotes)}/${INTEGRATION_BRANCH}`;
+  const choices = [
+    remoteBase(repositoryRoot, remotes),
+    commitOf(repositoryRoot, `refs/remotes/${integration}`) === undefined
+      ? undefined
+      : { baseRef: integration, source: 'integration' },
+    upstreamBase(repositoryRoot, branch),
+  ].filter((choice): choice is BaseChoice => choice !== undefined);
+  const [nearest] = choices.length > 1 ? closestFirst(repositoryRoot, choices) : choices;
+  return nearest;
+}
+
+function closestFirst(repositoryRoot: string, choices: readonly BaseChoice[]): BaseChoice[] {
+  return choices
+    .map((choice, index) => ({ choice, index, ...distanceOf(repositoryRoot, choice.baseRef) }))
+    .sort(
+      (left, right) =>
+        left.ahead - right.ahead || left.behind - right.behind || left.index - right.index,
+    )
+    .map(({ choice }) => choice);
+}
+
+function distanceOf(repositoryRoot: string, baseRef: string): Distance {
+  const counts = gitOrUndefined(repositoryRoot, [
+    'rev-list',
+    '--left-right',
+    '--count',
+    `HEAD...${baseRef}`,
+  ]);
+  const match = /^(\d+)\s+(\d+)$/u.exec(counts?.trim() ?? '');
+  if (match === null) {
+    return UNRESOLVED_DISTANCE;
+  }
+  return { ahead: Number(match[1]), behind: Number(match[2]) };
+}
+
+function remoteNameOf(remotes: readonly string[]): string {
+  return remotes.includes(UPSTREAM_REMOTE) ? UPSTREAM_REMOTE : ORIGIN_REMOTE;
 }
 
 function defaultBranchAtHead(
@@ -165,7 +215,7 @@ function localBranchBase(
   if (local === undefined) {
     return undefined;
   }
-  const baseRef = git(repositoryRoot, ['rev-parse', '--abbrev-ref', local]).trim();
+  const baseRef = runGit(repositoryRoot, [REV_PARSE, '--abbrev-ref', local]).trim();
   return { baseRef, source: 'local-branch' };
 }
 
@@ -178,15 +228,15 @@ function remoteGap(remotes: readonly string[]): string {
   if (remotes.length === 0) {
     return 'no remote';
   }
-  if (!remotes.includes('origin') && !remotes.includes('upstream')) {
+  if (!(remotes.includes(ORIGIN_REMOTE) || remotes.includes(UPSTREAM_REMOTE))) {
     return `no origin or upstream remote (remotes: ${remotes.join(', ')})`;
   }
-  const remote = remotes.includes('upstream') ? 'upstream' : 'origin';
+  const remote = remoteNameOf(remotes);
   return `no ${remote}/HEAD, origin/main or origin/master`;
 }
 
 function currentBranch(repositoryRoot: string): string | undefined {
-  const ref = gitOrUndefined(repositoryRoot, ['symbolic-ref', '--quiet', 'HEAD'])?.trim();
+  const ref = gitOrUndefined(repositoryRoot, ['symbolic-ref', QUIET, 'HEAD'])?.trim();
   return ref?.startsWith(BRANCH_REF_PREFIX) === true
     ? ref.slice(BRANCH_REF_PREFIX.length)
     : undefined;
@@ -215,29 +265,20 @@ function notCheckedOutCommit(repositoryRoot: string, configuredBase: string): st
 }
 
 function symbolicName(repositoryRoot: string, ref: string): string | undefined {
-  return gitOrUndefined(repositoryRoot, ['rev-parse', '--symbolic-full-name', ref])?.trim();
+  return gitOrUndefined(repositoryRoot, [REV_PARSE, '--symbolic-full-name', ref])?.trim();
 }
 
 export function commitOf(repositoryRoot: string, ref: string): string | undefined {
-  return gitOrUndefined(repositoryRoot, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `${ref}^{commit}`,
-  ])?.trim();
+  return gitOrUndefined(repositoryRoot, [REV_PARSE, '--verify', QUIET, `${ref}^{commit}`])?.trim();
 }
 
 function branchName(target: string): string {
   return target.startsWith(BRANCH_REF_PREFIX) ? target.slice(BRANCH_REF_PREFIX.length) : target;
 }
 
-function isNonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
 function gitOrUndefined(repositoryRoot: string, args: readonly string[]): string | undefined {
   try {
-    return git(repositoryRoot, args);
+    return runGit(repositoryRoot, args);
   } catch (error) {
     if (error instanceof GitCommandError) {
       return undefined;

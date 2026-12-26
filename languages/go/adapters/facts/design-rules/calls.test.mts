@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { MODULE, designRows, fn, owner } from './support.mts';
+import { MODULE, designRows } from './test-support/support.mts';
+import { fn, owner } from '../../../../../shared/rules/design/test-support/design-facts.mts';
 import type { DesignCallable } from '../../go-types.mts';
 
 type Fields = { readonly [field: string]: unknown };
@@ -14,7 +15,12 @@ const steps = [begin, write, commit, rollback];
 
 function caller(file: string, name: string, calls: readonly Fields[]) {
   return fn(owner(file), name, {
-    calls: calls.map((call: Fields, line: number) => ({ receiver: 's', line: line + 3, ...call })),
+    calls: calls.map((call: Fields, at: number) => ({
+      receiver: 's',
+      line: at + 3,
+      statement: `0:${String(at)}`,
+      ...call,
+    })),
   });
 }
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 type FakeAnswer = {
@@ -13,21 +13,30 @@ type FakeJdkRun = {
   readonly cwd: string;
 };
 
-type ToolContext = { readonly after: (name: string) => string; readonly cwd: string };
+type ToolContext = {
+  readonly after: (name: string, offset?: number) => string;
+  readonly cwd: string;
+};
 
 const FIRST_FINDING_LINE = 3;
 export const GOOGLE_CHECKS = [
   '<module name="Checker">',
   '<module name="TreeWalker">',
   '<module name="MethodName"><property name="format" value="^[a-z]+$"/></module>',
+  '<module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '<module name="GoogleNonConstantFieldName"/>',
   '<module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
   '</module>',
   '</module>',
 ].join('\n');
 
+const DESIGN_FACTS = 'nitpicker.designfacts.DesignFacts';
+const FILE_LIST_AFTER_MAIN = 3;
+
 function lines(file: string): string[] {
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+  return statSync(file, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(file, 'utf8').split(/\r?\n/u).filter(Boolean)
+    : [];
 }
 
 function sarif(name: string, results: readonly unknown[]): string {
@@ -41,9 +50,17 @@ function put(file: string, text: string): void {
 
 function readArgumentFile(argument: string): string[] {
   return readFileSync(argument.slice(1), 'utf8')
-    .split('\n')
+    .split(/\r?\n/u)
     .filter(Boolean)
-    .map((token) => token.slice(1, -1).replaceAll('\\"', '"').replaceAll('\\\\', '\\'));
+    .map((token) => token.slice(1, -1).replaceAll(/\\(["\\])/gu, '$1'));
+}
+
+function designFacts({ after }: ToolContext): void {
+  const modules = lines(after(DESIGN_FACTS, FILE_LIST_AFTER_MAIN)).map((file) => ({
+    file,
+    role: 'production',
+  }));
+  put(after(DESIGN_FACTS), JSON.stringify({ modules, types: [], callables: [] }));
 }
 
 function pmd({ after, cwd }: ToolContext): void {
@@ -92,17 +109,12 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
   },
   'com.google.googlejavaformat.java.Main'() {},
   'de.thetaphi.forbiddenapis.cli.CliMain'() {},
-  'nitpicker.designfacts.DesignFacts'({ after }) {
-    put(
-      after('nitpicker.designfacts.DesignFacts'),
-      JSON.stringify({ modules: [], types: [], callables: [] }),
-    );
-  },
+  [DESIGN_FACTS]: designFacts,
 };
 
 const PROGRAMS: ReadonlySet<string> = new Set([
   'StructureMetrics',
-  'ErrorProneReport',
+  'nitpicker.errorprone.ErrorProneReport',
   'CpdReport',
 ]);
 
@@ -122,7 +134,7 @@ function java({ args, cwd }: Omit<FakeJdkRun, 'tool'>): FakeAnswer {
   if (program === 'StructureMetrics') {
     put(after(program), '[]');
     put(after(program, 2), '{"files":{},"classes":[]}');
-  } else if (program === 'ErrorProneReport') {
+  } else if (program === 'nitpicker.errorprone.ErrorProneReport') {
     put(after(program), '[]\n');
   } else if (program === 'GeneratedClasses') {
     put(after(program), '');

@@ -36,8 +36,8 @@ function report(level: string): object {
 }
 
 function kinds(log: unknown): unknown[] {
-  return listOf(fieldOf(callUntyped(ingestSarif, log, { tool: 'pmd' }), 'findings')).map(
-    (finding) => fieldOf(finding, 'classification'),
+  return ingestSarif(log, { tool: 'pmd' }).findings.map((finding) =>
+    fieldOf(finding, 'classification'),
   );
 }
 
@@ -78,5 +78,14 @@ describe('withPmdLevels', () => {
     expect(leveled({ runs: [{ tool: { driver: { name: 'PMD' } } }] })).toEqual({
       runs: [{ tool: { driver: { name: 'PMD' } }, results: [] }],
     });
+  });
+
+  it('leaves a hint rule at note level', () => {
+    const log = report('note');
+    const hint: unknown = JSON.parse(
+      JSON.stringify(log).replaceAll(/"(ruleId|id)":"[^"]*"/gu, '"$1":"ConfiguredRegexDelimiter"'),
+    );
+
+    expect(kinds(leveled(hint))).toEqual(['descriptive']);
   });
 });

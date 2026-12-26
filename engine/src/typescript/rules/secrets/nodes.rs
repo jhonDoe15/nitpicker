@@ -1,11 +1,17 @@
-//! `secret-nodes.mts`: the dotted names of expressions, the keys of members and properties, the string parts an
-//! expression is built from, and the environment variable a value reads.
-use crate::typescript::rules::signatures::unwrap;
+//! The dotted names of expressions, the keys of members and properties, the string parts an expression is built from,
+//! and the environment variable a value reads.
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 
-const WRAPPERS: &[&str] =
-    &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "ChainExpression", "AwaitExpression"];
+const WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "ChainExpression",
+    "AwaitExpression",
+];
 const TEXT_PRESERVING_METHODS: [&str; 5] = ["trim", "trimStart", "trimEnd", "toString", "normalize"];
 const STRING_WRAPPERS: [&str; 2] = ["String", "Buffer.from"];
 const ENV_OBJECTS: [&str; 4] = ["process.env", "import.meta.env", "Deno.env", "Bun.env"];
@@ -20,7 +26,11 @@ pub fn unwrapped(node: Node) -> Node {
     let mut current = node;
     loop {
         let next = unwrap(current, &WRAPPERS[..5]);
-        let next = if next.is("AwaitExpression") { next.node("argument").unwrap_or(next) } else { next };
+        let next = if next.is("AwaitExpression") {
+            next.node("argument").unwrap_or(next)
+        } else {
+            next
+        };
         if next == current {
             return current;
         }
@@ -28,15 +38,15 @@ pub fn unwrapped(node: Node) -> Node {
     }
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn base_name(inner: Node) -> Option<String> {
     match inner.kind() {
-        "Identifier" => name(Some(inner)),
+        "Identifier" => name_of(Some(inner)),
         "ThisExpression" => Some("this".to_string()),
-        "MetaProperty" => Some(format!("{}.{}", name(inner.node("meta"))?, name(inner.node("property"))?)),
+        "MetaProperty" => Some(format!(
+            "{}.{}",
+            name_of(inner.node("meta"))?,
+            name_of(inner.node("property"))?
+        )),
         _ => None,
     }
 }
@@ -46,7 +56,7 @@ pub fn dotted_name(node: Node) -> Option<String> {
     let mut properties = Vec::new();
     let mut inner = unwrapped(node);
     while inner.is("MemberExpression") && !inner.flag("computed") {
-        properties.push(name(inner.node("property")).unwrap_or_default());
+        properties.push(name_of(inner.node("property")).unwrap_or_default());
         inner = unwrapped(inner.node("object")?);
     }
     let base = base_name(inner)?;
@@ -66,7 +76,11 @@ pub fn member_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         return string_key(property);
     }
-    if property.is("Identifier") { name(Some(property)) } else { None }
+    if property.is("Identifier") {
+        name_of(Some(property))
+    } else {
+        None
+    }
 }
 
 fn call_literal(call: Node) -> Option<Node> {
@@ -76,7 +90,8 @@ fn call_literal(call: Node) -> Option<Node> {
         return arguments.first().copied();
     }
     let method = callee.is("MemberExpression") && !callee.flag("computed");
-    let preserving = method && name(callee.node("property")).is_some_and(|method| TEXT_PRESERVING_METHODS.contains(&method.as_str()));
+    let preserving = method
+        && name_of(callee.node("property")).is_some_and(|method| TEXT_PRESERVING_METHODS.contains(&method.as_str()));
     if preserving { callee.node("object") } else { None }
 }
 
@@ -86,7 +101,11 @@ fn literal_children(inner: Node) -> Vec<Node> {
     match inner.kind() {
         "BinaryExpression" if operator.as_deref() == Some("+") => pair(),
         "LogicalExpression" if operator.as_deref() != Some("&&") => pair(),
-        "ConditionalExpression" => inner.node("consequent").into_iter().chain(inner.node("alternate")).collect(),
+        "ConditionalExpression" => inner
+            .node("consequent")
+            .into_iter()
+            .chain(inner.node("alternate"))
+            .collect(),
         "CallExpression" => call_literal(inner).into_iter().collect(),
         _ => Vec::new(),
     }
@@ -101,7 +120,10 @@ fn combined<'v>(inner: Node<'v>, parts: Vec<LiteralPart<'v>>) -> Vec<LiteralPart
     if !inner.is("BinaryExpression") || parts.len() < 2 {
         return parts;
     }
-    vec![LiteralPart { node: inner, text: parts.into_iter().map(|part| part.text).collect() }]
+    vec![LiteralPart {
+        node: inner,
+        text: parts.into_iter().map(|part| part.text).collect(),
+    }]
 }
 
 /// `literalParts`: the strings an expression is built from, a concatenation as one part.
@@ -133,7 +155,11 @@ pub fn env_key(node: Node) -> Option<String> {
     let inner = unwrapped(node);
     if inner.is("MemberExpression") {
         let object = dotted_name(inner.node("object")?)?;
-        return if ENV_OBJECTS.contains(&object.as_str()) { member_name(inner) } else { None };
+        return if ENV_OBJECTS.contains(&object.as_str()) {
+            member_name(inner)
+        } else {
+            None
+        };
     }
     if !inner.is("CallExpression") || inner.node("callee").and_then(dotted_name).as_deref() != Some("Deno.env.get") {
         return None;

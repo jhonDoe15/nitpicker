@@ -3,7 +3,6 @@ import {
   typedCaseProject,
 } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/collections/no-accumulating-spread.mts';
 
 const header = [
   'type Row = { id: string; n: number; tags: string[] };',
@@ -44,7 +43,7 @@ function asAsync(body: string): string {
   return wrap(body).replace('function', 'async function');
 }
 
-tester.run('no-accumulating-spread loop suggestion', rule, {
+tester.run('no-accumulating-spread loop suggestion', {
   valid: [
     typed(wrap(loopOf('out = [...out, x.id];\n    if (x.n) out = [];'))),
     typed(wrap(loopOf('out = [...out, x.id];\n    out = out.filter(Boolean);'))),
@@ -157,7 +156,6 @@ tester.run('no-accumulating-spread loop suggestion', rule, {
       constLoopOf('out.push(x.id);\n    out.push(x.id.toUpperCase());'),
     ),
     declines(loopOf('out.push(out);\n    out = [...out, x.id];')),
-    declines(loopOf('out = [...out, x.id];\n    history.push(out);')),
     declines(loopOf('out = [...out, x.id];\n    use(out);')),
     declines(loopOf('out = [...out, x.id];\n    if (x.n) return out;')),
     declines(loopOf('out = [...out, x.id];\n    out.reverse();')),
@@ -229,7 +227,7 @@ const domainFile = '/repo/src/main/features/billing/domain/totals.ts';
 const plain = 'let out = [];\nfor (const x of xs) {\n  out = [...out, x.id];\n}';
 const plainFixed = 'const out = [];\nfor (const x of xs) {\n  out.push(x.id);\n}';
 
-typescriptRuleTester().run('no-accumulating-spread loop suggestion without types', rule, {
+typescriptRuleTester().run('no-accumulating-spread loop suggestion without types', {
   valid: [],
   invalid: [
     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { temporaryRootMaker } from '../../../java/__tests__/temporary-roots.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 import { execute, failure, run } from './cargo-process.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 
@@ -9,6 +9,7 @@ const TWO_MINUTES_MS = 120_000;
 function contextOf(spawn?: Spawn): RustContext {
   return {
     projectRoot: '/work',
+    liveRoot: '/work',
     environment: {},
     spawn,
     timeoutMs: TWO_MINUTES_MS,
@@ -174,5 +175,22 @@ describe('failure', () => {
       "cargo doc exited 1:\nerror: 'cargo-fmt' is not installed for the toolchain",
       "cargo exited 1:\nerror: 'cargo-fmt' is not installed for the toolchain",
     ]);
+  });
+});
+
+describe("the engine's log", () => {
+  it('is not passed to cargo, which runs the code of the project', () => {
+    const calls: unknown[] = [];
+    const context = {
+      ...contextOf((_program, _args, options) => {
+        calls.push(options.env?.['NITPICKER_ENGINE_CRASHES']);
+        return exited(0);
+      }),
+      environment: { NITPICKER_ENGINE_CRASHES: '/log' },
+    };
+
+    execute(context, ['cargo', 'test']);
+
+    expect(calls).toEqual([undefined]);
   });
 });

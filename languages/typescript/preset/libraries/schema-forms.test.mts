@@ -1,13 +1,5 @@
-import { boundaryGuardRule } from '../eslint-plugin/rules/boundaries/no-handwritten-boundary-guard.mts';
-import { createTester } from './test-support/rule-tester.mts';
+import { guard, PREDICATE } from './test-support/guard-cases.mts';
 
-const tester = createTester();
-
-function guardRule(...validation: string[]) {
-  return boundaryGuardRule({ validation, logger: [] });
-}
-
-const PREDICATE = 'function isUser(value: unknown): value is User { return true; }';
 const PHRASES = [
   ['zod', 'a zod schema'],
   ['valibot', 'a valibot schema'],
@@ -26,7 +18,7 @@ const PHRASES = [
 ] as const;
 
 for (const [library, phrase] of PHRASES) {
-  tester.run(`type guard message for ${library}`, guardRule(library), {
+  guard(`message for ${library}`, [library], {
     valid: [],
     invalid: [
       { code: PREDICATE, errors: [{ message: new RegExp(`boundary with ${phrase} \\(`) }] },
@@ -34,7 +26,7 @@ for (const [library, phrase] of PHRASES) {
   });
 }
 
-tester.run('schemas the file cannot resolve', guardRule('joi', 'yup', 'ajv', 'arktype'), {
+guard('schemas the file cannot resolve', ['joi', 'yup', 'ajv', 'arktype'], {
   valid: [
     "import { userSchema } from './schemas'; const d = userSchema.validate(JSON.parse(t));",
     "import { userSchema } from './schemas'; const d = await userSchema.validate(JSON.parse(t));",
@@ -55,13 +47,14 @@ tester.run('schemas the file cannot resolve', guardRule('joi', 'yup', 'ajv', 'ar
   ],
 });
 
-tester.run('other ways to call a parse', guardRule('zod', 'joi', 'valibot', 'io-ts'), {
+guard('other ways to call a parse', ['zod', 'joi', 'valibot', 'io-ts'], {
   valid: [
     'const { parse } = schema; const d = parse(JSON.parse(t));',
     "const d = schema['parse'](JSON.parse(t));",
     "import Joi = require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
     "const Joi = require('joi'); const s = Joi.object({}); const d = s.validate(JSON.parse(t));",
     "const Joi = require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
+    "const Joi = await require('joi'); const d = Joi.attempt(JSON.parse(t), S);",
     "import Joi from 'joi'; const s = Joi.object({}); const v = s.validate.bind(s); v(JSON.parse(t));",
     "import { parser } from 'valibot'; const p = parser(S); const d = p(JSON.parse(t));",
     "import * as v from 'valibot'; const d = v.is(S, JSON.parse(t));",
@@ -81,7 +74,7 @@ tester.run('other ways to call a parse', guardRule('zod', 'joi', 'valibot', 'io-
   ],
 });
 
-tester.run('more libraries', guardRule('superstruct', 'runtypes', 'typia', 'effect', 'valita'), {
+guard('more libraries', ['superstruct', 'runtypes', 'typia', 'effect', 'valita'], {
   valid: [
     "import { create } from 'superstruct'; const d = create(JSON.parse(t), User);",
     "import * as s from 'superstruct'; const d = s.assert(JSON.parse(t), User);",
@@ -100,12 +93,12 @@ tester.run('more libraries', guardRule('superstruct', 'runtypes', 'typia', 'effe
 
 const MANY_USES = Array.from({ length: 30 }, (_, index) => `log(d, ${String(index)});`).join(' ');
 
-tester.run('a parsed value used many times', guardRule('zod'), {
+guard('a parsed value used many times', ['zod'], {
   valid: [`const d = JSON.parse(t); ${MANY_USES} const r = schema.parse(d);`],
   invalid: [{ code: `const d = JSON.parse(t); ${MANY_USES}`, errors: 1 }],
 });
 
-tester.run('a long chain of aliases', guardRule('zod'), {
+guard('a long chain of aliases', ['zod'], {
   valid: [
     `const a0 = JSON.parse(t); ${Array.from({ length: 40 }, (_, i) => `const a${String(i + 1)} = a${String(i)};`).join(' ')} schema.parse(a40);`,
   ],

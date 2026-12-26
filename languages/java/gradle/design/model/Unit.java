@@ -1,11 +1,22 @@
 package nitpicker.designfacts.model;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.SourcePositions;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class Unit {
+  private static final Pattern VARARGS = Pattern.compile("\\.\\.\\.\\s*[\\w$]+\\s*$");
+
   public final String file;
   public final CompilationUnitTree tree;
   public final SourcePositions positions;
@@ -56,14 +67,24 @@ public final class Unit {
     return positions.getStartPosition(tree, node);
   }
 
+  public long callStart(MethodInvocationTree call) {
+    if (call.getMethodSelect() instanceof MemberSelectTree select) {
+      return end(select) - select.getIdentifier().length();
+    }
+    return start(call);
+  }
+
   public long end(Tree node) {
     return positions.getEndPosition(tree, node);
+  }
+
+  public boolean isVarargs(VariableTree parameter) {
+    return VARARGS.matcher(text(parameter)).find();
   }
 
   public String text(Tree node) {
     long from = start(node);
     long to = end(node);
-    boolean outside = from < 0 || to < from || to > source.length();
-    return outside ? "" : source.substring((int) from, (int) to);
+    return to < from ? "" : source.substring((int) from, (int) to);
   }
 }

@@ -1,5 +1,5 @@
 type Pinned = Readonly<Record<string, string>>;
-type JavaFormatter = {
+export type JavaFormatter = {
   readonly tool: string;
   readonly label: string;
   readonly classpath: string;
@@ -21,7 +21,7 @@ const GOOGLE_FORMAT = {
   tool: 'google-java-format',
   classpath: 'format',
   mainClass: 'com.google.googlejavaformat.java.Main',
-  coordinates: (pinned: Pinned, version: string = pinned['googleJavaFormat'] ?? '') =>
+  coordinates: (pinned: Pinned, version: string = String(pinned['googleJavaFormat'])) =>
     `com.google.googlejavaformat:google-java-format:${version}`,
 };
 
@@ -38,7 +38,7 @@ export const JAVA_FORMATTERS: Readonly<Record<string, JavaFormatter>> & {
     classpath: 'format-palantir',
     mainClass: 'com.palantir.javaformat.java.Main',
     flags: ['--palantir'],
-    coordinates: (pinned: Pinned, version: string = pinned['palantirJavaFormat'] ?? '') =>
+    coordinates: (pinned: Pinned, version: string = String(pinned['palantirJavaFormat'])) =>
       `com.palantir.javaformat:palantir-java-format:${version}`,
   },
 };
@@ -72,11 +72,11 @@ export const KOTLIN_FORMATTERS: Readonly<Record<string, KotlinFormatter>> = {
   ktlint: {
     label: 'ktlint',
     mainClass: 'com.pinterest.ktlint.Main',
-    coordinates: (pinned) => `com.pinterest.ktlint:ktlint-cli:${pinned['ktlint'] ?? ''}:all`,
+    coordinates: (pinned) => `com.pinterest.ktlint:ktlint-cli:${String(pinned['ktlint'])}:all`,
   },
   ktfmt: {
     label: 'ktfmt',
     mainClass: 'com.facebook.ktfmt.cli.Main',
-    coordinates: (pinned) => `com.facebook:ktfmt:${pinned['ktfmt'] ?? ''}:with-dependencies`,
+    coordinates: (pinned) => `com.facebook:ktfmt:${String(pinned['ktfmt'])}:with-dependencies`,
   },
 };

@@ -49,7 +49,7 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   107,
-  "`ka` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`ka` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   134
  ],
@@ -58,7 +58,7 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   95,
-  "`kb` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`kb` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   123
  ],
@@ -67,7 +67,7 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   136,
-  "`declared` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`declared` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   180
  ],
@@ -76,7 +76,7 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   84,
-  "`kept` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   120
  ],
@@ -85,7 +85,7 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   84,
-  "`kept` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   145
  ],
@@ -94,7 +94,7 @@
   "nitpicker/no-filtered-positional-pairing",
   2,
   54,
-  "`a.filter((x) => x > 0)` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`a.filter((x) => x > 0)` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   2,
   84
  ],
@@ -103,9 +103,621 @@
   "nitpicker/no-filtered-positional-pairing",
   1,
   124,
-  "`ka` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.",
+  "`ka` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
   1,
   152
+ ],
+ [
+  "no-filtered-positional-pairing/32.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  211,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  245
+ ],
+ [
+  "no-filtered-positional-pairing/33.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  166,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  200
+ ],
+ [
+  "no-filtered-positional-pairing/34.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  174,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  208
+ ],
+ [
+  "no-filtered-positional-pairing/35.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  188,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  222
+ ],
+ [
+  "no-filtered-positional-pairing/36.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  162,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  196
+ ],
+ [
+  "no-filtered-positional-pairing/37.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  178,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  212
+ ],
+ [
+  "no-filtered-positional-pairing/38.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  183,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  217
+ ],
+ [
+  "no-filtered-positional-pairing/39.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  173,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  207
+ ],
+ [
+  "no-filtered-positional-pairing/40.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  185,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  219
+ ],
+ [
+  "no-filtered-positional-pairing/41.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  171,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  205
+ ],
+ [
+  "no-filtered-positional-pairing/42.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  191,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  225
+ ],
+ [
+  "no-filtered-positional-pairing/43.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  172,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  206
+ ],
+ [
+  "no-filtered-positional-pairing/44.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  197,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  231
+ ],
+ [
+  "no-filtered-positional-pairing/45.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  164,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  205
+ ],
+ [
+  "no-filtered-positional-pairing/45.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  232,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  266
+ ],
+ [
+  "no-filtered-positional-pairing/46.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  191,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  224
+ ],
+ [
+  "no-filtered-positional-pairing/46.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  233,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  267
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-00.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-01.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-02.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  53
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-03.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  3,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  77
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-04.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  29
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-05.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-06.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-07.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-08.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-09.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-10.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-11.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-12.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-13.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-14.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-15.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-16.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`names` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-17.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`names` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-18.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  47,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  99
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-19.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  38,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  90
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-20.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  49,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  101
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-21.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-22.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  35,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  87
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-23.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-24.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-25.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-26.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-27.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-28.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-29.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-30.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-31.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  150,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  201
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-32.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  150,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  196
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-33.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  147,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  193
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-34.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  130,
+  "`kept` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  176
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-35.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-36.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  7,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  59
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-37.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-38.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-39.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-40.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-41.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-42.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-43.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-44.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-45.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-46.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-47.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-48.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-49.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  7,
+  10,
+  "`sources` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  7,
+  62
+ ],
+ [
+  "no-filtered-positional-pairing/filled/reported-50.ts",
+  "nitpicker/no-filtered-positional-pairing",
+  1,
+  108,
+  "`cuts` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
+  1,
+  159
  ],
  [
   "no-package-lookup-per-item/11.ts",

@@ -9,20 +9,16 @@ import {
   mutmutCalls,
   project,
 } from '../test-support/mutmut-project.mts';
-import type { ToolContext } from '../test-support/typed/tool-context.mts';
 import {
   restoreTemporaryState,
   setEnvironment,
 } from '../execution/test-support/python-tools-project.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
-import { MUTATION_FAILED_RULE, mutationFindings as untypedFindings } from './python-mutation.mts';
+import { MUTATION_FAILED_RULE, mutationFindings } from './python-mutation.mts';
 import { MUTATION_SKIPPED_RULE } from './test-run/python-mutation-runner.mts';
 import { section } from './test-support/mutmut-section.mts';
 import { NOTHING_COLLECTED, uncheckedData } from './test-support/nothing-collected.mts';
 import { failureOf } from '../test-support/runs/failure-of.mts';
-
-const mutationFindings: (context: ToolContext, platform?: NodeJS.Platform) => IngestedFinding[] =
-  untypedFindings;
 
 afterEach(restoreTemporaryState);
 
@@ -156,6 +152,16 @@ describe('running mutmut', () => {
     expect(fieldOf(failure, 'message')).toBe(
       'mutmut run exited 2 in the virtualenv environment:\nFailed to run clean test',
     );
+  });
+
+  it('does not retry a run that failed for another reason than the tests', () => {
+    const calls = callsLog();
+    const root = project({ 'mutmut-exit.txt': '2\n', 'mutmut-output.txt': 'Segmentation fault\n' });
+
+    expect(() => mutationFindings(contextFor(root))).toThrow(
+      'mutmut run exited 2 in the virtualenv environment:\nSegmentation fault',
+    );
+    expect(mutmutCalls(calls)).toHaveLength(1);
   });
 
   it('points to also_copy when mutmut cannot collect its stats', () => {

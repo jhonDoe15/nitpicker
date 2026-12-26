@@ -41,7 +41,7 @@ const LOOP_KINDS = new Set(['for', 'while', 'do', 'foreach']);
 
 export { appendAll };
 
-const COMPARED = ['kind', 'value', 'binding', 'literal', 'commutes'] as const;
+const COMPARED = ['kind', 'value', 'item', 'binding', 'literal', 'commutes'] as const;
 
 const TYPE_SLOTS: Readonly<Record<string, number>> = {
   function: 0,
@@ -73,6 +73,14 @@ export function quadOf(node: TreeNode): readonly [TreeNode, TreeNode, TreeNode, 
 
 export function isOneOf(set: ReadonlySet<string>, value: string | undefined): boolean {
   return value !== undefined && set.has(value);
+}
+
+export function negationOf(node: TreeNode): TreeNode | undefined {
+  return node.kind === 'unary' && node.value === '!' ? node.children[0] : undefined;
+}
+
+export function onlyStatement(block: TreeNode | undefined): TreeNode | undefined {
+  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
 }
 
 export function present<Value>(value: Value | undefined): Value {

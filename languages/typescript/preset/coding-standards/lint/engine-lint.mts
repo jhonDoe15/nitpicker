@@ -1,11 +1,15 @@
 import { mkdtemp, open, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ESLint } from 'eslint';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../../adapters/typed/tooling.mts';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,
+  isParseFailure,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
@@ -23,6 +27,11 @@ import {
   runsOnEngine,
 } from '../../eslint-plugin/engine/engine-requests.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
+import { assertKnownOptions } from '../../../adapters/oxlint/run/requests/engine-requests.mts';
+import {
+  noteFailedEngine,
+  noteMissingEngine,
+} from '../../../../../shared/engine/notices/notice-scope.mts';
 
 type Rules = Readonly<Record<string, unknown>>;
 type Planned = { readonly file: string; readonly rules: Rules };
@@ -34,10 +43,19 @@ type EngineLint = {
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
 };
+type UnparsedFile = { readonly file: string; readonly reason: string };
 export type EngineLinted = {
   readonly results: readonly LintResult[];
-  readonly unparsed: readonly string[];
+  readonly unparsed: readonly UnparsedFile[];
 };
+
+const STANDARDS_STEP = {
+  step: 'coding-standards',
+  tool: 'coding-standards',
+  label: 'ESLint or oxlint',
+  unchecked: 'The coding-standards rules',
+};
+const NOTHING_LINTED: EngineLinted = { results: [], unparsed: [] };
 
 const SEVERITIES: Readonly<Record<string, number>> = { off: 0, warn: 1, error: 2 };
 
@@ -128,7 +146,9 @@ function lintedFrom(
   const parsed = new Set(parsedFiles(files, findings));
   return {
     results: resultsOf(plans, findings, parsed),
-    unparsed: files.filter((file) => !parsed.has(file)),
+    unparsed: findings
+      .filter(isParseFailure)
+      .map(({ file, message }) => ({ file, reason: message })),
   };
 }
 
@@ -136,10 +156,10 @@ async function runPlanned(
   request: EngineLint,
   binary: string,
   plans: readonly Planned[],
-): Promise<EngineLinted | undefined> {
+): Promise<EngineLinted> {
   const chosen = new Set(plans.flatMap(({ rules }) => Object.keys(rules)));
   const directory = trackTemporaryPath(
-    await mkdtemp(path.join(tmpdir(), 'nitpicker-coding-standards-')),
+    await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-coding-standards-')),
   );
   try {
     const list = await writtenList(request, plans, { directory, chosen });
@@ -151,27 +171,32 @@ async function runPlanned(
       ),
       { binary, cwd: request.root },
     );
-    return run.status === 0 ? lintedFrom(out, plans, request.trace) : undefined;
+    if (run.status === 0) {
+      return lintedFrom(out, plans, request.trace);
+    }
+    noteFailedEngine(STANDARDS_STEP, 'typescript-lint', run);
+    return NOTHING_LINTED;
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);
   }
 }
 
-export async function lintWithEngine(request: EngineLint): Promise<EngineLinted | undefined> {
-  const binary = findEngine(request.environment);
-  if (binary === undefined) {
-    return undefined;
-  }
+export async function lintWithEngine(request: EngineLint): Promise<EngineLinted> {
   const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
   const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
-  const settings = plans.flatMap(({ rules }) => Object.entries(rules));
-  if (!settings.every(runsOnEngine)) {
-    return undefined;
-  }
+  assertKnownOptions(
+    plans.flatMap(({ rules }) => Object.entries(rules)),
+    runsOnEngine,
+  );
   const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
   if (linted.length === 0) {
-    return { results: [], unparsed: [] };
+    return NOTHING_LINTED;
+  }
+  const binary = findEngine(request.environment);
+  if (binary === undefined) {
+    noteMissingEngine(STANDARDS_STEP);
+    return NOTHING_LINTED;
   }
   return runPlanned(request, binary, linted);
 }

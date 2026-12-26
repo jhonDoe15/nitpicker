@@ -1,9 +1,8 @@
 //! `standInShape` of `no-placeholder-implementation`: the kind of stand-in a statement is by its shape alone.
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_function, unwrap};
 use crate::typescript::rules::support::view::Node;
 
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
 const DELAY_NAMES: [&str; 4] = ["sleep", "delay", "wait", "setTimeout"];
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Shape {
@@ -26,36 +25,35 @@ impl Shape {
     }
 }
 
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
 fn plain(node: Node) -> Node {
-    let mut current = node;
-    while TYPE_WRAPPERS.contains(&current.kind()) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => break,
-        }
-    }
-    current
+    unwrap(node, TYPE_WRAPPERS)
 }
-
-fn fixed_properties<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_properties(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     let properties = node.list("properties");
-    let values: Vec<Node> = properties.iter().flatten().filter(|property| property.is("Property") && !property.flag("computed")).filter_map(|property| property.node("value")).collect();
+    let values: Vec<Node> = properties
+        .iter()
+        .flatten()
+        .filter(|property| property.is("Property") && !property.flag("computed"))
+        .filter_map(|property| property.node("value"))
+        .collect();
     (values.len() == properties.len()).then_some(values)
 }
 
-fn fixed_elements<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_elements(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     let elements = node.list("elements");
-    let values: Vec<Node> = elements.iter().flatten().filter(|element| !element.is("SpreadElement")).copied().collect();
+    let values: Vec<Node> = elements
+        .iter()
+        .flatten()
+        .filter(|element| !element.is("SpreadElement"))
+        .copied()
+        .collect();
     (values.len() == elements.len()).then_some(values)
 }
 
 fn is_fixed_leaf(node: Node) -> bool {
     if node.is("UnaryExpression") {
-        return node.text("operator").as_deref() == Some("-") && node.node("argument").is_some_and(|argument| argument.is("Literal"));
+        return node.text("operator").as_deref() == Some("-")
+            && node.node("argument").is_some_and(|argument| argument.is("Literal"));
     }
     if node.is("TemplateLiteral") {
         return node.list("expressions").is_empty();
@@ -63,7 +61,7 @@ fn is_fixed_leaf(node: Node) -> bool {
     node.is("Literal")
 }
 
-fn fixed_parts<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_parts(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     if node.is("ArrayExpression") {
         return fixed_elements(node);
     }
@@ -86,7 +84,8 @@ fn is_fixed_value(value: Node) -> bool {
 
 fn is_collection(value: Node) -> bool {
     let node = plain(value);
-    (node.is("ArrayExpression") && !node.list("elements").is_empty()) || (node.is("ObjectExpression") && !node.list("properties").is_empty())
+    (node.is("ArrayExpression") && !node.list("elements").is_empty())
+        || (node.is("ObjectExpression") && !node.list("properties").is_empty())
 }
 
 fn is_reference(value: Node) -> bool {
@@ -95,24 +94,38 @@ fn is_reference(value: Node) -> bool {
 }
 
 fn is_function_level(statement: Node) -> bool {
-    statement.parent().is_some_and(|block| block.is("BlockStatement") && block.parent().is_some_and(is_function))
+    statement
+        .parent()
+        .is_some_and(|block| block.is("BlockStatement") && block.parent().is_some_and(is_function))
 }
 
 fn is_timer_call(node: Node) -> bool {
     node.is("CallExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| DELAY_NAMES.contains(&name.as_ref())))
+        && node.node("callee").is_some_and(|callee| {
+            callee.is("Identifier") && callee.name().is_some_and(|name| DELAY_NAMES.contains(&name.as_ref()))
+        })
 }
 
 fn timer_promise(node: Node) -> bool {
     node.is("NewExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
-        && node.list("arguments").first().copied().flatten().is_some_and(|executor| {
-            executor.is("ArrowFunctionExpression") && executor.node("body").is_some_and(is_timer_call)
-        })
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
+        && node
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .is_some_and(|executor| {
+                executor.is("ArrowFunctionExpression") && executor.node("body").is_some_and(is_timer_call)
+            })
 }
 
 fn is_delay(expression: Node) -> bool {
-    expression.is("AwaitExpression") && expression.node("argument").is_some_and(|argument| timer_promise(argument) || is_timer_call(argument))
+    expression.is("AwaitExpression")
+        && expression
+            .node("argument")
+            .is_some_and(|argument| timer_promise(argument) || is_timer_call(argument))
 }
 
 fn declared_shape(statement: Node) -> Option<Shape> {

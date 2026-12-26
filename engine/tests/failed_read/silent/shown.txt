@@ -1,0 +1,39 @@
+=== recent searches are only shown
+--- src/search.ts
+import { db } from './db';
+export async function searchPage(userId: string) {
+  const recent = await db.search.findMany({ where: { userId } }).catch(() => []);
+  return { recent: recent.map((search) => search.text) };
+}
+=== a page is built from the items
+--- src/search.tsx
+import { recentSearches } from './searches';
+export async function Recent({ userId }: { userId: string }) {
+  const recent = await recentSearches(userId).catch(() => []);
+  return <ul>{recent.map((search) => <li key={search.id}>{search.text}</li>)}</ul>;
+}
+=== the items are only counted or collected
+--- src/stats.ts
+import { listOrders } from './orders';
+export async function names(userId: string) {
+  const orders = await listOrders(userId).catch(() => []);
+  const seen = new Set<string>();
+  for (const order of orders) seen.add(order.name);
+  return { success: true, names: [...seen] };
+}
+=== an optional extra of an answer
+--- src/profile.ts
+import { findUser, findAvatar } from './users';
+export async function profile(id: string) {
+  const user = await findUser(id);
+  const avatar = await findAvatar(id).catch(() => null);
+  return { ...user, avatar: avatar?.url ?? null };
+}
+=== more is read for every item
+--- src/orders.ts
+import { listOrders, loadLines } from './orders-store';
+export async function orders(userId: string) {
+  const found = await listOrders(userId).catch(() => []);
+  const lines = await Promise.all(found.map((order) => loadLines(order.id)));
+  return { ok: true, lines };
+}

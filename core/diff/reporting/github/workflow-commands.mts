@@ -1,4 +1,5 @@
 import { singleLine } from '../format/text.mts';
+import { truncated } from './markdown.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
@@ -7,8 +8,6 @@ type Annotations = {
   readonly toolErrors: readonly ReportEntry[];
   readonly projectPrefix: string;
 };
-
-const oneLine: (value: unknown) => string = singleLine;
 
 export const MAX_ANNOTATIONS = 10;
 
@@ -36,9 +35,8 @@ export function workflowCommand(
   return `::${command}${rendered === '' ? '' : ` ${rendered}`}::${escapeData(message)}`;
 }
 
-function limited(value: unknown, limit = MESSAGE_LIMIT): string {
-  const text = String(value).trim();
-  return text.length > limit ? `${text.slice(0, limit)}...` : text;
+function limited(value: unknown): string {
+  return truncated(String(value).trim(), MESSAGE_LIMIT);
 }
 
 function findingAnnotation(finding: ReportEntry, projectPrefix: string): string {
@@ -62,7 +60,7 @@ function toolErrorAnnotation(error: ReportEntry): string {
   return workflowCommand(
     'error',
     { title: `nitpicker tool error: ${label}` },
-    limited(oneLine(error.message)),
+    limited(singleLine(error.message)),
   );
 }
 

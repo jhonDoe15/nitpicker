@@ -1,6 +1,5 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { ESLint } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
@@ -20,7 +19,6 @@ type ParityOptions = {
   prefix: string;
   policy: PolicyKind;
   environment: NodeJS.ProcessEnv;
-  typeAwareFallback: boolean;
   cases: ParityCase[];
 };
 
@@ -75,15 +73,7 @@ function findingsOf(root: string, results: unknown): Findings {
   return normalizeEslintResults({ value: results, projectRoot: root, analyzerName: 'eslint-lint' });
 }
 
-function eslintFor(root: string): ESLint {
-  return new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'policy.mjs') });
-}
-
-async function oxlintFindings(
-  root: string,
-  environment: NodeJS.ProcessEnv,
-  runEslintCli: (files: readonly string[]) => unknown,
-): Promise<Findings> {
+async function oxlintFindings(root: string, environment: NodeJS.ProcessEnv): Promise<Findings> {
   const results: unknown = await Reflect.apply(lintWithOxlint, undefined, [
     {
       options: { projectRoot: root, patterns: PATTERNS },
@@ -92,7 +82,7 @@ async function oxlintFindings(
         NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
         NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
       },
-      runEslintCli,
+      runEslintCli: () => [],
     },
   ]);
   return findingsOf(root, results);
@@ -117,15 +107,8 @@ export function describeEngineParity(options: ParityOptions): void {
     });
 
     it(options.itTitle, async () => {
-      const runEslintCli = options.typeAwareFallback
-        ? (files: readonly string[]) => eslintFor(root).lintFiles([...files])
-        : () => [];
-      const [fromOxlint, fromEslint] = await Promise.all([
-        oxlintFindings(root, options.environment, runEslintCli),
-        eslintFor(root).lintFiles(PATTERNS),
-      ]);
-      expect(located(findingsOf(root, fromEslint), options.rule)).toEqual(parityCase.expected);
-      expect(located(fromOxlint, options.rule)).toEqual(parityCase.expected);
+      const found = await oxlintFindings(root, options.environment);
+      expect(located(found, options.rule)).toEqual(parityCase.expected);
     });
   });
 }

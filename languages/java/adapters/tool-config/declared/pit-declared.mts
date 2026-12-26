@@ -1,6 +1,6 @@
 import { readPitMutators } from '../../../catalog/java-build.mts';
 import { childAt, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { mavenTextsOf } from '../../../builds/narrowing/maven-sources.mts';
 import {
   declarationText,
@@ -9,8 +9,8 @@ import {
   mavenText,
   quotedStrings,
 } from './declared-build.mts';
-import { textOf } from '../../../../../shared/values/readers.mts';
-import { largest as untypedLargest } from '../../../../../shared/lists/items.mjs';
+import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { largest } from '../../../../../shared/lists/items.mjs';
 import type {
   ChoiceContext,
   DeclaredBuild,
@@ -24,8 +24,11 @@ import type {
   ToolSpec,
 } from './declared-types.mts';
 
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
-const largest: (values: readonly (string | number)[]) => number = untypedLargest;
+const MUTATORS = 'mutators';
+const ARG_LINE = 'argLine';
+const THREADS = 'threads';
+const JVM_ARGS = 'jvmArgs';
+const TIMEOUT_CONST = 'timeoutConst';
 type Scalar = string | number;
 type PitValue = number | string[];
 
@@ -39,32 +42,26 @@ const LISTS = [
   'excludedMethods',
   'excludedTestClasses',
   'avoidCallsTo',
-  'jvmArgs',
+  JVM_ARGS,
 ];
-const NUMBERS = ['threads', 'timeoutConst', 'timeoutFactor'];
-const KEPT = [
-  ...[
-    'targetClasses',
-    'targetTests',
-    'features',
-    'outputFormats',
-    'reportDir',
-    'timestampedReports',
-  ],
+const NUMBERS = [THREADS, TIMEOUT_CONST, 'timeoutFactor'];
+const KEPT = new Set([
+  ...['targetClasses', 'targetTests', 'features'],
+  ...['outputFormats', 'reportDir', 'timestampedReports'],
   ...['mutationThreshold', 'coverageThreshold', 'testStrengthThreshold', 'maxSurviving'],
   ...['maxMutationsPerClass', 'skipFailingTests', 'detectInlinedCode', 'fullMutationMatrix'],
   ...['excludedGroups', 'includedGroups', 'excludedRunners', 'excludedTestMethods'],
   ...['historyInputLocation', 'historyOutputLocation', 'withHistory', 'mutationEngine'],
-];
+]);
 const GRADLE_NAMES = new Map<string, string>([
-  ['mutators', 'mutators'],
-  ['timeoutConstInMillis', 'timeoutConst'],
+  [MUTATORS, MUTATORS],
+  ['timeoutConstInMillis', TIMEOUT_CONST],
   ...[...LISTS, ...NUMBERS, ...KEPT].map((name): [string, string] => [name, name]),
 ]);
 const MAVEN_NAMES = new Map<string, string>([
-  ['mutators', 'mutators'],
-  ['timeoutConstant', 'timeoutConst'],
-  ['argLine', 'argLine'],
+  [MUTATORS, MUTATORS],
+  ['timeoutConstant', TIMEOUT_CONST],
+  [ARG_LINE, ARG_LINE],
   ...[...LISTS, ...NUMBERS, ...KEPT].map((name): [string, string] => [name, name]),
 ]);
 const LOOKED =
@@ -88,9 +85,9 @@ function gradleDeclarations(scripts: readonly Script[]): Declaration[] {
     context: /pitest/iu,
     names: [...GRADLE_NAMES.keys()],
   }).map((found) => {
-    const setting = GRADLE_NAMES.get(found.name) ?? '';
+    const setting = String(GRADLE_NAMES.get(found.name));
     const values =
-      setting === 'jvmArgs' ? quotedStrings(found.value) : pieces(quotedStrings(found.value));
+      setting === JVM_ARGS ? quotedStrings(found.value) : pieces(quotedStrings(found.value));
     const value = NUMBERS.includes(setting) ? numberIn(found.value) : values;
     return {
       file: found.file,
@@ -119,10 +116,10 @@ function mavenValue(setting: string, value: PitValue): PitValue {
   if (typeof value === 'number') {
     return value;
   }
-  if (setting === 'argLine') {
+  if (setting === ARG_LINE) {
     return value.flatMap((text) => text.split(/\s+/u));
   }
-  return setting === 'jvmArgs' ? value : pieces(value);
+  return setting === JVM_ARGS ? value : pieces(value);
 }
 
 function mavenSetting(
@@ -137,7 +134,7 @@ function mavenSetting(
   return texts.map((value) => ({
     file: pom.file,
     text: `<${element}>`,
-    setting: setting === 'argLine' ? 'jvmArgs' : setting,
+    setting: setting === ARG_LINE ? JVM_ARGS : setting,
     value: mavenValue(setting, value),
   }));
 }
@@ -159,14 +156,18 @@ function scalarsOf(value: unknown): Scalar[] {
   );
 }
 
+function rejectedText(value: string, setting: string): boolean {
+  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
+  const removal = setting === MUTATORS && /^[-!]/u.test(value);
+  const split = setting === JVM_ARGS && value.includes(',');
+  return value.includes('$') || value.includes('@{') || everything || removal || split;
+}
+
 function usable(value: Scalar, setting: string): boolean {
   if (typeof value === 'number') {
-    return setting !== 'threads' || (Number.isInteger(value) && value >= 1);
+    return setting !== THREADS || (Number.isInteger(value) && value >= 1);
   }
-  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
-  const removal = setting === 'mutators' && /^[-!]/u.test(value);
-  const split = setting === 'jvmArgs' && value.includes(',');
-  return !(value.includes('$') || value.includes('@{') || everything || removal || split);
+  return !rejectedText(value, setting);
 }
 
 function valuesOf(declarations: readonly Declaration[], setting: string): Scalar[] {
@@ -186,14 +187,14 @@ function highest(declarations: readonly Declaration[], setting: string): number 
 function chosenNumbers(declarations: readonly Declaration[], projectWins: boolean): PitNumbers {
   const timeoutConst = Math.max(
     NITPICKER_PIT.timeoutConst,
-    highest(declarations, 'timeoutConst') ?? 0,
+    highest(declarations, TIMEOUT_CONST) ?? 0,
   );
   const timeoutFactor = Math.max(
     NITPICKER_PIT.timeoutFactor,
     highest(declarations, 'timeoutFactor') ?? 0,
   );
   const threads =
-    (projectWins ? highest(declarations, 'threads') : undefined) ?? NITPICKER_PIT.threads;
+    (projectWins ? highest(declarations, THREADS) : undefined) ?? NITPICKER_PIT.threads;
   return { threads, timeoutConst, timeoutFactor };
 }
 
@@ -204,7 +205,7 @@ function lowered(
   return (
     NUMBERS.includes(declaration.setting) &&
     declaration.value !== numbers[declaration.setting] &&
-    declaration.setting !== 'threads'
+    declaration.setting !== THREADS
   );
 }
 
@@ -215,10 +216,10 @@ function notApplied(
   return declarations.filter(
     (declaration) =>
       declaration.conditional === true ||
-      KEPT.includes(declaration.setting) ||
+      KEPT.has(declaration.setting) ||
       lowered(declaration, numbers) ||
-      (declaration.setting === 'threads' && !projectWins) ||
-      (declaration.setting === 'mutators' && !projectWins) ||
+      (declaration.setting === THREADS && !projectWins) ||
+      (declaration.setting === MUTATORS && !projectWins) ||
       scalarsOf(declaration.value).some((value) => !usable(value, declaration.setting)),
   );
 }
@@ -228,7 +229,7 @@ export function pitLayers(
   { projectWins }: { projectWins: boolean },
 ): PitLayers {
   const numbers = chosenNumbers(declarations, projectWins);
-  const mutators = projectWins ? valuesOf(declarations, 'mutators').map(textOf) : [];
+  const mutators = projectWins ? valuesOf(declarations, MUTATORS).map(textOf) : [];
   return {
     ...numbers,
     mutators: [...new Set([...readPitMutators(), ...mutators])],
@@ -240,17 +241,17 @@ export function pitLayers(
 }
 
 export function pitArguments(layers: PitLayers): string[] {
-  const lists: Record<string, string[] | undefined> = {
+  const lists = {
     ...layers.lists,
-    avoidCallsTo: [...LOGGING_CLASSES, ...(layers.lists['avoidCallsTo'] ?? [])],
+    avoidCallsTo: [...LOGGING_CLASSES, ...textsOf(layers.lists['avoidCallsTo'])],
   };
   return [
     ...['--threads', String(layers.threads)],
     ...['--timeoutConst', String(layers.timeoutConst)],
     ...['--timeoutFactor', String(layers.timeoutFactor)],
     ...['--mutators', layers.mutators.join(',')],
-    ...LISTS.flatMap((setting) =>
-      (lists[setting] ?? []).length === 0 ? [] : [`--${setting}`, (lists[setting] ?? []).join(',')],
+    ...Object.entries(lists).flatMap(([setting, values]) =>
+      values.length === 0 ? [] : [`--${setting}`, values.join(',')],
     ),
   ];
 }

@@ -511,6 +511,15 @@
  [
   "src/arguments/calls.ts",
   "nitpicker/no-swapped-arguments",
+  47,
+  10,
+  "`inner` is passed as `outer` and `outer` as `inner`; did you swap them? Pass the arguments in the order of the parameters.",
+  47,
+  29
+ ],
+ [
+  "src/arguments/calls.ts",
+  "nitpicker/no-swapped-arguments",
   25,
   5,
   "`target` is passed as `source` and `source` as `target`; did you swap them? Pass the arguments in the order of the parameters.",
@@ -1165,6 +1174,24 @@
  ],
  [
   "src/patterns/strings.ts",
+  "nitpicker/no-string-as-regex",
+  33,
+  59,
+  "Escape `name` with the project's escape helper (`escapeRegExp(name)`, or `RegExp.escape` on a runtime that has it), interpolate a RegExp's `.source` when the value is meant as a pattern, or compare plain text with `includes` or `startsWith`. Built into this regex unescaped, the metacharacters in it change the pattern.",
+  33,
+  66
+ ],
+ [
+  "src/patterns/strings.ts",
+  "nitpicker/no-string-as-regex",
+  35,
+  20,
+  "Escape `name` with the project's escape helper (`escapeRegExp(name)`, or `RegExp.escape` on a runtime that has it), interpolate a RegExp's `.source` when the value is meant as a pattern, or compare plain text with `includes` or `startsWith`. Built into this regex unescaped, the metacharacters in it change the pattern.",
+  35,
+  27
+ ],
+ [
+  "src/patterns/strings.ts",
   "nitpicker/no-expanding-replacement-string",
   24,
   36,
@@ -1375,7 +1402,7 @@
   "nitpicker/no-chunkwise-stream-text",
   64,
   9,
-  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   64,
   31
  ],
@@ -1384,7 +1411,7 @@
   "nitpicker/no-chunkwise-stream-text",
   65,
   9,
-  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   65,
   33
  ],
@@ -1393,7 +1420,7 @@
   "nitpicker/no-chunkwise-stream-text",
   66,
   9,
-  "`test` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`test` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   66,
   39
  ],
@@ -1402,7 +1429,7 @@
   "nitpicker/no-chunkwise-stream-text",
   69,
   9,
-  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`includes` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   69,
   23
  ],
@@ -1411,7 +1438,7 @@
   "nitpicker/no-chunkwise-stream-text",
   73,
   9,
-  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail.",
+  "`indexOf` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once.",
   73,
   20
  ],
@@ -2886,6 +2913,636 @@
   23
  ],
  [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  15,
+  3,
+  "pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); pages.set(key, attempt); try { return await attempt; } catch (error) { pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  15,
+  22
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  15,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  15,
+  12
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  21,
+  5,
+  "pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); pages.set(key, attempt); try { return await attempt; } catch (error) { pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  21,
+  63
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  21,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  21,
+  14
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  32,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  32,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  36,
+  5,
+  "domain/ code does not mutate values, and Map.delete changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  36,
+  21
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  53,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  53,
+  14
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  64,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  64,
+  14
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  74,
+  7,
+  "reads keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); reads.set(key, attempt); try { return await attempt; } catch (error) { reads.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  74,
+  26
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  74,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  74,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  87,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  87,
+  16
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  104,
+  5,
+  "this.#pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.#pages.set(key, attempt); try { return await attempt; } catch (error) { this.#pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  104,
+  30
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  104,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  104,
+  20
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  114,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  114,
+  20
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  119,
+  5,
+  "domain/ code does not mutate values, and Map.clear changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  119,
+  22
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  18,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  18,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-cached-rejection",
+  34,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  34,
+  29
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  34,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  34,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  51,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  51,
+  19
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  56,
+  5,
+  "domain/ code does not mutate values, and Map.clear changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  56,
+  21
+ ],
+ [
+  "src/memo/owners.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  83,
+  3,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  83,
+  11
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  27,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  27,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  41,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  41,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  111,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  111,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  125,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  125,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  139,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  139,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  153,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  153,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  223,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  223,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  237,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  237,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  251,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  251,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  265,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  265,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  321,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  321,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  335,
+  5,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  335,
+  29
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  387,
+  7,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  387,
+  31
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  13,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  13,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  27,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  27,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  41,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  41,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  55,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  55,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  69,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  69,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  83,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  83,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  97,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  97,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  111,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  111,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  125,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  125,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  139,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  139,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  153,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  153,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  167,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  167,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  181,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  181,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  195,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  195,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  209,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  209,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  223,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  223,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  237,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  237,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  251,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  251,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  265,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  265,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  279,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  279,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  293,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  293,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  307,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  307,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  321,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  321,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  335,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  335,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  349,
+  5,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  349,
+  19
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  353,
+  7,
+  "domain/ code does not mutate values, and Map.delete changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  353,
+  24
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  371,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  371,
+  21
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  387,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  387,
+  21
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-parameter-mutation",
+  140,
+  16,
+  "`ids.shift` changes the value the caller passed in. Build and return a new value (`[...items, item]`, `{ ...table, [key]: value }`, `items.toSorted()`), or copy the parameter first (`const copy = [...items]`).",
+  140,
+  27
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unhandled-void-promise",
+  200,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  200,
+  36
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unhandled-void-promise",
+  223,
+  42,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  223,
+  61
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unhandled-void-promise",
+  247,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  247,
+  47
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unknown-in-domain",
+  30,
+  30,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  30,
+  37
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unknown-in-domain",
+  165,
+  27,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  165,
+  34
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unknown-in-domain",
+  174,
+  55,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  174,
+  62
+ ],
+ [
+  "src/memo/makers.ts",
+  "nitpicker/no-unknown-in-domain",
+  250,
+  37,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  250,
+  44
+ ],
+ [
   "src/dropped_callbacks/dropped.test.ts",
   "nitpicker/no-dropped-subscription-handle",
   32,
@@ -3505,5 +4162,257 @@
   "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
   55,
   28
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  65,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  65,
+  39
+ ],
+ [
+  "src/promises/detached.ts",
+  "nitpicker/no-unhandled-void-promise",
+  66,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  66,
+  39
+ ],
+ [
+  "src/promises/optional.ts",
+  "nitpicker/no-unhandled-void-promise",
+  24,
+  3,
+  "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
+  24,
+  28
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-unknown-in-domain",
+  19,
+  39,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  19,
+  46
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  28,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  28,
+  17
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  34,
+  5,
+  "`maybe` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  34,
+  20
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  35,
+  5,
+  "`maybe` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  35,
+  27
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  36,
+  5,
+  "`loose` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  36,
+  31
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  37,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  37,
+  22
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  38,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  38,
+  33
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  39,
+  5,
+  "`state.out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  39,
+  34
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  59,
+  37,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  59,
+  49
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  61,
+  28,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  61,
+  40
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  63,
+  31,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  63,
+  43
+ ],
+ [
+  "src/chunks/streams.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  29,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  29,
+  28
+ ],
+ [
+  "src/chunks/streams.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  117,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  117,
+  22
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  13,
+  35,
+  "This loop copies `this.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  13,
+  72
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  22,
+  20,
+  "This loop copies `result` with `new Map` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+  22,
+  35
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  33,
+  40,
+  "This loop copies `seen` with `new Set` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+  33,
+  53
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  95,
+  14,
+  "`Buffer.concat` copies all of `data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  95,
+  42
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  104,
+  46,
+  "`Buffer.concat` copies all of `data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  104,
+  74
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  114,
+  21,
+  "`Buffer.concat` copies all of `this.data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  114,
+  54
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  141,
+  33,
+  "This loop copies `state.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  141,
+  72
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  146,
+  35,
+  "This loop copies `this.st.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  146,
+  78
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  23,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  23,
+  15
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  33,
+  40,
+  "domain/ code does not mutate values, and Set.add changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  33,
+  57
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  83,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  83,
+  15
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  123,
+  33,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  123,
+  40
  ]
 ]

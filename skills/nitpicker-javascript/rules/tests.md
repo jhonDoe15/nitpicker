@@ -34,11 +34,21 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Clear a mock that several tests share before each test (`beforeEach(() => { send.mockClear(); })`,
   `vi.clearAllMocks()` or `clearMocks: true` in the runner config) when a test counts its calls
   (`toHaveBeenCalledTimes`, `mock.calls`): `nitpicker/no-uncleared-shared-mock`.
+- In teardown, do not filter `deleteMany` or `updateMany` by a variable that a setup hook or test
+  assigns: if that step fails the value is `undefined`, the client drops the filter and every row matches. Give the id
+  its value where it is declared, or return early when it is missing
+  (`nitpicker/no-undefined-orm-filter`).
 - In concurrent tests (`it.concurrent`, `describe.concurrent`, Vitest's `sequence.concurrent`), do not use fake
   timers, spies, `stubGlobal`/`stubEnv`, `process.env` writes or `process.chdir`: the tests share one
   worker (`nitpicker/no-worker-state-in-concurrent-tests`). Put those tests in `describe.sequential`.
 - Start test servers on port 0 and read the port they got (`server.address().port`), not a fixed port
   (`nitpicker/no-fixed-port-in-tests`).
+- Listen with `server.listen({ onUnhandledRequest: 'error' })` on an MSW server, so a request no handler
+  matches fails the test instead of reaching the network (`nitpicker/no-unhandled-request-passthrough`).
+- Start a test container from a fixed version, `new PostgreSqlContainer('postgres:17.2')`, never a
+  published image with no tag or `:latest` (`nitpicker/no-moving-image-in-tests`).
+- Give a `git` command that runs in another folder an environment without the `GIT_` variables: under a git hook they
+  point git at your own repository (`nitpicker/no-inherited-git-environment`).
 - Sort directory listings and glob results before an ordered comparison
   (`expect(readdirSync(dir).sort()).toEqual([...])`): `nitpicker/no-listing-order-in-assertions`.
 - Do not assert a limit below one second on measured time, upper or lower

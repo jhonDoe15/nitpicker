@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../test-support/scratch.mts';
 import { installFakePoetry } from '../test-support/fake-toolchain.mts';
-import { detectEnvironment, openEnvironment } from '../typed/environment/environment-views.mts';
+import { openEnvironment, detectEnvironment } from './python-environment.mts';
 
 const scratch = createScratch();
 
@@ -85,6 +85,24 @@ describe('opening an environment', () => {
       },
     });
     expect(launcher.launch('black', []).command).toBe('black');
+  });
+
+  it('runs a tool named outside the bin folder of a virtual environment as it is named', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+    touch(root, '.venv/activate');
+    scratch.setEnvironment('PATH', '/usr/bin');
+
+    const launcher = openEnvironment({ kind: 'venv', directory: path.join(root, '.venv') }, root);
+
+    expect(launcher.launch('../activate', ['x'])).toEqual({
+      command: '../activate',
+      args: ['x'],
+      env: {
+        VIRTUAL_ENV: path.join(root, '.venv'),
+        PATH: `${path.join(root, '.venv/bin')}${path.delimiter}/usr/bin`,
+      },
+    });
   });
 
   it('reports a virtual environment that does not exist', () => {
@@ -216,5 +234,47 @@ describe('opening an environment', () => {
     expect(() => openEnvironment({ kind: 'uv' }, root)).toThrow(
       `uv has no environment at ${path.join(root, '.venv')}: run \`uv sync\` first (or set UV_PROJECT_ENVIRONMENT, or set "python.environment"); uv is not installed, install uv with \`curl -LsSf https://astral.sh/uv/install.sh | sh\` or \`pip install uv\``,
     );
+  });
+});
+
+describe('opening an environment the project only declares', () => {
+  it('falls back to the .venv of the project when its manager is not installed', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+
+    const launcher = openEnvironment({ kind: 'pipenv', detected: true }, root, () => ({
+      status: null,
+      stdout: '',
+      stderr: '',
+      error: { code: 'ENOENT' },
+    }));
+
+    expect(launcher.launch('ruff', []).command).toBe(path.join(root, '.venv/bin/ruff'));
+  });
+
+  it('puts only the environment on a PATH that is not set', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+    scratch.setEnvironment('PATH', undefined);
+
+    const launcher = openEnvironment({ kind: 'venv', directory: path.join(root, '.venv') }, root);
+
+    expect(launcher.launch('ruff', []).env).toEqual({
+      VIRTUAL_ENV: path.join(root, '.venv'),
+      PATH: `${path.join(root, '.venv/bin')}${path.delimiter}`,
+    });
+  });
+
+  it('says why poetry could not run', () => {
+    const root = scratch.directory();
+
+    expect(() =>
+      openEnvironment({ kind: 'poetry' }, root, () => ({
+        status: null,
+        stdout: '',
+        stderr: '',
+        error: { code: 'EACCES', message: 'permission denied' },
+      })),
+    ).toThrow(`poetry could not run for ${root}: permission denied`);
   });
 });

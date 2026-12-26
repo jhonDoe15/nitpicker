@@ -1,11 +1,18 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.Tree;
+import java.util.List;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.resolve.Lookup;
+import nitpicker.designfacts.resolve.Project;
+import nitpicker.designfacts.scope.Site;
+import nitpicker.designfacts.syntax.Names;
 
 public final class Surface {
   private static final Set<String> QUIET =
@@ -87,39 +94,55 @@ public final class Surface {
     return visible || (method.owner.isInterface() && !method.flags.contains(Modifier.PRIVATE));
   }
 
-  public boolean entry(MethodInfo method) {
-    if (method.tree == null) {
+  public boolean packaged(MethodInfo method) {
+    if (exported(method) || method.flags.contains(Modifier.PRIVATE)) {
       return false;
     }
-    if (started(method)) {
+    TypeInfo owner = method.owner;
+    while (owner != null && !owner.flags().contains(Modifier.PRIVATE)) {
+      owner = owner.outer;
+    }
+    return owner == null;
+  }
+
+  public boolean entry(MethodInfo method) {
+    MethodTree tree = method.tree;
+    if (tree == null) {
+      return false;
+    }
+    if (started(method, tree.getModifiers())) {
       return true;
     }
-    if (method.ctor || method.isStatic || objectMethod(method)) {
+    if (method.isConstructor() || method.isStatic() || objectMethod(method)) {
       return false;
     }
-    return Names.hasAnnotation(method.tree.getModifiers(), "Override")
+    return Names.hasAnnotation(tree.getModifiers(), "Override")
         || !lookup.overridden(method).isEmpty();
   }
 
-  private boolean started(MethodInfo method) {
+  private boolean started(MethodInfo method, ModifiersTree modifiers) {
     TypeInfo owner = method.owner;
-    return frameworkAnnotated(method.tree.getModifiers(), owner)
+    return frameworkAnnotated(modifiers, owner)
         || isMain(method)
-        || (method.ctor && frameworkAnnotated(owner.tree.getModifiers(), owner));
+        || (method.isConstructor() && frameworkAnnotated(owner.tree.getModifiers(), owner));
   }
 
   private static boolean objectMethod(MethodInfo method) {
-    return (method.name.equals("toString") && method.params.isEmpty())
-        || (method.name.equals("hashCode") && method.params.isEmpty())
-        || (method.name.equals("equals") && method.params.size() == 1);
+    return method.isEquals()
+        || (method.params.isEmpty() && Set.of("toString", "hashCode").contains(method.name));
   }
 
   public static boolean isMain(MethodInfo method) {
-    return method.name.equals("main")
-        && method.isStatic
+    return "main".equals(method.name)
+        && method.isStatic()
         && method.flags.contains(Modifier.PUBLIC)
-        && method.params.size() == 1
-        && Names.typeText(method.returnType).equals("void");
+        && method.returnsVoid()
+        && launchable(method.params);
+  }
+
+  private static boolean launchable(List<MethodInfo.Param> params) {
+    return params.isEmpty()
+        || (params.size() == 1 && "String[]".equals(Names.typeText(params.get(0).type())));
   }
 
   private boolean frameworkAnnotated(ModifiersTree modifiers, TypeInfo owner) {
@@ -131,16 +154,15 @@ public final class Surface {
     return false;
   }
 
+  private boolean declared(Tree type, TypeInfo owner) {
+    return project.resolveTree(type, new Site(owner.outer, owner.unit, Set.of())) != null
+        || project.resolveTree(type, new Site(owner, owner.unit, Set.of())) != null;
+  }
+
   private boolean framework(AnnotationTree annotation, TypeInfo owner) {
     List<String> parts = Names.segments(annotation.getAnnotationType());
-    if (parts.isEmpty()) {
-      return false;
-    }
     String simple = parts.get(parts.size() - 1);
-    Tree type = annotation.getAnnotationType();
-    if (QUIET.contains(simple)
-        || project.resolveTree(type, new Project.Site(owner.outer, owner.unit, Set.of())) != null
-        || project.resolveTree(type, new Project.Site(owner, owner.unit, Set.of())) != null) {
+    if (QUIET.contains(simple) || declared(annotation.getAnnotationType(), owner)) {
       return false;
     }
     if (owner.unit.lombok && (LOMBOK.contains(parts.get(0)) || LOMBOK.contains(simple))) {

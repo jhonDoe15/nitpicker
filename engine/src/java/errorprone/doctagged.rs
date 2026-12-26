@@ -1,12 +1,14 @@
 //! Doc comment checks about tags written inside the text: EscapedEntity, InvalidInlineTag.
 use super::doc::{Kind, Tree};
 use super::fixes::Fix;
-use super::javadoc::{Documented, Element, edit_distance, parameter_names};
+use super::javadoc::{Documented, Element, parameter_names};
+use crate::java::helpers::edit_distance;
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
-static HTML_ENTITY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)&[a-z0-9]+;|&#[0-9]+;|&#x[0-9a-f]+;").expect("a pattern"));
+static HTML_ENTITY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)&[a-z0-9]+;|&#[0-9]+;|&#x[0-9a-f]+;").expect("a pattern"));
 
 pub(super) fn escaped_entity(documented: &Documented) {
     const TEXT: &str = "HTML entities in @code/@literal tags will appear literally in the rendered javadoc.";
@@ -37,21 +39,55 @@ fn closing_brace(body: &str, from: usize) -> Option<usize> {
 }
 
 fn text_of(documented: &Documented, tree: &Tree) -> String {
-    documented.comment.text[tree.pos..tree.end.min(documented.comment.text.len())].iter().collect()
+    documented.comment.text[tree.pos..tree.end.min(documented.comment.text.len())]
+        .iter()
+        .collect()
 }
 
 const CHECK: &str = "InvalidInlineTag";
 const INVALID: &str = "This tag is invalid.";
 const KNOWN_INLINE: &[&str] = &["if"];
-const CLASS_INLINE: &[&str] = &["code", "docRoot", "link", "linkplain", "literal", "snippet", "inheritDoc", "value"];
+const CLASS_INLINE: &[&str] = &[
+    "code",
+    "docRoot",
+    "link",
+    "linkplain",
+    "literal",
+    "snippet",
+    "inheritDoc",
+    "value",
+];
 const VARIABLE_INLINE: &[&str] = &["code", "docRoot", "link", "linkplain", "literal", "snippet", "value"];
 const CLASS_BLOCK: &[&str] = &["deprecated", "see", "since", "author", "param", "version"];
 const VARIABLE_BLOCK: &[&str] = &["deprecated", "see", "since", "serial", "serialData", "serialField"];
 const METHOD_BLOCK: &[&str] = &[
-    "deprecated", "see", "since", "author", "exception", "param", "return", "serial", "throws", "serialData", "serialField", "version",
+    "deprecated",
+    "see",
+    "since",
+    "author",
+    "exception",
+    "param",
+    "return",
+    "serial",
+    "throws",
+    "serialData",
+    "serialField",
+    "version",
 ];
 /// Inline tags javac reads into a tree of their own kind; `{@return}` is read as a return tag, which is not one of them.
-const INLINE_TREES: &[&str] = &["code", "docRoot", "index", "inheritDoc", "link", "linkplain", "literal", "snippet", "summary", "systemProperty", "value"];
+const INLINE_TREES: &[&str] = &[
+    "code",
+    "docRoot",
+    "index",
+    "inheritDoc",
+    "link",
+    "linkplain",
+    "literal",
+    "snippet",
+    "summary",
+    "systemProperty",
+    "value",
+];
 
 fn pattern(tags: &[&str], shape: &str) -> Regex {
     Regex::new(&shape.replace("TAGS", &tags.join("|"))).expect("a pattern")
@@ -62,7 +98,8 @@ static VARIABLE_CURLY: LazyLock<Regex> = LazyLock::new(|| pattern(VARIABLE_INLIN
 static CLASS_PARENS: LazyLock<Regex> = LazyLock::new(|| pattern(CLASS_INLINE, r"\(@(TAGS)"));
 static VARIABLE_PARENS: LazyLock<Regex> = LazyLock::new(|| pattern(VARIABLE_INLINE, r"\(@(TAGS)"));
 static PARAM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{?@param ([a-zA-Z0-9]+)\}?").expect("a pattern"));
-static ANCHORED_PARAM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\{?@param ([a-zA-Z0-9]+)\}?").expect("a pattern"));
+static ANCHORED_PARAM: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\{?@param ([a-zA-Z0-9]+)\}?").expect("a pattern"));
 
 struct Tags<'d, 'a, 'c, 't> {
     documented: &'d Documented<'a, 'c, 't>,
@@ -79,11 +116,20 @@ pub(super) fn invalid_inline_tag(documented: &Documented, declaration: Node) {
         Element::Variable => (VARIABLE_INLINE, VARIABLE_BLOCK),
     };
     let parameters = if documented.element == Element::Method {
-        parameter_names(documented.context, declaration).into_iter().map(String::from).collect()
+        parameter_names(documented.context, declaration)
+            .into_iter()
+            .map(String::from)
+            .collect()
     } else {
         Vec::new()
     };
-    let tags = Tags { documented, declaration, parameters, inline, block };
+    let tags = Tags {
+        documented,
+        declaration,
+        parameters,
+        inline,
+        block,
+    };
     for tree in documented.doc.body.iter().chain(&documented.doc.tags) {
         tags.scan(tree, None);
     }
@@ -107,7 +153,9 @@ impl Tags<'_, '_, '_, '_> {
                 if let Some(found) = ANCHORED_PARAM.captures(&tree.name) {
                     let name = &found[1];
                     if self.parameters.iter().any(|parameter| parameter == name) {
-                        let text = format!("@param cannot be used inline to refer to parameters; {{@code {name}}} is recommended");
+                        let text = format!(
+                            "@param cannot be used inline to refer to parameters; {{@code {name}}} is recommended"
+                        );
                         self.report_at(tree.pos, &text, &[self.code_fix(tree, name)]);
                     }
                 }
@@ -124,8 +172,13 @@ impl Tags<'_, '_, '_, '_> {
                 self.scan(child, Some(tree));
             }
         }
-        let inline_tree = tree.kind == Kind::UnknownInline || (tree.kind == Kind::Inline && INLINE_TREES.contains(&tree.name.as_str()));
-        if fixed || !inline_tree || self.inline.contains(&tree.name.as_str()) || KNOWN_INLINE.contains(&tree.name.as_str()) {
+        let inline_tree = tree.kind == Kind::UnknownInline
+            || (tree.kind == Kind::Inline && INLINE_TREES.contains(&tree.name.as_str()));
+        if fixed
+            || !inline_tree
+            || self.inline.contains(&tree.name.as_str())
+            || KNOWN_INLINE.contains(&tree.name.as_str())
+        {
             return;
         }
         let message = format!("The tag @{} is not allowed on this type of element.", tree.name);
@@ -158,7 +211,14 @@ impl Tags<'_, '_, '_, '_> {
                 let closing = at(closing);
                 fix = fix.and(closing, closing + 1, "}");
             }
-            self.report_at(place(whole.start()), &format!("Curly braces should be used for inline Javadoc tags: {{@{} ...}}", &found[1]), &[fix]);
+            self.report_at(
+                place(whole.start()),
+                &format!(
+                    "Curly braces should be used for inline Javadoc tags: {{@{} ...}}",
+                    &found[1]
+                ),
+                &[fix],
+            );
         }
         for found in PARAM.captures_iter(&body) {
             let whole = found.get(0).expect("a match");
@@ -174,48 +234,71 @@ impl Tags<'_, '_, '_, '_> {
         if KNOWN_INLINE.contains(&name) {
             return None;
         }
-        if name == "param" {
-            let file = &self.documented.context.file.text;
-            let from = self.documented.source(tree.pos);
-            let to = self.documented.source(tree.end).max(from);
-            if let Some(found) = file.get(from..to).and_then(|written| PARAM.captures(written)) {
-                let parameter = &found[1];
-                if self.parameters.iter().any(|known| known == parameter) {
-                    let text = format!("@param cannot be used inline to refer to parameters; {{@code {parameter}}} is recommended");
-                    self.report_at(tree.pos, &text, &[self.code_fix(tree, parameter)]);
-                }
-                return Some(true);
-            }
+        if name == "param" && self.inline_param(tree) {
+            return Some(true);
         }
         if self.parameters.iter().any(|parameter| parameter == name) {
-            let text = format!("@{name} is not a valid tag, but is a parameter name. Use {{@code {name}}} to refer to parameter names inline.");
+            let text = format!(
+                "@{name} is not a valid tag, but is a parameter name. Use {{@code {name}}} to refer to parameter names inline."
+            );
             self.report_at(tree.pos, &text, &[self.code_fix(tree, name)]);
             return Some(true);
         }
         if self.probably_type(name) {
-            let text = format!("The tag {{@{name}}} is not valid, and will not display or cross-link to the type {name} correctly. Prefer {{@link {name}}}.");
+            let text = format!(
+                "The tag {{@{name}}} is not valid, and will not display or cross-link to the type {name} correctly. Prefer {{@link {name}}}."
+            );
             let start = self.documented.source(tree.pos);
             self.report_at(tree.pos, &text, &[Fix::replace(start, start + 2, "{@link ")]);
             return Some(true);
         }
         if self.block.contains(&name) {
-            self.report_at(tree.pos, &format!("Tag name `{name}` is not a valid inline tag, but it is a valid block tag."), &[]);
+            self.report_at(
+                tree.pos,
+                &format!("Tag name `{name}` is not a valid inline tag, but it is a valid block tag."),
+                &[],
+            );
             return Some(true);
         }
-        let mut best: Option<(&str, usize)> = None;
-        for choice in self.inline {
-            let distance = edit_distance(name, choice);
-            if distance < 2 && best.is_none_or(|(_, least)| distance < least) {
-                best = Some((choice, distance));
-            }
+        self.unknown_tag(tree);
+        Some(true)
+    }
+
+    /// `{@param name}` in the middle of a text; reported when it names a parameter.
+    fn inline_param(&self, tree: &Tree) -> bool {
+        let from = self.documented.source(tree.pos);
+        let to = self.documented.source(tree.end).max(from);
+        let written = self.documented.context.file.text.get(from..to);
+        let Some(found) = written.and_then(|written| PARAM.captures(written)) else {
+            return false;
+        };
+        let parameter = &found[1];
+        if self.parameters.iter().any(|known| known == parameter) {
+            let text =
+                format!("@param cannot be used inline to refer to parameters; {{@code {parameter}}} is recommended");
+            self.report_at(tree.pos, &text, &[self.code_fix(tree, parameter)]);
         }
+        true
+    }
+
+    fn unknown_tag(&self, tree: &Tree) {
+        let name = tree.name.as_str();
+        let distances = self.inline.iter().map(|choice| (choice, edit_distance(name, choice)));
+        let nearest = distances
+            .filter(|(_, distance)| *distance < 2)
+            .min_by_key(|(_, distance)| *distance);
         let start = self.documented.source(tree.pos) + 2;
-        let (hint, fixes) = match best {
-            Some((choice, _)) => (format!(" Did you mean tag `{choice}`?"), vec![Fix::replace(start, start + name.len(), choice)]),
-            None => (" If this is a commonly-used custom tag, please click 'not useful' and file a bug.".to_string(), Vec::new()),
+        let (hint, fixes) = match nearest {
+            Some((choice, _)) => (
+                format!(" Did you mean tag `{choice}`?"),
+                vec![Fix::replace(start, start + name.len(), *choice)],
+            ),
+            None => (
+                " If this is a commonly-used custom tag, please click 'not useful' and file a bug.".to_string(),
+                Vec::new(),
+            ),
         };
         self.report_at(tree.pos, &format!("Tag name `{name}` is unknown.{hint}"), &fixes);
-        Some(true)
     }
 
     fn probably_type(&self, name: &str) -> bool {

@@ -2,13 +2,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   ancestorDirectories,
+  repositoryDirectories,
   firstFileIn,
-  readTextIfExists as untypedReadTextIfExists,
+  readTextIfExists,
 } from '../../../../shared/filesystem.mts';
 import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
-import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
-
-const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
+import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
+import { blockEnd, isContent, QUOTES, yamlValue } from './yaml-lines.mts';
 
 type LockedVersion = { readonly version: string; readonly lockfile: string };
 
@@ -23,7 +23,6 @@ type Reader = { readonly file: string; readonly read: (text: string, request: Re
 
 const VERSION = /^\d+\.\d+\.\d\S*$/u;
 const PEER_SUFFIX = /\(.*$/u;
-const QUOTES = /^["']|["']$/gu;
 
 function importerKey({ lockRoot, projectRoot }: Request): string {
   return path.relative(lockRoot, projectRoot).split(path.sep).join('/');
@@ -37,71 +36,6 @@ function packageLockVersion(text: string, request: Request): unknown {
   const hoisted = packages[`node_modules/${request.name}`];
   const legacy = fieldOf(fieldOf(lock, 'dependencies'), request.name);
   return fieldOf(nested ?? hoisted ?? legacy, 'version');
-}
-
-function isContent(line: string): boolean {
-  const trimmed = line.trim();
-  return trimmed !== '' && !trimmed.startsWith('#');
-}
-
-type Block = { readonly start: number; readonly end: number; readonly indent: number };
-
-function keyedValue(line: string, key: string): string | undefined {
-  const trimmed = line.trim();
-  const quoted = [key, `'${key}'`, `"${key}"`].find((form) => trimmed.startsWith(`${form}:`));
-  return quoted === undefined ? undefined : trimmed.slice(quoted.length + 1).trim();
-}
-
-function blockEnd(lines: readonly string[], { start, end, indent }: Block): number {
-  const next = lines.findIndex(
-    (line, index) =>
-      index >= start && index < end && isContent(line) && leadingSpaces(line) <= indent,
-  );
-  return next === -1 ? end : next;
-}
-
-function childOf(lines: readonly string[], block: Block, key: string) {
-  const first = lines.findIndex(
-    (line, index) =>
-      index >= block.start &&
-      index < block.end &&
-      isContent(line) &&
-      leadingSpaces(line) > block.indent,
-  );
-  if (first === -1) {
-    return undefined;
-  }
-  const indent = leadingSpaces(textOf(lines[first]));
-  const index = lines.findIndex(
-    (line, at) =>
-      at >= first &&
-      at < block.end &&
-      isContent(line) &&
-      leadingSpaces(line) === indent &&
-      keyedValue(line, key) !== undefined,
-  );
-  if (index === -1) {
-    return undefined;
-  }
-  const value = textOf(keyedValue(textOf(lines[index]), key));
-  const start = index + 1;
-  return {
-    value,
-    block: { start, end: blockEnd(lines, { start, end: block.end, indent }), indent },
-  };
-}
-
-function yamlValue(lines: readonly string[], keys: readonly string[]): string | undefined {
-  let block: Block = { start: 0, end: lines.length, indent: -1 };
-  let value = '';
-  for (const key of keys) {
-    const child = childOf(lines, block, key);
-    if (child === undefined) {
-      return undefined;
-    }
-    ({ value, block } = child);
-  }
-  return value === '' ? undefined : value.replaceAll(QUOTES, '');
 }
 
 function pnpmDependency(lines: readonly string[], prefix: readonly string[], name: string) {
@@ -162,20 +96,18 @@ const READERS: readonly Reader[] = [
 
 const LOCKFILES = READERS.map((reader) => reader.file);
 
-function isLockRoot(directory: string): boolean {
-  return (
-    existsSync(path.join(directory, 'package.json')) &&
-    firstFileIn(directory, LOCKFILES) !== undefined
-  );
+function repositoryFolders(from: string): string[] {
+  const start = path.resolve(from);
+  const folders = repositoryDirectories(start);
+  return folders.length > 0 ? folders : ancestorDirectories(start);
 }
 
-function lockRootOf(projectRoot: string): string | undefined {
-  const ancestors = ancestorDirectories(path.resolve(projectRoot));
-  const repositoryTop = ancestors.findIndex((directory) =>
-    existsSync(path.join(directory, '.git')),
+function lockRootOf(from: string, lockfiles: readonly string[]): string | undefined {
+  return repositoryFolders(from).find(
+    (directory) =>
+      existsSync(path.join(directory, 'package.json')) &&
+      firstFileIn(directory, lockfiles) !== undefined,
   );
-  const searched = repositoryTop === -1 ? ancestors : ancestors.slice(0, repositoryTop + 1);
-  return searched.find((directory) => isLockRoot(directory));
 }
 
 function readVersion(reader: Reader, request: Request): unknown {
@@ -195,7 +127,7 @@ export function lockedVersion(
   name: string,
   declared: string | undefined,
 ): LockedVersion | undefined {
-  const lockRoot = lockRootOf(projectRoot);
+  const lockRoot = lockRootOf(projectRoot, LOCKFILES);
   if (lockRoot === undefined) {
     return undefined;
   }

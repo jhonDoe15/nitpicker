@@ -6,20 +6,72 @@ use super::idents::all_idents;
 use super::naming::fix_initialisms;
 use super::nodes::position;
 use super::reach::can_complete_normally;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::declarators;
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const KEYWORDS: [&str; 54] = [
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else",
-    "enum", "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long",
-    "native", "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized",
-    "this", "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "_",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "_",
 ];
 
 fn operator<'c>(context: &'c Context, node: Node) -> &'c str {
-    node.child_by_field_name("operator").map_or("", |operator| context.text(operator))
+    node.child_by_field_name("operator")
+        .map_or("", |operator| context.text(operator))
 }
 
 /// The code that runs only when the `instanceof` is true, as Error Prone's `findImpliedStatements` collects it.
@@ -27,58 +79,68 @@ fn implied<'t>(context: &Context, instanceof: Node<'t>) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut last = instanceof;
     let mut negated = false;
-    let mut current = parent(instanceof);
-    while let Some(at) = current {
+    while let Some(at) = parent(last) {
+        let is_last = |field: &str| at.child_by_field_name(field).is_some_and(|part| part.id() == last.id());
         match at.kind() {
             "binary_expression" if matches!(operator(context, at), "&&" | "||") => {
                 if negated == (operator(context, at) == "&&") {
-                    return found;
+                    break;
                 }
-                if at.child_by_field_name("left").is_some_and(|left| left.id() == last.id()) {
+                if is_last("left") {
                     found.extend(at.child_by_field_name("right"));
                 }
             }
             "parenthesized_expression" => {}
             "unary_expression" if operator(context, at) == "!" => negated = !negated,
-            "if_statement" => {
-                if at.child_by_field_name("condition").is_none_or(|condition| condition.id() != last.id()) {
-                    return found;
+            "if_statement" if is_last("condition") => {
+                found.extend(at.child_by_field_name(if negated { "alternative" } else { "consequence" }));
+                let other = at.child_by_field_name(if negated { "consequence" } else { "alternative" });
+                if other.is_some_and(|other| !can_complete_normally(context, other)) {
+                    found.extend(statements_after(at));
                 }
-                let (positive, negative) = if negated { ("alternative", "consequence") } else { ("consequence", "alternative") };
-                found.extend(at.child_by_field_name(positive));
-                if let Some(other) = at.child_by_field_name(negative) {
-                    if !can_complete_normally(context, other) {
-                        if let Some(block) = parent(at).filter(|block| matches!(block.kind(), "block" | "constructor_body")) {
-                            let statements: Vec<Node> = named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
-                            if let Some(index) = statements.iter().position(|statement| statement.id() == at.id()) {
-                                found.extend(statements[index + 1..].iter().copied());
-                            }
-                        }
-                    }
-                }
-                return found;
+                break;
             }
             "ternary_expression" => {
                 found.extend(at.child_by_field_name(if negated { "alternative" } else { "consequence" }));
-                return found;
+                break;
             }
-            _ => return found,
+            _ => break,
         }
         last = at;
-        current = parent(at);
     }
     found
+}
+
+fn statements_after(statement: Node) -> Vec<Node> {
+    let block = parent(statement).filter(|block| matches!(block.kind(), "block" | "constructor_body"));
+    let parts = block.map_or_default(named_children).into_iter();
+    parts
+        .skip_while(|part| part.id() != statement.id())
+        .skip(1)
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// Whether the parentheses around a cast stay when the cast is replaced by a name.
 fn keeps_parentheses(parens: Node) -> bool {
     let Some(above) = parent(parens) else { return true };
-    !matches!(above.kind(), "field_access" | "method_invocation" | "array_access" | "parenthesized_expression" | "object_creation_expression" | "method_reference" | "argument_list")
+    !matches!(
+        above.kind(),
+        "field_access"
+            | "method_invocation"
+            | "array_access"
+            | "parenthesized_expression"
+            | "object_creation_expression"
+            | "method_reference"
+            | "argument_list"
+    )
 }
 
 /// Whether a cast (or the parentheses around it) is the iterable of an enhanced `for` statement.
 fn iterated_raw(cast: Node) -> bool {
-    parent(cast).is_some_and(|holder| holder.kind() == "enhanced_for_statement" && holder.child_by_field_name("value") == Some(cast))
+    parent(cast).is_some_and(|holder| {
+        holder.kind() == "enhanced_for_statement" && holder.child_by_field_name("value") == Some(cast)
+    })
 }
 
 fn usage(cast: Node) -> Node {
@@ -92,7 +154,8 @@ fn usage(cast: Node) -> Node {
 fn names_type_variable(context: &Context, kind: Node) -> bool {
     let mut found = false;
     walk(kind, |part| {
-        found |= part.kind() == "type_identifier" && crate::java::types::scope::type_parameter(context.file, part, context.text(part)).is_some();
+        found |= part.kind() == "type_identifier"
+            && crate::java::types::scope::type_parameter(context.file, part, context.text(part)).is_some();
     });
     found
 }
@@ -105,14 +168,19 @@ fn conditional_branch(context: &Context, test: Node, cast: Node) -> bool {
     while let Some(holder) = parent(at) {
         if holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(at) {
             let condition = holder.child_by_field_name("condition");
-            if condition.is_some_and(|condition| condition.start_byte() <= test.start_byte() && test.end_byte() <= condition.end_byte()) {
+            if condition.is_some_and(|condition| {
+                condition.start_byte() <= test.start_byte() && test.end_byte() <= condition.end_byte()
+            }) {
                 return true;
             }
             let mut outer = holder;
             while let Some(around) = parent(outer).filter(|around| around.kind() == "parenthesized_expression") {
                 outer = around;
             }
-            return context.resolver.expected(outer).is_some_and(|target| !is_raw(context, &target));
+            return context
+                .resolver
+                .expected(outer)
+                .is_some_and(|target| !is_raw(context, &target));
         }
         if holder.kind() != "parenthesized_expression" {
             return false;
@@ -124,7 +192,14 @@ fn conditional_branch(context: &Context, test: Node, cast: Node) -> bool {
 
 fn is_raw(context: &Context, kind: &Type) -> bool {
     match kind {
-        Type::Class(name, arguments) => arguments.is_empty() && context.resolver.index.get(name).is_some_and(|info| !info.type_parameters.is_empty()),
+        Type::Class(name, arguments) => {
+            arguments.is_empty()
+                && context
+                    .resolver
+                    .index
+                    .get(name)
+                    .is_some_and(|info| !info.type_parameters.is_empty())
+        }
         _ => false,
     }
 }
@@ -134,24 +209,48 @@ fn is_raw(context: &Context, kind: &Type) -> bool {
 /// type variables for `Inner` inside `Outer`.
 fn outer_arguments(context: &Context, written: Node) -> Option<String> {
     let index = context.resolver.index;
-    let Some(Type::Class(name, _)) = context.resolver.type_node(written) else { return None };
+    let Some(Type::Class(name, _)) = context.resolver.type_node(written) else {
+        return None;
+    };
     let info = index.get(&name)?;
     if info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) != 0 || info.is_interface {
         return None;
     }
     let (outer, simple) = name.rsplit_once(['.', '$'])?;
-    let owner = index.get(outer).filter(|owner| !owner.type_parameters.is_empty() && !owner.is_interface)?;
-    let own = || format!("<{}>", owner.type_parameters.iter().map(|(variable, _)| variable.as_str()).collect::<Vec<_>>().join(","));
+    let owner = index
+        .get(outer)
+        .filter(|owner| !owner.type_parameters.is_empty() && !owner.is_interface)?;
+    let own = || {
+        format!(
+            "<{}>",
+            owner
+                .type_parameters
+                .iter()
+                .map(|(variable, _)| variable.as_str())
+                .collect::<Vec<_>>()
+                .join(",")
+        )
+    };
     match written.kind() {
         "scoped_type_identifier" => {
             let scope = written.named_child(0)?;
-            let arguments = scope.child_by_field_name("type_arguments").or_else(|| named_children(scope).into_iter().find(|part| part.kind() == "type_arguments"));
-            Some(arguments.map_or(String::new(), |arguments| context.text(arguments).split_whitespace().collect()))
+            let arguments = scope.child_by_field_name("type_arguments").or_else(|| {
+                named_children(scope)
+                    .into_iter()
+                    .find(|part| part.kind() == "type_arguments")
+            });
+            Some(arguments.map_or(String::new(), |arguments| {
+                context.text(arguments).split_whitespace().collect()
+            }))
         }
         "type_identifier" if context.text(written) == simple => {
             let short = owner.name.rsplit(['.', '$']).next().unwrap_or_default();
-            let inside = std::iter::successors(parent(written), |at| parent(*at))
-                .any(|at| at.kind() == "class_declaration" && at.child_by_field_name("name").is_some_and(|named| context.text(named) == short));
+            let inside = std::iter::successors(parent(written), |at| parent(*at)).any(|at| {
+                at.kind() == "class_declaration"
+                    && at
+                        .child_by_field_name("name")
+                        .is_some_and(|named| context.text(named) == short)
+            });
             Some(if inside { own() } else { String::new() })
         }
         _ => None,
@@ -190,28 +289,52 @@ fn assigned_local<'t>(context: &Context, used: Node<'t>, target: &Type) -> Optio
 
 /// The simple name of a class, without the number javac puts before the name of a local class.
 fn simple_name(name: &str) -> &str {
-    name.rsplit(['.', '$']).next().unwrap_or(name).trim_start_matches(|character: char| character.is_ascii_digit())
+    name.rsplit(['.', '$'])
+        .next()
+        .unwrap_or(name)
+        .trim_start_matches(|character: char| character.is_ascii_digit())
 }
 
 fn variable_name(context: &Context, instanceof: Node, target: &Type) -> String {
-    let simple = if matches!(target, Type::Array(_)) { "Array".to_string() } else { fix_initialisms(simple_name(&target.name())) };
+    let simple = if matches!(target, Type::Array(_)) {
+        "Array".to_string()
+    } else {
+        fix_initialisms(simple_name(&target.name()))
+    };
     let mut chars = simple.chars();
-    let first = chars.next().map(|first| first.to_ascii_lowercase().to_string()).unwrap_or_default();
+    let first = chars
+        .next()
+        .map_or_default(|first| first.to_ascii_lowercase().to_string());
     let camel = format!("{first}{}", chars.as_str());
     let boxed = matches!(target, Type::Class(..)) && !matches!(target.clone().unboxed_or_same(), Type::Class(..));
-    let wanted = if KEYWORDS.contains(&camel.as_str()) || boxed { first } else { camel };
+    let wanted = if KEYWORDS.contains(&camel.as_str()) || boxed {
+        first
+    } else {
+        camel
+    };
     let taken = all_idents(context, instanceof);
-    (1..).map(|number| if number == 1 { wanted.clone() } else { format!("{wanted}{number}") }).find(|name| !taken.contains(name)).unwrap_or(wanted)
+    (1..)
+        .map(|number| {
+            if number == 1 {
+                wanted.clone()
+            } else {
+                format!("{wanted}{number}")
+            }
+        })
+        .find(|name| !taken.contains(name))
+        .unwrap_or(wanted)
 }
 
 pub fn pattern_matching_instanceof(context: &Context, node: Node) {
-    if node.kind() != "instanceof_expression" || context.resolver.index.source_level < 16 {
+    if node.tag() != "instanceof_expression" || context.resolver.index.source_level < 16 {
         return;
     }
     if node.child_by_field_name("name").is_some() || node.child_by_field_name("pattern").is_some() {
         return;
     }
-    let (Some(value), Some(written)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+    let (Some(value), Some(written)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return;
+    };
     if written.kind() == "generic_type" {
         return;
     }
@@ -219,19 +342,71 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     if trees.is_empty() {
         return;
     }
+    let Some(target) = context.resolver.type_node(written) else {
+        return;
+    };
+    let mut casts = casts_of(context, value, (written, &target), &trees);
+    let parameters = match &target {
+        Type::Class(name, _) => {
+            let info = context.resolver.index.get(name);
+            info.map_or(0, |info| info.type_parameters.len())
+        }
+        _ => 0,
+    };
+    if parameters != 0 && casts.iter().any(|cast| needs_raw(context, node, *cast)) {
+        return;
+    }
+    let mut fix = Fix::new();
+    let mut name = None;
+    let local = casts
+        .iter()
+        .enumerate()
+        .find_map(|(at, cast)| Some((at, assigned_local(context, *cast, &target)?)));
+    if let Some((at, (declarator, start, end))) = local {
+        fix = fix.delete(start, end);
+        let named = declarator.child_by_field_name("name");
+        name = named.map(|named| context.text(named).to_string());
+        casts.remove(at);
+    }
+    if casts.is_empty() && fix.is_empty() {
+        return;
+    }
+    let name = name.unwrap_or_else(|| variable_name(context, node, &target));
+    if parameters != 0 {
+        fix = fix.insert(written.end_byte(), format!("<{}>", vec!["?"; parameters].join(",")));
+    }
+    fix = fix.insert(node.end_byte(), format!(" {name}"));
+    for cast in &casts {
+        fix = fix.and(cast.start_byte(), cast.end_byte(), name.clone());
+    }
+    let message = "This code can be simplified to use a pattern-matching instanceof.";
+    context.report_fixed("PatternMatchingInstanceof", node, position(node), message, &[fix]);
+}
+
+/// The casts of `value` to the type `written` asks for, each where its result is used.
+fn casts_of<'t>(
+    context: &Context,
+    value: Node<'t>,
+    (written, target): (Node<'t>, &Type),
+    trees: &[Node<'t>],
+) -> Vec<Node<'t>> {
     let constants = Constants::new(context);
-    let Some(constant) = constants.expression(value) else { return };
-    let Some(target) = context.resolver.type_node(written) else { return };
     let mut casts: Vec<Node> = Vec::new();
-    for tree in &trees {
+    let Some(constant) = constants.expression(value) else {
+        return casts;
+    };
+    let is_same = |cast: Node<'t>| {
+        let kind = cast.child_by_field_name("type")?;
+        let found = constants.expression(cast.child_by_field_name("value")?)?;
+        let is_same = found.key == constant.key
+            && context.resolver.type_node(kind).as_ref() == Some(target)
+            && !names_type_variable(context, kind)
+            && outer_arguments(context, kind) == outer_arguments(context, written);
+        is_same.then_some(())
+    };
+    for tree in trees {
         walk(*tree, |inner| {
-            if inner.kind() != "cast_expression" {
-                return;
-            }
-            let (Some(kind), Some(castee)) = (inner.child_by_field_name("type"), inner.child_by_field_name("value")) else { return };
-            if constants.expression(castee).is_some_and(|found| found.key == constant.key) && context.resolver.type_node(kind).as_ref() == Some(&target) && !names_type_variable(context, kind)
-                && outer_arguments(context, kind) == outer_arguments(context, written)
-            {
+            if inner.kind() == "cast_expression" && is_same(inner).is_some() {
                 let used = usage(inner);
                 if !casts.iter().any(|seen| seen.id() == used.id()) {
                     casts.push(used);
@@ -239,36 +414,14 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
             }
         });
     }
-    let parameters = match &target {
-        Type::Class(name, _) => context.resolver.index.get(name).map_or(0, |info| info.type_parameters.len()),
-        _ => 0,
-    };
-    if parameters != 0 && casts.iter().any(|cast| super::targets::target_type(context, *cast).is_some_and(|kind| !is_raw(context, &kind))) {
-        return;
-    }
+    casts
+}
+
+/// Whether a cast to a raw type cannot become `List<?>` and its like.
+fn needs_raw(context: &Context, instanceof: Node, cast: Node) -> bool {
     // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
     // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
-    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast) || conditional_branch(context, node, *cast)) {
-        return;
-    }
-    let mut fix = Fix::new();
-    let mut name = None;
-    if let Some(at) = casts.iter().position(|cast| assigned_local(context, *cast, &target).is_some()) {
-        let (declarator, start, end) = assigned_local(context, casts[at], &target).unwrap();
-        fix = fix.delete(start, end);
-        name = declarator.child_by_field_name("name").map(|named| context.text(named).to_string());
-        casts.remove(at);
-    }
-    if casts.is_empty() && fix.is_empty() {
-        return;
-    }
-    let name = name.unwrap_or_else(|| variable_name(context, node, &target));
-    if parameters != 0 && written.kind() != "generic_type" {
-        fix = fix.insert(written.end_byte(), format!("<{}>", vec!["?"; parameters].join(",")));
-    }
-    fix = fix.insert(node.end_byte(), format!(" {name}"));
-    for cast in &casts {
-        fix = fix.and(cast.start_byte(), cast.end_byte(), name.clone());
-    }
-    context.report_fixed("PatternMatchingInstanceof", node, position(node), "This code can be simplified to use a pattern-matching instanceof.", &[fix]);
+    super::targets::target_type(context, cast).is_some_and(|kind| !is_raw(context, &kind))
+        || iterated_raw(cast)
+        || conditional_branch(context, instanceof, cast)
 }

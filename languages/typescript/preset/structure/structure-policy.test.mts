@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { analyzeProductionFiles, analyzeSource } from './analyze.mts';
+import { analyzeParsableSource, analyzeProductionFiles, analyzeSource } from './analyze.mts';
 
 const fixtureRoot = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -11,6 +11,15 @@ const fixtureRoot = path.join(
 );
 
 describe('structural metrics report', () => {
+  it('does not count a declared `this` receiver as a parameter', () => {
+    const analysis = analyzeSource(
+      'export function bind(this: Window, first: number, second: number) {}\n',
+      'receiver.ts',
+    );
+
+    expect(analysis.functions.map(({ parameters }) => parameters)).toEqual([2]);
+  });
+
   it('keeps simple functions and classes as low raw signals', () => {
     const analysis = analyzeSource(
       'export function add(left: number, right: number): number { return left + right; }\n' +
@@ -183,5 +192,39 @@ describe('structural metrics report', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('counts constructors and accessors as methods of an anonymous class', () => {
+    const source =
+      'export default class { constructor() {} get a() { return 1; } set a(v) {} b = 1; }\n';
+
+    expect(
+      analyzeSource(source, 'anonymous.ts').classes.map(({ class: name, members, methods }) => ({
+        name,
+        members,
+        methods,
+      })),
+    ).toEqual([{ name: '<anonymous>', members: 4, methods: 3 }]);
+  });
+
+  it('measures an overload signature without a body as empty', () => {
+    const source = 'export function pick(a: string): void;\n';
+
+    expect(
+      analyzeSource(source, 'overload.ts').functions.map(({ statements, maxControlNesting }) => [
+        statements,
+        maxControlNesting,
+      ]),
+    ).toEqual([[0, 0]]);
+  });
+
+  it('does not swallow a failure of the parser that is not about the syntax', () => {
+    const failing = (): never => {
+      throw new RangeError('too deep');
+    };
+
+    expect(() => analyzeParsableSource('export const one = 1;\n', 'one.ts', failing)).toThrow(
+      new RangeError('too deep'),
+    );
   });
 });

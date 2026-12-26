@@ -19,8 +19,14 @@ fn identifier_part(character: char) -> bool {
 
 pub(super) fn has_word(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(at, _)| {
-        let before = text[..at].chars().next_back().is_none_or(|character| !identifier_part(character));
-        let after = text[at + word.len()..].chars().next().is_none_or(|character| !identifier_part(character));
+        let before = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|character| !identifier_part(character));
+        let after = text[at + word.len()..]
+            .chars()
+            .next()
+            .is_none_or(|character| !identifier_part(character));
         before && after
     })
 }
@@ -28,7 +34,10 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
 /// Whether the text spells any of the words as a whole word, in one pass over its identifier runs.
 pub(super) fn has_any_word(text: &str, words: &std::collections::HashSet<String>) -> bool {
     let (plain, other): (Vec<&String>, Vec<&String>) = words.iter().partition(|word| word.chars().all(identifier_part));
-    !plain.is_empty() && text.split(|character: char| !identifier_part(character)).any(|run| !run.is_empty() && words.contains(run))
+    !plain.is_empty()
+        && text
+            .split(|character: char| !identifier_part(character))
+            .any(|run| !run.is_empty() && words.contains(run))
         || other.iter().any(|word| has_word(text, word))
 }
 
@@ -41,9 +50,12 @@ pub fn may_report(checks: &[&str], context: &Context) -> Vec<String> {
     checks
         .iter()
         .filter(|check| {
-            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, context))
+            PRECONDITIONS
+                .iter()
+                .find(|(name, _)| name == *check)
+                .is_none_or(|(_, gate)| holds(gate, context))
         })
-        .map(|check| check.to_string())
+        .map(ToString::to_string)
         .collect()
 }
 
@@ -56,7 +68,7 @@ mod tests {
         assert!(has_word("x = switch (y) {", "switch"));
         assert!(!has_word("int switcher = 1; mySwitch();", "switch"));
         assert!(!has_word("String$switch", "switch"));
-        let words: std::collections::HashSet<String> = ["old", "caf\u{e9}"].iter().map(|word| word.to_string()).collect();
+        let words: std::collections::HashSet<String> = ["old", "caf\u{e9}"].iter().map(ToString::to_string).collect();
         assert!(has_any_word("x.old();", &words));
         assert!(!has_any_word("x.older(); bold; old$", &words));
         assert!(has_any_word("int caf\u{e9} = 1;", &words));
@@ -65,19 +77,52 @@ mod tests {
     #[test]
     fn null_annotation_names_match_whole_and_the_non_null_list_wins() {
         use super::super::null_check_gate::{non_null, nullable};
-        for name in ["NonNull", "RecentlyNonNull", "NonNullDecl", "RecentlyNonNullType", "NotNull", "Nonnull"] {
+        for name in [
+            "NonNull",
+            "RecentlyNonNull",
+            "NonNullDecl",
+            "RecentlyNonNullType",
+            "NotNull",
+            "Nonnull",
+        ] {
             assert!(non_null(name) && !nullable(name), "{name}");
         }
-        for name in ["Nullable", "RecentlyNullable", "NullableDecl", "NullableType", "CheckForNull", "PolyNull", "MonotonicNonNull", "MonotonicNonNullDecl", "ProtoMethodMayReturnNull", "ProtoMethodAcceptsNullParameter", "ProtoPassThroughNullness"] {
+        for name in [
+            "Nullable",
+            "RecentlyNullable",
+            "NullableDecl",
+            "NullableType",
+            "CheckForNull",
+            "PolyNull",
+            "MonotonicNonNull",
+            "MonotonicNonNullDecl",
+            "ProtoMethodMayReturnNull",
+            "ProtoMethodAcceptsNullParameter",
+            "ProtoPassThroughNullness",
+        ] {
             assert!(nullable(name) && !non_null(name), "{name}");
         }
-        for name in ["NonNullable", "NotNullable", "Recently", "NonNullDeclType", "RecentlyNotNull", "nonnull", "Nullables", "NonNullFields"] {
+        for name in [
+            "NonNullable",
+            "NotNullable",
+            "Recently",
+            "NonNullDeclType",
+            "RecentlyNotNull",
+            "nonnull",
+            "Nullables",
+            "NonNullFields",
+        ] {
             assert!(!non_null(name) && !nullable(name), "{name}");
         }
     }
 
     fn names(json: &serde_json::Value, key: &str) -> Vec<String> {
-        json[key].as_array().expect("list").iter().map(|name| name.as_str().expect("name").to_string()).collect()
+        json[key]
+            .as_array()
+            .expect("list")
+            .iter()
+            .map(|name| name.as_str().expect("name").to_string())
+            .collect()
     }
 
     /// Every check a Java run enables and the engine does not run has a precondition, and each precondition is for
@@ -87,12 +132,15 @@ mod tests {
         let checks: serde_json::Value =
             serde_json::from_str(include_str!("../../../../languages/java/gradle/errorprone/checks.json"))
                 .expect("json");
-        let ported: Vec<String> =
-            serde_json::from_str(include_str!("../../../../languages/java/gradle/errorprone/engine-checks.json"))
-                .expect("json");
+        let ported: Vec<String> = serde_json::from_str(include_str!(
+            "../../../../languages/java/gradle/errorprone/engine-checks.json"
+        ))
+        .expect("json");
         let off: Vec<String> = [names(&checks, "defaultOff"), names(&checks, "disable")].concat();
-        let enabled: Vec<String> =
-            names(&checks, "reviewedChecks").into_iter().filter(|name| !off.contains(name)).collect();
+        let enabled: Vec<String> = names(&checks, "reviewedChecks")
+            .into_iter()
+            .filter(|name| !off.contains(name))
+            .collect();
         let missing: Vec<&String> = enabled
             .iter()
             .filter(|name| !ported.contains(name) && !PRECONDITIONS.iter().any(|(check, _)| check == name))

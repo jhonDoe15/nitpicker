@@ -30,11 +30,15 @@ function repositoryWithNestedPackage() {
   return repository;
 }
 
-function runFrom(repository: FixtureRepository, folder: string, extra: readonly string[] = []) {
+async function runFrom(
+  repository: FixtureRepository,
+  folder: string,
+  extra: readonly string[] = [],
+) {
   const output = captureOutput();
   const outputRoot = makeOutputRoot();
   const base = extra.includes('--all') ? [] : ['--base', repository.baseRef];
-  const exitCode = runCli({
+  const exitCode = await runCli({
     arguments_: [...base, ...extra, '--output', outputRoot],
     environment: { NO_COLOR: '1' },
     workingDirectory: path.join(repository.root, folder),
@@ -53,32 +57,32 @@ function runFrom(repository: FixtureRepository, folder: string, extra: readonly 
 }
 
 describe('the project a run checked', () => {
-  it('is named on the console when the run starts in a subfolder of the project', () => {
-    const result = runFrom(repositoryWithNestedPackage(), 'src');
+  it('is named on the console when the run starts in a subfolder of the project', async () => {
+    const result = await runFrom(repositoryWithNestedPackage(), 'src');
 
     expect(result.firstLine).toBe('Project: ..');
     expect(result.projectPath).toBe('.');
     expect(result.reportHead[1]).toBe('Base ref: comparison-base');
   });
 
-  it('is named on the console and in the reports when a nested package becomes the project', () => {
-    const result = runFrom(repositoryWithNestedPackage(), 'e2e/src');
+  it('is named on the console and in the reports when a nested package becomes the project', async () => {
+    const result = await runFrom(repositoryWithNestedPackage(), 'e2e/src');
 
     expect(result.firstLine).toBe('Project: ..');
     expect(result.projectPath).toBe('e2e');
     expect(result.reportHead).toEqual(['Nitpicker quality diff', 'Project: e2e']);
   });
 
-  it('is named the same way by an --all run', () => {
-    const result = runFrom(repositoryWithNestedPackage(), 'e2e/src', ['--all']);
+  it('is named the same way by an --all run', async () => {
+    const result = await runFrom(repositoryWithNestedPackage(), 'e2e/src', ['--all']);
 
     expect(result.firstLine).toBe('Project: ..');
     expect(result.projectPath).toBe('e2e');
     expect(result.reportHead).toEqual(['Nitpicker quality snapshot', 'Project: e2e']);
   });
 
-  it('adds no line when the run starts in the project folder', () => {
-    const result = runFrom(repositoryWithNestedPackage(), 'e2e');
+  it('adds no line when the run starts in the project folder', async () => {
+    const result = await runFrom(repositoryWithNestedPackage(), 'e2e');
 
     expect(result.firstLine).toBe('Base: comparison-base (argument)');
     expect(result.projectPath).toBe('e2e');

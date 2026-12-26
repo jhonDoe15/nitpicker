@@ -81,7 +81,7 @@ describe('emptySourcesErrors', () => {
         path: '',
         message:
           'No TypeScript or JavaScript files under src; nothing was analyzed. Set "layout.sourceRoots" ' +
-          `(this repository has TypeScript files under packages/a/src). ${String(linkSentence('emptySourceRoots'))}`,
+          `(this repository has TypeScript files under packages/a/src). ${linkSentence('emptySourceRoots')}`,
       },
     ]);
   });
@@ -97,5 +97,14 @@ describe('emptySourcesErrors', () => {
 
   it('reports nothing when sources are analyzed', () => {
     expect(emptySourcesErrors({}, project({ 'src/a.ts': CODE }), { headPolicy: {} })).toEqual([]);
+  });
+});
+
+describe('emptySourcesMessage without a head policy', () => {
+  it('looks under the default source root', () => {
+    expect(emptySourcesMessage({}, project({ 'package.json': '{}' }), undefined)).toBe(
+      'No TypeScript or JavaScript files under src; nothing was analyzed. ' +
+        'Set "layout.sourceRoots" to the folders that hold the code.',
+    );
   });
 });

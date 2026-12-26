@@ -2,6 +2,7 @@ import type { FakeCall } from '../typed/fake-call.mts';
 import { parseFacts } from '../typed/json-views.mts';
 import { exists, lines, out, read, readOr, valueOf, write } from './call.mts';
 
+const DESIGN_FACTS = 'design-facts.json';
 const JUNIT_CASE = {
   passed:
     '<testcase classname="tests.test_greet" name="test_greet" file="tests/test_greet.py" line="0" time="0.01"/>',
@@ -25,6 +26,18 @@ function writeJunit(call: FakeCall, status: number): void {
   write(call, target, report);
 }
 
+function reportWithoutData(call: FakeCall): number {
+  const omitted = lines(call, 'coverage-omitted.txt');
+  const files = call.args.filter((arg) => arg.endsWith('.py') && !omitted.includes(arg));
+  if (files.length === 0) {
+    out(call, 'No data to report.\n');
+    return 1;
+  }
+  const table = Object.fromEntries(files.map((file) => [file, { executed_lines: [] }]));
+  write(call, valueOf(call, '-o'), JSON.stringify({ files: table }));
+  return 0;
+}
+
 export function coverage(call: FakeCall): void {
   const { args, env, result } = call;
   if (args[0] === '--version') {
@@ -40,6 +53,8 @@ export function coverage(call: FakeCall): void {
     }
     out(call, status === 0 ? '1 passed\n' : '1 failed: test_greet\n');
     result.status = status;
+  } else if (args[0] === 'json' && (args.includes('--') || exists(call, 'no-coverage-data.txt'))) {
+    result.status = reportWithoutData(call);
   } else if (args[0] !== 'combine') {
     write(call, valueOf(call, '-o'), readOr(call, 'coverage-data.json', '{"files":{}}'));
   }
@@ -52,12 +67,8 @@ function rulesScript(call: FakeCall): boolean {
   }
   const target = args[3] ?? '';
   write(call, target, readOr(call, 'rules.json', '[]'));
-  if (exists(call, 'design-facts.json')) {
-    write(
-      call,
-      target.replace(/rules\.json$/u, 'design-facts.json'),
-      read(call, 'design-facts.json'),
-    );
+  if (exists(call, DESIGN_FACTS)) {
+    write(call, target.replace(/rules\.json$/u, DESIGN_FACTS), read(call, DESIGN_FACTS));
   }
   return true;
 }
@@ -102,7 +113,8 @@ function importScan(call: FakeCall): boolean {
   if (!call.args.some((argument: string) => argument.endsWith('import-scan.py'))) {
     return false;
   }
-  const request = parseFacts(read(call, call.args.at(-1) ?? ''));
+  const [header = ''] = read(call, call.args.at(-1) ?? '').split(/\r?\n/u);
+  const request = parseFacts(header);
   out(call, request.facts === true ? '{}' : readOr(call, 'import-scan.json', '{}'));
   return true;
 }
@@ -156,10 +168,10 @@ function structureScript(call: FakeCall): boolean {
   return true;
 }
 
-function pytestProbe(call: FakeCall): void {
+function pytestProbe(call: FakeCall): boolean {
   if (exists(call, 'no-pytest.txt')) {
     call.result.status = 1;
-    return;
+    return true;
   }
   const plugins = [
     'pytest-cov.txt',
@@ -170,6 +182,7 @@ function pytestProbe(call: FakeCall): void {
   ];
   const flags = plugins.map((file) => (exists(call, file) ? 1 : 0));
   out(call, `8.3.1 ${flags.join(' ')}\n`);
+  return true;
 }
 
 const PYTHON_CALLS: readonly ((call: FakeCall) => boolean)[] = [
@@ -184,10 +197,9 @@ const PYTHON_CALLS: readonly ((call: FakeCall) => boolean)[] = [
   importLinterProbe,
   distributionProbe,
   structureScript,
+  pytestProbe,
 ];
 
 export function python(call: FakeCall): void {
-  if (!PYTHON_CALLS.some((answer) => answer(call))) {
-    pytestProbe(call);
-  }
+  PYTHON_CALLS.some((answer) => answer(call));
 }

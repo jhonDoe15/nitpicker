@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { useFixProject } from '../test-support/kotlin-fix-views.mts';
+import { useFixProject } from '../../../../../../core/fix/test-support/fix-project.mts';
 import { BUILD, RULES, SHAPES, SOURCES, SUPPORT } from './performance-shapes.mts';
 import { loadLanguages } from '../../../../../../core/languages/language-table.mts';
 
@@ -9,8 +9,8 @@ const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const { fix } = useFixProject();
 
 describe.skipIf(!enabled)('nitpicker --fix with the Kotlin performance recipes named', () => {
-  it('rewrites each shape and the fixed project still builds', () => {
-    const result = fix({
+  it('rewrites each shape and the fixed project still builds', async () => {
+    const result = await fix({
       committed: {
         ...BUILD,
         ...SUPPORT,

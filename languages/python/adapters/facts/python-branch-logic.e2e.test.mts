@@ -25,6 +25,22 @@ function branches(text: string): string[] {
 }
 
 describe.skipIf(!pythonE2eEnabled)('decided-condition over Python functions', () => {
+  it.each([
+    ['forgets the test after an earlier call', 'show(reset(), box.n == 1 and flag)', []],
+    ['forgets the test after an earlier operand', 'reset() and box.n == 1', []],
+    [
+      'keeps the test before a later call',
+      'show(box.n == 1 and flag, reset())',
+      [
+        '2: `box.n == 1` is always true here: it is in the true branch of the conditional `box.n == 1` on line 2',
+      ],
+    ],
+  ])('%s in the branch of a conditional', (_name, value, expected) => {
+    const text = `def pick(box, flag):\n    return ${value} if box.n == 1 else None\n`;
+
+    expect(decided(text)).toEqual(expected);
+  });
+
   it('reports checks that guards, elif arms and `and` operands decide', () => {
     const text = [
       'def size(count, user, flag):',
@@ -67,6 +83,19 @@ describe.skipIf(!pythonE2eEnabled)('decided-condition over Python functions', ()
     expect(decided(text)).toEqual([
       '4: `bool(x)` is always false here: line 2 returns when `x` is true',
       '3: `bool(x)` is always true here: it is inside the `if (x)` on line 2',
+    ]);
+  });
+
+  it('leaves bool() alone after a call that can change the attribute', () => {
+    const text = [
+      'def changed(order, reset):',
+      '    return order.paid and reset(order) and bool(order.paid)',
+      'def unchanged(order, reset):',
+      '    return reset(order) and order.paid and bool(order.paid)',
+    ].join('\n');
+
+    expect(decided(text)).toEqual([
+      '4: `bool(order.paid)` is always true here: it is only reached when `order.paid` is true',
     ]);
   });
 
@@ -154,14 +183,14 @@ describe.skipIf(!pythonE2eEnabled)('decided-condition over Python functions', ()
 describe.skipIf(!pythonE2eEnabled)('duplicate-branch over Python functions', () => {
   it('reports equal arms that are not adjacent elif arms, which Ruff SIM114 reports', () => {
     const text = [
-      'def label(code, strict):',
+      'def label(code):',
       '    if code == 1:',
       '        return "low"',
       '    elif code == 2:',
       '        return "low"',
       '    elif code == 3:',
       '        return "mid"',
-      '    elif strict:',
+      '    elif code == 4:',
       '        return "low"',
       '    return "high"',
       '',
@@ -177,9 +206,25 @@ describe.skipIf(!pythonE2eEnabled)('duplicate-branch over Python functions', () 
     ].join('\n');
 
     expect(branches(text)).toEqual([
-      '4 enforceable: The arms for `code == 1` (line 2), `code == 2` (line 4) and `strict` (line 8) have the same body. Merge them into one arm, or change the arm that was meant to differ.',
+      '4 enforceable: The arms for `code == 1` (line 2), `code == 2` (line 4) and `code == 4` (line 8) have the same body. Keep the conditions in order and extract the shared behavior, or change the arm that should differ.',
       '18 enforceable: The arms for `wide` (line 14) and `else` (line 18) have the same body. Merge them into one arm, or change the arm that was meant to differ.',
     ]);
+  });
+
+  it('leaves out an arm behind a condition that may hold at the same time', () => {
+    const text = [
+      'def label(code, strict):',
+      '    if code == 1:',
+      '        return "low"',
+      '    elif code == 3:',
+      '        return "mid"',
+      '    elif strict and code != 4:',
+      '        return "low"',
+      '    return "high"',
+      '',
+    ].join('\n');
+
+    expect(branches(text)).toEqual([]);
   });
 
   it('keeps arms apart when a lambda parameter hides the variable the arm reads', () => {

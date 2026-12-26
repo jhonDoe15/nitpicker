@@ -1,6 +1,7 @@
 //! no-assigning-return-values, no-async-tests and no-pause of eslint-plugin-cypress.
 use super::Found;
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 
 const ASSIGNED: &str = "cypress/no-assigning-return-values";
 const ASYNC: &str = "cypress/no-async-tests";
@@ -39,7 +40,12 @@ pub fn check(view: &View, found: &mut Found) {
         match node.kind() {
             "VariableDeclaration" if found.wants(ASSIGNED) => {
                 if node.nodes("declarations").into_iter().any(is_command_declaration) {
-                    found.report(ASSIGNED, node, "Do not assign the return value of a Cypress command", ASSIGNED_HINT);
+                    found.report(
+                        ASSIGNED,
+                        node,
+                        "Do not assign the return value of a Cypress command",
+                        ASSIGNED_HINT,
+                    );
                 }
             }
             "Identifier" if found.wants(ASYNC) => {
@@ -65,13 +71,18 @@ fn allowed(name: Option<&str>) -> bool {
 }
 
 fn property_name(member: Option<Node>) -> Option<String> {
-    member.and_then(|member| member.node("property")).and_then(|property| property.name()).map(|name| name.into_owned())
+    member
+        .and_then(|member| member.node("property"))
+        .and_then(|property| property.name())
+        .map(Cow::into_owned)
 }
 
 /// `isCypressCommandExpression`: a call or `new` whose callee chain starts at `cy`, unless the command, or the first
 /// command of the chain, is one whose value may be kept.
 fn is_command_expression(expression: Node, variable: Option<&str>) -> bool {
-    let Some(mut object) = expression.node("callee").and_then(|callee| callee.node("object")) else { return false };
+    let Some(mut object) = expression.node("callee").and_then(|callee| callee.node("object")) else {
+        return false;
+    };
     while let Some(callee) = object.node("callee") {
         match callee.node("object") {
             Some(next) => object = next,
@@ -88,24 +99,41 @@ fn is_command_expression(expression: Node, variable: Option<&str>) -> bool {
 
 fn is_assignment(expression: Node, variable: Option<&str>) -> bool {
     if expression.is("ConditionalExpression") {
-        let branch = |key| expression.node(key).is_some_and(|branch| is_assignment(branch, variable));
+        let branch = |key| {
+            expression
+                .node(key)
+                .is_some_and(|branch| is_assignment(branch, variable))
+        };
         return branch("consequent") || branch("alternate");
     }
     is_command_expression(expression, variable)
 }
 
 fn is_command_declaration(declarator: Node) -> bool {
-    let Some(init) = declarator.node("init") else { return false };
-    let name = declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name());
+    let Some(init) = declarator.node("init") else {
+        return false;
+    };
+    let name = declarator
+        .node("id")
+        .filter(|id| id.is("Identifier"))
+        .and_then(|id| id.name());
     is_assignment(init, name.as_deref())
 }
 
 /// Every async `it` or `test` call around a use of `cy` or `Cypress`, outermost first, once for each use.
 fn async_tests(identifier: Node, found: &mut Found) {
-    let mut tests: Vec<Node> = identifier.ancestors().filter(|ancestor| is_async_test(*ancestor)).collect();
+    let mut tests: Vec<Node> = identifier
+        .ancestors()
+        .filter(|ancestor| is_async_test(*ancestor))
+        .collect();
     tests.reverse();
     for test in tests {
-        found.report(ASYNC, test, "Avoid using async functions with Cypress tests", ASYNC_HINT);
+        found.report(
+            ASYNC,
+            test,
+            "Avoid using async functions with Cypress tests",
+            ASYNC_HINT,
+        );
     }
 }
 
@@ -125,8 +153,12 @@ fn is_root_cypress(call: Node) -> bool {
         if !call.is("CallExpression") {
             return false;
         }
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-        let Some(object) = callee.node("object") else { return false };
+        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+            return false;
+        };
+        let Some(object) = callee.node("object") else {
+            return false;
+        };
         if object.is("Identifier") && object.name().as_deref() == Some("cy") {
             return true;
         }

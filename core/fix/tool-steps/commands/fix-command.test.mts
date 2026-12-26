@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkSentence } from '../../test-support/link-sentence.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { failureText, fixSpawn, fixerError, runFixCommand } from './fix-command.mts';
 
 const BASE = {
@@ -141,6 +141,19 @@ describe('failureText', () => {
     expect(failureText({ status: 1, stderr })).toBe('real problem');
     expect(failureText({ status: 1, stderr: 'Picked up JAVA_TOOL_OPTIONS: -Dx=1\n' })).toBe(
       'exit 1',
+    );
+  });
+});
+
+describe('a command executor that returns nothing', () => {
+  it('fails the step with the operation name', () => {
+    const executeFixCommand = () => undefined;
+
+    expect(() => runFixCommand({ ...BASE, args: [], executeFixCommand })).toThrow(
+      'demo-fix failed: the command returned no result',
+    );
+    expect(() => fixSpawn({ ...BASE, executeFixCommand })(process.execPath, [])).toThrow(
+      'demo-fix failed: the command returned no result',
     );
   });
 });

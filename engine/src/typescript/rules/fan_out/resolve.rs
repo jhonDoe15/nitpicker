@@ -1,21 +1,29 @@
-//! `constant-resolution.mts`, `skipped` of `io-origin.mts` and the node helpers the fan-out rules share, on the
-//! ESTree view. `findVariable` is ESLint's: the name looked up along the scope chain at the node.
+//! The name looked up along the scope chain at the node.
+pub use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::syntax::string_value;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
-const TYPE_ONLY_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const TYPE_WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
+const TYPE_ONLY_WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 #[derive(Clone, Copy)]
 pub struct Env<'s, 'a, 'v> {
     pub scopes: &'s Scopes<'a, 'v>,
     pub source: &'s str,
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn unwrap_kinds<'v>(mut node: Node<'v>, kinds: &[&str]) -> Node<'v> {
@@ -49,29 +57,13 @@ pub fn is_function_node(node: Node) -> bool {
     FUNCTIONS.contains(&node.kind())
 }
 
-pub fn string_value(node: Option<Node>) -> Option<String> {
-    let node = node?;
-    if node.is("Literal") {
-        return match node.get("value") {
-            Value::Text(..) => node.text("value").map(|text| text.into_owned()),
-            _ => None,
-        };
-    }
-    if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
-        let quasi = node.nodes("quasis").into_iter().next()?;
-        return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
-            _ => None,
-        };
-    }
-    None
-}
-
 /// `memberName` of `security-values.mts`.
 pub fn member_name(member: Node) -> Option<String> {
     let property = member.node("property");
     if !member.flag("computed") {
-        return property.filter(|property| property.is("Identifier")).and_then(|property| name_of(Some(property)));
+        return property
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| name_of(Some(property)));
     }
     string_value(property)
 }
@@ -100,7 +92,7 @@ pub fn static_key(property: Node) -> Option<String> {
     }
 }
 
-impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
+impl<'s, 'v> Env<'s, '_, 'v> {
     /// `findVariable(context, node, name)?.defs`; `None` when no variable has the name.
     pub fn defs(&self, node: Node<'v>, name: &str) -> Option<Vec<Def<'v>>> {
         let symbol = self.scopes.variable_by_name(name, node.start())?;
@@ -122,7 +114,9 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     }
 
     pub fn text(&self, node: Node) -> &'s str {
-        self.source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+        self.source
+            .get(node.start() as usize..node.end() as usize)
+            .unwrap_or_default()
     }
 
     fn constant_initializer(&self, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
@@ -163,7 +157,11 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     /// `constantNumber`.
     pub fn constant_number(&self, node: Option<Node<'v>>) -> Option<f64> {
         let entry = |node: Option<Node<'v>>, depth: usize, parent: Option<usize>| {
-            let node = if depth > MAX_RESOLVE_DEPTH { None } else { self.resolve_constant(node) };
+            let node = if depth > MAX_RESOLVE_DEPTH {
+                None
+            } else {
+                self.resolve_constant(node)
+            };
             (node, depth, parent)
         };
         let mut entries = vec![entry(node, 0, None)];
@@ -177,18 +175,27 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
         }
         let mut values: Vec<Option<f64>> = vec![None; entries.len()];
         for at in (0..entries.len()).rev() {
-            let operands: Vec<Option<f64>> = (0..entries.len()).filter(|index| entries[*index].2 == Some(at)).map(|index| values[index]).collect();
+            let operands: Vec<Option<f64>> = (0..entries.len())
+                .filter(|index| entries[*index].2 == Some(at))
+                .map(|index| values[index])
+                .collect();
             values[at] = numeric_value(entries[at].0, &operands);
         }
         values[0]
     }
 }
 
-fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+pub fn is_const(definition: &Def) -> bool {
+    definition.kind == DefKind::Variable
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const")
 }
 
-fn operand_nodes(node: Option<Node>) -> Vec<Node> {
+pub fn operand_nodes(node: Option<Node>) -> Vec<Node> {
     let Some(node) = node else { return Vec::new() };
     let operator = node.text("operator");
     if node.is("UnaryExpression") && matches!(operator.as_deref(), Some("-" | "+")) {
@@ -200,7 +207,7 @@ fn operand_nodes(node: Option<Node>) -> Vec<Node> {
     Vec::new()
 }
 
-fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
+pub fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
     let node = node?;
     if node.is("Literal")
         && let Value::Number(value) = node.get("value")
@@ -213,7 +220,11 @@ fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
         return None;
     }
     if node.is("UnaryExpression") {
-        return Some(if node.text("operator").as_deref() == Some("-") { -left } else { left });
+        return Some(if node.text("operator").as_deref() == Some("-") {
+            -left
+        } else {
+            left
+        });
     }
     let right = *numbers.get(1)?;
     if !node.is("BinaryExpression") {

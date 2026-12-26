@@ -1,10 +1,10 @@
-import { KOTLIN_EXCEPTION_RULES } from '../../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
 import {
   COMPILER_DIAGNOSTIC,
   EXCEPTION_KEYS,
   EXCEPTION_PARENT_SEGMENT,
   WINDOWS_SEPARATOR,
 } from '../../../shared/exceptions/validation.mts';
+import { rulesUnreportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { GLOB_PROBLEMS } from '../../../shared/globs/glob-problems.mts';
 import { WORD_CHARACTER } from '../../../shared/messages/exception-sentence.mts';
 import {
@@ -12,18 +12,8 @@ import {
   FUNCTION_REQUIRED_RULES,
   NAME_EXCEPTION_RULES,
 } from '../../../shared/policy.mts';
+import type { PresetId } from '../../../shared/languages/presets.mts';
 import { PACKAGE_EXCEPTION_RULES } from '../../../shared/project-rules/hygiene-rules.mts';
-import { PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../../languages/python/catalog/python-config.mts';
-import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
-import { JAVA_EXCEPTION_RULES } from '../../../languages/java/catalog/java-config.mts';
-import { KOTLIN_DEPRECATED_RULES } from '../../../languages/java/catalog/kotlin/kotlin-settings.mts';
-import { DETEKT_RULE } from '../../../languages/java/catalog/kotlin/kotlin-exceptions.mts';
-import { GO_EXCEPTION_RULES, GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
-import {
-  RUST_EXCEPTION_RULES,
-  RUST_LINT_TOOLS,
-} from '../../../languages/rust/catalog/rust-config.mts';
-import { i18nRuleIds } from '../../../languages/typescript/preset/eslint-config/i18n/i18n-rules.mts';
 import { NITPICKER_RULES, RENAMED_TYPESCRIPT_RULES } from '../validate.mts';
 import {
   ABSOLUTE_PATH,
@@ -33,6 +23,19 @@ import {
   ruleSpellings,
   type JsonSchema,
 } from './schema-parts.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const { java, python, go, rust } = DESCRIPTORS;
+const KOTLIN_EXCEPTION_RULES = java.kotlin.exceptionRules;
+const KOTLIN_DEPRECATED_RULES = java.kotlin.deprecatedRules;
+const DETEKT_RULE = java.kotlin.detektRule;
+const JAVA_TOOLS = java.settings.tools;
+const JAVA_EXCEPTION_RULES = java.settings.exceptionRules;
+const PYTHON_TOP_LEVEL_EXCEPTION_RULES = python.settings.topLevelExceptionRules;
+const GO_EXCEPTION_RULES = go.settings.exceptionRules;
+const GO_LINT_TOOLS = go.settings.lintTools;
+const RUST_EXCEPTION_RULES = rust.settings.exceptionRules;
+const RUST_LINT_TOOLS = rust.settings.lintTools;
 
 const NOT_BLANK = String.raw`\S`;
 
@@ -87,9 +90,11 @@ const entryProperties: Readonly<Record<string, JsonSchema>> = {
   },
 };
 
+const FUNCTION_KEY = 'function';
+
 const narrowings = (
   [
-    ['function', 'functionRule'],
+    [FUNCTION_KEY, 'functionRule'],
     ['name', 'nameRule'],
     ['packages', 'packageRule'],
   ] as const
@@ -108,9 +113,9 @@ const exception = {
     ...narrowings,
     {
       if: { required: ['rule'], properties: { rule: ref('functionRequiredRule') } },
-      then: { required: ['function'] },
+      then: { required: [FUNCTION_KEY] },
     },
-    { not: { required: ['function', 'name'] } },
+    { not: { required: [FUNCTION_KEY, 'name'] } },
   ],
 };
 
@@ -147,7 +152,9 @@ export const pythonTopLevelRestriction = ruleIs({
 });
 
 export const pythonOwnRestriction = ruleIs({
-  not: { enum: ruleSpellings(PYTHON_TOP_LEVEL_EXCEPTION_RULES) },
+  not: {
+    enum: ruleSpellings([...PYTHON_TOP_LEVEL_EXCEPTION_RULES, ...rulesUnreportedBy('python')]),
+  },
 });
 
 const ownGlobChecks = GLOB_PROBLEMS.flatMap(({ pattern }) =>
@@ -156,11 +163,17 @@ const ownGlobChecks = GLOB_PROBLEMS.flatMap(({ pattern }) =>
 
 const javaFinding: JsonSchema = { pattern: `^(?:${JAVA_TOOLS.join('|')})/[\\s\\S]` };
 
+function neverUnreportedBy(preset: PresetId): JsonSchema {
+  return { not: { enum: ruleSpellings(rulesUnreportedBy(preset)) } };
+}
+
 export const javaRestriction = ruleIs({
+  ...neverUnreportedBy('java'),
   anyOf: [{ enum: ruleSpellings(JAVA_EXCEPTION_RULES) }, javaFinding],
 });
 
 export const kotlinRestriction = ruleIs({
+  ...neverUnreportedBy('kotlin'),
   anyOf: [
     { enum: ruleSpellings(KOTLIN_EXCEPTION_RULES) },
     {
@@ -193,9 +206,10 @@ export const pathProblemRestriction: JsonSchema = {
 
 export const typescriptRestrictions: readonly JsonSchema[] = [
   ruleIs({ not: { enum: RENAMED_TYPESCRIPT_RULES } }),
+  ruleIs(neverUnreportedBy('typescript')),
   {
     if: { required: ['rule'], properties: { rule: { pattern: '^formatjs/' } } },
-    then: ruleIs({ enum: i18nRuleIds }),
+    then: ruleIs({ enum: DESCRIPTORS.typescript.settings.i18nRuleIds }),
   },
   {
     if: { required: ['rule'], properties: { rule: ref('nitpickerRule') } },

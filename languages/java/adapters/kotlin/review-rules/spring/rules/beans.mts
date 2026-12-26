@@ -1,4 +1,5 @@
 import { annotationIn, argumentOf } from '../spring-names.mts';
+import { declaresBean } from './inherited/inherited.mts';
 import { has, lockedScope, ownerOf, startupScopes } from '../spring-scopes.mts';
 import {
   AUTOWIRED,
@@ -15,8 +16,8 @@ import {
   POST_PROCESSORS,
   RESOURCE,
   SCOPE,
-  SINGLETON_SCOPES,
   STEREOTYPES,
+  UNSHARED_SCOPES,
   VALUE,
 } from '../spring-types.mts';
 import type {
@@ -80,7 +81,9 @@ const MUTATORS = new Set([
   'minusAssign',
 ]);
 const THIS = /^this\./u;
-const SINGLETON = /"singleton"|SCOPE_SINGLETON/u;
+const SINGLETON =
+  /^(?:""|"singleton"|"application"|(?:[\w.]+\.)?SCOPE_(?:SINGLETON|APPLICATION))$/u;
+const SCOPE_NAMES = new Set([undefined, 'value', 'scopeName']);
 
 function classHas(view: SpringView, declared: ClassFact, fqns: Fqns): boolean {
   return annotationIn(view.resolve, declared.annotations, fqns) !== undefined;
@@ -115,16 +118,30 @@ function beans(view: SpringView): ClassFact[] {
   return view.file.classes.filter((declared) => classHas(view, declared, STEREOTYPES));
 }
 
+function sharedBean(view: SpringView, declared: ClassFact): boolean {
+  const scope = annotationIn(view.resolve, declared.annotations, SCOPE);
+  return (
+    !classHas(view, declared, UNSHARED_SCOPES) &&
+    (scope?.arguments ?? [])
+      .filter(({ name }) => SCOPE_NAMES.has(name))
+      .every(({ text }) => SINGLETON.test(text))
+  );
+}
+
 function immutableBeans(view: SpringView): Reported[] {
-  return beans(view).flatMap((declared) => [
-    ...declared.primaryParameters
-      .filter(({ property }) => property === 'var')
-      .map((parameter) => report('SpringImmutableBeans', parameter, declared.qualified)),
-    ...view
-      .memberPropertiesOf(declared.qualified)
-      .filter((property) => property.var && !has(view, property, PERSISTENCE_INJECTION))
-      .map((property) => report('SpringImmutableBeans', property, declared.qualified)),
-  ]);
+  return beans(view).flatMap((declared) => {
+    const shared = sharedBean(view, declared);
+    return [
+      ...declared.primaryParameters
+        .filter(({ property }) => shared && property === 'var')
+        .map((parameter) => report('SpringImmutableBeans', parameter, declared.qualified)),
+      ...view
+        .memberPropertiesOf(declared.qualified)
+        .filter((property) => shared || property.owner !== declared.qualified)
+        .filter((property) => property.var && !has(view, property, PERSISTENCE_INJECTION))
+        .map((property) => report('SpringImmutableBeans', property, declared.qualified)),
+    ];
+  });
 }
 
 const BEAN_LOOKUPS = new Set([
@@ -213,7 +230,9 @@ function configurationAnnotations(view: SpringView): Reported[] {
     const boot = annotationIn(view.resolve, declared.annotations, BOOT_APPLICATION);
     const scan = annotationIn(view.resolve, declared.annotations, COMPONENT_SCAN);
     const lite =
-      configuration !== undefined && argumentOf(configuration, 'proxyBeanMethods') !== 'false';
+      configuration !== undefined &&
+      argumentOf(configuration, 'proxyBeanMethods') !== 'false' &&
+      declaresBean(view, declared);
     const scanned =
       scan !== undefined ||
       (boot !== undefined &&
@@ -228,14 +247,6 @@ function configurationAnnotations(view: SpringView): Reported[] {
   });
 }
 
-function singletonBean(view: SpringView, declared: ClassFact): boolean {
-  const scope = annotationIn(view.resolve, declared.annotations, SCOPE);
-  return (
-    !classHas(view, declared, SINGLETON_SCOPES) &&
-    (scope === undefined || scope.arguments.some(({ text }) => SINGLETON.test(text)))
-  );
-}
-
 function mutates(view: SpringView, invocation: InvocationFact, name: string): boolean {
   const target = view.receiverOf(invocation);
   if (target?.text === undefined || target.text.replace(THIS, '') !== name) {
@@ -247,7 +258,7 @@ function mutates(view: SpringView, invocation: InvocationFact, name: string): bo
 function collectionState(view: SpringView): Reported[] {
   const startup = startupScopes(view);
   return beans(view)
-    .filter((declared) => singletonBean(view, declared))
+    .filter((declared) => sharedBean(view, declared))
     .flatMap((declared) =>
       view
         .memberPropertiesOf(declared.qualified)

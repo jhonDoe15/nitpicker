@@ -6,18 +6,19 @@ import {
   withConfiguredTimeout,
 } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { resolveHeadPolicy } from '../../../shared/head-policy.mts';
-import { withHeadCheckoutFacts } from '../../../languages/typescript/preset/head-policy.mts';
 import { describeConfigOverrides, readConfigFile } from '../../configuration/config.mts';
 import { baseConfigCoveringHead } from '../base-config/base-coverage.mts';
-import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
-import { presetReady } from '../../languages/language-table.mts';
-import { withBaseTestRunner as untypedWithBaseTestRunner } from '../../../languages/typescript/preset/diff/base-runner.mts';
+import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { configureAnalyzers } from '../../configuration/configure-analyzers.mts';
+import { DEFAULT_PRESET, presetReady } from '../../languages/language-table.mts';
 import { applyRunProfile, withoutTestRun } from '../../quick/profile.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
-import { objectOf, textOf } from '../../../shared/values/readers.mts';
+import { messageOf, objectOf, textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Warn = (message: string) => unknown;
 
@@ -65,12 +66,9 @@ type BaseRunnerContext = {
 };
 
 function withBaseTestRunner(setup: object, context: BaseRunnerContext): object {
-  const result: unknown = callUntyped(untypedWithBaseTestRunner, setup, context);
-  return objectOf(result) ?? {};
+  const result: unknown = callUntyped(typescriptRuntime.withBaseTestRunner, setup, context);
+  return present(objectOf(result));
 }
-
-const configuredTimeout: (analyzer: Analyzer, timeouts: object | undefined) => Analyzer =
-  withConfiguredTimeout;
 
 function readBaseConfig(
   baseProjectRoot: string,
@@ -83,9 +81,7 @@ function readBaseConfig(
   try {
     return readConfigFile(baseProjectRoot, { overlay });
   } catch (error) {
-    const reason = textOf(
-      withoutTroubleshooting(error instanceof Error ? error.message : String(error)),
-    );
+    const reason = textOf(withoutTroubleshooting(messageOf(error)));
     warn(
       `The base's ${CONFIG_FILE_NAME} cannot be applied (${reason}); the base is analysed with the head config.`,
     );
@@ -113,7 +109,7 @@ export function baseSetupResolver(
 export function createBaseSetupResolver(
   options: ResolverOptions,
 ): (snapshot: BaseSnapshot) => object {
-  const headPolicy: unknown = options.headPolicy ?? {};
+  const headPolicy = options.headPolicy ?? {};
   const warn: Warn = options.warn ?? (() => undefined);
   const configured = configuredBaseSetup({ ...options, headPolicy, warn });
   return (snapshot) =>
@@ -162,7 +158,7 @@ function readyBaseConfig(
     return baseConfig;
   }
   warn(
-    `The base's ${CONFIG_FILE_NAME} names the ${String(baseConfig.preset)} preset, which this run does not load; the base is analysed with the head config.`,
+    `The base's ${CONFIG_FILE_NAME} names the ${baseConfig.preset ?? DEFAULT_PRESET} preset, which this run does not load; the base is analysed with the head config.`,
   );
   return undefined;
 }
@@ -173,7 +169,7 @@ function withoutTimeouts(config: NitpickerConfig): NitpickerConfig {
 
 function sameMode(base: ProfiledAnalyzer, head: Analyzer): ProfiledAnalyzer {
   return head['quick'] === true && base.quick !== true
-    ? (withoutTestRun([base]).analyzers[0] ?? base)
+    ? present(withoutTestRun([base]).analyzers[0])
     : base;
 }
 
@@ -188,13 +184,13 @@ function measuredBase({
 }: MeasuredBase): object {
   const measured = withoutTimeouts(baseConfigCoveringHead(baseConfig, headConfig));
   const baseHeadPolicy: unknown = callUntyped(
-    withHeadCheckoutFacts,
+    typescriptRuntime.withHeadCheckoutFacts,
     resolveHeadPolicy(measured),
     objectOf(headPolicy),
   );
   const configured = new Map(
     applyRunProfile(
-      configureAll(presetAnalyzers(measured, injectedAnalyzers, environment), measured, {
+      configureAnalyzers(presetAnalyzers(measured, injectedAnalyzers, environment), measured, {
         headPolicy: baseHeadPolicy,
         environment,
       }),
@@ -207,7 +203,7 @@ function measuredBase({
       const found = configured.get(analyzer.name);
       return found === undefined
         ? analyzer
-        : configuredTimeout(sameMode(found, analyzer), timeouts);
+        : withConfiguredTimeout(sameMode(found, analyzer), timeouts);
     }),
     headPolicy: baseHeadPolicy,
     configOverrides: describeConfigOverrides(measured),

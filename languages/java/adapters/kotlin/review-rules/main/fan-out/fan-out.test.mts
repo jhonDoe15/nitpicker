@@ -5,8 +5,9 @@ import {
   enforceable,
   stableIdentities,
   fixtureProject,
-} from './fan-out-support.mts';
-import { FAN_OUT_MESSAGES, fanOutMessage } from './fan-out.mts';
+} from './test-support/fan-out-support.mts';
+import { FAN_OUT_MESSAGES } from '../../../scan/fan-out/fan-out-messages.mts';
+import { fanOutMessage } from './fan-out.mts';
 
 const { files, coverage, lineOf, run, findingAt } = fixtureProject(
   'kotlin-fan-out-project',

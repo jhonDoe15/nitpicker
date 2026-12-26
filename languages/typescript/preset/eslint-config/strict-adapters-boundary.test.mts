@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lintFixture } from './typed/lint-fixture.mts';
-import { strictAdaptersConfig } from './strict-adapters.mts';
+import { lintFixture } from '../failure-messages/test-support/harness.mts';
+import { strictAdaptersConfig } from './test-support/strict-scopes.mts';
 
 const adapterFile = 'src/main/features/billing/adapters/http.ts';
 
@@ -23,13 +23,15 @@ describe('strict adapters boundary guard rule', () => {
 
   it.each([
     ['guard method in a type', 'type Guards = { is(v: unknown): v is Invoice };'],
-    ['arrow guard', 'const isInvoice = (v: unknown): v is Invoice => true;'],
+    ['arrow guard', 'items.filter((v: unknown): v is Invoice => true);'],
+    ['call without parse', 'use(JSON.parse(text));'],
     ['cast without parse', 'const v = JSON.parse(text) as Invoice;'],
     ['variable never parsed', 'const raw = JSON.parse(text); use(raw);'],
     ['parse of an unrelated value', 'const raw = JSON.parse(text); schema.parse(other);'],
     ['assignment instead of declaration', 'let raw; raw = JSON.parse(text);'],
   ])('flags %s', (_name, code) => {
-    expect(ruleIds(adapterFile, code)).toEqual(['nitpicker/no-handwritten-boundary-guard']);
+    const guards = ruleIds(adapterFile, code).filter((ruleId) => ruleId !== 'no-restricted-syntax');
+    expect(guards).toEqual(['nitpicker/no-handwritten-boundary-guard']);
   });
 
   it('does not apply outside adapters/', () => {

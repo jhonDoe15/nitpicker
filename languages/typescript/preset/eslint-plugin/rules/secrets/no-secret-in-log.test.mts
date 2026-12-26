@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-secret-in-log.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
 
 const logged = (name: string) => ({ messageId: 'secretInLog', data: { name: `\`${name}\`` } });
 
-tester.run('no-secret-in-log', rule, {
+tester.run('no-secret-in-log', {
   valid: [
     'logger.info("token refreshed");',
     'logger.info({ hasToken: true });',
@@ -31,6 +30,13 @@ tester.run('no-secret-in-log', rule, {
     'logger.info(redactedPassword);',
     'logger.info(nextToken, pageToken, continuationToken, cancellationToken);',
     'console.log(await load());',
+    'getLogger().info(token);',
+    'new Widget(token);',
+    'handlers[index].info(token);',
+    'registry[kind](token);',
+    'logger.info({ [field]: pw });',
+    'logger.info(make()(token));',
+    'logger.info(token === expected);',
   ].map((code) => ({ filename, code })),
   invalid: [
     { code: 'logger.info(csrfToken);', errors: [logged('csrfToken')] },
@@ -51,5 +57,14 @@ tester.run('no-secret-in-log', rule, {
     { code: `throw new Error(\`bad \${password}\`);`, errors: [logged('password')] },
     { code: 'process.stderr.write(token);', errors: [logged('token')] },
     { code: 'req.log.info(sessionToken ?? "none");', errors: [logged('sessionToken')] },
+    { code: 'logger.info({ ["password"]: pw });', errors: [logged('"password"')] },
+    { code: 'logger.info({ "password": pw });', errors: [logged('"password"')] },
+    { code: 'logger.info(ready && token);', errors: [logged('token')] },
+    { code: 'logger.info(ready ? token : "none");', errors: [logged('token')] },
   ].map((test) => ({ filename, ...test })),
+});
+
+tester.run('no-secret-in-log: values returned by calls on calls', {
+  valid: ['logger.info(mask().hide(token));'],
+  invalid: [],
 });

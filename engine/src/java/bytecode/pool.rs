@@ -13,7 +13,7 @@ pub type Read<T> = Result<T, Malformed>;
 const TRUNCATED: Malformed = Malformed("truncated class file");
 
 /// A field or method reference of an instruction or a method handle.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Member {
     pub owner: Arc<str>,
     pub name: Arc<str>,
@@ -91,7 +91,17 @@ impl<'a> Pool<'a> {
     pub fn new(data: &'a [u8]) -> Read<Pool<'a>> {
         let (offsets, texts, members) = (Vec::new(), Vec::new(), Vec::new());
         let (dynamics, calls, bootstrap) = (Vec::new(), Vec::new(), Vec::new());
-        let mut pool = Pool { data, offsets, texts, members, dynamics, calls, dynamic: false, bootstrap, header: 0 };
+        let mut pool = Pool {
+            data,
+            offsets,
+            texts,
+            members,
+            dynamics,
+            calls,
+            dynamic: false,
+            bootstrap,
+            header: 0,
+        };
         if pool.i2(6)? > MAX_MAJOR {
             return Err(Malformed("unsupported class file version"));
         }
@@ -150,11 +160,18 @@ impl<'a> Pool<'a> {
 
     /// The offset just after the tag of an entry; `ClassReader.cpInfoOffsets`.
     pub fn entry(&self, index: u16) -> Read<usize> {
-        self.offsets.get(usize::from(index)).map(|offset| *offset as usize).ok_or(Malformed("constant pool index out of range"))
+        self.offsets
+            .get(usize::from(index))
+            .map(|offset| *offset as usize)
+            .ok_or(Malformed("constant pool index out of range"))
     }
     fn tag(&self, index: u16) -> Read<u8> {
         let offset = self.entry(index)?;
-        if offset == 0 { Err(Malformed("unusable constant pool entry")) } else { self.u1(offset - 1) }
+        if offset == 0 {
+            Err(Malformed("unusable constant pool entry"))
+        } else {
+            self.u1(offset - 1)
+        }
     }
 
     /// `ClassReader.readUTF8`: the string whose pool index is stored at `at`; index 0 and offset 0 mean none.
@@ -163,7 +180,10 @@ impl<'a> Pool<'a> {
         if at == 0 || index == 0 {
             return Ok(None);
         }
-        let cell = self.texts.get(usize::from(index)).ok_or(Malformed("constant pool index out of range"))?;
+        let cell = self
+            .texts
+            .get(usize::from(index))
+            .ok_or(Malformed("constant pool index out of range"))?;
         if let Some(text) = cell.get() {
             return Ok(Some(text.clone()));
         }
@@ -187,13 +207,21 @@ impl<'a> Pool<'a> {
 
     /// The field or method reference at a pool index.
     pub fn member(&self, index: u16) -> Read<Arc<Member>> {
-        let cell = self.members.get(usize::from(index)).ok_or(Malformed("constant pool index out of range"))?;
+        let cell = self
+            .members
+            .get(usize::from(index))
+            .ok_or(Malformed("constant pool index out of range"))?;
         if let Some(member) = cell.get() {
             return Ok(member.clone());
         }
         let at = self.entry(index)?;
         let pair = self.entry(self.u2(at + 2)?)?;
-        let member = Member { owner: self.class(at)?, name: self.text(pair)?, desc: self.text(pair + 2)?, interface: self.tag(index)? == 11 };
+        let member = Member {
+            owner: self.class(at)?,
+            name: self.text(pair)?,
+            desc: self.text(pair + 2)?,
+            interface: self.tag(index)? == 11,
+        };
         Ok(cell.get_or_init(|| Arc::new(member)).clone())
     }
 
@@ -212,7 +240,10 @@ impl<'a> Pool<'a> {
             7 => Const::Class(self.text(at)?),
             8 => Const::Text(self.text(at)?),
             16 => Const::MethodType(self.text(at)?),
-            15 => Const::Handle(Handle { tag: self.u1(at)?, member: self.member(self.u2(at + 1)?)? }),
+            15 => Const::Handle(Handle {
+                tag: self.u1(at)?,
+                member: self.member(self.u2(at + 1)?)?,
+            }),
             17 => {
                 let cell = &self.dynamics[usize::from(index)];
                 if let Some(dynamic) = cell.get() {
@@ -223,7 +254,12 @@ impl<'a> Pool<'a> {
                 }
                 let pair = self.entry(self.u2(at + 2)?)?;
                 let (bootstrap, arguments) = self.bootstrap_method(self.u2(at)?, depth + 1)?;
-                let dynamic = Dynamic { name: self.text(pair)?, desc: self.text(pair + 2)?, bootstrap, arguments };
+                let dynamic = Dynamic {
+                    name: self.text(pair)?,
+                    desc: self.text(pair + 2)?,
+                    bootstrap,
+                    arguments,
+                };
                 Const::Dynamic(cell.get_or_init(|| Arc::new(dynamic)).clone())
             }
             _ => return Err(Malformed("constant of an unknown kind")),
@@ -232,12 +268,17 @@ impl<'a> Pool<'a> {
 
     /// The handle and the arguments of an entry of the `BootstrapMethods` attribute.
     pub fn bootstrap_method(&self, entry: u16, depth: u8) -> Read<(Handle, Vec<Const>)> {
-        let at = *self.bootstrap.get(usize::from(entry)).ok_or(Malformed("bootstrap method out of range"))?;
+        let at = *self
+            .bootstrap
+            .get(usize::from(entry))
+            .ok_or(Malformed("bootstrap method out of range"))?;
         let Const::Handle(handle) = self.constant_within(self.u2(at)?, depth)? else {
             return Err(Malformed("bootstrap method is not a handle"));
         };
         let count = usize::from(self.u2(at + 2)?);
-        let arguments = (0..count).map(|position| self.constant_within(self.u2(at + 4 + 2 * position)?, depth)).collect::<Read<_>>()?;
+        let arguments = (0..count)
+            .map(|position| self.constant_within(self.u2(at + 4 + 2 * position)?, depth))
+            .collect::<Read<_>>()?;
         Ok((handle, arguments))
     }
 }

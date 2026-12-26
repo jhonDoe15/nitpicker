@@ -45,7 +45,7 @@ function runJava(projectRoot: string, options: DuplicateOptions): void {
 }
 
 function readJava(reportRoot: string, projectRoot?: string): JavaFinding[] {
-  return findingsOf(callUntyped(readDuplicateFindings, reportRoot, { projectRoot }));
+  return readDuplicateFindings(reportRoot, { projectRoot });
 }
 
 function readKotlin(reportRoot: string, projectRoot?: string): JavaFinding[] {
@@ -184,6 +184,17 @@ describe('duplicates in Java sources', () => {
 
     expect(clones(projectRoot).map(({ path: file }) => file)).toEqual([
       'src/main/java/demo/One.java',
+    ]);
+  });
+
+  it('searches a source folder that is the project folder', () => {
+    const files = {
+      'demo/One.java': javaFile('One', '', BODY),
+      'demo/Two.java': javaFile('Two', '', BODY),
+    };
+
+    expect(clones(project(files, { sourceRoots: [''] })).map(({ path: file }) => file)).toEqual([
+      'demo/One.java',
     ]);
   });
 

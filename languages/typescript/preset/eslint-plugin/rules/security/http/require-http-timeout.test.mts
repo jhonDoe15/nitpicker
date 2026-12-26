@@ -1,11 +1,9 @@
-import { ruleModule, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as requireHttpTimeout } from './require-http-timeout.mts';
-import { withoutFixes } from '../../../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const missing = (call: string) => [{ messageId: 'noTimeout', data: { call } }];
 
-tester.run('require-http-timeout', withoutFixes(ruleModule(requireHttpTimeout)), {
+tester.runWithoutFixes('require-http-timeout', {
   valid: [
     'let n = 1; n = 2; export default n;',
     'export const get = (url) => fetch(url, { signal: AbortSignal.timeout(10_000) });',
@@ -123,17 +121,58 @@ tester.run('require-http-timeout', withoutFixes(ruleModule(requireHttpTimeout)),
   ],
 });
 
-tester.run(
-  'require-http-timeout with fetch turned off',
-  withoutFixes(ruleModule(requireHttpTimeout)),
-  {
-    valid: [{ code: 'export const get = (url) => fetch(url);', options: [{ fetch: false }] }],
-    invalid: [
-      {
-        code: 'import axios from "axios"; export const get = (url) => axios.get(url);',
-        options: [{ fetch: false }],
-        errors: missing('axios.get()'),
-      },
-    ],
-  },
-);
+tester.runWithoutFixes('require-http-timeout with fetch turned off', {
+  valid: [{ code: 'export const get = (url) => fetch(url);', options: [{ fetch: false }] }],
+  invalid: [
+    {
+      code: 'import axios from "axios"; export const get = (url) => axios.get(url);',
+      options: [{ fetch: false }],
+      errors: missing('axios.get()'),
+    },
+  ],
+});
+
+const AXIOS = 'import axios from "axios"; ';
+
+tester.runWithoutFixes('require-http-timeout on less direct clients', {
+  valid: [
+    'export const get = (text) => fetch(`data:text/plain,${text}`);',
+    'import axios from "axios"; export const get = (url) => axios({ url, timeout: 5000 });',
+    'import http from "node:http"; export const get = (url) => http.get("http://api.test").setTimeout(5000);',
+    'import { Agent, setGlobalDispatcher } from "undici"; setGlobalDispatcher(new Agent({ headersTimeout: 5000 })); export const get = (url) => fetch(url);',
+  ],
+  invalid: [
+    {
+      code: 'import http from "node:http"; export const get = (url) => http.get("http://api.test").end();',
+      errors: missing('http.get()'),
+    },
+    {
+      code: 'import fetch from "cross-fetch"; export const get = (url) => fetch(url);',
+      errors: missing('fetch()'),
+    },
+    {
+      code: 'export const get = (url) => require("axios").get(url);',
+      errors: missing('axios.get()'),
+    },
+    {
+      code: `${AXIOS}const options = { baseURL: "/api" }; options.timeout = undefined; export const get = (url) => axios.get(url, options);`,
+      errors: missing('axios.get()'),
+    },
+    {
+      code: 'import { setGlobalDispatcher } from "undici"; setGlobalDispatcher(sharedAgent); export const get = (url) => fetch(url);',
+      errors: missing('fetch()'),
+    },
+    {
+      code: 'import { Agent, setGlobalDispatcher } from "undici"; setGlobalDispatcher(new Agent()); export const get = (url) => fetch(url);',
+      errors: missing('fetch()'),
+    },
+    {
+      code: `${AXIOS}export const client = wrap(axios.create());`,
+      errors: missing('axios.create()'),
+    },
+    {
+      code: `${AXIOS}const client = axios.create(); export const get = (url) => client.get(url, { timeout: 5000 }); export default client;`,
+      errors: missing('axios.create()'),
+    },
+  ],
+});

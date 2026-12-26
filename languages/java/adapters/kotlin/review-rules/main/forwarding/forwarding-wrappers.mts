@@ -3,11 +3,8 @@ import type { FunctionFact, KotlinFile } from '../../typed/kotlin-fact-types.mts
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { Declaration } from '../unused-options/unused-option-types.mts';
 import { compactType, grouping } from '../../kotlin-facts.mts';
-import { forwardsArguments, isPlainForwarder } from './forwarding-shape.mts';
-import {
-  declaredNames as untypedDeclaredNames,
-  springManagedOwner as untypedManagedOwner,
-} from '../../spring/spring-names.mts';
+import { forwardsArguments, isPlainForwarder, type Forwarder } from './forwarding-shape.mts';
+import { declaredNames, springManagedOwner } from '../../spring/spring-names.mts';
 import {
   declarationOf,
   functionKind,
@@ -18,10 +15,6 @@ import {
 type Owners = { kinds: Map<string, string>; managed: (owner: string) => boolean };
 type Target = { fn: FunctionFact; declaration: Declaration };
 type TargetIndex = { targets: Map<string, Target[]>; typeAliases: Set<string> };
-
-const declaredNames: (files: KotlinFile[]) => Set<string> = untypedDeclaredNames;
-const springManagedOwner: (file: KotlinFile, declared: Set<string>) => (owner: string) => boolean =
-  untypedManagedOwner;
 
 const MESSAGE = `This function only passes its parameters, in order, to another function. Call that function directly where this one is used and delete the wrapper. Factories named of or from and copies such as List.copyOf are allowed.`;
 const SKIPPED_NAMES = new Set(['main', 'valueOf', 'fromString', 'of', 'from', 'invoke', 'copy']);
@@ -44,14 +37,13 @@ function isStaticLike(fn: FunctionFact, owners: Owners): boolean {
   return STATIC_OWNERS.has(owners.kinds.get(fn.owner) ?? '') && !owners.managed(fn.owner);
 }
 
-function candidate(fn: FunctionFact, owners: Owners): boolean {
+function candidate(fn: FunctionFact, owners: Owners): fn is Forwarder {
   return isPlainForwarder(fn, SKIPPED_NAMES) && isStaticLike(fn, owners);
 }
 
-function passesInOrder(fn: FunctionFact): boolean {
+function passesInOrder(fn: Forwarder): boolean {
   const { forward } = fn;
   return (
-    forward !== undefined &&
     !forward.typeArguments &&
     !COPY_PREFIX.test(forward.name) &&
     forwardsArguments(fn) &&
@@ -90,14 +82,11 @@ function sameSignature(fn: FunctionFact, target: FunctionFact): boolean {
 }
 
 function forwardsTo(
-  fn: FunctionFact,
+  fn: Forwarder,
   file: KotlinFile,
   { targets, typeAliases }: TargetIndex,
 ): boolean {
   const { forward } = fn;
-  if (forward === undefined) {
-    return false;
-  }
   const { qualifier } = forward;
   const named = (targets.get(forward.name) ?? []).filter(({ declaration }) =>
     reaches({ file, qualifier, typeAliases }, declaration),

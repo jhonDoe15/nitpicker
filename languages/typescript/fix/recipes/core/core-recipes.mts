@@ -20,7 +20,7 @@ function isPlan(value: unknown): value is Plan {
   return typeof value === 'function';
 }
 
-function loadedPlan({ module, name }: CoreFacts): Plan {
+export function loadedPlan({ module, name }: CoreFacts): Plan {
   const recipe: unknown = fieldOf(require(`./${module}${EXTENSION}`), name);
   const plan = fieldOf(recipe, 'plan');
   if (!isPlan(plan)) {

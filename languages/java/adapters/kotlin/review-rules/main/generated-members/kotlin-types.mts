@@ -47,13 +47,14 @@ export function resolveKotlinClass(
   name: string,
   { classes, file, owner }: { classes: ClassIndex; file: KotlinFile; owner: string },
 ): string | undefined {
-  const parts = name.replaceAll(/\s+/gu, '').split('.');
-  if (parts.length > 1 && classes.has(parts.join('.'))) {
-    return parts.join('.');
+  const written = name.replaceAll(/\s+/gu, '');
+  const first = written.replace(/\..*$/u, '');
+  const rest = written.slice(first.length);
+  if (rest !== '' && classes.has(written)) {
+    return written;
   }
-  const rest = parts.slice(1);
-  return baseCandidates(parts[0] ?? '', file, owner)
-    .map((base) => [base, ...rest].join('.'))
+  return baseCandidates(first, file, owner)
+    .map((base) => `${base}${rest}`)
     .find((qualified) => classes.has(qualified));
 }
 

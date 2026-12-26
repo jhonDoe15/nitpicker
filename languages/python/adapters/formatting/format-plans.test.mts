@@ -2,11 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../test-support/scratch.mts';
-import { formatterPlan as untypedPlan } from './format-command.mts';
+import { projectConfigFor } from './format-options.mts';
+import { formatterPlan } from './format-command.mts';
 
 type Row = Readonly<Record<string, unknown>>;
-
-const formatterPlan: (settings: Row) => { options: string[]; command: string } = untypedPlan;
 
 const scratch = createScratch();
 
@@ -47,6 +46,39 @@ const blackPlan = (root: string, settings: Row) =>
     targetVersion: 'py310',
     ...settings,
   });
+
+describe('a formatter nitpicker does not run', () => {
+  it('is refused by name', () => {
+    expect(() => formatterPlan({ formatter: 'yapf', policyRoot: '.', root: '.' })).toThrow(
+      new Error('Unknown formatter: yapf'),
+    );
+  });
+});
+
+describe('the project config the fix command reads', () => {
+  it.each([
+    ['ruff', 'ruff.toml', 'line-length = 120\n'],
+    ['black', 'pyproject.toml', '[tool.black]\nline-length = 120\n'],
+  ])('is the one of %s', (formatter, file, text) => {
+    const root = project({ [file]: text });
+
+    const { wins, ...choice } = projectConfigFor({
+      formatter,
+      precedence: ['project'],
+      policyRoot: root,
+    });
+
+    expect([choice.optedIn, choice.project?.file, choice.project?.set, wins('lineLength')]).toEqual(
+      [true, path.join(root, file), { lineLength: 120 }, true],
+    );
+  });
+
+  it('is refused for a formatter nitpicker does not run', () => {
+    expect(() =>
+      projectConfigFor({ formatter: 'yapf', precedence: undefined, policyRoot: '.' }),
+    ).toThrow(new Error('Unknown formatter: yapf'));
+  });
+});
 
 describe('ruff without an opt-in', () => {
   it('ignores the project config and passes every option, the formatter defaults included', () => {

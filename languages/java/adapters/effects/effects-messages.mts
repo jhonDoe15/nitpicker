@@ -1,7 +1,10 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
+import { STATE_MESSAGES } from './messages/state.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
-import { RACE_MESSAGES } from './messages/races.mts';
+import { RANGE_MESSAGES } from './messages/ranges/ranges.mts';
+import { TRANSACTION_MESSAGES } from './messages/transactions.mts';
 import { callPath, code } from './messages/text.mts';
 import type { Language } from '../reuse/source/jvm-source-types.mts';
 import type {
@@ -18,8 +21,8 @@ import type {
   ReactiveFact,
   RetryWriteFact,
   RowsChangedFact,
-  StaleRetryFact,
 } from './messages/message-facts.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export { callPath };
 
@@ -136,7 +139,7 @@ function remoteUnderLock({ method, scope, holder, path }: HeldCallFact): string 
   ].join(' ');
 }
 
-const IDEMPOTENT_FORMS: Readonly<Record<string, string>> = {
+const IDEMPOTENT_FORMS: Readonly<Record<RetryWriteFact['write'], string>> = {
   payment:
     'Pass a stable idempotency key derived from the request (`RequestOptions.builder().setIdempotencyKey(...)`)',
   insert:
@@ -147,14 +150,14 @@ const IDEMPOTENT_FORMS: Readonly<Record<string, string>> = {
 
 function retryWrite({ method, scope, holder, write, path }: RetryWriteFact): string {
   return [
-    `${IDEMPOTENT_FORMS[write] ?? ''}, or retry only the read:`,
+    `${IDEMPOTENT_FORMS[write]}, or retry only the read:`,
     `${code(`${method}()`)} ${callPath(path)} inside ${heldScope(scope, holder)},`,
     'and when a call times out after the other side accepted the write, the retry makes it again.',
   ].join(' ');
 }
 
 function dualWrite({ method, form, write, path }: DualWriteFact): string {
-  const where = `${code(`${method}()`)} writes with ${code(write.at(-1) ?? '')} and publishes`;
+  const where = `${code(`${method}()`)} writes with ${code(present(write.at(-1)))} and publishes`;
   const outbox = [
     'Write the message to an outbox table in the same transaction and let a relay publish it',
     '(or use change data capture or a database-backed queue):',
@@ -172,7 +175,7 @@ function dualWrite({ method, form, write, path }: DualWriteFact): string {
   ].join(' ');
 }
 
-const BATCH_FIELDS: Readonly<Record<string, string>> = {
+const BATCH_FIELDS: Readonly<Record<GraphqlFact['framework'], string>> = {
   spring: '`@BatchMapping` (one call for all parents) or a registered `DataLoader`',
   dgs: 'a `@DgsDataLoader` (one call for all parents) read through `DataLoader.load`',
 };
@@ -180,7 +183,7 @@ const BATCH_FIELDS: Readonly<Record<string, string>> = {
 function graphqlField({ method, framework, kind, path }: GraphqlFact): string {
   const target = kind === REMOTE ? 'requests' : 'queries';
   return [
-    `Batch this field with ${BATCH_FIELDS[framework] ?? ''}, or read the value from the parent object:`,
+    `Batch this field with ${BATCH_FIELDS[framework]}, or read the value from the parent object:`,
     `${code(`${method}()`)} ${callPath(path)} once per parent object, so a list of N parents`,
     `sends N ${target}, and nothing in the code looks like a loop.`,
   ].join(' ');
@@ -246,21 +249,6 @@ function existence({ method, form, origin }: ExistenceFact): string {
   ].join(' ');
 }
 
-function staleRetry({ method, scope, object, write }: StaleRetryFact): string {
-  const where =
-    scope === '@Retryable'
-      ? 'is retried by `@Retryable` after an optimistic-lock conflict but takes the object to save as a parameter'
-      : `retries after an optimistic-lock conflict (${scope}) but sends an object that was read or built outside` +
-        ' the retry';
-  return [
-    'Re-read the row by id and re-apply the change inside the retried scope',
-    '(`Mono.defer { findById(id).map(change).flatMap(save) }`, a loop that loads the row on each attempt,',
-    `or a \`@Retryable\` method that takes the id): ${code(`${method}()`)} ${where},`,
-    `then calls ${code(write)} with ${code(object)}, which keeps the old version,`,
-    'so every attempt fails the same way.',
-  ].join(' ');
-}
-
 function asyncBlocking({ method, wrapper, path }: AsyncBlockingFact): string {
   return [
     'Submit the work to an executor (`executor.submit`, `supplyAsync(..., executor)`),',
@@ -290,10 +278,22 @@ export const EFFECTS_MESSAGES = {
   [effectsRules.ROWS_CHANGED_IN_MEMORY]: rowsChanged,
   [effectsRules.ENTITY_LOADED_FOR_ONE_COLUMN]: oneColumn,
   [effectsRules.ENTITY_LOADED_FOR_EXISTENCE]: existence,
-  [effectsRules.RETRY_WITH_STALE_OBJECT]: staleRetry,
-  ...RACE_MESSAGES,
+  ...RANGE_MESSAGES,
+  ...TRANSACTION_MESSAGES,
   [effectsRules.ASYNC_METHOD_DOES_BLOCKING_WORK]: asyncBlocking,
   [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,
   ...JOB_MESSAGES,
   ...DELETED_MESSAGES,
+  ...STATE_MESSAGES,
 };
+
+export function effectsMessage(
+  rule: string,
+  fact: unknown,
+  language: Language,
+): string | undefined {
+  const describe: unknown = Reflect.get(EFFECTS_MESSAGES, rule);
+  return typeof describe === 'function'
+    ? textOf(Reflect.apply(describe, undefined, [fact, language]))
+    : undefined;
+}

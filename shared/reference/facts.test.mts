@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { docsRootUrl, docsUrl } from '../messages/docs-url.mts';
-import { ruleEntry } from './entry.mts';
+import { exceptionSnippet, ruleEntry } from './entry.mts';
+import { FIX_STATUS, fixStatusIn, fixText } from './fix-status.mts';
 import type { EntryFields, RuleEntry } from './typed/entry-types.mts';
 import {
   allowedText,
@@ -81,6 +82,7 @@ describe('entryFacts', () => {
         samples: ['structure/function-lines-limit'],
         builds: { java: ['gradle', 'maven'] },
         scope: 'Main sources.',
+        versions: '`orm` `<1.0.0`: a find joins.',
         allowedIn: { java: 'Split it into methods.' },
         example: { code: 'run();', language: 'java' },
         forms: [
@@ -98,6 +100,7 @@ describe('entryFacts', () => {
       'Analyzers',
       'Builds',
       'Scope',
+      'Library versions',
       'Why it is on',
       'Allowed form',
       'Allowed form in Java',
@@ -182,5 +185,40 @@ describe('entryLinks and linkUrl', () => {
     expect(linkUrl(guide, docsRootUrl())).toBe(docsUrl('spec/checks.md', 'structure'));
     expect(linkUrl(documentation)).toBe('https://example.com/rule');
     expect(linkUrl(guide)).toBeUndefined();
+  });
+});
+
+describe('text without a published target', () => {
+  it('names a build it has no title for by its id', () => {
+    const facts = entryFacts(
+      ruleEntry({ ...BASE, analyzers: { java: ['pmd'] }, builds: { java: ['ant'] } }),
+    );
+
+    expect(facts.filter(({ label }) => label === 'Builds')).toEqual([
+      { label: 'Builds', text: 'ant' },
+    ]);
+  });
+
+  it('keeps only the label of a relative link when there is no docs root', () => {
+    expect(plainText('See [the guide](docs/a.md#b).', undefined)).toBe('See the guide.');
+  });
+
+  it('prefers a url and has none for a target without a path', () => {
+    expect(linkUrl({ url: 'https://example.com/x', path: 'a.md' })).toBe('https://example.com/x');
+    expect(linkUrl({}, docsRootUrl())).toBeUndefined();
+  });
+
+  it('reads a preset without a fix as none and prints an unknown status as it is', () => {
+    expect(fixStatusIn({}, 'java')).toBe(FIX_STATUS.none);
+    expect(fixText({ id: 'a/b', fix: { java: 'later' } }, ['java'])).toBe('later');
+    expect(fixText({ id: 'a/b', fix: { java: 'later' } }, ['java', 'go'])).toBe(
+      'Later in Java, none in Go.',
+    );
+  });
+
+  it('writes an exception entry without a rule with an empty one', () => {
+    expect(exceptionSnippet({ key: 'exceptions' })).toBe(
+      exceptionSnippet({ key: 'exceptions', rule: '' }),
+    );
   });
 });

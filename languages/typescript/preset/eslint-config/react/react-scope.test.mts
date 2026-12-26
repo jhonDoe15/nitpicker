@@ -1,12 +1,11 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { ESLint, type Linter } from 'eslint';
 import accessibility from 'eslint-plugin-jsx-a11y-x';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { type ResolvedLayout } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
 import { storyGlobs } from '../scope-support.mts';
 import { installReact, manifestWith, temporaryProjects } from './test-support/react-projects.mts';
@@ -18,13 +17,12 @@ import {
   testingLibraryHintsFor,
 } from './react-rules.mts';
 import { reactScopeConfigFor, reactSyntaxConfigFor } from './react-scope.mts';
+import { bridged } from './react-plugins.mts';
 import { fileURLToPath } from 'node:url';
-import { runnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
+import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
-const resolveLayout: (layout?: {
-  readonly sourceRoots?: string[];
-  readonly testRoots?: string[];
-}) => ResolvedLayout = untypedResolveLayout;
 const layout = resolveLayout();
 
 function rulesOf(
@@ -93,7 +91,9 @@ describe('the React scope config', () => {
           return [id, fieldOf(fieldOf(plugin, 'rules'), rest.join('/')) !== undefined];
         }),
     );
-    expect(registered).not.toHaveLength(0);
+    expect(registered.filter(([id]) => id === 'react-hooks/rules-of-hooks')).toEqual([
+      ['react-hooks/rules-of-hooks', true],
+    ]);
     expect(registered).toEqual(registered.map(([id]) => [id, true]));
   });
 
@@ -104,7 +104,9 @@ describe('the React scope config', () => {
       .flatMap((entry) =>
         Object.entries(rulesOf(entry)).map(([id, setting]) => [id, listOf(setting)[0] ?? setting]),
       );
-    expect(severities).not.toHaveLength(0);
+    expect(severities.filter(([id]) => id === 'react-hooks/rules-of-hooks')).toEqual([
+      ['react-hooks/rules-of-hooks', 'error'],
+    ]);
     expect(severities).toEqual(severities.map(([id]) => [id, 'error']));
   });
 
@@ -121,7 +123,9 @@ describe('the React scope config', () => {
       hint,
       messages: Object.values(ruleNamed(testingLibraryPlugin.rules, name).meta?.messages ?? {}),
     }));
-    expect(hinted).not.toHaveLength(0);
+    expect(hinted.map(({ name }) => name).filter((name) => name === 'await-async-events')).toEqual([
+      'await-async-events',
+    ]);
     expect(hinted.map(({ name, messages }) => [name, messages.length > 0])).toEqual(
       hinted.map(({ name }) => [name, true]),
     );
@@ -416,18 +420,20 @@ describe('the React scope config', () => {
       "it('in waitFor', async () => { await waitFor(() => { userEvent.click(screen.getByRole('button')); }); });",
     ].join('\n');
 
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'test/a.test.tsx') });
+    const messages = await lintTextOnEngine(eslint, {
+      cwd: root,
+      code,
+      filename: path.join(root, 'test/a.test.tsx'),
+    });
 
-    expect((result?.messages ?? []).map(({ ruleId }) => ruleId)).toEqual([
+    expect(messages.map(({ ruleId }) => ruleId)).toEqual([
       'testing-library/prefer-user-event-setup',
       'testing-library/await-async-events',
       'testing-library/await-async-events',
       'testing-library/prefer-user-event-setup',
       'testing-library/await-async-events',
     ]);
-    expect((result?.messages ?? []).every(({ fix, suggestions }) => !(fix || suggestions))).toBe(
-      true,
-    );
+    expect(messages.every(({ fix, suggestions }) => !(fix || suggestions))).toBe(true);
   });
 
   it('follows a custom layout', async () => {
@@ -449,6 +455,31 @@ describe('the React scope config', () => {
     );
     expect(await calculatedRules(entries, 'test/panel.tsx')).not.toHaveProperty(
       'testing-library/no-test-id-queries',
+    );
+  });
+});
+
+describe('the React scope of a layout that cannot list its files', () => {
+  it('reads the styling approach with the default layout', async () => {
+    const projectRoot = projectWith(manifestWith({ dependencies: { react: '19.0.0' } }));
+    mkdirSync(path.join(projectRoot, 'src'));
+    writeFileSync(path.join(projectRoot, 'src/a.tsx'), 'export const a = <p style={{ x: 1 }} />;');
+    const unlisting = { ...resolveLayout({ sourceRoots: ['elsewhere'] }) };
+    Reflect.deleteProperty(unlisting, 'projectCodeFiles');
+
+    const [entry] = await reactScopeConfigFor(unlisting, {}, projectRoot);
+
+    expect(entry?.rules?.['nitpicker/react-single-styling-approach']).toEqual([
+      'error',
+      { approach: 'inline-style' },
+    ]);
+  });
+});
+
+describe('the bridge between the rule contexts of the two ESLint typings', () => {
+  it('refuses a value of another shape', () => {
+    expect(() => bridged(1, (value) => typeof value === 'string')).toThrow(
+      'The rule context or listener has an unexpected shape.',
     );
   });
 });

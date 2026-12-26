@@ -1,19 +1,15 @@
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
+import { resolveLayout } from '../../layout.mts';
 import { strictTestConfigFor } from '../strict-tests.mts';
-import { type ResolvedLayout, linterConfigs } from '../typed/config-types.mts';
-import { failureMessagesFor } from '../typed/lint-fixture.mts';
-import { applyRuleExceptions } from '../typed/policy-views.mts';
+import { linterConfigs } from '../typed/config-types.mts';
+import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
+import { applyRuleExceptions } from '../exceptions.mts';
 import { testHonestyConfigFor } from './index.mts';
 import { setupFilesIn } from './setup-files.mts';
 import { stubRestoresIn } from './stub-restores.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
-const resolveLayout: (layout?: {
-  readonly testRoots?: string[];
-  readonly colocatedTests?: boolean;
-}) => ResolvedLayout = untypedResolveLayout;
 const layout = resolveLayout();
 const parser = { languageOptions: { parser: tseslint.parser } };
 const config = linterConfigs([

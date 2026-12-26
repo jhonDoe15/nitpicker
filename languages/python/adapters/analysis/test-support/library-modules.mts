@@ -2,8 +2,6 @@ import { partsOf } from '../../../../../shared/rules/stability/test-support/libr
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import type { ImportStatement, PythonModule } from '../typed/python-graph-types.mts';
 
-const partsFor: (reference: string) => { feature?: string; part: string } = partsOf;
-
 const PART_MODULES: Readonly<Record<string, string>> = {
   face: '',
   domain: '.domain.model',
@@ -15,7 +13,7 @@ const ROOT_MODULES: Readonly<Record<string, string>> = {
 };
 
 function moduleOf(reference: string): string {
-  const { feature, part } = partsFor(reference);
+  const { feature, part } = partsOf(reference);
   return feature === undefined
     ? (ROOT_MODULES[part] ?? '')
     : `app.features.${feature}${PART_MODULES[part] ?? ''}`;
@@ -48,7 +46,12 @@ export function libraryModules(
     const cut = target.lastIndexOf('.');
     const statement = { level: 0, module: target.slice(0, cut), names: [target.slice(cut + 1)] };
     const file = files.get(source) ?? '';
-    imports[file] = [...(imports[file] ?? []), statement];
+    const found = imports[file];
+    if (found === undefined) {
+      imports[file] = [statement];
+    } else {
+      found.push(statement);
+    }
   }
   return { modules, imports };
 }

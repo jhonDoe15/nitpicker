@@ -38,7 +38,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
       'src/main/kotlin/demo/Wide.kt': wideSource(FOUR_PARAMETERS),
       'kotlin-metrics.json': metricsOf(wideFunction('sum', 4, 3)),
     });
-  it('keeps a Kotlin function over the parameter limit baselined when it only moves', () => {
+  it('keeps a Kotlin function over the parameter limit baselined when it only moves', async () => {
     const root = legacyWide();
     writeFiles(root, {
       'src/main/kotlin/demo/Wide.kt': `package demo\n\nval answer = 1\n\nfun ${FOUR_PARAMETERS} = 0\n`,
@@ -46,11 +46,11 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'move the function');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('fails a Kotlin function that grows past the parameter limit it already exceeded', () => {
+  it('fails a Kotlin function that grows past the parameter limit it already exceeded', async () => {
     const root = legacyWide();
     writeFiles(root, {
       'src/main/kotlin/demo/Wide.kt': wideSource('sum(a: Int, b: Int, c: Int, d: Int, e: Int)'),
@@ -58,7 +58,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'add a parameter');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newEnforceable(result, 'structure')).toEqual([
@@ -81,6 +81,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
         symbol: 'sum',
         anchor: { key: stringMatching(/^function:parameters:text:/u) },
         location: { line: 3 },
+        enclosingFunction: { name: 'sum', startLine: 3, endLine: 3 },
         ratchet: {
           key: 'function:sum:occurrence:1:parameters',
           declarationKey: stringMatching(/^function:\w+:declaration:\w+:parameters$/u),
@@ -94,7 +95,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
       },
     ]);
   });
-  it('fails a new Kotlin function over the parameter limit', () => {
+  it('fails a new Kotlin function over the parameter limit', async () => {
     const root = legacyWide();
     writeFiles(root, {
       'src/main/kotlin/demo/Wide.kt': wideSource(
@@ -105,7 +106,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'add a function');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newEnforceable(result, 'structure')).toEqual([
@@ -127,6 +128,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
         symbol: 'product',
         anchor: { key: stringMatching(/^function:parameters:text:/u) },
         location: { line: 5 },
+        enclosingFunction: { name: 'product', startLine: 5, endLine: 5 },
         ratchet: {
           key: 'function:product:occurrence:1:parameters',
           declarationKey: stringMatching(/^function:\w+:declaration:\w+:parameters$/u),
@@ -140,7 +142,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
       },
     ]);
   });
-  it('fails a new Kotlin clone found by jscpd', () => {
+  it('fails a new Kotlin clone found by jscpd', async () => {
     const root = kotlinRepository();
     const clone = (name: string) =>
       `package demo\n\nclass ${name} {\n    fun total(a: Int, b: Int): Int {\n        var total = 0\n${Array.from(
@@ -154,7 +156,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'copy a class');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newEnforceable(result, 'duplicates')).toEqual([
@@ -180,7 +182,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
       },
     ]);
   });
-  it('fails a Kotlin copy whose locals, names and literals were all renamed', () => {
+  it('fails a Kotlin copy whose locals, names and literals were all renamed', async () => {
     const root = kotlinRepository();
     writeFiles(root, {
       'src/main/kotlin/demo/Invoice.kt': renamedCopy(INVOICE_NAMES, [0, 100, 1000, 10]),
@@ -188,7 +190,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'copy and rename a class');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(1);
     expect(newEnforceable(result, 'duplicates')).toEqual([
@@ -214,7 +216,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
       },
     ]);
   });
-  it('lifts a renamed Kotlin clone when either file of the pair is excluded', () => {
+  it('lifts a renamed Kotlin clone when either file of the pair is excluded', async () => {
     const root = kotlinRepository({
       'nitpicker.config.json': `${JSON.stringify({
         preset: 'kotlin',
@@ -227,11 +229,11 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'copy and rename a class');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('stays quiet for short functions, imports, data classes, tables and generated files', () => {
+  it('stays quiet for short functions, imports, data classes, tables and generated files', async () => {
     const root = kotlinRepository();
     writeFiles(root, {
       'src/main/kotlin/demo/short/Short.kt': `package demo\n\nfun area(w: Int, h: Int): Int {\n    return w * h\n}\n`,
@@ -259,7 +261,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
     });
     commit(root, 'add similar but legitimate files');
 
-    const result = run(root);
+    const result = await run(root);
 
     expect(result.exitCode, result.text).toBe(0);
     expect(newEnforceable(result, 'duplicates')).toEqual([]);

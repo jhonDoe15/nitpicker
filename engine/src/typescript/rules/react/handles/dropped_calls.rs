@@ -1,4 +1,4 @@
-//! `dropped-handles.mts`: the calls in an effect body whose result is dropped or kept in a local never used.
+//! The calls in an effect body whose result is dropped or kept in a local never used.
 use crate::typescript::rules::react::effects::declared_variables;
 use crate::typescript::rules::react::{own_nodes, references_of};
 use crate::typescript::rules::security_values::defs;
@@ -20,11 +20,17 @@ pub struct HandleCall<'s> {
 }
 
 fn call_of(node: Option<Node>) -> Option<Node> {
-    let inner = node.map(|node| if node.is("ChainExpression") { node.node("expression") } else { Some(node) })?;
+    let inner = node.map(|node| {
+        if node.is("ChainExpression") {
+            node.node("expression")
+        } else {
+            Some(node)
+        }
+    })?;
     inner.filter(|inner| inner.is("CallExpression"))
 }
 
-fn dropped_call<'s>(node: Node<'s>) -> Option<HandleCall<'s>> {
+fn dropped_call(node: Node<'_>) -> Option<HandleCall<'_>> {
     if !node.is("ExpressionStatement") {
         return None;
     }
@@ -40,21 +46,31 @@ fn is_init(scopes: &Scopes, symbol: oxc_semantic::SymbolId, reference: &Referenc
 }
 
 fn unused_local<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<HandleCall<'s>> {
-    let id = node.node("id").filter(|id| node.is("VariableDeclarator") && id.is("Identifier"))?;
+    let id = node
+        .node("id")
+        .filter(|id| node.is("VariableDeclarator") && id.is("Identifier"))?;
     let call = call_of(node.node("init"))?;
-    let used = declared_variables(scopes, node)
-        .into_iter()
-        .any(|symbol| references_of(scopes, symbol).iter().any(|reference| !is_init(scopes, symbol, reference)));
+    let used = declared_variables(scopes, node).into_iter().any(|symbol| {
+        references_of(scopes, symbol)
+            .iter()
+            .any(|reference| !is_init(scopes, symbol, reference))
+    });
     (!used).then_some(HandleCall { call, kept: Some(id) })
 }
 
 fn returns_cleanup(nodes: &[Node]) -> bool {
-    nodes.iter().any(|node| node.is("ReturnStatement") && node.node("argument").is_some())
+    nodes
+        .iter()
+        .any(|node| node.is("ReturnStatement") && node.node("argument").is_some())
 }
 
 fn unwrapped(mut node: Node) -> Node {
     while ROOT_WRAPPERS.contains(&node.kind()) {
-        let inner = if node.is("AwaitExpression") { node.node("argument") } else { node.node("expression") };
+        let inner = if node.is("AwaitExpression") {
+            node.node("argument")
+        } else {
+            node.node("expression")
+        };
         let Some(inner) = inner else { break };
         node = inner;
     }
@@ -76,8 +92,12 @@ fn root_node(call: Node) -> Option<Node> {
 
 fn local_receiver(scopes: &Scopes, call: Node, body: Node) -> bool {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
-    let Some(root) = callee.and_then(root_node).filter(|root| root.is("Identifier")) else { return false };
-    let Some(definition) = defs(scopes, root).into_iter().next() else { return false };
+    let Some(root) = callee.and_then(root_node).filter(|root| root.is("Identifier")) else {
+        return false;
+    };
+    let Some(definition) = defs(scopes, root).into_iter().next() else {
+        return false;
+    };
     definition.node.start() >= body.start() && definition.node.end() <= body.end()
 }
 

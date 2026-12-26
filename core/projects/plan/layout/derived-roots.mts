@@ -1,12 +1,8 @@
 import { readdirSync, readFileSync, statSync, type Dirent, type Stats } from 'node:fs';
 import path from 'node:path';
-import { parsedJsonc as untypedParsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
+import { parsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
 import { fieldOf, isPlainObject, stringsIn } from '../../../../shared/values/readers.mts';
-import { expandBraces } from '../../../../languages/typescript/preset/layout/source-root/root-paths.mts';
-
-type ParsedJsonc = { readonly kind: string; readonly value?: unknown };
-
-const parsedJsonc: (text: string) => ParsedJsonc = untypedParsedJsonc;
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 const PACKAGE_ROOT = '.';
 const DEFAULT_SOURCE_FOLDER = 'src';
@@ -56,7 +52,7 @@ function rootsOf(
   output: ReadonlySet<string>,
 ): string[] {
   const folders = targets
-    .flatMap(expandBraces)
+    .flatMap(typescriptRuntime.expandBraces)
     .map(topFolderOf)
     .filter((folder): folder is string => folder !== undefined && !output.has(folder))
     .filter((folder) => !TEST_FOLDERS.includes(folder))

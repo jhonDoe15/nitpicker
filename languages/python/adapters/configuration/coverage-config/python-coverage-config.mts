@@ -8,6 +8,7 @@ import {
   messageOf,
   textOf,
   type Fields,
+  hasField,
 } from '../../../../../shared/values/readers.mts';
 import type {
   CoverageContext,
@@ -18,7 +19,7 @@ import type {
   OptedSettings,
   UnreadableCoverage,
 } from '../typed/coverage-types.mts';
-import { coverageTestOmits } from '../../execution/python-test-files.mts';
+import { coverageTestOmits } from '../pytest/python-test-files.mts';
 import { isDjangoProject } from '../pytest/collection-options.mts';
 import { ASSERT_NEVER_ARM } from '../../../ingest/coverage-reports/exhaustive-match.mts';
 import { checkedRunValue, warningNames } from './coverage-values.mts';
@@ -27,10 +28,11 @@ import {
   parseToml,
   requireProjectConfig,
   toolLayers,
-} from '../../project-tools/project-tool-layers.mts';
+} from '../../project-tools/layers/project-tool-layers.mts';
 import type { ToolLayers } from '../../project-tools/typed/tool-types.mts';
 
 const COVERAGE_CONFIG = 'coveragerc';
+const UNMEASURED_CONFIG = 'coveragerc-unmeasured';
 const SECTION_PREFIX = 'coverage:';
 const COVERAGERC = '.coveragerc';
 export const UNTESTABLE_LINES = [
@@ -68,10 +70,10 @@ const PROJECT_FILES: readonly CoverageProjectFile[] = [
 ];
 const WILDCARD_START = /^[*?]/;
 
-function listValue(value: unknown): string[] {
+function listValue(value: unknown, separator: string | RegExp = /[,\n]/): string[] {
   return [value]
     .flat()
-    .flatMap((entry) => textOf(entry).split(/[,\n]/))
+    .flatMap((entry) => textOf(entry).split(separator))
     .map((entry) => entry.trim())
     .filter((entry) => entry !== '');
 }
@@ -108,14 +110,18 @@ function tomlSettings(text: string): CoverageSections | undefined {
       };
 }
 
-function settingsOf([name, text]: readonly [string, string]): CoverageSettings | undefined {
-  const candidate = PROJECT_FILES.find((file) => file.name === name);
-  if (candidate === undefined) {
+function sectionsOf(root: string, candidate: CoverageProjectFile): CoverageSections | undefined {
+  const [entry] = readFileEntries(root, [candidate.name]);
+  if (entry === undefined) {
     return undefined;
   }
-  const { value, error } = attempt(() =>
-    candidate.prefixes.length === 0 ? tomlSettings(text) : iniSettings(text, candidate),
-  );
+  const [, text] = entry;
+  return candidate.prefixes.length === 0 ? tomlSettings(text) : iniSettings(text, candidate);
+}
+
+function settingsOf(root: string, candidate: CoverageProjectFile): CoverageSettings | undefined {
+  const { name } = candidate;
+  const { value, error } = attempt(() => sectionsOf(root, candidate));
   if (error !== undefined) {
     throw Object.assign(new Error(`${name}: ${messageOf(error)}`, { cause: error }), {
       file: name,
@@ -133,11 +139,10 @@ function absoluteOmits(projectRoot: string, value: unknown): string[] {
 }
 
 export function readCoverageSettings(root: string): FoundCoverage | undefined {
-  const names = PROJECT_FILES.map(({ name }) => name);
-  for (const [name, text] of readFileEntries(root, names)) {
-    const settings = settingsOf([name, text]);
+  for (const candidate of PROJECT_FILES) {
+    const settings = settingsOf(root, candidate);
     if (settings !== undefined) {
-      return { file: name, ...settings };
+      return { file: candidate.name, ...settings };
     }
   }
   return undefined;
@@ -145,10 +150,8 @@ export function readCoverageSettings(root: string): FoundCoverage | undefined {
 
 export function optInKeys({ run, report }: CoverageSections): string[] {
   return [
-    ...[...OPTED_RUN_KEYS, OMIT].filter((key) => run[key] !== undefined),
-    ...[...EXCLUDED_LINE_KEYS, ...PARTIAL_BRANCH_KEYS, OMIT].filter(
-      (key) => report[key] !== undefined,
-    ),
+    ...[...OPTED_RUN_KEYS, OMIT].filter((key) => hasField(run, key)),
+    ...[...EXCLUDED_LINE_KEYS, ...PARTIAL_BRANCH_KEYS, OMIT].filter((key) => hasField(report, key)),
   ];
 }
 
@@ -162,14 +165,6 @@ function carriedOf({ run = {} }: Partial<CoverageSections>): Record<string, stri
 
 export function readProjectCoverage(configRoot: string): Record<string, string[]> {
   return carriedOf(readCoverageSettings(configRoot) ?? {});
-}
-
-function regexList(value: unknown): string[] {
-  return [value]
-    .flat()
-    .flatMap((entry) => textOf(entry).split('\n'))
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '');
 }
 
 function runValue(file: string, key: string, value: unknown): string | string[] {
@@ -199,20 +194,16 @@ function projectSettings(context: CoverageContext): {
     }
     return { layers, found: value };
   }
-  const errorFile = fieldOf(error, 'file');
   const unreadable: UnreadableCoverage | undefined =
     error === undefined
       ? undefined
-      : {
-          file: typeof errorFile === 'string' ? errorFile : 'pyproject.toml',
-          unreadable: messageOf(error),
-        };
+      : { file: textOf(fieldOf(error, 'file')), unreadable: messageOf(error) };
   const found = requireProjectConfig(unreadable ?? value, {
     tool: COVERAGE_TOOL,
     looked: LOOKED,
     configRoot: layers.configRoot,
   });
-  return { layers, found: 'run' in found ? found : undefined };
+  return { layers, found };
 }
 
 function optedSettings(
@@ -224,13 +215,13 @@ function optedSettings(
   }
   const { file, run, report } = found;
   function listed(keys: readonly string[]): string[] {
-    return layers.nitpickerFirst ? [] : keys.flatMap((key) => regexList(report[key] ?? []));
+    return layers.nitpickerFirst ? [] : keys.flatMap((key) => listValue(report[key] ?? [], '\n'));
   }
   function omits(value: unknown): string[] {
     return layers.nitpickerFirst ? [] : absoluteOmits(projectRoot, value);
   }
   return {
-    run: OPTED_RUN_KEYS.filter((key) => run[key] !== undefined).map(
+    run: OPTED_RUN_KEYS.filter((key) => hasField(run, key)).map(
       (key): [string, string | string[]] => [key, runValue(file, key, run[key])],
     ),
     excluded: listed(EXCLUDED_LINE_KEYS),
@@ -248,21 +239,26 @@ function listSetting(key: string, values: readonly string[]): string {
   return values.length === 0 ? `${key} =` : `${key} =\n${indented(values)}`;
 }
 
-function coverageConfig(context: CoverageContext, sources: readonly string[]): string {
+function coverageConfig(
+  context: CoverageContext,
+  sources: readonly string[],
+  { reportsUnmeasured }: { readonly reportsUnmeasured: boolean },
+): string {
   const { projectRoot } = context;
   const settings = projectSettings(context);
   const run = carriedOf(settings.found ?? {});
   const opted = optedSettings(settings, projectRoot);
-  const { omit, reportOmit } = opted;
+  const runOmit = [
+    ...absoluteOmits(projectRoot, coverageTestOmits({ django: isDjangoProject(projectRoot) })),
+    ...opted.omit,
+  ];
+  const reportOmit = [...(reportsUnmeasured ? runOmit : []), ...opted.reportOmit];
   return [
     '[run]',
     'branch = True',
     'parallel = False',
     `source =\n${indented(sources.map((source) => path.join(projectRoot, source)))}`,
-    `omit =\n${indented([
-      ...absoluteOmits(projectRoot, coverageTestOmits({ django: isDjangoProject(projectRoot) })),
-      ...omit,
-    ])}`,
+    `omit =\n${indented(runOmit)}`,
     ...Object.entries(run).map(([key, values]) => `${key} =\n${indented(values)}`),
     ...opted.run.map(([key, value]) =>
       Array.isArray(value) ? listSetting(key, value) : `${key} = ${value}`,
@@ -277,6 +273,15 @@ function coverageConfig(context: CoverageContext, sources: readonly string[]): s
 
 export function writeCoverageConfig(context: CoverageContext, sources: readonly string[]): string {
   const config = path.join(context.reportRoot, COVERAGE_CONFIG);
-  writeFileSync(config, coverageConfig(context, sources));
+  writeFileSync(config, coverageConfig(context, sources, { reportsUnmeasured: false }));
+  return config;
+}
+
+export function writeUnmeasuredConfig(
+  context: CoverageContext,
+  sources: readonly string[],
+): string {
+  const config = path.join(context.reportRoot, UNMEASURED_CONFIG);
+  writeFileSync(config, coverageConfig(context, sources, { reportsUnmeasured: true }));
   return config;
 }

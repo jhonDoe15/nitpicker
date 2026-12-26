@@ -13,6 +13,7 @@ import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repo
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { formatNotes, linkNote } from './fix-notes.mts';
 import { rewriteFormatted } from './format-rewrite.mts';
+import { directWriter } from '../engine/writer.mts';
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -77,6 +78,7 @@ function run(
 ) {
   return rewriteFormatted({
     projectRoot: repository.root,
+    writer: directWriter(repository.root),
     repositoryRoot: repository.root,
     mergeBaseSha: repository.baseSha,
     files: names.map((name) => ({ path: name, baseRepositoryPath: name })),
@@ -152,6 +154,7 @@ describe('rewriteFormatted', () => {
 
     const outcome = rewriteFormatted({
       projectRoot: repository.root,
+      writer: directWriter(repository.root),
       repositoryRoot: repository.root,
       mergeBaseSha: repository.baseSha,
       files: [{ path: 'renamed.txt', baseRepositoryPath: 'old.txt' }],
@@ -161,6 +164,22 @@ describe('rewriteFormatted', () => {
     });
 
     expect(outcome.rewritten).toEqual(['renamed.txt']);
+  });
+  it('reads the base under the same name when a file names no old path', () => {
+    const repository = topic({ 'a.txt': 'a\n' }, { 'a.txt': 'a  \n' });
+
+    const outcome = rewriteFormatted({
+      projectRoot: repository.root,
+      writer: directWriter(repository.root),
+      repositoryRoot: repository.root,
+      mergeBaseSha: repository.baseSha,
+      files: [{ path: 'a.txt' }],
+      format: trimmer(),
+      allFiles: false,
+      keepLineEndings: true,
+    });
+
+    expect(outcome.rewritten).toEqual(['a.txt']);
   });
   it('writes nothing when no file is given', () => {
     const repository = topic({}, {});

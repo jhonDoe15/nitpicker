@@ -18,9 +18,14 @@ fn single(analysis: &Analysis, id: Id) -> (CharSet, bool) {
             (set.chars.clone(), set.words.is_empty())
         }
         Kind::Group | Kind::CapturingGroup => {
-            let results: Vec<(CharSet, bool)> =
-                node.children.iter().map(|alternative| single(analysis, *alternative)).collect();
-            let char = results.iter().fold(analysis.empty(), |union, (set, _)| union.union(set));
+            let results: Vec<(CharSet, bool)> = node
+                .children
+                .iter()
+                .map(|alternative| single(analysis, *alternative))
+                .collect();
+            let char = results
+                .iter()
+                .fold(analysis.empty(), |union, (set, _)| union.union(set));
             (char, results.iter().all(|(_, complete)| *complete))
         }
         _ => (analysis.empty(), false),
@@ -52,8 +57,16 @@ fn quantize(analysis: &Analysis, element: Id, quant: Quant) -> Option<String> {
 }
 
 pub enum Found {
-    Both { message: &'static str, raw: String },
-    Nested { message: &'static str, raw: String, nested: Id, dominate: Id },
+    Both {
+        message: &'static str,
+        raw: String,
+    },
+    Nested {
+        message: &'static str,
+        raw: String,
+        nested: Id,
+        dominate: Id,
+    },
 }
 
 impl Found {
@@ -70,7 +83,11 @@ pub struct Pairs<'a, 'p> {
 
 fn quant_of(analysis: &Analysis, id: Id) -> Quant {
     let node = analysis.pattern.node(id);
-    Quant { min: node.min, max: node.max, greedy: Some(node.greedy) }
+    Quant {
+        min: node.min,
+        max: node.max,
+        greedy: Some(node.greedy),
+    }
 }
 
 impl Pairs<'_, '_> {
@@ -91,17 +108,46 @@ impl Pairs<'_, '_> {
         let (l_single, l_complete) = single(self.analysis, self.element(left));
         let (r_single, r_complete) = single(self.analysis, self.element(right));
         let possible = |set: &CharSet, complete: bool, id: Id| {
-            if complete { set.clone() } else { self.analysis.consumed_chars(self.element(id)).0 }
+            if complete {
+                set.clone()
+            } else {
+                self.analysis.consumed_chars(self.element(id)).0
+            }
         };
         let l_possible = possible(&l_single, l_complete, left);
         let r_possible = possible(&r_single, r_complete, right);
         let greedy = l.greedy;
         let (l_quant, r_quant) = if l_complete && r_complete && l_single == r_single {
-            (Quant { min: l.min + r.min, max: l.max + r.max, greedy }, Quant { min: 0.0, max: 0.0, greedy })
+            (
+                Quant {
+                    min: l.min + r.min,
+                    max: l.max + r.max,
+                    greedy,
+                },
+                Quant {
+                    min: 0.0,
+                    max: 0.0,
+                    greedy,
+                },
+            )
         } else if r.max.is_infinite() && r_single.is_superset_of(&l_possible) {
-            (Quant { min: l.min, max: l.min, greedy }, r)
+            (
+                Quant {
+                    min: l.min,
+                    max: l.min,
+                    greedy,
+                },
+                r,
+            )
         } else if l.max.is_infinite() && l_single.is_superset_of(&r_possible) {
-            (l, Quant { min: r.min, max: r.min, greedy })
+            (
+                l,
+                Quant {
+                    min: r.min,
+                    max: r.min,
+                    greedy,
+                },
+            )
         } else {
             return Some(None);
         };
@@ -135,8 +181,11 @@ impl Pairs<'_, '_> {
         (element, count): (Id, f64),
         quantifier_first: bool,
     ) -> Option<Option<Found>> {
-        let (left_element, right_element) =
-            if quantifier_first { (self.element(quantifier), element) } else { (element, self.element(quantifier)) };
+        let (left_element, right_element) = if quantifier_first {
+            (self.element(quantifier), element)
+        } else {
+            (element, self.element(quantifier))
+        };
         let (l_single, l_complete) = single(self.analysis, left_element);
         if !l_complete {
             return Some(None);
@@ -146,9 +195,16 @@ impl Pairs<'_, '_> {
             return Some(None);
         }
         let quant = quant_of(self.analysis, quantifier);
-        let sum = Quant { min: quant.min + count, max: quant.max + count, greedy: quant.greedy };
+        let sum = Quant {
+            min: quant.min + count,
+            max: quant.max + count,
+            greedy: quant.greedy,
+        };
         let raw = self.analysis.pattern.raw(self.element(quantifier))? + &quant_text(sum);
-        Some(Some(Found::Both { message: "combine", raw }))
+        Some(Some(Found::Both {
+            message: "combine",
+            raw,
+        }))
     }
 
     /// `nestedQuantifiers`: the quantifiers at the start or end of the element.
@@ -156,14 +212,19 @@ impl Pairs<'_, '_> {
         let node = self.node(id);
         match node.kind {
             Kind::Alternative => {
-                let edge = if at_start { node.children.first() } else { node.children.last() };
+                let edge = if at_start {
+                    node.children.first()
+                } else {
+                    node.children.last()
+                };
                 if let Some(edge) = edge {
                     self.nested(*edge, at_start, found);
                 }
             }
-            Kind::CapturingGroup | Kind::Group => {
-                node.children.iter().for_each(|alternative| self.nested(*alternative, at_start, found))
-            }
+            Kind::CapturingGroup | Kind::Group => node
+                .children
+                .iter()
+                .for_each(|alternative| self.nested(*alternative, at_start, found)),
             Kind::Quantifier => {
                 found.push(id);
                 if node.max == 1.0 {
@@ -187,9 +248,17 @@ impl Pairs<'_, '_> {
         let (message, raw) = if n.min == 0.0 {
             ("nestedRemove", String::new())
         } else {
-            ("nestedReplace", quantize(self.analysis, self.element(nested), Quant { max: n.min, ..n })?)
+            (
+                "nestedReplace",
+                quantize(self.analysis, self.element(nested), Quant { max: n.min, ..n })?,
+            )
         };
-        Some(Some(Found::Nested { message, raw, nested, dominate }))
+        Some(Some(Found::Nested {
+            message,
+            raw,
+            nested,
+            dominate,
+        }))
     }
 
     /// `ignoreReplacement`: a `?` beside a group or character is not worth reporting when the result is no shorter.
@@ -207,24 +276,23 @@ impl Pairs<'_, '_> {
     pub fn replacement(&self, left: Id, right: Id) -> Option<Option<Found>> {
         let is_quantifier = |id: Id| self.node(id).kind == Kind::Quantifier;
         let keep = |found: Option<Found>| found.filter(|found| !self.ignored(left, right, found));
-        if is_quantifier(left) && is_quantifier(right) {
-            if let Some(found) = keep(self.quantifiers(left, right)?) {
-                return Some(Some(found));
-            }
+        if is_quantifier(left)
+            && is_quantifier(right)
+            && let Some(found) = keep(self.quantifiers(left, right)?)
+        {
+            return Some(Some(found));
         }
-        if is_quantifier(left) {
-            if let Some(repeated) = self.repeated(right) {
-                if let Some(found) = keep(self.with_repeated(left, repeated, true)?) {
-                    return Some(Some(found));
-                }
-            }
+        if is_quantifier(left)
+            && let Some(repeated) = self.repeated(right)
+            && let Some(found) = keep(self.with_repeated(left, repeated, true)?)
+        {
+            return Some(Some(found));
         }
-        if is_quantifier(right) {
-            if let Some(repeated) = self.repeated(left) {
-                if let Some(found) = keep(self.with_repeated(right, repeated, false)?) {
-                    return Some(Some(found));
-                }
-            }
+        if is_quantifier(right)
+            && let Some(repeated) = self.repeated(left)
+            && let Some(found) = keep(self.with_repeated(right, repeated, false)?)
+        {
+            return Some(Some(found));
         }
         for (dominate, other, at_start) in [(left, right, true), (right, left, false)] {
             if !is_quantifier(dominate) || self.node(dominate).max.is_finite() {

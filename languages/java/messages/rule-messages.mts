@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 import { SOURCE_RULE_IDS } from '../catalog/kotlin/rules/kotlin-rule-names.mts';
 import { checkstyleRuleName } from '../catalog/checkstyle-names.mts';
 import { readFileSync } from 'node:fs';
@@ -13,13 +14,14 @@ export type CatalogEntry = {
   readonly layout?: true;
 };
 
-export type RoutedFinding = {
+type RoutedFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly classification: string;
-} & Readonly<Record<string, unknown>>;
+  readonly message?: string | undefined;
+  readonly classification?: string | undefined;
+  readonly [field: string]: unknown;
+};
 
 type RuleMessageOptions = {
   preset?: string | undefined;
@@ -27,16 +29,10 @@ type RuleMessageOptions = {
 } & Readonly<Record<string, unknown>>;
 type Catalog = Record<string, CatalogEntry>;
 type FormRule = (sentence: string) => string | undefined;
-
-const untypedLazy: <T>(read: () => T) => () => T = lazy;
 const parseCatalog: (text: string) => Catalog = JSON.parse;
-const untypedExceptionHint: (rule: string, path: string) => string = exceptionHint;
-const untypedHasExceptionRoute: (message: string) => boolean = hasExceptionRoute;
-const untypedDefinedField: (name: string, value: string | undefined) => Record<string, string> =
-  definedField;
 
 export const CATALOG_TOOLS = ['pmd', 'checkstyle', 'spotbugs'];
-const catalogs = untypedLazy(
+const catalogs = lazy(
   () => new Map(CATALOG_TOOLS.map((tool): [string, Catalog] => [tool, readCatalog(tool)])),
 );
 const DETEKT = 'detekt';
@@ -54,7 +50,7 @@ const ROUTED = new Set([
 const SENTENCE_END = /[.!?;:]$/u;
 const EXCLUDE_ROUTE = /to "exclude" in nitpicker\.config\.json\.$/u;
 const FIRST_SENTENCE = /^.*?[.!?](?= |$)/u;
-const leadingFormRules = untypedLazy(
+const leadingFormRules = lazy(
   () =>
     new Map<string, FormRule>([
       ...rulesetNames('spring-ruleset.xml').map((name): [string, FormRule] => [
@@ -74,9 +70,7 @@ export function readCatalog(tool: string): Catalog {
 
 function rulesetNames(file: string): string[] {
   const text = readFileSync(new URL(`../gradle/${file}`, import.meta.url), 'utf8');
-  return [...text.matchAll(/<rule name="([A-Za-z]+)"/gu)].flatMap(([, name]) =>
-    name === undefined ? [] : [name],
-  );
+  return Array.from(text.matchAll(/<rule name="([A-Za-z]+)"/gu), ([, name]) => String(name));
 }
 
 function layoutFix(javaStyle: string | undefined): string {
@@ -90,77 +84,96 @@ function layoutFix(javaStyle: string | undefined): string {
   return `Run nitpicker --fix or ${formatter} on the file; either fixes this layout. ${NOT_YOUR_JAVA_FORMATTER}`;
 }
 
-export function withRuleMessage(
-  finding: RoutedFinding,
+function catalogEntryOf(tool: string, rule: string): CatalogEntry | undefined {
+  const catalog: Catalog = catalogs().get(tool) ?? {};
+  return Object.hasOwn(catalog, rule) ? catalog[rule] : undefined;
+}
+
+export function withRuleMessage<Found extends RoutedFinding>(
+  finding: Found,
   { preset = 'java', javaStyle }: RuleMessageOptions = {},
-): RoutedFinding {
+): Found & { readonly allowedForm?: string } {
   if (!(ROUTED.has(finding.tool) || ROUTED.has(`${finding.tool}/${finding.rule}`))) {
     return finding;
   }
-  const catalog: Catalog = catalogs().get(finding.tool) ?? {};
   const rule = finding.tool === 'checkstyle' ? checkstyleRuleName(finding.rule) : finding.rule;
-  const entry = Object.hasOwn(catalog, rule) ? catalog[rule] : undefined;
-  const exceptionRule = exceptionRuleFor({ ...finding, rule }, preset);
-  const liftable =
-    exceptionRule !== undefined &&
-    finding.classification === 'enforceable' &&
-    entry?.mayBeIntended !== false;
+  const entry = catalogEntryOf(finding.tool, rule);
+  const lifting =
+    finding.classification === 'enforceable' && entry?.mayBeIntended !== false
+      ? exceptionRuleFor({ ...finding, rule }, preset)
+      : undefined;
   return {
     ...finding,
     rule,
-    ...ruleMessage({ ...finding, rule }, entry, { liftable, javaStyle, exceptionRule }),
+    ...ruleMessage({ ...finding, rule }, entry, { javaStyle, lifting }),
   };
 }
 
-function exceptionRuleFor(finding: RoutedFinding, preset: string): string | undefined {
-  const qualified = `${finding.tool}/${finding.rule}`;
-  if (preset === 'kotlin') {
-    if (finding.tool === DETEKT && SOURCE_RULE_IDS.includes(finding.rule)) {
-      return finding.rule;
-    }
-    const javaSource = finding.path.endsWith('.java') && finding.tool !== DETEKT;
-    return javaSource || qualified === 'coupling/test-only-export' ? qualified : undefined;
-  }
-  return preset === 'java' && finding.tool !== DETEKT ? qualified : undefined;
+export function isLayoutRule(tool: string, rule: string): boolean {
+  return catalogEntryOf(tool, rule)?.layout === true;
 }
 
-export function applyRuleMessages(
-  findings: readonly RoutedFinding[],
+function kotlinExceptionRule(finding: RoutedFinding): string | undefined {
+  const qualified = `${finding.tool}/${finding.rule}`;
+  if (finding.tool === DETEKT && SOURCE_RULE_IDS.includes(finding.rule)) {
+    return finding.rule;
+  }
+  const javaSource = finding.path.endsWith('.java') && finding.tool !== DETEKT;
+  return javaSource || qualified === 'coupling/test-only-export' ? qualified : undefined;
+}
+
+function exceptionRuleFor(finding: RoutedFinding, preset: string): string | undefined {
+  if (preset === 'kotlin') {
+    return kotlinExceptionRule(finding);
+  }
+  return preset === 'java' && finding.tool !== DETEKT
+    ? `${finding.tool}/${finding.rule}`
+    : undefined;
+}
+
+export function applyRuleMessages<Found extends RoutedFinding>(
+  findings: readonly Found[],
   options?: RuleMessageOptions,
-): RoutedFinding[] {
+): Found[] {
   return findings.map((finding) => withRuleMessage(finding, options));
+}
+
+type Route = { javaStyle: string | undefined; lifting: string | undefined };
+type Routed = { message: string; allowedForm?: string };
+
+function fixOf(entry: CatalogEntry | undefined, javaStyle: string | undefined): string | undefined {
+  return entry?.layout === true ? layoutFix(javaStyle) : entry?.fix;
 }
 
 function ruleMessage(
   finding: RoutedFinding,
   entry: CatalogEntry | undefined,
-  {
-    liftable,
-    javaStyle,
-    exceptionRule,
-  }: { liftable: boolean; javaStyle: string | undefined; exceptionRule: string | undefined },
-): { message: string; allowedForm?: string } {
-  const message = finding.message.trim();
-  if (untypedHasExceptionRoute(message) || EXCLUDE_ROUTE.test(message)) {
+  { javaStyle, lifting }: Route,
+): Routed {
+  const written = textOf(finding.message);
+  const message = written.trim();
+  if (hasExceptionRoute(message) || EXCLUDE_ROUTE.test(message)) {
     return { message };
   }
-  const fix = entry?.layout === true ? layoutFix(javaStyle) : entry?.fix;
-  if (!(catalogs().has(finding.tool) || liftable)) {
-    return { message: finding.message };
+  if (!(catalogs().has(finding.tool) || lifting !== undefined)) {
+    return { message: written };
   }
+  return composed(finding, message, { fix: fixOf(entry, javaStyle), lifting });
+}
+
+function composed(
+  finding: RoutedFinding,
+  message: string,
+  { fix, lifting }: { fix: string | undefined; lifting: string | undefined },
+): Routed {
   const sentence = SENTENCE_END.test(message) ? message : `${message}.`;
   return {
     message: [
       sentence,
       ...(typeof fix === 'string' ? [fix] : []),
-      ...(liftable && exceptionRule !== undefined
-        ? [untypedExceptionHint(exceptionRule, finding.path)]
-        : []),
+      ...(lifting === undefined ? [] : [exceptionHint(lifting, finding.path)]),
     ].join(' '),
-    ...untypedDefinedField(
-      'allowedForm',
-      typeof fix === 'string' ? fix : leadingForm(finding, sentence),
-    ),
+    ...definedField('allowedForm', typeof fix === 'string' ? fix : leadingForm(finding, sentence)),
   };
 }
 

@@ -4,7 +4,7 @@ const ANNOTATIONS = /^\s*(?:@[\w.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s*)*/u;
 const CLOSING: Readonly<Record<string, string>> = { ')': '(', '}': '{' };
 
 function skipAnnotations(text: string, start: number): number {
-  return start + (ANNOTATIONS.exec(text.slice(start))?.[0].length ?? 0);
+  return start + Number(ANNOTATIONS.exec(text.slice(start))?.[0].length);
 }
 
 export function nameAfter(text: string, start: number): MethodName | undefined {
@@ -14,7 +14,7 @@ export function nameAfter(text: string, start: number): MethodName | undefined {
     return undefined;
   }
   const name = /([\w$]+)\s*$/u.exec(text.slice(skipped, open));
-  return name === null ? undefined : { name: name[1] ?? '', offset: skipped + name.index, open };
+  return name === null ? undefined : { name: String(name[1]), offset: skipped + name.index, open };
 }
 
 function matchingClose(text: string, open: number, pair: string): number {

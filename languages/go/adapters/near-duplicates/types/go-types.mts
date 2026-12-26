@@ -3,13 +3,15 @@ import type {
   Converted,
   PlacedNode,
   ShapeNode,
-} from '../../../../java/adapters/near-duplicates/jvm-types.mts';
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 
 export type GoContext = {
   readonly raw: (source: Node | undefined) => Converted;
   readonly get: (source: Node | undefined) => ShapeNode;
   readonly name: (source: Node) => GoNameNode;
   readonly isFresh: (source: Node) => boolean;
+  readonly isPackageType: (name: ShapeNode) => boolean;
+  readonly isImport: (name: ShapeNode) => boolean;
 };
 
 export type GoConverter = (source: Node, context: GoContext) => Converted;
@@ -18,9 +20,14 @@ export type GoConverters = Readonly<Record<string, GoConverter>>;
 
 export type GoNameNode = PlacedNode & { readonly addressTaken?: true };
 
+export type PackageNames = {
+  readonly all: ReadonlySet<string>;
+  readonly types: ReadonlySet<string>;
+};
+
 export type FileNames = {
   readonly directory: string;
-  readonly packageNames: ReadonlySet<string>;
+  readonly names: PackageNames;
   readonly imports: ReadonlyMap<string, string>;
 };
 

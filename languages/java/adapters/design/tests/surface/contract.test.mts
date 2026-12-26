@@ -13,6 +13,7 @@ const TYPES_0 = [
   type({
     file: 'zoo/Animal.java',
     symbol: 'Animal',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [{ name: 'noises', mutable: true, private: true }],
@@ -36,6 +37,7 @@ const CALLABLES_0 = [
     file: 'zoo/Animal.java',
     owner: 'Animal',
     member: 'noises',
+    generics: 'List<String>',
     line: 11,
     kind: 'accessor',
     returns: 'List',
@@ -50,6 +52,7 @@ const CALLABLES_1 = [
     member: 'twice',
     line: 15,
     exported: false,
+    packaged: true,
     returns: 'String',
     calls: [
       { target: ref('zoo/Animal.java', 'Animal.sound'), line: 16, receiver: 'this' },
@@ -62,6 +65,7 @@ const CALLABLES_1 = [
     member: 'quiet',
     line: 19,
     exported: false,
+    packaged: true,
     returns: 'String',
   }),
   callable({
@@ -70,6 +74,7 @@ const CALLABLES_1 = [
     member: 'feed',
     line: 21,
     exported: false,
+    packaged: true,
     returns: 'void',
   }),
 ];

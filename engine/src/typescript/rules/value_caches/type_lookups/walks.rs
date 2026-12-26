@@ -1,6 +1,7 @@
 //! The tree walks a lookup can sit in: lint listeners on broad selectors, visitor callbacks and `for...of` loops.
-//! Ported from `type-lookups/walk-contexts.mts`.
+use crate::typescript::rules::support::nodes::{called_name, function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub struct Walk<'v> {
     pub word: &'static str,
@@ -10,24 +11,34 @@ pub struct Walk<'v> {
 }
 
 const BROAD_SELECTORS: [&str; 12] = [
-    "*", "Identifier", "MemberExpression", "CallExpression", "NewExpression", "Property", "Literal", "BinaryExpression", "AssignmentExpression",
-    "VariableDeclarator", "ImportSpecifier", "ExportSpecifier",
+    "*",
+    "Identifier",
+    "MemberExpression",
+    "CallExpression",
+    "NewExpression",
+    "Property",
+    "Literal",
+    "BinaryExpression",
+    "AssignmentExpression",
+    "VariableDeclarator",
+    "ImportSpecifier",
+    "ExportSpecifier",
 ];
 const CHILD_WALKERS: [&str; 2] = ["forEachChild", "visitEachChild"];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
-}
 
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
-    if key.is("Literal") { key.text("value").map(|text| text.into_owned()) } else { None }
+    if key.is("Literal") {
+        key.text("value").map(Cow::into_owned)
+    } else {
+        None
+    }
 }
 
-fn returned_object_owner<'v>(object: Node<'v>) -> Option<Node<'v>> {
+fn returned_object_owner(object: Node<'_>) -> Option<Node<'_>> {
     let parent = object.parent()?;
     if parent.is("ReturnStatement") {
         return parent.ancestors().find(|ancestor| is_function(*ancestor));
@@ -36,43 +47,35 @@ fn returned_object_owner<'v>(object: Node<'v>) -> Option<Node<'v>> {
 }
 
 fn is_create_function(node: Option<Node>) -> bool {
-    node.and_then(|node| node.parent()).is_some_and(|owner| matches!(owner.kind(), "Property" | "MethodDefinition") && key_name(owner).as_deref() == Some("create"))
+    node.and_then(|node| node.parent()).is_some_and(|owner| {
+        matches!(owner.kind(), "Property" | "MethodDefinition") && key_name(owner).as_deref() == Some("create")
+    })
 }
 
 fn listener_selector(function: Node) -> Option<String> {
-    let property = function.parent().filter(|property| property.is("Property") && property.node("value") == Some(function))?;
+    let property = function
+        .parent()
+        .filter(|property| property.is("Property") && property.node("value") == Some(function))?;
     let object = property.parent().filter(|object| object.is("ObjectExpression"))?;
     let selector = key_name(property)?;
-    (BROAD_SELECTORS.contains(&selector.as_str()) && is_create_function(returned_object_owner(object))).then_some(selector)
-}
-
-fn callee_name(call: Node) -> Option<String> {
-    let callee = call.node("callee")?;
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") && !callee.flag("computed") {
-        return callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name()).map(|name| name.into_owned());
-    }
-    None
+    (BROAD_SELECTORS.contains(&selector.as_str()) && is_create_function(returned_object_owner(object)))
+        .then_some(selector)
 }
 
 fn is_child_walk(call: Node) -> bool {
-    call.is("CallExpression") && callee_name(call).is_some_and(|name| CHILD_WALKERS.contains(&name.as_str()))
-}
-
-fn function_binding(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let parent = function.parent()?;
-    parent.is("VariableDeclarator").then(|| parent.node("id")).flatten().filter(|id| id.is("Identifier"))
+    call.is("CallExpression") && called_name(call).is_some_and(|name| CHILD_WALKERS.contains(&name.as_str()))
 }
 
 fn walks_itself(function: Node, name: &str) -> bool {
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     std::iter::once(body).chain(body.subtree()).any(|node| {
-        is_child_walk(node) && node.nodes("arguments").into_iter().any(|argument| argument.is("Identifier") && argument.name().as_deref() == Some(name))
+        is_child_walk(node)
+            && node
+                .nodes("arguments")
+                .into_iter()
+                .any(|argument| argument.is("Identifier") && argument.name().as_deref() == Some(name))
     })
 }
 
@@ -83,28 +86,60 @@ fn is_visitor(function: Node) -> bool {
     {
         return true;
     }
-    function_binding(function).and_then(|id| id.name()).is_some_and(|name| walks_itself(function, &name))
+    function_binding(function)
+        .and_then(|id| id.name())
+        .is_some_and(|name| walks_itself(function, &name))
 }
 
-fn function_walk<'v>(function: Node<'v>) -> Option<Walk<'v>> {
-    let first = function.list("params").into_iter().next().flatten().filter(|first| first.is("Identifier"))?;
+fn function_walk(function: Node<'_>) -> Option<Walk<'_>> {
+    let first = function
+        .list("params")
+        .into_iter()
+        .next()
+        .flatten()
+        .filter(|first| first.is("Identifier"))?;
     let node_name = first.name()?.into_owned();
     let body = function.node("body")?;
     if let Some(selector) = listener_selector(function) {
-        return Some(Walk { word: "lint listener", body, node_name, selector: Some(selector) });
+        return Some(Walk {
+            word: "lint listener",
+            body,
+            node_name,
+            selector: Some(selector),
+        });
     }
-    is_visitor(function).then_some(Walk { word: "tree visitor", body, node_name, selector: None })
+    is_visitor(function).then_some(Walk {
+        word: "tree visitor",
+        body,
+        node_name,
+        selector: None,
+    })
 }
 
-fn loop_walk<'v>(statement: Node<'v>) -> Option<Walk<'v>> {
+fn loop_walk(statement: Node<'_>) -> Option<Walk<'_>> {
     let left = statement.node("left").filter(|left| left.is("VariableDeclaration"))?;
-    let id = left.nodes("declarations").into_iter().next()?.node("id").filter(|id| id.is("Identifier"))?;
-    Some(Walk { word: "loop", body: statement.node("body")?, node_name: id.name()?.into_owned(), selector: None })
+    let id = left
+        .nodes("declarations")
+        .into_iter()
+        .next()?
+        .node("id")
+        .filter(|id| id.is("Identifier"))?;
+    Some(Walk {
+        word: "loop",
+        body: statement.node("body")?,
+        node_name: id.name()?.into_owned(),
+        selector: None,
+    })
 }
 
-pub fn enclosing_walk<'v>(node: Node<'v>) -> Option<Walk<'v>> {
+pub fn enclosing_walk(node: Node<'_>) -> Option<Walk<'_>> {
     let owner = node.ancestors().find(|ancestor| {
-        (ancestor.is("ForOfStatement") && ancestor.node("body").is_some_and(|body| body.contains(node))) || is_function(*ancestor)
+        (ancestor.is("ForOfStatement") && ancestor.node("body").is_some_and(|body| body.contains(node)))
+            || is_function(*ancestor)
     })?;
-    if owner.is("ForOfStatement") { loop_walk(owner) } else { function_walk(owner) }
+    if owner.is("ForOfStatement") {
+        loop_walk(owner)
+    } else {
+        function_walk(owner)
+    }
 }

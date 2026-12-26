@@ -1,15 +1,37 @@
-//! `tls-text.mts` of the ESLint plugin: strings that turn TLS verification off, a connection URL parameter, a
-//! browser flag or `NODE_TLS_REJECT_UNAUTHORIZED=0` given to a shell.
+//! Strings that turn TLS verification off, a connection URL parameter, a browser flag or
+//! `NODE_TLS_REJECT_UNAUTHORIZED=0` given to a shell.
 use crate::typescript::rules::security_values::{call_name, member_name};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{SPACE, quasi_text};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const LOOKUPS: [&str; 9] = ["has", "includes", "indexOf", "startsWith", "endsWith", "delete", "filter", "some", "find"];
+const LOOKUPS: [&str; 9] = [
+    "has",
+    "includes",
+    "indexOf",
+    "startsWith",
+    "endsWith",
+    "delete",
+    "filter",
+    "some",
+    "find",
+];
 const COLLECTIONS: [&str; 3] = ["Set", "Map", "WeakSet"];
-const PASSTHROUGH: [&str; 5] = ["ArrayExpression", "TemplateLiteral", "SpreadElement", "ConditionalExpression", "LogicalExpression"];
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
+const PASSTHROUGH: [&str; 5] = [
+    "ArrayExpression",
+    "TemplateLiteral",
+    "SpreadElement",
+    "ConditionalExpression",
+    "LogicalExpression",
+];
+const TYPE_WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
 
 static ENV_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"NODE_TLS_REJECT_UNAUTHORIZED=0").expect("pattern"));
 static ENV_ASSIGNMENT: LazyLock<Regex> =
@@ -18,18 +40,27 @@ static URL_TEXT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)[?&](?:sslmode=no-verify|tlsAllowInvalidCertificates=true|tlsAllowInvalidHostnames=true|tlsInsecure=true|sslValidate=false)(?:&|$|#)")
         .expect("pattern")
 });
-static FLAG_TEXT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^(?:--)?ignore-certificate-errors(?:=[^{}]*)?$", &SPACE[1..SPACE.len() - 1])).expect("pattern"));
+static FLAG_TEXT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r"^(?:--)?ignore-certificate-errors(?:=[^{}]*)?$",
+        &SPACE[1..SPACE.len() - 1]
+    ))
+    .expect("pattern")
+});
 static LAUNCHER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|fork|execa|execaSync|execaCommand|execaCommandSync|\$)$").expect("pattern")
 });
 
 fn text_parts(node: Node) -> Vec<String> {
     if node.is("TemplateLiteral") {
-        return (0..node.list("quasis").len()).map(|index| quasi_text(node, index)).collect();
+        return (0..node.list("quasis").len())
+            .map(|index| quasi_text(node, index))
+            .collect();
     }
     match node.get("value") {
-        Value::Text(..) => crate::typescript::rules::urls::values::string_value(Some(node)).into_iter().collect(),
+        Value::Text(..) => crate::typescript::rules::urls::values::string_value(Some(node))
+            .into_iter()
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -61,9 +92,16 @@ fn is_lookup(owner: Option<Node>, holder: Option<Node>) -> bool {
     let Some(owner) = owner else { return false };
     match owner.kind() {
         "BinaryExpression" | "SwitchCase" => true,
-        "MemberExpression" => owner.node("object") == holder && member_name(owner).is_some_and(|name| LOOKUPS.contains(&name.as_str())),
-        "NewExpression" => owner.node("callee").and_then(|callee| callee.name()).is_some_and(|name| COLLECTIONS.contains(&name.as_ref())),
-        "CallExpression" => owner.node("callee") != holder && call_name(owner).is_some_and(|name| LOOKUPS.contains(&name.as_str())),
+        "MemberExpression" => {
+            owner.node("object") == holder && member_name(owner).is_some_and(|name| LOOKUPS.contains(&name.as_str()))
+        }
+        "NewExpression" => owner
+            .node("callee")
+            .and_then(|callee| callee.name())
+            .is_some_and(|name| COLLECTIONS.contains(&name.as_ref())),
+        "CallExpression" => {
+            owner.node("callee") != holder && call_name(owner).is_some_and(|name| LOOKUPS.contains(&name.as_str()))
+        }
         _ => false,
     }
 }

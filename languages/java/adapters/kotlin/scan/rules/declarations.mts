@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   MUTABLE_MODULE_STATE,
   GENERIC_TYPE_NAME,
@@ -9,9 +10,11 @@ import {
   CONTAINER_NAME_WORDS,
   GENERIC_NAME_WORDS,
 } from '../../../../../../shared/naming/smell-words.mts';
+import { withoutTypeArguments } from '../../../review-rules/java-sources.mts';
 import { braceDepths, closingIndex, parenDepths } from '../kotlin-source.mts';
 import { smallest } from '../../../../../../shared/lists/lists.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Parts = { type: string | undefined; assign?: string; value?: string };
 type Property = { keyword: string; type: string | undefined; value: string | undefined };
@@ -165,7 +168,7 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
     const offset = match.index + match[0].search(/\S/);
     const depth = depths[offset];
     const inObject = bodies.some(
-      ({ open, close }) => open < offset && offset < close && depth === (depths[open] ?? 0) + 1,
+      ({ open, close }) => open < offset && offset < close && depth === present(depths[open]) + 1,
     );
     const property: Property = {
       keyword,
@@ -181,14 +184,15 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
 }
 
 function supertypeNames(header: string): string[] {
-  const colon = header.indexOf(':');
+  const plain = withoutTypeArguments(header);
+  const colon = plain.indexOf(':');
   if (colon === -1) {
     return [];
   }
-  return header
+  return plain
     .slice(colon + 1)
     .split(',')
-    .map((part) => /([A-Z]\w*)\s*(?:<[^>]*>)?\s*(?:\(|$|\s|by\b)/.exec(part.trim())?.[1])
+    .map((part) => /([A-Z]\w*)\s*(?:\(|$|\s|by\b)/.exec(part.trim())?.[1])
     .filter((name): name is string => name !== undefined);
 }
 
@@ -202,10 +206,10 @@ function nameWords(name: string): string[] {
 function isGenericFile(stem: string): boolean {
   const named = nameWords(stem);
   const words =
-    named.length > 1 && CONTAINER_WORDS.has(named.at(-1) ?? '') ? named.slice(0, -1) : named;
+    named.length > 1 && CONTAINER_WORDS.has(present(named.at(-1))) ? named.slice(0, -1) : named;
   const last = words.at(-1) ?? '';
   const managerRole =
-    MANAGER_WORDS.has(last) && MANAGER_ROLES.has(words.at(words.length - 2) ?? '');
+    MANAGER_WORDS.has(last) && MANAGER_ROLES.has(present(words.at(words.length - 2)));
   return GENERIC_WORDS.has(last) && !managerRole;
 }
 
@@ -219,8 +223,8 @@ function fileFindings(file: string | undefined, declaredNames: string[]): Flagge
 
 function declaredTypes(code: string): DeclaredType[] {
   return [...code.matchAll(TYPE_DECLARATION)].map((match) => ({
-    name: match[1] ?? '',
-    header: match[2] ?? '',
+    name: textOf(match[1]),
+    header: textOf(match[2]),
     offset: match.index,
   }));
 }

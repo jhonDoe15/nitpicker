@@ -18,5 +18,144 @@
     or pmd-java:typeIs('org.springframework.dao.DataAccessException')
     or pmd-java:typeIs('org.springframework.transaction.TransactionException')
     or (pmd-java:typeIs('jakarta.persistence.PersistenceException') or pmd-java:typeIs('javax.persistence.PersistenceException'))]]
+  [not(Block/ExpressionStatement
+    [not(preceding-sibling::*/descendant-or-self::*[self::ReturnStatement or self::BreakStatement or self::ContinueStatement])]
+    /MethodCall[@MethodName = 'setRollbackOnly'][ArgumentList[@Size = 0]][*[1][
+      pmd-java:typeIs('org.springframework.transaction.TransactionStatus')
+        or pmd-java:typeIs('org.springframework.transaction.TransactionExecution')
+        or pmd-java:typeIs('jakarta.transaction.UserTransaction')
+        or pmd-java:typeIs('jakarta.transaction.Transaction')
+        or pmd-java:typeIs('jakarta.transaction.TransactionManager')
+        or pmd-java:typeIs('javax.transaction.UserTransaction')
+        or pmd-java:typeIs('javax.transaction.Transaction')
+        or pmd-java:typeIs('javax.transaction.TransactionManager')
+        or pmd-java:typeIs('jakarta.persistence.EntityTransaction')
+        or pmd-java:typeIs('javax.persistence.EntityTransaction')
+        or pmd-java:typeIs('jakarta.ejb.EJBContext')
+        or pmd-java:typeIs('jakarta.ejb.SessionContext')
+        or pmd-java:typeIs('jakarta.ejb.MessageDrivenContext')
+        or pmd-java:typeIs('javax.ejb.EJBContext')
+        or pmd-java:typeIs('javax.ejb.SessionContext')
+        or pmd-java:typeIs('javax.ejb.MessageDrivenContext')
+        or self::MethodCall[@MethodName = 'currentTransactionStatus']
+          [*[1][pmd-java:typeIsExactly('org.springframework.transaction.interceptor.TransactionAspectSupport')]]]])]
+  [not(
+    let $type := ancestor::ClassDeclaration[1]
+    return empty(ancestor::TryStatement/FinallyClause//*[self::ReturnStatement or self::BreakStatement or self::ContinueStatement])
+    and (some $call in Block/ExpressionStatement
+      [not(preceding-sibling::*/descendant-or-self::*[self::ReturnStatement or self::BreakStatement or self::ContinueStatement])]
+      /MethodCall[*[1][self::ArgumentList or self::ThisExpression[not(*)]]]
+    satisfies (
+      let $helpers := $type/ClassBody/MethodDeclaration[@Name = $call/@MethodName][@Arity = count($call/ArgumentList/*)]
+      return exists($helpers) and (every $helper in $helpers satisfies (
+        $helper[@Visibility = 'private' or pmd-java:modifiers() = ('final', 'static')]
+          /Block[*[last()][self::ThrowStatement]][not(.//ReturnStatement)])))))]
+  [not(
+    let $missing := every $caught in CatchParameter//ClassType satisfies (
+        $caught[pmd-java:typeIsExactly('jakarta.persistence.NoResultException')
+          or pmd-java:typeIsExactly('jakarta.persistence.NonUniqueResultException')
+          or pmd-java:typeIsExactly('javax.persistence.NoResultException')
+          or pmd-java:typeIsExactly('javax.persistence.NonUniqueResultException')]),
+      $empty := every $caught in CatchParameter//ClassType satisfies (
+        $caught[pmd-java:typeIsExactly('org.springframework.dao.EmptyResultDataAccessException')
+          or pmd-java:typeIsExactly('org.springframework.dao.IncorrectResultSizeDataAccessException')])
+    return empty(parent::TryStatement/ResourceList/Resource
+        [not(LocalVariableDeclaration/VariableDeclarator/*[self::MethodCall or self::ConstructorCall])])
+      and (every $node in (parent::TryStatement/ResourceList | parent::TryStatement/Block)//* satisfies (
+      not($node[self::ForeachStatement or self::MethodReference or self::LambdaExpression or self::AnonymousClassDeclaration])
+      and (not($node[self::ConstructorCall]) or exists($node/ClassType[
+        pmd-java:typeIsExactly('java.lang.Exception')
+        or pmd-java:typeIsExactly('java.lang.RuntimeException')
+        or pmd-java:typeIsExactly('java.lang.IllegalStateException')
+        or pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
+        or pmd-java:typeIsExactly('java.lang.String')
+        or pmd-java:typeIsExactly('java.lang.StringBuilder')
+        or pmd-java:typeIsExactly('java.io.File')
+        or pmd-java:typeIsExactly('java.io.FileInputStream')
+        or pmd-java:typeIsExactly('java.io.FileOutputStream')
+        or pmd-java:typeIsExactly('java.io.FileReader')
+        or pmd-java:typeIsExactly('java.io.FileWriter')
+        or pmd-java:typeIsExactly('java.math.BigDecimal')
+        or pmd-java:typeIsExactly('java.math.BigInteger')
+        or pmd-java:typeIsExactly('java.net.URI')
+        or pmd-java:typeIsExactly('java.net.URL')]))
+      and (not($node[self::MethodCall]) or exists($node/*[1][not(self::ArgumentList)][
+        pmd-java:typeIsExactly('java.nio.file.Files')
+        or pmd-java:typeIsExactly('java.nio.file.Path')
+        or pmd-java:typeIsExactly('java.nio.file.Paths')
+        or pmd-java:typeIsExactly('java.io.File')
+        or pmd-java:typeIsExactly('java.lang.Integer')
+        or pmd-java:typeIsExactly('java.lang.Long')
+        or pmd-java:typeIsExactly('java.lang.Double')
+        or pmd-java:typeIsExactly('java.lang.Float')
+        or pmd-java:typeIsExactly('java.lang.Short')
+        or pmd-java:typeIsExactly('java.lang.Byte')
+        or pmd-java:typeIsExactly('java.lang.Boolean')
+        or pmd-java:typeIsExactly('java.lang.Math')
+        or pmd-java:typeIsExactly('java.lang.String')
+        or pmd-java:typeIsExactly('java.math.BigDecimal')
+        or pmd-java:typeIsExactly('java.math.BigInteger')
+        or pmd-java:typeIsExactly('java.net.URI')
+        or pmd-java:typeIsExactly('java.net.URL')
+        or pmd-java:typeIsExactly('java.net.URLDecoder')
+        or pmd-java:typeIsExactly('java.net.URLEncoder')
+        or pmd-java:typeIsExactly('java.util.UUID')
+        or pmd-java:typeIsExactly('java.util.Base64')
+        or pmd-java:typeIsExactly('java.util.regex.Pattern')
+        or pmd-java:typeIsExactly('java.time.Duration')
+        or pmd-java:typeIsExactly('java.time.Instant')
+        or pmd-java:typeIsExactly('java.time.LocalDate')
+        or pmd-java:typeIsExactly('java.time.LocalDateTime')
+        or pmd-java:typeIsExactly('java.time.LocalTime')
+        or pmd-java:typeIsExactly('java.time.OffsetDateTime')
+        or pmd-java:typeIsExactly('java.time.ZonedDateTime')
+        or pmd-java:typeIsExactly('java.time.ZoneId')
+        or pmd-java:typeIsExactly('java.time.format.DateTimeFormatter')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.ObjectMapper')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.ObjectReader')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.ObjectWriter')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.JsonNode')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.node.ObjectNode')
+        or pmd-java:typeIsExactly('com.fasterxml.jackson.databind.node.ArrayNode')
+        or pmd-java:typeIsExactly('tools.jackson.databind.ObjectMapper')
+        or pmd-java:typeIsExactly('tools.jackson.databind.JsonNode')
+        or pmd-java:typeIsExactly('tools.jackson.databind.node.ObjectNode')
+        or pmd-java:typeIsExactly('tools.jackson.databind.node.ArrayNode')
+        or pmd-java:typeIsExactly('com.google.gson.Gson')
+        or pmd-java:typeIsExactly('org.slf4j.Logger')])
+        or exists($node[@MethodName = ('of', 'ofNullable', 'empty')]/*[1][pmd-java:typeIsExactly('java.util.Optional')])
+        or exists($node[@MethodName = ('getName', 'getSimpleName')]/*[1][pmd-java:typeIsExactly('java.lang.Class')])
+        or ($empty and starts-with($node/@MethodName, 'query')
+          and (every $argument in $node/ArgumentList/* satisfies exists($argument[
+            self::StringLiteral or self::NumericLiteral or self::ClassLiteral or self::ArrayAllocation
+              or pmd-java:typeIsExactly('java.lang.String')
+              or pmd-java:typeIsExactly('java.lang.Integer')
+              or pmd-java:typeIsExactly('java.lang.Long')
+              or pmd-java:typeIsExactly('java.lang.Boolean')
+              or pmd-java:typeIsExactly('java.lang.Double')
+              or pmd-java:typeIsExactly('java.lang.Object')
+              or pmd-java:typeIsExactly('java.math.BigDecimal')
+              or pmd-java:typeIsExactly('java.util.UUID')
+              or pmd-java:typeIsExactly('java.util.Date')
+              or pmd-java:typeIsExactly('java.time.Instant')
+              or pmd-java:typeIsExactly('java.time.LocalDate')
+              or pmd-java:typeIsExactly('java.time.LocalDateTime')
+              or pmd-java:typeIsExactly('int')
+              or pmd-java:typeIsExactly('long')
+              or pmd-java:typeIsExactly('boolean')
+              or pmd-java:typeIsExactly('double')
+              or pmd-java:typeIsExactly('org.springframework.jdbc.core.SqlParameterValue')
+              or pmd-java:typeIsExactly('org.springframework.jdbc.core.namedparam.MapSqlParameterSource')]))
+          and exists($node/*[1][pmd-java:typeIsExactly('org.springframework.jdbc.core.JdbcOperations')
+            or pmd-java:typeIsExactly('org.springframework.jdbc.core.JdbcTemplate')
+            or pmd-java:typeIsExactly('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')
+            or pmd-java:typeIsExactly('org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate')]))
+        or ($missing and exists($node/*[1][self::MethodCall
+          or pmd-java:typeIs('jakarta.persistence.EntityManager')
+          or pmd-java:typeIs('javax.persistence.EntityManager')
+          or pmd-java:typeIs('jakarta.persistence.Query')
+          or pmd-java:typeIs('jakarta.persistence.TypedQuery')
+          or pmd-java:typeIs('javax.persistence.Query')
+          or pmd-java:typeIs('javax.persistence.TypedQuery')]))))))]
 ]]></value></property></properties>
   </rule>

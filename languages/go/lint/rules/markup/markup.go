@@ -2,7 +2,6 @@ package markup
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"regexp"
@@ -29,11 +28,17 @@ var tags = regexp.MustCompile(`(?i)(?:^|[^\w)\]])</?(?:a|b|body|br|button|code|d
 	`tbody|td|` +
 	`textarea|th|thead|title|tr|u|ul)(?:[\s>/]|$)`)
 
+var optionPlaceholder = regexp.MustCompile(`--[\w-]+[ =]<[\w-]+>`)
+
 var safeName = regexp.MustCompile(`(?i)escape|encode|sanitize|html|quote`)
 
 var safeCall = regexp.MustCompile(`(?i:escape|encode|sanitize|html|quote)|Text$|ID$|LineNumber$`)
 
 var textVerbs = regexp.MustCompile(`%(?:[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?)([a-zA-Z%])`)
+
+func hasMarkup(text string) bool {
+	return tags.MatchString(optionPlaceholder.ReplaceAllString(text, ""))
+}
 
 func run(pass *analysis.Pass) (any, error) {
 	for cursor := range support.Root(pass).Preorder((*ast.CallExpr)(nil), (*ast.BinaryExpr)(nil)) {
@@ -67,14 +72,6 @@ func writesToResponse(pass *analysis.Pass, call *ast.CallExpr) bool {
 	return support.IsNamed(support.Deref(pass.TypesInfo.TypeOf(call.Args[0])), "net/http", "ResponseWriter")
 }
 
-func constantText(pass *analysis.Pass, expr ast.Expr) (string, bool) {
-	value := pass.TypesInfo.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
-
 func checkFormat(pass *analysis.Pass, call *ast.CallExpr) {
 	if !support.IsFunc(pass.TypesInfo, call, "fmt", "Sprintf") && !support.IsFunc(pass.TypesInfo, call, "fmt", "Fprintf") {
 		return
@@ -86,8 +83,8 @@ func checkFormat(pass *analysis.Pass, call *ast.CallExpr) {
 	if len(call.Args) <= index+1 || (index == 1 && writesToResponse(pass, call)) {
 		return
 	}
-	format, ok := constantText(pass, call.Args[index])
-	if !ok || !tags.MatchString(format) {
+	format, ok := support.ConstString(pass.TypesInfo, call.Args[index])
+	if !ok || !hasMarkup(format) {
 		return
 	}
 	verbs := textVerbs.FindAllStringSubmatch(format, -1)
@@ -107,21 +104,14 @@ func checkFormat(pass *analysis.Pass, call *ast.CallExpr) {
 	}
 }
 
-func operands(expr ast.Expr) []ast.Expr {
-	if binary, ok := ast.Unparen(expr).(*ast.BinaryExpr); ok && binary.Op == token.ADD {
-		return append(operands(binary.X), operands(binary.Y)...)
-	}
-	return []ast.Expr{expr}
-}
-
 func checkConcat(pass *analysis.Pass, binary *ast.BinaryExpr) {
 	if binary.Op != token.ADD || !isString(pass.TypesInfo.TypeOf(binary)) {
 		return
 	}
-	parts := operands(binary)
+	parts := support.SumOperands(binary)
 	marked := false
 	for _, part := range parts {
-		if text, ok := constantText(pass, part); ok && tags.MatchString(text) {
+		if text, ok := support.ConstString(pass.TypesInfo, part); ok && hasMarkup(text) {
 			marked = true
 		}
 	}
@@ -129,7 +119,7 @@ func checkConcat(pass *analysis.Pass, binary *ast.BinaryExpr) {
 		return
 	}
 	for _, part := range parts {
-		if _, ok := constantText(pass, part); !ok && unsafeValue(pass, part) {
+		if _, ok := support.ConstString(pass.TypesInfo, part); !ok && unsafeValue(pass, part) {
 			pass.Reportf(part.Pos(), message, types.ExprString(part))
 		}
 	}
@@ -141,7 +131,7 @@ func isString(typ types.Type) bool {
 }
 
 func unsafeValue(pass *analysis.Pass, expr ast.Expr) bool {
-	if _, ok := constantText(pass, expr); ok || !isString(pass.TypesInfo.TypeOf(expr)) {
+	if _, ok := support.ConstString(pass.TypesInfo, expr); ok || !isString(pass.TypesInfo.TypeOf(expr)) {
 		return false
 	}
 	switch typed := ast.Unparen(expr).(type) {
@@ -149,7 +139,7 @@ func unsafeValue(pass *analysis.Pass, expr ast.Expr) bool {
 		return !safeCall.MatchString(calleeName(typed)) && !isURLString(pass, typed) &&
 			!strings.Contains(types.ExprString(typed.Fun), "Join")
 	case *ast.BinaryExpr:
-		return len(operands(typed)) < 2 || hasUnsafePart(pass, typed)
+		return len(support.SumOperands(typed)) < 2 || hasUnsafePart(pass, typed)
 	case *ast.Ident:
 		return !safeName.MatchString(typed.Name)
 	case *ast.SelectorExpr:
@@ -159,7 +149,7 @@ func unsafeValue(pass *analysis.Pass, expr ast.Expr) bool {
 }
 
 func hasUnsafePart(pass *analysis.Pass, binary *ast.BinaryExpr) bool {
-	for _, part := range operands(binary) {
+	for _, part := range support.SumOperands(binary) {
 		if unsafeValue(pass, part) {
 			return true
 		}

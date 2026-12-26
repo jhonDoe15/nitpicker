@@ -17,6 +17,15 @@ pub struct Thrown;
 
 pub type Folded = Result<Option<Constant>, Thrown>;
 
+/// The longest text a constant is folded to: javac refuses far shorter ones, and constants that double each other
+/// would otherwise take all the memory.
+pub const TEXT_RANGE: usize = 1 << 20;
+
+/// Two constant texts in a row, `None` past `TEXT_RANGE`.
+pub fn joined(left: &str, right: &str) -> Option<String> {
+    (left.len() + right.len() <= TEXT_RANGE).then(|| [left, right].concat())
+}
+
 impl Constant {
     pub fn is_zero(self) -> bool {
         match self {
@@ -161,6 +170,7 @@ fn shift(operator: &str, left: Constant, right: Constant) -> Option<Constant> {
 }
 
 fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> {
+    use std::cmp::Ordering::Less;
     let ordering = match binary(left, right)? {
         (Int(a), Int(b)) => a.partial_cmp(&b),
         (Long(a), Long(b)) => a.partial_cmp(&b),
@@ -173,14 +183,13 @@ fn compare(operator: &str, left: Constant, right: Constant) -> Option<Constant> 
         (Double(a), Double(b)) => a.to_bits() == b.to_bits(),
         (a, b) => a == b,
     };
-    use std::cmp::Ordering::{Greater, Less};
     Some(Bool(match operator {
         "==" => equal,
         "!=" => !equal,
         "<" => ordering == Some(Less),
         ">=" => ordering != Some(Less),
-        "<=" => matches!(ordering, Some(Less) | Some(std::cmp::Ordering::Equal)),
-        _ => !matches!(ordering, Some(Less) | Some(std::cmp::Ordering::Equal)),
+        "<=" => matches!(ordering, Some(Less | std::cmp::Ordering::Equal)),
+        _ => !matches!(ordering, Some(Less | std::cmp::Ordering::Equal)),
     }))
 }
 
@@ -269,19 +278,29 @@ pub fn literal(image: &str, integral: bool) -> Literal {
             body.parse::<u64>()
         }
         .unwrap_or(0);
-        let value = if long { parsed as i64 } else { parsed as u32 as i32 as i64 };
+        let value = if long {
+            parsed as i64
+        } else {
+            i64::from(parsed as u32 as i32)
+        };
         (value, if long { value as f64 } else { parsed as f64 })
     } else if let Some(hex) = body.strip_prefix("0x") {
         let (digits, power) = hex.trim_end_matches(['f', 'd']).split_once('p').unwrap_or((hex, "0"));
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
         let mantissa = u64::from_str_radix(&format!("{whole}{fraction}"), 16).unwrap_or(0) as f64;
         let real = mantissa * 2f64.powi(power.parse::<i32>().unwrap_or(0) - 4 * fraction.len() as i32);
-        (real as i64 as i32 as i64, real)
+        (i64::from(real as i64 as i32), real)
     } else {
         let real = body.trim_end_matches(['f', 'd']).parse::<f64>().unwrap_or(0.0);
-        (real as i64 as i32 as i64, real)
+        (i64::from(real as i64 as i32), real)
     };
-    Literal { whole, real, integral, long, float: !integral && digits.ends_with('f') }
+    Literal {
+        whole,
+        real,
+        integral,
+        long,
+        float: !integral && digits.ends_with('f'),
+    }
 }
 
 /// The value of a character literal from its image, where unicode escapes are already replaced.

@@ -1,5 +1,5 @@
+use super::{NAMING, jooq};
 use crate::engine::source::Up;
-use super::NAMING;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::checkstyle::report::Report;
 use crate::java::helpers::{declarators, has_modifier, in_interface_or_annotation};
@@ -24,18 +24,31 @@ fn regex(format: &'static str) -> &'static Regex {
     made
 }
 
-fn pattern(
-    file: &SourceFile,
-    name: Node,
-    check: &str,
-    label: &str,
+/// A kind of name and the pattern it must match.
+struct Convention {
+    check: &'static str,
+    label: &'static str,
     format: &'static str,
-    report: &mut Report,
-) {
-    let text = file.text_of(name);
-    if !regex(format).is_match(text) {
-        let message = format!("{label} name '{text}' must match pattern '{format}'.");
-        report.node(name, &format!("{NAMING}{check}Check"), message);
+}
+
+const RECORD_COMPONENT: Convention = Convention {
+    check: "RecordComponentName",
+    label: "Record component",
+    format: LOWER,
+};
+const PATTERN_VARIABLE: Convention = Convention {
+    check: "PatternVariableName",
+    label: "Pattern variable",
+    format: LOWER_OR_UNNAMED,
+};
+
+impl Convention {
+    fn check(&self, file: &SourceFile, name: Node, report: &mut Report) {
+        let (text, Convention { label, format, .. }) = (file.text_of(name), self);
+        if !regex(format).is_match(text) {
+            let message = format!("{label} name '{text}' must match pattern '{format}'.");
+            report.node(name, &format!("{NAMING}{}Check", self.check), message);
+        }
     }
 }
 
@@ -44,28 +57,14 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         "type_parameters" => type_parameters(file, node, report),
         "record_declaration" => {
             for name in record_components(node) {
-                pattern(
-                    file,
-                    name,
-                    "RecordComponentName",
-                    "Record component",
-                    LOWER,
-                    report,
-                );
+                RECORD_COMPONENT.check(file, name, report);
             }
         }
         "package_declaration" => package(file, node, report),
         "field_declaration" => fields(file, node, report),
         _ => {
             if let Some(name) = pattern_variable(node) {
-                pattern(
-                    file,
-                    name,
-                    "PatternVariableName",
-                    "Pattern variable",
-                    LOWER_OR_UNNAMED,
-                    report,
-                );
+                PATTERN_VARIABLE.check(file, name, report);
             }
         }
     }
@@ -79,13 +78,18 @@ fn type_parameters(file: &SourceFile, node: Node, report: &mut Report) {
         Some("method_declaration") => ("MethodTypeParameterName", "Method type"),
         _ => return,
     };
+    let convention = Convention {
+        check,
+        label,
+        format: TYPE_PARAMETER,
+    };
     for parameter in children(node)
         .into_iter()
         .filter(|child| child.kind() == "type_parameter")
     {
         let named = |part: &Node| matches!(part.kind(), "type_identifier" | "identifier");
         if let Some(name) = children(parameter).into_iter().find(named) {
-            pattern(file, name, check, label, TYPE_PARAMETER, report);
+            convention.check(file, name, report);
         }
     }
 }
@@ -127,11 +131,7 @@ fn package(file: &SourceFile, node: Node, report: &mut Report) {
     let Some(name) = named_children(node).into_iter().find(named) else {
         return;
     };
-    let text: String = file
-        .text_of(name)
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
+    let text: String = file.text_of(name).chars().filter(|c| !c.is_whitespace()).collect();
     if !regex(PACKAGE).is_match(&text) {
         let message = format!("Package name '{text}' must match pattern '{PACKAGE}'.");
         report.node(name, &format!("{NAMING}PackageNameCheck"), message);
@@ -168,7 +168,7 @@ fn only_between_digits(name: &str) -> bool {
         }
         any = true;
         let before = at > 0 && chars[at - 1].is_ascii_digit();
-        let after = chars.get(at + 1).is_some_and(|next| next.is_ascii_digit());
+        let after = chars.get(at + 1).is_some_and(char::is_ascii_digit);
         if !before || !after {
             return false;
         }
@@ -198,20 +198,12 @@ fn fields(file: &SourceFile, node: Node, report: &mut Report) {
         .filter_map(|declarator| declarator.child_by_field_name("name"))
     {
         let text = file.text_of(name);
-        if !is_static && !google_lower_camel(text) {
+        if !is_static && !google_lower_camel(text) && !jooq::column(file, node, text) {
             let message = GOOGLE.replace("{}", text);
-            report.node(
-                name,
-                &format!("{NAMING}GoogleNonConstantFieldNameCheck"),
-                message,
-            );
+            report.node(name, &format!("{NAMING}GoogleNonConstantFieldNameCheck"), message);
         }
         if only_between_digits(text) {
-            let check = if is_static {
-                "StaticVariableName"
-            } else {
-                "MemberName"
-            };
+            let check = if is_static { "StaticVariableName" } else { "MemberName" };
             let source = format!("{NAMING}{check}Check#GoogleNonConstantFieldName");
             report.node(name, &source, UNDERSCORE.replace("{}", text));
         }

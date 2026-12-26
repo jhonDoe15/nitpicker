@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unhandled-void-promise.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-void-promise-')));
 writeFileSync(
@@ -95,8 +94,11 @@ function typed(
 const catching = (body: string) =>
   `async function send(id: string) { try { ${body} } catch (error) { logger.error(error); } }`;
 
-tester.run('no-unhandled-void-promise', rule, {
+tester.run('no-unhandled-void-promise', {
   valid: [
+    typed(
+      `class Reports { ${catching('await report(id);').replace('async function', 'async')} }\nexport function start(reports: Reports | undefined) { void reports?.send('a'); void reports?.['send']('a'); void reports?.['send' as const]('a'); }`,
+    ),
     typed(
       'const send = (async (id: string) => { try { await report(id); } catch (error) { logger.error(error); } });\nexport function start() { void send("a"); }',
     ),
@@ -121,6 +123,9 @@ tester.run('no-unhandled-void-promise', rule, {
     typed(
       `class Reports { ${catching('await report(id);').replace('async function', 'async')}\n  start() { void this['send']('a'); } }\nexport { Reports };`,
     ),
+    typed(
+      `class Reports { ${catching('await report(id);').replace('async function', 'async')}\n  start() { void this['send' as const]('a'); void this[('send')]('a'); void this[\`send\` satisfies string]('a'); } }\nexport { Reports };`,
+    ),
     typed('export function start() { void count(); }'),
     typed("export function start() { void report('a').catch((error) => logger.error(error)); }"),
     typed("export function start() { void report('a').then(() => count(), logger.error); }"),
@@ -143,6 +148,10 @@ tester.run('no-unhandled-void-promise', rule, {
     ),
   ],
   invalid: [
+    typed(
+      `class Reports { async send(id: string) { await report(id); } }\nexport function start(reports: Reports | undefined) { void reports?.['send']('a'); }`,
+      { invalid: true },
+    ),
     typed(
       `async function send(id: string) { try { count(); } finally { logger.error(id); } }\nexport function start() { void send('a'); }`,
       { invalid: true },
@@ -169,6 +178,10 @@ tester.run('no-unhandled-void-promise', rule, {
     ),
     typed(
       "class Reports { async send() { await report('a'); } start() { void this['send'](); } }",
+      { invalid: true },
+    ),
+    typed(
+      "class Reports { async send() { await report('a'); } start() { void this[('send' as const)](); } }",
       { invalid: true },
     ),
     typed("export function start() { void report('a'); }", { invalid: true }),
@@ -247,4 +260,34 @@ tester.run('no-unhandled-void-promise', rule, {
       { invalid: true, extension: 'js' },
     ),
   ],
+});
+
+tester.run('no-unhandled-void-promise function shapes', {
+  valid: [
+    typed(
+      'const send = (async <T,>(id: T) => { try { await report(String(id)); } catch (error) { logger.error(error); } })<string>;\nvoid send("a");\nexport {};',
+    ),
+    typed(
+      'void ((async <T,>(id: T) => { try { await report(String(id)); } catch (error) { logger.error(error); } })<string>)("a");\nexport {};',
+    ),
+    typed(
+      `${catching('const later = () => { return report(id); }; await later();')}\nvoid send('a');\nexport {};`,
+    ),
+  ],
+  invalid: [
+    typed("function plain(id: string) { return report(id); }\nvoid plain('a');", { invalid: true }),
+    typed(
+      `${catching('await report(id);').replace('logger.error(error);', 'for await (const item of [1]) { logger.error(item); }')}\nvoid send('a');\nexport {};`,
+      { invalid: true },
+    ),
+    typed(
+      'declare const jobs: Record<string, () => Promise<void>>; declare const name: string;\nvoid jobs[name]();',
+      { invalid: true },
+    ),
+  ],
+});
+
+typescriptRuleTester().run('no-unhandled-void-promise without types', {
+  valid: [{ code: 'export function start(report) { void report(); }' }],
+  invalid: [],
 });

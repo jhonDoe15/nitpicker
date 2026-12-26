@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './no-falsy-error-check.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-falsy-error-');
 afterAll(cleanup);
@@ -11,7 +10,7 @@ const TYPEOF = [{ messageId: 'typeofObject' }];
 const PRELUDE = 'declare function run(): Promise<void>; declare function log(v: unknown): void;\n';
 const code = (body: string) => `${PRELUDE}export {};\n${body}`;
 
-tester.run('no-falsy-error-check typed', rule, {
+tester.run('no-falsy-error-check typed', {
   valid: [
     typed(code('type P = { error?: Error | null }; function f(p: P) { return p.error ? 1 : 2; }')),
     typed(
@@ -67,9 +66,10 @@ tester.run('no-falsy-error-check typed', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-falsy-error-check', rule, {
+typescriptRuleTester().run('no-falsy-error-check', {
   valid: [
     { code: 'try { run(); } catch (e) { if (e !== undefined) { log(e); } }' },
+    { code: 'if (error) { log(error); }' },
     { code: 'try { run(); } catch (e) { const m = e ? e.message : "x"; }' },
     { code: 'try { run(); } catch (e) { if (e) { log(e.message); } }' },
     { code: 'try { run(); } catch (e) { if (e instanceof Error) { log(e); } }' },
@@ -87,14 +87,23 @@ typescriptRuleTester().run('no-falsy-error-check', rule, {
     { code: 'function f(e) { try { run(); } catch (x) { log(x); } return e ? 1 : 2; }' },
     { code: 'try { run(); } catch ({ message }) { if (message) { log(1); } }' },
     { code: 'function f(flag) { return !!flag; }' },
+    { code: 'run((e) => { if (e) { log(1); } });' },
+    { code: 'const onDone = (e) => { if (e) { log(1); } };' },
+    { code: 'try { run(); } catch (e) { const kind = typeof e; log(kind); }' },
+    {
+      code: 'try { run(); } catch (e) { if (e instanceof Object && typeof e === "object") { log(e); } }',
+    },
+    { code: 'try { run(); } catch (e) { if (null !== e && typeof e === "object") { log(e); } }' },
   ],
   invalid: [
     { code: 'try { run(); } catch (e) { const failed = !!e; return failed; }', errors: TRUTHINESS },
+    { code: 'try { run(); } catch (e) { return done ? !!e : false; }', errors: TRUTHINESS },
     { code: 'try { run(); } catch (e) { if (e) { log(1); } }', errors: TRUTHINESS },
     { code: 'try { run(); } catch (e) { if (!e) { log(1); } }', errors: TRUTHINESS },
     { code: 'try { run(); } catch (e) { return e ? 1 : 2; }', errors: TRUTHINESS },
     { code: 'try { run(); } catch (error) { while (error) { log(1); } }', errors: TRUTHINESS },
     { code: 'run().catch((e) => { if (e) { log(1); } });', errors: TRUTHINESS },
+    { code: 'try { run(); } catch (e) { if ("object" === typeof e) { log(e); } }', errors: TYPEOF },
     { code: 'run().then(() => 1, (reason) => { if (!reason) { log(1); } });', errors: TRUTHINESS },
     { code: 'run().catch((e: unknown) => { if (!e) { log(1); } });', errors: TRUTHINESS },
     { code: 'try { run(); } catch (e) { if (typeof e === "object") { log(e); } }', errors: TYPEOF },
@@ -103,5 +112,12 @@ typescriptRuleTester().run('no-falsy-error-check', rule, {
       code: 'run().catch((err) => { const k = typeof err === "object" ? 1 : 2; return k; });',
       errors: TYPEOF,
     },
+  ],
+});
+
+tester.run('no-falsy-error-check: a tripled negation', {
+  valid: [],
+  invalid: [
+    typed(code('type P = { error: unknown }; function f(p: P) { return !!!p.error; }'), TRUTHINESS),
   ],
 });

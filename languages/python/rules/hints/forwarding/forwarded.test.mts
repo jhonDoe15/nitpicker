@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RULES_TOOL } from '../../rule-hints.mts';
-import { describeRuleFinding, exceptionRoute, withHint } from '../../typed/rule-hint-views.mts';
+import { RULES_TOOL, describeRuleFinding, withHint } from '../../rule-hints.mts';
+import { route } from '../../test-support/hint-samples.mts';
 
 describe('forwarded parameter rule messages', () => {
   it.each([
@@ -16,6 +16,10 @@ describe('forwarded parameter rule messages', () => {
       'region_name: MyTrigger.serialize',
       '`MyTrigger.serialize` leaves `region_name` out of the arguments it returns, so the object rebuilt from them runs without it',
     ],
+    [
+      'timeout',
+      '`` leaves `timeout` out of the arguments it returns, so the object rebuilt from them runs without it',
+    ],
   ])('describe %s', (subject, description) => {
     expect(describeRuleFinding('parameter-not-forwarded', subject)).toBe(description);
   });
@@ -25,12 +29,13 @@ describe('forwarded parameter rule messages', () => {
       tool: RULES_TOOL,
       rule: 'parameter-not-forwarded',
       path: 'src/mod.py',
+      identity: 'x',
       message: 'Subject.',
       classification: 'enforceable',
     });
 
     expect(message).toBe(
-      `Subject. Pass the parameter on (\`super().parse_result(result, partial=partial)\`, a \`"region_name": self.region_name\` entry in \`serialize()\`), forward everything with \`*args, **kwargs\`, or drop the parameter from the signature when the override deliberately narrows the base method. ${exceptionRoute({ rule: 'parameter-not-forwarded', path: 'src/mod.py', key: 'python.exceptions' })}`,
+      `Subject. Pass the parameter on (\`super().parse_result(result, partial=partial)\`, a \`"region_name": self.region_name\` entry in \`serialize()\`), forward everything with \`*args, **kwargs\`, or drop the parameter from the signature when the override deliberately narrows the base method. ${route('parameter-not-forwarded', 'src/mod.py')}`,
     );
   });
 });

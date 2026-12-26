@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-stderr-as-failure.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { exec, execFile, spawn, spawnSync } from 'node:child_process';";
@@ -10,8 +9,9 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'stderrAsFailure' }] };
 }
 
-tester.run('no-stderr-as-failure', rule, {
+tester.run('no-stderr-as-failure', {
   valid: [
+    `${CP} const r = spawnSync('fmt', []); if (r.stderr) { return; }`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr);`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.status !== 0 && r.stderr) throw new Error(r.stderr);`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.stderr.includes('fatal')) throw new Error(r.stderr);`,
@@ -28,6 +28,9 @@ tester.run('no-stderr-as-failure', rule, {
     `${CP} const r = spawnSync('fmt', []); if (r.stderr.length > 0) { try { x(); } catch { throw new Error('y'); } }`,
   ],
   invalid: [
+    invalid(
+      `${CP} const r = spawnSync('fmt', []); if (r.stderr) { return Promise.reject(new Error(r.stderr)); }`,
+    ),
     invalid(
       `${CP} const result = spawnSync('formatter', ['--check'], { encoding: 'utf8' }); if (result.stderr.length > 0) throw new Error(result.stderr);`,
     ),
@@ -53,4 +56,30 @@ tester.run('no-stderr-as-failure', rule, {
       "import { execa } from 'execa'; export async function f() { const r = await execa('tool', [], { reject: false }); return r.stderr ? Promise.reject(new Error(r.stderr)) : r.stdout; }",
     ),
   ],
+});
+
+const ran = (body: string) => `${CP} export function f(expected: string) { ${body} }`;
+const failingOnStderr = (declaration: string) =>
+  ran(`${declaration} if (r.stderr) { throw new Error('x'); }`);
+
+tester.run('no-stderr-as-failure sources', {
+  valid: [
+    ran("const r = spawnSync('fmt', []); if (r.stderr !== expected) { throw new Error('x'); }"),
+    ran("const r = spawnSync('fmt', []); if (r.stderr) { done(1); }"),
+    ...[
+      'declare const r: { stderr: string };',
+      'const r = load();',
+      'const r = expected;',
+      "let r = spawnSync('fmt', []);",
+    ].map((declaration) => failingOnStderr(declaration)),
+    ...[
+      "const [stderr] = spawnSync('fmt', []);",
+      "const { stdout: stderr } = spawnSync('fmt', []);",
+      "const { a: [stderr] } = spawnSync('fmt', []);",
+    ].map((declaration) => ran(`${declaration} if (stderr) { throw new Error('x'); }`)),
+    ran("exec('make', (error, stderr) => { if (stderr) { throw new Error('x'); } });"),
+    ran("for (const { stderr } of runs) { if (stderr) { throw new Error('x'); } }"),
+    ran("run('make', (error, stdout, stderr) => { if (stderr) { throw new Error('x'); } });"),
+  ],
+  invalid: [invalid(ran("if (spawnSync('fmt', []).stderr) { throw new Error('x'); }"))],
 });

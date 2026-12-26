@@ -5,6 +5,7 @@ mod hostile;
 use hostile::inputs::{self, FIXED, Language, SCALABLE, UNBALANCED};
 use hostile::runs::{self, SUBCOMMANDS, Subcommand, Workspace};
 use std::sync::Mutex;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 /// Runs one test at a time, so the timings are not disturbed by the other tests of this file.
@@ -29,19 +30,19 @@ const START: &[(&str, usize, usize)] = &[
 
 /// Growing faster than linear, with the issue that tracks each. These run at the start size only, checked for
 /// crashes and output, until the issue is fixed.
-const KNOWN_SLOW: &[(&str, &str, u32)] = &[
-    ("java", "mixed chain", 3408),
-];
+const KNOWN_SLOW: &[(&str, &str, u32)] = &[("java", "mixed chain", 3408)];
 
 /// Time at four times the size may be at most eight times the time at the start, plus this much for start-up noise.
 const SLACK: Duration = Duration::from_millis(300);
 
 fn of(language: Language) -> impl Iterator<Item = &'static Subcommand> {
-    SUBCOMMANDS.iter().filter(move |subcommand| subcommand.language == language)
+    SUBCOMMANDS
+        .iter()
+        .filter(move |subcommand| subcommand.language == language)
 }
 
 fn lock() -> std::sync::MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[test]
@@ -57,7 +58,10 @@ fn every_subcommand_survives_every_fixed_input() {
                 if let Some(problem) = runs::problem(subcommand, &ran) {
                     failures.push(format!("{} on {name}: {problem}", subcommand.name));
                 } else if !runs::kept_ordinary(subcommand, &ran) && ran.status == Some(0) {
-                    failures.push(format!("{} on {name}: the ordinary file lost its results", subcommand.name));
+                    failures.push(format!(
+                        "{} on {name}: the ordinary file lost its results",
+                        subcommand.name
+                    ));
                 } else if name.starts_with("over-deep") && !runs::handed_back(subcommand, &ran) {
                     failures.push(format!("{} on {name}: the file was not handed back", subcommand.name));
                 }
@@ -71,7 +75,10 @@ fn every_subcommand_survives_every_fixed_input() {
 fn unbalanced_brackets_in_regular_expressions_are_not_nesting() {
     let _one = lock();
     let workspace = Workspace::new("unbalanced");
-    let subcommand = SUBCOMMANDS.iter().find(|subcommand| subcommand.name == "typescript-structure").expect("structure");
+    let subcommand = SUBCOMMANDS
+        .iter()
+        .find(|subcommand| subcommand.name == "typescript-structure")
+        .expect("structure");
     for line in UNBALANCED {
         let ran = workspace.run(subcommand, line.repeat(25_000).as_bytes(), &[]);
         assert_eq!(runs::problem(subcommand, &ran), None, "{line}");
@@ -87,10 +94,20 @@ fn time_grows_at_most_linearly() {
     for language in [Language::TypeScript, Language::Java] {
         for name in SCALABLE {
             let (_, typescript, java) = START.iter().find(|(input, _, _)| input == name).expect("start size");
-            let start = if language == Language::TypeScript { *typescript } else { *java };
+            let start = if language == Language::TypeScript {
+                *typescript
+            } else {
+                *java
+            };
             for subcommand in of(language) {
-                let known = KNOWN_SLOW.iter().any(|(slow, input, _)| *slow == subcommand.name && input == name);
-                let sizes = if known { vec![start] } else { vec![start, 2 * start, 4 * start] };
+                let known = KNOWN_SLOW
+                    .iter()
+                    .any(|(slow, input, _)| *slow == subcommand.name && input == name);
+                let sizes = if known {
+                    vec![start]
+                } else {
+                    vec![start, 2 * start, 4 * start]
+                };
                 let mut took = Vec::new();
                 for size in sizes {
                     let ran = workspace.run(subcommand, &inputs::scalable(language, name, size), &[]);
@@ -100,7 +117,10 @@ fn time_grows_at_most_linearly() {
                     took.push(ran.took);
                 }
                 if !known && took[2] > took[0] * 8 + SLACK {
-                    failures.push(format!("{} on {name}: {:?} at size {start}, {:?} at four times that", subcommand.name, took[0], took[2]));
+                    failures.push(format!(
+                        "{} on {name}: {:?} at size {start}, {:?} at four times that",
+                        subcommand.name, took[0], took[2]
+                    ));
                 }
             }
         }
@@ -113,13 +133,30 @@ fn a_panic_on_one_file_hands_back_only_that_file() {
     let _one = lock();
     let workspace = Workspace::new("panic");
     for subcommand in SUBCOMMANDS {
-        let marker = if subcommand.language == Language::TypeScript { "d.ts" } else { "A.java" };
+        let marker = if subcommand.language == Language::TypeScript {
+            "d.ts"
+        } else {
+            "A.java"
+        };
         let ordinary = inputs::scalable(subcommand.language, "methods", 3);
         let ran = workspace.run(subcommand, &ordinary, &["--debug", &format!("test-panic={marker}")]);
         assert_eq!(runs::problem(subcommand, &ran), None, "{}", subcommand.name);
-        assert!(runs::kept_ordinary(subcommand, &ran), "{}: {}", subcommand.name, ran.output);
-        assert!(runs::handed_back(subcommand, &ran), "{}: {}", subcommand.name, ran.output);
-        let named = ran.stderr.lines().any(|line| line.contains(" left ") && line.contains(marker) && line.contains(" to the caller: "));
+        assert!(
+            runs::kept_ordinary(subcommand, &ran),
+            "{}: {}",
+            subcommand.name,
+            ran.output
+        );
+        assert!(
+            runs::handed_back(subcommand, &ran),
+            "{}: {}",
+            subcommand.name,
+            ran.output
+        );
+        let named = ran
+            .stderr
+            .lines()
+            .any(|line| line.contains(" left ") && line.contains(marker) && line.contains(" to the caller: "));
         assert!(named, "{}: {}", subcommand.name, ran.stderr);
     }
 }
@@ -128,7 +165,13 @@ fn a_panic_on_one_file_hands_back_only_that_file() {
 fn a_fifty_megabyte_file_is_read() {
     let _one = lock();
     let workspace = Workspace::new("big");
-    for (language, names) in [(Language::TypeScript, &["typescript-structure", "typescript-import-extract"][..]), (Language::Java, &["java-structure", "cpd"][..])] {
+    for (language, names) in [
+        (
+            Language::TypeScript,
+            &["typescript-structure", "typescript-import-extract"][..],
+        ),
+        (Language::Java, &["java-structure", "cpd"][..]),
+    ] {
         let hostile = inputs::big_file(language, 50);
         for subcommand in of(language).filter(|subcommand| names.contains(&subcommand.name)) {
             let ran = workspace.run(subcommand, &hostile, &[]);
@@ -141,16 +184,26 @@ fn a_fifty_megabyte_file_is_read() {
 fn slow_files_are_named() {
     let _one = lock();
     let workspace = Workspace::new("slow");
-    let subcommand = SUBCOMMANDS.iter().find(|subcommand| subcommand.name == "typescript-structure").expect("structure");
+    let subcommand = SUBCOMMANDS
+        .iter()
+        .find(|subcommand| subcommand.name == "typescript-structure")
+        .expect("structure");
     let hostile = inputs::scalable(Language::TypeScript, "methods", 3);
     let quiet = workspace.run(subcommand, &hostile, &[]);
     assert!(!quiet.stderr.contains("slow file"), "{}", quiet.stderr);
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     let list = workspace.root.join("list.tsv");
-    let named = command.args(["typescript-structure", "--slow-files", "0", "--files"]).arg(&list).output().expect("engine runs");
+    let named = command
+        .args(["typescript-structure", "--slow-files", "0", "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let stderr = String::from_utf8_lossy(&named.stderr);
     assert!(named.status.success(), "{stderr}");
-    assert!(stderr.contains("slow file:") && stderr.contains("typescript-structure d.ts") && stderr.contains("ok.ts"), "{stderr}");
+    assert!(
+        stderr.contains("slow file:") && stderr.contains("typescript-structure d.ts") && stderr.contains("ok.ts"),
+        "{stderr}"
+    );
 }
 
 #[test]

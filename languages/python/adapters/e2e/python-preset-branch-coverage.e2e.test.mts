@@ -106,60 +106,60 @@ describe.skipIf(!pythonE2eEnabled)('Python changed-branch coverage end to end', 
     }
   });
   afterAll(removeRepositories);
-  it('keeps an old uncovered branch baselined when its line moves', () => {
-    const result = gate(project, 'shifted');
+  it('keeps an old uncovered branch baselined when its line moves', async () => {
+    const result = await gate(project, 'shifted');
 
     expect(result.exitCode, result.text).toBe(0);
     expect(branchFindings(result)).toEqual([]);
   });
-  it('fails an uncovered branch whose line was edited', () => {
-    const result = gate(project, 'edited');
+  it('fails an uncovered branch whose line was edited', async () => {
+    const result = await gate(project, 'edited');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(branchFindings(result)).toEqual(['src/demo/signs.py:2']);
-    expect(result.text).toMatch(
-      /Branch coverage is 50\.00%; minimum is 95%\. Not taken: the branch to line 3/,
-    );
+    expect(result.json('new-findings.json').map(({ message }) => message)).toEqual([
+      'Branch coverage is 50.00%; minimum is 95%. Not taken: the branch to line 3. Test it, or remove it if it can\'t happen. If this is intended, add {"rule":"changed-branch-coverage","paths":["src/demo/signs.py"],"function":"sign","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    ]);
   });
-  it('passes an edited branch once a test takes both outcomes', () => {
-    const result = gate(project, 'edited-and-tested');
+  it('passes an edited branch once a test takes both outcomes', async () => {
+    const result = await gate(project, 'edited-and-tested');
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('fails a new branch no test takes, and leaves the old gap alone', () => {
-    const result = gate(project, 'new-untested');
+  it('fails a new branch no test takes, and leaves the old gap alone', async () => {
+    const result = await gate(project, 'new-untested');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(branchFindings(result)).toEqual(['src/demo/signs.py:8']);
   });
-  it('fails a repeated branch that loses a test on an unchanged line, not the legacy one', () => {
-    const result = gate(project, 'twice');
+  it('fails a repeated branch that loses a test on an unchanged line, not the legacy one', async () => {
+    const result = await gate(project, 'twice');
 
     expect(result.exitCode, result.text).toBe(1);
     expect(branchFindings(result)).toEqual(['src/demo/twice.py:4']);
   });
-  it('honors no pragma, but leaves the main guard alone', () => {
-    const result = gate(project, 'pragmas');
+  it('honors no pragma, but leaves the main guard alone', async () => {
+    const result = await gate(project, 'pragmas');
 
     expect(branchFindings(result)).toEqual(['src/demo/pragmas.py:5']);
   });
-  it('passes a new branch whose outcomes are both tested', () => {
-    const result = gate(project, 'new-tested');
+  it('passes a new branch whose outcomes are both tested', async () => {
+    const result = await gate(project, 'new-tested');
 
     expect(result.exitCode, result.text).toBe(0);
   });
-  it('accepts the stubs of a Protocol and of an abstract method', () => {
-    const result = gate(project, 'ports');
+  it('accepts the stubs of a Protocol and of an abstract method', async () => {
+    const result = await gate(project, 'ports');
 
     expect(branchFindings(result), result.text).toEqual([]);
   });
-  it('accepts a match over every enum member that ends in assert_never', () => {
-    const result = gate(project, 'colors-exhaustive');
+  it('accepts a match over every enum member that ends in assert_never', async () => {
+    const result = await gate(project, 'colors-exhaustive');
 
     expect(branchFindings(result), result.text).toEqual([]);
   });
-  it('still fails a match with no case for the last enum member', () => {
-    const result = gate(project, 'colors-open');
+  it('still fails a match with no case for the last enum member', async () => {
+    const result = await gate(project, 'colors-open');
 
     expect(branchFindings(result)).toEqual(['src/demo/colors.py:14']);
     expect(
@@ -179,7 +179,7 @@ describe.skipIf(!pythonE2eEnabled)('Python changed-branch coverage end to end', 
       'lookalikes',
       ['src/demo/lookalikes.py:5', 'src/demo/lookalikes.py:14'],
     ],
-  ])('still fails %s', (_, branch, expected) => {
-    expect(branchFindings(gate(project, branch)).toSorted()).toEqual(expected.toSorted());
+  ])('still fails %s', async (_, branch, expected) => {
+    expect(branchFindings(await gate(project, branch)).toSorted()).toEqual(expected.toSorted());
   });
 });

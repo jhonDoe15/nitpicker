@@ -8,7 +8,7 @@ import {
 } from './judge-findings.mts';
 import { fixesToLeaveOut } from './narrow/blame.mts';
 import { restoreFiles, withOriginals } from './tree-states.mts';
-import { fieldOf, messageOf } from '../../../shared/values/readers.mts';
+import { fieldOf, messageOf, textsOf } from '../../../shared/values/readers.mts';
 import { findingLabeler } from '../../labels/finding-labels.mts';
 import type { Journal } from '../dry-run/journal-types.mts';
 import {
@@ -23,6 +23,7 @@ import {
   type RecipeRun,
   type VerifyResult,
 } from './verify-types.mts';
+import { addToGroup } from '../../../shared/lists/lists.mts';
 
 const SURFACED_LABELS = new Set(['simplification']);
 const labelsOf = findingLabeler({ areaOf: () => 'other' });
@@ -40,8 +41,8 @@ function rollbackNote({ id, files }: RecipeRun, reasons: readonly string[]) {
   return `--fix rolled back ${id} (${[...files].join(', ')}): ${reasons.join('; ')}`;
 }
 
-function analysisOf(analyze: Analyze, request: AnalyzeRequest): Analysis {
-  const { findings, errors = [], unmatched = [] } = analyze(request);
+async function analysisOf(analyze: Analyze, request: AnalyzeRequest): Promise<Analysis> {
+  const { findings, errors = [], unmatched = [] } = await analyze(request);
   return { findings: countFindings(findings), lines: findingLines(findings), errors, unmatched };
 }
 
@@ -49,13 +50,17 @@ function skipped(message: string): VerifyResult {
   return { rolledBack: [], leftOut: [], notes: [`--fix could not verify the fixes: ${message}`] };
 }
 
-function bothAnalyses(journal: Journal, analyze: unknown, request: AnalyzeRequest): Analyses {
+async function bothAnalyses(
+  journal: Journal,
+  analyze: unknown,
+  request: AnalyzeRequest,
+): Promise<Analyses> {
   try {
     if (!isAnalyze(analyze)) {
       throw new TypeError('analyze is not a function');
     }
-    const after = analysisOf(analyze, request);
-    const before = withOriginals(journal, request.files, () => analysisOf(analyze, request));
+    const after = await analysisOf(analyze, request);
+    const before = await withOriginals(journal, request.files, () => analysisOf(analyze, request));
     const errors = [...new Set([...after.errors, ...before.errors])];
     return errors.length > 0 ? { failure: errors.join('; ') } : { after, before };
   } catch (error) {
@@ -81,7 +86,7 @@ function findingLines(findings: readonly AnalyzedFinding[]): Map<string, number[
   for (const finding of findings) {
     const line = fieldOf(finding.location, 'line');
     if (finding.classification === 'enforceable' && typeof line === 'number') {
-      lines.set(findingKeyOf(finding), [...(lines.get(findingKeyOf(finding)) ?? []), line]);
+      addToGroup(lines, findingKeyOf(finding), line);
     }
   }
   return lines;
@@ -118,25 +123,25 @@ function judged({ journal, runs, after, before, mode, narrow }: Verdict): Verify
       recipe: run.id,
       whole: run.key === run.id,
       files: [...run.files],
-      reasons: reasons.get(run.key) ?? [],
+      reasons: textsOf(reasons.get(run.key)),
     })),
     leftOut,
     notes: [
       ...after.unmatched.map((tool) => `--fix could not verify ${tool}: no analyzer reports it`),
       ...rolled
         .filter((run) => ![...run.files].every((name) => retried.has(name)))
-        .map((run) => rollbackNote(run, reasons.get(run.key) ?? [])),
+        .map((run) => rollbackNote(run, textsOf(reasons.get(run.key)))),
       ...kept.map(keptNote),
     ],
   };
 }
 
-export function verifyFixes({
+export async function verifyFixes({
   journal,
   analyze,
   mode = 'narrow',
   rollback = 'whole-files',
-}: VerifyRequest): VerifyResult {
+}: VerifyRequest): Promise<VerifyResult> {
   const runs = recipeRuns(journal.events);
   if (runs.length === 0) {
     return { rolledBack: [], leftOut: [], notes: [] };
@@ -144,7 +149,7 @@ export function verifyFixes({
   const tools = runs.flatMap((run) => run.findings.map(({ tool }) => tool));
   const files = runs.flatMap((run) => [...run.files]);
   const request = { tools: [...new Set(tools)], files: [...new Set(files)], mode };
-  const analyses = bothAnalyses(journal, analyze, request);
+  const analyses = await bothAnalyses(journal, analyze, request);
   return analyses.failure === undefined
     ? judged({ journal, runs, ...analyses, mode, narrow: rollback === 'bad-fixes' })
     : skipped(analyses.failure);

@@ -1,9 +1,11 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { type UnusedMethod, engineUnusedMethods } from './typed/contract-engine.mts';
-import { depthFirst, syntaxChildren } from './typed/syntax-views.mts';
+import { depthFirst } from './typed/syntax-views.mts';
+import { syntaxChildren } from '../syntax/children.mts';
 import { accessedSymbol, type SymbolLookup } from './contract-usage/accessed-symbol.mts';
 import { withoutPackageApi } from './contract-usage/package-entries.mts';
+import { parsedConfig } from './contract-usage/parsed-config.mts';
 import { isOwnMember } from './contract-usage/library-members.mts';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -91,11 +93,10 @@ function implementedContracts(
   });
 }
 
-function contractMethods(type: TypeScript.Type, checker: TypeScript.TypeChecker): Contract {
-  const declaration = type.symbol.declarations?.find(ts.isInterfaceDeclaration);
-  if (declaration === undefined) {
-    return new Map();
-  }
+function contractMethods(
+  { type, declaration }: ContractEntry,
+  checker: TypeScript.TypeChecker,
+): Contract {
   return new Map(
     type
       .getProperties()
@@ -122,13 +123,14 @@ function registerImplementation(
     readonly checker: TypeScript.TypeChecker;
   },
 ): void {
-  const methods = contracts.get(contract.declaration) ?? contractMethods(contract.type, checker);
+  const methods = contracts.get(contract.declaration) ?? contractMethods(contract, checker);
   contracts.set(contract.declaration, methods);
   const implementation = checker.getTypeAtLocation(statement);
   for (const [name, method] of methods) {
     method.implementations.add(statement);
-    for (const declaration of implementation.getProperty(name)?.declarations ?? [])
+    for (const declaration of implementation.getProperty(name)?.declarations ?? []) {
       method.declarations.add(declaration);
+    }
   }
 }
 
@@ -171,8 +173,11 @@ function recordSymbolUse(
   const methods = (symbol?.declarations ?? []).flatMap((declaration) => [
     ...(index.get(declaration) ?? []),
   ]);
-  for (const method of methods.filter((candidate) => !candidate.implementations.has(currentClass)))
+  for (const method of methods.filter(
+    (candidate) => !candidate.implementations.has(currentClass),
+  )) {
     method.used = true;
+  }
 }
 
 function classChildren({ node, containingClass }: ClassCursor): ClassCursor[] {
@@ -237,22 +242,6 @@ export function findUnusedPublicContractMethods(
   );
 }
 
-function parsedConfig(absoluteConfig: string): TypeScript.ParsedCommandLine {
-  const config = ts.readConfigFile(absoluteConfig, (fileName) => ts.sys.readFile(fileName));
-  if (config.error) {
-    throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
-  }
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(absoluteConfig));
-  if (parsed.errors.length > 0) {
-    throw new Error(
-      parsed.errors
-        .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
-        .join('\n'),
-    );
-  }
-  return parsed;
-}
-
 function nodeUnusedMethods(
   parsed: TypeScript.ParsedCommandLine,
   roots: Roots,
@@ -293,7 +282,9 @@ export function analyzePublicContractUsage(
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  if (!process.argv[2]) throw new Error('Usage: public-contract-usage.mjs <tsconfig.json>');
+  if (!process.argv[2]) {
+    throw new Error('Usage: public-contract-usage.mjs <tsconfig.json>');
+  }
   process.stdout.write(
     `${JSON.stringify({ findings: analyzePublicContractUsage(process.argv[2]) }, null, 2)}\n`,
   );

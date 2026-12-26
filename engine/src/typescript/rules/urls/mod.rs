@@ -1,4 +1,4 @@
-//! The URL, header and file path rules of the ESLint plugin's `urls/` folder.
+//! The URL, header and file path rules.
 pub mod decoding;
 pub mod headers;
 pub mod links;

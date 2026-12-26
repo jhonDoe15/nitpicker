@@ -14,27 +14,30 @@ import { CHECKSTYLE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { readZip } from '../../../../shared/archives/zip-entries.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
-import { skipWithoutJdk, toolJava } from '../errorprone/maven-jdk.mts';
+import { skipStepsWithoutJdk, toolJava } from '../jdk/maven-jdk.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { SourceModule } from '../compile-sets/compiler-types.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
 import { javaFiles } from './java-files.mts';
-import { handWrittenRoots } from '../generated/generated-roots.mts';
-import { checkstyleOnEngine } from '../../builds/checkstyle/checkstyle-engine.mts';
-import { mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
+import { checkstyleSteps } from '../../builds/checkstyle/checkstyle-engine.mts';
+import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
+import { hasCheckstyleReport, mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
 
-type CheckstylePinned = { readonly checkstyle: string };
 type CheckstyleSetup = { readonly config: string; readonly properties: string };
 type EngineSetup = CheckstyleSetup & {
   readonly bundled: string;
   readonly guards: readonly string[];
+  readonly suppressions: string;
+  readonly configFolder: string;
 };
 type CheckstyleOptions = {
   readonly module: SourceModule;
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
   readonly configs: unknown;
-  readonly pinned: CheckstylePinned;
+  readonly pinned: PinnedTools;
   readonly style: unknown;
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
@@ -52,7 +55,7 @@ type ReportRequest = Pick<
   'module' | 'tools' | 'spawn' | 'timeoutMs' | 'environment'
 > & {
   readonly setup: EngineSetup;
-  readonly pinned: CheckstylePinned;
+  readonly pinned: PinnedTools;
   readonly roots: readonly string[];
   readonly report: string;
   readonly always: boolean;
@@ -81,7 +84,7 @@ function checkstyleSetup(
   test: boolean,
 ): EngineSetup {
   const jar = (tools[CHECKSTYLE] ?? []).find(
-    (entry) => path.basename(entry) === `checkstyle-${pinned.checkstyle}.jar`,
+    (entry) => path.basename(entry) === `checkstyle-${String(pinned['checkstyle'])}.jar`,
   );
   const google = bundledGoogleChecks(jar);
   const bundled = textOf(nitpickerCheckstyleConfig(google));
@@ -90,6 +93,7 @@ function checkstyleSetup(
   const declared = fieldsOf(fieldOf(configs, CHECKSTYLE));
   const directory = path.join(reportDir, test ? 'checkstyle-test-config' : 'checkstyle-config');
   const guards = ['checkstyle-all.xml', ...(test ? [] : ['checkstyle-main.xml'])];
+  const project = optionalText(declared['project']);
   const setup = writeCheckstyleSetup({
     directory,
     nitpickerConfig: textOf(
@@ -102,12 +106,18 @@ function checkstyleSetup(
       ),
     ),
     suppressions: suppressionsFile(formatting),
-    project: optionalText(declared['project']),
+    project,
     projectWins: declared['projectWins'] !== false,
   });
   const bundledFile = path.join(directory, GOOGLE_CHECKS);
   writeFileSync(bundledFile, google);
-  return { ...setup, bundled: bundledFile, guards };
+  return {
+    ...setup,
+    bundled: bundledFile,
+    guards,
+    suppressions: path.join(GRADLE_DIRECTORY, suppressionsFile(formatting)),
+    configFolder: project === undefined ? '' : path.dirname(project),
+  };
 }
 
 export function writeCheckstyleSetup({
@@ -143,11 +153,11 @@ export function writeCheckstyleSetup({
   return { config, properties };
 }
 
-function emptyReport(pinned: CheckstylePinned): string {
-  return `<checkstyle version="${pinned.checkstyle}"></checkstyle>`;
+function emptyReport(pinned: PinnedTools): string {
+  return `<checkstyle version="${String(pinned['checkstyle'])}"></checkstyle>`;
 }
 
-function checkstyleReport(options: ReportRequest): void {
+function* checkstyleReport(options: ReportRequest): EngineSteps<void> {
   const { module, setup, tools, pinned, roots, report, always, spawn, timeoutMs, environment } =
     options;
   const files = javaFiles(roots);
@@ -157,7 +167,7 @@ function checkstyleReport(options: ReportRequest): void {
     }
     return;
   }
-  const left = leftByEngine(options, files);
+  const left = yield* leftByEngine(options, files);
   if (left?.length === 0) {
     copyFileSync(engineReportOf(setup), report);
     return;
@@ -180,7 +190,7 @@ function checkstyleReport(options: ReportRequest): void {
       ...(left ?? files),
     ],
     cwd: module.basedir,
-    accept: () => existsSync(report),
+    accept: () => hasCheckstyleReport(report),
     spawn,
     timeoutMs,
   });
@@ -197,15 +207,15 @@ function leftConfigOf(setup: EngineSetup): string {
   return path.join(path.dirname(setup.config), 'checkstyle-left.xml');
 }
 
-function leftByEngine(
+function* leftByEngine(
   { module, setup, pinned, environment }: ReportRequest,
   files: readonly string[],
-): string[] | undefined {
+): EngineSteps<string[] | undefined> {
   const directory = path.dirname(setup.config);
   const list = path.join(directory, 'files.txt');
   const absolute = files.map((file) => path.resolve(module.basedir, file));
   writeFileSync(list, absolute.join('\n'));
-  const left = checkstyleOnEngine(
+  const left = yield* checkstyleSteps(
     {
       config: setup.config,
       bundled: setup.bundled,
@@ -214,7 +224,9 @@ function leftByEngine(
       engineReport: engineReportOf(setup),
       left: path.join(directory, 'left.txt'),
       leftConfig: leftConfigOf(setup),
-      version: pinned.checkstyle,
+      version: String(pinned['checkstyle']),
+      suppressions: setup.suppressions,
+      configFolder: setup.configFolder,
     },
     environment,
   );
@@ -225,35 +237,47 @@ function leftByEngine(
   return files.filter((file) => kept.has(path.resolve(module.basedir, file)));
 }
 
-function runCheckstyleReports(options: CheckstyleOptions): void {
+function* checkstyleSetReport(options: CheckstyleOptions, test: boolean): EngineSteps<void> {
   const { module, reportDir, tools, pinned, spawn, timeoutMs, environment } = options;
-  const context = { module, tools, pinned, spawn, timeoutMs, environment };
-  checkstyleReport({
-    ...context,
-    setup: checkstyleSetup(options, false),
-    roots: handWrittenRoots(module, module.sourceRoots, options.configs),
-    report: path.join(reportDir, CHECKSTYLE_XML),
-    always: true,
-  });
-  checkstyleReport({
-    ...context,
-    setup: checkstyleSetup(options, true),
-    roots: handWrittenRoots(module, module.testSourceRoots, options.configs),
-    report: path.join(reportDir, 'checkstyle-test.xml'),
-    always: false,
+  const roots = test ? module.testSourceRoots : module.sourceRoots;
+  yield* checkstyleReport({
+    module,
+    tools,
+    pinned,
+    spawn,
+    timeoutMs,
+    environment,
+    setup: checkstyleSetup(options, test),
+    roots: lintedRoots(module, roots, options.configs),
+    report: path.join(reportDir, test ? 'checkstyle-test.xml' : CHECKSTYLE_XML),
+    always: !test,
   });
 }
 
-export function runCheckstyle(options: CheckstyleOptions): void {
-  const { reportDir, pinned } = options;
-  skipWithoutJdk(
+function skippedWithoutJdk(
+  { reportDir, pinned }: CheckstyleOptions,
+  steps: EngineSteps<void>,
+): EngineSteps<void> {
+  return skipStepsWithoutJdk(
     {
       reportDir,
       file: CHECKSTYLE_SKIPPED,
       placeholders: { [CHECKSTYLE_XML]: emptyReport(pinned) },
     },
-    () => {
-      runCheckstyleReports(options);
-    },
+    steps,
   );
+}
+
+function* bothReports(options: CheckstyleOptions): EngineSteps<void> {
+  yield* checkstyleSetReport(options, false);
+  yield* checkstyleSetReport(options, true);
+}
+
+/** The main report, then the test report, as steps: the test report is not written once the main one failed. */
+export function checkstyleTask(options: CheckstyleOptions): EngineSteps<void> {
+  return skippedWithoutJdk(options, bothReports(options));
+}
+
+export function runCheckstyle(options: CheckstyleOptions): void {
+  runSteps(checkstyleTask(options));
 }

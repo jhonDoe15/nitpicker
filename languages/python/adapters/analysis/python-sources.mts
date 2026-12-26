@@ -1,10 +1,10 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   PYTHON_SKIPPED_FOLDERS,
-  skippedFolderGlobs as untypedSkippedFolderGlobs,
+  skippedFolderGlobs,
 } from '../../../../core/tooling/jscpd/skipped-folders.mts';
-import { sourceLines } from './typed/shared-views.mts';
+import { sourceLines } from '../../../../shared/function-reports/structure-report.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type { DirectoryEntry } from '../../../../shared/project-files/project-files-types.mts';
 import {
@@ -26,9 +26,9 @@ import {
 } from '../configuration/pytest/collection-options.mts';
 import type { OtherModule, PythonModule } from './typed/python-graph-types.mts';
 import { smallest } from '../../../../shared/lists/lists.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 
-const skippedFolderGlobs: (folders: readonly string[]) => string[] = untypedSkippedFolderGlobs;
-export type SourceListing = {
+type SourceListing = {
   readonly projectRoot: string;
   readonly reportRoot: string;
   readonly project: { readonly sourceRoots: readonly string[] };
@@ -83,7 +83,7 @@ export function writeSourceListing({ projectRoot, reportRoot, project }: SourceL
     (file) => !isGeneratedPython(projectRoot, file),
   );
   const listing = path.join(reportRoot, SOURCE_LISTING);
-  writeFileSync(listing, files.join('\n'));
+  writeLines(listing, files, (file) => file);
   return { files, listing };
 }
 
@@ -96,7 +96,7 @@ export function functionText(
     .slice(start - 1, end)
     .map((line) => line.trimEnd());
   const indent = smallest(
-    lines.filter((line) => line !== '').map((line) => (/^\s*/.exec(line)?.[0] ?? '').length),
+    lines.filter((line) => line !== '').map((line) => line.length - line.trimStart().length),
   );
   return lines.map((line) => line.slice(indent)).join('\n');
 }
@@ -202,31 +202,45 @@ function productionFiles(
     .toSorted();
 }
 
+function productionFilesOf(projectRoot: string, root: string): string[] {
+  const matcher = testFileMatcher(projectRoot);
+  const skippedAtTop =
+    root === WHOLE_PROJECT ? [...DOCUMENTATION_DIRECTORIES, ...TOP_LEVEL_TEST_DIRECTORIES] : [];
+  return productionFiles(path.resolve(projectRoot, root), {
+    skippedAtTop,
+    isTest: (absolute) => matcher(relativePosix(projectRoot, absolute)),
+    projectRoot,
+  });
+}
+
+export function listProductionFiles(projectRoot: string, sourceRoots: readonly string[]): string[] {
+  const files = existingSourceRoots(projectRoot, sourceRoots)
+    .flatMap((root) => productionFilesOf(projectRoot, root))
+    .map((file) => relativePosix(projectRoot, file));
+  return [...new Set(files)];
+}
+
 export function listProductionModules(
   projectRoot: string,
   sourceRoots: readonly string[],
 ): PythonModule[] {
   const seen = new Set<string>();
-  const matcher = testFileMatcher(projectRoot);
-  function isTest(absolute: string): boolean {
-    return matcher(path.relative(projectRoot, absolute).split(path.sep).join('/'));
-  }
-  return existingSourceRoots(projectRoot, sourceRoots).flatMap((root) => {
-    const [importRoot = ''] =
-      root === '.' ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
-    const skippedAtTop =
-      root === '.' ? [...DOCUMENTATION_DIRECTORIES, ...TOP_LEVEL_TEST_DIRECTORIES] : [];
-    const top = path.resolve(projectRoot, root);
-    return productionFiles(top, { skippedAtTop, isTest, projectRoot }).flatMap((absolute) => {
-      const file = path.relative(projectRoot, absolute).split(path.sep).join('/');
-      const module = moduleName(importRoot, absolute);
+  return existingSourceRoots(projectRoot, sourceRoots)
+    .flatMap((root) => {
+      const [importRoot = ''] =
+        root === WHOLE_PROJECT ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
+      return productionFilesOf(projectRoot, root).map((absolute) => ({
+        file: relativePosix(projectRoot, absolute),
+        module: moduleName(importRoot, absolute),
+      }));
+    })
+    .flatMap(({ file, module }) => {
       if (seen.has(module) || module === '') {
         return [];
       }
       seen.add(module);
       return [{ file, module, isPackage: path.basename(file) === '__init__.py' }];
     });
-  });
 }
 
 const OUTSIDE_SKIPPED = new Set([...INSTALLED_DIRECTORIES, 'venv', 'env', 'build', 'dist']);

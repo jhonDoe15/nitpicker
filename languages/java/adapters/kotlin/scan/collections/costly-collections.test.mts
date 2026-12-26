@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { kotlinSourceRules as untypedKotlinSourceRules } from './costly-collections.mts';
+import type { Check, Ruled } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { kotlinSourceRules } from './costly-collections.mts';
+import { keyedLookups } from './keyed-lookups.mts';
+import { isRetry, loopBodies } from '../loops.mts';
+import { listMemberships as untypedListMemberships } from './list-membership.mts';
 
-const kotlinSourceRules: { main: Check<Ruled>[] } = untypedKotlinSourceRules;
+const listMemberships: Check<Ruled>[] = [untypedListMemberships];
 
 function found(body: string) {
   const source = `class Routes(private val routes: List<Route>) {\n${body}\n}\n`;
@@ -44,6 +48,14 @@ describe('ListUsedAsSet', () => {
     [
       'indexing',
       'fun f(xs: List<String>) {\n  val seen = mutableListOf<String>()\n  for (x in xs) {\n    if (x !in seen) seen.add(x)\n  }\n  use(seen[0])\n}',
+    ],
+    [
+      'a list worked off as a queue',
+      'fun f(x: Node) {\n  val queue = java.util.LinkedList<Node>()\n  queue.add(x)\n  while (queue.isNotEmpty()) {\n    for (next in queue.poll().next) if (next !in queue) queue.add(next)\n  }\n}',
+    ],
+    [
+      'a list whose head is removed',
+      'fun f(x: Node) {\n  val queue = java.util.LinkedList<Node>()\n  queue.add(x)\n  while (queue.isNotEmpty()) {\n    for (next in queue.remove().next) if (next !in queue) queue.add(next)\n  }\n}',
     ],
     [
       'iterating it',
@@ -172,5 +184,62 @@ describe('RedundantStreamStep', () => {
     ['a size function of its own', 'fun f() = routes.toList().sizeInBytes()'],
   ])('allows %s', (_name, body) => {
     expect(found(body)).toEqual([]);
+  });
+});
+
+describe('keyedLookups', () => {
+  const lines = (lookup: string) => {
+    const body = `fun f(users: List<User>, ids: List<Int>) {\n  for (id in ids) {\n    ${lookup}\n  }\n}\n`;
+    const scanned = scanKotlinSource(body);
+    return keyedLookups(scanned).map(({ offset }) => lineOf(scanned, offset));
+  };
+
+  it('flags a lookup by key in a loop over a parameter', () => {
+    expect(lines('users.find { it.id == id }')).toEqual([3]);
+  });
+
+  it.each(['users.find { run { it.id } == id }', 'users.find { it.active }'])(
+    'passes %s, which looks up no key',
+    (lookup) => {
+      expect(lines(lookup)).toEqual([]);
+    },
+  );
+});
+
+describe('a list declared at the top level of a file', () => {
+  it('is flagged when a loop tests it for membership', () => {
+    const scanned = scanKotlinSource(
+      'val seen = mutableListOf<String>()\nfun f(xs: List<String>) {\n  for (x in xs) {\n    if (x !in seen) seen.add(x)\n  }\n}\n',
+    );
+
+    expect(
+      listMemberships.flatMap((rule) => rule(scanned)).map(({ offset }) => lineOf(scanned, offset)),
+    ).toEqual([4]);
+  });
+});
+
+describe('the loops of a source', () => {
+  it('reads the condition of a do block, and none when its while is missing', () => {
+    const conditions = loopBodies('do { x() } while (more)\ndo { x() }').map(
+      ({ condition }) => condition,
+    );
+
+    expect(conditions).toEqual(['more', undefined]);
+  });
+
+  it('takes a try without return or break for no retry', () => {
+    const code = 'while (true) { try { send() } catch (e: Exception) { log(e) } }';
+    const open = code.indexOf('{', code.indexOf('try'));
+
+    expect(isRetry(code, { open, close: code.indexOf('}', open) })).toBe(false);
+  });
+
+  it('reads a loop variable in backticks', () => {
+    const body =
+      'fun f(users: List<User>, ids: List<Int>) {\n  for (`object` in ids) {\n    users.find { it.id == id }\n  }\n}\n';
+
+    expect(keyedLookups(scanKotlinSource(body)).map(({ rule }) => rule)).toEqual([
+      'LinearLookupInLoop',
+    ]);
   });
 });

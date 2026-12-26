@@ -1,5 +1,5 @@
 //! `require-atomic-updates`: ESLint's core rule of 10.9.1 as it runs on the code path analysis, then our filter on
-//! its reports (`rules/wrapped/require-atomic-updates.mts`), and no report for restoring a saved value.
+//! its reports, and no report for restoring a saved value.
 mod filter;
 mod globals;
 pub(crate) mod patterns;
@@ -64,8 +64,12 @@ impl<'s> Rule<'_, '_, 's> {
         if function_of(node) != Some(function) {
             return;
         }
-        let Some(entry) = self.references.entry(node) else { return };
-        let assigned = entry.write_expr.and_then(|written| written.parent().map(|parent| (written, parent)));
+        let Some(entry) = self.references.entry(node) else {
+            return;
+        };
+        let assigned = entry
+            .write_expr
+            .and_then(|written| written.parent().map(|parent| (written, parent)));
         let plain = assigned.is_some_and(|(_, parent)| parent.text("operator").as_deref() == Some("="));
         if entry.read && !plain {
             for segment in &self.stack.last().expect("code path").current {
@@ -80,7 +84,10 @@ impl<'s> Rule<'_, '_, 's> {
             && parent.node("right") == Some(written)
             && !self.references.is_local_without_escape(entry.var, member_access)
         {
-            self.assignments.entry(written.index).or_default().push((node, entry.var));
+            self.assignments
+                .entry(written.index)
+                .or_default()
+                .push((node, entry.var));
         }
     }
 
@@ -94,16 +101,24 @@ impl<'s> Rule<'_, '_, 's> {
                 }
             }
         }
-        let Some(assigned) = self.assignments.remove(&node.index) else { return };
+        let Some(assigned) = self.assignments.remove(&node.index) else {
+            return;
+        };
         let Some(parent) = node.parent() else { return };
         for (identifier, var) in assigned {
-            let outdated = current.iter().any(|segment| self.info.get(segment).is_some_and(|info| info.outdated.contains(&var)));
+            let outdated = current
+                .iter()
+                .any(|segment| self.info.get(segment).is_some_and(|info| info.outdated.contains(&var)));
             if !outdated {
                 continue;
             }
             let whole = parent.node("left") == Some(identifier);
             if whole || !self.allow_properties {
-                self.reports.push(Report { node: parent, var, whole });
+                self.reports.push(Report {
+                    node: parent,
+                    var,
+                    whole,
+                });
             }
         }
     }
@@ -112,7 +127,10 @@ impl<'s> Rule<'_, '_, 's> {
 impl<'s> Listener<'s> for Rule<'_, '_, 's> {
     fn code_path_start(&mut self, node: Node<'s>) {
         let resumable = FUNCTIONS.contains(&node.kind()) && (node.flag("async") || node.flag("generator"));
-        self.stack.push(Frame { function: resumable.then_some(node), current: Vec::new() });
+        self.stack.push(Frame {
+            function: resumable.then_some(node),
+            current: Vec::new(),
+        });
     }
 
     fn code_path_end(&mut self, _node: Node<'s>) {
@@ -152,26 +170,45 @@ impl<'s> Listener<'s> for Rule<'_, '_, 's> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let resumable = view.nodes().any(|node| FUNCTIONS.contains(&node.kind()) && (node.flag("async") || node.flag("generator")));
+    let resumable = view
+        .nodes()
+        .any(|node| FUNCTIONS.contains(&node.kind()) && (node.flag("async") || node.flag("generator")));
     if !resumable {
         return;
     }
-    let configured: Vec<String> = context.setting(&format!("{RULE}.globals")).map(|names| names.split(',').filter(|name| !name.is_empty()).map(str::to_string).collect()).unwrap_or_default();
+    let configured: Vec<String> = context.setting(&format!("{RULE}.globals")).map_or_default(|names| {
+        names
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect()
+    });
     let allow_properties = context.setting(&format!("{RULE}.allowProperties")) == Some("true");
     let references = References::of(context.semantic, scopes, view, &configured);
-    let mut rule = Rule { references: &references, allow_properties, stack: Vec::new(), info: HashMap::new(), assignments: HashMap::new(), reports: Vec::new() };
+    let mut rule = Rule {
+        references: &references,
+        allow_properties,
+        stack: Vec::new(),
+        info: HashMap::new(),
+        assignments: HashMap::new(),
+        reports: Vec::new(),
+    };
     walk(view.program(), &mut rule);
     let reports = std::mem::take(&mut rule.reports);
     for Report { node, var, whole } in reports {
         let plain = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
-        if plain && (!filter::reads_written_location(node, &references) || restores::restores_saved_value(node, &references)) {
+        if plain
+            && (!filter::reads_written_location(node, &references) || restores::restores_saved_value(node, &references))
+        {
             continue;
         }
         let name = references.name(var);
         let message = if whole {
             format!("Possible race condition: `{name}` might be reassigned based on an outdated value of `{name}`.")
         } else {
-            let left = node.node("left").map(|left| context.file.slice(left.start(), left.end())).unwrap_or_default();
+            let left = node
+                .node("left")
+                .map_or_default(|left| context.file.slice(left.start(), left.end()));
             format!("Possible race condition: `{left}` might be assigned based on an outdated state of `{name}`.")
         };
         context.report_range(RULE, node.start(), Some(node.end()), message);

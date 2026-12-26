@@ -1,17 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { CodeFolders } from '../../../../languages/typescript/preset/notices/empty-sources.mts';
-import { parsedJsonc as untypedParsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { parsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { fieldOf, isPlainObject, stringsIn } from '../../../../shared/values/readers.mts';
-import { PROJECT_ROOT as untypedProjectRoot } from '../../../../languages/typescript/preset/layout/source-root/root-paths.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
-type ParsedJsonc = { readonly kind: string; readonly value?: unknown };
-
-const parsedJsonc: (text: string) => ParsedJsonc = untypedParsedJsonc;
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
-
-export const PROJECT_ROOT: string = untypedProjectRoot;
+export const PROJECT_ROOT: string = typescriptRuntime.PROJECT_ROOT;
 
 const ENTRY_FIELDS = ['main', 'module', 'bin', 'exports'];
 const DEFAULT_ENTRY = /^index\.[cm]?[jt]sx?$/u;
@@ -47,7 +41,7 @@ function entryAtRoot(manifest: Record<string, unknown>, projectRoot: string): bo
 
 export function isRootLevelPackage(
   projectRoot: string,
-  { folders, topFiles }: CodeFolders,
+  { folders, topFiles }: typescriptRuntime.CodeFolders,
 ): boolean {
   const manifest = manifestOf(projectRoot);
   if (manifest === undefined || manifest['workspaces'] !== undefined || topFiles.length === 0) {

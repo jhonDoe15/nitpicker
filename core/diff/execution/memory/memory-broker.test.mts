@@ -10,6 +10,7 @@ import {
   startMemoryBroker,
 } from './memory-broker.mts';
 import {
+  type BrokerSemaphore,
   type BrokerSocket,
   brokerSemaphore,
   sharedMemoryOf,
@@ -18,6 +19,7 @@ import { chainedSemaphore, createWeightedSemaphore } from '../capacity.mts';
 import { runTaskGraph } from '../graph/task-graph.mts';
 import { task } from '../test-support/analyzer-task.mts';
 import type { AnalyzerTask } from '../tasks.mts';
+import { earlierRequestsHandled } from './test-support/handled.mts';
 
 const brokers: MemoryBroker[] = [];
 
@@ -25,10 +27,6 @@ async function broker(capacity: number): Promise<string> {
   const started = await startMemoryBroker(capacity);
   brokers.push(started);
   return started.environment[MEMORY_BROKER_VARIABLE] ?? '';
-}
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 afterEach(async () => {
@@ -62,7 +60,7 @@ describe('memory broker', () => {
       granted.push('second');
     }
     const secondGranted = acquireSecond();
-    await settle();
+    await earlierRequestsHandled(second);
     expect(granted).toEqual([]);
 
     releaseFirst();
@@ -94,8 +92,24 @@ describe('memory broker', () => {
   it('keeps two project schedulers within one machine budget', async () => {
     const address = await broker(10_000);
     const running = new Set<string>();
+    const clients = [brokerSemaphore(address), brokerSemaphore(address)];
+    const allAsked = Promise.withResolvers<undefined>();
+    let asked = 0;
     let most = 0;
-    function project(prefix: string): Promise<unknown> {
+    function counted(client: BrokerSemaphore): BrokerSemaphore {
+      return {
+        ...client,
+        acquire: (weight, signal) => {
+          const request = client.acquire(weight, signal);
+          asked += 1;
+          if (asked === 4) {
+            allAsked.resolve(undefined);
+          }
+          return request;
+        },
+      };
+    }
+    function project(prefix: string, client: BrokerSemaphore): Promise<unknown> {
       const tasks = ['typecheck', 'structure'].map((name) => ({
         ...task(`${prefix}-${name}`),
         memoryMegabytes: 4000,
@@ -103,18 +117,19 @@ describe('memory broker', () => {
       return runTaskGraph(tasks, {
         maxParallel: 4,
         memoryMegabytes: 10_000,
-        sharedMemory: brokerSemaphore(address),
+        sharedMemory: counted(client),
         execute: async ({ name }: AnalyzerTask) => {
           running.add(name);
           most = Math.max(most, running.size);
-          await settle();
+          await allAsked.promise;
+          await Promise.all(clients.map(earlierRequestsHandled));
           running.delete(name);
           return { findings: [] };
         },
       });
     }
 
-    await Promise.all([project('atoms'), project('base')]);
+    await Promise.all(clients.map((client, index) => project(`project-${String(index)}`, client)));
 
     expect(most).toBe(2);
   });
@@ -124,6 +139,13 @@ describe('memory broker', () => {
     const served = await serveLedger(memory);
     brokers.push(served);
     const order: string[] = [];
+    const structureRuns = Promise.withResolvers<undefined>();
+    const lintAsked = Promise.withResolvers<undefined>();
+    async function leaseForLint(client: BrokerSemaphore): Promise<void> {
+      const release = await client.acquire(600);
+      order.push('lint leased');
+      release();
+    }
     const tasks = [
       { ...task('lint'), memoryMegabytes: 400 },
       { ...task('structure'), memoryMegabytes: 400 },
@@ -135,13 +157,15 @@ describe('memory broker', () => {
       memoryLeases: served.environment[MEMORY_BROKER_VARIABLE],
       execute: async ({ name, memoryLeases }: AnalyzerTask) => {
         if (name === 'lint' && memoryLeases !== undefined) {
-          await settle();
-          const release = await brokerSemaphore(memoryLeases).acquire(600);
-          order.push('lint leased');
-          release();
+          await structureRuns.promise;
+          const client = brokerSemaphore(memoryLeases);
+          const leased = leaseForLint(client);
+          await earlierRequestsHandled(client);
+          lintAsked.resolve(undefined);
+          await leased;
         } else {
-          await settle();
-          await settle();
+          structureRuns.resolve(undefined);
+          await lintAsked.promise;
           order.push(`${name} done`);
         }
         return { findings: [] };
@@ -215,12 +239,15 @@ describe('memory broker', () => {
     const requests = leaseRequests(socket, budget);
     requests.handle('{"id":1,"acquire":800}');
     requests.handle('{"id":2,"acquire":300}');
-    await settle();
-    expect(socket.sent).toEqual([]);
+    requests.handle('{"id":3,"acquire":1001,"now":true}');
+    await vi.waitFor(() => {
+      expect(socket.sent).toEqual(['{"id":3,"refused":true}\n']);
+    });
 
     requests.handle('{"id":1,"release":true}');
-    await settle();
-    expect(socket.sent).toEqual(['{"id":2}\n']);
+    await vi.waitFor(() => {
+      expect(socket.sent).toEqual(['{"id":3,"refused":true}\n', '{"id":2}\n']);
+    });
 
     releaseHolder();
     requests.close();
@@ -265,6 +292,18 @@ describe('broker semaphore', () => {
       '{"id":1,"release":true}\n',
     ]);
   });
+
+  it('grants an immediate lease at once when the connection is lost before the answer', async () => {
+    const socket = new FakeBrokerSocket();
+    const asked = brokerSemaphore('/broker', () => socket).tryAcquire(10, () => undefined);
+    socket.emit('close');
+    const release = await asked;
+
+    release?.();
+
+    expect(release).toBeTypeOf('function');
+    expect(socket.sent).toEqual(['encoding', 'ref', '{"id":1,"acquire":10,"now":true}\n']);
+  });
 });
 
 describe('resident leases', () => {
@@ -281,10 +320,9 @@ describe('resident leases', () => {
 
     const releaseWhole = await client.acquire(1000);
     const later = client.acquire(1);
-    await settle();
     const state = { granted: false };
     void markWhenGranted(later, state);
-    await settle();
+    await earlierRequestsHandled(client);
     expect(state.granted).toBe(false);
 
     releaseWhole();
@@ -309,7 +347,7 @@ describe('resident leases', () => {
     const blocked = client.acquire(1);
     const state = { granted: false };
     void markWhenGranted(blocked, state);
-    await settle();
+    await earlierRequestsHandled(client);
     expect(state.granted).toBe(false);
     releaseAll();
     (await blocked)();
@@ -388,8 +426,12 @@ describe('withdrawn broker requests', () => {
     const second = createWeightedSemaphore(1000);
     const releaseSecond = await second.acquire(1000);
     const withdraw = new AbortController();
-    const acquired = chainedSemaphore(first, second).acquire(500, withdraw.signal);
-    await settle();
+    const askedSecond = vi.fn(second.acquire);
+    const chain = chainedSemaphore(first, { acquire: askedSecond });
+    const acquired = chain.acquire(500, withdraw.signal);
+    await vi.waitFor(() => {
+      expect(askedSecond).toHaveBeenCalledOnce();
+    });
 
     withdraw.abort();
 
@@ -417,6 +459,7 @@ function fakeLeaseSocket(): LeaseSocket & { sent: string[]; destroyed: boolean }
 
 class FakeBrokerSocket extends EventEmitter implements BrokerSocket {
   readonly sent: string[] = [];
+  private closed = false;
 
   setEncoding(): void {
     this.sent.push('encoding');
@@ -436,6 +479,9 @@ class FakeBrokerSocket extends EventEmitter implements BrokerSocket {
   }
 
   destroy(): void {
-    this.emit('close');
+    if (!this.closed) {
+      this.closed = true;
+      this.emit('close');
+    }
   }
 }

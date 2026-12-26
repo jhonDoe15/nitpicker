@@ -12,6 +12,7 @@ import { TRANSACTION_RULES } from './rules/transactions.mts';
 import { CACHE_WRITE_RULES } from './transactions/cache-writes.mts';
 import { UNGUARDED_WRITE_RULES } from './transactions/unguarded-writes.mts';
 import { springMessage } from './spring-messages.mts';
+import { schedulesConcurrently } from '../../../spring/scheduling/concurrent-schedules.mts';
 import { springViews } from './view/spring-view.mts';
 import { ERROR_LEAK_RULES } from './web/error-leaks.mts';
 import { OUTBOUND_RULES } from './web/outbound.mts';
@@ -20,7 +21,7 @@ import { WEB_RULES } from './web/web.mts';
 import { WIRING_RULES } from './wiring/wiring.mts';
 import { STARTUP_RULES } from './lifecycle/startup-cleanup.mts';
 import { UNRELEASED_RULES } from './lifecycle/unreleased.mts';
-import { foreignKeyGate } from '../../../jpa/foreign-keys/key-gate.mts';
+import { foreignKeyGate } from '../../../schema/key-gate.mts';
 import { sequenceGate } from '../../../jpa/sequence-ids.mts';
 import type {
   AllOpen,
@@ -29,8 +30,6 @@ import type {
   SpringRule,
   SpringView,
 } from './typed/spring-shapes.mts';
-
-const gateOf: (projectRoot: string) => (file: string) => boolean = foreignKeyGate;
 
 type FindingInput = {
   rule: string;
@@ -113,7 +112,7 @@ export function springFindings<Found>(
     projectFiles,
     projectRoot,
     javaRoots,
-    foreignKeys = gateOf(projectRoot),
+    foreignKeys = foreignKeyGate(projectRoot),
     sequenceIds = sequenceGate(projectRoot),
     rules = RULES,
     message = springMessage,
@@ -128,6 +127,7 @@ export function springFindings<Found>(
     projectFiles,
     checksForeignKeys: foreignKeys,
     allowsSequenceIds: sequenceIds,
+    concurrentSchedules: schedulesConcurrently(projectRoot),
   };
   return springViews({ files, projectFiles, projectRoot, javaRoots }).flatMap((view: SpringView) =>
     rules

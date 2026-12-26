@@ -36,7 +36,7 @@ impl Parser {
         self.increment("parens");
         let first = if self.output.is_empty() { ONE_CHAR } else { "" };
         self.push(Token::new(kind, &value.to_string(), Some(first)));
-        let paren = self.advance().map(String::from).unwrap_or_default();
+        let paren = self.advance().map_or_default(String::from);
         let mut token = Token::new("paren", &paren, Some(open));
         token.extglob = true;
         self.push(token);
@@ -45,14 +45,16 @@ impl Parser {
 }
 
 /// `extglobClose`.
-pub fn close_kind(parser: &mut Parser, extglob: Extglob) -> Option<()> {
+pub fn close_kind(parser: &mut Parser, extglob: &Extglob) -> Option<()> {
     let start = extglob.start_index as usize;
     let end = parser.index as usize;
     let literal: String = parser.input[start..=end].iter().collect();
     let body: String = parser.input[start + 2..end.max(start + 2)].iter().collect();
     let analysis = analyze(&body)?;
     if (extglob.kind == "plus" || extglob.kind == "star") && analysis.risky {
-        let safe = analysis.safe.map(|safe| format!("{}{safe}", if extglob.output.is_empty() { ONE_CHAR } else { "" }));
+        let safe = analysis
+            .safe
+            .map(|safe| format!("{}{safe}", if extglob.output.is_empty() { ONE_CHAR } else { "" }));
         let open = parser.tokens[extglob.tokens_index];
         let output = safe.unwrap_or_else(|| chars::escape_regex(&literal));
         let token = &mut parser.arena[open];
@@ -83,7 +85,10 @@ pub fn close_kind(parser: &mut Parser, extglob: Extglob) -> Option<()> {
             output = format!(")$)){extglob_star}");
         }
         if extglob.inner.contains('*') && is_plain_extension(&rest) {
-            let options = super::super::Options { fastpaths: false, ..parser.opts };
+            let options = super::super::Options {
+                fastpaths: false,
+                ..parser.opts
+            };
             let (expression, _) = super::parse(&rest, options)?;
             output = format!("){expression}){extglob_star})");
         }

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { parameterMutations as untypedParameterMutations } from './parameter-mutation.mts';
-
-const parameterMutations: Check<Subjected> = untypedParameterMutations;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { parameterMutations } from './parameter-mutation.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);
@@ -111,6 +109,27 @@ describe('parameterMutations', () => {
     expect(found(source)).toEqual([]);
   });
 
+  it('flags an expression body that ends the file without a newline', () => {
+    expect(found('fun run(items: MutableList<String>) = items.add("x")')).toEqual([
+      [1, 'run(items)'],
+    ]);
+  });
+
+  it('passes a when subject that shadows the parameter in an expression body', () => {
+    expect(
+      found(
+        'fun run(items: MutableList<String>) = when (val items = load()) {\n    else -> items.add("x")\n}\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a function with no body', 'interface A {\n    fun fill(out: MutableList<String>)\n}\n'],
+    ['an annotated parameter', 'fun fill(@Out out: MutableList<String>) {\n    out.add("x")\n}\n'],
+  ])('passes %s', (_name, source) => {
+    expect(found(source)).toEqual([]);
+  });
+
   it('passes an override', () => {
     expect(
       found(
@@ -133,5 +152,27 @@ describe('parameterMutations', () => {
       [2, 'run(a)'],
       [4, 'run(b)'],
     ]);
+  });
+});
+
+describe('parameterMutations in request handlers', () => {
+  const handler = (head: string, parameter: string) =>
+    `${head}\nfun page(${parameter}): String {\n    model["a"] = 1\n    return "page"\n}\n`;
+
+  it.each(['@GetMapping("/a")', '@ModelAttribute', '@RequestMapping(value = ["/a"])\npublic'])(
+    'leaves the model a handler fills: %s',
+    (head) => {
+      expect(found(handler(head, 'model: MutableMap<String, Any>'))).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['', 'model: MutableMap<String, Any>'],
+    ['@GetMapping("/a")', 'model: MutableList<String>'],
+    ['@PostMapping("/a")', '@RequestBody model: MutableList<String>'],
+    ['@GetMapping("/a")\nfun other() {}\n', 'model: MutableMap<String, Any>'],
+  ])('still reports %s %s', (head, parameter) => {
+    const expected = parameter.includes('@') ? 0 : 1;
+    expect(found(handler(head, parameter))).toHaveLength(expected);
   });
 });

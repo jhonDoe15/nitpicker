@@ -1,4 +1,4 @@
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { DeclaredUse, ForbiddenUse, TextOf } from './forbidden-types.mts';
@@ -8,8 +8,8 @@ import {
   descriptorTypes,
   ownMember,
   parameterTypes,
-  withoutAnnotations,
 } from './java-source.mts';
+import { withoutAnnotations } from '../../source/frames/annotations.mts';
 import { statementPrefix } from '../../fix/recipes/shared/spans.mts';
 import { largest } from '../../../../shared/lists/lists.mts';
 
@@ -17,9 +17,7 @@ type Naming = RegExp;
 type MethodOptions = { readonly naming: Naming; readonly constructor: boolean };
 type Candidate = { readonly index: number; readonly types: string[] };
 
-const escapeRegExp: (value: string) => string = untypedEscape;
-const lineOfIndex: (text: string, index: number) => number = lineAt;
-
+const FIELD_KINDS = new Set(['field', 'record component']);
 const DECLARATION_END = /^(?:\{|;|throws\b|default\b)/;
 const NOT_A_DECLARATION = /[=()]|\b(?:return|new|throw|record)\b/;
 
@@ -38,12 +36,13 @@ function methodCandidate(
   }
   const open = match.index + match[0].length - 1;
   const close = closing(text, open);
-  const parameters = close === -1 ? '' : text.slice(open + 1, close);
-  const declared =
-    close !== -1 &&
-    DECLARATION_END.test(text.slice(close + 1).trimStart()) &&
-    (naming.test(prefix) || naming.test(parameters));
-  return declared ? { index: match.index, types: parameterTypes(parameters) } : undefined;
+  if (close === -1 || !DECLARATION_END.test(text.slice(close + 1).trimStart())) {
+    return undefined;
+  }
+  const parameters = text.slice(open + 1, close);
+  return naming.test(prefix) || naming.test(parameters)
+    ? { index: match.index, types: parameterTypes(parameters) }
+    : undefined;
 }
 
 function typeScore(types: string[], descriptor: string[], constructor: boolean): number {
@@ -97,11 +96,11 @@ function fieldIndexes(
 ): number[] {
   const pattern = new RegExp(
     String.raw`\b${escapeRegExp(type)}\b[\w\s<>[\],.?]*\b(${escapeRegExp(member)})\b(?!\s*\()`,
-    'dg',
+    'g',
   );
   const inClass = ownMember(text, declaringBody(className, text));
   return [...text.matchAll(pattern)]
-    .flatMap((match) => match.indices?.[1]?.slice(0, 1) ?? [])
+    .map((match) => match.index + match[0].length - member.length)
     .filter((index) => inClass(index));
 }
 
@@ -126,7 +125,7 @@ function classLine(className: string, text: string): number | undefined {
   const index = parts
     .map((_, dropped) => ownClassIndex(parts.slice(0, parts.length - dropped).join('$'), text))
     .find((found) => found !== undefined);
-  return index === undefined ? undefined : lineOfIndex(text, index);
+  return index === undefined ? undefined : lineAt(text, index);
 }
 
 function isSynthetic(use: DeclaredUse): boolean {
@@ -164,10 +163,12 @@ function coveredByField(
   placed: readonly ForbiddenUse[],
   text: string | undefined,
 ): boolean {
+  const member = FIELD_KINDS.has(use.declaration.kind);
   return placed.some(
     (other) =>
       other.declaration !== undefined &&
-      ['field', 'record component'].includes(other.declaration.kind) &&
+      FIELD_KINDS.has(other.declaration.kind) &&
+      (!member || other.line !== undefined || placed.indexOf(other) < placed.indexOf(use)) &&
       other.signature === use.signature &&
       generatedFrom(use, { ...other, declaration: other.declaration }, text ?? ''),
   );
@@ -188,9 +189,7 @@ function declarationPlacer(read: TextOf): (use: DeclaredUse) => ForbiddenUse {
     const indexes = text === undefined ? [] : declarationIndexes(use, text);
     const index = indexes.find((candidate) => !taken.has(`${use.file}\0${String(candidate)}`));
     taken.add(`${use.file}\0${String(index)}`);
-    return index === undefined || text === undefined
-      ? use
-      : { ...use, line: lineOfIndex(text, index) };
+    return index === undefined || text === undefined ? use : { ...use, line: lineAt(text, index) };
   };
 }
 

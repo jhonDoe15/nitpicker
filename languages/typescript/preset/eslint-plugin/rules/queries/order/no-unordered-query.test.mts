@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unordered-query.mts';
+import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
 const tester = typescriptRuleTester();
 const page = (form: string) => [{ messageId: 'page', data: { form } }];
@@ -11,7 +11,7 @@ const DRIZZLE = 'import { eq } from "drizzle-orm";';
 const TYPEORM = 'import { Repository } from "typeorm";';
 const SEQUELIZE = 'import { Model } from "sequelize";';
 
-tester.run('no-unordered-query', rule, {
+tester.run('no-unordered-query', {
   valid: [
     'export const m = "Select all users, then limit to 5";',
     'export const m = "Select a rate limit for this key";',
@@ -41,6 +41,7 @@ tester.run('no-unordered-query', rule, {
     'export const f = (prisma) => prisma.user.findMany({ where: { active: true } });',
     'export const f = (prisma, page) => prisma.user.findMany({ ...page, take: 10 });',
     'export const f = (prisma, id) => prisma.user.findUnique({ where: { id }, include: { posts: { orderBy: { id: "asc" }, take: 5 } } });',
+    'export const f = (prisma, id, name) => prisma.user.findUnique({ where: { id }, include: { posts: { [name]: true } } });',
     'export const f = (store) => store.find({ limit: 10 });',
     `${SEQUELIZE} export const f = (User) => User.findAll({ limit: 10, offset: 20, order: [["id", "ASC"]] });`,
     `${KYSELY} export const f = (db) => sql\`select * from asset order by id limit 20\`.execute(db);`,
@@ -138,6 +139,149 @@ tester.run('no-unordered-query', rule, {
     {
       code: `${KYSELY}${HELPERS} export const f = (eb) => jsonArrayFrom(eb.selectFrom("tag").selectAll().whereRef("tag.assetId", "=", "asset.id"));`,
       errors: aggregate('jsonArrayFrom(...)'),
+    },
+  ],
+});
+
+const BUILDER = (name: string) =>
+  `export declare class ${name} { with(name: string): ${name}; limit(count: number): ${name}; }`;
+const { tester: typedTester, typed } = typedIoProject(
+  'unordered-query',
+  'export {};',
+  {},
+  { kysely: BUILDER('Kysely'), 'drizzle-orm': BUILDER('PgDatabase'), plain: BUILDER('Plain') },
+);
+const pagedOn = (library: string, type: string) => ({
+  ...typed(
+    `import { ${type} } from "${library}"; export const f = (db: ${type}) => db.with("a").limit(10);`,
+  ),
+  errors: page('limit(10)'),
+});
+
+typedTester.run('no-unordered-query with types', {
+  valid: [
+    typed('import { Plain } from "plain"; export const f = (db: Plain) => db.with("a").limit(10);'),
+    typed('export const f = (db: { with(name: string): number }) => db.with("a");'),
+  ],
+  invalid: [pagedOn('kysely', 'Kysely'), pagedOn('drizzle-orm', 'PgDatabase')],
+});
+
+const TAGGED = 'export const f = (db, client, obj, key) =>';
+
+tester.run('no-unordered-query SQL tags and chain shapes', {
+  valid: [
+    `${TAGGED} html\`select * from a limit 1\`;`,
+    `${TAGGED} sql\`select '\\u' from a order by id limit 5\`;`,
+    `${TAGGED} getTag()\`select * from a limit 1\`;`,
+    `${TAGGED} client.gql\`select * from a limit 1\`;`,
+    `${TAGGED} obj[key]\`select * from a limit 1\`;`,
+    `${KYSELY} export const f = (db) => { let query = db.selectFrom("a").limit(1); query++; return query; };`,
+    `${HELPERS} export const f = () => jsonArrayFrom();`,
+    `${TAGGED} sql\`select * from \${sql\`\${sql\`\${sql\`\${sql\`\${sql\`a\`}\`}\`}\`}\`} order by id limit 5\`;`,
+  ],
+  invalid: [
+    {
+      code: `${TAGGED} \`page: \${"select * from a limit 1"}\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${KYSELY} export const f = (db) => { const query = db.selectFrom("a").limit(1); query.compiled; return query.execute; };`,
+      errors: page('limit(1)'),
+    },
+    {
+      code: `${TAGGED} db.$queryRaw\`select * from a limit 1\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${TAGGED} client.sql\`select * from a limit 1\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${TAGGED} sql\`select * from (\${sql\`select * from a\`}) as x limit 5\`;`,
+      errors: page('LIMIT 5'),
+    },
+    {
+      code: `${TAGGED} sql\`select * from (select * from a limit 5) as x limit 5\`;`,
+      errors: page('LIMIT 5'),
+    },
+    {
+      code: `${KYSELY} export const f = (db) => db.selectFrom("asset").selectAll().limit(\n20).execute();`,
+      errors: page('limit(20)'),
+    },
+    {
+      code: `${KYSELY} export const f = (db, pageSize) => db.selectFrom("asset").selectAll().limit(Math.min(pageSize,\n100)).execute();`,
+      errors: page('limit(...)'),
+    },
+    {
+      code: 'export const f = (prisma) => prisma.user.findMany({ include: { a: { include: { b: { include: { c: { include: { d: { include: { e: true } } }, take: 5 } } } } } } });',
+      errors: 1,
+    },
+  ],
+});
+
+tester.run('no-unordered-query computed option keys', {
+  valid: [
+    'export const f = (prisma, key) => prisma.user.findMany({ [key + 1]: 1, take: 5, orderBy: { id: "asc" } });',
+  ],
+  invalid: [],
+});
+
+typedTester.run('no-unordered-query handles named only by a type alias', {
+  valid: [],
+  invalid: [
+    {
+      ...typed(
+        'type Kysely = { from(table: string): Kysely } & { limit(count: number): Kysely }; export const f = (db: Kysely) => db.from("a").limit(5);',
+      ),
+      errors: page('limit(5)'),
+    },
+  ],
+});
+
+const inFunction = (code: string) => `${KYSELY} export const f = (db, sort) => { ${code} };`;
+
+tester.run('no-unordered-query: other names for the database', {
+  valid: [
+    inFunction(
+      'const reader = db; return reader.selectFrom("asset").orderBy("id").limit(10).execute();',
+    ),
+    inFunction(
+      'const reader = db; let query = reader.selectFrom("asset").limit(10); if (sort) { query = query.orderBy("id"); } return query.execute();',
+    ),
+    inFunction('const query = sort; return query.limit(10);'),
+  ],
+  invalid: [
+    inFunction(
+      'const reader = db; return reader.selectFrom("asset").selectAll().limit(10).execute();',
+    ),
+    inFunction(
+      'const reader = db; use(reader); await reader.selectFrom("a").orderBy("id").execute(); return reader.selectFrom("asset").limit(10).execute();',
+    ),
+    inFunction('const reader = db; return reader.withSchema("s").selectFrom("asset").limit(10);'),
+    inFunction('const reader = db; use(reader.selectFrom("asset").limit(10).compile);'),
+    inFunction('const reader = new Kysely(sort); return reader.selectFrom("asset").limit(10);'),
+  ].map((code) => ({ code, errors: page('limit(10)') })),
+});
+
+tester.run('no-unordered-query: steps behind type assertions', {
+  valid: [
+    inFunction('return db.selectFrom("a").limit!(1).orderBy("id");'),
+    inFunction('return db.selectFrom("a").limit(1).orderBy!("id");'),
+    inFunction('return db.selectFrom("a").limit(1)!.orderBy("id");'),
+    inFunction('const query = db.selectFrom("a").limit(1)!; query.orderBy("id"); return query;'),
+  ],
+  invalid: [
+    inFunction('return db.selectFrom("a").selectAll().limit!(1);'),
+    inFunction('return db.selectFrom("a").selectAll().limit!(1).execute();'),
+  ].map((code) => ({ code, errors: page('limit(1)') })),
+});
+
+tester.run('no-unordered-query: SQL with an escape JavaScript does not know', {
+  valid: [`${TAGGED} sql\`select name from a where name ~ '\\xZ' order by id limit 10\`;`],
+  invalid: [
+    {
+      code: `${TAGGED} sql\`select name from a where name ~ '\\xZ' limit 10\`;`,
+      errors: page('LIMIT 10'),
     },
   ],
 });

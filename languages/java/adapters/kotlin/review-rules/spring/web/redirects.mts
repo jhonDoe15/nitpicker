@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { symbolOf } from '../spring-scopes.mts';
 import {
   HTTP_HEADERS,
@@ -62,6 +63,29 @@ function fromResponseEntity(view: SpringView, receiver: string | undefined): boo
   return view.is(ROOT.exec(receiver ?? '')?.[0], RESPONSE_ENTITY);
 }
 
+function buildsLocation(view: SpringView, invocation: InvocationFact): boolean {
+  const { name, receiver } = invocation;
+  return (
+    (name === 'location' && invocation.assign !== true && fromResponseEntity(view, receiver)) ||
+    (name === 'created' && view.is(receiver, RESPONSE_ENTITY))
+  );
+}
+
+function namesLocation(view: SpringView, invocation: InvocationFact): boolean {
+  const { name } = invocation;
+  return (
+    (name === 'sendRedirect' && typed(view, invocation, SERVLET_RESPONSES)) ||
+    buildsLocation(view, invocation) ||
+    ((name === 'location' || name === 'setLocation') && typed(view, invocation, HTTP_HEADERS))
+  );
+}
+
+function headerTarget({ name, arguments: given }: InvocationFact): Argument | undefined {
+  return HEADER_CALLS.has(name) && given.length >= 2 && LOCATION.test(present(given[0]).text)
+    ? given[1]
+    : undefined;
+}
+
 function redirectTarget(view: SpringView, invocation: InvocationFact): Argument | undefined {
   const { name, receiver, arguments: given } = invocation;
   if (receiver === undefined && view.is(name, REDIRECT_VIEW)) {
@@ -70,17 +94,7 @@ function redirectTarget(view: SpringView, invocation: InvocationFact): Argument 
       given.find((argument) => argument.name === undefined)
     );
   }
-  if (
-    (name === 'sendRedirect' && typed(view, invocation, SERVLET_RESPONSES)) ||
-    (name === 'location' && invocation.assign !== true && fromResponseEntity(view, receiver)) ||
-    (name === 'created' && view.is(receiver, RESPONSE_ENTITY)) ||
-    ((name === 'location' || name === 'setLocation') && typed(view, invocation, HTTP_HEADERS))
-  ) {
-    return given[0];
-  }
-  return HEADER_CALLS.has(name) && given.length >= 2 && LOCATION.test(given[0]?.text ?? '')
-    ? given[1]
-    : undefined;
+  return namesLocation(view, invocation) ? given[0] : headerTarget(invocation);
 }
 
 function redirectSinks(view: SpringView): RedirectText[] {

@@ -1,7 +1,7 @@
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from './no-whole-rows-for-one-value.mts';
 
 const STORE = [
   "import { Entity, Column } from 'typeorm';",
@@ -36,12 +36,13 @@ const { tester, typed } = typedIoProject(
       '}',
     ].join('\n'),
     'generated-client.ts': [
-      "import type * as runtime from '@prisma/client/runtime/library';",
+      "import * as runtime from '@prisma/client/runtime/library';",
+      'import $Public = runtime.Types.Public;',
+      'export type PrismaPromise<T> = $Public.PrismaPromise<T>',
       'type Row = { id: string };',
       'export declare const prismaGenerated: {',
       '  order: { findFirst(args?: { where?: object }): Promise<Row | null> };',
       '};',
-      'export type Runtime = typeof runtime;',
     ].join('\n'),
   },
   { ...IO_PACKAGES, ...ORM_PACKAGES },
@@ -87,12 +88,13 @@ const fixed = (body: string, output: string, suggestion = { messageId: 'useExist
 });
 const selecting = { messageId: 'selectOneField', data: { field: 'id' } };
 
-tester.run('no-whole-rows-for-one-value', rule, {
+tester.run('no-whole-rows-for-one-value', {
   valid: [
     'const found = await orderRepo.findOne({ where: { status: "a" }, lock: { mode: "pessimistic_write" } }); if (!found) { use(1); }',
     'return !!(await prisma.order.findFirst({ where: { id: "a" }, skipLocked: true }));',
     'return (await orderRepo.find({ select: { status: true } })).map((order) => order.status);',
     'return (await orderRepo.find()).map((order) => order.label);',
+    'const other = { status: 1 }; return (await orderRepo.find()).map((order) => other.status);',
     'return (await orderRepo.find()).map((order) => order.describe());',
     'return (await orderRepo.find()).map((order) => ({ status: order.status }));',
     'return (await orderRepo.find()).map((order) => order.status + order.total);',
@@ -109,6 +111,7 @@ tester.run('no-whole-rows-for-one-value', rule, {
     'const total = await orderRepo.count(); use(total); return total > 0;',
     'const total = await orderRepo.count(); return total;',
     'return orderRepo.count();',
+    'let total = await orderRepo.count(); total = 0;',
     'return (await orderRepo.count()) + 1 > 0;',
     'const found = await orderRepo.findOneBy({ status: "a" }); return found.status;',
     'const found = await orderRepo.findOneBy({ status: "a" }); if (found) { use(found.status); }',
@@ -228,4 +231,46 @@ tester.run('no-whole-rows-for-one-value', rule, {
       'const existing = await orderRepo.existsBy({ status: "a" }); return existing ? 1 : 2;',
     ),
   ],
+});
+
+const INTERFACE_ROWS = 'interface Row { status: string } declare const rowRepo: Repository<Row>;';
+const UNKNOWN_DECORATORS = [
+  'declare const decorators: PropertyDecorator[];',
+  'class Tag { @(decorators[0]!) status = ""; }',
+  'declare const tagRepo: Repository<Tag>;',
+].join(' ');
+const unmapped = (callback: string) =>
+  inRun(`const rows = await orderRepo.find(); use(rows.map(${callback}));`);
+
+tester.run('no-whole-rows-for-one-value callbacks that do not read one field', {
+  valid: [
+    unmapped('(row) => { return; }'),
+    unmapped('(row) => { use(row); use(row.status); }'),
+    unmapped('([first]: any) => first'),
+    unmapped('({ status, total }) => status'),
+    unmapped('({ ...rest }) => rest'),
+    unmapped('({ status: { length } }) => length'),
+    unmapped("({ ['status']: status }) => status"),
+    unmapped('({ status }) => status.length'),
+    unmapped('({ 0: first }: any) => first'),
+    unmapped('String'),
+    inRun(
+      `${UNKNOWN_DECORATORS} const rows = await tagRepo.find(); use(rows.map((r) => r.status));`,
+    ),
+  ],
+  invalid: [
+    {
+      ...inRun(
+        `${INTERFACE_ROWS} const rows = await rowRepo.find(); use(rows.map((r) => r.status));`,
+      ),
+      errors: [{ messageId: 'column', data: { field: 'status' } }],
+    },
+  ],
+});
+
+typescriptRuleTester().run('no-whole-rows-for-one-value without type information', {
+  valid: [
+    "import { Repository } from 'typeorm'; export async function run(orderRepo) { const rows = await orderRepo.find(); return rows.map((row) => row.status); }",
+  ],
+  invalid: [],
 });

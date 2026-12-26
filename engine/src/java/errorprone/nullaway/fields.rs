@@ -1,9 +1,15 @@
 //! NullAway's field initialization checks: a field that must not be null has to be given a value by its
 //! declaration, by every constructor, or by an initializer block or method, and may not be read before that.
-use super::*;
+use super::unit::bodies::unmarked;
+use super::{Context, Flow, NONNULL, Store, join, read, sites};
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::errorprone::hierarchy;
-use crate::java::helpers::{has_modifier, marked_nullable};
-use std::collections::HashSet;
+use crate::java::helpers::{has_modifier, is_this_call, marked_nullable};
+use crate::java::types::expr::Binding;
+use crate::java::types::model::flag;
+use std::collections::{HashMap, HashSet};
+use tree_sitter::Node;
 
 const INIT: &str = "NullAway.Init";
 
@@ -88,7 +94,8 @@ pub(super) struct Summary<'t> {
 }
 
 fn rooted(name: &str, root: &str) -> bool {
-    name.strip_prefix(root).is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+    name.strip_prefix(root)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
 }
 
 pub(super) fn excluded(context: &Context, declaration: Node) -> bool {
@@ -96,10 +103,15 @@ pub(super) fn excluded(context: &Context, declaration: Node) -> bool {
 }
 
 fn qualified(context: &Context, declaration: Node, listed: &[&str]) -> bool {
-    hierarchy::annotation_names(context, declaration).into_iter().any(|written| {
-        let name = context.resolver.class_name(declaration, written).unwrap_or_else(|| written.to_string());
-        listed.contains(&name.as_str())
-    })
+    hierarchy::annotation_names(context, declaration)
+        .into_iter()
+        .any(|written| {
+            let name = context
+                .resolver
+                .class_name(declaration, written)
+                .unwrap_or_else(|| written.to_string());
+            listed.contains(&name.as_str())
+        })
 }
 
 /// Whether a method is one that NullAway takes as run right after construction.
@@ -107,10 +119,18 @@ pub(super) fn starter(context: &Context, method: Node) -> bool {
     if method.kind() != "method_declaration" {
         return false;
     }
-    let name = method.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let Some((mut origin, mut own)) = hierarchy::declared_method(context, method) else { return false };
+    let name = method
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    let Some((mut origin, mut own)) = hierarchy::declared_method(context, method) else {
+        return false;
+    };
     for _ in 0..32 {
-        if own.starts || KNOWN_STARTERS.iter().any(|known| known.1 == name && known.0 == origin.name) {
+        if own.starts
+            || KNOWN_STARTERS
+                .iter()
+                .any(|known| known.1 == name && known.0 == origin.name)
+        {
             return true;
         }
         match hierarchy::super_method(context, origin, own) {
@@ -139,7 +159,11 @@ impl<'t> Flow<'_, 't> {
                 Binding::Field(_, class, field) => (class, field),
                 Binding::Local(_) => return None,
             },
-            "field_access" if node.child_by_field_name("object").is_some_and(|object| object.kind() == "this") => {
+            "field_access"
+                if node
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this") =>
+            {
                 let (class, field, _) = self.field(node)?;
                 (class, field)
             }
@@ -150,7 +174,11 @@ impl<'t> Flow<'_, 't> {
         let harmless = match above.kind() {
             "assignment_expression" => operator == Some("=") && above.child_by_field_name("left") == Some(node),
             "binary_expression" if matches!(operator, Some("==" | "!=")) => {
-                let other = if above.child_by_field_name("left") == Some(node) { above.child_by_field_name("right") } else { above.child_by_field_name("left") };
+                let other = if above.child_by_field_name("left") == Some(node) {
+                    above.child_by_field_name("right")
+                } else {
+                    above.child_by_field_name("left")
+                };
                 other.is_some_and(|other| other.kind() == "null_literal")
             }
             _ => false,
@@ -161,22 +189,39 @@ impl<'t> Flow<'_, 't> {
         let fixed = field.flags & flag::STATIC != 0;
         let known = if fixed {
             let root = format!("{}.{}", class.name, field.name);
-            self.paths.iter().any(|(name, path)| rooted(name, &root) && read(store, *path) == NONNULL)
+            self.paths
+                .iter()
+                .any(|(name, path)| rooted(name, &root) && read(store, *path) == NONNULL)
         } else {
             let path = self.path(format!("this.{}", field.name));
             read(store, path) == NONNULL
         };
-        Some(Read { node, unit, class: class.name.clone(), field: field.name.clone(), fixed, known })
+        Some(Read {
+            node,
+            unit,
+            class: class.name.clone(),
+            field: field.name.clone(),
+            fixed,
+            known,
+        })
     }
 
     /// Goes over the finished flow once more: what holds where the body ends normally, and what held before
     /// each field read.
-    pub(super) fn observe(&mut self, inputs: &[Option<Store>], unit: Node<'t>, wanted: (bool, bool), summary: &mut Summary<'t>) {
+    pub(super) fn observe(
+        &mut self,
+        inputs: &[Option<Store>],
+        unit: Node<'t>,
+        wanted: (bool, bool),
+        summary: &mut Summary<'t>,
+    ) {
         let (exits, reads) = wanted;
         let mut exit: Option<Store> = None;
         let mut seen: HashMap<usize, usize> = HashMap::new();
         for block in 0..self.cfg.blocks.len() {
-            let Some(mut store) = inputs[block].clone() else { continue };
+            let Some(mut store) = inputs[block].clone() else {
+                continue;
+            };
             let leaves = exits && (block == self.cfg.end || self.cfg.returns.contains(&block));
             if !reads && !leaves {
                 continue;
@@ -184,15 +229,12 @@ impl<'t> Flow<'_, 't> {
             self.copy = self.cfg.blocks[block].copy;
             for position in 0..self.cfg.blocks[block].steps.len() {
                 let node = self.cfg.blocks[block].steps[position];
-                if reads {
-                    if let Some(read) = self.field_read(node, unit, &store) {
-                        match seen.get(&node.id()) {
-                            Some(at) => summary.reads[*at].known &= read.known,
-                            None => {
-                                seen.insert(node.id(), summary.reads.len());
-                                summary.reads.push(read);
-                            }
-                        }
+                if reads && let Some(read) = self.field_read(node, unit, &store) {
+                    if let Some(at) = seen.get(&node.id()) {
+                        summary.reads[*at].known &= read.known;
+                    } else {
+                        seen.insert(node.id(), summary.reads.len());
+                        summary.reads.push(read);
                     }
                 }
                 self.advance(node, &mut store);
@@ -204,7 +246,9 @@ impl<'t> Flow<'_, 't> {
         self.copy = 0;
         if exits {
             let held = exit.map(|store| {
-                let names = self.paths.iter().filter(|(name, path)| name.contains('.') && !name.contains('(') && read(&store, **path) == NONNULL);
+                let names = self.paths.iter().filter(|(name, path)| {
+                    name.contains('.') && !name.contains('(') && read(&store, **path) == NONNULL
+                });
                 names.map(|(name, _)| name.clone()).collect()
             });
             summary.exits.insert(unit.id(), held);
@@ -217,6 +261,38 @@ struct Slot<'t> {
     declarator: Node<'t>,
     declaration: Node<'t>,
     last: bool,
+}
+
+/// The instance fields that the constructors of a class leave without a value.
+#[derive(Default)]
+struct Unset<'t> {
+    /// Fields that some constructor leaves out, in the order they are first met.
+    open: Vec<usize>,
+    /// What each constructor of the source leaves out.
+    written: Vec<(Node<'t>, Vec<usize>)>,
+    /// What each constructor Lombok wrote leaves out, by its line.
+    generated: Vec<(Option<usize>, Vec<usize>)>,
+    /// The class has no constructor of its own, so every field is open.
+    is_untracked: bool,
+    /// Something outside the class sets its fields.
+    class_external: bool,
+}
+
+impl Unset<'_> {
+    fn add_open(&mut self, lacking: &[usize]) {
+        for at in lacking {
+            if !self.open.contains(at) {
+                self.open.push(*at);
+            }
+        }
+    }
+}
+
+fn add_to<K: PartialEq>(groups: &mut Vec<(K, Vec<usize>)>, key: K, at: usize) {
+    match groups.iter_mut().find(|group| group.0 == key) {
+        Some(group) => group.1.push(at),
+        None => groups.push((key, vec![at])),
+    }
 }
 
 struct Entities<'c, 't> {
@@ -236,18 +312,21 @@ struct Entities<'c, 't> {
 
 fn primitive(declaration: Node, declarator: Node) -> bool {
     let kind = declaration.child_by_field_name("type");
-    let plain = kind.is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
+    let plain =
+        kind.is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
     plain && declarator.child_by_field_name("dimensions").is_none()
 }
 
 fn first_statement(body: Node) -> Option<Node> {
-    named_children(body).into_iter().find(|part| !part.kind().ends_with("comment"))
+    named_children(body)
+        .into_iter()
+        .find(|part| !part.kind().ends_with("comment"))
 }
 
 /// Whether a constructor starts by calling another constructor of its class.
 fn delegates(constructor: Node) -> bool {
     let first = constructor.child_by_field_name("body").and_then(first_statement);
-    first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && first.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this"))
+    first.is_some_and(is_this_call)
 }
 
 fn body_of(unit: Node) -> Option<Node> {
@@ -261,10 +340,11 @@ fn body_of(unit: Node) -> Option<Node> {
 impl<'c, 't> Entities<'c, 't> {
     fn of(context: &'c Context<'c>, summary: &'c Summary<'t>, body: Node<'t>, owner: Node<'t>) -> Option<Self> {
         let name = crate::java::types::scope::declared_name(context.file, context.resolver.scope, owner)?;
-        let members: Vec<Node> = named_children(body)
-            .into_iter()
-            .flat_map(|member| if member.kind() == "enum_body_declarations" { named_children(member) } else { vec![member] })
-            .collect();
+        let inner = |member: Node<'t>| match member.kind() {
+            "enum_body_declarations" => named_children(member),
+            _ => vec![member],
+        };
+        let members: Vec<Node> = named_children(body).into_iter().flat_map(inner).collect();
         let mut found = Entities {
             context,
             summary,
@@ -283,35 +363,60 @@ impl<'c, 't> Entities<'c, 't> {
             match member.kind() {
                 "constructor_declaration" | "compact_constructor_declaration" => found.constructors.push(member),
                 "method_declaration" if starter(context, member) => {
-                    if has_modifier(member, "static") { found.fixed_starters.push(member) } else { found.starters.push(member) }
+                    if has_modifier(member, "static") {
+                        found.fixed_starters.push(member);
+                    } else {
+                        found.starters.push(member);
+                    }
                 }
                 "block" => found.blocks.push(member),
                 "static_initializer" => found.fixed_blocks.push(member),
-                "field_declaration" => {
-                    let skipped = marked_nullable(context.file, member) || hierarchy::has_annotation(context, member, "MonotonicNonNull") || qualified(context, member, EXCLUDED);
-                    if skipped {
-                        continue;
-                    }
-                    let fixed = has_modifier(member, "static");
-                    let last = has_modifier(member, "final");
-                    for declarator in crate::java::helpers::declarators(member) {
-                        let Some(written) = declarator.child_by_field_name("name") else { continue };
-                        let initialized = declarator.child_by_field_name("value").is_some() && !super::super::lombok_rewrites::moves_initializer(context, member);
-                        if initialized || primitive(member, declarator) {
-                            continue;
-                        }
-                        let slot = Slot { name: context.text(written).to_string(), declarator, declaration: member, last };
-                        if fixed { found.fixed.push(slot) } else { found.instance.push(slot) }
-                    }
-                }
+                "field_declaration" => found.add_fields(member),
                 _ => {}
             }
         }
         Some(found)
     }
 
+    /// Adds the fields of a declaration that must be given a value.
+    fn add_fields(&mut self, member: Node<'t>) {
+        let context = self.context;
+        let skipped = marked_nullable(context.file, member)
+            || hierarchy::has_annotation(context, member, "MonotonicNonNull")
+            || qualified(context, member, EXCLUDED);
+        if skipped {
+            return;
+        }
+        let last = has_modifier(member, "final");
+        for declarator in crate::java::helpers::declarators(member) {
+            let Some(written) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let initialized = declarator.child_by_field_name("value").is_some()
+                && !super::super::lombok_rewrites::moves_initializer(context, member);
+            if initialized || primitive(member, declarator) {
+                continue;
+            }
+            let slots = if has_modifier(member, "static") {
+                &mut self.fixed
+            } else {
+                &mut self.instance
+            };
+            slots.push(Slot {
+                name: context.text(written).to_string(),
+                declarator,
+                declaration: member,
+                last,
+            });
+        }
+    }
+
     fn left(&self, unit: Node) -> &'c [String] {
-        self.summary.exits.get(&unit.id()).and_then(|held| held.as_deref()).unwrap_or(&[])
+        self.summary
+            .exits
+            .get(&unit.id())
+            .and_then(|held| held.as_deref())
+            .unwrap_or(&[])
     }
 
     /// Whether no subclass can replace the methods of this class.
@@ -320,7 +425,10 @@ impl<'c, 't> Entities<'c, 't> {
             "record_declaration" => true,
             "enum_declaration" => {
                 let body = self.owner.child_by_field_name("body");
-                !body.map(named_children).unwrap_or_default().into_iter().any(|constant| children(constant).iter().any(|part| part.kind() == "class_body"))
+                !body
+                    .map_or_default(named_children)
+                    .into_iter()
+                    .any(|constant| children(constant).iter().any(|part| part.kind() == "class_body"))
             }
             _ => has_modifier(self.owner, "final"),
         }
@@ -328,11 +436,24 @@ impl<'c, 't> Entities<'c, 't> {
 
     /// The method of this class that a statement calls on `this`, when no subclass can change what it does.
     fn safe(&self, call: Node<'t>) -> Option<Node<'t>> {
-        if call.child_by_field_name("object").is_some_and(|object| object.kind() != "this") {
+        if call
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() != "this")
+        {
             return None;
         }
         let name = self.context.text(call.child_by_field_name("name")?);
-        let named: Vec<Node> = self.members.iter().copied().filter(|member| member.kind() == "method_declaration" && member.child_by_field_name("name").is_some_and(|own| self.context.text(own) == name)).collect();
+        let named: Vec<Node> = self
+            .members
+            .iter()
+            .copied()
+            .filter(|member| {
+                member.kind() == "method_declaration"
+                    && member
+                        .child_by_field_name("name")
+                        .is_some_and(|own| self.context.text(own) == name)
+            })
+            .collect();
         if named.is_empty() {
             return None;
         }
@@ -341,11 +462,20 @@ impl<'c, 't> Entities<'c, 't> {
             return None;
         }
         let arity = found.method.parameters.len();
-        let fitting: Vec<Node> = named.into_iter().filter(|member| hierarchy::formals(*member).len() == arity || found.method.varargs).collect();
+        let fitting: Vec<Node> = named
+            .into_iter()
+            .filter(|member| hierarchy::formals(*member).len() == arity || found.method.varargs)
+            .collect();
         let declaration = match fitting.len() {
             1 => fitting[0],
             _ => fitting.into_iter().find(|member| {
-                hierarchy::declared_method(self.context, *member).is_some_and(|(_, own)| own.parameters.iter().map(|kind| kind.erased().name()).eq(found.method.parameters.iter().map(|kind| kind.erased().name())))
+                hierarchy::declared_method(self.context, *member).is_some_and(|(_, own)| {
+                    own.parameters.iter().map(|kind| kind.erased().name()).eq(found
+                        .method
+                        .parameters
+                        .iter()
+                        .map(|kind| kind.erased().name()))
+                })
             })?,
         };
         let sealed = has_modifier(declaration, "private") || has_modifier(declaration, "final") || self.closed();
@@ -388,7 +518,11 @@ impl<'c, 't> Entities<'c, 't> {
         if let Some(body) = body_of(unit) {
             self.safe_calls(body, None, &mut units);
         }
-        units.into_iter().flat_map(|unit| self.left(unit)).filter_map(|name| name.strip_prefix("this.")).collect()
+        units
+            .into_iter()
+            .flat_map(|unit| self.left(unit))
+            .filter_map(|name| name.strip_prefix("this."))
+            .collect()
     }
 
     fn external(&self, declaration: Node) -> bool {
@@ -403,24 +537,40 @@ impl<'c, 't> Entities<'c, 't> {
         if self.quiet(slot.declarator) {
             return;
         }
-        let Some(written) = slot.declarator.child_by_field_name("name") else { return };
+        let Some(written) = slot.declarator.child_by_field_name("name") else {
+            return;
+        };
         let nested = parent(self.owner).is_some_and(|above| above.kind() != "program");
         let label = if nested {
             let package = &self.context.resolver.scope.package;
-            let flat = self.name.strip_prefix(package.as_str()).map_or(self.name.as_str(), |rest| rest.trim_start_matches('.'));
+            let flat = self
+                .name
+                .strip_prefix(package.as_str())
+                .map_or(self.name.as_str(), |rest| rest.trim_start_matches('.'));
             format!("{}.{}", flat.replace('.', "$"), slot.name)
         } else {
             slot.name.clone()
         };
-        let kind = if fixed { "@NonNull static field" } else { "@NonNull field" };
-        self.context.report("NullAway", slot.declarator, written.start_byte(), &format!("{kind} '{label}' not initialized"));
+        let kind = if fixed {
+            "@NonNull static field"
+        } else {
+            "@NonNull field"
+        };
+        self.context.report(
+            "NullAway",
+            slot.declarator,
+            written.start_byte(),
+            &format!("{kind} '{label}' not initialized"),
+        );
     }
 
     fn report_method(&self, method: Node, lacking: &[usize]) {
         if self.quiet(method) || hierarchy::has_annotation(self.context, method, "NullUnmarked") {
             return;
         }
-        let Some(written) = method.child_by_field_name("name") else { return };
+        let Some(written) = method.child_by_field_name("name") else {
+            return;
+        };
         self.report_lacking(method, written.start_byte(), lacking);
     }
 
@@ -428,35 +578,70 @@ impl<'c, 't> Entities<'c, 't> {
     /// that asked for it, on the line javac gave the constructor. Where the engine cannot tell which annotation that
     /// is, the file goes back to Error Prone for NullAway.
     fn report_generated(&self, line: Option<usize>, lacking: &[usize]) {
-        const WRITERS: &[&str] = &["NoArgsConstructor", "AllArgsConstructor", "RequiredArgsConstructor", "Data", "Value", "Builder", "SuperBuilder"];
-        let annotations = crate::java::helpers::modifiers(self.owner).map(children).unwrap_or_default();
-        let on_line = |annotation: &Node| Some(self.context.file.line(*annotation)) == line && matches!(annotation.kind(), "marker_annotation" | "annotation");
+        const WRITERS: &[&str] = &[
+            "NoArgsConstructor",
+            "AllArgsConstructor",
+            "RequiredArgsConstructor",
+            "Data",
+            "Value",
+            "Builder",
+            "SuperBuilder",
+        ];
+        let annotations = crate::java::helpers::modifiers(self.owner).map_or_default(children);
+        let on_line = |annotation: &Node| {
+            Some(self.context.file.line(*annotation)) == line
+                && matches!(annotation.kind(), "marker_annotation" | "annotation")
+        };
         let writes = |annotation: &Node| {
-            let name = annotation.child_by_field_name("name").map_or("", |name| self.context.text(name));
+            let name = annotation
+                .child_by_field_name("name")
+                .map_or("", |name| self.context.text(name));
             WRITERS.contains(&name.rsplit('.').next().unwrap_or_default())
         };
         let found: Vec<Node> = annotations.into_iter().filter(on_line).filter(writes).collect();
         match found[..] {
-            [annotation] if !self.quiet(self.owner) => self.report_lacking(annotation, annotation.start_byte(), lacking),
+            [annotation] if !self.quiet(self.owner) => {
+                self.report_lacking(annotation, annotation.start_byte(), lacking);
+            }
             [_] => {}
             _ => self.context.hand_back("NullAway", self.owner),
         }
     }
 
     fn report_lacking(&self, node: Node, at: usize, lacking: &[usize]) {
-        let shown: Vec<String> = lacking.iter().map(|at| format!("'{}' (line {})", self.instance[*at].name, self.context.file.line(self.instance[*at].declaration))).collect();
-        let listed = if shown.len() == 1 { format!("field {} is initialized", shown[0]) } else { format!("fields {} are initialized", shown.join(", ")) };
-        let message = format!("initializer method does not guarantee @NonNull {listed} along all control-flow paths (remember to check for exceptions or early returns).");
+        let shown: Vec<String> = lacking
+            .iter()
+            .map(|at| {
+                format!(
+                    "'{}' (line {})",
+                    self.instance[*at].name,
+                    self.context.file.line(self.instance[*at].declaration)
+                )
+            })
+            .collect();
+        let listed = if shown.len() == 1 {
+            format!("field {} is initialized", shown[0])
+        } else {
+            format!("fields {} are initialized", shown.join(", "))
+        };
+        let message = format!(
+            "initializer method does not guarantee @NonNull {listed} along all control-flow paths (remember to check for exceptions or early returns)."
+        );
         self.context.report("NullAway", node, at, &message);
     }
 
     /// Lombok wrote instance fields of a reference type into this written class, such as the fields of a builder class
     /// the code customizes: the engine does not track them, so NullAway's findings on them come from Error Prone.
     fn lombok_fields(&self) -> bool {
-        let Some(compiled) = super::super::compiled::class(self.context, &self.name) else { return false };
+        let Some(compiled) = super::super::compiled::class(self.context, &self.name) else {
+            return false;
+        };
         let own = |name: &str| self.instance.iter().any(|slot| slot.name == name) || matches!(name, "$lock" | "$LOCK");
         compiled.fields.iter().any(|field| {
-            field.generated && field.access & crate::java::types::compiled::ACC_STATIC == 0 && matches!(field.descriptor.as_bytes().first(), Some(b'L' | b'[')) && !own(&field.name)
+            field.generated
+                && field.access & crate::java::types::compiled::ACC_STATIC == 0
+                && matches!(field.descriptor.as_bytes().first(), Some(b'L' | b'['))
+                && !own(&field.name)
         })
     }
 
@@ -465,94 +650,93 @@ impl<'c, 't> Entities<'c, 't> {
         if self.lombok_fields() {
             self.context.hand_back("NullAway", self.owner);
         }
+        let mut unset = self.unset();
+        unset.open.retain(|at| !self.instance[*at].last);
+        self.blame(&unset);
+        unset.open
+    }
+
+    /// The instance fields for which `is_set` does not hold.
+    fn lacking(&self, is_set: impl Fn(&str) -> bool) -> Vec<usize> {
+        let slots = self.instance.iter().enumerate();
+        slots
+            .filter(|(_, slot)| !is_set(&slot.name))
+            .map(|(at, _)| at)
+            .collect()
+    }
+
+    fn unset(&self) -> Unset<'t> {
         let written = super::super::compiled::written_constructors(self.context, &self.name);
-        let tracked = !self.constructors.is_empty() || !written.is_empty();
         let class_external = self.external(self.owner);
-        let mut missing: Vec<(Node, Vec<usize>)> = Vec::new();
-        let mut open: Vec<usize> = Vec::new();
-        let mut generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
-        for constructor in &written {
-            if constructor.bare && class_external {
-                continue;
-            }
-            let lacking: Vec<usize> = (0..self.instance.len()).filter(|at| !constructor.stored.contains(&self.instance[*at].name)).collect();
-            for at in &lacking {
-                if !open.contains(at) {
-                    open.push(*at);
-                }
-            }
-            if !lacking.is_empty() {
-                generated.push((constructor.line, lacking));
-            }
-        }
-        if tracked {
-            for constructor in &self.constructors {
-                let bare = hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
-                if delegates(*constructor) || bare && (class_external || self.external(*constructor)) {
-                    continue;
-                }
-                let done = self.guaranteed(*constructor);
-                let lacking: Vec<usize> = (0..self.instance.len()).filter(|at| !done.contains(self.instance[*at].name.as_str())).collect();
-                for at in &lacking {
-                    if !open.contains(at) {
-                        open.push(*at);
-                    }
-                }
-                if !lacking.is_empty() {
-                    missing.push((*constructor, lacking));
-                }
-            }
-        } else {
-            open = (0..self.instance.len()).collect();
-        }
-        open.retain(|at| !self.instance[*at].last);
-        let mut later: HashSet<&str> = HashSet::new();
-        for unit in self.starters.iter().chain(&self.blocks) {
-            later.extend(self.guaranteed(*unit));
-        }
-        let single = (self.starters.len() == 1).then(|| self.starters[0]);
-        let mut blamed: Vec<(Node, Vec<usize>)> = Vec::new();
-        let mut blamed_generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
-        let mut blame = |method: Node<'t>, at: usize| match blamed.iter_mut().find(|entry| entry.0 == method) {
-            Some(entry) => entry.1.push(at),
-            None => blamed.push((method, vec![at])),
+        let mut unset = Unset {
+            class_external,
+            ..Unset::default()
         };
-        for at in open.iter().copied().filter(|at| !later.contains(self.instance[*at].name.as_str())) {
-            let slot = &self.instance[at];
-            if self.quiet(slot.declaration) {
-                continue;
-            }
-            if let Some(single) = single {
-                blame(single, at);
-            } else if !tracked {
-                if !(class_external && self.starters.is_empty()) {
-                    self.report_field(slot, false);
-                }
-            } else {
-                for (constructor, lacking) in &missing {
-                    if lacking.contains(&at) {
-                        blame(*constructor, at);
-                    }
-                }
-                for (line, lacking) in generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
-                    match blamed_generated.iter_mut().find(|entry| entry.0 == *line) {
-                        Some(entry) => entry.1.push(at),
-                        None => blamed_generated.push((*line, vec![at])),
-                    }
-                }
+        if self.constructors.is_empty() && written.is_empty() {
+            unset.is_untracked = true;
+            unset.open = (0..self.instance.len()).collect();
+            return unset;
+        }
+        for constructor in &written {
+            if !constructor.bare || !class_external {
+                let lacking = self.lacking(|name| constructor.stored.iter().any(|stored| stored == name));
+                unset.add_open(&lacking);
+                unset.generated.push((constructor.line, lacking));
             }
         }
-        for (method, lacking) in &blamed {
+        for constructor in &self.constructors {
+            let bare = hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
+            if delegates(*constructor) || bare && (class_external || self.external(*constructor)) {
+                continue;
+            }
+            let done = self.guaranteed(*constructor);
+            let lacking = self.lacking(|name| done.contains(name));
+            unset.add_open(&lacking);
+            unset.written.push((*constructor, lacking));
+        }
+        unset
+    }
+
+    /// Reports each field left open where Error Prone does: at the one method that sets the class up, at the
+    /// constructors that leave it out, or at the field itself.
+    fn blame(&self, unset: &Unset<'t>) {
+        let units = self.starters.iter().chain(&self.blocks);
+        let later: HashSet<&str> = units.flat_map(|unit| self.guaranteed(*unit)).collect();
+        let mut methods: Vec<(Node, Vec<usize>)> = Vec::new();
+        let mut generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
+        for at in unset.open.iter().copied() {
+            let slot = &self.instance[at];
+            if later.contains(slot.name.as_str()) || self.quiet(slot.declaration) {
+                continue;
+            }
+            if let [only] = self.starters[..] {
+                add_to(&mut methods, only, at);
+            } else if !unset.is_untracked {
+                for (constructor, _) in unset.written.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                    add_to(&mut methods, *constructor, at);
+                }
+                for (line, _) in unset.generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                    add_to(&mut generated, *line, at);
+                }
+            } else if !(unset.class_external && self.starters.is_empty()) {
+                self.report_field(slot, false);
+            }
+        }
+        for (method, lacking) in &methods {
             self.report_method(*method, lacking);
         }
-        for (line, lacking) in &blamed_generated {
+        for (line, lacking) in &generated {
             self.report_generated(*line, lacking);
         }
-        open
     }
 
     fn fixed(&self) {
-        let done: Vec<&String> = self.fixed_blocks.iter().chain(&self.fixed_starters).flat_map(|unit| self.left(*unit)).collect();
+        let done: Vec<&String> = self
+            .fixed_blocks
+            .iter()
+            .chain(&self.fixed_starters)
+            .flat_map(|unit| self.left(*unit))
+            .collect();
         for slot in &self.fixed {
             let root = format!("{}.{}", self.name, slot.name);
             if !done.iter().any(|name| rooted(name, &root)) {
@@ -572,7 +756,12 @@ impl<'c, 't> Entities<'c, 't> {
             }
             if matches!(member.kind(), "block" | "static_initializer") {
                 let fixed = member.kind() == "static_initializer";
-                so_far.extend(self.left(*member).iter().filter(|name| name.starts_with("this.") != fixed).cloned());
+                so_far.extend(
+                    self.left(*member)
+                        .iter()
+                        .filter(|name| name.starts_with("this.") != fixed)
+                        .cloned(),
+                );
             }
         }
         for constructor in &self.constructors {
@@ -580,7 +769,11 @@ impl<'c, 't> Entities<'c, 't> {
         }
         if let [single] = self.starters[..] {
             let mut held = so_far.clone();
-            held.extend((0..self.instance.len()).filter(|at| !open.contains(at)).map(|at| format!("this.{}", self.instance[at].name)));
+            held.extend(
+                (0..self.instance.len())
+                    .filter(|at| !open.contains(at))
+                    .map(|at| format!("this.{}", self.instance[at].name)),
+            );
             before.insert(single.id(), held);
         }
         if let [single] = self.fixed_starters[..] {
@@ -593,9 +786,19 @@ impl<'c, 't> Entities<'c, 't> {
         let before = self.earlier(open);
         for read in reads {
             let slots = if read.fixed { &self.fixed } else { &self.instance };
-            let Some(slot) = slots.iter().find(|slot| slot.name == read.field).filter(|_| read.class == self.name) else { continue };
+            let Some(slot) = slots
+                .iter()
+                .find(|slot| slot.name == read.field)
+                .filter(|_| read.class == self.name)
+            else {
+                continue;
+            };
             let unit = read.unit;
-            let member = if unit.kind() == "variable_declarator" { parent(unit).unwrap_or(unit) } else { unit };
+            let member = if unit.kind() == "variable_declarator" {
+                parent(unit).unwrap_or(unit)
+            } else {
+                unit
+            };
             let instance_unit = match unit.kind() {
                 "constructor_declaration" | "block" => true,
                 "method_declaration" => !has_modifier(unit, "static"),
@@ -610,8 +813,15 @@ impl<'c, 't> Entities<'c, 't> {
             if !relevant || read.fixed && instance_unit || read.known || self.quiet(slot.declaration) {
                 continue;
             }
-            let path = if read.fixed { format!("{}.{}", self.name, slot.name) } else { format!("this.{}", slot.name) };
-            if before.get(&member.id()).is_some_and(|held| held.iter().any(|name| rooted(name, &path))) {
+            let path = if read.fixed {
+                format!("{}.{}", self.name, slot.name)
+            } else {
+                format!("this.{}", slot.name)
+            };
+            if before
+                .get(&member.id())
+                .is_some_and(|held| held.iter().any(|name| rooted(name, &path)))
+            {
                 continue;
             }
             if !read.fixed && unit.kind() != "variable_declarator" {
@@ -627,7 +837,8 @@ impl<'c, 't> Entities<'c, 't> {
                 continue;
             }
             let message = format!("read of @NonNull field '{}' before initialization", slot.name);
-            self.context.report("NullAway", read.node, sites::position(read.node), &message);
+            self.context
+                .report("NullAway", read.node, sites::position(read.node), &message);
         }
     }
 }
@@ -636,21 +847,33 @@ impl<'c, 't> Entities<'c, 't> {
 pub(super) fn check<'t>(context: &Context, root: Node<'t>, summary: &Summary<'t>) {
     let mut reads: HashMap<usize, Vec<&Read<'t>>> = HashMap::new();
     for read in &summary.reads {
-        let member = if read.unit.kind() == "variable_declarator" { parent(read.unit).unwrap_or(read.unit) } else { read.unit };
+        let member = if read.unit.kind() == "variable_declarator" {
+            parent(read.unit).unwrap_or(read.unit)
+        } else {
+            read.unit
+        };
         reads.entry(member.id()).or_default().push(read);
     }
     walk(root, |body| {
-        if !matches!(body.kind(), "class_body" | "enum_body") {
+        if !matches!(body.tag(), "class_body" | "enum_body") {
             return;
         }
         let Some(owner) = parent(body) else { return };
         if unmarked(context, owner) {
             return;
         }
-        let Some(class) = Entities::of(context, summary, body, owner) else { return };
+        let Some(class) = Entities::of(context, summary, body, owner) else {
+            return;
+        };
         let open = class.instance();
         class.fixed();
-        let mine: Vec<&Read> = class.members.iter().filter_map(|member| reads.get(&member.id())).flatten().copied().collect();
+        let mine: Vec<&Read> = class
+            .members
+            .iter()
+            .filter_map(|member| reads.get(&member.id()))
+            .flatten()
+            .copied()
+            .collect();
         if !mine.is_empty() {
             class.reads(&mine, &open);
         }

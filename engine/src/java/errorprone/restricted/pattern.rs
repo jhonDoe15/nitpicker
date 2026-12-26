@@ -6,6 +6,8 @@
 //! back references the engine cannot number for sure, and every syntax error) gives `None`, and the caller lets
 //! Error Prone decide; so does a match that runs out of `fancy_regex`'s backtracking budget.
 
+use std::fmt::Write as _;
+
 /// Escapes in and out of classes that stand for an ASCII class.
 fn class_escape(letter: char) -> Option<&'static str> {
     Some(match letter {
@@ -135,17 +137,31 @@ impl Parser<'_> {
                 let low = digits(self)?;
                 let high = if self.peek() == Some(',') {
                     self.at += 1;
-                    if self.peek() == Some('}') { None } else { Some(digits(self)?) }
+                    if self.peek() == Some('}') {
+                        None
+                    } else {
+                        Some(digits(self)?)
+                    }
                 } else {
                     Some(low)
                 };
-                if self.next()? != '}' || high.is_some_and(|high| high < low) || low > 1000 || high.is_some_and(|high| high > 1000) {
+                if self.next()? != '}'
+                    || high.is_some_and(|high| high < low)
+                    || low > 1000
+                    || high.is_some_and(|high| high > 1000)
+                {
                     return None;
                 }
                 match (low, high) {
-                    (low, Some(high)) if low == high => out.push_str(&format!("{{{low}}}")),
-                    (low, Some(high)) => out.push_str(&format!("{{{low},{high}}}")),
-                    (low, None) => out.push_str(&format!("{{{low},}}")),
+                    (low, Some(high)) if low == high => {
+                        let _ = write!(out, "{{{low}}}");
+                    }
+                    (low, Some(high)) => {
+                        let _ = write!(out, "{{{low},{high}}}");
+                    }
+                    (low, None) => {
+                        let _ = write!(out, "{{{low},}}");
+                    }
                 }
             }
             _ => return Some(()),
@@ -167,7 +183,7 @@ impl Parser<'_> {
             ':' | '=' | '!' | '>' => Some(self.next()?),
             '<' if matches!(self.chars.get(self.at + 1), Some('=' | '!')) => {
                 self.at += 2;
-                out.push_str(&format!("(?<{}", self.chars[self.at - 1]));
+                let _ = write!(out, "(?<{}", self.chars[self.at - 1]);
                 return Some(Group::Plain);
             }
             '<' => {
@@ -177,13 +193,13 @@ impl Parser<'_> {
                     return None;
                 }
                 self.names.push(name.clone());
-                out.push_str(&format!("(?P<{name}>"));
+                let _ = write!(out, "(?P<{name}>");
                 return Some(Group::Capturing(Some(name)));
             }
             _ => None,
         };
         if let Some(kind) = kind {
-            out.push_str(&format!("(?{kind}"));
+            let _ = write!(out, "(?{kind}");
             return Some(Group::Plain);
         }
         out.push_str("(?");
@@ -242,73 +258,80 @@ impl Parser<'_> {
             '^' => out.push('^'),
             '$' => out.push('$'),
             '[' => self.class(out)?,
-            '(' => {
-                let group = if self.peek() == Some('?') {
-                    self.at += 1;
-                    self.group_kind(out)?
-                } else {
-                    out.push('(');
-                    Group::Capturing(None)
-                };
-                if matches!(group, Group::Flags) {
-                    return Some(());
-                }
-                self.depth += 1;
-                self.alternatives(out)?;
-                self.depth -= 1;
-                if self.next()? != ')' {
-                    return None;
-                }
-                out.push(')');
-                if let Group::Capturing(name) = group {
-                    self.closed += 1;
-                    self.closed_names.extend(name);
-                }
-            }
-            '\\' => {
-                let letter = self.next()?;
-                if letter == 'Q' {
-                    if self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E') {
-                        return None;
-                    }
-                    while self.peek().is_some() && !(self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E')) {
-                        literal(self.next()?, out);
-                    }
-                    if self.peek().is_some() {
-                        self.at += 2;
-                    }
-                    return Some(());
-                }
-                if letter == 'k' {
-                    if self.next()? != '<' {
-                        return None;
-                    }
-                    let name = self.group_name()?;
-                    if !self.closed_names.contains(&name) {
-                        return None;
-                    }
-                    out.push_str(&format!("\\k<{name}>"));
-                    return Some(());
-                }
-                if let Some(number) = letter.to_digit(10).filter(|number| *number > 0) {
-                    if self.peek().is_some_and(|after| after.is_ascii_digit()) {
-                        return None;
-                    }
-                    if number as usize > self.closed {
-                        return None;
-                    }
-                    out.push_str(&format!("\\{number}"));
-                    return Some(());
-                }
-                if let Some(class) = class_escape(letter) {
-                    out.push_str(&format!("[{class}]"));
-                } else if let Some(class) = class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase()) {
-                    out.push_str(&format!("[^{class}]"));
-                } else {
-                    literal(char_escape(letter)?, out);
-                }
-            }
+            '(' => self.group(out)?,
+            '\\' => self.escaped(out)?,
             other => literal(other, out),
+        }
+        Some(())
+    }
+
+    fn group(&mut self, out: &mut String) -> Option<()> {
+        let group = if self.peek() == Some('?') {
+            self.at += 1;
+            self.group_kind(out)?
+        } else {
+            out.push('(');
+            Group::Capturing(None)
+        };
+        if matches!(group, Group::Flags) {
+            return Some(());
+        }
+        self.depth += 1;
+        self.alternatives(out)?;
+        self.depth -= 1;
+        self.expect(')')?;
+        out.push(')');
+        if let Group::Capturing(name) = group {
+            self.closed += 1;
+            self.closed_names.extend(name);
+        }
+        Some(())
+    }
+
+    fn expect(&mut self, wanted: char) -> Option<()> {
+        (self.next()? == wanted).then_some(())
+    }
+
+    fn escaped(&mut self, out: &mut String) -> Option<()> {
+        let letter = self.next()?;
+        match letter {
+            'Q' => return self.quoted(out),
+            'k' => {
+                self.expect('<')?;
+                let name = self.group_name()?;
+                let is_closed = self.closed_names.contains(&name);
+                let _ = write!(out, "\\k<{name}>");
+                return is_closed.then_some(());
+            }
+            '1'..='9' => {
+                let is_long = self.peek().is_some_and(|after| after.is_ascii_digit());
+                let is_closed = letter.to_digit(10)? as usize <= self.closed;
+                let _ = write!(out, "\\{letter}");
+                return (!is_long && is_closed).then_some(());
+            }
+            _ => {}
+        }
+        if let Some(class) = class_escape(letter) {
+            let _ = write!(out, "[{class}]");
+        } else if let Some(class) = class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase()) {
+            let _ = write!(out, "[^{class}]");
+        } else {
+            literal(char_escape(letter)?, out);
+        }
+        Some(())
+    }
+
+    /// The text between `\Q` and `\E`, which has at least one character.
+    fn quoted(&mut self, out: &mut String) -> Option<()> {
+        let is_end = |parser: &Self| parser.peek() == Some('\\') && parser.chars.get(parser.at + 1) == Some(&'E');
+        if is_end(self) {
+            return None;
+        }
+        while self.peek().is_some() && !is_end(self) {
+            literal(self.next()?, out);
+        }
+        if self.peek().is_some() {
+            self.at += 2;
         }
         Some(())
     }
@@ -317,7 +340,14 @@ impl Parser<'_> {
 /// The pattern written for the `regex` crate so that it matches a whole URI exactly when Java's would.
 pub fn translated(pattern: &str) -> Option<String> {
     let chars: Vec<char> = pattern.chars().collect();
-    let mut parser = Parser { chars: &chars, at: 0, depth: 0, closed: 0, names: Vec::new(), closed_names: Vec::new() };
+    let mut parser = Parser {
+        chars: &chars,
+        at: 0,
+        depth: 0,
+        closed: 0,
+        names: Vec::new(),
+        closed_names: Vec::new(),
+    };
     let mut out = String::from("^(?:");
     parser.alternatives(&mut out)?;
     if parser.at != chars.len() {
@@ -327,7 +357,8 @@ pub fn translated(pattern: &str) -> Option<String> {
     if flagged && !pattern.is_ascii() {
         return None;
     }
-    let referenced = parser.closed > 0 && (pattern.contains("\\k<") || (1..=9).any(|digit| pattern.contains(&format!("\\{digit}"))));
+    let referenced =
+        parser.closed > 0 && (pattern.contains("\\k<") || (1..=9).any(|digit| pattern.contains(&format!("\\{digit}"))));
     if referenced && out.contains("(?i") {
         return None;
     }
@@ -387,7 +418,10 @@ mod tests {
         assert_eq!(matches("(?s).*", uri), Some(true));
         assert_eq!(matches("(?m)file.*", uri), Some(true));
         assert_eq!(matches("(?iu).*footest.*", uri), Some(true));
-        assert_eq!(matches("f(i)le:///(\\w+)/src/te(s)t/java/a/FooTe\\3t\\.java", uri), Some(true));
+        assert_eq!(
+            matches("f(i)le:///(\\w+)/src/te(s)t/java/a/FooTe\\3t\\.java", uri),
+            Some(true)
+        );
         assert_eq!(matches(".*(?<x>o)\\k<x>Test.*", uri), Some(true));
         assert_eq!(matches("[a-z]++:.*", uri), Some(true));
         assert_eq!(matches(".{0,5}+:.*", uri), Some(false));
@@ -398,9 +432,37 @@ mod tests {
     #[test]
     fn syntax_outside_the_known_part_is_refused() {
         for pattern in [
-            "\\p{L}", "[a&&b]", "[[a]]", "[]a]", "a{2,1}", "*a", "a**", "(a", "a)", "[a", "x{", "\\b", "\\x41", "\\u0041",
-            "[z-a]", "\\R", "[\\d-z]", "(?x)a", "(?-i)a", "(?U)a", "(a\\1)", "\\1(a)", "(a)\\12", "(?<n>a\\k<n>)",
-            "(?<n>a)(?<n>b)", "(?i)\u{e9}", "a*?+", "(?i)(a)\\1", "(?i:(a)\\1)", "(?i)(?<n>a)\\k<n>", "\\Q\\E{2}.*",
+            "\\p{L}",
+            "[a&&b]",
+            "[[a]]",
+            "[]a]",
+            "a{2,1}",
+            "*a",
+            "a**",
+            "(a",
+            "a)",
+            "[a",
+            "x{",
+            "\\b",
+            "\\x41",
+            "\\u0041",
+            "[z-a]",
+            "\\R",
+            "[\\d-z]",
+            "(?x)a",
+            "(?-i)a",
+            "(?U)a",
+            "(a\\1)",
+            "\\1(a)",
+            "(a)\\12",
+            "(?<n>a\\k<n>)",
+            "(?<n>a)(?<n>b)",
+            "(?i)\u{e9}",
+            "a*?+",
+            "(?i)(a)\\1",
+            "(?i:(a)\\1)",
+            "(?i)(?<n>a)\\k<n>",
+            "\\Q\\E{2}.*",
         ] {
             assert_eq!(translated(pattern), None, "{pattern}");
         }

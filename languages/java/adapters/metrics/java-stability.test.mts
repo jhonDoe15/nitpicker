@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { libraryProject as untypedLibraryProject } from '../../../../shared/rules/stability/test-support/library-project.mts';
+import { libraryProject } from '../../../../shared/rules/stability/test-support/library-project.mts';
 import { analyzeJavaCoupling, parseJdeps } from './java-coupling.mts';
-import { evaluateCoupling as untypedEvaluateCoupling } from '../../../../shared/rules/coupling.mts';
+import { evaluateCoupling } from '../../../../shared/rules/coupling/coupling.mts';
 import { libraryClasses, libraryJdeps } from './test-support/library-classes.mts';
 
 type LibraryProject = { readonly uses: string[][] };
 type Language = { readonly sourceRoot: string; readonly extension: string };
-
-const libraryProject: (options?: {
-  readonly withFines?: boolean;
-  readonly adaptersImplementFace?: boolean;
-}) => LibraryProject = untypedLibraryProject;
-const evaluateCoupling: (
-  report: unknown,
-  tool: string,
-) => readonly { readonly path: string; readonly identity: string }[] = untypedEvaluateCoupling;
 
 const JAVA = { sourceRoot: 'src/main/java', extension: 'java' };
 const KOTLIN = { sourceRoot: 'src/main/kotlin', extension: 'kt' };

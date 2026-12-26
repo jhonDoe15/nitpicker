@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import {
   coverageMetricFinding,
   normalizeReportPath,
@@ -7,7 +8,11 @@ import {
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
 
-type JacocoOptions = { readonly tool?: string | undefined; readonly sourceRoot?: unknown };
+type JacocoOptions = {
+  readonly tool?: string | undefined;
+  readonly sourceRoot?: unknown;
+  readonly locate?: ((packageName: string, fileName: string) => string | undefined) | undefined;
+};
 type PathFor = (fileName: string) => string | undefined;
 type LineCounter = { readonly covered: number; readonly total: number };
 type UncoveredMethod = {
@@ -17,25 +22,34 @@ type UncoveredMethod = {
   readonly tool: string;
 };
 
-export function ingestJacoco(xml: string, options: JacocoOptions = {}): { findings: unknown[] } {
+export function ingestJacoco(
+  xml: string,
+  options: JacocoOptions = {},
+): { findings: JavaFinding[] } {
   const report = parseXml(xml);
   if (report.name !== 'report') {
     throw new TypeError('JaCoCo report root element must be <report>');
   }
   const tool = options.tool ?? 'jacoco';
   const findings = childrenNamed(report, 'package').flatMap((pkg) =>
-    packageFindings(pkg, options.sourceRoot, tool),
+    packageFindings(pkg, options, tool),
   );
   return { findings };
 }
 
-function packageFindings(pkg: XmlElement, sourceRoot: unknown, tool: string): unknown[] {
+function packageFindings(
+  pkg: XmlElement,
+  { sourceRoot, locate }: JacocoOptions,
+  tool: string,
+): JavaFinding[] {
   const packageName = pkg.attrs['name'] ?? '';
   function pathFor(fileName: string): string | undefined {
+    if (locate !== undefined) {
+      return locate(packageName, fileName);
+    }
     const parts: unknown[] = [sourceRoot, packageName, fileName];
     const joined = parts.filter((part) => part !== undefined && part !== '').join('/');
-    const normalized: unknown = normalizeReportPath(joined);
-    return typeof normalized === 'string' ? normalized : undefined;
+    return normalizeReportPath(joined);
   }
   return [
     ...childrenNamed(pkg, 'sourcefile').flatMap((sourcefile) =>
@@ -45,7 +59,7 @@ function packageFindings(pkg: XmlElement, sourceRoot: unknown, tool: string): un
   ];
 }
 
-function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: string): unknown[] {
+function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: string): JavaFinding[] {
   const filePath = pathFor(sourcefile.attrs['name'] ?? '');
   const counter = lineCounter(sourcefile);
   if (filePath === undefined || counter === undefined) {
@@ -54,7 +68,7 @@ function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: stri
   return [coverageMetricFinding({ tool, path: filePath, name: 'line-coverage', ...counter })];
 }
 
-function classFindings(cls: XmlElement, pathFor: PathFor, tool: string): unknown[] {
+function classFindings(cls: XmlElement, pathFor: PathFor, tool: string): JavaFinding[] {
   const filePath = pathFor(cls.attrs['sourcefilename'] ?? '');
   if (filePath === undefined) {
     return [];
@@ -69,7 +83,7 @@ function isUncoveredMethod(method: XmlElement): boolean {
   return counter !== undefined && counter.covered === 0;
 }
 
-function uncoveredMethodFinding({ cls, method, filePath, tool }: UncoveredMethod): unknown {
+function uncoveredMethodFinding({ cls, method, filePath, tool }: UncoveredMethod): JavaFinding {
   const className = (cls.attrs['name'] ?? '').replaceAll('/', '.');
   const symbol = `${className}#${method.attrs['name'] ?? ''}${method.attrs['desc'] ?? ''}`;
   return uncoveredFinding({

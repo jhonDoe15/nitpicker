@@ -1,9 +1,11 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   UNQUOTED_REGEX_VALUE,
   PLAIN_TEXT_REGEX,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingOrEnd } from '../../../../source/frames/bracket-depths.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
   braceDepths,
   enclosingOpen,
@@ -13,6 +15,7 @@ import {
   splitArguments,
 } from '../kotlin-source.mts';
 import type { Scanned, Literal, Subjected } from '../typed/scan-shapes.mts';
+import { plusOperands, trimmed } from '../templates/plus-operands.mts';
 import { REGEX_MESSAGES } from './regex-messages.mts';
 import { endsWithEscape, isManuallyEscaped } from './manual-escapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
@@ -47,22 +50,6 @@ const ESCAPES: Readonly<Record<string, string>> = {
   $: '$',
 };
 
-export function trimmed(code: string, { start, end }: Span): Span {
-  const text = code.slice(start, end);
-  const from = start + text.length - text.trimStart().length;
-  return { start: from, end: from + text.trim().length };
-}
-
-function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
-  const level = depths[part.start];
-  const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
-    .map(({ index }) => part.start + index)
-    .filter((index) => depths[index] === level);
-  const starts = [part.start, ...pluses.map((index) => index + 1)];
-  const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: ends[index] ?? part.end }));
-}
-
 function closingBrace(text: string, open: number): number {
   return closingOrEnd(text, open, BRACE_DEPTH);
 }
@@ -71,7 +58,7 @@ function isEscapedDollar(literal: Literal, index: number): boolean {
   if (literal.raw) {
     return false;
   }
-  const slashes = (/\\*$/.exec(literal.text.slice(0, index))?.[0] ?? '').length;
+  const slashes = textOf(/\\*$/.exec(literal.text.slice(0, index))?.[0]).length;
   return slashes % 2 === 1;
 }
 
@@ -178,7 +165,7 @@ function unquotedIn(
   depths: Int32Array,
   part: Span,
 ): { text: string; offset: number } | undefined {
-  const operands = plusOperands(scanned.code, depths, trimmed(scanned.code, part));
+  const operands = plusOperands(scanned, depths, trimmed(scanned.code, part));
   const alone = operands.length === 1;
   return operands
     .filter((_, at) => !endsWithEscape(scanned, operands[at - 1]))
@@ -189,12 +176,13 @@ function unquotedIn(
 function receiverPart(scanned: Scanned, dot: number): Span | undefined {
   const before = scanned.code.slice(0, dot).trimEnd();
   const end = before.length;
-  const last = before.at(-1);
-  if (last === '"') {
-    const literal = scanned.literals.find((candidate) => candidate.end === end);
-    return literal === undefined ? undefined : { start: literal.start, end };
+  if (before.endsWith('"')) {
+    return {
+      start: present(scanned.literals.find((candidate) => candidate.end === end)).start,
+      end,
+    };
   }
-  if (last !== ')') {
+  if (!before.endsWith(')')) {
     return undefined;
   }
   const depths = parenDepths(scanned.code);
@@ -215,6 +203,10 @@ export type RegexSite = {
   start: number;
   end: number;
 };
+
+function spanKey({ start, end }: Span): string {
+  return `${String(start)}:${String(end)}`;
+}
 
 export function regexSites(scanned: Scanned): RegexSite[] {
   const { code } = scanned;
@@ -273,17 +265,24 @@ function plainLiteral(scanned: Scanned, part: Span): string | undefined {
   return text === undefined || METACHARACTERS.test(text) || text === '' ? undefined : text;
 }
 
+export type SiteAt = (span: Span) => RegexSite | undefined;
+
+export function singlePatternSites(scanned: Scanned): SiteAt {
+  const sites = regexSites(scanned).filter((site) => site.count === 1);
+  const bySpan = new Map(sites.map((site) => [spanKey(site), site]));
+  return (span) => bySpan.get(spanKey(span));
+}
+
 export function plainTextRegexes(scanned: Scanned): Subjected[] {
   const { code } = scanned;
-  const sites = regexSites(scanned).filter((site) => site.count === 1);
+  const siteAt = singlePatternSites(scanned);
   return [...code.matchAll(PLAIN_USE)].flatMap((match) => {
     const open = match.index + match[0].length - 1;
     const first = splitArguments(code, open).parts[0];
     if (first === undefined) {
       return [];
     }
-    const argument = trimmed(code, first);
-    const site = sites.find(({ start, end }) => start === argument.start && end === argument.end);
+    const site = siteAt(trimmed(code, first));
     const text = site === undefined ? undefined : plainLiteral(scanned, site.part);
     return site === undefined || text === undefined
       ? []

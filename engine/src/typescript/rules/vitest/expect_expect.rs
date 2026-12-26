@@ -15,12 +15,28 @@ pub struct ExpectExpect<'v> {
 }
 
 fn strings(given: Option<&Json>) -> Option<Vec<String>> {
-    Some(given?.as_array()?.iter().filter_map(Json::as_str).map(str::to_string).collect())
+    Some(
+        given?
+            .as_array()?
+            .iter()
+            .filter_map(Json::as_str)
+            .map(str::to_string)
+            .collect(),
+    )
 }
 
 /// `buildPatternRegexp`: `*` for a word, `**` for any dotted run, matched from the start up to a dot or the end.
 fn pattern(name: &str) -> Option<JsRegex> {
-    let parts: Vec<String> = name.split('.').map(|part| if part == "**" { "[_a-z\\d\\.]*".to_string() } else { part.replace('*', "[a-z\\d]*") }).collect();
+    let parts: Vec<String> = name
+        .split('.')
+        .map(|part| {
+            if part == "**" {
+                "[_a-z\\d\\.]*".to_string()
+            } else {
+                part.replace('*', "[a-z\\d]*")
+            }
+        })
+        .collect();
     JsRegex::new(&format!("^{}(\\.|$)", parts.join("\\.")), "ui")
 }
 
@@ -29,17 +45,33 @@ impl<'v> ExpectExpect<'v> {
     /// `expect` and `assert` for vitest and `expect` for jest.
     pub fn new(options: &[Json], dialect: Dialect, rule: &'static str) -> Option<Self> {
         let given = options.first();
-        let default: &[&str] = if dialect == Dialect::Jest { &["expect"] } else { &["expect", "assert"] };
-        let names = strings(given.and_then(|given| given.get("assertFunctionNames"))).unwrap_or_else(|| default.iter().map(|name| name.to_string()).collect());
+        let default: &[&str] = if dialect == Dialect::Jest {
+            &["expect"]
+        } else {
+            &["expect", "assert"]
+        };
+        let names = strings(given.and_then(|given| given.get("assertFunctionNames")))
+            .unwrap_or_else(|| default.iter().map(ToString::to_string).collect());
         let assertions = names.iter().map(|name| pattern(name)).collect::<Option<Vec<_>>>()?;
-        let extra_blocks = strings(given.and_then(|given| given.get("additionalTestBlockFunctions"))).unwrap_or_default();
-        Some(ExpectExpect { rule, dialect, assertions, extra_blocks, unchecked: Vec::new() })
+        let extra_blocks =
+            strings(given.and_then(|given| given.get("additionalTestBlockFunctions"))).unwrap_or_default();
+        Some(ExpectExpect {
+            rule,
+            dialect,
+            assertions,
+            extra_blocks,
+            unchecked: Vec::new(),
+        })
     }
 
     /// `checkCallExpression`: the outermost unchecked test around an assertion is checked.
     fn check_nodes(&mut self, nodes: &[Node<'v>], calls: &mut Calls<'_, '_, 'v>) {
         for node in nodes {
-            let index = if node.is("CallExpression") { self.unchecked.iter().position(|call| call == node) } else { None };
+            let index = if node.is("CallExpression") {
+                self.unchecked.iter().position(|call| call == node)
+            } else {
+                None
+            };
             if node.is("FunctionDeclaration") {
                 let tests = test_calls_of_function(*node, calls);
                 self.check_nodes(&tests, calls);
@@ -57,8 +89,13 @@ impl<'v> ExpectExpect<'v> {
             if is_named(Some(callee), "bench") {
                 return;
             }
-            let property = callee.node("property").filter(|property| callee.is("MemberExpression") && property.is("Identifier"));
-            if property.and_then(|property| property.name()).is_some_and(|name| matches!(name.as_ref(), "skip" | "extend" | "scoped")) {
+            let property = callee
+                .node("property")
+                .filter(|property| callee.is("MemberExpression") && property.is("Identifier"));
+            if property
+                .and_then(|property| property.name())
+                .is_some_and(|name| matches!(name.as_ref(), "skip" | "extend" | "scoped"))
+            {
                 return;
             }
         }
@@ -70,7 +107,11 @@ impl<'v> ExpectExpect<'v> {
             self.unchecked.push(node);
         } else {
             let units: Vec<u16> = name.encode_utf16().collect();
-            if self.assertions.iter().any(|assertion| assertion.test(&units) == Some(true)) {
+            if self
+                .assertions
+                .iter()
+                .any(|assertion| assertion.test(&units) == Some(true))
+            {
                 let mut ancestors: Vec<Node> = node.ancestors().collect();
                 ancestors.reverse();
                 self.check_nodes(&ancestors, calls);
@@ -81,7 +122,11 @@ impl<'v> ExpectExpect<'v> {
     pub fn exit_program(&self, found: &mut Found) {
         for call in &self.unchecked {
             if let Some(callee) = call.node("callee") {
-                found.push((self.rule, Place::Range(callee.start(), callee.end()), "Test has no assertions".to_string()));
+                found.push((
+                    self.rule,
+                    Place::Range(callee.start(), callee.end()),
+                    "Test has no assertions".to_string(),
+                ));
             }
         }
     }

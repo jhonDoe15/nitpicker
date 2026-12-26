@@ -3,12 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
-  withHeadCheckoutFacts,
-  withHeadPolicyFile,
-} from '../typed/head-policy-views.mts';
+import type { ResolvedHeadPolicy } from '../typed/head-policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
 import { normalizeArchitectureViolations } from '../../static-checks-runner.mts';
 import { loadDependencyGraph } from '../project-dependency-graph.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
@@ -55,14 +51,25 @@ function createProject(files: Record<string, string>): string {
   return root;
 }
 
+async function withPolicyFile<Result>(
+  policy: unknown,
+  operation: (policyFile: string) => Promise<Result>,
+): Promise<Result> {
+  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-policy-'));
+  roots.push(directory);
+  const policyFile = path.join(directory, 'policy.json');
+  writeFileSync(policyFile, `${JSON.stringify(policy)}\n`);
+  return operation(policyFile);
+}
+
 function architecture(
   root: string,
   policy: ResolvedHeadPolicy,
   { reportsConfigErrors = true }: { reportsConfigErrors?: boolean } = {},
-): string[] {
-  return withHeadPolicyFile(policy, (policyFile) => {
+): Promise<string[]> {
+  return withPolicyFile(policy, async (policyFile) => {
     vi.stubEnv('NITPICKER_POLICY', policyFile);
-    const report = loadDependencyGraph({
+    const report = await loadDependencyGraph({
       projectRoot: root,
       policyRoot: PACKAGE_ROOT,
       liveProjectRoot: PACKAGE_ROOT,
@@ -101,14 +108,14 @@ describe('dependency-cruiser project config precedence', () => {
       ['nitpicker', 'project'],
       ['a-not-b src/a/a.ts enforceable', NITPICKER_ONLY[0]],
     ],
-  ])('runs the pinned dependency-cruiser with %j', (precedence, expected) => {
+  ])('runs the pinned dependency-cruiser with %j', async (precedence, expected) => {
     const root = createProject({ ...SOURCES, '.dependency-cruiser.cjs': PROJECT_CONFIG });
-    expect(architecture(root, resolveHeadPolicy(cruiserConfig(precedence), root))).toEqual(
+    expect(await architecture(root, resolveHeadPolicy(cruiserConfig(precedence), root))).toEqual(
       expected,
     );
   });
 
-  it('lays the project config over the JavaScript preset', () => {
+  it('lays the project config over the JavaScript preset', async () => {
     const sources = Object.fromEntries(
       Object.entries(SOURCES).map(([name, text]) => [
         name.replace(/\.ts$/u, '.js'),
@@ -129,11 +136,14 @@ describe('dependency-cruiser project config precedence', () => {
       'no-production-cycles src/c/x.js enforceable',
       'no-production-cycles src/legacy/old.js enforceable',
     ];
-    expect(run(['nitpicker'])).toEqual(nitpicker);
-    expect(run(['project', 'nitpicker'])).toEqual(['a-not-b src/a/a.js descriptive', ...nitpicker]);
+    expect(await run(['nitpicker'])).toEqual(nitpicker);
+    expect(await run(['project', 'nitpicker'])).toEqual([
+      'a-not-b src/a/a.js descriptive',
+      ...nitpicker,
+    ]);
   });
 
-  it('words module rules of the project and keeps their comments', () => {
+  it('words module rules of the project and keeps their comments', async () => {
     const config = {
       forbidden: [{ name: 'no-orphans', severity: 'warn', from: { orphan: true }, to: {} }],
       required: [
@@ -152,9 +162,9 @@ describe('dependency-cruiser project config precedence', () => {
       '.dependency-cruiser.json': JSON.stringify(config),
     });
     const policy = resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), root);
-    const messages = withHeadPolicyFile(policy, (policyFile) => {
+    const messages = await withPolicyFile(policy, async (policyFile) => {
       vi.stubEnv('NITPICKER_POLICY', policyFile);
-      const report = loadDependencyGraph({
+      const report = await loadDependencyGraph({
         projectRoot: root,
         policyRoot: PACKAGE_ROOT,
         liveProjectRoot: PACKAGE_ROOT,
@@ -173,7 +183,7 @@ describe('dependency-cruiser project config precedence', () => {
     ]);
   });
 
-  it('applies the head config to the base snapshot', () => {
+  it('applies the head config to the base snapshot', async () => {
     const head = createProject({ ...SOURCES, '.dependency-cruiser.cjs': PROJECT_CONFIG });
     const base = createProject({ ...SOURCES, '.dependency-cruiser.json': '{}' });
     const headPolicy = resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), head);
@@ -184,24 +194,30 @@ describe('dependency-cruiser project config precedence', () => {
     expect(basePolicy.tools?.['dependency-cruiser']).toEqual(
       headPolicy.tools?.['dependency-cruiser'],
     );
-    expect(architecture(base, basePolicy)).toEqual(PROJECT_FIRST);
+    expect(await architecture(base, basePolicy)).toEqual(PROJECT_FIRST);
+  });
+
+  it('leaves the base snapshot on the nitpicker config when the head did not opt in', async () => {
+    const head = createProject({ ...SOURCES, '.dependency-cruiser.cjs': PROJECT_CONFIG });
+    const base = createProject({ ...SOURCES, '.dependency-cruiser.json': '{}' });
+    const headPolicy = resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), head);
     const notOptedIn = withHeadCheckoutFacts(resolveHeadPolicy({}), headPolicy);
-    expect(architecture(base, notOptedIn)).toEqual(NITPICKER_ONLY);
+    expect(await architecture(base, notOptedIn)).toEqual(NITPICKER_ONLY);
   });
 
   it.each([
     ['exclude: { path: /^src\\/legacy/u }', 'a RegExp exclude'],
     ['exclude: [/^src\\/legacy/u]', 'a RegExp list exclude'],
     ['doNotFollow: { path: [/^src\\/legacy/u] }', 'a RegExp doNotFollow'],
-  ])('reads %s as its pattern source (%s)', (option) => {
+  ])('reads %s as its pattern source (%s)', async (option) => {
     const config = PROJECT_CONFIG.replace("exclude: { path: '^src/legacy' },", `${option},`);
     const root = createProject({ ...SOURCES, '.dependency-cruiser.cjs': config });
     expect(
-      architecture(root, resolveHeadPolicy(cruiserConfig(['nitpicker', 'project']), root)),
+      await architecture(root, resolveHeadPolicy(cruiserConfig(['nitpicker', 'project']), root)),
     ).toEqual(['a-not-b src/a/a.ts enforceable', NITPICKER_ONLY[0]]);
   });
 
-  it('keeps type-only imports in the graph when the project config drops them', () => {
+  it('keeps type-only imports in the graph when the project config drops them', async () => {
     const root = createProject({
       ...SOURCES,
       'src/a/a.ts': "import type { B } from '../b/b';\nexport const a: B = 1;\n",
@@ -209,20 +225,22 @@ describe('dependency-cruiser project config precedence', () => {
       '.dependency-cruiser.cjs': PROJECT_CONFIG,
     });
     expect(
-      architecture(root, resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), root)),
+      await architecture(root, resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), root)),
     ).toEqual(PROJECT_FIRST);
   });
 
-  it('fails the cruise when the opted-in config is missing or malformed', () => {
+  it('fails the cruise when the opted-in config is missing or malformed', async () => {
     const root = createProject(SOURCES);
     const policy = () => resolveHeadPolicy(cruiserConfig(['project']), root);
-    expect(() => architecture(root, policy())).toThrow(
+    await expect(architecture(root, policy())).rejects.toThrow(
       '"tools.dependency-cruiser.precedence" lists "project" but a dependency-cruiser config',
     );
     writeFileSync(path.join(root, '.dependency-cruiser.js'), 'module.exports = {');
-    expect(() => architecture(root, policy())).toThrow(
+    await expect(architecture(root, policy())).rejects.toThrow(
       "Could not read the project's dependency-cruiser config (.dependency-cruiser.js)",
     );
-    expect(architecture(root, policy(), { reportsConfigErrors: false })).toEqual(NITPICKER_ONLY);
+    expect(await architecture(root, policy(), { reportsConfigErrors: false })).toEqual(
+      NITPICKER_ONLY,
+    );
   });
 });

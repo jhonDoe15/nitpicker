@@ -9,14 +9,19 @@ import { writeFileTree } from '../../test-support/file-tree.mts';
 import { type GraphRequest, cliSettings, fields, property } from './cli-steps.mts';
 import { cruiseGraph } from './cruise-steps.mts';
 import { call, cruiserAt } from './cruiser-source.mts';
-import { withGraphRequest } from '../shared-graph/cruiser-process.mts';
+import { withGraphRequestFile } from '../shared-graph/cruiser-process.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
 const cruiser = cruiserAt(CRUISER_ROOT);
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-steps-')));
 const startDirectory = process.cwd();
 const checkout = path.join(root, 'checkout');
-const HERMETIC = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const HERMETIC = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 const NO_CALL = 'dependency-cruiser no longer exports a function the graph entry calls';
 const WEBPACK_FILE = 'webpack.config.cjs';
 const RULES =
@@ -166,14 +171,17 @@ describe('graph entry steps', () => {
     expect(listOf(fieldOf(own, 'modules')).map((item) => fieldOf(item, 'source'))).toEqual(sources);
   });
 
-  it('hands the entry a tree seed only for a project in a git checkout', () => {
+  it('hands the entry a tree seed only for a project in a git checkout', async () => {
     const seedOf = (projectRoot: string) =>
-      withGraphRequest({ ...request('base.mjs', ['src']), projectRoot }, (spawnArguments) => {
-        const sent: unknown = JSON.parse(readFileSync(String(spawnArguments.at(-1)), 'utf8'));
-        const seed = fieldOf(sent, 'treeSeed');
-        return typeof seed === 'string' ? readFileSync(seed, 'utf8').length > 0 : seed;
-      });
+      withGraphRequestFile(
+        { ...request('base.mjs', ['src']), projectRoot },
+        async (requestFile) => {
+          const sent: unknown = JSON.parse(readFileSync(requestFile, 'utf8'));
+          const seed = fieldOf(sent, 'treeSeed');
+          return typeof seed === 'string' ? readFileSync(seed, 'utf8').length > 0 : seed;
+        },
+      );
 
-    expect([seedOf(checkout), seedOf(root)]).toEqual([true, undefined]);
+    expect([await seedOf(checkout), await seedOf(root)]).toEqual([true, undefined]);
   });
 });

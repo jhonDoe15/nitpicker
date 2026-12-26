@@ -1,4 +1,5 @@
 //! `shared/naming/time-units`: which unit a name carries, and the words the messages are made of.
+use crate::typescript::strings::is_space;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -50,11 +51,24 @@ const UNIT_WORDS: [(&str, Unit); 12] = [
 ];
 
 const CONVERTER_PREFIXES: [&str; 14] = [
-    "of", "plus", "minus", "with", "set", "from", "parse", "sleep", "truncated", "multiplied", "divided", "is", "has",
+    "of",
+    "plus",
+    "minus",
+    "with",
+    "set",
+    "from",
+    "parse",
+    "sleep",
+    "truncated",
+    "multiplied",
+    "divided",
+    "is",
+    "has",
     "format",
 ];
-const FLAG_WORDS: [&str; 10] =
-    ["show", "hide", "include", "display", "enable", "disable", "use", "should", "can", "allow"];
+const FLAG_WORDS: [&str; 10] = [
+    "show", "hide", "include", "display", "enable", "disable", "use", "should", "can", "allow",
+];
 
 fn is_upper_or_underscore(next: Option<char>) -> bool {
     next.is_none_or(|c| c.is_ascii_uppercase() || c == '_')
@@ -62,7 +76,8 @@ fn is_upper_or_underscore(next: Option<char>) -> bool {
 
 fn is_ratio(name: &str) -> bool {
     ["Per", "_per", "_PER"].iter().any(|pattern| {
-        name.match_indices(pattern).any(|(at, _)| is_upper_or_underscore(name[at + pattern.len()..].chars().next()))
+        name.match_indices(pattern)
+            .any(|(at, _)| is_upper_or_underscore(name[at + pattern.len()..].chars().next()))
     })
 }
 
@@ -91,14 +106,21 @@ static FORMS: LazyLock<Vec<Forms>> =
 fn forms(word: &'static str, unit: Unit) -> Forms {
     let lower = word.to_ascii_lowercase();
     let mut letters = word.chars();
-    let first = letters.next().map(|c| c.to_ascii_lowercase()).unwrap_or_default();
+    let first = letters.next().map_or_default(|c| c.to_ascii_lowercase());
     let lower_first = format!("{first}{}", letters.as_str());
     let snake = match lower.strip_prefix("epoch") {
         Some(rest) if !rest.is_empty() => format!("epoch_{rest}"),
         _ => lower.clone(),
     };
     let snake_ends = [format!("_{snake}"), format!("_{}", snake.to_ascii_uppercase())];
-    Forms { word, unit, upper: word.to_ascii_uppercase(), lower, lower_first, snake_ends }
+    Forms {
+        word,
+        unit,
+        upper: word.to_ascii_uppercase(),
+        lower,
+        lower_first,
+        snake_ends,
+    }
 }
 
 fn word_unit(name: &str, forms: &Forms) -> Option<Unit> {
@@ -107,11 +129,18 @@ fn word_unit(name: &str, forms: &Forms) -> Option<Unit> {
         return Some(forms.unit);
     }
     if let Some(head) = name.strip_suffix(forms.word)
-        && head.chars().last().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && head
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
     {
         return Some(forms.unit);
     }
-    forms.snake_ends.iter().any(|end| name.ends_with(end.as_str())).then_some(forms.unit)
+    forms
+        .snake_ends
+        .iter()
+        .any(|end| name.ends_with(end.as_str()))
+        .then_some(forms.unit)
 }
 
 pub fn unit_of_name(name: &str) -> Option<Unit> {
@@ -127,16 +156,25 @@ pub fn is_epoch_name(name: &str) -> bool {
 
 fn starts_with_converter(name: &str) -> bool {
     CONVERTER_PREFIXES.iter().any(|prefix| {
-        name.strip_prefix(prefix).is_some_and(|rest| !rest.chars().next().is_some_and(|c| c.is_ascii_lowercase()))
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| !rest.chars().next().is_some_and(|c| c.is_ascii_lowercase()))
     })
 }
 
 pub fn unit_of_call_name(name: &str) -> Option<Unit> {
-    if starts_with_converter(name) { None } else { unit_of_name(name) }
+    if starts_with_converter(name) {
+        None
+    } else {
+        unit_of_name(name)
+    }
 }
 
 pub fn argument_unit_of_call_name(name: &str) -> Option<Unit> {
-    if starts_with_converter(name) { unit_of_name(name) } else { None }
+    if starts_with_converter(name) {
+        unit_of_name(name)
+    } else {
+        None
+    }
 }
 
 /// The unit a value of `unit` becomes when it is multiplied or divided by `factor`.
@@ -144,7 +182,11 @@ pub fn converted_unit(unit: Unit, factor: f64, operator: &str) -> Option<Unit> {
     if !factor.is_finite() || factor <= 0.0 {
         return None;
     }
-    let target = if operator == "*" { unit.scale() / factor } else { unit.scale() * factor };
+    let target = if operator == "*" {
+        unit.scale() / factor
+    } else {
+        unit.scale() * factor
+    };
     ALL.into_iter().find(|candidate| candidate.scale() == target)
 }
 
@@ -153,16 +195,16 @@ pub fn unit_factor(from: Unit, to: Unit) -> f64 {
     if ratio >= 1.0 { ratio } else { 1.0 / ratio }
 }
 
-pub fn is_js_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
-}
-
 pub fn conversion_example(value: &str, from: Unit, to: Unit) -> String {
     let factor = unit_factor(from, to);
-    let operand = if value.chars().any(is_js_space) { format!("({value})") } else { value.to_string() };
-    if from.scale() > to.scale() { format!("{operand} * {factor}") } else { format!("{operand} / {factor}") }
+    let operand = if value.chars().any(is_space) {
+        format!("({value})")
+    } else {
+        value.to_string()
+    };
+    if from.scale() > to.scale() {
+        format!("{operand} * {factor}")
+    } else {
+        format!("{operand} / {factor}")
+    }
 }

@@ -1,28 +1,7 @@
-import {
-  conventionChoices as untypedConventionChoices,
-  detectConventions as untypedDetectConventions,
-} from '../../../shared/conventions/detect.mts';
-import {
-  describeConventions as untypedDescribeConventions,
-  ignoredChoiceNote as untypedIgnoredChoiceNote,
-  isValidChoice as untypedIsValidChoice,
-} from '../../../shared/conventions/settings.mts';
-import { isJavascriptPolicy as untypedIsJavascriptPolicy } from '../../../languages/javascript/preset/javascript-preset.mts';
-import {
-  builtInExcludedGlobs as untypedBuiltInExcludedGlobs,
-  prettierPatterns as untypedPrettierPatterns,
-  resolveLayout as untypedResolveLayout,
-} from '../../../languages/typescript/preset/layout.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
-import { textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import type {
-  ConventionDefinition,
-  ConventionSource,
-  DetectedConventions,
-  GlobMatcher,
-  ResolvedLayout,
-} from './convention-types.mts';
+import type { ResolvedLayout } from './convention-types.mts';
+import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 type LayoutResolver = (
   layout: object | undefined,
@@ -30,65 +9,12 @@ type LayoutResolver = (
   options: object,
 ) => ResolvedLayout;
 
-type DetectRequest = {
-  readonly definitions: readonly ConventionDefinition[];
-  readonly source: ConventionSource | undefined;
-  readonly pinned: Readonly<Record<string, unknown>>;
-  readonly exclude: readonly string[];
-  readonly accepts?: ((definition: ConventionDefinition, file: string) => boolean) | undefined;
-};
+export const isJavascriptPolicy: (policy: NitpickerConfig) => boolean =
+  DESCRIPTORS.typescript.settings.isJavascriptPolicy;
 
-type DescribeNote = (id: string, choice: unknown) => string | undefined;
+export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtInExcludedGlobs;
 
-function applyUntyped(fn: (...args: never[]) => unknown, args: readonly unknown[]): unknown {
-  return Reflect.apply(fn, undefined, args);
-}
+export const prettierPatterns: (layout: ResolvedLayout) => string[] =
+  typescriptRuntime.prettierPatterns;
 
-function isDetected(value: unknown): value is DetectedConventions {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.values(value).every((entry) => typeof entry === 'object' && entry !== null)
-  );
-}
-
-export const conventionChoices: (
-  detected: DetectedConventions,
-  definitions: readonly ConventionDefinition[],
-) => Record<string, unknown> = untypedConventionChoices;
-
-export function detectConventions(request: DetectRequest): DetectedConventions {
-  const detected = applyUntyped(untypedDetectConventions, [request]);
-  if (!isDetected(detected)) {
-    throw new TypeError('detectConventions returned no conventions');
-  }
-  return detected;
-}
-
-export function describeConventions(
-  detected: DetectedConventions,
-  definitions: readonly ConventionDefinition[],
-  note: DescribeNote,
-): string[] {
-  return textsOf(applyUntyped(untypedDescribeConventions, [detected, definitions, note]));
-}
-
-export const ignoredChoiceNote: (
-  definition: ConventionDefinition,
-  entry: { readonly choice: unknown; readonly from: string },
-) => string = untypedIgnoredChoiceNote;
-
-export const isValidChoice: (
-  definition: ConventionDefinition | undefined,
-  choice: unknown,
-) => boolean = untypedIsValidChoice;
-
-export const isJavascriptPolicy: (policy: NitpickerConfig) => boolean = untypedIsJavascriptPolicy;
-
-export const builtInExcludedGlobs: readonly string[] = untypedBuiltInExcludedGlobs;
-
-export const prettierPatterns: (layout: ResolvedLayout) => string[] = untypedPrettierPatterns;
-
-export const resolveLayout: LayoutResolver = untypedResolveLayout;
-
-export const globMatcher: (glob: string) => GlobMatcher = untypedGlobMatcher;
+export const resolveLayout: LayoutResolver = typescriptRuntime.resolveLayout;

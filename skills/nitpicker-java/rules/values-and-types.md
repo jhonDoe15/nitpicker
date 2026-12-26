@@ -2,6 +2,14 @@
 
 Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the start; the gate is a backstop.
 
+- In a validated request type, put `@Valid` on each nested object and list element type that has constraints, as in
+  `List<@Valid Line>`, or they are never checked (`pmd/NestedConstraintsNotCascaded`).
+- `@Valid` and constraints need a provider at run time: depend on `spring-boot-starter-validation`, not only on
+  `jakarta.validation-api`, or Spring ignores them all (`pmd/ValidationProviderMissing`).
+- Constraints on a method parameter of a `@Service`, `@Component` or `@Repository` are checked only when the class or an
+  interface it implements is `@Validated` (`pmd/ServiceConstraintsNotValidated`).
+- A `@ConfigurationProperties` class with constraints such as `@NotBlank` also needs `@Validated`, or Spring Boot
+  starts with any value (`pmd/ConfigurationPropertiesNotValidated`).
 - Text: `"a".equals(x)` or `a.equals(b)`, never `==` on strings or other objects. Pass a charset and
   a locale: `s.getBytes(StandardCharsets.UTF_8)`, `s.toUpperCase(Locale.ROOT)`.
 - Strings, arrays and files: no field initializer that repeats the default (`= 0`, `= null`,
@@ -83,6 +91,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Regexes: `split`, `matches`, `replaceAll` and `replaceFirst` take a regex, so wrap a runtime
   value in `Pattern.quote(value)` (also when you join it into a `Pattern.compile` pattern), and use
   `replace` for plain text (`pmd/UnquotedRegexValue`, `pmd/PlainTextRegex`).
+  A delimiter read from configuration is a hint (`pmd/ConfiguredRegexDelimiter`): quote it, or document
+  the setting as a regex.
   Do not hand a regex to `replace` (`replace("\\s+", "")` removes nothing) or plain text with a
   metacharacter to `replaceAll` (`replaceAll(".tmp", "")`, `replaceAll("?", v)`), and give
   `replaceAll` `Matcher.quoteReplacement(File.separator)` instead of a raw separator
@@ -115,7 +125,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   in the copy (a lock, a cache, a counter, a listener list) is `transient` or named as such (`pmd/CopyMethodDropsField`).
 - Data and results: `record` for data, a `sealed interface` of records for an outcome, and an
   exhaustive `switch` expression over it, with no `default` (`pmd/ExhaustiveSwitchHasDefault`, also for
-  a pattern switch). A classic `switch` statement needs `default`.
+  a pattern switch). A classic `switch` statement needs `default`; let it throw. When you add an enum constant, add its
+  case to every `switch` over the enum (`repository-hygiene/new-member-hits-default`, report-only).
 - Enums: to sort the constants of one of your enums into two groups, classify every constant: a
   `switch` expression without `default`, or a field each constant declares (`PAID(true)`). Not
   `s == PAID || s == SHIPPED`, `Set.of(...).contains(s)` or a boolean `switch` with
@@ -160,6 +171,11 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `Collectors.toMap` before a loop instead of `stream().filter(x -> x.getKey().equals(key)).findFirst()`
   in it (`pmd/LinearLookupInLoop`), and `min(comparator)`/`max(comparator)` instead of
   `sorted(...).findFirst()` (`pmd/SortForExtreme`).
+- Text built in a loop goes into one `StringBuilder` or `Collectors.joining()`, not `text = text.concat(x)`,
+  `String.format("%s%s", text, x)` or `reduce("", String::concat)`
+  (`pmd/TextCopiedPerStep`).
+- A `NumberFormat`, `SimpleDateFormat` or XML factory with the same arguments for every element is built
+  once before the loop, not inside it (`pmd/CostlyObjectPerStep`).
 - Skip a collection step whose result is thrown away: `anyMatch(...)` instead of
   `filter(...).findFirst().isPresent()` or `filter(...).count() > 0`, and `size()` or `isEmpty()` on
   the source instead of on a `toList()` or `new ArrayList<>(source)` copy
@@ -184,7 +200,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   sub-result (`pmd/RepeatedCall`); declare a local after the early exit that does not read it
   (`pmd/WorkBeforeEarlyExit`); and read and handle one file at a time instead of reading every file
   into a list that is walked once (`pmd/ReadAllBeforePass`). Walk a directory with `Files.find` or
-  `Files.walkFileTree` when you need the kind or size of each entry (`pmd/StatPerListedEntry`).
+  `Files.walkFileTree` when you need the kind or size of each entry (`pmd/StatPerListedEntry`), with
+  `FileVisitOption.FOLLOW_LINKS` when linked files count: without it a symbolic link is described as a
+  link, and with it the walk also enters linked folders.
 - Index an unchanging field collection once (a `Map` by the compared value, filled where the field is
   filled) instead of scanning it in a method called from a loop or many places
   (`pmd/ScanPerCallOverFixedCollection`), and create a cache once for the unit its answers hold for,
@@ -290,7 +308,7 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   parallel and the method returns `null`. A plain `return null` is reported only where other callers check the
   result. Add `if (v == null) return ...;`, annotate the method `@Nullable` and handle it,
   or, when the caller knows the value is set, document it with `Objects.requireNonNull(v, "why")`.
-- A function does not call itself, directly or through another function of the file (`pmd/SelfRecursion`): a retry or poll is a loop over attempt numbers, a tree walk is a loop over a worklist (a `Deque` that each step adds the node's children to), flat data uses `map` or `flatMap`. An exception fits only when the recursion is bounded and deliberate.
+- A function does not call itself, directly or through another function of the file (`pmd/SelfRecursion`): a retry or poll is a loop over attempt numbers, a tree walk is a loop over a worklist (a `Deque` that each step adds the node's children to), flat data uses `map` or `flatMap`. A recursion that counts its depth and stops at a fixed limit is fine (`depth + 1`, `if (depth > MAX_DEPTH) return;`). An exception fits only when the recursion is bounded and deliberate.
 - A recursive walk over references that can lead back (`getDependencies()`, `getReferences()`, `getCause()`,
   `getInterfaces()`) passes a visited `Set` or a depth limit down (`pmd/UnguardedCyclicRecursion`).
 - A walk over both operands of an expression (`getLeft()` and `getRight()`) loops over the left-leaning chain and
@@ -302,6 +320,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded
   (`if (!expanded.add(item)) continue;`): a depth limit alone does not bound the number of paths
   (`pmd/DepthOnlyWorklist`).
+- A queue that a loop works off and fills is not searched with `contains` or `remove(x)`: keep a `HashSet` beside it,
+  or offer a new entry and skip outdated ones when they are polled. This is a hint (`pmd/QueueSearchedInLoop`).
 - A worklist pass whose transfer can remove facts keeps the last output per edge and recomputes each input from them,
   instead of `input.get(next).addAll(out)` (`pmd/ShrinkingWorklistJoin`).
 - A public method or constructor does not wait a constant it cannot override

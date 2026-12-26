@@ -75,7 +75,10 @@ impl Partition {
 pub fn blocks(count: usize, finals: &[usize], tails: &[usize], labels: &[usize], heads: &[usize]) -> Vec<usize> {
     let transitions = tails.len();
     let size = count.max(transitions) + 1;
-    let mut work = Work { marked: vec![0; size], touched: Vec::new() };
+    let mut work = Work {
+        marked: vec![0; size],
+        touched: Vec::new(),
+    };
     let mut blocks = Partition::new(count);
     let mut reached = 0;
     for last in finals {
@@ -134,10 +137,9 @@ pub fn blocks(count: usize, finals: &[usize], tails: &[usize], labels: &[usize],
         }
         blocks.split(&mut work);
         while block < blocks.set_count {
-            for at in blocks.first[block]..blocks.past[block] {
-                let state = blocks.elements[at];
-                for position in offset[state]..offset[state + 1] {
-                    cords.mark(&mut work, adjacent[position]);
+            for &state in &blocks.elements[blocks.first[block]..blocks.past[block]] {
+                for &neighbour in &adjacent[offset[state]..offset[state + 1]] {
+                    cords.mark(&mut work, neighbour);
                 }
             }
             cords.split(&mut work);

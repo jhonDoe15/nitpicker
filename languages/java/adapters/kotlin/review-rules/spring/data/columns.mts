@@ -9,10 +9,11 @@ import {
   JDK_ENUMS,
   MAP_KEY_ENUMERATED,
   NOT_COLUMNS,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { simpleName } from '../view/member-types.mts';
 import { annotatedWith, membersOf } from './entities.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type {
   ClassFact,
   Declaration,
@@ -25,6 +26,7 @@ import type {
   SpringView,
 } from '../typed/spring-shapes.mts';
 
+const VALUE_PART = 'value';
 const STRING = /\bSTRING\b/u;
 const MAPS = new Set(['Map', 'MutableMap', 'HashMap', 'LinkedHashMap', 'SortedMap', 'TreeMap']);
 const AUTO_APPLY = /^autoApply$/u;
@@ -52,12 +54,12 @@ function autoApply(declared: ClassFact): boolean {
   );
 }
 
-function directConverter(declared: ClassFact | undefined): string | undefined {
-  return (declared?.genericSupers ?? []).find((text) => simpleName(text) === 'AttributeConverter');
+function directConverter(declared: ClassFact): string | undefined {
+  return (declared.genericSupers ?? []).find((text) => simpleName(text) === 'AttributeConverter');
 }
 
-function basesOf(classes: Map<string, ClassFact>, declared: ClassFact | undefined): ClassFact[] {
-  return (declared?.supers ?? [])
+function basesOf(classes: Map<string, ClassFact>, declared: ClassFact): ClassFact[] {
+  return declared.supers
     .map((text) => classes.get(simpleName(text)))
     .filter((base): base is ClassFact => base !== undefined && base !== declared);
 }
@@ -67,10 +69,7 @@ function passedDown(
   base: ClassFact | undefined,
   child: ClassFact,
 ): string | undefined {
-  const index =
-    type === undefined
-      ? -1
-      : (base?.typeBounds ?? []).findIndex(({ name }) => name === typeName(type));
+  const index = (base?.typeBounds ?? []).findIndex(({ name }) => name === typeName(type));
   if (index < 0) {
     return type;
   }
@@ -85,14 +84,14 @@ function typeAlong(path: ClassFact[]): string | undefined {
     .slice(0, -1)
     .reduceRight<string | undefined>(
       (type, child, index) => passedDown(type, path[index + 1], child),
-      typeArguments(directConverter(path.at(-1)))[0],
+      typeArguments(directConverter(present(path.at(-1))))[0],
     );
 }
 
 function convertedType(classes: Map<string, ClassFact>, declared: ClassFact): string | undefined {
   const paths: ClassFact[][] = [[declared]];
   for (const path of paths) {
-    const last = path.at(-1);
+    const last = present(path.at(-1));
     const type = directConverter(last) === undefined ? undefined : typeAlong(path);
     if (type !== undefined) {
       return type;
@@ -133,11 +132,10 @@ function inferredType(member: Member): string | undefined {
 }
 
 function stored(view: SpringView, member: Declaration, fqns: Fqns): boolean {
-  return entriesOf(member).some(
-    (entry) =>
-      view.is(entry.type ?? entry.name, fqns) &&
-      entry.arguments.some(({ text }) => STRING.test(text)),
+  const strings = entriesOf(member).filter((entry) =>
+    entry.arguments.some(({ text }) => STRING.test(text)),
   );
+  return annotationIn(view.resolve, strings, fqns) !== undefined;
 }
 
 function enclosingCandidates(view: SpringView, owner: string, name: string): string[] {
@@ -164,15 +162,15 @@ function enumColumns(view: SpringView, member: Member, context: EnumContext): st
   const string = stored(view, member, ENUMERATED);
   const type = inferredType(member);
   if (annotatedWith(view, member, ELEMENT_COLLECTION) === undefined) {
-    return isEnum(type) && !string ? ['value'] : [];
+    return isEnum(type) && !string ? [VALUE_PART] : [];
   }
   const [first, second] = typeArguments(type);
   if (!MAPS.has(simpleName(type))) {
-    return isEnum(first) && !string ? ['value'] : [];
+    return isEnum(first) && !string ? [VALUE_PART] : [];
   }
   return [
     ...(isEnum(first) && !stored(view, member, MAP_KEY_ENUMERATED) ? ['key'] : []),
-    ...(isEnum(second) && !string ? ['value'] : []),
+    ...(isEnum(second) && !string ? [VALUE_PART] : []),
   ];
 }
 
@@ -205,22 +203,24 @@ function readsOf(view: SpringView, fn: FunctionFact): string[] {
 }
 
 function identityHashes(view: SpringView, declared: ClassFact): Reported[] {
-  const generated = membersOf(view, declared)
-    .filter((member) => annotatedWith(view, member, GENERATED_VALUE) !== undefined)
-    .map(({ name }) => name);
-  if (generated.length === 0) {
+  const generated = new Set(
+    membersOf(view, declared)
+      .filter((member) => annotatedWith(view, member, GENERATED_VALUE) !== undefined)
+      .map(({ name }) => name),
+  );
+  if (generated.size === 0) {
     return [];
   }
   const hashCode = view
     .functionsOf(declared.qualified)
     .find(({ name, parameters }) => name === 'hashCode' && parameters.length === 0);
   if (hashCode === undefined) {
-    const inData = declared.primaryParameters.some(({ name }) => generated.includes(name));
+    const inData = declared.primaryParameters.some(({ name }) => generated.has(name));
     return declared.data && inData
       ? [report('JpaIdentityHashCode', declared, declared.qualified)]
       : [];
   }
-  return readsOf(view, hashCode).some((name) => generated.includes(name))
+  return readsOf(view, hashCode).some((name) => generated.has(name))
     ? [report('JpaIdentityHashCode', hashCode, `${declared.qualified}.hashCode`)]
     : [];
 }

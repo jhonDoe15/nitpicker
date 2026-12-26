@@ -42,6 +42,7 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
+import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
 import {
   DROPPED_DETECTORS,
   DROPPED_PATTERNS,
@@ -50,6 +51,7 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
 export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieReadDetector: ['COOKIE_USAGE'],
@@ -112,6 +114,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'DMI_COLLECTION_OF_URLS',
   ],
   ...TAIL_DETECTORS,
+  ...DECLARED_DETECTORS,
   ...COMPARATOR_DETECTORS,
   DontCatchNullPointerException: ['DCN_NULLPOINTER_EXCEPTION'],
   WrongMapIterator: [WRONG_MAP_ITERATOR],
@@ -243,11 +246,7 @@ function excludeFilter(patterns: readonly string[]): string {
   ].join('\n');
 }
 
-function writtenExclude(reportDir: string, patterns: readonly string[]): string {
-  return writtenFile(path.join(reportDir, EXCLUDE_FILE), excludeFilter(patterns));
-}
-
-export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
+function argumentsWith(file: string, patterns: readonly string[]): string[] {
   const omitted = omittedDetectors(patterns);
   const skipped = new Set(omitted.flatMap(([, reported]) => reported));
   const excluded = [...patterns, ...DROPPED_PATTERNS].filter((pattern) => !skipped.has(pattern));
@@ -255,6 +254,14 @@ export function spotbugsArgumentsFor(reportDir: string, patterns: readonly strin
     '-omitVisitors',
     omitted.map(([detector]) => detector).join(','),
     '-exclude',
-    writtenExclude(reportDir, excluded),
+    writtenFile(file, excludeFilter(excluded)),
   ];
+}
+
+export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
+  return argumentsWith(path.join(reportDir, EXCLUDE_FILE), patterns);
+}
+
+export function spotbugsDroppedArguments(reportDir: string): string[] {
+  return argumentsWith(path.join(reportDir, DROPPED_EXCLUDE_FILE), []);
 }

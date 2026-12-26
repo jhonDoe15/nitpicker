@@ -1,5 +1,7 @@
 import type { RepositoryTypes } from '../../project/repository-types.mts';
-import { escapeRegExp } from '../../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
+import { memoized } from '../../../../../../../shared/values/caching/memoized.mts';
+import { captured } from '../../shared/captured.mts';
 
 type Binding =
   | { readonly kind: 'typed'; readonly type: string }
@@ -52,16 +54,16 @@ function bindingPatterns(name: string): readonly { kind: Binding['kind']; patter
   ];
 }
 
+function bindingOf(kind: Binding['kind'], match: RegExpExecArray): Binding {
+  if (kind === 'typed') {
+    return { kind, type: captured(match, 1) };
+  }
+  return kind === 'inferred' ? { kind, initializer: captured(match, 1).trim() } : { kind: 'other' };
+}
+
 export function bindingsOf(code: string, name: string): readonly Binding[] {
   return bindingPatterns(name).flatMap(({ kind, pattern }) =>
-    [...code.matchAll(pattern)].map((match): Binding => {
-      if (kind === 'typed') {
-        return { kind, type: match[1] ?? '' };
-      }
-      return kind === 'inferred'
-        ? { kind, initializer: (match[1] ?? '').trim() }
-        : { kind: 'other' };
-    }),
+    [...code.matchAll(pattern)].map((match) => bindingOf(kind, match)),
   );
 }
 
@@ -70,6 +72,8 @@ function baseName(type: string): string {
   return bare.slice(bare.lastIndexOf('.') + 1);
 }
 
+const simpleName = memoized(baseName);
+
 function reactiveFile(code: string): boolean {
   return REACTIVE.test(code);
 }
@@ -77,7 +81,7 @@ function reactiveFile(code: string): boolean {
 function repositoryTypeOf(code: string, name: string): string | undefined {
   const types = new Set(
     bindingsOf(code, name).map((binding) =>
-      binding.kind === 'typed' && !binding.type.endsWith('?') ? baseName(binding.type) : '',
+      binding.kind === 'typed' && !binding.type.endsWith('?') ? simpleName(binding.type) : '',
     ),
   );
   const [type = ''] = types;
@@ -95,7 +99,7 @@ export function isIterableName(code: string, name: string): boolean {
     bindings.length > 0 &&
     bindings.every((binding) => {
       if (binding.kind === 'typed') {
-        return !binding.type.endsWith('?') && ITERABLE_TYPES.has(baseName(binding.type));
+        return !binding.type.endsWith('?') && ITERABLE_TYPES.has(simpleName(binding.type));
       }
       return binding.kind === 'inferred' && ITERABLE_INITIALIZER.test(binding.initializer);
     })

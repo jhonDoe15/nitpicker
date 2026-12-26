@@ -34,25 +34,26 @@ pub struct Trail {
 type States = BTreeMap<State, Trail>;
 
 const NONE: Start = (usize::MAX, usize::MAX, usize::MAX, usize::MAX);
-const CALLS: &[&str] = &["method_invocation", "object_creation_expression", "explicit_constructor_invocation"];
+const CALLS: &[&str] = &[
+    "method_invocation",
+    "object_creation_expression",
+    "explicit_constructor_invocation",
+];
 
 fn add(states: &mut States, state: State, trail: Trail) -> bool {
-    match states.get_mut(&state) {
-        Some(kept) => {
-            let mut changed = trail.calls < kept.calls;
-            kept.calls = kept.calls.min(trail.calls);
-            for (mine, theirs) in kept.starts.iter_mut().zip(trail.starts) {
-                if theirs < *mine {
-                    *mine = theirs;
-                    changed = true;
-                }
+    if let Some(kept) = states.get_mut(&state) {
+        let mut changed = trail.calls < kept.calls;
+        kept.calls = kept.calls.min(trail.calls);
+        for (mine, theirs) in kept.starts.iter_mut().zip(trail.starts) {
+            if theirs < *mine {
+                *mine = theirs;
+                changed = true;
             }
-            changed
         }
-        None => {
-            states.insert(state, trail);
-            true
-        }
+        changed
+    } else {
+        states.insert(state, trail);
+        true
     }
 }
 
@@ -79,7 +80,10 @@ fn handled(context: &Context, block: &Block, thrown: &[String]) -> (Vec<usize>, 
             return (found, true);
         }
         for written in &catch.types {
-            let name = context.resolver.type_node(*written).map_or_else(|| OBJECT.to_string(), |kind| kind.erased().name());
+            let name = context
+                .resolver
+                .type_node(*written)
+                .map_or_else(|| OBJECT.to_string(), |kind| kind.erased().name());
             let known = context.resolver.index.has(&name);
             if !known || left.iter().any(|kind| under(kind, &name) || under(&name, kind)) {
                 found.push(catch.block);
@@ -152,20 +156,48 @@ fn diverges(states: &States, state: &State) -> bool {
 }
 
 pub fn run(context: &Context, graph: &Cfg, ranks: &BTreeMap<usize, (usize, usize)>, closing: Closing) -> Outcome {
-    let effects: BTreeMap<usize, Effect> = graph.blocks.iter().flat_map(|block| &block.steps).map(|step| (step.id(), policy::effect(context, *step))).collect();
+    let effects: BTreeMap<usize, Effect> = graph
+        .blocks
+        .iter()
+        .flat_map(|block| &block.steps)
+        .map(|step| (step.id(), policy::effect(context, *step)))
+        .collect();
     let limit = effects.values().filter(|effect| effect.opened.is_some()).count() as u16 + 1;
     let normal_ends = graph.returns.iter().copied().chain([graph.end]).collect();
     let heads = heads(graph);
-    let mut walk = Walk { context, graph, ranks, closing, nulls: BTreeMap::new(), normal_ends, outcome: Outcome { exits: BTreeMap::new(), given_up: false } };
+    let mut walk = Walk {
+        context,
+        graph,
+        ranks,
+        closing,
+        nulls: BTreeMap::new(),
+        normal_ends,
+        outcome: Outcome {
+            exits: BTreeMap::new(),
+            given_up: false,
+        },
+    };
     let mut entry: Vec<States> = vec![States::new(); graph.blocks.len()];
     let mut seen = vec![false; graph.blocks.len()];
-    entry[0].insert(State { open: [0; KINDS], exceptional: false, inside: 0 }, Trail { calls: 0, starts: [NONE; KINDS] });
+    entry[0].insert(
+        State {
+            open: [0; KINDS],
+            exceptional: false,
+            inside: 0,
+        },
+        Trail {
+            calls: 0,
+            starts: [NONE; KINDS],
+        },
+    );
     let mut work = vec![0usize];
     while let Some(block) = work.pop() {
         seen[block] = true;
         let mut next: Moves = Vec::new();
         for (state, trail) in entry[block].clone() {
-            let Some((state, trail)) = walk.through(&effects, block, (state, trail), &mut next) else { continue };
+            let Some((state, trail)) = walk.through(&effects, block, (state, trail), &mut next) else {
+                continue;
+            };
             if state.open.iter().any(|open| *open > limit) {
                 walk.outcome.given_up = true;
                 return walk.outcome;
@@ -205,10 +237,18 @@ impl Walk<'_, '_, '_> {
     }
 
     /// Runs a state through the steps of a block; `None` when an unchecked `throw` ends its path.
-    fn through(&mut self, effects: &BTreeMap<usize, Effect>, block: usize, (mut state, mut trail): (State, Trail), next: &mut Moves) -> Option<(State, Trail)> {
+    fn through(
+        &mut self,
+        effects: &BTreeMap<usize, Effect>,
+        block: usize,
+        (mut state, mut trail): (State, Trail),
+        next: &mut Moves,
+    ) -> Option<(State, Trail)> {
         let here = &self.graph.blocks[block];
         for step in &here.steps {
-            let Some(effect) = effects.get(&step.id()) else { continue };
+            let Some(effect) = effects.get(&step.id()) else {
+                continue;
+            };
             settle(&mut state, &mut trail.starts, &effect.settled);
             if CALLS.contains(&step.kind()) {
                 trail.calls += 1;
@@ -220,11 +260,18 @@ impl Walk<'_, '_, '_> {
                 Some(Thrown::Unchecked) => return None,
                 Some(Thrown::Checked(listed)) => {
                     let (handlers, caught) = if listed.is_empty() {
-                        super::super::super::dead::flow::throws::handled(self.context, here, &super::super::super::dead::flow::throws::Thrown::Throw(None))
+                        super::super::super::dead::flow::throws::handled(
+                            self.context,
+                            here,
+                            &super::super::super::dead::flow::throws::Thrown::Throw(None),
+                        )
                     } else {
                         handled(self.context, here, listed)
                     };
-                    let thrown = State { exceptional: true, ..state };
+                    let thrown = State {
+                        exceptional: true,
+                        ..state
+                    };
                     for to in handlers {
                         self.go(to, (thrown, trail), next);
                     }
@@ -239,7 +286,10 @@ impl Walk<'_, '_, '_> {
             }
             if let Some(kind) = effect.opened {
                 if state.open[kind] == 0 {
-                    trail.starts[kind] = self.ranks.get(&step.id()).map_or(NONE, |(line, rank)| (0, trail.calls, *rank, *line));
+                    trail.starts[kind] = self
+                        .ranks
+                        .get(&step.id())
+                        .map_or(NONE, |(line, rank)| (0, trail.calls, *rank, *line));
                 }
                 state.open[kind] = state.open[kind].saturating_add(1);
             }
@@ -253,7 +303,11 @@ impl Walk<'_, '_, '_> {
         match &here.exit {
             Exit::End if self.normal_ends.contains(&block) => self.out((state, trail)),
             Exit::End if state.exceptional => {
-                let (handlers, caught) = super::super::super::dead::flow::throws::handled(self.context, here, &super::super::super::dead::flow::throws::Thrown::Throw(None));
+                let (handlers, caught) = super::super::super::dead::flow::throws::handled(
+                    self.context,
+                    here,
+                    &super::super::super::dead::flow::throws::Thrown::Throw(None),
+                );
                 for to in handlers {
                     self.go(to, (state, trail), next);
                 }
@@ -264,7 +318,10 @@ impl Walk<'_, '_, '_> {
             Exit::End => {}
             Exit::Jump(to) => self.go(*to, (state, trail), next),
             Exit::Branch(test, holds, fails) => {
-                let null = *self.nulls.entry(test.id()).or_insert_with(|| policy::null_side(self.context, *test));
+                let null = *self
+                    .nulls
+                    .entry(test.id())
+                    .or_insert_with(|| policy::null_side(self.context, *test));
                 for (to, side) in [(*holds, true), (*fails, false)] {
                     let (mut state, mut trail) = (state, trail);
                     if let Some((_, kind)) = null.filter(|(null_holds, _)| *null_holds == side) {

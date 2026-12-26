@@ -7,6 +7,7 @@ import {
   fixStatusFor as typedFixStatusFor,
   withFixStatus,
 } from './fix-status.mts';
+import { emptyRuleNotes } from './rule-notes.mts';
 import { matcherOf, recipeListings } from './status-types.mts';
 import type { Fields } from './status-types.mts';
 import type { FixStatusSources } from '../typed/fix-types.mts';
@@ -90,7 +91,8 @@ describe('fixStatusFor', () => {
 
 describe('the registered fixers', () => {
   it('gives every recipe rule an automatic or review status in the reference', () => {
-    const rule = recipeListings(EVERY_RECIPE)[0]?.rules[0];
+    const rule = recipeListings(EVERY_RECIPE).find(({ presets }) => presets.includes('java'))
+      ?.rules[0];
     const found = withFixStatus(entry(textOf(rule?.tool), textOf(rule?.rule)), DEFAULT_FIX_SOURCES);
 
     expect(fieldOf(found, 'fix')).toEqual({ java: 'automatic', kotlin: 'none' });
@@ -113,6 +115,13 @@ describe('withFixStatus', () => {
 
     expect(fieldOf(found, 'fixableIn')).toBeUndefined();
     expect(fieldOf(found, 'fix')).toEqual({ java: 'automatic', kotlin: 'none' });
+  });
+});
+
+describe('the rustfmt and black rules', () => {
+  it('are automatic in their presets', () => {
+    expect(fixStatusFor(entry('rustfmt', 'format'), 'rust')).toBe('automatic');
+    expect(fixStatusFor(entry('black', 'format'), 'python')).toBe('automatic');
   });
 });
 
@@ -145,5 +154,24 @@ describe('fixText', () => {
     expect(fixText(review, ['java'])).toBe(
       'With `nitpicker --fix --rule checkstyle/Demo`: `--fix` alone skips the rewrite, because it needs a review.',
     );
+  });
+});
+
+describe('emptyRuleNotes', () => {
+  const notes = (result: { notes?: string[]; fixedFiles?: string[] }, selectedRules = ['x/y']) =>
+    emptyRuleNotes({ selectedRules, recipes: undefined, result });
+
+  it('adds nothing once the run printed something, or with no selected rule', () => {
+    expect([
+      notes({ notes: ['n'] }),
+      notes({ fixedFiles: ['a.ts'] }),
+      notes({}, []),
+      notes({}),
+    ]).toEqual([
+      [],
+      [],
+      [],
+      ['--fix --rule x/y: nitpicker has no fixer named x/y in the typescript preset'],
+    ]);
   });
 });

@@ -1,74 +1,55 @@
+import { reviewRuleFindings } from './typed/source-rules.mts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import {
-  copiedConstantFindings,
-  copyPastedTestFindings,
-  springContextFindings,
-  couplingFindingsOf,
-  hierarchyFindings,
-  featureGraphOf,
-  fileLimitFindings,
-  inModuleOf,
   jdepsEdges,
-  fixedDelayFindings,
-  maxValueFindings,
-  stringCallFindings,
-  valueCheckFindings,
-  minedFindings,
-  nullableReturnFindings,
-  mutatingMethodFindings,
-  nullFallThroughFindings,
-  selfRecursionFindings,
-  kotlinMetricsOf,
-  kotlinNodesOf,
-  outerClassOf,
-  roundTripFindings,
-  testOnlyFindings,
-  testRuntimeFindings,
+  classUsesOf,
   type Cycles,
   type CouplingRun,
   type Declared,
-  type ModuleReport,
   type ProjectClasses,
   type WideRun,
   type JdeEdge,
   type KotlinNodes,
   type ReportProject,
 } from './typed/project-wide-views.mts';
+import type { ProjectReport } from './typed/java-manifest.mts';
+import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
+import { readFeatureGraph } from '../adapters/features/feature-findings.mts';
+import { readJavaFileLimitFindings } from '../adapters/metrics/java-structure.mts';
+import { inModule } from './paths/module-path.mts';
+import { classFile, sourceLocator } from '../adapters/source-locator/source-locator.mts';
+import { jointSourceRoots } from '../adapters/metrics/other-languages/joint-roots.mts';
+import { readKotlinMetrics, kotlinModules } from '../adapters/kotlin/kotlin-metrics.mts';
+import { outerClass, qualifiedClass as qualified } from '../ingest/class-names.mts';
+import { readTestRuntimeFindings } from '../adapters/test-runtime/test-runtime-findings.mts';
 import { jvmReuseAhead, reviewRulesAhead } from './reuse-ahead/reuse-ahead.mts';
+import { otherLanguageFiles } from '../adapters/metrics/other-languages/other-language-files.mts';
 
 const JDEPS_REPORT = 'jdeps.txt';
 const JDEPS_CLASSES = 'jdeps-classes.txt';
 const PERMITS_REPORT = 'permits.txt';
-const ROOT_PACKAGE = '(root)';
 
 function readLines(reportRoot: string, name: string): string[] {
   return readFileSync(path.join(reportRoot, name), 'utf8').split(/\r?\n/u).filter(Boolean);
 }
 
-function qualified(qualifier: string, className: string): string {
-  if (qualifier === '') {
-    return className;
-  }
-  return `${qualifier}/${className.includes('.') ? className : `${ROOT_PACKAGE}.${className}`}`;
-}
-
 function declaringProjects(projects: readonly ProjectClasses[]): Map<string, string[]> {
-  const declared = new Map<string, string[]>();
-  for (const project of projects) {
-    for (const className of new Set(project.classes.map(outerClassOf))) {
-      declared.set(className, [...(declared.get(className) ?? []), project.qualifier]);
-    }
-  }
-  return declared;
+  const declarations = projects.flatMap(({ classes, qualifier }) =>
+    [...new Set(classes.map(outerClass))].map((className) => ({ className, qualifier })),
+  );
+  const byClass = Map.groupBy(declarations, ({ className }) => className);
+  return new Map(
+    [...byClass].map(([className, found]) => [className, found.map(({ qualifier }) => qualifier)]),
+  );
 }
 
 function targetOf(
   target: string,
   { qualifier, declared }: { readonly qualifier: string; readonly declared: Declared },
 ): string | undefined {
-  const owners = declared.get(outerClassOf(target)) ?? [];
+  const owners = declared.get(outerClass(target)) ?? [];
   if (owners.includes(qualifier)) {
     return qualified(qualifier, target);
   }
@@ -76,28 +57,30 @@ function targetOf(
   return owners.length === 1 && only !== undefined ? qualified(only, target) : undefined;
 }
 
-function sourceFile(
+function classFiles(
   projectRoot: string,
-  sourceRoots: readonly string[],
-  className: string,
-): string | undefined {
-  const relative = `${outerClassOf(className).replaceAll('.', '/')}.java`;
-  const candidates = sourceRoots.map((root) => `${root}/${relative}`);
-  return (
-    candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ?? candidates[0]
-  );
+  { classes, qualifier, sourceRoots }: ProjectClasses,
+): [string, string | undefined][] {
+  const roots = jointSourceRoots(projectRoot, sourceRoots);
+  const locate = sourceLocator(projectRoot, roots);
+  return classes
+    .map(outerClass)
+    .map((name) => [
+      qualified(qualifier, name),
+      roots.length === 0 ? undefined : classFile(name, { locate, sourceRoots: roots }),
+    ]);
 }
 
 function kotlinNodes(projects: readonly ReportProject[]): KotlinNodes {
   const moduleOf = new Map<string, string>();
   const fileOf = new Map<string, string>();
   for (const project of projects) {
-    const nodes = kotlinNodesOf(kotlinMetricsOf(project.reportRoot));
+    const nodes = kotlinModules(readKotlinMetrics(project.reportRoot));
     for (const [className, node] of nodes.moduleOf) {
       moduleOf.set(qualified(project.qualifier, className), qualified(project.qualifier, node));
     }
     for (const [node, file] of nodes.fileOf) {
-      fileOf.set(qualified(project.qualifier, node), inModuleOf(project.filePrefix, file));
+      fileOf.set(qualified(project.qualifier, node), inModule(project.filePrefix, file));
     }
   }
   return { moduleOf, fileOf };
@@ -161,14 +144,7 @@ function mergeProjects(
     edges.map(({ source, target }) => `   ${source} -> ${target}\n`).join(''),
   );
   writeFileSync(path.join(mergedRoot, PERMITS_REPORT), mergedPermits(projects, declared));
-  return new Map(
-    projects.flatMap((project) =>
-      project.classes.map((name): [string, string | undefined] => [
-        qualified(project.qualifier, outerClassOf(name)),
-        sourceFile(projectRoot, project.sourceRoots, name),
-      ]),
-    ),
-  );
+  return new Map(projects.flatMap((project) => classFiles(projectRoot, project)));
 }
 
 function withClassFiles(cycles: Cycles): Cycles & { readonly classFiles: Map<string, string> } {
@@ -196,30 +172,31 @@ function couplingFindings(
   if (complete.length === 0) {
     return [];
   }
-  const [single] = complete;
-  if (complete.length === 1 && single?.qualifier === '') {
-    return couplingFindingsOf(single.reportRoot, {
+  const otherLanguages = otherLanguageFiles(projectRoot, complete);
+  function coupling(
+    reportRoot: string,
+    listed: readonly ReportProject[],
+    files: Map<string, string | undefined> | undefined,
+  ): JavaFinding[] {
+    return readCouplingFindings(reportRoot, {
       projectRoot,
       sourceRoots: manifest.sourceRoots ?? [],
-      kotlin: kotlin ? kotlinNodes([single]) : undefined,
-      files: undefined,
+      kotlin: kotlin ? kotlinNodes(listed) : undefined,
+      files,
+      otherLanguages,
       layout,
       features,
     });
   }
-  const files = mergeProjects(projectRoot, complete, mergedRoot);
-  return couplingFindingsOf(mergedRoot, {
-    projectRoot,
-    sourceRoots: manifest.sourceRoots ?? [],
-    kotlin: kotlin ? kotlinNodes(complete) : undefined,
-    files,
-    layout,
-    features,
-  });
+  const [single] = complete;
+  if (complete.length === 1 && single?.qualifier === '') {
+    return coupling(single.reportRoot, complete, undefined);
+  }
+  return coupling(mergedRoot, complete, mergeProjects(projectRoot, complete, mergedRoot));
 }
 
 export function reportModuleProjects(
-  modules: readonly ModuleReport[],
+  modules: readonly ProjectReport[],
   rootKey: string,
 ): ReportProject[] {
   return modules.map((module) => ({
@@ -234,39 +211,17 @@ export function reportModuleProjects(
   }));
 }
 
-export function reviewRuleFindings(
-  projectRoot: string,
-  options: Pick<WideRun, 'projects' | 'kotlin' | 'policy'>,
-): JavaFinding[] {
-  return [
-    ...roundTripFindings(projectRoot, options),
-    ...copiedConstantFindings(projectRoot, options),
-    ...copyPastedTestFindings(projectRoot, options),
-    ...springContextFindings(projectRoot, options),
-    ...maxValueFindings(projectRoot, options),
-    ...stringCallFindings(projectRoot, options),
-    ...valueCheckFindings(projectRoot, options),
-    ...minedFindings(projectRoot, options),
-    ...nullFallThroughFindings(projectRoot, options),
-    ...nullableReturnFindings(projectRoot, options),
-    ...selfRecursionFindings(projectRoot, options),
-    ...fixedDelayFindings(projectRoot, options),
-    ...mutatingMethodFindings(projectRoot, options),
-    ...hierarchyFindings(projectRoot, options),
-  ];
-}
-
 export function projectWideReport(
   projectRoot: string,
-  { projects, mergedRoot, manifest, kotlin, policy }: WideRun,
+  { projects, mergedRoot, manifest, kotlin, policy, classUses }: WideRun,
 ): { findings: JavaFinding[]; imports: unknown } {
-  const features = featureGraphOf(projectRoot, {
+  const features = readFeatureGraph(projectRoot, {
     projects,
     kotlin,
     policy: { layout: policy.layout, exceptions: policy.exceptions },
   });
   const beforeReuse = [
-    ...fileLimitFindings(projectRoot, {
+    ...readJavaFileLimitFindings(projectRoot, {
       manifest,
       kotlin,
       policy: {
@@ -285,8 +240,8 @@ export function projectWideReport(
       layout: features.layout,
       features: withClassFiles(features.cycles),
     }),
-    ...testOnlyFindings(projectRoot, { projects }),
-    ...testRuntimeFindings(projectRoot, { projects }),
+    ...classUsesOf(projectRoot, { projects, policy, classUses }),
+    ...readTestRuntimeFindings(projectRoot, { projects }),
   ];
   const review = { projects, kotlin, policy };
   const afterReuse = reviewRulesAhead(projectRoot, review, reviewRuleFindings);

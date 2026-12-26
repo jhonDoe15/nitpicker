@@ -7,7 +7,7 @@ import {
 import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { projectRelative } from '../execution/project-paths.mts';
-import type { CargoTarget, Diagnostic } from '../rust-types.mts';
+import type { CargoTarget, Diagnostic, LintLevelSource } from '../rust-types.mts';
 
 type Span = {
   readonly file: string;
@@ -20,6 +20,9 @@ type Span = {
 const COMPILER_MESSAGE = 'compiler-message';
 const CLIPPY_PREFIX = 'clippy::';
 const ERROR_CODE = /^E\d{4}$/u;
+const MESSAGE = 'message';
+const LEVEL_SET_HERE = 'the lint level is defined here';
+const FROM_WARNINGS = /implied by `(?:#\[(?:deny|forbid)\(warnings\)\]|-[DF] warnings)`/u;
 
 function parseLine(line: string): unknown {
   return line.startsWith('{') ? valueOr(() => parseJson(line), undefined) : undefined;
@@ -78,11 +81,21 @@ function targetOf(entry: unknown): CargoTarget {
   return { kinds: textsOf(fieldOf(target, 'kind')), srcPath: textOf(fieldOf(target, 'src_path')) };
 }
 
+function levelSource(message: unknown): LintLevelSource | undefined {
+  const notes = listOf(fieldOf(message, 'children')).map((child) =>
+    textOf(fieldOf(child, MESSAGE)),
+  );
+  if (notes.some((note) => FROM_WARNINGS.test(note))) {
+    return 'warnings';
+  }
+  return notes.includes(LEVEL_SET_HERE) ? 'lint' : undefined;
+}
+
 function diagnosticOf(
   entry: unknown,
   roots: { workspaceRoot: string; projectRoot: string },
 ): Diagnostic | undefined {
-  const message = fieldOf(entry, 'message');
+  const message = fieldOf(entry, MESSAGE);
   const named = toolAndRule(message);
   const spans = listOf(fieldOf(message, 'spans')).map(spanOf);
   const primary = spans.find((span) => span.primary) ?? spans[0];
@@ -90,13 +103,15 @@ function diagnosticOf(
   if (named === undefined || location === undefined) {
     return undefined;
   }
-  const text = textOf(fieldOf(message, 'message'));
+  const text = textOf(fieldOf(message, MESSAGE));
+  const level = levelSource(message);
   return {
     ...named,
     ...location,
     message: named.tool === COMPILE_ERROR_TOOL ? compileErrorMessage(text) : text,
     error: textOf(fieldOf(message, 'level')) === 'error',
     target: targetOf(entry),
+    ...(level === undefined ? {} : { level }),
   };
 }
 
@@ -104,10 +119,15 @@ function diagnosticOf(
 export function cargoDiagnostics(
   output: string,
   roots: { workspaceRoot: string; projectRoot: string },
+  compiles?: (manifestPath: string, targetKinds: readonly string[]) => boolean,
 ): Diagnostic[] {
   return output.split(/\r?\n/u).flatMap((line) => {
     const entry = parseLine(line);
     if (textOf(fieldOf(entry, 'reason') ?? '') !== COMPILER_MESSAGE) {
+      return [];
+    }
+    const manifest = textOf(fieldOf(entry, 'manifest_path') ?? '');
+    if (compiles !== undefined && !compiles(manifest, targetOf(entry).kinds)) {
       return [];
     }
     const diagnostic = diagnosticOf(entry, roots);

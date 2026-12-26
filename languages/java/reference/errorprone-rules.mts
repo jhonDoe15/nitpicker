@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { flatText, ruleEntry } from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { flatText } from '../../../shared/reference/build/text.mts';
+import { ruleEntry } from '../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import type { ErrorProneText, ToolText } from './typed/tool-text-types.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
 import { readToolText } from './tool-text/tool-text.mts';
+import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 const CHECKS_FILE = new URL('../gradle/errorprone/checks.json', import.meta.url);
 const NULLAWAY = 'NullAway';
@@ -55,11 +57,7 @@ function scopeOf(name: string, checks: Checks): string | undefined {
 }
 
 function checkText(name: string, texts: ToolText<ErrorProneText>): ErrorProneText {
-  const text = texts.rules[name];
-  if (text === undefined) {
-    throw new Error(`The Error Prone ${texts.version} snapshot has no check ${name}`);
-  }
-  return text;
+  return required(texts.rules[name], `check ${name} in the Error Prone ${texts.version} snapshot`);
 }
 
 function checkEntry(name: string, checks: Checks, texts: ToolText<ErrorProneText>): RuleEntry {
@@ -72,7 +70,7 @@ function checkEntry(name: string, checks: Checks, texts: ToolText<ErrorProneText
     analyzers: JVM_ANALYZERS,
     builds: JVM_BUILDS,
     summary: flatText(text.summary),
-    why: `${SEVERITY_WHY[text.severity] ?? ''}${checks.enable.includes(name) ? TURNED_ON : ''}`,
+    why: `${required(SEVERITY_WHY[text.severity], `reason for ${text.severity}`)}${checks.enable.includes(name) ? TURNED_ON : ''}`,
     ...(scope === undefined ? {} : { scope }),
     links: [{ label: 'Error Prone bug pattern', url: text.url || `${BUG_PATTERNS_URL}/${name}` }],
     docs: [GUIDE],

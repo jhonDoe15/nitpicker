@@ -1,0 +1,269 @@
+=== zero refused before
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.price <= 0) return res.status(400).end();
+  item.price = req.body.price || item.price;
+  await item.save();
+  res.json(item);
+};
+=== below one refused before
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { stock } = req.body;
+  if (typeof stock !== 'number' || stock < 1) throw new Error('at least one');
+  if (stock) item.stock = stock;
+  await item.save();
+  res.json(item);
+};
+=== discount is a code
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { discount } = req.body;
+  const coupon = await Item.findOne({ code: discount });
+  if (discount) item.discount = discount;
+  await item.save();
+  res.json(item);
+};
+=== must be positive
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!req.body.discount) throw new Error('The discount must be greater than zero');
+  await item.save();
+  res.json(item);
+};
+=== admin only
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!req.body.isAdmin) return res.status(400).json({ message: 'Only for admins' });
+  await item.save();
+  res.json(item);
+};
+=== zero removes the line
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.quantity) item.quantity = req.body.quantity;
+  else await item.remove();
+  await item.save();
+  res.json(item);
+};
+=== already handled with ??
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = req.body.price ?? item.price;
+  await item.save();
+  res.json(item);
+};
+=== in check
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if ('stock' in req.body) item.stock = req.body.stock;
+  await item.save();
+  res.json(item);
+};
+=== list of verified people
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.verified?.length) item.verified = req.body.verified;
+  await item.save();
+  res.json(item);
+};
+=== featured image
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.featured) item.featured = req.body.featured;
+  item.thumb = item.featured.replace('.png', '-small.png');
+  await item.save();
+  res.json(item);
+};
+=== completed at a time
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.completed) item.completed = new Date(req.body.completed);
+  await item.save();
+  res.json(item);
+};
+=== public key
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.public) item.public = req.body.public;
+  item.fingerprint = hash(req.body.public);
+  await item.save();
+  res.json(item);
+};
+=== stock symbol
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (req.body.stock) item.stock = req.body.stock;
+  item.quote = await fetch('https://quotes.example/' + req.body.stock);
+  await item.save();
+  res.json(item);
+};
+=== queue position first is one
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.position = req.body.position || (await Item.countDocuments()) + 1;
+  await item.save();
+  res.json(item);
+};
+=== sequelize limit
+--- src/a.js
+const { DataTypes } = require('sequelize');
+const Item = require('./db').define('Item', { quantity: { type: DataTypes.INTEGER, validate: { min: 1 } } });
+exports.change = async (req, res) => {
+  const item = await Item.findByPk(req.params.id);
+  if (req.body.quantity) item.quantity = req.body.quantity;
+  await item.save();
+  res.end();
+};
+=== position of a person in a team
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { name, position, team } = req.body;
+  if (name) item.name = name;
+  if (position) item.position = position;
+  if (team) item.team = team;
+  await item.save();
+  res.json(item);
+};
+=== player position
+--- src/a.js
+const Player = require('./player');
+exports.change = async (req, res) => {
+  const player = await Player.findById(req.params.id);
+  player.position = req.body.position || player.position;
+  await player.save();
+  res.end();
+};
+=== formidable
+--- src/a.js
+const formidable = require('formidable');
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const [fields] = await formidable({}).parse(req);
+  item.price = fields.price || item.price;
+  await item.save();
+  res.json(item);
+};
+=== stock and flag
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  const { stock, isActive } = req.body;
+  if («stock») item.stock = stock;
+  if («isActive») item.isActive = isActive;
+  await item.save();
+  res.json(item);
+};
+=== question mark
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.discount = «req.body.discount ? req.body.discount : item.discount»;
+  await item.save();
+  res.json(item);
+};
+=== description
+--- src/a.js
+const Item = require('./item');
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.description = «req.body.description || item.description»;
+  await item.save();
+  res.json(item);
+};
+=== upload elsewhere in the file
+--- src/a.js
+const multer = require('multer');
+const router = require('express').Router();
+const upload = multer({ dest: 'x' });
+const Item = require('./item');
+router.post('/:id/photo', upload.single('photo'), async (req, res) => { res.end(); });
+router.put('/:id', async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = «req.body.price || item.price»;
+  await item.save();
+  res.end();
+});
+=== model in same file
+--- src/a.js
+const mongoose = require('mongoose');
+const Item = mongoose.model('Item', new mongoose.Schema({ stock: Number }));
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if («req.body.stock») item.stock = req.body.stock;
+  await item.save();
+  res.end();
+};
+=== a class of the project that is no record
+--- src/card.ts
+export class Card { constructor(public init: { position: number }) {} }
+--- src/deck.ts
+import { Card } from './card';
+import { db } from './db';
+export async function draw(opts: { position?: number }) {
+  await db.log.create({ data: { at: 1 } });
+  return new Card({ position: opts.position || 1 });
+}
+=== a notice of the project that is updated
+--- src/toast.ts
+export const Toast = { update(o: object) { return o; } };
+--- src/a.ts
+import { Toast } from './toast';
+export const show = (opts: { position?: number }) => Toast.update({ position: opts.position || 2 });
+=== a time is never zero
+--- src/a.ts
+import { db } from './db';
+export const put = (id: string, post: { created_at?: number; version_number?: number }) =>
+  db.post.update({ where: { id }, data: {
+    created_at: post.created_at || 1730000000, version_number: post.version_number || 1 } });
+=== an entry that is added to a history has no old value
+--- src/a.js
+const Alert = require('./alert');
+exports.move = async (req, res) => {
+  const { note } = req.body;
+  const update = { $push: { history: { at: new Date(), ...(note ? { note } : {}) } } };
+  res.json(await Alert.updateOne({ _id: req.params.id }, update));
+};
+=== only the handler that takes files is a form
+--- src/a.js
+const Item = require('./item');
+exports.photo = async (req, res) => { console.log(req.file); res.end(); };
+exports.change = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  item.price = «req.body.price || item.price»;
+  await item.save();
+  res.end();
+};

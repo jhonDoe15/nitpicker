@@ -1,10 +1,7 @@
-import {
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
-} from '../../../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { withWaitedLock } from '../../../tooling/file-lock.mts';
 import type { SharedWorktree } from './run-types.mts';
+import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
 
 type PreparedRoots = {
   readonly baseProjectRoot: string;
@@ -22,7 +19,7 @@ type Preparation = {
 };
 
 const prepare: (options: Preparation & { readonly reuseExisting?: true }) => unknown =
-  prepareSnapshotDependencies;
+  typescriptRuntime.prepareSnapshotDependencies;
 
 const SHARED_PREPARATION_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -40,13 +37,16 @@ export function prepareShared(
   );
   return undefined;
 }
-const remove: (dependencies: unknown) => unknown = removeSnapshotDependencies;
+const remove: (dependencies: unknown) => unknown = typescriptRuntime.removeSnapshotDependencies;
 
 function requiresPreparedDependencies(analyzers: readonly unknown[]): boolean {
   return analyzers.some((analyzer) => fieldOf(analyzer, 'requiresDependencies') === true);
 }
 
-function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: () => T): T {
+async function withPreparedAnalyzerDependencies<T>(
+  roots: PreparedRoots,
+  operation: () => Promise<T>,
+): Promise<T> {
   const { headSnapshotRoot, liveProjectRoot, toolRoot } = roots;
   const preparedDependencies: unknown[] = [];
   try {
@@ -68,7 +68,7 @@ function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: ()
       preparedDependencies.push(headDependencies);
     }
 
-    return operation();
+    return await operation();
   } finally {
     for (const dependencies of preparedDependencies.reverse()) {
       remove(dependencies);
@@ -79,8 +79,8 @@ function withPreparedAnalyzerDependencies<T>(roots: PreparedRoots, operation: ()
 export function withPreparedDependencies<T>(
   analyzers: readonly unknown[],
   roots: PreparedRoots,
-  operation: () => T,
-): T {
+  operation: () => Promise<T>,
+): Promise<T> {
   return requiresPreparedDependencies(analyzers)
     ? withPreparedAnalyzerDependencies(roots, operation)
     : operation();

@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Options, type Program, parse } from 'acorn';
@@ -13,7 +14,16 @@ import {
 } from './executed-script.mts';
 import { unmappedNodeFilter } from './mapped-nodes.mts';
 import { type Coverage, mergedCoverage } from './merge-coverage.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  messageOf,
+  textOf,
+} from '../../../../../shared/values/readers.mts';
+
+import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
+import { PLAIN_SCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 type SourceType = 'script' | 'module';
 
@@ -24,7 +34,6 @@ export type V8CoverageFiles = {
   readonly outputFile: string;
 };
 
-const NODE_RUNNABLE_FILE = /\.[cm]?[jt]s$/u;
 const COMMONJS_FILE = /\.c[jt]s$/u;
 
 const PARSE_OPTIONS: Pick<Options, 'ecmaVersion' | 'locations' | 'allowHashBang'> = {
@@ -58,7 +67,7 @@ function untouchedFunctions(code: string): FunctionCoverage[] {
   ];
 }
 
-function coverageOfFile(file: string, data: object): Coverage | undefined {
+export function coverageOfFile(file: string, data: object): Coverage | undefined {
   const entries = Object.entries(data);
   const entry =
     entries.find(([key]) => path.resolve(key) === file) ??
@@ -82,10 +91,9 @@ async function fileCoverage(script: CoveredScript): Promise<Coverage | undefined
     });
     return coverageOfFile(file, data);
   } catch (error) {
-    throw new Error(
-      `Could not read the coverage of ${file}: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+    throw new Error(`Could not read the coverage of ${file}: ${messageOf(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -119,11 +127,7 @@ function loadedScripts(
   const loaded = readLoadedSources(sourcesDirectory);
   return readdirSync(coverageDirectory)
     .filter((name) => name.endsWith('.json'))
-    .flatMap((name) =>
-      coverageScripts(
-        JSON.parse(readFileSync(path.join(coverageDirectory, path.basename(name)), 'utf8')),
-      ),
-    )
+    .flatMap((name) => coverageScripts(jsonFile(path.join(coverageDirectory, path.basename(name)))))
     .filter(({ file }) => isCovered(file))
     .map((script) => ({ ...script, loaded: loaded.get(script.file) }));
 }
@@ -152,11 +156,11 @@ export async function writeV8Coverage({
     loadedScripts(coverageDirectory, sourcesDirectory, (file) => wanted.has(file)),
   );
   const untouched = sourceFiles
-    .filter((file) => !coverage.has(file) && NODE_RUNNABLE_FILE.test(file))
+    .filter((file) => !coverage.has(file) && PLAIN_SCRIPT_FILE.test(file))
     .map((file) => ({ file, functions: undefined }));
   for (const [file, data] of await convertedCoverage(untouched)) {
     coverage.set(file, data);
   }
-  mkdirSync(path.dirname(outputFile), { recursive: true });
-  writeFileSync(outputFile, `${JSON.stringify(Object.fromEntries(coverage))}\n`);
+  await mkdir(path.dirname(outputFile), { recursive: true });
+  await writeFile(outputFile, `${JSON.stringify(Object.fromEntries(coverage))}\n`);
 }

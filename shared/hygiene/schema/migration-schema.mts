@@ -5,6 +5,7 @@ import { xmlSchema, yamlSchema } from './statements/changelog-statements.mts';
 import { sqlSchema } from './statements/sql-statements.mts';
 import type { ParseYaml } from '../check-types.mts';
 import type { ColumnName, SchemaFacts } from './schema-types.mts';
+import { textOf } from '../../values/readers.mts';
 
 const UP =
   /\b(?:async\s+)?up\s*\(|\bdef\s+upgrade\s*\(|\bfunc\s+Up\w*\s*\(|^--\s*\+goose\s+Up|^--\s*migrate:up/imu;
@@ -48,7 +49,7 @@ function merged(schemas: readonly SchemaFacts[]): SchemaFacts {
 function stringSchemas(text: string): SchemaFacts[] {
   return [...text.matchAll(LITERAL)].map((match) => {
     const [literal] = match;
-    const opening = (/^(?:"""|'''|["'`])/u.exec(literal)?.[0] ?? '').length;
+    const opening = textOf(/^(?:"""|'''|["'`])/u.exec(literal)?.[0]).length;
     const content = unescaped(literal.replaceAll(DELIMITERS, ''));
     return sqlSchema(content, match.index + opening);
   });

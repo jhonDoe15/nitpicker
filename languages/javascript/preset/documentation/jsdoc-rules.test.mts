@@ -1,9 +1,11 @@
 import { RuleTester, type Rule } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import { rule as untypedNoComments } from '../../../typescript/preset/eslint-plugin/rules/modules/no-comments.mts';
-import { rule as untypedNoHandwrittenBoundaryGuard } from '../../../typescript/preset/eslint-plugin/rules/boundaries/no-handwritten-boundary-guard.mts';
-import { rule as untypedNoUnknownInDomain } from '../../../typescript/preset/eslint-plugin/rules/boundaries/no-unknown-in-domain.mts';
-import { rule as untypedReportModuleLoadEffects } from '../../../typescript/preset/eslint-plugin/rules/modules/report-module-load-effects.mts';
+import { askedRule } from '../../../typescript/preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
+
+const untypedNoComments = askedRule('no-comments');
+const untypedNoHandwrittenBoundaryGuard = askedRule('no-handwritten-boundary-guard');
+const untypedNoUnknownInDomain = askedRule('no-unknown-in-domain');
+const untypedReportModuleLoadEffects = askedRule('report-module-load-effects');
 
 function isRuleModule(candidate: unknown): candidate is Rule.RuleModule {
   return typeof candidate === 'object' && candidate !== null && 'create' in candidate;
@@ -248,19 +250,19 @@ const commonJs = [{ commonJsExports: true }];
 
 tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadEffects, {
   valid: [
-    { code: 'module.exports = { pad };', options: commonJs },
-    { code: 'module.exports.pad = pad;', options: commonJs },
-    { code: 'exports.pad = pad;', options: commonJs },
-    { code: 'exports.nested.pad = pad;', options: commonJs },
+    { code: 'module.exports = { pad: load() };', options: commonJs },
+    { code: 'module.exports.pad = load();', options: commonJs },
+    { code: 'exports.pad = load();', options: commonJs },
+    { code: 'exports.nested.pad = load();', options: commonJs },
   ],
   invalid: [
-    { code: 'module.exports = { pad };', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'module.exports = { pad: load() };', errors: [{ messageId: 'topLevelExpression' }] },
     {
-      code: 'module.exports = { pad };',
+      code: 'module.exports = { pad: load() };',
       options: [{ commonJsExports: false }],
       errors: [{ messageId: 'topLevelExpression' }],
     },
-    { code: 'exports.pad = pad;', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'exports.pad = load();', errors: [{ messageId: 'topLevelExpression' }] },
     { code: 'module.exports();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'module.exports += pad;',
@@ -272,6 +274,7 @@ tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadE
       options: commonJs,
       errors: [{ messageId: 'topLevelExpression' }],
     },
+    { code: 'exports = load();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     { code: 'exports = pad;', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'registry.exports = pad;',

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../normalize.mts';
+import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-report-only-')));
 const file = path.join(root, 'src/a.ts');
@@ -31,6 +32,9 @@ describe('report-only ESLint rules', () => {
   it.each([
     ['nitpicker/no-presence-truthiness', 'descriptive'],
     ['nitpicker/no-empty-every-signal', 'descriptive'],
+    ['nitpicker/no-full-list-for-early-answer', 'descriptive'],
+    ['nitpicker/no-key-list-lookup', 'descriptive'],
+    ['nitpicker/no-unordered-query', 'descriptive'],
     ['nitpicker/no-decided-condition', 'enforceable'],
   ])('classifies %s as %s', (ruleId, expected) => {
     expect(classificationOf(ruleId)).toBe(expected);
@@ -59,6 +63,21 @@ describe('long doc comment findings', () => {
       'enforceable',
     );
     expect(classificationOf('nitpicker/no-comments', 'Remove the comment.')).toBe('enforceable');
+  });
+});
+
+describe('cached promise findings', () => {
+  const messageOf = (id: 'kept' | 'stale' | 'keptPerKey') =>
+    String(ruleMessages('no-cached-rejection')[id]).replaceAll('{{name}}', 'this.users');
+
+  it('classifies a promise kept per key as descriptive', () => {
+    expect(classificationOf('nitpicker/no-cached-rejection', messageOf('keptPerKey'))).toBe(
+      'descriptive',
+    );
+  });
+
+  it.each(['kept', 'stale'] as const)('keeps the %s finding of one variable enforceable', (id) => {
+    expect(classificationOf('nitpicker/no-cached-rejection', messageOf(id))).toBe('enforceable');
   });
 });
 

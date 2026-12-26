@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { pathInside } from '../../review-rules/java-sources.mts';
 import {
   javaOutline,
   type Member,
@@ -7,33 +9,35 @@ import {
   collectionUseAllowed,
   enumsOf,
   holdsImmutables,
-  isPlainCollection,
 } from '../source-facts/collection-uses.mts';
-import { lastCode, offsetOfLine } from '../source-facts/java-model.mts';
+import { lastCode } from '../source-facts/java-model.mts';
 import { sourceIndex, type IndexRoots } from '../source-facts/source-index.mts';
 import { callsOf, classLiterals, madeNames, otherWords, type Place } from './code-references.mts';
 import { handsOff, lambdasOf, namedTypeAt, type LambdaBody } from './deferred-code.mts';
 import {
   annotationsOf,
   bodyStart,
-  declaresSeveral,
   hasSupertypes,
-  lombokTouches,
   memberHeader,
   namesOf,
   typeHeader,
   type Annotation,
   type Names,
 } from './java-type-names.mts';
+import { isPluginStartShape, isStartJobShape } from './plugin-hooks.mts';
+import { isMadeOnlyBy, writesConfiguredValue, writesOwnStatic } from './writes/static-writes.mts';
+import { INERT, fieldOffset, firstCode, isPlainPrivateField } from './writes/startup-fields.mts';
 
 /**
- * Which code of a project runs only during one-shot startup: a class's static initialisation, for
- * its own fields, and a start hook, a lone `@PostConstruct` on a plain Spring stereotype bean that
- * no source calls, constructs, extends, names by a class literal or lets `this` escape from, and
- * that hands no work to another thread. The Java preset docs list every condition.
+ * Which code of a project runs only during one-shot startup: a class's static initialisation and
+ * the private constructor of a class only that initialisation creates, for its own fields, and a
+ * start hook, either a Play 1 plugin's or application-start job's method or a lone
+ * `@PostConstruct` on a plain Spring stereotype bean that no source calls, constructs, extends,
+ * names by a class literal or lets `this` escape from, and that hands no work to another thread.
+ * The Java preset docs list every condition.
  */
 export type StartupFacts = {
-  /** Whether the code on the line runs only inside start hooks. */
+  /** Whether the line runs only at startup, or gives its field the value the settings hold. */
   readonly atStartup: (file: string, line: number) => boolean;
   /**
    * Whether the private static collection declared on the line, at the column when one is known,
@@ -74,12 +78,11 @@ const STEREOTYPES = new Set([
   'org.springframework.web.bind.annotation.RestControllerAdvice',
   'org.springframework.boot.autoconfigure.SpringBootApplication',
 ]);
-const INERT = new Set(['SuppressWarnings', 'Deprecated']);
 const ESCAPING_THIS = /(?<![\w$])this(?![\w$])(?!\s*\.)/u;
 const IDENTIFIER = /[\w$]+/gu;
 
-function contains(range: { start?: number; end?: number | undefined }, offset: number): boolean {
-  return Number(range.start) <= offset && offset <= Number(range.end);
+function contains(range: { start: number; end?: number | undefined }, offset: number): boolean {
+  return range.start <= offset && offset <= Number(range.end);
 }
 
 function isAny(annotation: Annotation, names: readonly string[] | ReadonlySet<string>): boolean {
@@ -112,7 +115,7 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
     !hasSupertypes(header) &&
     onType.some((annotation) => isAny(annotation, STEREOTYPES)) &&
     onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple)) &&
-    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !ESCAPING_THIS.test(facts.clean.slice(type.start, type.end)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }
@@ -122,7 +125,10 @@ function isStartHook(project: Project, facts: FileFacts, { type, member }: HookS
   if (known !== undefined) {
     return known;
   }
-  const hook = isHookShape(facts, type, member) && !reachedByCode(project, facts, { type, member });
+  const hook =
+    [isHookShape, isPluginStartShape, isStartJobShape].some((shape) =>
+      shape(facts, type, member),
+    ) && !reachedByCode(project, facts, { type, member });
   project.hooks.set(member, hook);
   return hook;
 }
@@ -138,13 +144,34 @@ function isStaticInitializer(member: Member): boolean {
   return member.kind === 'static-block' || (member.kind === 'field' && member.isStatic);
 }
 
+function inOwnInitializer(facts: FileFacts, type: OutlineType, offset: number): boolean {
+  const member = type.members.find((candidate) => contains(candidate, offset));
+  return (
+    namedTypeAt(facts.types, offset) === type &&
+    member !== undefined &&
+    isStaticInitializer(member) &&
+    !isOutsideBody(facts, member, offset)
+  );
+}
+
+function isOnlyInstanceConstructor(facts: FileFacts, type: OutlineType, member: Member): boolean {
+  return (
+    member.kind === 'constructor' &&
+    isMadeOnlyBy(facts, type, (offset) => inOwnInitializer(facts, type, offset))
+  );
+}
+
+function runsAtInitialization(facts: FileFacts, type: OutlineType, member: Member): boolean {
+  return isStaticInitializer(member) || isOnlyInstanceConstructor(facts, type, member);
+}
+
 function ownerOf(project: Project, facts: FileFacts, offset: number): Owner | undefined {
   const type = namedTypeAt(facts.types, offset);
   const member = type?.members.find((candidate) => contains(candidate, offset));
   if (type === undefined || member === undefined || isOutsideBody(facts, member, offset)) {
     return undefined;
   }
-  if (isStaticInitializer(member)) {
+  if (runsAtInitialization(facts, type, member)) {
     return type;
   }
   return member.kind === 'method' && isStartHook(project, facts, { type, member })
@@ -185,38 +212,6 @@ function projectOf(roots: IndexRoots): Project {
   };
 }
 
-function firstCode(clean: string, line: number): number {
-  const start = offsetOfLine(clean, line);
-  const found = clean.slice(start).search(/\S/u);
-  return found === -1 ? start : start + found;
-}
-
-function fieldOffset(facts: FileFacts, line: number, column: number | undefined) {
-  const start = offsetOfLine(facts.clean, line);
-  if (column !== undefined) {
-    return start + column - 1;
-  }
-  const end = facts.clean.indexOf('\n', start);
-  const starting = facts.types
-    .flatMap((type) => type.members.filter((member) => member.kind === 'field'))
-    .map((field) => field.start + Math.max(0, facts.clean.slice(field.start).search(/\S/u)))
-    .filter((at) => at >= start && (end === -1 || at < end));
-  return starting.length > 1 ? undefined : firstCode(facts.clean, line);
-}
-
-function isPlainPrivateField(
-  { facts, type, field }: { facts: FileFacts; type: OutlineType; field: Member },
-  header: string,
-): boolean {
-  return (
-    /\bprivate\b/u.test(header) &&
-    !declaresSeveral(facts.clean, field) &&
-    isPlainCollection(facts.clean.slice(bodyStart(facts.clean, field), field.end)) &&
-    annotationsOf(header, facts.names).every((annotation) => INERT.has(annotation.simple)) &&
-    !lombokTouches(facts.clean, facts.names, type)
-  );
-}
-
 function filledAtStartup(project: Project, facts: FileFacts, offset: number): boolean {
   const type = namedTypeAt(facts.types, offset);
   const field = type?.members.find((member) => member.kind === 'field' && contains(member, offset));
@@ -254,8 +249,18 @@ function startupFacts(roots: IndexRoots): StartupFacts {
         return false;
       }
       const first = firstCode(facts.clean, line);
-      const last = lastCode(facts.clean, line);
-      return [first, last].every((offset) => ownerOf(project, facts, offset) === HOOK);
+      const type = namedTypeAt(facts.types, first);
+      const owners = [first, lastCode(facts.clean, line)].map((at) => ownerOf(project, facts, at));
+      return (
+        owners.every((owner) => owner === HOOK) ||
+        (type !== undefined &&
+          ((owners.every((owner) => owner === type) && writesOwnStatic(facts, { type, line })) ||
+            writesConfiguredValue(
+              facts,
+              readFileSync(pathInside(roots.projectRoot, file), 'utf8'),
+              { type, line },
+            )))
+      );
     },
     mutatedOnlyAtStartup(file, line, column) {
       const facts = project.files.get(file);

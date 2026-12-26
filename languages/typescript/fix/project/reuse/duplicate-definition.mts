@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { required } from '../../../../../shared/values/required.mts';
 import { importSpecifier } from '../imports/retarget.mts';
 import { withProject } from '../model/project-model.mts';
 import type {
@@ -9,19 +10,22 @@ import type {
   ProjectRecipe,
   ReplaceEdit,
 } from '../typed/project-types.mts';
-import { declined, verifyEdits } from '../typed/project-views.mts';
-import { projectGraph } from '../typed/reuse-views.mts';
+import { declined } from '../edits/text-edits.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
+import { projectGraph } from '../model/project-graph.mts';
 import type { ProjectGraph, ToolFinding } from '../typed/reuse-views.mts';
-import { reachable } from './reachable.mts';
-import { reuseFindingsFor } from './reuse-findings.mts';
+import { reachable } from '../graph/reachable.mts';
+import { findingLine, reuseFindingsFor } from './reuse-findings.mts';
 import { declarationOf, exportKeywordEdit, importInsertion, removalEdit } from './declarations.mts';
 import type { Declaration } from './declarations.mts';
+
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
 
 const RULE = 'duplicate-definition';
 
 type Canonical = { readonly path: string; readonly declaration: Declaration };
 
-function canonicalOf(
+export function canonicalOf(
   project: Project,
   copies: readonly string[],
   symbol: string,
@@ -47,8 +51,8 @@ function importLine({
   readonly specifier: string;
 }): string {
   return kind === 'type'
-    ? `import type { ${symbol} } from '${specifier}';`
-    : `import { ${symbol} } from '${specifier}';`;
+    ? `import type { ${symbol} } from ${quoted(specifier, "'")};`
+    : `import { ${symbol} } from ${quoted(specifier, "'")};`;
 }
 
 function replacementEdits({
@@ -92,27 +96,19 @@ function declineReason(
   return covered ? undefined : 'a copy sits in a file --fix does not cover';
 }
 
-function exportEdits(project: Project, canonical: Canonical): ReplaceEdit[] {
+function exportEdits(canonical: Canonical): ReplaceEdit[] {
   return canonical.declaration.exported
     ? []
     : [
         exportKeywordEdit(
           canonical.path,
-          sourceFileOf(project, canonical.path),
+          canonical.declaration.statement.getSourceFile(),
           canonical.declaration.statement,
         ),
       ];
 }
 
-function sourceFileOf(project: Project, path: string): TypeScript.SourceFile {
-  const sourceFile = project.sourceFile(path);
-  if (sourceFile === undefined) {
-    throw new TypeError(`${path} is not part of the project`);
-  }
-  return sourceFile;
-}
-
-function copyEdits(
+export function copyEdits(
   context: FixContext,
   project: Project,
   {
@@ -130,13 +126,13 @@ function copyEdits(
   if (reason !== undefined) {
     return declined(reason);
   }
-  const sourceFile = sourceFileOf(project, path);
+  const sourceFile = own.statement.getSourceFile();
   const specifier = importSpecifier(project, path, canonical.path);
   const line = importLine({ kind: own.kind, symbol, specifier });
   const reexport = own.kind === 'type' ? `export type { ${symbol} };` : `export { ${symbol} };`;
   const edits = [
     ...replacementEdits({ path, sourceFile, own, line, reexport }),
-    ...exportEdits(project, canonical),
+    ...exportEdits(canonical),
   ];
   const unsafe = verifyEdits(context, project, edits);
   return unsafe === undefined ? { edits } : declined(unsafe);
@@ -151,20 +147,21 @@ export const duplicateDefinitionRecipe: ProjectRecipe = {
   plan(context) {
     const changed = new Set(context.files.map(({ path }) => path));
     const found = reuseFindingsFor(context, RULE);
+    const copiesOf = Map.groupBy(found, ({ identity }) => identity);
     return withProject(context, (project) => {
       const graph = projectGraph(project);
       const fixes: ProjectFix[] = [];
       const notes: string[] = [];
       for (const finding of found.filter(({ path }) => changed.has(path))) {
-        const copies = found
-          .filter(({ identity }) => identity === finding.identity)
-          .map(({ path }) => path);
+        const copies = required(copiesOf.get(finding.identity), 'copies of the finding').map(
+          ({ path }) => path,
+        );
         const canonical = canonicalOf(project, copies, finding.symbol);
         if (canonical === undefined || canonical.path === finding.path) {
           continue;
         }
         const planned = copyEdits(context, project, { finding, canonical, graph });
-        const line = finding.location?.line ?? 1;
+        const line = findingLine(finding);
         if (planned.edits === undefined) {
           notes.push(`--fix left ${finding.path}:${String(line)} ${RULE}: ${planned.declined}`);
         } else {

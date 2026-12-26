@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
-import { PRESETS, PRESET_TITLES } from '../../../shared/reference/entry.mts';
+import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
+import { PRESETS, presetTitle } from '../../../shared/reference/entry.mts';
 import {
   entryFacts,
   entryLinks,
@@ -26,7 +26,9 @@ import { chainOf } from '../../../shared/traversal.mts';
 import { applyDisable, readConfigFile } from '../../configuration/config.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { withLanguages } from '../../languages/language-table.mts';
+import { summaryLine } from './summary-line.mts';
 import { docsRootUrl } from '../../../shared/messages/docs-url.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
 import { analyzersOf } from '../../../shared/values/analyzers.mts';
 import type { ExitCode, TextOutput } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -44,10 +46,11 @@ type ReferenceCli = {
 
 type RulesOptions = { preset?: string; tool?: string; fixable: boolean; labels: string[] };
 
+type RulesProperty = 'preset' | 'tool' | 'label';
+
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE = `Usage: nitpicker rules [--preset <${PRESETS.join('|')}>] [--tool <name>] [--label <label>]... [--fixable]\n`;
 const DEFAULT_PRESET = 'typescript';
-const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/su;
 const INDENT = '  ';
 const CHECKS_PAGE = 'checks';
 const CHECKS_CATALOG = 'spec/checks.md';
@@ -100,7 +103,10 @@ function explained({ index, root }: Reference, name: string): string[] {
   return rules.length === 0 ? [] : [categoryText(name, rules, root)];
 }
 
-export function runExplainCommand({ commandArguments, stdout, stderr }: ReferenceCli): number {
+export function runExplainCommand(
+  { commandArguments, stdout, stderr }: ReferenceCli,
+  docsRoot: () => string | undefined = docsRootUrl,
+): number {
   if (commandArguments.includes('--help')) {
     stdout.write(EXPLAIN_USAGE);
     return 0;
@@ -112,10 +118,10 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
     stderr.write(EXPLAIN_USAGE);
     return 2;
   }
-  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRootUrl() };
+  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRoot() };
   const index = reference.index;
   const texts = new Map(commandArguments.map((name) => [name, explained(reference, name)]));
-  const unknown = commandArguments.filter((name) => (texts.get(name) ?? []).length === 0);
+  const unknown = commandArguments.filter((name) => texts.get(name)?.length === 0);
   stdout.write([...texts.values()].flat().join('\n'));
   for (const name of unknown) {
     const closest = closestIds(index, name);
@@ -127,7 +133,7 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
   return unknown.length === 0 ? 0 : 1;
 }
 
-const RULES_OPTIONS: ReadonlyMap<string, 'preset' | 'tool' | 'label'> = new Map([
+const RULES_OPTIONS: ReadonlyMap<string, RulesProperty> = new Map([
   ['--preset', 'preset'],
   ['--tool', 'tool'],
   ['--label', 'label'],
@@ -143,6 +149,14 @@ function splitOption(argument: string): readonly [string, string | undefined] {
   return equals === -1
     ? [argument, undefined]
     : [argument.slice(0, equals), argument.slice(equals + 1)];
+}
+
+function storeValue(options: RulesOptions, property: RulesProperty, value: string): void {
+  if (property === 'label') {
+    options.labels.push(value);
+  } else {
+    options[property] = value;
+  }
 }
 
 function applyRulesOption(
@@ -163,11 +177,7 @@ function applyRulesOption(
   if (value === undefined || value === '' || value.startsWith('--')) {
     return `nitpicker: ${flag} requires a value.\n${RULES_USAGE}`;
   }
-  if (property === 'label') {
-    options.labels.push(value);
-  } else {
-    options[property] = value;
-  }
+  storeValue(options, property, value);
   return undefined;
 }
 
@@ -212,11 +222,6 @@ function reportsFor(names: readonly string[] | undefined, enabled: ReadonlySet<s
   return names !== undefined && (names.length === 0 || names.some((name) => enabled.has(name)));
 }
 
-function summaryLine(entry: RuleEntry, root: string | undefined): string {
-  const sentence = FIRST_SENTENCE.exec(entry.summary)?.[0] ?? entry.summary;
-  return `${entry.id}  ${plainText(sentence.replaceAll(/\s+/gu, ' '), root)}`;
-}
-
 function listedEntries(
   preset: string,
   config: NitpickerConfig,
@@ -235,7 +240,7 @@ function listedEntries(
       (entry) => tool === undefined || [entry.tool, ...(entry.findingTools ?? [])].includes(tool),
     )
     .filter((entry) => !fixable || FIXABLE_STATUSES.has(fixStatusIn(entry, preset)))
-    .filter((entry) => filter === undefined || matchesFilter(entry.labels ?? [], filter));
+    .filter((entry) => filter === undefined || matchesFilter(textsOf(entry.labels), filter));
 }
 
 function rulesPreset(
@@ -245,15 +250,13 @@ function rulesPreset(
   const configRoot = configRootFrom(realpathSync(currentProjectRoot ?? process.cwd()));
   const config: NitpickerConfig = configRoot === undefined ? {} : readConfigFile(configRoot);
   const preset = options.preset ?? config.preset ?? DEFAULT_PRESET;
-  if (!PRESETS.includes(preset)) {
-    throw configError(`unknown preset "${preset}". Presets: ${PRESETS.join(', ')}`);
-  }
   return { preset, config };
 }
 
 function ruleLine(entry: RuleEntry, preset: string, fixable: boolean): string {
   const line = summaryLine(entry, docsRootUrl());
-  return fixable ? `${line} [${FIXABLE_STATUSES.get(fixStatusIn(entry, preset)) ?? ''}]` : line;
+  const status = fixable ? FIXABLE_STATUSES.get(fixStatusIn(entry, preset)) : undefined;
+  return status === undefined ? line : `${line} [${status}]`;
 }
 
 function rulesText(
@@ -264,7 +267,7 @@ function rulesText(
   const filter = labelFilter(labels);
   const labeled = filter === undefined ? '' : ` labeled ${filterText(filter)}`;
   return (
-    `${PRESET_TITLES[preset] ?? preset} preset: ${String(listed.length)} ${fixable ? 'fixable ' : ''}rules${labeled}. ` +
+    `${presetTitle(preset)} preset: ${String(listed.length)} ${fixable ? 'fixable ' : ''}rules${labeled}. ` +
     'nitpicker explain <tool/rule> describes one.\n' +
     listed.map((entry) => `${ruleLine(entry, preset, fixable)}\n`).join('')
   );

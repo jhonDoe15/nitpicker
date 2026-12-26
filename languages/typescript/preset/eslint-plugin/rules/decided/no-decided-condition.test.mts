@@ -1,12 +1,11 @@
 import { decidedTester } from './test-support/decided-tester.mts';
-import { rule } from './no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 
 const declarations =
   'declare const user: { active: boolean } | undefined; declare function load(): void;\n';
 
-tester.run('no-decided-condition', rule, {
+tester.run('no-decided-condition', {
   valid: [
     'export function f(count: number) { if (count > 10) return "many"; if (count > 5) return "some"; return "few"; }',
     'export function f(count: number) { if (count > 10) return 1; count = count * 2; if (count > 20) return 2; return 0; }',
@@ -55,6 +54,16 @@ tester.run('no-decided-condition', rule, {
     typed(
       'export function f(kind: string) { if (kind === "a") { return kind === "b" ? 1 : 2; } return 0; }',
       [error('alwaysFalse', 'kind === "b"', 'it is inside the `if (kind === "a")` on line 1')],
+    ),
+    typed(
+      'declare function reset(): boolean; export function f(o: { n: number }) { return o.n === 1 ? (o.n === 1 || reset()) && o.n === 1 : false; }',
+      [
+        error(
+          'alwaysTrue',
+          'o.n === 1 || reset()',
+          'it is in the true branch of the conditional `o.n === 1` on line 1',
+        ),
+      ],
     ),
   ],
 });

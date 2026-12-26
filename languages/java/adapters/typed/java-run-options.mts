@@ -1,3 +1,4 @@
+import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
 import type { JavaEnvironment, JavaFinding, JavaPolicy, JavaSpawn } from './java-values.mts';
 import { fieldOf, numberOr } from '../../../../shared/values/readers.mts';
 
@@ -21,14 +22,14 @@ export type JavaRunOptions = {
   readonly reportDirectory?: string | undefined;
   readonly warn?: Writer | undefined;
   readonly resolveOverlaps?:
-    ((findings: readonly JavaFinding[]) => readonly JavaFinding[]) | undefined;
+    ((findings: readonly TrackedFinding[]) => readonly TrackedFinding[]) | undefined;
 };
 export type JavaReport = {
   readonly findings: readonly JavaFinding[];
   readonly imports: unknown;
   readonly testsFailures?: unknown;
   readonly notAffected?: unknown;
-  readonly runNotes?: readonly { readonly tool: string; readonly message: string }[];
+  readonly runNotes: readonly { readonly tool: string; readonly message: string }[];
 };
 
 export function budgetOf(value: unknown): TimeBudget {

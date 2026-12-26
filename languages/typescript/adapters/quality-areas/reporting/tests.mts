@@ -1,14 +1,14 @@
 import path from 'node:path';
 import type { Finding } from '../../static-checks/shared.mts';
-import { hash } from '../typed/repository.mts';
 import type * as Report from '../typed/reporting.mts';
+import { metricFindings } from '../typed/reporting.mts';
 import {
-  branchCoverageFindings,
-  metricFindings,
-  mutantFindings,
+  hash,
   occurrenceCounter,
   positiveInteger,
-} from '../typed/reporting.mts';
+} from '../../../../../shared/rules/finding-parts.mts';
+import { branchCoverageFindings } from '../../../../../shared/rules/test-quality/branch-coverage.mts';
+import { mutantFindings } from '../../../../../shared/rules/test-quality/mutation.mts';
 import type { Mutant, MutationReport } from '../typed/mutation.mts';
 export { crapUnknownMessage, normalizeCrap } from './crap/crap-findings.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -176,11 +176,7 @@ function neutralMutant(
   mutant: Partial<Mutant>,
   { filePath, status, nextOccurrence }: Report.MutantSite,
 ): Report.NeutralMutant {
-  const semanticIdentity = [
-    mutant.mutatorName ?? 'unknown',
-    hash(mutant.replacement ?? ''),
-    mutant.sourceHash ?? hash(filePath),
-  ].join('|');
+  const semanticIdentity = semanticIdentityOf(mutant, filePath);
   const occurrence = nextOccurrence(`${filePath}\0${status}\0${semanticIdentity}`);
   return {
     path: filePath,
@@ -190,10 +186,34 @@ function neutralMutant(
     ...(status === 'Ignored' ? { hiddenByComment: true } : {}),
     label: mutant.mutatorName ?? 'mutant',
     ...(mutant.functionName === undefined ? {} : { symbol: mutant.functionName }),
+    ...mutantPosition(mutant),
+    ...mutantTexts(mutant),
+  };
+}
+
+function semanticIdentityOf(mutant: Partial<Mutant>, filePath: string): string {
+  return [
+    mutant.mutatorName ?? 'unknown',
+    hash(mutant.replacement ?? ''),
+    mutant.sourceHash ?? hash(filePath),
+  ].join('|');
+}
+
+function mutantPosition(
+  mutant: Partial<Mutant>,
+): Pick<Report.NeutralMutant, 'line'> & { readonly column?: number | undefined } {
+  const column = mutant.location?.start?.column;
+  return {
     line: mutant.location?.start?.line,
-    ...(positiveInteger(mutant.location?.start?.column) === undefined
-      ? {}
-      : { column: mutant.location?.start?.column }),
+    ...(positiveInteger(column) === undefined ? {} : { column }),
+  };
+}
+
+function mutantTexts(mutant: Partial<Mutant>): {
+  readonly original?: string;
+  readonly replacement?: string;
+} {
+  return {
     ...(typeof mutant.original === 'string' && mutant.original.length > 0
       ? { original: mutant.original }
       : {}),

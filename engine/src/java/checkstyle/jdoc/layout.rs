@@ -19,7 +19,7 @@ pub fn content_location(doc: &Doc, report: &mut Report) {
     };
     // Checkstyle ends the first line at `\n`, so a lone `\r` after the opening joins the next line to it.
     let written = doc.file.as_written(doc.comment.start + 3..doc.comment.end - 2);
-    let first = written.split('\n').position(|line| content(line));
+    let first = written.split('\n').position(content);
     if first.is_none_or(|index| index == 1) {
         return;
     }
@@ -51,9 +51,7 @@ fn leading_asterisks(doc: &Doc, report: &mut Report) {
         if trimmed.starts_with('*') {
             let level = expanded(full, line.len() - trimmed.len()) + 1;
             if level != expected {
-                let text = format!(
-                    "Leading asterisk has incorrect indentation level {level}, expected is {expected}."
-                );
+                let text = format!("Leading asterisk has incorrect indentation level {level}, expected is {expected}.");
                 report.at(
                     number,
                     Some(line.len() - trimmed.len()),
@@ -65,9 +63,7 @@ fn leading_asterisks(doc: &Doc, report: &mut Report) {
             let full_trimmed = full.trim_start_matches([' ', '\t', '\u{c}']);
             let level = expanded(full, full.len() - full_trimmed.len()) + 1;
             if level != expected {
-                let text = format!(
-                    "Leading asterisk has incorrect indentation level {level}, expected is {expected}."
-                );
+                let text = format!("Leading asterisk has incorrect indentation level {level}, expected is {expected}.");
                 report.at(
                     number,
                     Some(full.len() - full_trimmed.len()),

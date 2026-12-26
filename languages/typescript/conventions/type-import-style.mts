@@ -1,5 +1,5 @@
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { codeLines, winner } from './typed/measure-views.mts';
+import { codeLines, winner } from './layout-measures.mts';
 
 const TYPE_FILES = ['**/*.{ts,tsx,mts,cts}'];
 const SEPARATE_IMPORT = /^\s*import\s+type\s+(?!from\b)[\w${*]/;
@@ -30,7 +30,7 @@ function typeImportStyle(text: string): string | undefined {
   const lines = codeLines(text);
   const separate = lines.filter((line) => SEPARATE_IMPORT.test(line)).length;
   const inline = [...lines.join('\n').matchAll(NAMED_IMPORT)].filter(({ 1: specifiers }) =>
-    INLINE_SPECIFIER.test(specifiers ?? ''),
+    INLINE_SPECIFIER.test(String(specifiers)),
   ).length;
   return winner({ separate, inline });
 }

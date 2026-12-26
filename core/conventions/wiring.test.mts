@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe('conventions in a run', () => {
-  it('prints what a Java comparison follows', () => {
+  it('prints what a Java comparison follows', async () => {
     const { root } = createGitRepository({
       'nitpicker.config.json': '{ "preset": "java" }\n',
       'build.gradle': "plugins { id 'java' }\n",
@@ -49,7 +49,7 @@ describe('conventions in a run', () => {
     outputs.push(reports);
     let out = '';
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: ['--base', 'main', '--output', reports],
       environment: { NO_COLOR: '1' },
       currentProjectRoot: root,
@@ -68,7 +68,7 @@ describe('conventions in a run', () => {
     );
   });
 
-  it('reports a config error before measuring anything', () => {
+  it('reports a config error before measuring anything', async () => {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-conventions-no-git-')));
     outputs.push(root);
     writeFileSync(
@@ -78,7 +78,7 @@ describe('conventions in a run', () => {
     writeFileSync(path.join(root, 'build.gradle'), '');
     let errors = '';
 
-    const exitCode = runCli({
+    const exitCode = await runCli({
       arguments_: [],
       environment: {},
       currentProjectRoot: root,

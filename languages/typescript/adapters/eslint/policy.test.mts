@@ -1,0 +1,129 @@
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
+import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import {
+  installPolicyFiles,
+  linkDependencies,
+  removeDependencyLinks,
+  restorePolicyFiles,
+} from './policy.mts';
+
+const temporaryDirectory = realDirectoryMaker(afterAll);
+
+function roots() {
+  const dependencyRoot = temporaryDirectory('nitpicker-dependencies-');
+  const project = temporaryDirectory('nitpicker-policy-project-');
+  return { dependencyRoot, project, link: path.join(project, 'node_modules') };
+}
+
+describe('the TypeScript config typescript-eslint reads', () => {
+  it('leaves out an option only TypeScript 7 knows', () => {
+    const projectRoot = temporaryDirectory('nitpicker-policy-config-');
+    writeFileSync(
+      path.join(projectRoot, 'tsconfig.json'),
+      '{ "compilerOptions": { "checkers": 4, "jsxImportSource": "kept" } }',
+    );
+    const installed = installPolicyFiles({
+      policyFiles: ['languages/typescript/preset/defaults/tsconfig.quality.json'],
+      policyRoot: PACKAGE_ROOT,
+      projectRoot,
+    });
+
+    const text = installed.map(({ targetPath }) => readFileSync(targetPath, 'utf8')).join('');
+    restorePolicyFiles(installed);
+
+    const compilerOptions = fieldsOf(fieldOf(parseJson(text), 'compilerOptions'));
+    expect(compilerOptions['jsxImportSource']).toBe('kept');
+    expect(Object.keys(compilerOptions)).not.toContain('checkers');
+  });
+});
+
+describe('a policy file the project layout does not change', () => {
+  it('is installed with the text it has in the policy', () => {
+    const policyRoot = temporaryDirectory('nitpicker-plain-policy-');
+    const projectRoot = temporaryDirectory('nitpicker-plain-project-');
+    writeFileSync(path.join(policyRoot, 'rules.txt'), 'as written\n');
+
+    const installed = installPolicyFiles({
+      policyFiles: ['rules.txt'],
+      policyRoot,
+      projectRoot,
+    });
+    const written = installed.map(({ targetPath }) => [
+      targetPath,
+      readFileSync(targetPath, 'utf8'),
+    ]);
+    restorePolicyFiles(installed);
+
+    expect(written).toEqual([
+      [path.join(projectRoot, '.nitpicker-diff-policy-0.txt'), 'as written\n'],
+    ]);
+  });
+});
+
+describe('linking the dependencies of the analyzers', () => {
+  it('links a root once and removes only that link', () => {
+    const { dependencyRoot, project, link } = roots();
+
+    const linked = linkDependencies({ dependencyRoot, roots: [project, project] });
+
+    expect(linked).toEqual([{ linkPath: link, dependencyRoot }]);
+    expect(readlinkSync(link)).toBe(dependencyRoot);
+    removeDependencyLinks(linked);
+    expect(() => lstatSync(link)).toThrow(/^ENOENT/u);
+  });
+
+  it.each([
+    [
+      'a prepared folder',
+      (link: string) => {
+        mkdirSync(link);
+      },
+    ],
+    [
+      'the expected link',
+      (link: string, target: string) => {
+        symlinkSync(target, link);
+      },
+    ],
+  ])('leaves %s in place', (_name, prepare) => {
+    const { dependencyRoot, project, link } = roots();
+    prepare(link, dependencyRoot);
+
+    expect(linkDependencies({ dependencyRoot, roots: [project] })).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a file',
+      (link: string) => {
+        writeFileSync(link, '');
+      },
+    ],
+    [
+      'a link elsewhere',
+      (link: string) => {
+        symlinkSync(path.dirname(link), link);
+      },
+    ],
+  ])('refuses to replace %s and takes back what it linked', (_name, prepare) => {
+    const { dependencyRoot, project, link } = roots();
+    const first = temporaryDirectory('nitpicker-policy-first-');
+    prepare(link);
+
+    expect(() => linkDependencies({ dependencyRoot, roots: [first, project] })).toThrow(
+      new Error(`Refusing to replace existing dependencies at ${link}`),
+    );
+    expect(() => lstatSync(path.join(first, 'node_modules'))).toThrow(/^ENOENT/u);
+  });
+});

@@ -1,0 +1,342 @@
+import { rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findingsSchemaErrors } from '../../../../core/diff/comparison/test-support/findings-schema-check.mts';
+import { maskedDiagnostics } from '../../../../core/diff/reporting/test-support/output-expectations.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import {
+  createCleanProject,
+  git,
+  readReport,
+  runNitpicker,
+  runSnapshot as snapshotRun,
+  useCleanProjects,
+} from '../../../typescript/preset/clean-projects/test-support/clean-project.mts';
+
+const fixtureRoot = path.join(import.meta.dirname, '../fixtures/js-clean');
+const FIXTURE_TIMEOUT_MS = 300_000;
+const UNKNOWN_FOLDER_ADVICE =
+  'Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), ' +
+  'in shared/ when several features need it, or in the composition root. ' +
+  'An exception fits only when this folder is deliberate.';
+const UNUSED_ADVICE =
+  'Nothing imports it. Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`.';
+const unused = (file: string, advice = '') =>
+  `    Unused file: src/main/${file}. ${advice}[dead-code/files]`;
+const outsideLayout = (folder: string, line: number, advice = '') =>
+  `line ${String(line)}: '${folder}/' is not a layer of this layout. ${advice}[eslint-lint/nitpicker/no-unknown-main-folder]`;
+const wholeFile = (file: string) => [
+  `  src/main/${file}`,
+  `    ${outsideLayout(textOf(file.split('/')[0]), 1)}`,
+  unused(file),
+];
+const PLANTED_OUTPUT = [
+  '',
+  'Quality snapshot summary',
+  '✖ 31 enforceable findings',
+  '  by area: format 3 · types 1 · lint 26 · structure 1',
+  '  by label: bug 2 · simplification 11 · maintainability 13 · style 6 (focus with --label <label>)',
+  '  src/main/features/greeting/domain/typed.js',
+  "    line 9: Argument of type 'number' is not assignable to parameter of type 'string'. [typescript-typecheck/TS2345]",
+  unused('features/greeting/domain/typed.js', `${UNUSED_ADVICE} `),
+  '  src/main/billing/adapters/charge.js',
+  unused('billing/adapters/charge.js'),
+  '    charge (lines 5-7)',
+  `      ${outsideLayout('billing', 5, `${UNKNOWN_FOLDER_ADVICE} `)}`,
+  ...wholeFile('billing/index.js'),
+  '  src/main/dup/a.js',
+  unused('dup/a.js'),
+  '    summarizeA (lines 5-16)',
+  `      ${outsideLayout('dup', 5)}`,
+  '      line 5: This code repeats src/main/dup/b.js:5 (12 lines). Keep one copy and call it from both places. If the repetition is intended, add src/main/dup/a.js or src/main/dup/b.js to "exclude" in nitpicker.config.json. [duplicates/duplicate-clone]',
+  '  src/main/dup/b.js',
+  unused('dup/b.js'),
+  '    summarizeB (lines 5-16)',
+  `      ${outsideLayout('dup', 5)}`,
+  ...['format/messy.cjs', 'format/messy.js', 'format/unformatted.ts'].flatMap(wholeFile),
+  '  src/main/lint/banned.js',
+  unused('lint/banned.js'),
+  '    keep (lines 6-8)',
+  `      ${outsideLayout('lint', 6)}`,
+  '      line 6: Unsafe use of the `any` value `value` in keep: it affects 1 place. Give the value a JSDoc type at its source (`@param {string} name`, `@returns {Type}`, `@type {Type}`), or read fields of a legacy `any` value through one reader function whose parameter is `{unknown}` and that returns a typed object. [eslint-lint/@typescript-eslint/no-unsafe-member-access]',
+  ...wholeFile('lint/mode.ts'),
+  '  src/main/orders/place.js',
+  `    ${outsideLayout('orders', 1)}`,
+  '    Import src/main/billing/adapters/charge.js through src/main/billing/index.js (runtime). [entry-points/public-alternative-bypass]',
+  unused('orders/place.js'),
+  '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
+  '  style: 6 findings from 4 rules, folded (list them with --label style or --details)',
+  'By analyzer:',
+  '  eslint-lint: 14 enforceable, 0 descriptive',
+  '  entry-points: 1 enforceable, 0 descriptive',
+  '  prettier-format: 3 enforceable, 0 descriptive',
+  '  typescript-typecheck: 1 enforceable, 0 descriptive',
+  '  duplicates: 1 enforceable, 2 descriptive',
+  '  dead-code: 11 enforceable, 0 descriptive',
+  'Ran only: eslint-lint, entry-points, prettier-format, typescript-typecheck, duplicates, dead-code. ' +
+    'Run nitpicker without --analyzer before you finish.',
+  'Full diagnostics: <path>',
+  '',
+].join('\n');
+const FAILING_COVERAGE_OUTPUT = [
+  '',
+  'Quality snapshot summary',
+  '✖ 1 test fails; coverage, CRAP and mutation were skipped. Fix the tests and rerun:',
+  "  test/failing.test.js:5 > fails on purpose: AssertionError: expected 'greeted' to be 'empty-name' // Object.is equality",
+  'No enforceable findings in the checks that ran.',
+  'By analyzer:',
+  '  1 analyzer ran clean',
+  'Ran only: coverage. Run nitpicker without --analyzer before you finish.',
+  'Full diagnostics: <path>',
+  '',
+].join('\n');
+
+const duplicatedBody = (name: string) => `/**
+ * @param {readonly number[]} values
+ * @returns {number}
+ */
+export function ${name}(values) {
+  let total = 0;
+  const squares = [];
+  for (const value of values) {
+    total += value;
+    squares.push(value * value);
+  }
+  const mean = values.length === 0 ? 0 : total / values.length;
+  const spread = squares.reduce((sum, square) => sum + Math.abs(square - mean), 0);
+  const ranked = values.map((value, index) => value * (index + 1) + spread);
+  return ranked.reduce((sum, value) => sum + value, mean);
+}
+`;
+
+const plantedProblems = {
+  'src/main/features/greeting/domain/typed.js': `/**
+ * @param {string} name
+ * @returns {number}
+ */
+export function nameLength(name) {
+  return name.length;
+}
+
+export const wrong = nameLength(1);
+`,
+  'src/main/format/messy.js': 'export const   messy={a:1,b:2}\n',
+  'src/main/format/messy.cjs': 'module.exports={a:1}\n',
+  'src/main/format/unformatted.ts': 'export const   messy:number=1\n',
+  'src/main/lint/mode.ts': 'export enum Mode {\n  On,\n}\n',
+  'src/main/billing/adapters/charge.js': `/**
+ * @param {number} cents
+ * @returns {number}
+ */
+export function charge(cents) {
+  return cents + 1;
+}
+`,
+  'src/main/billing/index.js': "export { charge } from './adapters/charge.js';\n",
+  'src/main/orders/place.js': `import { charge } from '../billing/adapters/charge.js';
+
+/**
+ * @param {number} cents
+ * @returns {number}
+ */
+export function place(cents) {
+  return charge(cents) + 1;
+}
+`,
+  'src/main/dup/a.js': duplicatedBody('summarizeA'),
+  'src/main/dup/b.js': duplicatedBody('summarizeB'),
+  'src/main/lint/banned.js': `/**
+ * Keeps the value.
+ * @param {any} value
+ * @returns {string | null}
+ */
+export function keep(value) {
+  return value;
+}
+
+var legacyCounter = 1;
+export const counter = legacyCounter;
+`,
+};
+
+describe('the js-clean fixture project', () => {
+  const projects = useCleanProjects(process.env);
+
+  function createProject(files: Record<string, string> = {}) {
+    return projects.createProject({ fixtureRoot, name: 'js-clean', files });
+  }
+
+  async function runSnapshot(root: string, extraArguments: string[] = []) {
+    const result = await snapshotRun(root, extraArguments);
+    return { ...result, findings: listOf(result.findings).map(fieldsOf) };
+  }
+
+  it('has `nitpicker init` write exactly the config the full run uses', async () => {
+    const root = createProject();
+    rmSync(path.join(root, 'nitpicker.config.json'));
+
+    const init = await runNitpicker(root, ['init']);
+
+    expect(init.exitCode).toBe(0);
+    expect(git(root, process.env, 'status', '--porcelain').toString()).toBe('');
+  });
+
+  describe('the analyzers that could not read JavaScript', () => {
+    it('each report a problem planted in .js and .cjs files', async () => {
+      const root = createProject(plantedProblems);
+
+      const { exitCode, stdoutText, summary, findings } = await runSnapshot(root, [
+        '--analyzer',
+        'typescript-typecheck',
+        '--analyzer',
+        'prettier-format',
+        '--analyzer',
+        'duplicates',
+        '--analyzer',
+        'entry-points',
+        '--analyzer',
+        'dead-code',
+        '--analyzer',
+        'eslint-lint',
+      ]);
+
+      expect(
+        listOf(fieldOf(summary, 'tools'))
+          .map((tool) => textOf(fieldOf(tool, 'name')))
+          .sort(),
+      ).toEqual([
+        'dead-code',
+        'duplicates',
+        'entry-points',
+        'eslint-lint',
+        'prettier-format',
+        'typescript-typecheck',
+      ]);
+      expect(maskedDiagnostics(stdoutText)).toBe(PLANTED_OUTPUT);
+      expect(findingsSchemaErrors(findings)).toEqual([]);
+      expect(exitCode).toBe(1);
+    });
+
+    it(
+      'runs the React rule scope when package.json lists react',
+      async () => {
+        const root = createProject({
+          'package.json': JSON.stringify({
+            name: 'js-clean-fixture',
+            private: true,
+            type: 'module',
+            devDependencies: { vitest: '4.1.11' },
+            dependencies: { react: '19.0.0' },
+          }),
+          'src/main/ui/panel.js':
+            "import { Component } from 'react';\n\nexport class Panel extends Component {}\n",
+        });
+
+        const { toolErrors, findings } = await runSnapshot(root, ['--analyzer', 'eslint-lint']);
+
+        expect(toolErrors).toEqual([]);
+        expect(
+          findings.map(({ rule }) => textOf(rule)).filter((rule) => /^react/u.test(rule)),
+        ).toEqual(['react-x/no-class-component']);
+      },
+      FIXTURE_TIMEOUT_MS,
+    );
+
+    it('reports a failing test as a tool error instead of crashing the coverage runner', async () => {
+      const root = createProject({
+        'test/failing.test.js': `import { expect, it } from 'vitest';
+import { greet } from '../src/main/features/greeting/domain/greet.js';
+
+it('fails on purpose', async () => {
+  expect(greet('Ada').kind).toBe('empty-name');
+});
+`,
+      });
+
+      const { exitCode, stdoutText } = await runSnapshot(root, ['--analyzer', 'coverage']);
+
+      expect(maskedDiagnostics(stdoutText)).toBe(FAILING_COVERAGE_OUTPUT);
+      expect(exitCode).toBe(1);
+    });
+  });
+
+  describe('JavaScript rules in touched code', () => {
+    const legacy = [
+      'export const first = 1;',
+      'export const empty = null;',
+      'export const last = 3;',
+      '',
+    ].join('\n');
+    let sharedRoot: string;
+
+    function legacyTarget() {
+      return path.join(sharedRoot, 'src/main/legacy.js');
+    }
+
+    beforeAll(() => {
+      sharedRoot = createCleanProject({
+        fixtureRoot,
+        gitTemplateRoot: projects.gitTemplate(),
+        name: 'js-clean',
+        environment: process.env,
+      });
+      writeFileSync(legacyTarget(), legacy);
+      git(sharedRoot, process.env, 'add', '-A');
+      git(sharedRoot, process.env, 'commit', '-q', '-m', 'legacy violation');
+    });
+
+    afterAll(() => {
+      rmSync(sharedRoot, { recursive: true, force: true });
+    });
+
+    async function runDifference(branch: string, edit: (text: string) => string) {
+      git(sharedRoot, process.env, 'switch', '-q', '-f', '-c', branch, 'main');
+      writeFileSync(legacyTarget(), edit(legacy));
+      const result = await runNitpicker(sharedRoot, [
+        '--base',
+        'main',
+        '--analyzer',
+        'eslint-lint',
+        '--output',
+        'reports/diff',
+      ]);
+      return { ...result, summary: readReport(sharedRoot, 'reports/diff/summary.json') };
+    }
+
+    it(
+      'keeps a legacy violation baselined when the edit is elsewhere in the file',
+      async () => {
+        const { exitCode, summary } = await runDifference('elsewhere', (text) =>
+          text.replace('first = 1', 'first = 2'),
+        );
+
+        expect(fieldOf(summary, 'newEnforceableFindings')).toBe(0);
+        expect(exitCode).toBe(0);
+      },
+      FIXTURE_TIMEOUT_MS,
+    );
+
+    it('fails when the edit touches the line of a legacy violation', async () => {
+      const { exitCode, stdoutText } = await runDifference('touched', (text) =>
+        text.replace('empty = null', 'unset = null'),
+      );
+
+      expect(stdoutText).toBe(
+        [
+          'Base: main (argument)',
+          '',
+          'Quality gate summary',
+          '✖ 1 new enforceable violation',
+          '  src/main/legacy.js',
+          '    Style:',
+          '      line 2: Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing. An exception fits only when a framework or library requires it. [eslint-lint/nitpicker/no-null]',
+          '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
+          'Ran only: eslint-lint. Run nitpicker without --analyzer before you finish.',
+          `Full diagnostics: ${sharedRoot}/reports/diff/report.txt`,
+          '',
+        ].join('\n'),
+      );
+      expect(exitCode).toBe(1);
+    });
+  });
+});

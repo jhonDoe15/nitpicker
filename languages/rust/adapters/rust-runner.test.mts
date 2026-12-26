@@ -1,8 +1,9 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
-import { analyzeRustSnapshot, runRustCli } from './rust-runner.mts';
+import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
+import { analyzeRustSnapshot } from './rust-runner.mts';
+import { createRustContext } from './rust-steps.mts';
 import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { FindingRow, ProcessResult, Spawn } from './rust-types.mts';
@@ -72,9 +73,18 @@ describe('analyzeRustSnapshot', () => {
       environment: { CARGO_TARGET_DIR: 'build/cargo' },
     });
 
-    expect(JSON.stringify(cargo.calls[0]?.env)).toContain(
-      path.join(root, 'build/cargo/nitpicker/head'),
+    expect(fieldOf(cargo.calls[0]?.env, 'CARGO_TARGET_DIR')).toMatch(
+      new RegExp(`^${root}/build/cargo/nitpicker/[0-9a-f]{16}/head$`, 'u'),
     );
+  });
+
+  it('runs no cargo check when every package is a project of its own', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root, '2021', 'crates/a')) });
+
+    analyzeRustSnapshot({ projectRoot: root, ...cargo, policy: { nestedProjects: ['crates/a'] } });
+
+    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata']);
   });
 
   it('applies the exceptions of the config to the lint findings', () => {
@@ -427,6 +437,31 @@ describe('the Rust rules and parts', () => {
     ]);
   });
 
+  it('reports a structure answer it cannot read as a tool error and keeps the other findings', () => {
+    const root = project();
+    const engine = path.join(root, 'engine');
+    writeFileSync(
+      engine,
+      [
+        `#!${process.execPath}`,
+        "const { writeFileSync } = require('node:fs');",
+        "const out = process.argv[process.argv.indexOf('--out') + 1];",
+        "writeFileSync(out, process.argv[2] === 'rust-structure' ? '{\"functions\":[{}]}' : '{}');",
+        '',
+      ].join('\n'),
+    );
+    chmodSync(engine, 0o755);
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: cargo.spawn,
+      environment: { ...cargo.environment, NITPICKER_ENGINE: engine },
+    });
+
+    expect(findings.map(({ rule }) => rule)).toEqual(['rust-failed', 'rust-rules-failed']);
+  });
+
   it('refuses a part that has no analysis', () => {
     const root = project();
     const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
@@ -437,49 +472,15 @@ describe('the Rust rules and parts', () => {
   });
 });
 
-describe('runRustCli', () => {
-  it('refuses a part it does not know', () => {
-    const errors: string[] = [];
-    const code = runRustCli({
-      commandArguments: ['--project-root', project(), '--part', 'lint'],
-      stdout: { write: () => true },
-      stderr: { write: (text) => errors.push(text) },
-      environment: {},
-    });
+describe('createRustContext', () => {
+  it('fails on the configured cache when neither it nor the temporary folder can hold files', () => {
+    const root = project();
+    const blocked = path.join(root, 'blocked');
+    writeFileSync(blocked, '');
+    vi.stubEnv('TMPDIR', blocked);
 
-    expect(code).toBe(2);
-    expect(errors.join('')).toBe(
-      'Rust analyzer failed: --part must be one of: rust, rust-tests, mutation, rust-dependencies\n',
-    );
-  });
-
-  it('refuses a --part option without a part', () => {
-    const errors: string[] = [];
-    const code = runRustCli({
-      commandArguments: ['--project-root', project(), '--part'],
-      stdout: { write: () => true },
-      stderr: { write: (text) => errors.push(text) },
-      environment: {},
-    });
-
-    expect(code).toBe(2);
-    expect(errors.join('')).toBe(
-      'Rust analyzer failed: --part must be one of: rust, rust-tests, mutation, rust-dependencies\n',
-    );
-  });
-
-  it('needs a project root', () => {
-    const errors: string[] = [];
-    const code = runRustCli({
-      commandArguments: [],
-      stdout: { write: () => true },
-      stderr: { write: (text) => errors.push(text) },
-      environment: {},
-    });
-
-    expect(code).toBe(2);
-    const usage =
-      'Rust analyzer failed: Usage: nitpicker rust-analysis --project-root <directory> ';
-    expect(errors.join('').startsWith(usage)).toBe(true);
+    expect(() =>
+      createRustContext({ projectRoot: root, environment: { XDG_CACHE_HOME: blocked } }),
+    ).toThrow(path.join(blocked, 'nitpicker'));
   });
 });

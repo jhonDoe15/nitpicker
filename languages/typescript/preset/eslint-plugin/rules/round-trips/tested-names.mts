@@ -1,17 +1,14 @@
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import { readdirSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { ts } from '../typed/typescript-views.mts';
-import { readLayout } from '../typed/policy-views.mts';
-import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
-import { scriptKindOf as untypedScriptKindOf } from '../../../modules/module-sources.mts';
-import {
-  EXCLUDED_PATH_PATTERN as untypedExcludedPattern,
-  toPosix as untypedToPosix,
-} from '../../../layout.mts';
-import { walkedPaths as untypedWalkedPaths } from '../../../../../../shared/project-files/tree-walk.mts';
-import { reachableNames as untypedReachableNames } from '../../../../../../shared/rules/round-trips/round-trips.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { readStamped } from '../../../modules/stamped-file-cache.mts';
+import { scriptKindOf } from '../../../modules/module-sources.mts';
+import { EXCLUDED_PATH_PATTERN, toPosix } from '../../../layout.mts';
+import { walkedPaths } from '../../../../../../shared/project-files/tree-walk.mts';
+import { reachableNames } from '../../../../../../shared/rules/round-trips/round-trips.mts';
+import { readLayout } from '../../../head-policy.mts';
 import { attempt } from '../../../../../../shared/values/attempt/attempt.mts';
 import { containedPath } from '../../../../../../shared/paths/contained-path.mts';
 
@@ -23,28 +20,8 @@ type Named = { readonly name: string };
 type NamedPair = { readonly earlier: Named; readonly later: Named };
 type Callers = Map<string, string[]>;
 
-const readStamped: <Value>(
-  cache: Map<string, { readonly stamp: string; readonly value: Value }>,
-  file: string,
-  read: (file: string) => Value,
-) => Value | undefined = untypedReadStamped;
-const scriptKindOf: (file: string) => TypeScript.ScriptKind = untypedScriptKindOf;
-const toPosix: (file: string) => string = untypedToPosix;
-const walkedPaths: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string, entry: Named) => boolean;
-    readonly includeLinks: undefined;
-  },
-) => string[] = untypedWalkedPaths;
-const reachableNames: (
-  names: readonly string[],
-  helpers: ReadonlyMap<string, readonly string[]>,
-) => Set<string> = untypedReachableNames;
-const EXCLUDED_PATTERN: string = untypedExcludedPattern;
-
 const TEST_CALLS = new Set(['it', 'test', 'specify']);
-const EXCLUDED = new RegExp(EXCLUDED_PATTERN, 'u');
+const EXCLUDED = new RegExp(EXCLUDED_PATH_PATTERN, 'u');
 const files = new Map<string, { readonly stamp: string; readonly value: Scan }>();
 
 function calleeOf(node: TypeScript.Node): TypeScript.Node | undefined {
@@ -62,7 +39,7 @@ function rootName(expression: TypeScript.Node): string | undefined {
       chain.push(inner);
     }
   }
-  const root = chain.at(-1) ?? expression;
+  const root = lastOf(chain, expression);
   return ts.isIdentifier(root) ? root.text : undefined;
 }
 

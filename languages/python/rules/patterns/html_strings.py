@@ -2,6 +2,8 @@ import ast
 import re
 
 from checks.common import finding, shown
+from nodes.enclosing import enclosing_scope
+from nodes.values import sum_operands
 
 GUARDED = True
 RULE = "unescaped-html-value"
@@ -11,6 +13,7 @@ TAGS = (
     "title|tr|u|ul"
 )
 MARKUP = re.compile(rf"(?<![\w)\]])</?(?:{TAGS})(?=[\s>/]|$)")
+OPTION_PLACEHOLDER = re.compile(r"--[\w-]+[ =]<[\w-]+>")
 SAFE_CALL = re.compile(
     r"escape|encode|sanitize|html|quote|urlencode|(?:^|[\s_])enc(?:$|[\s_])", re.IGNORECASE
 )
@@ -23,6 +26,10 @@ NUMERIC_VERBS = "diouxXeEfFgGc"
 VERB = re.compile(r"%(?:\([^)]*\))?[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?([a-zA-Z%])")
 NUMERIC_CALLS = {"int", "float", "len", "round", "abs", "sum", "min", "max", "bool"}
 NUMERIC_SPEC = re.compile(r"[\d.,_]*[dfeEgGxXobn%]$")
+
+
+def has_markup(text):
+    return MARKUP.search(OPTION_PLACEHOLDER.sub("", text)) is not None
 
 
 def text_of(parts):
@@ -43,9 +50,9 @@ def call_name(node):
 
 def is_markup_fragment(node):
     if isinstance(node, ast.JoinedStr):
-        return any(MARKUP.search(text) for text in text_of(node.values))
+        return any(has_markup(text) for text in text_of(node.values))
     if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
-        return any(MARKUP.search(text) for text in text_of(ast.walk(node)))
+        return any(has_markup(text) for text in text_of(ast.walk(node)))
     return False
 
 
@@ -68,6 +75,8 @@ def is_safe(node, scope, depth=0):
         name = call_name(node)
         mapped = isinstance(node.func, ast.Attribute) and node.func.attr == "join"
         return bool(SAFE_CALL.search(name)) or name in NUMERIC_CALLS or mapped
+    if isinstance(node, ast.Await):
+        return is_safe(node.value, scope, depth + 1)
     if isinstance(node, ast.IfExp):
         return is_safe(node.body, scope, depth + 1) and is_safe(node.orelse, scope, depth + 1)
     if isinstance(node, ast.JoinedStr):
@@ -109,16 +118,10 @@ def percent_values(node, scope):
     ]
 
 
-def operands(node):
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return operands(node.left) + operands(node.right)
-    return [node]
-
-
 def concat_values(node, scope):
-    parts = operands(node)
+    parts = sum_operands(node)
     texts = [part.value for part in parts if isinstance(part, ast.Constant) and isinstance(part.value, str)]
-    if len(parts) < 2 or not any(MARKUP.search(text) for text in texts):
+    if len(parts) < 2 or not any(has_markup(text) for text in texts):
         return []
     rest = [part for part in parts if not isinstance(part, ast.Constant)]
     return [part for part in rest if not is_safe(part, scope)]
@@ -162,21 +165,12 @@ def unsafe_values(node, scope):
         return fstring_values(node, scope)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
         constant = isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
-        return percent_values(node, scope) if constant and MARKUP.search(node.left.value) else []
+        return percent_values(node, scope) if constant and has_markup(node.left.value) else []
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
         owner = node.func.value
-        marked = isinstance(owner, ast.Constant) and isinstance(owner.value, str) and MARKUP.search(owner.value)
+        marked = isinstance(owner, ast.Constant) and isinstance(owner.value, str) and has_markup(owner.value)
         return format_values(node, scope) if marked else []
     return []
-
-
-def enclosing_scope(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(
-        current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
-    ):
-        current = parents.get(id(current))
-    return current
 
 
 def assigned_safe(name, scope, depth):

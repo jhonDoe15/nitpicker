@@ -9,6 +9,7 @@
 use oxc_ast::ast::TemplateElement;
 use oxc_str::JSStr;
 use std::borrow::Cow;
+use std::fmt::Write as _;
 
 const WINDOW: u32 = 0x800;
 const PRIVATE_AREA: u32 = 0xE000;
@@ -16,7 +17,6 @@ const AREA_WINDOWS: u32 = 3;
 const PRIVATE_PLANE: u32 = 0x10_0000;
 const WINDOWS: u32 = AREA_WINDOWS + 32;
 const FIRST_SURROGATE: u32 = 0xD800;
-const FIRST_LOW_SURROGATE: u32 = 0xDC00;
 const ASTRAL: u32 = 0x1_0000;
 
 /// Where lone surrogate halves of one file are kept.
@@ -28,13 +28,24 @@ pub struct Halves {
 impl Halves {
     pub fn of(source: &str) -> Halves {
         let mut used = [false; WINDOWS as usize];
-        for code in source.chars().map(u32::from).filter(|code| *code >= PRIVATE_AREA).chain(escaped_codes(source)) {
+        for code in source
+            .chars()
+            .map(u32::from)
+            .filter(|code| *code >= PRIVATE_AREA)
+            .chain(escaped_codes(source))
+        {
             if let Some(window) = window_of(code) {
                 used[window as usize] = true;
             }
         }
         let free = used.iter().position(|taken| !taken).unwrap_or(0) as u32;
-        Halves { base: if free < AREA_WINDOWS { PRIVATE_AREA + free * WINDOW } else { PRIVATE_PLANE + (free - AREA_WINDOWS) * WINDOW } }
+        Halves {
+            base: if free < AREA_WINDOWS {
+                PRIVATE_AREA + free * WINDOW
+            } else {
+                PRIVATE_PLANE + (free - AREA_WINDOWS) * WINDOW
+            },
+        }
     }
 
     /// The first byte of every kept half in UTF-8: each window shares one.
@@ -64,7 +75,9 @@ impl Halves {
     }
 
     pub fn from_units(self, units: impl Iterator<Item = u16>) -> String {
-        char::decode_utf16(units).map(|unit| unit.unwrap_or_else(|lone| self.kept(u32::from(lone.unpaired_surrogate())))).collect()
+        char::decode_utf16(units)
+            .map(|unit| unit.unwrap_or_else(|lone| self.kept(u32::from(lone.unpaired_surrogate()))))
+            .collect()
     }
 
     pub fn string(self, value: JSStr) -> String {
@@ -98,7 +111,9 @@ impl Halves {
         let mut out = String::with_capacity(serialized.len() + 8);
         for character in serialized.chars() {
             match self.half(character) {
-                Some(unit) => out.push_str(&format!("\\u{unit:04x}")),
+                Some(unit) => {
+                    let _ = write!(out, "\\u{unit:04x}");
+                }
                 None => out.push(character),
             }
         }
@@ -110,12 +125,17 @@ impl Halves {
         if !self.any(text) {
             return Cow::Borrowed(text);
         }
-        Cow::Owned(text.chars().map(|character| if self.half(character).is_some() { '\u{fffd}' } else { character }).collect())
-    }
-
-    /// Length in UTF-16 code units.
-    pub fn units(self, character: char) -> usize {
-        if self.half(character).is_some() { 1 } else { character.len_utf16() }
+        Cow::Owned(
+            text.chars()
+                .map(|character| {
+                    if self.half(character).is_some() {
+                        '\u{fffd}'
+                    } else {
+                        character
+                    }
+                })
+                .collect(),
+        )
     }
 }
 
@@ -138,8 +158,16 @@ fn escaped_codes(text: &str) -> impl Iterator<Item = u32> + '_ {
             (b'&', b'#', _) => (&bytes[at + 2..], 10),
             _ => return None,
         };
-        let digits: Vec<u32> = digits.iter().map_while(|byte| char::from(*byte).to_digit(radix)).take(8).collect();
-        (!digits.is_empty()).then(|| digits.iter().fold(0u32, |value, digit| value.saturating_mul(radix).saturating_add(*digit)))
+        let digits: Vec<u32> = digits
+            .iter()
+            .map_while(|byte| char::from(*byte).to_digit(radix))
+            .take(8)
+            .collect();
+        (!digits.is_empty()).then(|| {
+            digits
+                .iter()
+                .fold(0u32, |value, digit| value.saturating_mul(radix).saturating_add(*digit))
+        })
     })
 }
 
@@ -155,12 +183,17 @@ const CARRIAGE_RETURN: u16 = 0x0d;
 const LINE_FEED: u16 = 0x0a;
 
 fn digit(unit: Option<u16>, radix: u32) -> Option<u32> {
-    unit.and_then(|unit| char::from_u32(u32::from(unit))).and_then(|character| character.to_digit(radix))
+    unit.and_then(|unit| char::from_u32(u32::from(unit)))
+        .and_then(|character| character.to_digit(radix))
 }
 
 impl TemplateText {
     fn of(raw: &str) -> TemplateText {
-        TemplateText { units: raw.encode_utf16().collect(), at: 0, out: Vec::new() }
+        TemplateText {
+            units: raw.encode_utf16().collect(),
+            at: 0,
+            out: Vec::new(),
+        }
     }
 
     fn peek(&self) -> Option<u16> {
@@ -212,7 +245,9 @@ impl TemplateText {
             }
             self.at += 1;
         }
-        let value = self.units[start + 2..self.at].iter().fold(0, |value, unit| value * 16 + digit(Some(*unit), 16).unwrap_or(0));
+        let value = self.units[start + 2..self.at]
+            .iter()
+            .fold(0, |value, unit| value * 16 + digit(Some(*unit), 16).unwrap_or(0));
         self.code(value);
     }
 
@@ -271,14 +306,7 @@ impl TemplateText {
     }
 }
 
-/// What a JavaScript regular expression matches with `\s`.
-pub fn is_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}'
-            | '\u{3000}' | '\u{feff}'
-    )
-}
+pub use crate::near::units::is_space;
 
 /// The text the compiler keeps for a BigInt literal: separators dropped, hexadecimal in lower case, binary and
 /// octal written in decimal.
@@ -307,9 +335,9 @@ fn decimal(digits: &str, radix: u32) -> String {
             chunks.push(carry);
         }
     }
-    let mut out = chunks.last().map(u64::to_string).unwrap_or_default();
+    let mut out = chunks.last().map_or_default(u64::to_string);
     for chunk in chunks.iter().rev().skip(1) {
-        out.push_str(&format!("{chunk:09}"));
+        let _ = write!(out, "{chunk:09}");
     }
     out
 }
@@ -339,9 +367,24 @@ mod tests {
 
     #[test]
     fn writes_big_integers_as_the_compiler_does() {
-        let texts: Vec<String> = ["0xFFn", "0XAn", "0b11n", "0o17n", "0b0n", "0O1n", "1_0n", "0xDEAD_BEEFn"].iter().map(|text| big_integer(text)).collect();
+        let texts: Vec<String> = [
+            "0xFFn",
+            "0XAn",
+            "0b11n",
+            "0o17n",
+            "0b0n",
+            "0O1n",
+            "1_0n",
+            "0xDEAD_BEEFn",
+        ]
+        .iter()
+        .map(|text| big_integer(text))
+        .collect();
         assert_eq!(texts, ["0xffn", "0xan", "3n", "15n", "0n", "1n", "10n", "0xdeadbeefn"]);
-        assert_eq!(big_integer(&format!("0b1{}n", "0".repeat(83))), "9671406556917033397649408n");
+        assert_eq!(
+            big_integer(&format!("0b1{}n", "0".repeat(83))),
+            "9671406556917033397649408n"
+        );
     }
 
     #[test]

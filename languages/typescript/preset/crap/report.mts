@@ -3,28 +3,30 @@ import { format as formatOutput } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import config from '../defaults/crap.config.mts';
-import type { Layout } from '../../adapters/typed/head-policy.mts';
-import { readLayout as readUntypedLayout } from '../head-policy.mts';
+import { readLayout } from '../head-policy.mts';
 import { resolveInside } from './source-files.mts';
 import { measureCrap } from './measure.mts';
-import { reportFunctionsOf } from './report-functions.mts';
+import {
+  analyzedExtensions,
+  crapProjectRoot,
+  reportFunctionsOf,
+  scoreLine,
+} from './report-functions.mts';
+
+const LISTED_FUNCTIONS = 20;
 
 const STDOUT = 1;
-const TYPESCRIPT_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts'];
-
-const readLayout: () => Layout & { readonly extensions: readonly string[] } = readUntypedLayout;
 
 const layout = readLayout();
 const configuredRoot = process.env['NITPICKER_PROJECT_ROOT'];
-const projectRoot = path.resolve(
-  configuredRoot === undefined || configuredRoot === ''
-    ? path.resolve(import.meta.dirname, '../../../..')
-    : configuredRoot,
+const projectRoot = crapProjectRoot(
+  configuredRoot,
+  path.resolve(import.meta.dirname, '../../../..'),
 );
 const coverageReportPath = path.resolve(projectRoot, config.coverageReportPath);
 const outputPath = path.resolve(projectRoot, config.outputPath);
 const analysis = measureCrap(projectRoot, sourceFiles(), {
-  extensions: layout.javascript ? layout.extensions : TYPESCRIPT_EXTENSIONS,
+  extensions: analyzedExtensions(layout),
   excludes: config.excludes,
   coverageReportPath,
 });
@@ -53,13 +55,8 @@ writeSync(
   STDOUT,
   formatOutput(JSON.stringify({ output: config.outputPath, ...report.summary }, null, 2)) + '\n',
 );
-for (const entry of functions.slice(0, 20)) {
+for (const entry of functions.slice(0, LISTED_FUNCTIONS)) {
   writeSync(STDOUT, scoreLine(entry));
-}
-
-function scoreLine(entry: (typeof functions)[number]): string {
-  const score = entry.crap === undefined ? 'N/A' : entry.crap.toFixed(2);
-  return `${score}\tCC ${String(entry.complexity)}\t${entry.source}:${String(entry.lines.start)}\t${entry.function}\n`;
 }
 
 function resolveInsideProject(relative: string): string {

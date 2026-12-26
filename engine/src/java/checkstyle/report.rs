@@ -1,5 +1,6 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
+pub use crate::java::helpers::grouped;
 
 pub const JAVADOC: &str = "com.puppycrawl.tools.checkstyle.checks.javadoc.";
 
@@ -43,8 +44,7 @@ impl<'f> Report<'f> {
     pub fn unit_column(&self, node: tree_sitter::Node) -> usize {
         let text = self.line_text(node.start_position().row + 1);
         let byte = node.start_position().column.min(text.len());
-        text.get(..byte)
-            .map_or(byte, |prefix| prefix.encode_utf16().count())
+        text.get(..byte).map_or(byte, |prefix| prefix.encode_utf16().count())
     }
 
     pub fn push(&mut self, line: usize, column: usize, source: &str, message: String) {
@@ -56,7 +56,8 @@ impl<'f> Report<'f> {
             message,
             symbol: None,
             priority: None,
-            arguments: None, end: None,
+            arguments: None,
+            end: None,
         });
     }
 }
@@ -69,25 +70,8 @@ pub fn expanded(line: &str, col: usize) -> usize {
         if units >= col {
             break;
         }
-        width = if c == '\t' {
-            (width / 8 + 1) * 8
-        } else {
-            width + 1
-        };
+        width = if c == '\t' { (width / 8 + 1) * 8 } else { width + 1 };
         units += c.len_utf16();
     }
     width + col.saturating_sub(units)
-}
-
-/// A number as Checkstyle's messages print it, with a comma between groups of three digits.
-pub fn grouped(number: usize) -> String {
-    let digits = number.to_string();
-    let mut out = String::new();
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
 }

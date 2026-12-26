@@ -1,12 +1,7 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
-import accessibility from 'eslint-plugin-jsx-a11y-x';
-import reactDom from 'eslint-plugin-react-dom';
-import reactWebApi from 'eslint-plugin-react-web-api';
-import reactX from 'eslint-plugin-react-x';
-import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
-import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
+import { projectRunnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
@@ -18,7 +13,8 @@ import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-part
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
+import { ruleNamed } from '../typed/rule-views.mts';
+import { withHint, withoutFixes } from '../rule-hints.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { hooksRule } from './rules/hooks-engine.mts';
 import { reactXRuleSource } from './rules/engine/unstable-values.mts';
@@ -29,6 +25,14 @@ import { stringsByPlatform } from './rules/filters/string-operands.mts';
 import { withHookExemptions } from './rules/filters/hooks/hook-exemptions.mts';
 import { keepingDecoration } from '../../eslint-plugin/replay/decorations/replay-decoration.mts';
 import { preferUserEventSetup } from './rules/testing-library/user-event-setup.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
+import { withLazySourceOf } from '../registry/lazy-rules.mts';
+
+const accessibility = policyPlugin('eslint-plugin-jsx-a11y-x');
+const reactDom = policyPlugin('eslint-plugin-react-dom');
+const reactWebApi = policyPlugin('eslint-plugin-react-web-api');
+const reactX = policyPlugin('eslint-plugin-react-x');
+const testingLibrary = policyPlugin('eslint-plugin-testing-library');
 
 type RuleTable = Readonly<Record<string, Rule.RuleModule>>;
 type Hints = Readonly<Record<string, string>>;
@@ -43,7 +47,7 @@ function isListener(value: unknown): value is Rule.RuleListener & TSESLint.RuleL
   return typeof value === 'object' && value !== null;
 }
 
-function bridged<Value>(value: unknown, holds: (each: unknown) => each is Value): Value {
+export function bridged<Value>(value: unknown, holds: (each: unknown) => each is Value): Value {
   if (!holds(value)) {
     throw new TypeError('The rule context or listener has an unexpected shape.');
   }
@@ -187,12 +191,15 @@ function currentTestingLibraryRule(name: string): Rule.RuleModule {
     return ruleNamed(testingLibraryRules(), name);
   }
   return keepingDecoration(
-    {
-      get meta() {
-        return { ...current().meta };
+    withLazySourceOf(
+      {
+        get meta() {
+          return { ...current().meta };
+        },
+        create: (context: Rule.RuleContext) => current().create(context),
       },
-      create: (context) => current().create(context),
-    },
+      current,
+    ),
     current,
   );
 }

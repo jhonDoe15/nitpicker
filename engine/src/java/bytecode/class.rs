@@ -5,6 +5,7 @@ use super::code::{self, Code};
 use super::pool::{Const, Malformed, Pool, Read};
 use std::sync::Arc;
 
+pub const ACC_ENUM: u32 = 0x4000;
 pub const ACC_STATIC: u32 = 0x0008;
 pub const ACC_NATIVE: u32 = 0x0100;
 pub const ACC_ABSTRACT: u32 = 0x0400;
@@ -111,7 +112,7 @@ impl Common {
 }
 
 /// Calls `visit(name, body offset, length)` for each attribute of the table at `at`; returns the offset after it.
-fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) -> Read<()>) -> Read<usize> {
+pub(super) fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) -> Read<()>) -> Read<usize> {
     let mut at_now = at + 2;
     for _ in 0..pool.u2(at)? {
         let name = pool.text(at_now)?;
@@ -123,12 +124,24 @@ fn attributes(pool: &Pool, at: usize, mut visit: impl FnMut(&str, usize, usize) 
 }
 
 /// Skips a field or method table and returns the offset after it.
-fn skip_members(pool: &Pool, at: usize) -> Read<usize> {
+pub(super) fn skip_members(pool: &Pool, at: usize) -> Read<usize> {
     let mut at_now = at + 2;
     for _ in 0..pool.u2(at)? {
         at_now = attributes(pool, at_now + 6, |_, _, _| Ok(()))?;
     }
     Ok(at_now)
+}
+
+/// Reads the field or method table at `at`, and gives the offset after it.
+fn members<T>(pool: &Pool, at: usize, read: impl Fn(usize) -> Read<(T, usize)>) -> Read<(Vec<T>, usize)> {
+    let mut found = Vec::new();
+    let mut at_now = at + 2;
+    for _ in 0..pool.u2(at)? {
+        let (member, end) = read(at_now)?;
+        found.push(member);
+        at_now = end;
+    }
+    Ok((found, at_now))
 }
 
 impl ClassFile {
@@ -141,32 +154,12 @@ impl ClassFile {
         let fields_at = interfaces_at + 2 * interface_count;
         let methods_at = skip_members(&pool, fields_at)?;
         let attributes_at = skip_members(&pool, methods_at)?;
-        let mut class = ClassFile { minor: pool.u2(4)?, major: pool.u2(6)?, ..ClassFile::default() };
-        let mut common = Common::default();
-        let mut bootstrap = None;
-        attributes(&pool, attributes_at, |name, at, length| {
-            if common.take(&pool, name, at)? {
-                return Ok(());
-            }
-            match name {
-                "SourceFile" => class.source_file = pool.optional_text(at)?,
-                "SourceDebugExtension" => class.source_debug = Some(debug_extension(data, at, length)?),
-                "Record" => common.flags |= ACC_RECORD,
-                "EnclosingMethod" => {
-                    class.outer_class = pool.optional_class(at)?;
-                    let method = pool.u2(at + 2)?;
-                    if method != 0 {
-                        let pair = pool.entry(method)?;
-                        class.outer_method = pool.optional_text(pair)?;
-                        class.outer_method_desc = pool.optional_text(pair + 2)?;
-                    }
-                }
-                "InnerClasses" => class.inner_classes = inner_classes(&pool, at)?,
-                "BootstrapMethods" if bootstrap.is_none() => bootstrap = Some(bootstrap_methods(&pool, at)?),
-                _ => {}
-            }
-            Ok(())
-        })?;
+        let mut class = ClassFile {
+            minor: pool.u2(4)?,
+            major: pool.u2(6)?,
+            ..ClassFile::default()
+        };
+        let (common, bootstrap) = class.attributes(&pool, attributes_at)?;
         if pool.dynamic && bootstrap.is_none() {
             return Err(Malformed("dynamic constant without bootstrap methods"));
         }
@@ -178,23 +171,46 @@ impl ClassFile {
         class.access = u32::from(pool.u2(header)?) | common.flags;
         class.name = pool.class(header + 2)?;
         class.super_name = pool.optional_class(header + 4)?;
-        class.interfaces = (0..interface_count).map(|at| pool.class(interfaces_at + 2 * at)).collect::<Read<_>>()?;
+        class.interfaces = (0..interface_count)
+            .map(|at| pool.class(interfaces_at + 2 * at))
+            .collect::<Read<_>>()?;
         class.signature = common.signature;
         class.visible_annotations = common.visible;
         class.invisible_annotations = common.invisible;
-        let mut at = fields_at + 2;
-        for _ in 0..pool.u2(fields_at)? {
-            let (field, end) = field(&pool, at)?;
-            class.fields.push(field);
-            at = end;
-        }
-        at += 2;
-        for _ in 0..pool.u2(methods_at)? {
-            let (method, end) = method(&pool, at, options)?;
-            class.methods.push(method);
-            at = end;
-        }
+        let (fields, end) = members(&pool, fields_at, |at| field(&pool, at))?;
+        class.fields = fields;
+        (class.methods, _) = members(&pool, end, |at| method(&pool, at, options))?;
         Ok(class)
+    }
+
+    /// Reads the class's own attributes; gives the shared ones and where the bootstrap methods are.
+    fn attributes(&mut self, pool: &Pool, at: usize) -> Read<(Common, Option<Vec<usize>>)> {
+        let mut common = Common::default();
+        let mut bootstrap = None;
+        attributes(pool, at, |name, at, length| {
+            if common.take(pool, name, at)? {
+                return Ok(());
+            }
+            match name {
+                "SourceFile" => self.source_file = pool.optional_text(at)?,
+                "SourceDebugExtension" => self.source_debug = Some(debug_extension(pool.data, at, length)?),
+                "Record" => common.flags |= ACC_RECORD,
+                "EnclosingMethod" => {
+                    self.outer_class = pool.optional_class(at)?;
+                    let method = pool.u2(at + 2)?;
+                    if method != 0 {
+                        let pair = pool.entry(method)?;
+                        self.outer_method = pool.optional_text(pair)?;
+                        self.outer_method_desc = pool.optional_text(pair + 2)?;
+                    }
+                }
+                "InnerClasses" => self.inner_classes = inner_classes(pool, at)?,
+                "BootstrapMethods" if bootstrap.is_none() => bootstrap = Some(bootstrap_methods(pool, at)?),
+                _ => {}
+            }
+            Ok(())
+        })?;
+        Ok((common, bootstrap))
     }
 
     /// ASM's `ClassNode.version`: `minor << 16 | major` as a signed int.
@@ -211,7 +227,12 @@ fn inner_classes(pool: &Pool, at: usize) -> Read<Vec<InnerClass>> {
     let entry = |position: usize| {
         let at = at + 2 + 8 * position;
         let (outer_name, inner_name) = (pool.optional_class(at + 2)?, pool.optional_text(at + 4)?);
-        Ok(InnerClass { name: pool.class(at)?, outer_name, inner_name, access: pool.u2(at + 6)? })
+        Ok(InnerClass {
+            name: pool.class(at)?,
+            outer_name,
+            inner_name,
+            access: pool.u2(at + 6)?,
+        })
     };
     (0..usize::from(pool.u2(at)?)).map(entry).collect()
 }
@@ -227,7 +248,11 @@ fn bootstrap_methods(pool: &Pool, at: usize) -> Read<Vec<usize>> {
 }
 
 fn field(pool: &Pool, at: usize) -> Read<(Field, usize)> {
-    let mut field = Field { name: pool.text(at + 2)?, desc: pool.text(at + 4)?, ..Field::default() };
+    let mut field = Field {
+        name: pool.text(at + 2)?,
+        desc: pool.text(at + 4)?,
+        ..Field::default()
+    };
     let mut common = Common::default();
     let end = attributes(pool, at + 6, |name, at, _| {
         if !common.take(pool, name, at)? && name == "ConstantValue" {
@@ -250,13 +275,20 @@ fn by_parameter(desc: &str, found: Vec<(usize, Annotation)>) -> Read<Vec<Vec<Ann
     }
     let mut lists = vec![Vec::new(); super::descriptor::argument_count(desc)];
     for (parameter, annotation) in found {
-        lists.get_mut(parameter).ok_or(Malformed("annotation on a parameter the descriptor lacks"))?.push(annotation);
+        lists
+            .get_mut(parameter)
+            .ok_or(Malformed("annotation on a parameter the descriptor lacks"))?
+            .push(annotation);
     }
     Ok(lists)
 }
 
 fn method(pool: &Pool, at: usize, options: Options) -> Read<(Method, usize)> {
-    let mut method = Method { name: pool.text(at + 2)?, desc: pool.text(at + 4)?, ..Method::default() };
+    let mut method = Method {
+        name: pool.text(at + 2)?,
+        desc: pool.text(at + 4)?,
+        ..Method::default()
+    };
     let mut common = Common::default();
     let mut code_at = None;
     let (mut visible, mut invisible) = (Vec::new(), Vec::new());
@@ -268,13 +300,20 @@ fn method(pool: &Pool, at: usize, options: Options) -> Read<(Method, usize)> {
             "Code" if !options.skip_code => code_at = Some((at, length)),
             "Exceptions" => {
                 let count = usize::from(pool.u2(at)?);
-                method.exceptions = (0..count).map(|position| pool.class(at + 2 + 2 * position)).collect::<Read<_>>()?;
+                method.exceptions = (0..count)
+                    .map(|position| pool.class(at + 2 + 2 * position))
+                    .collect::<Read<_>>()?;
             }
             "AnnotationDefault" => method.annotation_default = Some(annotations::element(pool, at, 0)?.0),
             "RuntimeVisibleParameterAnnotations" => visible = annotations::parameters(pool, at)?,
             "RuntimeInvisibleParameterAnnotations" => invisible = annotations::parameters(pool, at)?,
             "MethodParameters" if !options.skip_debug => {
-                let entry = |position: usize| Ok((pool.optional_text(at + 1 + 4 * position)?, pool.u2(at + 3 + 4 * position)?));
+                let entry = |position: usize| {
+                    Ok((
+                        pool.optional_text(at + 1 + 4 * position)?,
+                        pool.u2(at + 3 + 4 * position)?,
+                    ))
+                };
                 method.parameters = (0..usize::from(pool.u1(at)?)).map(entry).collect::<Read<_>>()?;
             }
             _ => {}

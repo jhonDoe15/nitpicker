@@ -1,16 +1,16 @@
 import { realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson } from '../../../../shared/values/readers.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../adapters/typed/tooling.mts';
+import { listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { jscpdIgnoreGlobs } from '../layout/source-root/root-paths.mts';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import {
-  RENAMED_SETTINGS,
-  codeExtensionNames,
-  existingRoots,
-  renamedJscpdSettings,
-  sourceFilesUnder,
-  withNormalizedTree,
-} from './typed.mts';
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
+import { RENAMED_SETTINGS, withNormalizedTree } from '../../../../shared/renamed-clones/tree.mts';
+import { codeExtensionNames, existingRoots } from '../layout.mts';
+import { renamedJscpdSettings } from '../../../../core/tooling/jscpd/config.mts';
+import { sourceFilesUnder } from '../../../../shared/renamed-clones/files.mts';
 
 const EXTENSIONS = codeExtensionNames.map((name) => `.${name}`);
 
@@ -18,12 +18,10 @@ export function renamedDuplicatesReport({
   projectRoot,
   config,
   runJscpd,
-  scratchRoot,
 }: {
   readonly projectRoot: string;
   readonly config: { readonly path: string[]; readonly [key: string]: unknown };
   readonly runJscpd: (run: { readonly configPath: string; readonly cwd: string }) => unknown;
-  readonly scratchRoot: string;
 }): { readonly report: unknown; readonly root: string } | undefined {
   const files = sourceFilesUnder(projectRoot, config.path, EXTENSIONS);
   return withNormalizedTree(
@@ -32,7 +30,6 @@ export function renamedDuplicatesReport({
       files,
       syntaxOf: () => 'typescript',
       typescript: typescriptApi(),
-      scratchRoot,
       temporaryPaths: { track: trackTemporaryPath, untrack: untrackTemporaryPath },
     },
     ({ tree, scratch }) => {
@@ -44,6 +41,7 @@ export function renamedDuplicatesReport({
       const configName = '.nitpicker-renamed-jscpd.json';
       const settings = {
         ...renamedJscpdSettings(config, RENAMED_SETTINGS),
+        ignore: jscpdIgnoreGlobs(config.path, listOf(config['ignore']).map(textOf)),
         path: ['.'],
         absolute: false,
         reporters: ['json'],

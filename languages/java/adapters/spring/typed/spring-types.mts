@@ -13,7 +13,8 @@ export type SpringConfigOptions = {
   readonly testSourceRoots?: readonly string[];
   readonly kotlinTestSourceRoots?: readonly string[];
   readonly springClasspath?: readonly string[];
-  readonly baselineRoot?: string;
+  readonly jpaModules?: JpaRoots | undefined;
+  readonly baselineRoot?: string | undefined;
 };
 
 export type SpringFinding = {
@@ -45,10 +46,17 @@ export type UnboundContext = {
   readonly occurrences: Occurrences;
 };
 
+export type JpaRoots = {
+  readonly sourceRoots: readonly string[];
+  readonly resourceRoots: readonly string[];
+};
+
 export type DocumentContext = {
   readonly projectRoot: string;
   readonly sourceRoots: readonly string[];
   readonly documents: readonly ProfiledDocument[];
+  readonly classpath: readonly string[];
+  readonly jpaModules?: JpaRoots | undefined;
   readonly occurrences: Occurrences;
 };
 

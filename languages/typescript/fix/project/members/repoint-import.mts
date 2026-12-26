@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { importSpecifier, keptImport } from '../imports/retarget.mts';
 import { referencesTo } from '../model/module-references.mts';
@@ -9,30 +10,48 @@ import type {
   ProjectEdit,
   ReplaceEdit,
 } from '../typed/project-types.mts';
-import { declined, replaceEdit } from '../typed/project-views.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
 
 const ts = typescriptApi();
 
 type Repoint = { readonly target: string; readonly symbols: readonly string[] };
+
+function withoutElements<T>(elements: Iterable<T>, dropped: Iterable<T>): T[] {
+  const removed = new Set(dropped);
+  return [...elements].filter((element) => !removed.has(element));
+}
+
+type NamedImport = {
+  readonly node: TypeScript.ImportDeclaration;
+  readonly clause: TypeScript.ImportClause;
+  readonly bindings: TypeScript.NamedImports;
+};
+
+function namedImport({ kind, node }: ImporterReference): NamedImport | undefined {
+  if (kind !== 'import' || !ts.isImportDeclaration(node)) {
+    return undefined;
+  }
+  const clause = node.importClause;
+  const bindings = clause?.namedBindings;
+  return clause !== undefined && bindings !== undefined && ts.isNamedImports(bindings)
+    ? { node, clause, bindings }
+    : undefined;
+}
 
 function repointEdit(
   context: FixContext,
   project: Project,
   { reference, target, symbols }: Repoint & { readonly reference: ImporterReference },
 ): Planned<ReplaceEdit> {
-  const { importer, kind, node } = reference;
-  const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
-  const bindings = clause?.namedBindings;
-  if (
-    kind !== 'import' ||
-    !ts.isImportDeclaration(node) ||
-    clause === undefined ||
-    bindings === undefined ||
-    !ts.isNamedImports(bindings)
-  ) {
+  const { importer } = reference;
+  const named = namedImport(reference);
+  if (named === undefined) {
     return declined(`${importer} refers to the module in a form --fix does not repoint`);
   }
+  const { node, clause, bindings } = named;
   const moved = bindings.elements.filter((element) =>
     symbols.includes((element.propertyName ?? element.name).text),
   );
@@ -42,9 +61,9 @@ function repointEdit(
   if (!context.accepts(importer)) {
     return declined(`${importer} is outside the files --fix covers`);
   }
-  const kept = bindings.elements.filter((element) => !moved.includes(element));
-  const names = moved.map((element) => element.getText()).join(', ');
-  const line = `import { ${names} } from '${importSpecifier(project, importer, target)}';`;
+  const kept = withoutElements(bindings.elements, moved);
+  const specifier = quoted(importSpecifier(project, importer, target), "'");
+  const line = `import { ${moved.map((element) => element.getText()).join(', ')} } from ${specifier};`;
   const text = [keptImport(node, clause, kept), line].filter((part) => part !== '').join('\n');
   return { edits: [replaceEdit(importer, [node.getStart(), node.end], text)] };
 }

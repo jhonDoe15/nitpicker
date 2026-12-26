@@ -1,0 +1,2607 @@
+{
+  "cognitive-complexity": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Limit how hard a function is to read: branches, loops and boolean chains cost more the deeper they nest"
+    },
+    "schema": [
+      {
+        "type": "integer",
+        "minimum": 0
+      }
+    ],
+    "messages": {
+      "tooComplex": "This function has a cognitive complexity of {{value}}; the limit is {{max}}. Move nested branches and conditions into smaller named functions."
+    }
+  },
+  "contract-infrastructure-type": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep persistence handles and request or response objects out of the exports of a feature index",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "persistence": "Take a repository or a port interface and return a domain type or a plain record from {{member}}: {{type}} from {{package}} is a persistence handle, so every importer of feature {{feature}} depends on its database session. Keep {{type}} in the feature's adapters behind the index; a factory (a function that returns an object synchronously) that receives it from the composition root is fine. An exception fits only when the feature deliberately hands out the handle, such as a shared transaction helper.",
+      "transport": "Take plain values and return a domain type or a plain record from {{member}}: {{type}} from {{package}} is a request or response object, so every importer of feature {{feature}} needs a live HTTP exchange. Read it in the route handler and pass the values in. An exception fits only when the export is a route handler or middleware the framework calls with a different first parameter."
+    }
+  },
+  "effect-no-manual-error-tag": {
+    "type": "suggestion",
+    "docs": {
+      "requiresTypeChecking": false,
+      "description": "Recover from a tagged Effect error with catchTag, not a _tag test in catchAll"
+    },
+    "schema": [],
+    "messages": {
+      "manualErrorTag": "This `Effect.{{method}}` handler tests the error `_tag` by hand. Recover from one tagged error with `Effect.catchTag(\"Tag\", ...)` or from several with `Effect.catchTags({ ... })`, so the handled errors leave the error type and the rest keep flowing."
+    }
+  },
+  "effect-no-manual-tag-comparison": {
+    "type": "suggestion",
+    "docs": {
+      "requiresTypeChecking": false,
+      "description": "Match tagged Effect values with Match or Predicate.isTagged, not _tag tests"
+    },
+    "schema": [],
+    "messages": {
+      "manualTagComparison": "Testing `_tag` by hand skips the exhaustiveness check. Match on the tag with `Match.value(x).pipe(Match.tag(\"A\", ...), Match.exhaustive)`, test one tag with `Predicate.isTagged(x, \"A\")`, or use the `$match` / `$is` helpers of a `Data.taggedEnum`. An exception fits only for data that does not come from Effect."
+    }
+  },
+  "effect-no-manual-tagged-construction": {
+    "type": "suggestion",
+    "docs": {
+      "requiresTypeChecking": false,
+      "description": "Build tagged Effect values with their constructors, not { _tag } literals"
+    },
+    "schema": [],
+    "messages": {
+      "manualTaggedConstruction": "This object literal writes `_tag: \"{{tag}}\"` by hand, so nothing checks its other fields or keeps it in step with the type. Build it with the constructor of its type: a `Schema.TaggedClass` or `Schema.TaggedError`, a `Data.TaggedError` or `Data.TaggedClass`, or a `Data.taggedEnum` case. Patterns passed to `Match.when` are fine."
+    }
+  },
+  "effect-no-service-constructor-imports": {
+    "type": "suggestion",
+    "docs": {
+      "requiresTypeChecking": false,
+      "description": "Get an Effect service from its Layer instead of importing its make constructor"
+    },
+    "schema": [],
+    "messages": {
+      "serviceConstructorImport": "`{{name}}` builds the `{{capability}}` service that `{{source}}` also provides as a Layer; calling it directly skips the dependency wiring. Provide the Layer and `yield* {{capability}}` where it is used. Tests may call the constructor."
+    }
+  },
+  "effect-prefer-match": {
+    "type": "suggestion",
+    "docs": {
+      "requiresTypeChecking": false,
+      "description": "Use Match.value for a chain of ternaries over one value in Effect code"
+    },
+    "schema": [],
+    "messages": {
+      "preferMatch": "This chain of ternaries compares `{{subject}}` with one literal after another. Write it with `Match.value({{subject}}).pipe(Match.when(\"a\", ...), Match.when(\"b\", ...), Match.orElse(...))`, or `Match.exhaustive` when every value is listed, so each case reads on its own line."
+    }
+  },
+  "file-name-casing": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Name files in the one casing the project's files already use"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "casing": {
+            "type": "string",
+            "enum": ["kebab-case", "camelCase", "snake_case"]
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "casing": "File name \"{{name}}\" is not {{casing}}, which this project uses for file names. Rename it, pin a different casing with \"conventions\": { \"typescript.fileNames\": \"camelCase\" } in nitpicker.config.json. An exception fits only when the name is deliberate.",
+      "folderCasing": "File name \"{{name}}\" is not {{casing}}, which most other files in this folder use. Rename it. An exception fits only when the name is deliberate."
+    }
+  },
+  "handler-entity-type": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep ORM entities out of route handler signatures and response bodies",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "entity": "Take and return a plain record (DTO) in {{site}} and map {{entity}} to it in the service: {{entity}} is a {{orm}} entity, so the response serializes every column and loaded relation and ties the API to the database schema. An exception fits only when the entity is deliberately the API model, such as a read-only projection."
+    }
+  },
+  "naming-convention": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Enforce naming conventions for everything across a codebase",
+      "frozen": true,
+      "requiresTypeChecking": false,
+      "url": "https://typescript-eslint.io/rules/naming-convention"
+    },
+    "messages": {
+      "doesNotMatchFormat": "{{type}} name `{{name}}` must match one of the following formats: {{formats}}",
+      "doesNotMatchFormatTrimmed": "{{type}} name `{{name}}` trimmed as `{{processedName}}` must match one of the following formats: {{formats}}",
+      "missingAffix": "{{type}} name `{{name}}` must have one of the following {{position}}es: {{affixes}}",
+      "missingUnderscore": "{{type}} name `{{name}}` must have {{count}} {{position}} underscore(s).",
+      "satisfyCustom": "{{type}} name `{{name}}` must {{regexMatch}} the RegExp: {{regex}}",
+      "unexpectedUnderscore": "{{type}} name `{{name}}` must not have a {{position}} underscore."
+    },
+    "schema": {
+      "$defs": {
+        "predefinedFormats": {
+          "enum": [
+            "camelCase",
+            "strictCamelCase",
+            "PascalCase",
+            "StrictPascalCase",
+            "snake_case",
+            "UPPER_CASE"
+          ],
+          "type": "string"
+        },
+        "typeModifiers": {
+          "enum": ["boolean", "string", "number", "function", "array"],
+          "type": "string"
+        },
+        "underscoreOptions": {
+          "enum": [
+            "forbid",
+            "allow",
+            "require",
+            "requireDouble",
+            "allowDouble",
+            "allowSingleOrDouble"
+          ],
+          "type": "string"
+        },
+        "formatOptionsConfig": {
+          "oneOf": [
+            {
+              "additionalItems": false,
+              "items": {
+                "$ref": "#/$defs/predefinedFormats"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "matchRegexConfig": {
+          "additionalProperties": false,
+          "properties": {
+            "match": {
+              "type": "boolean"
+            },
+            "regex": {
+              "type": "string"
+            }
+          },
+          "required": ["match", "regex"],
+          "type": "object"
+        },
+        "prefixSuffixConfig": {
+          "additionalItems": false,
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalItems": false,
+      "items": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Multiple selectors in one config",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "const",
+                    "readonly",
+                    "static",
+                    "public",
+                    "protected",
+                    "private",
+                    "#private",
+                    "abstract",
+                    "destructured",
+                    "global",
+                    "exported",
+                    "unused",
+                    "requiresQuotes",
+                    "override",
+                    "async",
+                    "default",
+                    "namespace"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "selector": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "default",
+                    "variableLike",
+                    "memberLike",
+                    "typeLike",
+                    "method",
+                    "property",
+                    "accessor",
+                    "variable",
+                    "function",
+                    "parameter",
+                    "parameterProperty",
+                    "classicAccessor",
+                    "enumMember",
+                    "classMethod",
+                    "objectLiteralMethod",
+                    "typeMethod",
+                    "classProperty",
+                    "objectLiteralProperty",
+                    "typeProperty",
+                    "autoAccessor",
+                    "class",
+                    "interface",
+                    "typeAlias",
+                    "enum",
+                    "typeParameter",
+                    "import"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'default'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["default"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "const",
+                    "readonly",
+                    "static",
+                    "public",
+                    "protected",
+                    "private",
+                    "#private",
+                    "abstract",
+                    "destructured",
+                    "global",
+                    "exported",
+                    "unused",
+                    "requiresQuotes",
+                    "override",
+                    "async",
+                    "default",
+                    "namespace"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'variableLike'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["variableLike"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["unused", "async"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'variable'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["variable"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["const", "destructured", "exported", "global", "unused", "async"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'function'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["function"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["exported", "global", "unused", "async"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'parameter'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["parameter"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["destructured", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'memberLike'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["memberLike"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "#private",
+                    "protected",
+                    "public",
+                    "readonly",
+                    "requiresQuotes",
+                    "static",
+                    "override",
+                    "async"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'classProperty'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["classProperty"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "#private",
+                    "protected",
+                    "public",
+                    "readonly",
+                    "requiresQuotes",
+                    "static",
+                    "override"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'objectLiteralProperty'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["objectLiteralProperty"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["public", "requiresQuotes"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'typeProperty'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["typeProperty"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["public", "readonly", "requiresQuotes"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'parameterProperty'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["parameterProperty"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["private", "protected", "public", "readonly"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'property'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["property"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "#private",
+                    "protected",
+                    "public",
+                    "readonly",
+                    "requiresQuotes",
+                    "static",
+                    "override",
+                    "async"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'classMethod'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["classMethod"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "#private",
+                    "protected",
+                    "public",
+                    "requiresQuotes",
+                    "static",
+                    "override",
+                    "async"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'objectLiteralMethod'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["objectLiteralMethod"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["public", "requiresQuotes", "async"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'typeMethod'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["typeMethod"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["public", "requiresQuotes"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'method'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["method"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "#private",
+                    "protected",
+                    "public",
+                    "requiresQuotes",
+                    "static",
+                    "override",
+                    "async"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'classicAccessor'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["classicAccessor"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "protected",
+                    "public",
+                    "requiresQuotes",
+                    "static",
+                    "override"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'autoAccessor'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["autoAccessor"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "protected",
+                    "public",
+                    "requiresQuotes",
+                    "static",
+                    "override"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'accessor'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["accessor"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": [
+                    "abstract",
+                    "private",
+                    "protected",
+                    "public",
+                    "requiresQuotes",
+                    "static",
+                    "override"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "additionalItems": false,
+                "items": {
+                  "$ref": "#/$defs/typeModifiers"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'enumMember'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["enumMember"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["requiresQuotes"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'typeLike'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["typeLike"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["abstract", "exported", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'class'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["class"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["abstract", "exported", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'interface'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["interface"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["exported", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'typeAlias'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["typeAlias"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["exported", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'enum'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["enum"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["exported", "unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'typeParameter'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["typeParameter"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["unused"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Selector 'import'",
+            "properties": {
+              "custom": {
+                "$ref": "#/$defs/matchRegexConfig"
+              },
+              "failureMessage": {
+                "type": "string"
+              },
+              "format": {
+                "$ref": "#/$defs/formatOptionsConfig"
+              },
+              "leadingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "prefix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "suffix": {
+                "$ref": "#/$defs/prefixSuffixConfig"
+              },
+              "trailingUnderscore": {
+                "$ref": "#/$defs/underscoreOptions"
+              },
+              "filter": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/matchRegexConfig"
+                  }
+                ]
+              },
+              "selector": {
+                "enum": ["import"],
+                "type": "string"
+              },
+              "modifiers": {
+                "additionalItems": false,
+                "items": {
+                  "enum": ["default", "namespace"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["selector", "format"],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    }
+  },
+  "no-boolean-flag-parameter": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a boolean flag parameter on an exported function"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdoc": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "booleanFlag": "{{ name }} is a boolean flag: `{{ owner }}(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals."
+    }
+  },
+  "no-branch-in-composition-root": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep branches out of composition roots, which only wire features together"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "branch": "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here."
+    }
+  },
+  "no-comments": {
+    "type": "problem",
+    "fixable": "code",
+    "docs": {
+      "description": "Allow only non-suppression tool directives as comments, plus doc comments on exported API"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdocTypes": {
+            "type": "boolean"
+          },
+          "suppressionsOnly": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "typescriptSuppression": "Fix the type error or narrow the value; TypeScript suppression comments ({{directive}}) are not allowed. To test that a type rejects a value, assert `expectTypeOf(fn).parameter(0).not.toExtend<Value>()`.",
+      "eslintSuppression": "Fix the violation; inline ESLint disables are not allowed.",
+      "coverageSuppression": "Test this code instead; coverage and mutation ignore comments ({{directive}}) hide untested code. An exception fits only when it truly cannot be tested.",
+      "comment": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+      "jsdocProse": "JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+      "jsdocUnsupportedTag": "Remove the JSDoc tag @{{tag}}: JSDoc holds types only (@param, @returns, @type, @typedef, @template, @import).",
+      "jsdocMalformed": "Write the JSDoc tag as `{{usage}}`.",
+      "jsdocAnyType": "Do not use `any`, `*` or a bare `?` in a JSDoc type. Use `unknown` and parse it into a specific type at the boundary with {{validation}}, or write the specific type.",
+      "jsdocNullType": "Use `undefined` for an absent value; `null` and the `?T` and `T?` forms are not allowed in a JSDoc type. Type it as optional with `undefined`.",
+      "jsdocCast": "Do not assert with a JSDoc cast (`/** @type {T} */ (value)`). Narrow the value (a discriminated union check or a {{validation}} parse) or give it the correct type at its source. `/** @type {const} */` is allowed.",
+      "restatingDocComment": "This doc comment only restates {{name}}. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.",
+      "longDocComment": "This doc comment's description is {{lines}} lines (limit {{limit}}). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+      "internalDocComment": "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type."
+    }
+  },
+  "no-compatibility-shim": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow deprecated declarations and second names for an exported API"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdoc": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "deprecatedTag": "A `@deprecated` declaration keeps the old API next to its replacement. Delete it and update its callers to the replacement in the same change.",
+      "aliasExport": "`{{ alias }}` is a second exported name for `{{ target }}`. Delete `{{ alias }}` and update its callers to import `{{ target }}`."
+    }
+  },
+  "no-decided-condition": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow conditions that earlier guards in the same function already decide",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "alwaysTrue": "`{{condition}}` is always true here: {{reason}}. Remove the check, or fix the condition that was meant.",
+      "alwaysFalse": "`{{condition}}` is always false here: {{reason}}, so the code it guards never runs. Remove it, or fix the condition that was meant.",
+      "coercionTrue": "`{{condition}}` is always true here: {{reason}}. Use the value itself, or fix the test that was meant.",
+      "coercionFalse": "`{{condition}}` is always false here: {{reason}}. Use `false`, or fix the test that was meant."
+    }
+  },
+  "no-default-export": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow default exports outside config files"
+    },
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["selector", "message"],
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "banned": "{{ message }}"
+    }
+  },
+  "no-forwarding-method-alias": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a method that only forwards its parameters to another method of its class",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "forwardingMethodAlias": "`{{ name }}` only forwards its parameters to `{{ target }}` and has the same parameter and return types. Call `{{ target }}` directly and delete `{{ name }}`.",
+      "forwardingMethodRename": "`{{ name }}` only forwards its parameters to `{{ target }}` and has the same parameter and return types. Rename `{{ target }}` to `{{ name }}` and delete the alias."
+    }
+  },
+  "no-forwarding-wrapper": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a function that only forwards its parameters to another function",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "forwardingWrapper": "`{{ name }}` only forwards its parameters to `{{ target }}` and has the same parameter and return types. Delete it and export `{{ target }}` in its place with `export { {{ target }} as {{ exported }} }`, or call `{{ target }}` directly.",
+      "forwardingWrapperLocal": "`{{ name }}` only forwards its parameters to `{{ target }}` and has the same parameter and return types. Call `{{ target }}` directly where `{{ name }}` is used and delete the wrapper."
+    }
+  },
+  "no-generic-name": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow files, folders and types named utils, helpers, common, misc or manager"
+    },
+    "schema": [],
+    "messages": {
+      "genericFile": "File name \"{{name}}\" says nothing about what the file holds. Name it for what it does (`price-rounding.ts`), not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+      "genericFolder": "Folder \"{{name}}\" says nothing about what its files hold. Name it for what they do, not utils, helpers, common, misc or manager. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires.",
+      "genericType": "Type name \"{{name}}\" says nothing about what it does. Name it for its job (`PriceRounder`, `OrderTotals`), not Utils, Helper, Manager, Common or Misc. Pure logic shared between features goes in the shared folder under a name that says what it does. An exception fits only for a name a tool or framework requires."
+    }
+  },
+  "no-handwritten-boundary-guard": {
+    "type": "problem",
+    "docs": {
+      "description": "Require external data in adapters to be parsed with a schema instead of a hand-written type guard"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdoc": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "typePredicate": "Do not hand-write a type guard for unknown input: parse it once at the boundary with {{phrase}} ({{example}}). A predicate over a union (`(result): result is Ok => result.kind === \"ok\"`) is fine. An exception fits only when the guard is genuinely needed.",
+      "inlineNarrowing": "Do not hand-narrow an `unknown` value with `typeof x === \"object\"` or `\"key\" in x`: parse it once at the boundary with {{phrase}} ({{example}}). A caught error is read with `error instanceof Error`. An exception fits only when the narrowing is genuinely needed.",
+      "overloadCast": "This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.",
+      "unparsedJson": "Pass `JSON.parse(text)` straight into `{{call}}(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+      "jsonCopy": "Copy a value with `structuredClone(value)`, not `JSON.parse(JSON.stringify(value))`. An exception fits only when it is deliberate."
+    }
+  },
+  "no-interpolated-log-message": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report pino, bunyan and winston messages built from runtime values"
+    },
+    "schema": [],
+    "messages": {
+      "structuredFields": "The {{library}} message is built from runtime values, so every message differs and the values cannot be searched. Pass them as fields and keep the message constant: log.info({ orderId }, 'loaded order').",
+      "trailingFields": "The winston message is built from runtime values, so every message differs and the values cannot be searched. Pass them as metadata and keep the message constant: logger.info('loaded order', { orderId })."
+    }
+  },
+  "no-known-value-widening": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Do not widen a value whose type is known to unknown, object or an open dictionary",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "dictionary": "`{{name}}` is annotated `{{annotation}}`, an open dictionary, although every key is written here, so each read loses the known keys and value types. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies {{annotation}}`. An exception fits only when keys are added later.",
+      "opaque": "`{{name}}` is annotated `{{annotation}}` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+      "knownPredicate": "`{{argument}}` is already a `{{type}}`, so `{{predicate}}` checks a value whose type TypeScript knows. Call the `unknown` type predicate where the value arrives unparsed (a request body, `JSON.parse`, a message) and pass the typed value on from there."
+    }
+  },
+  "no-log-and-rethrow": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not log a caught failure at warn or error level and then throw it again"
+    },
+    "schema": [],
+    "messages": {
+      "logAndRethrow": "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine."
+    }
+  },
+  "no-magic-numbers": {
+    "type": "suggestion",
+    "defaultOptions": [
+      {
+        "detectObjects": false,
+        "enforceConst": false,
+        "ignore": [],
+        "ignoreArrayIndexes": false,
+        "ignoreEnums": false,
+        "ignoreNumericLiteralTypes": false,
+        "ignoreReadonlyClassProperties": false,
+        "ignoreTypeIndexes": false
+      }
+    ],
+    "docs": {
+      "description": "Disallow magic numbers",
+      "extendsBaseRule": true,
+      "frozen": true,
+      "url": "https://typescript-eslint.io/rules/no-magic-numbers"
+    },
+    "messages": {
+      "useConst": "Number constants declarations must use 'const'.",
+      "noMagic": "No magic number: {{raw}}. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is."
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "detectObjects": {
+            "type": "boolean"
+          },
+          "enforceConst": {
+            "type": "boolean"
+          },
+          "ignore": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:0|[1-9][0-9]*)n$"
+                }
+              ]
+            },
+            "uniqueItems": true
+          },
+          "ignoreArrayIndexes": {
+            "type": "boolean"
+          },
+          "ignoreDefaultValues": {
+            "type": "boolean"
+          },
+          "ignoreClassFieldInitialValues": {
+            "type": "boolean"
+          },
+          "ignoreEnums": {
+            "type": "boolean",
+            "description": "Whether enums used in TypeScript are considered okay."
+          },
+          "ignoreNumericLiteralTypes": {
+            "type": "boolean",
+            "description": "Whether numbers used in TypeScript numeric literal types are considered okay."
+          },
+          "ignoreReadonlyClassProperties": {
+            "type": "boolean",
+            "description": "Whether `readonly` class properties are considered okay."
+          },
+          "ignoreTypeIndexes": {
+            "type": "boolean",
+            "description": "Whether numbers used to index types are okay."
+          }
+        },
+        "additionalProperties": false
+      }
+    ]
+  },
+  "no-managed-resource-construction-outside-composition-roots": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep managed resource construction in approved composition roots"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "outsideRoot": "Construct {{name}} only in the composition root (src/main/composition-root.ts, main.ts or server.ts) and pass it in as a parameter. An exception fits only when it is a plain value, not a long-lived resource."
+    }
+  },
+  "no-module-level-let": {
+    "type": "problem",
+    "docs": {
+      "description": "Ban module-level let, which is hidden mutable module state"
+    },
+    "schema": [],
+    "messages": {
+      "moduleLet": "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in."
+    }
+  },
+  "no-module-level-mutable-state": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow module-level collections and objects that the module mutates"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "moduleState": "Module-level '{{name}}' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+      "exportedState": "Module-level '{{name}}' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton."
+    }
+  },
+  "no-mutating-method-in-domain": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "mutatingMethod": "domain/ code does not mutate values, and {{owner}}.{{method}} changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta)."
+    }
+  },
+  "no-null": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow null outside the allowed library forms"
+    },
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["selector", "message"],
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "banned": "{{ message }}"
+    }
+  },
+  "no-parameter-mutation": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow changing an array, Set, Map, indexed object or project object that a parameter holds in place",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "parameterMutation": "`{{ name }}` changes the value the caller passed in. Build and return a new value (`[...items, item]`, `{ ...table, [key]: value }`, `items.toSorted()`), or copy the parameter first (`const copy = [...items]`).",
+      "helperMutation": "`{{ name }}` is passed to `{{ callee }}`, which changes it in place, so the caller's value changes. Pass a copy (`[...{{ name }}]` or `{ ...{{ name }} }`), or make `{{ callee }}` return a new value.",
+      "propertyWrite": "`{{ name }}` writes to the object the caller passed in, so a frozen or shared object breaks. Build a new object (`{ ...options, timeout: 5000 }`), or copy the parameter first (`const next = { ...options }`)."
+    }
+  },
+  "no-process-access-outside-composition-root": {
+    "type": "problem",
+    "docs": {
+      "description": "Read environment variables and exit the process only in the composition root"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          },
+          "allowImportMetaEnv": {
+            "type": "boolean"
+          },
+          "allowBundlerEnv": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "envOutsideRoot": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+      "exitOutsideRoot": "process.exit stops the whole process from inside library code. Return a result or throw an Error subclass, and call process.exit only in the composition root or a main guard (`if (import.meta.main)`). An exception fits only when this module is an entry script."
+    }
+  },
+  "no-production-console": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep production logging on the application logger path"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          },
+          "allowStandardStreams": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "consoleCall": "Use the application logger instead of {{reference}}. Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+      "streamOutsideRoot": "Reach process.{{stream}} only in the composition root or an entry point: take a `{ write(text: string): void }` parameter and write through it, and let the entry pass process.stdout or process.stderr (and any isTTY or columns value) as an argument. An exception fits only when this module is a script that prints the program output."
+    }
+  },
+  "no-promise-chain": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow then, catch and finally promise chains"
+    },
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["selector", "message"],
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "banned": "{{ message }}"
+    }
+  },
+  "no-repeated-string-literal": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a string literal used three times or more in one file"
+    },
+    "schema": [],
+    "messages": {
+      "repeated": "The string {{text}} is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline."
+    }
+  },
+  "no-runtime-exclusive-props-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a runtime check that rejects a combination of props"
+    },
+    "schema": [],
+    "messages": {
+      "exclusiveProps": "Props {{ props }} are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination."
+    }
+  },
+  "no-service-locator": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow service lookups in a DI container (inversify, tsyringe, typedi, awilix, NestJS ModuleRef and application context), direct or through project helpers, outside the composition root",
+      "requiresTypeChecking": true
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          },
+          "entryPoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "lookup": "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `{{ api }}` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+      "wrapper": "`{{ name }}()` looks up the token it is given in a container (it calls `{{ api }}` in {{ file }}), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing."
+    }
+  },
+  "no-singular-and-plural-prop": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow optional alternative inputs (props, parameters, options properties, schema entries) that take one item or a list of the same item"
+    },
+    "schema": [],
+    "messages": {
+      "singularAndPlural": "Optional `{{ singular }}` and `{{ plural }}` are two ways to pass the same data. Keep `{{ plural }}` and pass a single item as a one-element array."
+    }
+  },
+  "no-test-helpers-in-source": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep test helpers and fixtures out of production source roots"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "colocated": {
+            "type": "boolean"
+          },
+          "testRoot": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "testHelper": "This looks like a test helper ({{name}}), but it sits in production source, so it is mutation-tested and shipped. Tests in this project live under {{testRoot}}/, so move it to a test-support/ folder there ({{testRoot}}/test-support/). An exception fits only when it is real production code.",
+      "colocatedTestHelper": "This looks like a test helper ({{name}}), but it sits in production source outside a test-support/ folder. Tests in this project sit next to the code, and test-only modules go in a test-support/ folder beside the code they serve: move it there. An exception fits only when it is real production code."
+    }
+  },
+  "no-throw": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow throw so expected failures are returned as discriminated unions"
+    },
+    "schema": [],
+    "messages": {
+      "noThrow": "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing."
+    }
+  },
+  "no-tri-state-boolean": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a boolean that can also be undefined or null"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdoc": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "triStateBoolean": "{{ name }} is a boolean that can also be absent, so it has three states: true, false and nothing. Take a required `boolean`, or name each state in a union of string literals (`'on' | 'off' | 'auto'`)."
+    }
+  },
+  "no-ui-framework-in-domain": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep UI frameworks and UI state libraries out of domain/"
+    },
+    "schema": [],
+    "messages": {
+      "uiFramework": "domain/ does not import a UI framework or UI state library (`{{source}}`): components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. An exception fits only when a framework requires this file in domain/.",
+      "jsxInDomain": "domain/ does not render: JSX belongs to a component in adapters/ (or shared/ui), which calls the logic in domain/ and renders its plain result. An exception fits only when a framework requires this file in domain/.",
+      "uiFrameworkThroughShared": "domain/ does not import a UI framework or UI state library, here `{{framework}}` through `{{source}}`: components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. An exception fits only when a framework requires this file in domain/."
+    }
+  },
+  "no-unknown-in-domain": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow the unknown type in parameter and property types of domain code",
+      "requiresTypeChecking": true
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "jsdoc": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "unknownType": "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with {{phrase}} and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque."
+    }
+  },
+  "no-unknown-main-folder": {
+    "type": "problem",
+    "docs": {
+      "description": "Allow only features, shared and the composition root under src/main"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "sourceRoots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "react": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "looseFile": "'{{folder}}' sits directly in src/main/, which holds only features/, shared/ and the composition root (composition-root.ts, main.ts, server.ts) and index.ts. Move it into the feature that uses it, or into shared/ when several features need it. An exception fits only when the file is deliberate.",
+      "unknownFolder": "'{{folder}}/' is not a layer of this layout. Under src/main/ put code in features/<name>/ (domain/ for pure logic, adapters/ for I/O), in shared/ when several features need it, or in the composition root. An exception fits only when this folder is deliberate.",
+      "unknownFeatureFolder": "'{{folder}}/' is not a layer of a feature. A feature holds domain/ for pure logic and adapters/ for I/O (and ui/ for components in a React project), and its public index.ts. An exception fits only when this folder is deliberate.",
+      "looseFeatureFile": "'{{folder}}' sits directly in a feature folder, which holds only its public index.ts besides domain/ and adapters/ (and ui/ for components in a React project). Move it into domain/ if it is pure logic or adapters/ if it does I/O. An exception fits only when the file is deliberate."
+    }
+  },
+  "react-no-effect-derived-state": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow setting state from an effect body, which derives state from props or state"
+    },
+    "schema": [],
+    "messages": {
+      "derivedState": "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+      "resetState": "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+      "storageState": "Do not copy browser storage into state from an effect: read it during render with `useSyncExternalStore(subscribe, () => localStorage.getItem(key))`, which also follows changes from other tabs. An exception fits only when this effect synchronizes with an external system."
+    }
+  },
+  "react-no-hardcoded-colors": {
+    "type": "problem",
+    "docs": {
+      "description": "Take colors from the theme or palette, not from literals"
+    },
+    "schema": [],
+    "messages": {
+      "hardcodedColor": "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal {{color}}. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`)."
+    }
+  },
+  "react-single-styling-approach": {
+    "type": "problem",
+    "docs": {
+      "description": "Allow one styling approach per project"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "approach": {
+            "type": "string",
+            "enum": ["class-names", "css-in-js", "inline-style", "style-sheet"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "defaultOptions": [
+      {
+        "approach": "class-names"
+      }
+    ],
+    "messages": {
+      "inlineStyle": "Style with {{allowed}}, not an inline `style` object of fixed values: {{form}}. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+      "inlineStyleSheet": "Style with {{allowed}}, not an inline `style` object of fixed values: declare `const styles = StyleSheet.create({ title: { fontSize: 18 } })` at module level and pass `style={styles.title}`. A `style` object stays for values computed at runtime, such as `{ opacity: fade }`. An exception fits only for a one-off.",
+      "otherApproach": "This project styles with {{allowed}}, not with {{found}}. To change the approach set \"styling\" under \"react\" in nitpicker.config.json."
+    }
+  },
+  "report-module-load-effects": {
+    "type": "problem",
+    "docs": {
+      "description": "Report statements that execute observable work while a module is imported"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "commonJsExports": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "sideEffectImport": "Side-effect-only import executes code during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+      "staticBlock": "Static initialization block executes during module loading.",
+      "topLevelAwait": "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+      "topLevelControl": "Top-level {{kind}} executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+      "topLevelExpression": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+      "importTimeEffect": "`{{call}}` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import."
+    }
+  },
+  "require-readable-spacing": {
+    "type": "layout",
+    "fixable": "whitespace",
+    "docs": {
+      "description": "Separate declarations, multi-line bindings, control flow and blocks with a blank line",
+      "requiresTypeChecking": false
+    },
+    "schema": [],
+    "messages": {
+      "afterBlock": "Add a blank line after the block that ends on the line above. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+      "afterImports": "Add a blank line between the imports and the code after them. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+      "controlFlow": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+      "declaration": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+      "multilineBinding": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line."
+    }
+  },
+  "shorter-boolean-logic": {
+    "type": "suggestion",
+    "fixable": "code",
+    "docs": {
+      "description": "Report a condition that has an exactly equivalent form with fewer operands, print it, and write it",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "shorter": "`{{ condition }}` can be written as `{{ form }}`: {{ reason }}."
+    }
+  },
+  "simpler-boolean-logic": {
+    "type": "suggestion",
+    "fixable": "code",
+    "docs": {
+      "description": "Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "simpler": "Write this boolean logic in its simpler exact form: `{{ form }}`.",
+      "swapped": "Write this boolean logic in its simpler exact form: `{{ form }}`, with the two branches swapped."
+    }
+  }
+}

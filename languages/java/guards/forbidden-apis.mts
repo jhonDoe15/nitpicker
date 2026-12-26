@@ -4,7 +4,9 @@ import { createLineIdentity, projectFile } from '../../../shared/ingest/report-r
 import { placeDeclarations } from './forbidden/declarations.mts';
 import { blanked } from '../ingest/source-text.mts';
 import { textOf } from '../../../shared/values/readers.mts';
+import { cachedSources } from '../../../shared/values/caching/cached-sources.mts';
 import type { ForbiddenUse } from './forbidden/forbidden-types.mts';
+import { readContextMarks } from '../builds/rulesets/engine/marks/context-marks.mts';
 
 type Pending = Pick<ForbiddenUse, 'signature' | 'rule' | 'text'>;
 type ParsedUse = Omit<ForbiddenUse, 'file'>;
@@ -27,10 +29,6 @@ type Finding = {
   readonly location?: { readonly line: number };
 };
 
-const lineIdentity: (prefix: string, projectRoot: string) => Identity = createLineIdentity;
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-const sourceBlanked: (source: string) => string = blanked;
-
 const FORBIDDEN_APIS_TOOL = 'forbiddenapis';
 const FORBIDDEN_REPORT = 'forbidden-apis.txt';
 const VIOLATION = /^ERROR: Forbidden [\w/ ]+: (.+?) \[([a-z-]+): (.+)\]$/;
@@ -48,6 +46,31 @@ function shortName(signature: string): string {
   return method[2] === '<init>' ? `new ${owner}` : `${owner}.${textOf(method[2])}`;
 }
 
+function useAt(pending: Pending, line: string): ParsedUse | undefined {
+  const location = LOCATION.exec(line);
+  if (location !== null) {
+    return {
+      ...pending,
+      className: textOf(location[1]),
+      fileName: textOf(location[2]),
+      line: Number(location[3]),
+    };
+  }
+  const declaration = DECLARATION.exec(line);
+  if (declaration === null) {
+    return undefined;
+  }
+  return {
+    ...pending,
+    className: textOf(declaration[1]),
+    fileName: textOf(declaration[2]),
+    declaration: {
+      kind: textOf(declaration[3] ?? declaration[4]),
+      member: declaration[5] ?? '',
+    },
+  };
+}
+
 export function parseForbiddenApiUses(text: string): ParsedUse[] {
   const uses: ParsedUse[] = [];
   let pending: Pending | undefined;
@@ -61,27 +84,9 @@ export function parseForbiddenApiUses(text: string): ParsedUse[] {
       };
       continue;
     }
-    const location = LOCATION.exec(line);
-    const declaration = DECLARATION.exec(line);
-    if (pending !== undefined && (location !== null || declaration !== null)) {
-      uses.push(
-        location === null
-          ? {
-              ...pending,
-              className: textOf(declaration?.[1]),
-              fileName: textOf(declaration?.[2]),
-              declaration: {
-                kind: textOf(declaration?.[3] ?? declaration?.[4]),
-                member: declaration?.[5] ?? '',
-              },
-            }
-          : {
-              ...pending,
-              className: textOf(location[1]),
-              fileName: textOf(location[2]),
-              line: Number(location[3]),
-            },
-      );
+    const use = pending === undefined ? undefined : useAt(pending, line);
+    if (use !== undefined) {
+      uses.push(use);
       pending = undefined;
     }
   }
@@ -142,6 +147,16 @@ function isLegacyDateUse(use: ForbiddenUse): boolean {
   return use.signature === LEGACY_DATE && use.declaration === undefined;
 }
 
+function convertedOn(uses: readonly ForbiddenUse[], use: ForbiddenUse, text: string): number {
+  const onFile = uses.filter((other) => other.file === use.file && isLegacyDateUse(other));
+  const reported = new Set(onFile.map((other) => other.line));
+  const lines = text.split('\n');
+  const onLine = onFile.filter((other) => other.line === use.line).length;
+  const at = Number(use.line);
+  const cancellable = Math.max(0, onLine - keptConstructions(lines, at));
+  return Math.min(conversionsOn(lines, at, reported), cancellable);
+}
+
 function withoutConvertedDates(
   uses: readonly ForbiddenUse[],
   source: (file: string) => string | undefined,
@@ -153,31 +168,10 @@ function withoutConvertedDates(
       return true;
     }
     const key = `${use.file}\0${String(use.line)}`;
-    if (!left.has(key)) {
-      const onFile = uses.filter((other) => other.file === use.file && isLegacyDateUse(other));
-      const reported = new Set(onFile.map((other) => other.line));
-      const lines = text.split('\n');
-      const onLine = onFile.filter((other) => other.line === use.line).length;
-      const at = use.line ?? Number.NaN;
-      const cancellable = Math.max(0, onLine - keptConstructions(lines, at));
-      left.set(key, Math.min(conversionsOn(lines, at, reported), cancellable));
-    }
-    const remaining = (left.get(key) ?? 0) - 1;
-    left.set(key, remaining);
-    return remaining < 0;
+    const cancellations = left.get(key) ?? convertedOn(uses, use, text);
+    left.set(key, cancellations - 1);
+    return cancellations <= 0;
   });
-}
-
-function sourceReader(projectRoot: string): (file: string) => string | undefined {
-  const sources = new Map<string, string | undefined>();
-  return (file) => {
-    if (!sources.has(file)) {
-      const absolute = projectFileOf(projectRoot, file);
-      const exists = absolute !== undefined && existsSync(absolute);
-      sources.set(file, exists ? sourceBlanked(readFileSync(absolute, 'utf8')) : undefined);
-    }
-    return sources.get(file);
-  };
 }
 
 function lineOf(use: ForbiddenUse, member = ''): string {
@@ -208,8 +202,8 @@ export function readForbiddenApiFindings(
   if (!existsSync(report)) {
     return [];
   }
-  const identity = lineIdentity('forbidden', projectRoot);
-  const source = sourceReader(projectRoot);
+  const identity = createLineIdentity('forbidden', projectRoot);
+  const source = cachedSources((file) => projectFile(projectRoot, file), blanked);
   const located: ForbiddenUse[] = parseForbiddenApiUses(readFileSync(report, 'utf8')).flatMap(
     (use) => {
       const packageDirectory = use.className.split('.').slice(0, -1).join('/');
@@ -217,7 +211,11 @@ export function readForbiddenApiFindings(
       return file === undefined ? [] : [{ ...use, file }];
     },
   );
-  const kept = withoutConvertedDates(located, source);
+  const marked = readContextMarks(reportRoot);
+  const cleared = located.filter(
+    (use) => !marked(use.rule, path.resolve(projectRoot, use.file), use.line),
+  );
+  const kept = withoutConvertedDates(cleared, source);
   return withoutRepeatedDeclarations(placeDeclarations(kept, source)).map((use) =>
     useFinding(use, use.file, identity),
   );

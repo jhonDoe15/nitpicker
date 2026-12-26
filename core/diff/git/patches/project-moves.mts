@@ -13,7 +13,16 @@ export type ProjectRequest = {
   readonly changes?: RepositoryChanges | undefined;
 };
 
-const PROJECT_MARKERS = ['nitpicker.config.json', 'package.json'];
+const PROJECT_MARKERS = [
+  'nitpicker.config.json',
+  'package.json',
+  'Cargo.toml',
+  'pyproject.toml',
+  'go.mod',
+  'pom.xml',
+  'build.gradle',
+  'build.gradle.kts',
+];
 
 export function resolveBaseProjectPath({
   repositoryRoot,
@@ -104,55 +113,4 @@ export function readTouchedPaths({
 
 export function readRenameMap(options: ProjectRequest): Map<string, string> {
   return readProjectMoves(options).files;
-}
-
-function readTreeFiles({
-  repositoryRoot,
-  sha,
-  scopePath,
-}: {
-  readonly repositoryRoot: string;
-  readonly sha: string;
-  readonly scopePath: string;
-}): string[] {
-  const scope = repositoryPath(scopePath);
-  const prefix = scope === '' ? '' : `${scope}/`;
-  return runGit(repositoryRoot, [
-    'ls-tree',
-    '-r',
-    '--name-only',
-    '-z',
-    sha,
-    '--',
-    scope === '' ? '.' : scope,
-  ])
-    .split('\0')
-    .filter((file) => file.startsWith(prefix) && file !== prefix)
-    .map((file) => file.slice(prefix.length));
-}
-
-export function readBaseFiles({
-  repositoryRoot,
-  mergeBaseSha,
-  projectRelativePath,
-  baseProjectRelativePath = projectRelativePath,
-}: {
-  readonly repositoryRoot: string;
-  readonly mergeBaseSha: string;
-  readonly projectRelativePath: string;
-  readonly baseProjectRelativePath?: string;
-}): string[] {
-  return readTreeFiles({ repositoryRoot, sha: mergeBaseSha, scopePath: baseProjectRelativePath });
-}
-
-export function readHeadFiles({
-  repositoryRoot,
-  headSha,
-  projectRelativePath,
-}: {
-  readonly repositoryRoot: string;
-  readonly headSha: string;
-  readonly projectRelativePath: string;
-}): string[] {
-  return readTreeFiles({ repositoryRoot, sha: headSha, scopePath: projectRelativePath });
 }

@@ -19,10 +19,14 @@ pub fn stereotype(index: &ClassIndex, class: &ClassFile) -> bool {
         let header = index.header(kind);
         STEREOTYPES.iter().any(|stereotype| header.annotated(stereotype))
     };
-    class.annotations().any(|annotation| STEREOTYPES.contains(&&*annotation.desc) || composed(&annotation.desc))
+    class
+        .annotations()
+        .any(|annotation| STEREOTYPES.contains(&&*annotation.desc) || composed(&annotation.desc))
 }
 
 /// `Beans.onMethodOrClass`: the first of the annotations on the method, else on its class.
 pub fn on_method_or_class<'a>(owner: &'a ClassFile, method: &'a Method, descs: &[&str]) -> Option<&'a Annotation> {
-    method.any_annotation(descs).or_else(|| find_any(descs, &owner.visible_annotations, &owner.invisible_annotations))
+    method
+        .any_annotation(descs)
+        .or_else(|| find_any(descs, &owner.visible_annotations, &owner.invisible_annotations))
 }

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-single-folder-config-lookup.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'singleFolder' }] };
 }
 
-tester.run('no-single-folder-config-lookup', rule, {
+tester.run('no-single-folder-config-lookup', {
   valid: [
     "function pick(directory) { return existsSync(path.join(directory, 'package.json')) ? 'a' : DEFAULT_CONFIG; }",
     "function pick(directory) { return existsSync(path.join(directory, 'pnpm-lock.yaml')) ? 'a' : DEFAULT_CONFIG; }",
@@ -40,6 +39,7 @@ tester.run('no-single-folder-config-lookup', rule, {
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } finally { done(); } }",
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } catch { log(d); } }",
     "function pick(d) { try { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); } catch { } }",
+    "function pick(d) { return readFileSync(path.join(d, 'tsconfig.json'), 'utf8'); }",
     "function pick(d) { if (x) if (existsSync(path.join(d, 'tsconfig.json'))) return 'a'; }",
     "const config = existsSync(join(d, 'tsconfig.json')) ? 'a' : undefined;",
     "const found = list.map((d) => existsSync(join(d, 'tsconfig.json')) ? d : undefined);",

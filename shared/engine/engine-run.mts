@@ -1,7 +1,7 @@
-import { execFile, spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
 
 export type EngineRun = {
@@ -46,7 +46,7 @@ export type EngineCall = {
 };
 
 const MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
-const NOT_FOUND: EngineRun = {
+export const NOT_FOUND: EngineRun = {
   status: undefined,
   stdout: '',
   stderr: 'nitpicker-engine is not available for this platform',
@@ -56,6 +56,20 @@ function notStarted(error: Error): EngineRun {
   return { status: undefined, stdout: '', stderr: error.message };
 }
 
+function runOutcome(result: SpawnSyncReturns<string>): EngineRun {
+  if (result.error !== undefined) {
+    return notStarted(result.error);
+  }
+  const said =
+    result.stderr === '' || result.stderr.endsWith('\n') ? result.stderr : `${result.stderr}\n`;
+  const killed = result.signal === null ? '' : `killed by ${result.signal}\n`;
+  return {
+    status: result.status ?? undefined,
+    stdout: result.stdout,
+    stderr: killed === '' ? result.stderr : `${said}${killed}`,
+  };
+}
+
 export function runEngineSync(
   argumentList: readonly string[],
   { binary, cwd, timeoutMs, environment }: EngineOptions,
@@ -63,20 +77,19 @@ export function runEngineSync(
   if (binary === undefined) {
     return NOT_FOUND;
   }
-  const result = spawnSync(binary, argumentList, {
-    cwd,
-    ...(environment === undefined ? {} : { env: environment }),
-    timeout: timeoutMs,
-    encoding: 'utf8',
-    maxBuffer: MAX_OUTPUT_BYTES,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  return result.error === undefined
-    ? { status: result.status ?? undefined, stdout: result.stdout, stderr: result.stderr }
-    : notStarted(result.error);
+  return runOutcome(
+    spawnSync(binary, argumentList, {
+      cwd,
+      ...(environment === undefined ? {} : { env: environment }),
+      timeout: timeoutMs,
+      encoding: 'utf8',
+      maxBuffer: MAX_OUTPUT_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
 }
 
-const NOT_FINISHED = 'the engine did not finish';
+export const NOT_FINISHED = 'the engine did not finish';
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
@@ -143,7 +156,7 @@ export function startEngine(
   },
 ): EngineHandle {
   const deadline = Date.now() + timeoutMs;
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-engine-'));
   const done = path.join(directory, 'done.json');
   const helperArguments = ['-e', HELPER_SOURCE, done, String(deadline), binary, ...argumentList];
   const child = spawn(process.execPath, helperArguments, {

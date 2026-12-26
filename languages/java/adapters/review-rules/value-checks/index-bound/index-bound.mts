@@ -1,5 +1,7 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { lineAt, openerAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { INDEX_BOUND_RULE } from '../../../../catalog/rules/review-rule-names.mts';
-import { escapeRegExp as untypedEscape } from '../../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { forward } from '../../max-value-sums/source/source-file.mts';
 import { blockBranch, eachFrame, statementEnd } from '../scan.mts';
 import type { Branch, ValueCheck, ValueFound } from '../scan.mts';
@@ -15,8 +17,6 @@ const ACCEPTING = new RegExp(
   'u',
 );
 const LEAVES = new Set(['return', 'throw', 'continue', 'break']);
-
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 type Pair = { readonly index: string; readonly owner: string };
 type IfStatement = { readonly index: number; readonly open: number; readonly close: number };
@@ -35,12 +35,9 @@ function pairOf(text: string, form: RegExp): Pair | undefined {
     return undefined;
   }
   const [, index, owner, reversedOwner, reversedIndex] = match;
-  if (index !== undefined && owner !== undefined) {
-    return { index, owner };
-  }
-  return reversedIndex === undefined || reversedOwner === undefined
-    ? undefined
-    : { index: reversedIndex, owner: reversedOwner };
+  return index === undefined
+    ? { index: String(reversedIndex), owner: String(reversedOwner) }
+    : { index, owner: String(owner) };
 }
 
 function joined(source: BareSource, from: number, to: number): string {
@@ -95,12 +92,12 @@ function leaves(source: SourceFile, { from, to }: Span): boolean {
 }
 
 function ifStatements(source: SourceFile, { from, to }: Span): IfStatement[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const found: IfStatement[] = [];
   for (const [offset, token] of tokens.slice(from, to).entries()) {
     const index = from + offset;
     const open = index + 1;
-    const close = partner[open] ?? -1;
+    const close = partnerAt(source, open);
     if (token.text === 'if' && tokens[open]?.text === '(' && close > open) {
       found.push({ index, open, close });
     }
@@ -109,8 +106,8 @@ function ifStatements(source: SourceFile, { from, to }: Span): IfStatement[] {
 }
 
 function blockEnd(source: SourceFile, index: number): number {
-  const open = source.opener[index] ?? -1;
-  return open >= 0 ? (source.partner[open] ?? source.tokens.length) : source.tokens.length;
+  const open = openerAt(source, index);
+  return open >= 0 ? partnerAt(source, open) : source.tokens.length;
 }
 
 function rejectingFindings({ source, statement, branch, frameText }: Context): Reading[] {
@@ -121,12 +118,12 @@ function rejectingFindings({ source, statement, branch, frameText }: Context): R
     const pair = pairOf(joined(source, part.from, part.to), REJECTING);
     const later = joined(source, part.to, statement.close);
     const after =
-      tokens[branch.next]?.text !== 'else' && leaves(source, branch)
+      textAt(tokens, branch.next) !== 'else' && leaves(source, branch)
         ? joined(source, branch.next, blockEnd(source, statement.index))
         : '';
     if (pair !== undefined && !strictCheck(frameText, pair) && readsOf(`${later}${after}`, pair)) {
       found.push({
-        line: tokens[part.from]?.line ?? 0,
+        line: lineAt(source, part.from, 0),
         name: pair.index,
         owner: pair.owner,
         rejects: true,
@@ -137,7 +134,6 @@ function rejectingFindings({ source, statement, branch, frameText }: Context): R
 }
 
 function acceptingFindings({ source, statement, branch, frameText }: Context): Reading[] {
-  const { tokens } = source;
   const condition = { from: statement.open + 1, to: statement.close };
   const found: Reading[] = [];
   for (const part of splitOn(source, condition, '&&')) {
@@ -145,7 +141,7 @@ function acceptingFindings({ source, statement, branch, frameText }: Context): R
     const later = `${joined(source, part.to, statement.close)}${joined(source, branch.from, branch.to)}`;
     if (pair !== undefined && !strictCheck(frameText, pair) && readsOf(later, pair)) {
       found.push({
-        line: tokens[part.from]?.line ?? 0,
+        line: lineAt(source, part.from, 0),
         name: pair.index,
         owner: pair.owner,
         rejects: false,

@@ -3,12 +3,8 @@ import path from 'node:path';
 import { CUSTOM_PREFIX } from '../../../../shared/custom-rules/findings.mts';
 import { ruleHeaderOf, type RuleHeader } from '../../../../shared/custom-rules/rule-headers.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
-import {
-  runEngineSync,
-  type EngineEnvironment,
-  type EngineOptions,
-  type EngineRun,
-} from '../../../../shared/engine/engine-run.mts';
+import type { EngineEnvironment, EngineRun } from '../../../../shared/engine/engine-run.mts';
+import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 /** Names the file that lists the project's `java` custom rules for the build's lint step. */
@@ -19,7 +15,7 @@ export const CUSTOM_RULES_RUN = 'custom-rules-run.json';
 export const CUSTOM_RULES_REPORT = 'custom-rules-report.json';
 
 export type JavaCustomRules = {
-  /** The project root: the engine matches the rules' `files` globs on paths from it. */
+  /** The project root: the engine matches the rules' `files` globs on paths relative to it. */
   readonly root: string;
   /** The rule files and folders, as absolute paths. */
   readonly sources: readonly string[];
@@ -46,8 +42,10 @@ function javaCustomRulesOf(file: string): JavaCustomRules {
 
 function engineArguments(plan: CustomRulesPlan, custom: JavaCustomRules): string[] {
   return [
+    'java',
     ...plan.sources,
     ...custom.sources.flatMap((source) => ['--custom-rules', source]),
+    ...['--custom-rules-root', custom.root],
     ...['--rules', custom.rules.map(({ id }) => `${CUSTOM_PREFIX}${id}`).join(',')],
     ...['--classpath', plan.auxClasspath, '--jdk', plan.javaHome],
     ...['--out', path.join(plan.reportDir, CUSTOM_RULES_REPORT)],
@@ -74,14 +72,14 @@ function failureOf({ status, stderr }: EngineRun): { readonly failure?: string }
 }
 
 /**
- * Runs the project's `java` custom rules on the module's sources with the module's classpath, so `type` and
- * `subtypeOf` see library types; writes what ran next to the engine's report for the Java analyzer to read.
+ * The engine call that runs the project's `java` custom rules on the module's sources with the module's classpath,
+ * so `type` and `subtypeOf` see library types, as steps: it writes what ran next to the engine's report for the
+ * Java analyzer to read.
  */
-export function customRulesOnEngine(
+export function* customRulesSteps(
   plan: CustomRulesPlan,
   environment: EngineEnvironment,
-  run: (argumentList: readonly string[], options: EngineOptions) => EngineRun = runEngineSync,
-): void {
+): EngineSteps<void> {
   for (const name of [CUSTOM_RULES_RUN, CUSTOM_RULES_REPORT]) {
     rmSync(path.join(plan.reportDir, name), { force: true });
   }
@@ -90,7 +88,7 @@ export function customRulesOnEngine(
     return;
   }
   const { binary, custom } = inputs;
-  const result = run(engineArguments(plan, custom), { binary, environment, cwd: custom.root });
+  const result = yield { argumentList: engineArguments(plan, custom), binary, environment };
   writeFileSync(
     path.join(plan.reportDir, CUSTOM_RULES_RUN),
     JSON.stringify({ rules: custom.rules, ...failureOf(result) }),

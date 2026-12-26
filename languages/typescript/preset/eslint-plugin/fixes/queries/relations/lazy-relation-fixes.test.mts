@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from '../../../rules/effects/no-lazy-relation-in-loop.mts';
 
 const STORE = [
   "import { Entity, Column, ManyToOne, OneToMany, ManyToMany } from 'typeorm';",
@@ -51,7 +50,7 @@ function declined(body: string) {
 }
 const customer = loop('customer');
 
-tester.run('no-lazy-relation-in-loop suggestion', rule, {
+tester.run('no-lazy-relation-in-loop suggestion', {
   valid: [],
   invalid: [
     fixed(
@@ -140,7 +139,7 @@ tester.run('no-lazy-relation-in-loop suggestion', rule, {
   ],
 });
 
-tester.run('no-lazy-relation-in-loop suggestion declined', rule, {
+tester.run('no-lazy-relation-in-loop suggestion declined', {
   valid: [],
   invalid: [
     declined(`const found = await orders.findBy({ total: 1 }); ${customer}`),

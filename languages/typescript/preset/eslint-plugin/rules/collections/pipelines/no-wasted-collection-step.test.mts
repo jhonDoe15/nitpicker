@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-wasted-collection-step.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/domain/totals.ts';
@@ -8,11 +7,15 @@ function error(messageId: string, data?: Record<string, string>) {
   return data === undefined ? { messageId } : { messageId, data };
 }
 
-tester.run('no-wasted-collection-step', rule, {
+tester.run('no-wasted-collection-step', {
   valid: [
     'const first = items.find((item) => item.paid);',
     'const paid = items.filter((item) => item.paid); use(paid[0], paid.length);',
     'const second = items.filter((item) => item.paid)[1];',
+    'items.filter((item) => item.paid)[0] = replacement;',
+    'const none = items.filter()[0];',
+    'const none = items.filter(undefined)[0];',
+    'if (items.find()) { run(); }',
     'const last = items.filter((item) => item.paid).at(-1);',
     'const found = items.find((item) => item.paid); use(found);',
     'const hit = items.find((item) => item.paid) ?? fallback;',
@@ -69,6 +72,7 @@ tester.run('no-wasted-collection-step', rule, {
       code: 'const first = items.filter((item) => item.paid).at(0);',
       errors: [error('filterFirst')],
     },
+    { code: 'const first = items.filter(isPaid)[0];', errors: [error('filterFirst')] },
     {
       code: 'const paid = items.find((item) => item.paid) !== undefined;',
       errors: [error('findAsBoolean')],
@@ -156,4 +160,39 @@ tester.run('no-wasted-collection-step', rule, {
       errors: [error('awaitInPromiseMethod', { method: 'allSettled' })],
     },
   ].map((test) => ({ filename, ...test })),
+});
+
+tester.run('no-wasted-collection-step: a list with a hole', {
+  valid: ['async function f() { return Promise.all([,]); }'],
+  invalid: [],
+});
+
+tester.run('no-wasted-collection-step: an awaited element of a combined list', {
+  valid: [],
+  invalid: [
+    {
+      filename,
+      code: 'async function f(a, b) { return Promise.all([await a, await b]); }',
+      errors: [
+        {
+          ...error('awaitInPromiseMethod', { method: 'all' }),
+          suggestions: [
+            {
+              messageId: 'dropAwait',
+              output: 'async function f(a, b) { return Promise.all([a, await b]); }',
+            },
+          ],
+        },
+        {
+          ...error('awaitInPromiseMethod', { method: 'all' }),
+          suggestions: [
+            {
+              messageId: 'dropAwait',
+              output: 'async function f(a, b) { return Promise.all([await a, b]); }',
+            },
+          ],
+        },
+      ],
+    },
+  ],
 });

@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
 import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
@@ -11,7 +10,6 @@ import * as browserTests from '../../eslint-config/test-honesty/browser-tests/br
 import {
   browserTestSettings,
   ENGINE_CORE_RULES,
-  ENGINE_FIX_RULES,
   ENGINE_FORMATJS_RULES,
   ENGINE_FUNCTIONAL_RULES,
   ENGINE_JEST_RULES,
@@ -19,11 +17,11 @@ import {
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
+  ENGINE_TYPESCRIPT_ESLINT_RULES,
   ENGINE_VITEST_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
-  fixesOnEngine,
   formatjsRulesOnEngine,
   formatjsSettings,
   isBrowserTestRuleOnEngine,
@@ -33,6 +31,7 @@ import {
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
+  isTypescriptEslintRuleOnEngine,
   jestRulesOnEngine,
   jestSettings,
   regexpSettings,
@@ -67,10 +66,26 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTestingLibraryRuleOnEngine('testing-library/no-container')).toBe(false);
   });
 
+  it('knows the typescript-eslint rules the engine has', () => {
+    const rules = '../../../../../engine/src/typescript/rules/typescript_eslint/';
+    const listed = readFileSync(new URL(`${rules}mod.rs`, import.meta.url), 'utf8');
+    const engineRules = [...listed.matchAll(/\((\w+)::RULE, \w+::check\)/gu)].map(
+      ([, folder = '']) => {
+        const source = readFileSync(new URL(`${rules}${folder}/mod.rs`, import.meta.url), 'utf8');
+        return /^pub const RULE: &str = "([^"]+)";$/mu.exec(source)?.[1];
+      },
+    );
+
+    expect([...ENGINE_TYPESCRIPT_ESLINT_RULES]).toEqual(engineRules);
+    expect(isTypescriptEslintRuleOnEngine(['no-unused-private-class-members', 'error'])).toBe(
+      false,
+    );
+  });
+
   it('knows the React rules the engine has, typed or not', () => {
     const rules = new URL('../../../../../engine/src/typescript/rules/', import.meta.url);
     const typedSource = readFileSync(new URL('typed/mod.rs', rules), 'utf8');
-    const typedRules = [...typedSource.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+    const typedRules = [...typedSource.matchAll(/\(\s*"(react-x\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
     const plainSource = [
@@ -91,14 +106,14 @@ describe('requests for plugin rules on the engine', () => {
     ]
       .map((file) => readFileSync(new URL(file, rules), 'utf8'))
       .join('\n');
-    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom|hooks)\/[^"]+)"/gu)].map(
-      ([, name]) => name ?? '',
-    );
+    const plainRules = [
+      ...plainSource.matchAll(/: &str =\s+"(react-(?:x|dom|hooks)\/[^"]+)"/gu),
+    ].map(([, name]) => name ?? '');
 
     const webApiSource = ['listeners.rs', 'timers.rs', 'observers.rs']
       .map((file) => readFileSync(new URL(`react_web_api/${file}`, rules), 'utf8'))
       .join('\n');
-    const webApiRules = [...webApiSource.matchAll(/: &str = "(react-web-api\/[^"]+)"/gu)].map(
+    const webApiRules = [...webApiSource.matchAll(/: &str =\s+"(react-web-api\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
 
@@ -113,26 +128,6 @@ describe('requests for plugin rules on the engine', () => {
     expect(isReactXRuleOnEngine('react-x/no-unused-state')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
-  });
-
-  it.each([...ENGINE_FIX_RULES])(
-    'fixes %s on the engine, a rule whose module offers fixes',
-    (ruleId) => {
-      const meta = nitpickerRules.rules[ruleId.replace('nitpicker/', '')]?.meta;
-
-      expect([
-        runsOnEngine([ruleId, 'error']),
-        meta?.fixable !== undefined || meta?.hasSuggestions === true,
-      ]).toEqual([true, true]);
-    },
-  );
-
-  it('keeps fixes in JavaScript for rules not listed', () => {
-    expect([
-      fixesOnEngine('nitpicker/no-comments'),
-      fixesOnEngine('nitpicker/no-wasted-collection-step'),
-      fixesOnEngine('nitpicker/require-http-timeout'),
-    ]).toEqual([true, false, false]);
   });
 
   it('knows which engine rules need types', () => {
@@ -193,7 +188,9 @@ describe('requests for plugin rules on the engine', () => {
       new URL('../../../../../engine/src/typescript/rules/eslint_core/mod.rs', import.meta.url),
       'utf8',
     );
-    const engineRules = [...source.matchAll(/\("eslint\/([^"]+)"/gu)].map(([, name]) => name ?? '');
+    const engineRules = [...source.matchAll(/\(\s*"eslint\/([^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
+    );
 
     expect([...ENGINE_CORE_RULES]).toEqual(engineRules);
   });

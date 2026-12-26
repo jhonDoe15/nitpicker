@@ -13,7 +13,11 @@ impl Types {
     /// gives no type there.
     pub fn type_names(&mut self, start: u32, end: u32) -> Option<Vec<String>> {
         let found = self.type_at(start, end)?;
-        let parts = if found.flags & type_flags::UNION != 0 { self.parts(&found).to_vec() } else { vec![found] };
+        let parts = if found.flags & type_flags::UNION != 0 {
+            self.parts(&found).to_vec()
+        } else {
+            vec![found]
+        };
         Some(parts.iter().map(|part| self.part_name(part)).collect())
     }
 

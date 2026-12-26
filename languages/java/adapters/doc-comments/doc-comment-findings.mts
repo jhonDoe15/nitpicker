@@ -5,7 +5,6 @@ import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { javaDocComments } from './java-doc-comments.mts';
 import { kotlinDocComments } from './kotlin-doc-comments.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type DocCommentRequest = {
@@ -31,9 +30,9 @@ function mainSourceFiles({ projectRoot, manifest, kotlin }: DocCommentRequest): 
     ...(kotlin ? textsOf(fieldOf(manifest, 'kotlinSourceRoots')) : []),
   ];
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];
-  const files = roots.flatMap((root) => {
-    const directory: unknown = pathInside(projectRoot, root);
-    return typeof directory === 'string' ? sourceFilesUnder(directory, extensions) : [];
+  const files = roots.flatMap((sourceRoot) => {
+    const directory = pathInside(projectRoot, sourceRoot);
+    return directory === undefined ? [] : sourceFilesUnder(directory, extensions);
   });
   return [...new Set(files)].sort();
 }
@@ -43,14 +42,15 @@ function docCommentsIn(absolute: string): unknown {
   return path.extname(absolute) === '.kt' ? kotlinDocComments(text) : javaDocComments(text);
 }
 
-export function readDocCommentFindings(request: DocCommentRequest): unknown {
+export function readDocCommentFindings(
+  request: DocCommentRequest,
+): ReturnType<typeof sharedFactFindings> {
   const { projectRoot, kotlin } = request;
   const docComments = mainSourceFiles(request).flatMap((absolute) => {
     const file = path.relative(projectRoot, absolute).replaceAll('\\', '/');
     return listOf(docCommentsIn(absolute)).map((comment) => ({ file, ...fieldsOf(comment) }));
   });
-  return callUntyped(
-    sharedFactFindings,
+  return sharedFactFindings(
     { docComments },
     {
       language: kotlin ? 'kotlin' : 'java',

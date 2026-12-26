@@ -1,3 +1,5 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { openerAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { frameAt } from '../../max-value-sums/source/source-file.mts';
 import type { SourceFile, Span } from '../../max-value-sums/sum-types.mts';
 import { isOperator, methodCalls, receiverStart, singleToken, stringValue } from '../calls.mts';
@@ -47,10 +49,10 @@ function linkOf(source: SourceFile, call: MethodCall): Link | undefined {
   return { call, replacement, start: receiverStart(source, call.dot) };
 }
 
-function chainEndingAt(links: readonly Link[], call: Link): Link[] {
+function chainEndingAt(endingAt: ReadonlyMap<number, Link>, call: Link): Link[] {
   const chain = [call];
   for (const current of chain) {
-    const before = links.find(({ call: other }) => other.close === current.call.dot - 1);
+    const before = endingAt.get(current.call.dot - 1);
     if (before !== undefined) {
       chain.push(before);
     }
@@ -70,39 +72,38 @@ function kindOf(replacements: readonly string[]): TranslationKind | undefined {
   return replacements.some((text) => REGEX_TOKENS.has(text)) ? 'regex' : undefined;
 }
 
+function isRegexCall(source: SourceFile, open: number): boolean {
+  const { tokens } = source;
+  return textAt(tokens, open) === '(' && REGEX_ENTRIES.has(textAt(tokens, open - 1));
+}
+
+function callsToRegex({ tokens }: SourceFile, dot: number): boolean {
+  return isOperator(tokens[dot], ['.']) && textAt(tokens, dot + 1) === TO_REGEX;
+}
+
+function assignedName(source: SourceFile, start: number): string | undefined {
+  const { tokens } = source;
+  const name = tokens[start - 2];
+  const assigned = isOperator(tokens[start - 1], ['=']) && name?.kind === 'identifier';
+  return assigned ? name.text : undefined;
+}
+
 function reachesRegex(source: SourceFile, link: Link): boolean {
-  const { tokens, opener, partner } = source;
   const first = link.start;
-  const enclosing = opener[first] ?? -1;
-  if (
-    enclosing >= 0 &&
-    tokens[enclosing]?.text === '(' &&
-    REGEX_ENTRIES.has(tokens[enclosing - 1]?.text ?? '')
-  ) {
+  const after = partnerAt(source, link.call.open) + 1;
+  if (isRegexCall(source, openerAt(source, first)) || callsToRegex(source, after)) {
     return true;
   }
-  const after = (partner[link.call.open] ?? -1) + 1;
-  if (isOperator(tokens[after], ['.']) && tokens[after + 1]?.text === TO_REGEX) {
-    return true;
-  }
-  const equals = tokens[first - 1];
-  const name = tokens[first - 2];
-  if (!isOperator(equals, ['=']) || name?.kind !== 'identifier') {
-    return false;
-  }
+  const name = assignedName(source, first);
   const frame = frameAt(source, first);
-  return tokens.some((token, index) => {
+  return source.tokens.some((token, index) => {
     const inside = frame === undefined || (index >= frame.body.from && index < frame.body.to);
-    return inside && index > link.call.close && token.text === name.text && regexUse(source, index);
+    return inside && index > link.call.close && token.text === name && regexUse(source, index);
   });
 }
 
 function regexUse(source: SourceFile, index: number): boolean {
-  const { tokens, opener } = source;
-  const open = opener[index] ?? -1;
-  const entry = tokens[open - 1]?.text ?? '';
-  const call = open >= 0 && tokens[open]?.text === '(' && REGEX_ENTRIES.has(entry);
-  return call || (tokens[index + 1]?.text === '.' && tokens[index + 2]?.text === TO_REGEX);
+  return isRegexCall(source, openerAt(source, index)) || callsToRegex(source, index + 1);
 }
 
 function isConstantRoot(source: SourceFile, { from, to }: Span): boolean {
@@ -115,8 +116,9 @@ export function findTranslations(source: SourceFile): TranslationHit[] {
     const link = linkOf(source, call);
     return link === undefined ? [] : [link];
   });
+  const endingAt = new Map(links.map((link) => [link.call.close, link]));
   return links.flatMap((top) => {
-    const chain = chainEndingAt(links, top);
+    const chain = chainEndingAt(endingAt, top);
     const [first] = chain;
     if (first === undefined || isReceiverOfLink(links, top)) {
       return [];

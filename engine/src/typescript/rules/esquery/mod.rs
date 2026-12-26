@@ -47,9 +47,20 @@ pub enum Sel {
     Compound(Vec<Sel>),
     Not(Vec<Sel>),
     Has(Vec<Sel>),
-    Binary { op: Op, left: Box<(Sel, bool)>, right: Box<(Sel, bool)> },
-    Attribute { name: String, op: Option<AttrOp>, value: Option<AttrValue> },
-    Nth { index: i64, last: bool },
+    Binary {
+        op: Op,
+        left: Box<(Sel, bool)>,
+        right: Box<(Sel, bool)>,
+    },
+    Attribute {
+        name: String,
+        op: Option<AttrOp>,
+        value: Option<AttrValue>,
+    },
+    Nth {
+        index: i64,
+        last: bool,
+    },
     Class(String),
 }
 
@@ -69,15 +80,24 @@ impl Selector {
     pub fn parse(key: &str) -> Option<Selector> {
         let name = key.strip_suffix(":exit").unwrap_or(key);
         if let Some(kind) = keys::SELECTABLE.iter().find(|kind| **kind == name) {
-            return Some(Selector { types: Some(vec![kind]), complex: None });
+            return Some(Selector {
+                types: Some(vec![kind]),
+                complex: None,
+            });
         }
         if name == "*" {
-            return Some(Selector { types: None, complex: None });
+            return Some(Selector {
+                types: None,
+                complex: None,
+            });
         }
         let parsed = parse::parse(name)??;
         let mut complex = false;
         let types = analyze(&parsed, &mut complex)?;
-        Some(Selector { types, complex: Some(parsed).filter(|_| complex) })
+        Some(Selector {
+            types,
+            complex: complex.then_some(parsed),
+        })
     }
 
     /// Whether oxlint calls the visitor for this node, which `ancestors` (parent first) lead to.
@@ -85,7 +105,9 @@ impl Selector {
         if self.types.as_ref().is_some_and(|types| !types.contains(&node.kind())) {
             return Ok(false);
         }
-        self.complex.as_ref().map_or(Ok(true), |sel| matcher::matches(sel, node, ancestors))
+        self.complex
+            .as_ref()
+            .map_or(Ok(true), |sel| matcher::matches(sel, node, ancestors))
     }
 }
 
@@ -182,6 +204,8 @@ fn walk_node<'v>(node: Node<'v>, ancestors: &mut Vec<Node<'v>>, visit: &mut dyn 
 
 /// The nodes under `node` by oxlint's visitor keys, in key order.
 fn children(node: Node) -> Vec<Node> {
-    let Some(names) = keys::keys(node.kind()) else { return Vec::new() };
+    let Some(names) = keys::keys(node.kind()) else {
+        return Vec::new();
+    };
     names.iter().flat_map(|name| values::nodes_at(node, name)).collect()
 }

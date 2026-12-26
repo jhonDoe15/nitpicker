@@ -1,9 +1,10 @@
-import { QUERY_TYPES } from '../data-types.mts';
+import { QUERY_TYPES } from '../../types/data-types.mts';
 import { lastSelector, parseSelector, unwrapped } from '../../view/expressions.mts';
 import { chainOf, isCollection, loopFrames } from './loop-scopes.mts';
 import { escapeRegExp } from '../../../../../../../../shared/paths/glob.mts';
 import type { Argument, InvocationFact, SpringView } from '../../typed/spring-shapes.mts';
 
+const SET_PARAMETER = 'setParameter';
 const QUALIFIER = /^[\w.]+$/u;
 const NAME = /^"(\w+)"$/u;
 const HEAD = /^[\p{L}_][\p{L}\p{N}_]*/u;
@@ -47,7 +48,7 @@ const SOURCE_DEPTH = 8;
 const QUERY_CREATORS = new Set(['createQuery', 'createNamedQuery', 'createNativeQuery']);
 const QUERY_BUILDERS = new Set<string | undefined>([
   ...QUERY_CREATORS,
-  'setParameter',
+  SET_PARAMETER,
   'setHint',
   'setLockMode',
   'setFlushMode',
@@ -130,7 +131,7 @@ function heldQuery(view: SpringView, invocation: InvocationFact): InvocationFact
   );
   const bindings = view.file.invocations.filter(
     (entry) =>
-      entry.name === 'setParameter' &&
+      entry.name === SET_PARAMETER &&
       entry.receiver === local.name &&
       view.chain(entry.scope).some(({ id }) => id === local.scope),
   );
@@ -141,12 +142,8 @@ function queryCalls(view: SpringView, invocation: InvocationFact): InvocationFac
   return [...chainOf(view, invocation), ...heldQuery(view, invocation)];
 }
 
-export function loopVariable(
-  view: SpringView,
-  invocation: InvocationFact,
-  text: string | undefined,
-): boolean {
-  const head = HEAD.exec((text ?? '').trim())?.[0];
+export function loopVariable(view: SpringView, invocation: InvocationFact, text: string): boolean {
+  const head = HEAD.exec(text.trim())?.[0];
   return loopFrames(view, invocation.scope).some((scope) => {
     const params = scope.params ?? [];
     return params.length === 0
@@ -157,7 +154,7 @@ export function loopVariable(
 
 function listParameter(view: SpringView, text: string, binding: InvocationFact): boolean {
   const [name, value] = binding.arguments;
-  const parameter = NAME.exec(name?.text.trim() ?? '')?.[1];
+  const parameter = name?.text.trim().match(NAME)?.[1];
   return (
     parameter !== undefined &&
     new RegExp(String.raw`\b(?:in|any)\s*\(?\s*:${escapeRegExp(parameter)}\b`, 'iu').test(text) &&
@@ -178,12 +175,14 @@ function chunkUpdate(view: SpringView, invocation: InvocationFact): boolean {
     view,
     calls.find((call) => QUERY_CREATORS.has(call.name))?.arguments[0]?.text,
   );
-  const bindings = calls.filter((call) => call.name === 'setParameter');
+  const bindings = calls.filter((call) => call.name === SET_PARAMETER);
   return (
     bindings.some((binding) => listParameter(view, text, binding)) &&
     !bindings.some(
       ({ scope, arguments: [, value] }) =>
-        !isCollection(view, scope, value?.text) && loopVariable(view, invocation, value?.text),
+        value !== undefined &&
+        !isCollection(view, scope, value.text) &&
+        loopVariable(view, invocation, value.text),
     )
   );
 }

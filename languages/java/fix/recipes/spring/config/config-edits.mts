@@ -1,13 +1,14 @@
 import type { RecipeEdit } from '../../../../../../core/fix/typed/fix-types.mts';
-import { relaxKey as untypedRelaxKey } from '../../../../adapters/spring/spring-config-parser.mts';
+import { relaxKey } from '../../../../adapters/spring/spring-config-parser.mts';
 import type { Located, Range, Span } from '../locate/locate-types.mts';
 import { openInViewInsertion } from '../locate/insert-locate.mts';
 import { lineTable, removalRange } from '../locate/lines.mts';
 import { propertyAt } from '../locate/properties-locate.mts';
 import { bareKeyAt, flowTokens, parentLine, yamlAt } from '../locate/yaml-locate.mts';
 import { withEmptiedParents } from '../locate/yaml-prune.mts';
-import { exposureItems, isOffending } from './config-fixes.mts';
-import type { ConfigFile, ConfigItem, SpringDocument, SpringEntry } from './config-types.mts';
+import { narrowedFlow, narrowedValue } from './config-fixes.mts';
+import type { ConfigEntry } from '../../../../adapters/spring/typed/config-types.mts';
+import type { ConfigFile, ConfigItem } from './config-types.mts';
 
 type PlanState = {
   readonly edits: Map<ConfigItem, RecipeEdit[]>;
@@ -15,10 +16,6 @@ type PlanState = {
   readonly left: { readonly item: ConfigItem; readonly why: string }[];
   readonly renamed: Set<number>;
 };
-
-type Group = readonly [string, ConfigItem[]];
-
-const relaxKey: (key: string) => string = untypedRelaxKey;
 
 const ACTIVE_WORD = /active(?=(?:\[\d+\])?['"]?$)/i;
 const INDEXED = /\[\d+\]$/;
@@ -35,7 +32,7 @@ export function configFile({
   return { path: name, text, kind, table: lineTable(text) };
 }
 
-function locate(file: ConfigFile, entry: SpringEntry): Located | undefined {
+function locate(file: ConfigFile, entry: ConfigEntry): Located | undefined {
   const found =
     file.kind === 'properties'
       ? propertyAt(file.table, entry.line, entry)
@@ -57,7 +54,7 @@ function quoted(span: Span, text: string): string {
 
 function valueEdits(
   file: ConfigFile,
-  entry: SpringEntry,
+  entry: ConfigEntry,
   to: (old: string) => string,
 ): RecipeEdit[] | undefined {
   const found = locate(file, entry);
@@ -66,38 +63,40 @@ function valueEdits(
     : [replace(file, found.value, quoted(found.value, to(entry.value)))];
 }
 
-function narrowedItems(items: readonly string[]): string[] {
-  const kept = items.filter((item) => !isOffending(item));
-  return kept.length === 0 ? ['health'] : kept;
-}
-
-function narrowEdits(file: ConfigFile, entry: SpringEntry): RecipeEdit[] | undefined {
+function narrowEdits(file: ConfigFile, entry: ConfigEntry): RecipeEdit[] | undefined {
   const found = locate(file, entry);
   if (found === undefined) {
     return undefined;
   }
   if (!found.value.flow) {
-    const text = narrowedItems(exposureItems(entry.value)).join(',');
-    return [replace(file, found.value, quoted(found.value, text))];
+    const to = narrowedValue(entry.value);
+    return to === undefined
+      ? undefined
+      : [replace(file, found.value, quoted(found.value, to || 'health'))];
   }
   const tokens = flowTokens(file.text.slice(found.value.start, found.value.end));
-  const kept = tokens.filter((token) => !isOffending(token.replaceAll(/^["']|["']$/g, '')));
-  const quote = /^["']/.test(tokens[0] ?? '') ? (tokens[0] ?? '').charAt(0) : '';
-  const list = kept.length === 0 ? [`${quote}health${quote}`] : kept;
-  return [replace(file, found.value, `[${list.join(', ')}]`)];
+  const list = narrowedFlow(tokens);
+  return list === undefined ? undefined : [replace(file, found.value, list)];
+}
+
+function keyRange(file: ConfigFile, found: Located) {
+  if (found.key !== undefined) {
+    return found.key;
+  }
+  const parent = parentLine(file.table, found.first);
+  return parent === undefined ? undefined : bareKeyAt(file.table, parent);
 }
 
 function renameEdits(
   file: ConfigFile,
-  entry: SpringEntry,
+  entry: ConfigEntry,
   seen: Set<number>,
 ): RecipeEdit[] | undefined {
   const found = locate(file, entry);
   if (found === undefined) {
     return undefined;
   }
-  const parent = found.key === undefined ? parentLine(file.table, found.first) : undefined;
-  const key = found.key ?? (parent === undefined ? undefined : bareKeyAt(file.table, parent));
+  const key = keyRange(file, found);
   const at = key === undefined ? -1 : file.text.slice(key.start, key.end).search(ACTIVE_WORD);
   if (key === undefined || at < 0) {
     return undefined;
@@ -110,29 +109,26 @@ function renameEdits(
   return [replace(file, { start, end: start + 'active'.length }, 'default')];
 }
 
-function isListItem(file: ConfigFile, entry: SpringEntry): boolean {
-  const found = locate(file, entry);
-  if (found === undefined) {
-    return false;
-  }
+function isListItem(file: ConfigFile, entry: ConfigEntry, found: Located): boolean {
   return file.kind === 'properties' ? INDEXED.test(entry.key) : found.key === undefined;
 }
 
-function removalLines(file: ConfigFile, entry: SpringEntry): number[] | undefined {
-  const found = locate(file, entry);
-  return found === undefined
-    ? undefined
-    : Array.from({ length: found.last - found.first + 1 }, (_, offset) => found.first + offset);
+function markRemoved({ removed }: PlanState, { first, last }: Located, item: ConfigItem): void {
+  for (const offset of Array.from({ length: last - first + 1 }).keys()) {
+    removed.set(first + offset, item);
+  }
 }
 
-function runsOf(indices: Iterable<number>): number[][] {
+type Run = { readonly first: number; last: number };
+
+function runsOf(indices: Iterable<number>): Run[] {
   const sorted = [...indices].sort((left, right) => left - right);
-  return sorted.reduce<number[][]>((runs, index) => {
+  return sorted.reduce<Run[]>((runs, index) => {
     const run = runs.at(-1);
-    if (run !== undefined && run.at(-1) === index - 1) {
-      run.push(index);
+    if (run?.last === index - 1) {
+      run.last = index;
     } else {
-      runs.push([index]);
+      runs.push({ first: index, last: index });
     }
     return runs;
   }, []);
@@ -143,15 +139,12 @@ function removalEdits(
   removed: ReadonlyMap<number, ConfigItem>,
 ): Map<ConfigItem, RecipeEdit[]> {
   const deleted = file.kind === 'yaml' ? withEmptiedParents(file.table, removed) : removed;
-  const byOwner = new Map<ConfigItem, number[]>();
-  for (const [index, owner] of deleted) {
-    byOwner.set(owner, [...(byOwner.get(owner) ?? []), index]);
-  }
+  const byOwner = Map.groupBy(deleted, ([, owner]) => owner);
   return new Map(
-    [...byOwner].map(([owner, indices]) => [
+    [...byOwner].map(([owner, found]) => [
       owner,
-      runsOf(indices).map((run) => {
-        const range = removalRange(file.table, run[0] ?? 0, run.at(-1));
+      runsOf(found.map(([index]) => index)).map((run) => {
+        const range = removalRange(file.table, run.first, run.last);
         return { type: 'replace', path: file.path, start: range.start, end: range.end, text: '' };
       }),
     ]),
@@ -168,44 +161,45 @@ function insertEdits(file: ConfigFile, target: ConfigItem['target']): RecipeEdit
   return insertion === undefined ? undefined : [{ type: 'replace', path: file.path, ...insertion }];
 }
 
-function listGroups(file: ConfigFile, items: readonly ConfigItem[]): Group[] {
-  const groups = new Map<SpringDocument, Map<string, ConfigItem[]>>();
-  const narrowed = items.filter(
-    ({ op, target }) =>
-      op.kind === 'narrow' && target.entry !== undefined && isListItem(file, target.entry),
-  );
-  for (const item of narrowed) {
-    const { document, entry } = item.target;
-    if (entry === undefined) {
-      continue;
+type Listed = {
+  readonly item: ConfigItem;
+  readonly entry: ConfigEntry;
+  readonly found: Located;
+};
+
+function listedItems(file: ConfigFile, items: readonly ConfigItem[]): Listed[] {
+  return items.flatMap((item) => {
+    const { entry } = item.target;
+    if (item.op.kind !== 'narrow' || entry === undefined) {
+      return [];
     }
-    const byKey = groups.get(document) ?? new Map<string, ConfigItem[]>();
-    const key = relaxKey(entry.key);
-    groups.set(document, byKey.set(key, [...(byKey.get(key) ?? []), item]));
-  }
-  return [...groups.values()].flatMap((byKey) => [...byKey]);
+    const found = locate(file, entry);
+    return found !== undefined && isListItem(file, entry, found) ? [{ item, entry, found }] : [];
+  });
+}
+
+function listGroups(file: ConfigFile, items: readonly ConfigItem[]): [string, Listed[]][] {
+  const byDocument = Map.groupBy(listedItems(file, items), ({ item }) => item.target.document);
+  return [...byDocument.values()].flatMap((listed) => [
+    ...Map.groupBy(listed, ({ entry }) => relaxKey(entry.key)),
+  ]);
 }
 
 function planListItem(
   file: ConfigFile,
-  { item, position, kept }: { item: ConfigItem; position: number; kept: boolean },
+  { item, entry, found, swap }: Listed & { readonly swap: boolean },
   state: PlanState,
 ): void {
-  const { entry } = item.target;
-  if (entry === undefined) {
+  const narrowed = narrowedValue(entry.value);
+  if (narrowed === undefined) {
+    state.left.push({ item, why: UNSUPPORTED });
     return;
   }
-  const swap = !kept && position === 0;
-  const to = swap ? valueEdits(file, entry, () => 'health') : undefined;
-  const lines = swap ? undefined : removalLines(file, entry);
-  if (to !== undefined) {
-    state.edits.set(item, to);
-  } else if (lines === undefined) {
-    state.left.push({ item, why: UNSUPPORTED });
+  const replacement = narrowed || (swap ? 'health' : '');
+  if (replacement === '') {
+    markRemoved(state, found, item);
   } else {
-    for (const line of lines) {
-      state.removed.set(line, item);
-    }
+    state.edits.set(item, [replace(file, found.value, quoted(found.value, replacement))]);
   }
 }
 
@@ -216,16 +210,32 @@ function planGroups(
 ): Set<ConfigItem> {
   const handled = new Set<ConfigItem>();
   for (const [key, group] of listGroups(file, items)) {
-    const kept =
-      group[0]?.target.document.entries.some(
-        (entry) => relaxKey(entry.key) === key && !isOffending(entry.value),
-      ) === true;
-    for (const [position, item] of group.entries()) {
-      handled.add(item);
-      planListItem(file, { item, position, kept }, state);
+    const kept = group
+      .slice(0, 1)
+      .some(({ item }) =>
+        item.target.document.entries.some(
+          (entry) => relaxKey(entry.key) === key && narrowedValue(entry.value) !== '',
+        ),
+      );
+    for (const [position, listed] of group.entries()) {
+      handled.add(listed.item);
+      planListItem(file, { ...listed, swap: !kept && position === 0 }, state);
     }
   }
   return handled;
+}
+
+function removeLines(
+  file: ConfigFile,
+  { item, entry }: { readonly item: ConfigItem; readonly entry: ConfigEntry },
+  state: PlanState,
+): RecipeEdit[] | undefined {
+  const found = locate(file, entry);
+  if (found === undefined) {
+    return undefined;
+  }
+  markRemoved(state, found, item);
+  return [];
 }
 
 function singleEdits(
@@ -249,13 +259,8 @@ function singleEdits(
     case 'rename':
       return renameEdits(file, entry, state.renamed);
     case 'remove':
-    case undefined: {
-      const lines = removalLines(file, entry);
-      for (const line of lines ?? []) {
-        state.removed.set(line, item);
-      }
-      return lines === undefined ? undefined : [];
-    }
+    case undefined:
+      return removeLines(file, { item, entry }, state);
   }
 }
 

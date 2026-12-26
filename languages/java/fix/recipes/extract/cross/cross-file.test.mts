@@ -4,9 +4,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { BASE, appliedFiles, filesOf } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
+
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const FOLDER = 'src/main/java/demo';
 
@@ -17,7 +19,7 @@ function plan(files: readonly RecipeSource[], root = '/nonexistent') {
 
 function compiles(after: Record<string, string>) {
   const result = compileFilesStatus({ 'Adapter.java': BASE, ...after });
-  return [result.status, result.stderr.replace(/Picked up.*\n/u, '')];
+  return [result.status, result.stderr];
 }
 
 describe('javaExtractNearDuplicateRecipe across two files of one package', () => {

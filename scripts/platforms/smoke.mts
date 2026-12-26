@@ -1,20 +1,33 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Fields, fieldsOf, listOf } from '../json/fields.mts';
 import { createSampleRepository, REPOSITORY_ROOT } from './samples.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { checkoutModulePath } from '../../shared/paths/checkout-module.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
-const sourcePath: (file: string) => string = checkoutModulePath;
-const CLI = sourcePath(path.join(REPOSITORY_ROOT, 'core/cli.mjs'));
+const CLI = checkoutModulePath(path.join(REPOSITORY_ROOT, 'core/cli.mjs'));
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
-const RUNTIMES: Readonly<Record<string, () => readonly [string, ...string[]]>> = {
-  node: () => [process.execPath],
+const RUNTIMES: Readonly<Record<string, (node: string) => readonly [string, ...string[]]>> = {
+  node: (node) => [node],
   deno: () => ['deno', 'run', '-A'],
 };
+
+export type Launch = { readonly node?: string | undefined; readonly cli?: string | undefined };
+
+export function commandLine(
+  runtime: string,
+  { node = process.execPath, cli = CLI }: Launch = {},
+): readonly [string, ...string[]] {
+  const launcher = RUNTIMES[runtime];
+  if (launcher === undefined) {
+    throw new Error(`Unknown runtime ${runtime}`);
+  }
+  const [command, ...prefix] = launcher(node);
+  return [command, ...prefix, cli];
+}
 
 export type NormalizedRun = {
   readonly exitCode: number | undefined;
@@ -69,7 +82,7 @@ export function normalizedRun({
   };
 }
 
-type NitpickerRun = {
+type NitpickerRun = Launch & {
   readonly runtime: string;
   readonly root: string;
   readonly args: readonly string[];
@@ -83,14 +96,12 @@ function evidenceEnvironmentFile(coverageEvidence: string): string {
   return file;
 }
 
-function runNitpicker({ runtime, root, args, coverageEvidence }: NitpickerRun): number | undefined {
-  const launcher = RUNTIMES[runtime];
-  if (launcher === undefined) {
-    throw new Error(`Unknown runtime ${runtime}`);
-  }
-  const [command, ...prefix] = launcher();
+function runNitpicker(run: NitpickerRun): number | undefined {
+  const { runtime, root, args, coverageEvidence } = run;
+  const [command, ...prefix] = commandLine(runtime, run);
+  const cli = String(prefix.pop());
   const envFile = `--env-file=${evidenceEnvironmentFile(coverageEvidence)}`;
-  const result = spawnSync(command, [...prefix, envFile, CLI, ...args], {
+  const result = spawnSync(command, [...prefix, envFile, cli, ...args], {
     cwd: root,
     stdio: 'inherit',
     timeout: RUN_TIMEOUT_MS,
@@ -103,22 +114,31 @@ function runNitpicker({ runtime, root, args, coverageEvidence }: NitpickerRun): 
 
 function keepReports(repository: { readonly root: string }, directory: string): void {
   const reports = path.join(repository.root, 'reports');
-  if (existsSync(reports)) {
-    cpSync(reports, directory, { recursive: true });
-  }
+  cpSync(reports, directory, { recursive: true });
 }
 
-export type SampleRun = {
+export type SampleRun = Launch & {
+  readonly packages?: readonly string[] | undefined;
+  readonly kotlin?: string | undefined;
   readonly sample: string;
   readonly runtime: string;
   readonly reportsDirectory: string | undefined;
 };
 
-export function runSample({ sample, runtime, reportsDirectory }: SampleRun): PlatformRun {
-  const repository = createSampleRepository(sample);
+export function runSample({
+  sample,
+  runtime,
+  reportsDirectory,
+  packages = [],
+  kotlin,
+  ...launch
+}: SampleRun): PlatformRun {
+  const repository = createSampleRepository(sample, packages, kotlin);
+  const installed = path.join(repository.root, 'node_modules/nitpicker/core/cli.mjs');
+  const cli = launch.cli ?? (packages.length > 0 ? installed : undefined);
   try {
     const allReports = path.join(repository.root, 'reports/all');
-    const shared = { runtime, root: repository.root };
+    const shared = { ...launch, cli, runtime, root: repository.root };
     function evidence(part: string): string {
       return containedPath(path.join(repository.root, 'reports/coverage-evidence'), part);
     }
@@ -153,12 +173,17 @@ export function runSample({ sample, runtime, reportsDirectory }: SampleRun): Pla
   }
 }
 
-function main(): void {
+export function smokeCommand(args: readonly string[]): void {
   const { values, positionals } = parseArgs({
+    args: [...args],
     allowPositionals: true,
     options: {
       output: { type: 'string', default: 'reports/platforms' },
       runtime: { type: 'string', default: 'node' },
+      node: { type: 'string' },
+      cli: { type: 'string' },
+      install: { type: 'string', multiple: true },
+      kotlin: { type: 'string' },
     },
   });
   if (!Object.hasOwn(RUNTIMES, values.runtime)) {
@@ -171,12 +196,14 @@ function main(): void {
     const run = runSample({
       sample,
       runtime: values.runtime,
+      node: values.node,
+      cli: values.cli,
+      packages: values.install,
+      kotlin: values.kotlin,
       reportsDirectory: containedPath(values.output, `${sample}-reports`),
     });
     writeFileSync(path.join(values.output, `${sample}.json`), `${JSON.stringify(run, null, 2)}\n`);
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main();
-}
+whenInvoked(import.meta.url, smokeCommand);

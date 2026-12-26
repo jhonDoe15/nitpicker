@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { importLinterCompleted, ingestImportLinter } from '../../ingest/import-linter.mts';
-import { attempt } from '../project-tools/project-tool-layers.mts';
+import { attempt } from '../project-tools/layers/project-tool-layers.mts';
 import { readImportLinterConfig } from './import-linter/import-linter-config.mts';
 import { readImportsReport } from './python-coupling.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';

@@ -1,181 +1,95 @@
 package nitpicker.kotlinpsi.facts.locking;
 
-import static nitpicker.kotlinpsi.common.Psi.annotationNames;
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
-import java.util.*;
-import java.util.function.IntUnaryOperator;
-import nitpicker.kotlinpsi.common.Frame;
-import nitpicker.kotlinpsi.facts.updates.Updates;
-import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.kotlinpsi.facts.source.FileContext;
+import nitpicker.kotlinpsi.facts.tree.Frames;
+import nitpicker.kotlinpsi.facts.tree.Invocations;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import nitpicker.kotlinpsi.syntax.Psi;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.KtUnaryExpression;
 
 public final class Locking {
-  private static final Map<String, String> KNOWN = Map.of(
-      "kotlin.synchronized", "synchronized", "kotlin.concurrent.withLock", "withLock",
-      "kotlinx.coroutines.sync.withLock", "withLock");
-  private static final Set<Object> ASSIGNMENTS = Set.of(KtTokens.EQ, KtTokens.PLUSEQ, KtTokens.MINUSEQ,
-      KtTokens.MULTEQ, KtTokens.DIVEQ, KtTokens.PERCEQ);
-  private static final Set<Object> STEPS = Set.of(KtTokens.PLUSPLUS, KtTokens.MINUSMINUS);
-  private static final Set<String> EXPLICIT_LOCKS = Set.of("lock", "tryLock", "lockInterruptibly");
-
-  private final IntUnaryOperator lineOf;
-  private final List<Object> acquisitions = new ArrayList<>();
-  private final List<Object> writes = new ArrayList<>();
+  private final LockHosts hosts;
+  private final Acquisitions acquisitions;
+  private final FieldWrites writes;
+  private final Set<String> privateFunctions = new HashSet<>();
   private final List<Object> lockedCalls = new ArrayList<>();
-  private final Map<String, String> hosts =
-      new TreeMap<>(Map.of("synchronized", "synchronized", "withLock", "withLock"));
+  private final List<Object> openCalls = new ArrayList<>();
 
-  public Locking(KtFile file, IntUnaryOperator lineOf) {
-    this.lineOf = lineOf;
-    for (KtImportDirective directive : file.getImportDirectives()) {
-      var path = directive.getImportPath();
-      if (path == null || path.isAllUnder()) {
-        continue;
-      }
-      String full = path.getFqName().asString();
-      String name = path.getAlias() == null ? full.substring(full.lastIndexOf('.') + 1) : path.getAlias().asString();
-      if (KNOWN.containsKey(full)) {
-        hosts.put(name, KNOWN.get(full));
-      } else {
-        hosts.remove(name);
+  public Locking(FileContext context) {
+    this.hosts = new LockHosts(context.file());
+    this.acquisitions = new Acquisitions(context, hosts);
+    this.writes = new FieldWrites(context);
+    for (KtNamedFunction function :
+        PsiTreeUtil.findChildrenOfType(context.file(), KtNamedFunction.class)) {
+      if (function.hasModifier(KtTokens.PRIVATE_KEYWORD)) {
+        privateFunctions.add(function.getName());
       }
     }
   }
 
-  public void call(KtCallExpression call, Frame frame) {
-    String host = nameOf(call.getCalleeExpression());
-    if (host != null && ownCall(call) && (synchronizedFunction(call) || insideLock(frame))) {
-      lockedCalls.add(m("name", host, "scopes", frame == null ? List.of() : frame.chain()));
+  public void call(KtCallExpression call, @Nullable Frame frame) {
+    String name = Invocations.calleeName(call);
+    if (name != null && isOwnCall(call)) {
+      if (LockedFunctions.isSynchronized(call) || hosts.isHeld(frame)) {
+        lockedCalls.add(called(name, frame));
+      } else if (privateFunctions.contains(name)) {
+        openCalls.add(called(name, frame));
+      }
     }
-    host = host == null ? null : hosts.get(host);
-    if (host == null || call.getLambdaArguments().isEmpty()) {
-      return;
-    }
-    PsiElement start = call;
-    String lock = null;
-    if ("synchronized".equals(host)) {
-      List<? extends ValueArgument> values = call.getValueArguments();
-      lock = values.isEmpty() || values.get(0) instanceof KtLambdaArgument
-          ? null : clip(values.get(0).getArgumentExpression());
-    } else if (call.getParent() instanceof KtQualifiedExpression
-        && ((KtQualifiedExpression) call.getParent()).getSelectorExpression() == call) {
-      start = call.getParent();
-      lock = clip(((KtQualifiedExpression) start).getReceiverExpression());
-    }
-    if (lock == null) {
-      return;
-    }
-    acquisitions.add(m("line", lineOf.applyAsInt(start.getTextRange().getStartOffset()), "host", host,
-        "lock", lock, "synchronizedFunction", synchronizedFunction(call), "locals", locals(call),
-        "scopes", frame == null ? List.of() : frame.chain()));
+    acquisitions.call(call, frame);
   }
 
-  public void assignment(KtBinaryExpression assignment, Frame frame) {
-    if (!ASSIGNMENTS.contains(assignment.getOperationToken()) || assignment.getRight() == null) {
-      return;
+  public void reference(KtCallableReferenceExpression reference, @Nullable Frame frame) {
+    String name = reference.getCallableReference().getReferencedName();
+    if (privateFunctions.contains(name)) {
+      openCalls.add(called(name, frame));
     }
-    String operator = assignment.getOperationReference().getText();
-    write(assignment, assignment.getLeft(), operator, frame);
   }
 
-  public void step(KtUnaryExpression unary, Frame frame) {
-    if (STEPS.contains(unary.getOperationToken())) {
-      write(unary, unary.getBaseExpression(), unary.getOperationReference().getText(), frame);
-    }
+  public void assignment(KtBinaryExpression assignment, @Nullable Frame frame) {
+    writes.assignment(assignment, frame);
+  }
+
+  public void step(KtUnaryExpression unary, @Nullable Frame frame) {
+    writes.step(unary, frame);
   }
 
   public Map<String, Object> result() {
-    return m("lockAcquisitions", acquisitions, "fieldWrites", writes, "lockedCalls", lockedCalls,
-        "lockHosts", new LinkedHashMap<String, Object>(hosts));
+    return m(
+        "lockAcquisitions",
+        acquisitions.found(),
+        "fieldWrites",
+        writes.found(),
+        "lockedCalls",
+        lockedCalls,
+        "lockHosts",
+        hosts.kinds(),
+        "openCalls",
+        openCalls.isEmpty() ? null : openCalls);
   }
 
-  private static boolean ownCall(KtCallExpression call) {
-    PsiElement parent = call.getParent();
-    return !(parent instanceof KtQualifiedExpression)
-        || ((KtQualifiedExpression) parent).getSelectorExpression() != call
-        || ((KtQualifiedExpression) parent).getReceiverExpression() instanceof KtThisExpression;
+  private static Map<String, Object> called(String name, @Nullable Frame frame) {
+    return m("name", name, "scopes", Frames.scopes(frame));
   }
 
-  private boolean insideLock(Frame frame) {
-    for (Frame scope = frame; scope != null; scope = scope.parent) {
-      Object host = scope.data.get("host");
-      if ("lambda".equals(scope.kind()) && host != null && hosts.containsKey(host)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private void write(KtExpression write, KtExpression target, String operator, Frame frame) {
-    boolean viaThis = false;
-    String name = nameOf(target);
-    if (target instanceof KtDotQualifiedExpression
-        && ((KtDotQualifiedExpression) target).getReceiverExpression() instanceof KtThisExpression
-        && ((KtThisExpression) ((KtDotQualifiedExpression) target).getReceiverExpression()).getLabelName() == null) {
-      name = nameOf(((KtDotQualifiedExpression) target).getSelectorExpression());
-      viaThis = true;
-    }
-    if (name == null) {
-      return;
-    }
-    writes.add(m("line", lineOf.applyAsInt(write.getTextRange().getStartOffset()), "target", name,
-        "viaThis", viaThis, "operator", operator, "readsTarget", readsTarget(write, target, name),
-        "synchronizedFunction", synchronizedFunction(write), "explicitLock", explicitLock(write),
-        "locals", locals(write), "scopes", frame == null ? List.of() : frame.chain()));
-  }
-
-  private static boolean readsTarget(KtExpression write, KtExpression target, String name) {
-    if (!(write instanceof KtBinaryExpression) || ((KtBinaryExpression) write).getRight() == null) {
-      return true;
-    }
-    boolean shadowed = locals(write).contains(name);
-    for (KtNameReferenceExpression reference : PsiTreeUtil.findChildrenOfType(
-        ((KtBinaryExpression) write).getRight(), KtNameReferenceExpression.class)) {
-      if (name.equals(reference.getReferencedName()) && readsProperty(reference, shadowed)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static boolean readsProperty(KtNameReferenceExpression reference, boolean shadowed) {
-    PsiElement parent = reference.getParent();
-    if (parent instanceof KtQualifiedExpression
-        && ((KtQualifiedExpression) parent).getSelectorExpression() == reference) {
-      return ((KtQualifiedExpression) parent).getReceiverExpression() instanceof KtThisExpression;
-    }
-    return !shadowed;
-  }
-
-  private static boolean explicitLock(PsiElement element) {
-    KtDeclarationWithBody owner = PsiTreeUtil.getParentOfType(
-        element, KtNamedFunction.class, KtPropertyAccessor.class);
-    if (owner == null) {
-      return false;
-    }
-    for (KtCallExpression call : PsiTreeUtil.findChildrenOfType(owner, KtCallExpression.class)) {
-      String name = nameOf(call.getCalleeExpression());
-      if (name != null && EXPLICIT_LOCKS.contains(name)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static boolean synchronizedFunction(PsiElement element) {
-    KtDeclarationWithBody owner = PsiTreeUtil.getParentOfType(
-        element, KtNamedFunction.class, KtPropertyAccessor.class);
-    return owner != null && annotationNames(owner).contains("Synchronized");
-  }
-
-  private static List<Object> locals(PsiElement element) {
-    return Updates.locals(PsiTreeUtil.getParentOfType(
-        element, KtNamedFunction.class, KtPropertyAccessor.class, KtClassInitializer.class,
-        KtSecondaryConstructor.class));
+  private static boolean isOwnCall(KtCallExpression call) {
+    KtExpression receiver = Psi.receiverOf(call);
+    return receiver == null || receiver instanceof KtThisExpression;
   }
 }

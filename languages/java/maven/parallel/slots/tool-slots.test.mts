@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { toolHeapFlags, toolSlots, withToolHeap } from './tool-slots.mts';
+import {
+  javaOptions,
+  toolHeapFlags,
+  toolSlots,
+  withToolHeap,
+  shortRunEnvironment,
+} from './tool-slots.mts';
 
 const GIB = 1024 ** 3;
 
@@ -23,6 +29,12 @@ describe('toolHeapFlags', () => {
     expect(toolHeapFlags(1)[0]).toBe('-XX:MaxRAMPercentage=75.0');
   });
 
+  it('takes the part of the memory the run may plan with, never below what a slot needs', () => {
+    expect(toolHeapFlags(4, 0.8, 16 * GIB)[0]).toBe('-XX:MaxRAMPercentage=15.0');
+    expect(toolHeapFlags(4, 0.5, 16 * GIB)[0]).toBe('-XX:MaxRAMPercentage=9.4');
+    expect(toolHeapFlags(1, 0.5, 2 * GIB)[0]).toBe('-XX:MaxRAMPercentage=75.0');
+  });
+
   it('asks the collector to keep the heap near the live data instead of growing it to the ceiling', () => {
     expect(toolHeapFlags(4)).toEqual(['-XX:MaxRAMPercentage=18.8', '-XX:GCTimeRatio=4']);
   });
@@ -43,4 +55,31 @@ describe('withToolHeap', () => {
       expect(withToolHeap([flag], 4)).toEqual([flag]);
     },
   );
+});
+
+describe('javaOptions', () => {
+  it('sizes the heap alone when the environment sets no options', () => {
+    expect(javaOptions(2, {})).toBe('-XX:MaxRAMPercentage=37.5 -XX:GCTimeRatio=4');
+  });
+
+  it('keeps the options of the environment after the slot heap', () => {
+    expect(javaOptions(2, { JDK_JAVA_OPTIONS: ' -Dfile.encoding=UTF-8  -Dx=1 ' })).toBe(
+      '-XX:MaxRAMPercentage=37.5 -XX:GCTimeRatio=4 -Dfile.encoding=UTF-8 -Dx=1',
+    );
+  });
+});
+
+describe('shortRunEnvironment', () => {
+  it('starts Maven with the fast compiler alone and keeps the rest of the environment', () => {
+    expect(shortRunEnvironment({ PATH: '/bin' })).toEqual({
+      PATH: '/bin',
+      MAVEN_OPTS: '-XX:TieredStopAtLevel=1',
+    });
+  });
+
+  it("puts the user's Maven options last, where they win", () => {
+    expect(shortRunEnvironment({ MAVEN_OPTS: '-Xmx1g -XX:TieredStopAtLevel=4' })).toEqual({
+      MAVEN_OPTS: '-XX:TieredStopAtLevel=1 -Xmx1g -XX:TieredStopAtLevel=4',
+    });
+  });
 });

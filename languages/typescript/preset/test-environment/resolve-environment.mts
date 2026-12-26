@@ -1,19 +1,19 @@
 import path from 'node:path';
-import { readHeadPolicy, readLayout } from '../../adapters/typed/head-policy.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { EnvironmentOptions, Environments } from './typed/environment-types.mts';
 import { DEFAULT_TEST_RUNNER } from '../test-runner/runners.mts';
 import { projectTestRunner, type RunnerCommand } from '../test-runner/project-runner.mts';
 import {
-  loadedProjectMocha as untypedLoadedProjectMocha,
-  mochaSetupEntries as untypedMochaSetupEntries,
+  loadedProjectMocha,
+  mochaSetupEntries,
 } from '../test-runner/test-files/mocha-test-files.mts';
-import { projectConfigFile as untypedProjectConfigFile } from './config-files.mts';
+import { projectConfigFile } from './files/config-files.mts';
+import { readHeadPolicy, readLayout } from '../head-policy.mts';
 import {
   DEFAULT_ENVIRONMENT,
   TEST_ENVIRONMENT_RULE,
   TEST_ENVIRONMENTS_VARIABLE,
-} from './environments.mts';
+} from './files/environments.mts';
 import {
   globalDomEnvironments as untypedGlobalDomEnvironments,
   nodeSetupEntries as untypedNodeSetupEntries,
@@ -46,28 +46,20 @@ type LoadOptions = EnvironmentOptions & {
   readonly command?: RunnerCommand | undefined;
 };
 
-const projectConfigFile: (projectRoot: string) => string | undefined = untypedProjectConfigFile;
-const loadedProjectMocha: (options: {
-  readonly projectRoot: string;
-  readonly liveProjectRoot: string;
-  readonly tokens: readonly string[];
-}) => unknown = untypedLoadedProjectMocha;
-const mochaSetupEntries: (loaded: unknown) => readonly string[] = untypedMochaSetupEntries;
-
 function isEnvironments(value: unknown): value is Environments {
   return (
     typeof value === 'object' && value !== null && 'scopes' in value && Array.isArray(value.scopes)
   );
 }
 
-function environmentsOf(value: unknown): Environments {
+export function environmentsOf(value: unknown): Environments {
   if (!isEnvironments(value)) {
     throw new TypeError('A test environment reader returned no scopes');
   }
   return value;
 }
 
-function failureOf(outcome: unknown): string {
+export function failureOf(outcome: unknown): string {
   const failure = fieldOf(outcome, 'failure');
   return typeof failure === 'string' ? failure : 'unknown failure';
 }
@@ -138,7 +130,7 @@ function loadViteEnvironments({
   if (configFile === undefined) {
     return { ...UNKNOWN, environment: DEFAULT_ENVIRONMENT };
   }
-  const outcome: unknown = Reflect.apply(untypedReadViteConfig, undefined, [
+  const outcome = Reflect.apply(untypedReadViteConfig, undefined, [
     {
       configFile,
       projectRoot,

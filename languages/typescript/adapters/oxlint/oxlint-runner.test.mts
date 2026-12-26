@@ -7,6 +7,8 @@ import { firstOf } from '../eslint/test-support/finding-comparison.mts';
 import { oxlintBinary } from './oxlint-process.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
 import { OXLINT_REJECTED_DEFAULT_RULES, rejectedRuleIds } from './oxlint-translation.mts';
+import { useProjectFixtures } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
+import { SEEDED_TREE_VARIABLE } from '../../../../shared/project-files/seeded/seeded-trees.mts';
 import { createProject, lintProject, TYPED_POLICY } from './test-support/oxlint-project.mts';
 
 const PLUGIN = checkoutModuleUrl(
@@ -63,6 +65,7 @@ const SOURCES = {
     'export async function update(req, verify) { const user = await verify(req.token); req.user = user; }',
   'src/plain.ts': "// eslint-disable-next-line no-debugger\ndebugger;\nconst é = 'ü'; debugger;\n",
   'src/strict/locked.ts': '/* eslint-disable */\ndebugger;\nexport const foo = 1;\n',
+  'src/strict/marked.ts': '\uFEFF/* eslint-disable */\ndebugger;\nexport const foo = 1;\n',
   'src/[id].ts': 'debugger;\n',
   'src/bridged.ts':
     '// eslint-disable-next-line local/no-foo\nexport const foo = 1;\nexport const bar = foo;\n',
@@ -121,13 +124,16 @@ describe('lintWithOxlint', () => {
     expect(messagesOf(file)).toEqual(expected);
   });
 
-  it('ignores disable comments where the config locks inline configuration, and says so', () => {
-    expect(messagesOf('src/strict/locked.ts')).toEqual([
-      { ruleId: undefined, line: 1, column: 1 },
-      { ruleId: 'no-debugger', line: 2, column: 1 },
-      { ruleId: 'local/no-foo', line: 3, column: 14 },
-    ]);
-  });
+  it.each(['src/strict/locked.ts', 'src/strict/marked.ts'])(
+    'ignores disable comments where the config locks inline configuration, and says so in %s',
+    (file) => {
+      expect(messagesOf(file)).toEqual([
+        { ruleId: undefined, line: 1, column: 1 },
+        { ruleId: 'no-debugger', line: 2, column: 1 },
+        { ruleId: 'local/no-foo', line: 3, column: 14 },
+      ]);
+    },
+  );
 
   it('reports the message id the ESLint rule used', () => {
     const locked = firstOf(
@@ -379,5 +385,33 @@ describe('lintWithOxlint over many files', () => {
         ['no-debugger:2'],
       ]),
     );
+  });
+});
+
+describe('lintWithOxlint in a repository', () => {
+  const { gitProject } = useProjectFixtures();
+  const BUILT_IN_POLICY = `export default [
+  { files: ['src/**/*.js'], rules: { 'no-debugger': 'error' } },
+];
+`;
+  const PLUGIN_POLICY = `const local = { rules: { quiet: { create: () => ({}) } } };
+export default [
+  { files: ['src/**/*.js'], plugins: { local }, rules: { 'local/quiet': 'error' } },
+];
+`;
+
+  it.each([
+    ['lists its files for a plugin rule', PLUGIN_POLICY, [true]],
+    ['does not list its files for built-in rules only', BUILT_IN_POLICY, [false]],
+  ])('%s', async (_title, policy, seeded) => {
+    const repository = gitProject({
+      'policy.mjs': policy,
+      'src/a.js': 'export const a = 1;\n',
+    });
+    vi.mocked(spawn).mockClear();
+    await lintProject({ root: repository, patterns: ['src/**/*.js'] });
+    const lints = vi.mocked(spawn).mock.calls.filter(([, args]) => args.includes('--config'));
+
+    expect(lints.map(([, , { env }]) => env?.[SEEDED_TREE_VARIABLE] !== undefined)).toEqual(seeded);
   });
 });

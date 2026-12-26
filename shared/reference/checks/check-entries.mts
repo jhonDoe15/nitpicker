@@ -1,3 +1,5 @@
+import { required } from '../../values/required.mts';
+import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import {
   COMMON_EXCEPTION_RULES,
   FUNCTION_EXCEPTION_RULES,
@@ -7,7 +9,7 @@ import {
   RULE_IDS,
   RULES,
 } from '../../policy.mts';
-import { toolsOf as untypedToolsOf } from '../../exceptions/rule-tools.mts';
+import { toolsOf } from '../../exceptions/rule-tools.mts';
 import { CO_CHANGE_ADVICE } from '../../history/co-change/findings.mts';
 import { REPOSITORY_HYGIENE_TOOL } from '../../hygiene/files/repository-files.mts';
 import {
@@ -25,6 +27,7 @@ import { BOUNDARY_NOTES } from './boundary-notes.mts';
 import { QUALITY_NOTES } from './quality-notes.mts';
 import { SIZE_NOTES } from './size-notes.mts';
 import { STRUCTURE_NOTES } from './structure-notes.mts';
+import { DESIGN_NOTES } from './design/design-notes.mts';
 
 type CatalogRule = {
   readonly id: string;
@@ -32,14 +35,12 @@ type CatalogRule = {
   readonly limit?: string | undefined;
   readonly enforcedBy: LanguageColumns;
 };
-
-const messageTemplates: Readonly<Record<string, string>> = MESSAGES;
-const toolsOf: (rule: string) => readonly string[] | undefined = untypedToolsOf;
 const PYTHON = 'python';
 const NOTES: Readonly<Record<string, RuleNote>> = {
   ...SIZE_NOTES,
   ...QUALITY_NOTES,
   ...STRUCTURE_NOTES,
+  ...DESIGN_NOTES,
   ...BOUNDARY_NOTES,
 };
 const PYTHON_TOP_LEVEL = [
@@ -60,7 +61,6 @@ const TEMPLATE_ROUTE =
   /\s*If this is intended, add \{exception\} to "[\w.]+" in nitpicker\.config\.json\.$/u;
 const SENTENCES = /(?<=[.!?])\s+(?=[A-Z])/u;
 const PARTIAL_JAVASCRIPT = 'The JavaScript preset enforces this check only in part.';
-const REPORT_ONLY = 'Report-only: it never fails the gate.';
 const NO_EXCEPTION_NOTE =
   'It has no exception: fix the sites instead of raising the allowance of the legacy inventory.';
 const JVM_COUPLING_RULES: Readonly<Record<string, Readonly<Record<string, string>>>> =
@@ -82,13 +82,15 @@ const NATIVE_RULES: Readonly<Record<string, Readonly<Record<string, string>>>> =
   },
 };
 
-const MESSAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
+type MessageKey = keyof typeof MESSAGES;
+
+const MESSAGE_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
   [RULE_IDS.functionStatements]: ['functionStatements'],
   [RULE_IDS.functionControlNesting]: ['functionControlNesting'],
   [RULE_IDS.functionComplexity]: ['functionComplexity'],
   [RULE_IDS.crapScoreLimit]: ['crapScoreLimit', 'crapScoreLimitCovered'],
   [RULE_IDS.crapCoverageUnknown]: ['crapCoverageUnknown', 'crapCoverageUnknownJava'],
-  [RULE_IDS.unusedProp]: ['unusedProp'],
+  [RULE_IDS.unusedProp]: ['unusedProp', 'unreadProp'],
   [RULE_IDS.unusedOption]: ['unusedOption'],
   [RULE_IDS.testOnlyExport]: [
     'testOnlyExport',
@@ -113,11 +115,8 @@ const MESSAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
   [RULE_IDS.javascriptInTypescriptProject]: ['javascriptInTypescriptProject'],
 };
 
-function templateAdvice(key: string): string {
-  const template = messageTemplates[key];
-  if (template === undefined) {
-    throw new Error(`The rule reference has no message template ${key}`);
-  }
+function templateAdvice(key: MessageKey): string {
+  const template: string = MESSAGES[key];
   const route = TEMPLATE_ROUTE.exec(template);
   const text = (route === null ? template : template.slice(0, route.index)).replaceAll(
     PLACEHOLDER,
@@ -149,15 +148,28 @@ function analyzerOf(preset: string, check: string): string {
   if (preset === 'java' || preset === 'kotlin') {
     return preset;
   }
-  if (preset === PYTHON) {
-    return check === 'mutation' ? 'mutation' : PYTHON;
+  if (preset === PYTHON || preset === 'go') {
+    return check === 'mutation' ? 'mutation' : preset;
   }
   return check;
 }
 
 function analyzersOf(check: string, enforcedBy: LanguageColumns): Record<string, string[]> {
-  const enforcing = PRESETS.filter((preset) => enforcedBy[preset] !== false);
+  const enforcing = PRESETS.filter((preset) => enforcementOf(enforcedBy, preset) !== false);
   return Object.fromEntries(enforcing.map((preset) => [preset, [analyzerOf(preset, check)]]));
+}
+
+const ROUTE_FLAGS = [
+  ['function', FUNCTION_EXCEPTION_RULES],
+  ['name', NAME_EXCEPTION_RULES],
+  ['packages', PACKAGE_EXCEPTION_RULES],
+  ['functionRequired', FUNCTION_REQUIRED_RULES],
+] as const;
+
+function routeFlags(id: string): ExceptionRoute {
+  return Object.fromEntries(
+    ROUTE_FLAGS.filter(([, rules]) => rules.includes(id)).map(([flag]) => [flag, true]),
+  );
 }
 
 function exceptionOf({ id, enforcedBy }: CatalogRule): ExceptionRoute {
@@ -165,12 +177,9 @@ function exceptionOf({ id, enforcedBy }: CatalogRule): ExceptionRoute {
     return { note: NO_EXCEPTION_NOTE };
   }
   return {
+    ...routeFlags(id),
     key: 'exceptions',
     rule: id,
-    ...(FUNCTION_EXCEPTION_RULES.includes(id) ? { function: true } : {}),
-    ...(NAME_EXCEPTION_RULES.includes(id) ? { name: true } : {}),
-    ...(PACKAGE_EXCEPTION_RULES.includes(id) ? { packages: true } : {}),
-    ...(FUNCTION_REQUIRED_RULES.includes(id) ? { functionRequired: true } : {}),
     ...(enforcedBy[PYTHON] !== false && !PYTHON_TOP_LEVEL.includes(id)
       ? { presetKeys: { python: 'python.exceptions' } }
       : {}),
@@ -184,18 +193,11 @@ function findingToolsOf(id: string, check: string): string[] {
 }
 
 function scopeOf({ enforcedBy }: CatalogRule): string | undefined {
-  if (Object.values(enforcedBy).every((value) => value === 'reported' || value === false)) {
-    return REPORT_ONLY;
-  }
   return enforcedBy['javascript'] === 'partial' ? PARTIAL_JAVASCRIPT : undefined;
 }
 
 function checkEntry(rule: CatalogRule): RuleEntry {
-  const notes = NOTES[rule.id];
-  if (notes === undefined) {
-    throw new Error(`The rule reference has no text for the shared rule ${rule.id}`);
-  }
-  const [summary, why, allowed] = notes;
+  const [summary, why, allowed] = required(NOTES[rule.id], `reference text for ${rule.id}`);
   const tools = findingToolsOf(rule.id, rule.check);
   const scope = scopeOf(rule);
   const advice = messageAdvice(rule.id);
@@ -208,7 +210,7 @@ function checkEntry(rule: CatalogRule): RuleEntry {
     summary,
     why,
     ...(advice.allowed === undefined && advice.forms === undefined ? { allowed } : advice),
-    ...(NUMBER.test(rule.limit ?? '') ? { limit: rule.limit } : {}),
+    ...(NUMBER.test(String(rule.limit)) ? { limit: rule.limit } : {}),
     ...(scope === undefined ? {} : { scope }),
     exception: exceptionOf(rule),
     docs: [{ label: 'Checks catalog', path: 'spec/checks.md' }],

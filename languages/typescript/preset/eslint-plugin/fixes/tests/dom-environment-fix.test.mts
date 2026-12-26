@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/test-runtime/environment/no-unused-dom-environment.mts';
 import {
   createProject,
   docblock,
@@ -27,7 +26,7 @@ function declines(code: string) {
   return { filename, code, options: [{}], errors: unused, output: null };
 }
 
-tester.run('no-unused-dom-environment fixes', rule, {
+tester.run('no-unused-dom-environment fixes', {
   valid: [
     { filename, code: lines(docblock('jsdom'), logic, 'requestAnimationFrame(() => undefined);') },
     { filename, code: lines(docblock('jsdom'), logic, "localStorage.setItem('k', 'v');") },

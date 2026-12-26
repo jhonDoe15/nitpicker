@@ -6,18 +6,27 @@ use std::path::Path;
 use std::process::Command;
 
 fn reports(options: &[&str]) -> Vec<(u64, u64)> {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-android");
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-binder-identity-{}-{}.json", std::process::id(), options.len()));
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone-android");
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-binder-identity-{}-{}.json",
+        std::process::id(),
+        options.len()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
         .args(options)
-        .arg("--errorprone-only").arg("BinderIdentityRestoredDangerously")
+        .arg("--errorprone-only")
+        .arg("BinderIdentityRestoredDangerously")
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let mut rows: Vec<(u64, u64)> = report["findings"]
         .as_array()
@@ -26,11 +35,19 @@ fn reports(options: &[&str]) -> Vec<(u64, u64)> {
         .filter(|finding| finding["rule"] == "BinderIdentityRestoredDangerously")
         .map(|finding| {
             assert!(finding["file"].as_str().expect("file").ends_with("Identity.java"));
-            assert!(finding["message"].as_str().expect("message").starts_with("[BinderIdentityRestoredDangerously] A call to Binder.clearCallingIdentity()"));
-            (finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"))
+            assert!(
+                finding["message"]
+                    .as_str()
+                    .expect("message")
+                    .starts_with("[BinderIdentityRestoredDangerously] A call to Binder.clearCallingIdentity()")
+            );
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+            )
         })
         .collect();
-    rows.sort();
+    rows.sort_unstable();
     rows
 }
 

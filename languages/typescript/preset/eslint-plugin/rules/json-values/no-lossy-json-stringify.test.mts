@@ -1,5 +1,5 @@
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-lossy-json-stringify.mts';
 
 const project = typedTsProject('nitpicker-lossy-json-', { typeScriptOnly: true });
 
@@ -35,7 +35,7 @@ function flagged(code: string, kind: string) {
   return { ...typed(code), errors: [{ messageId: 'lossy', data: { kind } }] };
 }
 
-project.tester.run('no-lossy-json-stringify', rule, {
+project.tester.run('no-lossy-json-stringify', {
   valid: [
     typed('JSON.stringify(text);'),
     typed('JSON.stringify([text, 1]);'),
@@ -47,6 +47,7 @@ project.tester.run('no-lossy-json-stringify', rule, {
     typed('JSON.stringify([...map]);'),
     typed('JSON.stringify(Object.fromEntries(map));'),
     typed('JSON.stringify(money);'),
+    typed('JSON.stringify(...params);'),
     typed('JSON.stringify(moneys);'),
     typed(`JSON.stringify(row, (_, v) => (typeof v === "bigint" ? \`\${v}n\` : v));`),
     typed('JSON.stringify(map, replacer);'),
@@ -70,4 +71,9 @@ project.tester.run('no-lossy-json-stringify', rule, {
     flagged('JSON.stringify(row, null, 2);', 'bigint'),
     flagged('JSON.stringify({ key: pattern, n: 1 });', 'RegExp'),
   ],
+});
+
+typescriptRuleTester().run('no-lossy-json-stringify without types', {
+  valid: ['JSON.stringify(new Map());'],
+  invalid: [],
 });

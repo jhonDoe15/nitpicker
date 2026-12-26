@@ -102,6 +102,15 @@ describe('a project config that extends a shared one', () => {
     expect(() => load(root, 'api')).toThrow('bad.json: "exceptions[0].reason"');
   });
 
+  it('names a shared file whose name reads as a replacement pattern as it is', () => {
+    const root = repository({
+      'base$&.json': '{"colour":"red"}',
+      'web/nitpicker.config.json': '{"extends":"../base$&.json"}',
+    });
+
+    expect(() => load(root)).toThrow('base$&.json: unknown key "colour"');
+  });
+
   it.each([
     ['has an unknown key', '{"colour":"red"}', 'base.json: unknown key "colour"'],
     [
@@ -222,6 +231,16 @@ describe('the settings of a "projects" entry', () => {
     ).toEqual({
       preset: 'java',
       exclude: ['gen/**'],
+    });
+  });
+
+  it('names the projects inside this one beside the globs that leave them out', () => {
+    const root = repository({ 'shop/a': '' });
+    const exclude = ['crates/a/**', 'crates/b/**'];
+
+    expect(load(root, 'shop', { overlay: { exclude } })).toEqual({
+      exclude,
+      nestedProjects: ['crates/a', 'crates/b'],
     });
   });
 
