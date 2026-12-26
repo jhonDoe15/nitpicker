@@ -73,7 +73,7 @@ fn secret_calls(context: &Context) -> Vec<Method> {
             continue;
         };
         if context.resolver.index.from_source(&resolved.declaring) {
-            found.push((resolved.declaring, resolved.method.name));
+            found.push((resolved.declaring, resolved.method.name.clone()));
         }
     }
     found

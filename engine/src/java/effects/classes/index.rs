@@ -6,8 +6,9 @@ use super::path::ClassPath;
 use super::store::Loaded;
 use crate::java::bytecode::class::ClassFile;
 use crate::java::effects::kinds::imports::Exported;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -61,7 +62,7 @@ impl Header {
 #[derive(Default)]
 pub struct Ancestors {
     pub order: Vec<Arc<str>>,
-    names: HashSet<Arc<str>>,
+    names: FxHashSet<Arc<str>>,
 }
 
 impl Ancestors {
@@ -80,18 +81,21 @@ impl Ancestors {
 
 /// Java's `String.compareTo`: by UTF-16 code units, the order of the `TreeMap` the pass keeps its classes in.
 fn java_order(first: &str, second: &str) -> std::cmp::Ordering {
+    if first.is_ascii() && second.is_ascii() {
+        return first.cmp(second);
+    }
     first.encode_utf16().cmp(second.encode_utf16())
 }
 
 pub struct ClassIndex {
-    project: HashMap<Arc<str>, Arc<Loaded>>,
+    project: FxHashMap<Arc<str>, Arc<Loaded>>,
     ordered: OnceCell<Vec<Arc<Loaded>>>,
-    external: HashSet<Arc<str>>,
-    imported: HashMap<Arc<str>, Arc<Exported>>,
-    headers: RefCell<HashMap<String, Header>>,
-    ancestors: RefCell<HashMap<String, Rc<Ancestors>>>,
-    libraries: RefCell<HashMap<String, Arc<ClassFile>>>,
-    implementors: OnceCell<HashMap<Arc<str>, Vec<Arc<Loaded>>>>,
+    external: FxHashSet<Arc<str>>,
+    imported: FxHashMap<Arc<str>, Arc<Exported>>,
+    headers: RefCell<FxHashMap<String, Header>>,
+    ancestors: RefCell<FxHashMap<String, Rc<Ancestors>>>,
+    libraries: RefCell<FxHashMap<String, Arc<ClassFile>>>,
+    implementors: OnceCell<FxHashMap<Arc<str>, Vec<Arc<Loaded>>>>,
     unreadable: Cell<u32>,
     class_path: ClassPath,
 }
@@ -99,10 +103,10 @@ pub struct ClassIndex {
 impl ClassIndex {
     pub fn new(class_path: ClassPath) -> ClassIndex {
         ClassIndex {
-            project: HashMap::new(),
+            project: FxHashMap::default(),
             ordered: OnceCell::new(),
-            external: HashSet::new(),
-            imported: HashMap::new(),
+            external: FxHashSet::default(),
+            imported: FxHashMap::default(),
             headers: RefCell::default(),
             ancestors: RefCell::default(),
             libraries: RefCell::default(),
@@ -160,8 +164,7 @@ impl ClassIndex {
     }
 
     fn read(&self, name: &str) -> Option<Arc<ClassFile>> {
-        let (origin, bytes) = self.class_path.read(name)?;
-        let class = self.class_path.store().header(&origin, &bytes);
+        let class = self.class_path.store().header(&self.class_path.find(name)?)?;
         if class.is_none() {
             self.unreadable.set(self.unreadable.get() + 1);
         }
@@ -216,7 +219,7 @@ impl ClassIndex {
     /// The concrete project classes below a type, in name order.
     pub fn implementations(&self, kind: &str) -> &[Arc<Loaded>] {
         let all = self.implementors.get_or_init(|| {
-            let mut found: HashMap<Arc<str>, Vec<Arc<Loaded>>> = HashMap::new();
+            let mut found: FxHashMap<Arc<str>, Vec<Arc<Loaded>>> = FxHashMap::default();
             for loaded in self.project_classes() {
                 if loaded.class.access & (ACC_INTERFACE | ACC_ABSTRACT) != 0 {
                     continue;

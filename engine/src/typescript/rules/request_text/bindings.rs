@@ -14,7 +14,8 @@ const REQUEST_TEXT_SOURCES: [&str; 2] = ["query string", "multipart form"];
 
 pub struct Binding<'v> {
     pub name: String,
-    pub field: String,
+    /// The request field the name holds the text of; none for an object of the request's fields.
+    pub field: Option<String>,
     pub anchor: Node<'v>,
 }
 
@@ -116,8 +117,14 @@ fn nest_binding<'v>(tree: &Tree<'v>, parameter: Node<'v>) -> Option<Binding<'v>>
         .filter(|name| name.is("Identifier"))?
         .name()?
         .into_owned();
-    let field = string_like(arguments.first().copied())?;
-    is_string_type(tree, parameter_type(tree, parameter)).then_some(Binding {
+    let field = string_like(arguments.first().copied());
+    let declared = parameter_type(tree, parameter);
+    let fits = if field.is_some() {
+        is_string_type(tree, declared)
+    } else {
+        declared.is_some_and(|declared| declared.is("TSTypeReference"))
+    };
+    fits.then_some(Binding {
         name,
         field,
         anchor: parameter,
@@ -146,7 +153,7 @@ fn pattern_bindings<'v>(tree: &Tree<'v>, pattern: Node<'v>) -> Vec<Binding<'v>> 
                 })
                 .flatten();
             Some(Binding {
-                field: property.unwrap_or_else(|| name.clone()),
+                field: Some(property.unwrap_or_else(|| name.clone())),
                 name,
                 anchor: element,
             })
@@ -162,7 +169,7 @@ pub fn declared_bindings<'v>(tree: &Tree<'v>, node: Node<'v>) -> Vec<Binding<'v>
         if id.is("Identifier") && is_raw_request_text(tree, init) {
             let name = id.name().map_or_default(Cow::into_owned);
             return vec![Binding {
-                field: name.clone(),
+                field: Some(name.clone()),
                 name,
                 anchor: node,
             }];
@@ -180,7 +187,7 @@ pub fn declared_bindings<'v>(tree: &Tree<'v>, node: Node<'v>) -> Vec<Binding<'v>
 }
 
 /// `/\b(?:trim|strip)\w*\s*\(/u`.
-fn trims(text: &str) -> bool {
+pub fn trims(text: &str) -> bool {
     let word = |character: char| character.is_ascii_alphanumeric() || character == '_';
     text.char_indices().any(|(at, _)| {
         let before = text[..at].chars().next_back();

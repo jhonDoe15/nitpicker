@@ -1,5 +1,6 @@
-//! `require-abort-signal-forwarding`: an endless loop that awaits and never reads the abort signal in scope. Ported
-//! from `loop-check.mts`; the check of awaited calls needs types, which the engine has no answers for.
+//! `require-abort-signal-forwarding`: an endless loop that awaits and never reads the abort signal in scope, and an
+//! awaited call that takes a signal and does not get the one in scope. Ported from `loop-check.mts` and
+//! `forwarding-check.mts`.
 use super::signals::{Signal, references_of, signals_in_scope};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
@@ -7,17 +8,45 @@ use crate::typescript::rules::runtime::walk::{name_of, walk};
 use crate::typescript::rules::security_values::{defs, is_true};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use regex::Regex;
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 const RULE: &str = "require-abort-signal-forwarding";
 const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const ABORT_LISTENERS: &[&str] = &["addEventListener", "onabort", "addListener"];
+static SIGNAL_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)signal|abort").expect("signal text"));
 const MAX_HOPS: usize = 3;
 
 fn message(name: &str) -> String {
     format!(
         "This endless loop awaits but never reads the AbortSignal `{name}` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `{name}.aborted` in the loop condition (or call `{name}.throwIfAborted()`)."
     )
+}
+
+fn not_forwarded(callee: &str, parameter: &str) -> String {
+    format!(
+        "This function has an AbortSignal, but `{callee}` accepts one (`{parameter}`) and does not get it, so the work goes on after cancellation. Pass the signal on: `{callee}(..., {{ signal }})`. An exception fits only when the call must finish even after cancellation."
+    )
+}
+
+/// The awaited calls that take a signal and do not get one. Types are asked for only in a file that names a signal.
+fn unforwarded<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> Option<(u32, u32, String)> {
+    let argument = node.node("argument")?;
+    let call = if argument.is("ChainExpression") {
+        argument.node("expression")?
+    } else {
+        argument
+    };
+    if !call.is("CallExpression") || signals_in_scope(env.scopes, node).is_empty() {
+        return None;
+    }
+    let parameter = env.scopes.ask(|types| types.unforwarded_signal(call))?;
+    Some((
+        call.start(),
+        call.end(),
+        not_forwarded(env.text(call.node("callee")?), &parameter),
+    ))
 }
 
 fn is_endless(node: Node) -> bool {
@@ -119,6 +148,13 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found = Vec::new();
+    if SIGNAL_TEXT.is_match(context.file.text) {
+        found.extend(
+            view.nodes()
+                .filter(|node| node.is("AwaitExpression"))
+                .filter_map(|node| unforwarded(env, node)),
+        );
+    }
     for lp in view
         .nodes()
         .filter(|node| matches!(node.kind(), "WhileStatement" | "DoWhileStatement" | "ForStatement"))

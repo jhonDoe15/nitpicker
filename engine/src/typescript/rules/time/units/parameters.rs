@@ -1,5 +1,4 @@
-//! `unit-parameters.mts`: which arguments of a call take a time unit. Types are not read: without a program the
-//! parameter names a signature would add are none.
+//! `unit-parameters.mts`: which arguments of a call take a time unit.
 use super::constants::{Env, resolve_function};
 use super::names::{Unit, argument_unit_of_call_name, unit_of_name};
 use super::nodes::{callee_text, string_literal, unwrap};
@@ -109,16 +108,10 @@ pub fn parameter_units<'s>(env: Env<'_, 's>, call: Node<'s>) -> Vec<ParameterUni
     if let Some(known) = known_parameters(env, call, &text) {
         return known;
     }
-    let Some(local) = resolve_function(env, unwrap(callee)) else {
-        return Vec::new();
+    let names = match resolve_function(env, unwrap(callee)) {
+        Some(local) => local.nodes("params").into_iter().map(parameter_name).collect(),
+        None => env.scopes.ask(|types| types.parameter_names(call)),
     };
-    local
-        .nodes("params")
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, parameter)| {
-            let name = parameter_name(parameter);
-            unit_of_name(&name).map(|unit| ParameterUnit { index, unit, name })
-        })
-        .collect()
+    let united = |(index, name): (usize, String)| unit_of_name(&name).map(|unit| ParameterUnit { index, unit, name });
+    names.into_iter().enumerate().filter_map(united).collect()
 }

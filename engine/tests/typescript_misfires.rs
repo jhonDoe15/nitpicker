@@ -174,20 +174,19 @@ fn a_git_call_is_judged_by_its_own_environment() {
 }
 
 #[test]
-fn a_file_that_imports_a_broken_one_goes_back_to_the_javascript_rules() {
+fn a_file_that_imports_a_broken_one_is_checked_with_the_import_unknown() {
     let found = lint(
         "declared/lists",
         &["broken.test.ts"],
         "no-partial-output-assertion",
         None,
     );
-    assert_eq!(
-        found
-            .iter()
-            .map(|row| row[1].as_str().expect("rule"))
-            .collect::<Vec<_>>(),
-        ["!parse"]
-    );
+    let lines: Vec<_> = found
+        .iter()
+        .map(|row| (row[1].as_str().expect("rule"), row[2].as_u64()))
+        .collect();
+    let rule = "nitpicker/no-partial-output-assertion";
+    assert_eq!(lines, [(rule, Some(5)), (rule, Some(6))]);
 }
 
 #[test]

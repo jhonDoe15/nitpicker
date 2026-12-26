@@ -10,7 +10,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
-use annotations::{Widening, bare, has_written_keys, is_empty_collection, widening_kind};
+use annotations::{Widening, bare, has_written_keys, is_empty_collection, is_literal_value, widening_kind};
 use std::cell::RefCell;
 
 const RULE: &str = "no-known-value-widening";
@@ -53,7 +53,11 @@ impl<'s> Widened<'_, '_, 's> {
         if self.is_imported_name(value) || is_empty_collection(value) {
             return false;
         }
-        let found = self.types.borrow_mut().type_at(value.start(), value.end());
+        let mut types = self.types.borrow_mut();
+        if !types.asks_types() {
+            return is_literal_value(value);
+        }
+        let found = types.type_at(value.start(), value.end());
         found.is_some_and(|kind| kind.flags & OPEN == 0)
     }
 

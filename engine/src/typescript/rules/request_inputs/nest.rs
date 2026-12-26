@@ -328,6 +328,10 @@ fn parameter_problems<'v>(tree: &Tree<'v>, parameter: Node<'v>, multipart: bool)
         .map(|finding| Located {
             finding,
             source: transport.source.clone(),
+            binding: T {
+                node: parameter,
+                level: 0,
+            },
         })
         .collect()
 }

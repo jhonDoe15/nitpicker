@@ -308,7 +308,8 @@ impl Pieces<'_> {
             .context
             .resolver
             .resolve_call(self.call)
-            .map_or_default(|resolved| resolved.method.parameters);
+            .map(|resolved| resolved.method.parameters.clone())
+            .unwrap_or_default();
         let iterable = matches!(parameters.as_slice(), [Type::Class(name, _)] if name == ITERABLE);
         let target = self.asserted(start).and_then(|kind| self.extract(&kind, &class, 0));
         if iterable {

@@ -1,9 +1,12 @@
 //! `no-falsy-error-check`: a caught error or a rejection reason tested by truthiness, or by `typeof x === 'object'`
-//! without a null check. The plugin pass has no types, so a typed `error`/`cause` property is never a source here.
+//! without a null check. An `error` or `cause` property of type `unknown` counts as one too, and one of type `any`
+//! on an object whose own type is known.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::nodes::is_identifier_in;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::types::tables::type_flags;
 use std::borrow::Cow;
 
 const RULE: &str = "no-falsy-error-check";
@@ -76,8 +79,30 @@ fn is_caught_value(scopes: &Scopes, node: Node) -> bool {
         && is_loose_annotation(definition.name)
 }
 
+/// `isUntypedErrorProperty`.
+fn is_untyped_error_property(scopes: &Scopes, node: Node) -> bool {
+    let named = node.is("MemberExpression")
+        && !node.flag("computed")
+        && node
+            .node("property")
+            .is_some_and(|property| is_identifier_in(Some(property), &["error", "cause"]));
+    let Some(object) = node.node("object").filter(|_| named) else {
+        return false;
+    };
+    let has = |node: Node, flag: u32| {
+        scopes
+            .ask(|types| types.type_at(node.start(), node.end()))
+            .is_some_and(|kind| kind.flags & flag != 0)
+    };
+    has(node, type_flags::UNKNOWN) || (has(node, type_flags::ANY) && !has(object, type_flags::ANY))
+}
+
 fn is_source(scopes: &Scopes, node: Node) -> bool {
-    node.is("Identifier") && is_caught_value(scopes, node)
+    if node.is("Identifier") {
+        is_caught_value(scopes, node)
+    } else {
+        is_untyped_error_property(scopes, node)
+    }
 }
 
 fn without_negation(node: Node) -> Node {
@@ -127,8 +152,21 @@ impl<'s> Check<'_, '_, 's> {
     fn check_test(&mut self, test: Option<Node<'s>>, branches: &[Option<Node<'s>>]) {
         let Some(test) = test else { return };
         let target = without_negation(test);
-        if is_source(self.scopes, target) && !self.dereferences(branches, &self.plain(target)) {
+        if !self.dereferences(branches, &self.plain(target)) && is_source(self.scopes, target) {
             self.report(target, TRUTHINESS, target);
+        }
+    }
+
+    fn check_fallback(&mut self, node: Node<'s>) {
+        let named = operator(node).as_deref() == Some("||")
+            && node
+                .node("right")
+                .is_some_and(|right| right.is("MemberExpression") || right.is("Identifier"));
+        if let Some(left) = node
+            .node("left")
+            .filter(|left| named && is_untyped_error_property(self.scopes, *left))
+        {
+            self.report(left, TRUTHINESS, left);
         }
     }
 
@@ -198,7 +236,7 @@ impl<'s> Check<'_, '_, 's> {
                     crate::typescript::rules::support::view::Value::Text(..)
                 )
         });
-        if object && is_source(self.scopes, argument) && !self.has_null_guard(node, argument) {
+        if object && !self.has_null_guard(node, argument) && is_source(self.scopes, argument) {
             self.report(node, TYPEOF_OBJECT, argument);
         }
     }
@@ -253,6 +291,7 @@ pub fn check(context: &mut Context) {
             "ConditionalExpression" => {
                 check.check_test(node.node("test"), &[node.node("consequent"), node.node("alternate")]);
             }
+            "LogicalExpression" => check.check_fallback(node),
             "UnaryExpression" if is_not(node) => check.check_coercion(node),
             "UnaryExpression" if operator(node).as_deref() == Some("typeof") => check.check_typeof(node),
             _ => {}

@@ -8,11 +8,11 @@ mod module;
 mod report;
 
 use crate::engine::finding::Finding;
-use crate::typescript::resolve::{Modules, note_unread};
+use crate::typescript::resolve::Modules;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::secrets::words::words_of;
 use graph::{Load, Outcome, leaves};
-use module::{Key, Value, closure, reachable_keys};
+use module::{Key, Value, reachable_keys};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -20,6 +20,8 @@ const RULE: &str = "no-copied-constant";
 const ROOT: &str = "no-copied-constant.root";
 const PRODUCTION: &str = "production-source";
 const NOT_PRODUCTION: &str = "non-production-source";
+
+const UNDECIDED: &str = "a constant that a test copies has too many possible sources";
 
 struct Pending {
     start: u32,
@@ -90,20 +92,6 @@ pub fn check(context: &mut Context) {
     if loads.is_empty() {
         return;
     }
-    let unread = loads
-        .iter()
-        .flat_map(|load| {
-            closure(&load.target)
-                .iter()
-                .filter(|(_, module)| module.unparsed)
-                .map(|(file, _)| file.clone())
-                .collect::<Vec<_>>()
-        })
-        .next();
-    if let Some(file) = unread {
-        note_unread(&file);
-        return;
-    }
     let reachable: Vec<HashSet<Key>> = loads.iter().map(|load| reachable_keys(&load.target)).collect();
     let mut by_key: Vec<(Key, Vec<usize>)> = Vec::new();
     for (index, candidate) in candidates.iter().enumerate() {
@@ -130,7 +118,7 @@ pub fn check(context: &mut Context) {
                 line: 1,
                 column: 1,
                 rule,
-                message: String::new(),
+                message: UNDECIDED.to_string(),
                 symbol: None,
                 priority: None,
                 arguments: None,

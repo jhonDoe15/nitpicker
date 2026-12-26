@@ -4,6 +4,7 @@ use super::Context;
 use super::consts::{Const, constant};
 use super::formatter::{Arg, validate as formatted};
 use crate::engine::source::{children, named_children, parent};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{Method, Type};
 use crate::java::types::project::jdk_major;
 use tree_sitter::Node;
@@ -137,7 +138,7 @@ fn lazy_argument(context: &Context, written: &Type, depth: usize) -> Option<Opti
         return None;
     }
     let raw = arguments.is_empty() && !info.type_parameters.is_empty();
-    let map: std::collections::HashMap<String, Type> = info
+    let map: Bindings = info
         .type_parameters
         .iter()
         .map(|(variable, _)| variable.clone())

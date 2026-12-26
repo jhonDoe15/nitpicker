@@ -14,7 +14,7 @@ const CODE: [&str; 8] = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", "
 
 /// `isProjectSource`: a file of the program that is not a declaration file, not under `node_modules` and whose
 /// whole path does not match the rule's test pattern. Files the engine cannot walk (JSON modules) hold no code.
-pub fn project_sources(types: &Types, tests: &Regex) -> Vec<String> {
+pub fn project_sources(types: &mut Types, tests: &Regex) -> Vec<String> {
     types
         .program_files()
         .into_iter()

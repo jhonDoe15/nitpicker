@@ -5,13 +5,14 @@ use super::sites::{Bindings, Site, resolver_site};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::enclosing_loop;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::loop_repeats::chains::outer_calls;
 use crate::typescript::rules::support::nodes::chained_call;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::writes::imports::imported_bindings;
@@ -34,7 +35,9 @@ struct IoEffect {
     path: Vec<String>,
 }
 
-struct Check<'c, 'v> {
+struct Check<'c, 'a, 'v> {
+    program: Node<'v>,
+    scopes: &'c Scopes<'a, 'v>,
     types: &'c RefCell<Types>,
     bindings: Bindings,
     state: State,
@@ -82,12 +85,11 @@ fn is_batched(call: Node) -> bool {
     LOADER_METHODS.contains(&method) || names.iter().skip(1).any(|name| LOADER_WORDS.is_match(name))
 }
 
-impl<'v> Check<'_, 'v> {
+impl<'v> Check<'_, '_, 'v> {
     /// `ioEffect`; `None` when the compiler refused.
     fn io_effect(&mut self, call: Node<'v>) -> Option<Option<IoEffect>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        let effects = self.state.call_effects(&mut types, &compiler);
+        let effects = effects_of(&mut types, &mut self.state, self.scopes, call)?;
         let Some(kind) = KINDS.into_iter().find(|kind| has(&effects, kind)) else {
             return Some(None);
         };
@@ -128,7 +130,11 @@ impl<'v> Check<'_, 'v> {
     }
 
     fn check(&mut self, site: &Site<'v>) -> Option<()> {
-        let listed = self.types.borrow_mut().list_parents()?.contains(&site.parent);
+        let listed = self
+            .types
+            .borrow_mut()
+            .list_parents(self.program)?
+            .contains(&site.parent);
         let Some(body) = site.function.node("body").filter(|_| listed) else {
             return Some(());
         };
@@ -148,7 +154,7 @@ impl<'v> Check<'_, 'v> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
         return;
     };
     let bindings = imported_bindings(view.program());
@@ -166,6 +172,8 @@ pub fn check(context: &mut Context) {
     };
     state.with_tests(setting.as_deref());
     let mut check = Check {
+        program: view.program(),
+        scopes,
         types,
         bindings,
         state,

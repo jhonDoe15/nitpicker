@@ -1,6 +1,6 @@
 //! `no-interpolated-log-message`: a log message built from runtime values with a template or `+`.
 use super::origins::{Library, Logger, Origins};
-use super::{each_log_call, is_object_argument, is_string_literal};
+use super::{each_log_call, is_string_literal};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::view::Node;
@@ -48,10 +48,10 @@ fn is_textual(node: Node) -> bool {
     inner.is("TemplateLiteral") || is_string_literal(inner) || is_concatenation(inner)
 }
 
-fn visit(_origins: &Origins, call: Node, logger: Logger, _text: &str) -> Option<(u32, u32, String)> {
+fn visit(_origins: &Origins, call: Node, logger: &Logger, _text: &str) -> Option<(u32, u32, String)> {
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten()?;
-    let structured = logger.library != Library::Winston && (is_object_argument(first) || !is_textual(first));
+    let structured = logger.library != Library::Winston && !is_textual(first);
     let message = if structured {
         arguments.get(1).copied().flatten()
     } else {

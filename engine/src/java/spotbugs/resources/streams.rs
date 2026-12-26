@@ -217,7 +217,7 @@ impl Streams {
         let formals = context
             .resolver
             .resolve_constructor(creation)
-            .map(|call| call.method.parameters);
+            .map(|call| call.method.parameters.clone());
         listed
             .into_iter()
             .enumerate()

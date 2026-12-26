@@ -1,12 +1,12 @@
 //! `no-string-length-as-byte-count`: `string.length` compared with, stepped by or cut at a limit named in bytes.
-//! Ported from `no-string-length-as-byte-count.mts` and `string-lengths.mts`, on the path without type answers
-//! (the rule runs without types in oxlint, so `valueKind` is always unknown).
+//! Ported from `no-string-length-as-byte-count.mts` and `string-lengths.mts`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::generated_code::plain_name;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::typed::values::ValueKind;
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -77,6 +77,10 @@ fn annotated_as_string<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> boo
 
 fn is_text<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     let plain = unwrapped(node);
+    match scopes.ask(|types| types.value_kind(plain)) {
+        ValueKind::Unknown => {}
+        kind => return kind != ValueKind::Number,
+    }
     if plain.is("Identifier") {
         return annotated_as_string(scopes, plain);
     }
@@ -107,8 +111,8 @@ fn compares_length_to_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool
         return false;
     };
     is_comparison(node)
-        && ((has_text_length(scopes, left) && has_byte_name(right))
-            || (has_text_length(scopes, right) && has_byte_name(left)))
+        && ((has_byte_name(right) && has_text_length(scopes, left))
+            || (has_byte_name(left) && has_text_length(scopes, right)))
 }
 
 fn steps_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
@@ -136,11 +140,11 @@ fn slices_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
         return false;
     };
     member_name(callee).is_some_and(|name| SLICES.contains(&name.as_str()))
-        && callee.node("object").is_some_and(|object| is_text(scopes, object))
         && node
             .nodes("arguments")
             .into_iter()
             .any(|argument| !argument.is("SpreadElement") && has_byte_name(argument))
+        && callee.node("object").is_some_and(|object| is_text(scopes, object))
 }
 
 pub fn check(context: &mut Context) {

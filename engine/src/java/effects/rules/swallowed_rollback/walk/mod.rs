@@ -107,7 +107,7 @@ impl<'a> Walk<'a> {
     pub fn run(&mut self) {
         let program = self.facts.program;
         let flows = program.summarised();
-        for flow in &flows {
+        for flow in flows.iter() {
             let def = flow.def();
             if def.access & (ACC_SYNTHETIC | ACC_BRIDGE) != 0 {
                 continue;
@@ -117,12 +117,12 @@ impl<'a> Walk<'a> {
             if opens && !by_spring(program, flow) {
                 let transaction = Transaction {
                     scope: "@Transactional".into(),
-                    opener: flow.name.clone(),
+                    opener: flow.name().to_string(),
                 };
                 self.start(flow, &transaction, &self.facts.manager(&proxy), true);
             }
         }
-        for flow in &flows {
+        for flow in flows.iter() {
             for at in 0..flow.len() {
                 let Some(call) = flow.call(at).filter(|call| targets::is_template(program, call)) else {
                     continue;
@@ -132,7 +132,7 @@ impl<'a> Walk<'a> {
                 let scope = summaries::label(&call.owner, &call.name, &call.desc);
                 let transaction = Transaction {
                     scope,
-                    opener: flow.name.clone(),
+                    opener: flow.name().to_string(),
                 };
                 for made in program.lambdas(flow).iter().filter(|made| made.consumer == Some(at)) {
                     made.bodies
@@ -217,7 +217,7 @@ impl<'a> Walk<'a> {
         }
         self.told.insert(told);
         let path: Vec<String> = find.exc.marked.as_deref().cloned().unwrap_or_default();
-        let detail = format!("{}|{}", flow.name, path.join(">"));
+        let detail = format!("{}|{}", flow.name(), path.join(">"));
         let extra = vec![
             ("scope", visit.transaction.scope.clone().into()),
             ("transaction", visit.transaction.opener.clone().into()),

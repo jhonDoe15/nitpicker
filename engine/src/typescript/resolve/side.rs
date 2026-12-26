@@ -1,8 +1,7 @@
 //! Reading a file that a rule reads on the side, such as an imported helper. The compiler's parser recovers from
-//! syntax errors and the rules the engine ports read what it keeps; the engine's parser does not recover the same
-//! way, so a side file that does not parse cleanly is not read. The rule notes that it needed one, and the linted file
-//! goes back to the JavaScript rules. A JavaScript file is read as TSX when only that parses, as the compiler parses
-//! TypeScript syntax in JavaScript files.
+//! syntax errors; the engine's parser does not recover the same way, so a side file that does not parse cleanly is not
+//! read, and what it exports is unknown to the rule. Its own row says that it was not checked. A JavaScript file is
+//! read as TSX when only that parses, as the compiler parses TypeScript syntax in JavaScript files.
 use crate::typescript::rules::support::early_errors;
 use crate::typescript::{ParsedFile, parsed_in, source_type_of, with_parsed_as};
 use oxc_allocator::Allocator;
@@ -55,8 +54,8 @@ pub fn side_parsed_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str
     })
 }
 
-/// `with_side_parsed` for a file that is only read as oxc takes its extension: JSX or types in a `.js` file do not
-/// parse.
+/// `with_side_parsed` for a file that is only read as oxc takes its extension, as knip reads it: JSX or types in a
+/// `.js` file do not parse.
 pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
     let has_jsx = [".jsx", ".tsx"]
         .iter()
@@ -75,16 +74,26 @@ fn read_as<R>(
     })
 }
 
-/// Notes that a rule needed a side file it could not read, so the file being linted goes back to the JavaScript rules.
+/// Whether an unread file is a TypeScript config.
+pub fn is_config(file: &str) -> bool {
+    file.ends_with(".json")
+}
+
+/// Notes that a rule needed a side file it could not read. A TypeScript config among them leaves the linted file
+/// unchecked, since every import of it is then unknown, so a config takes the place of a module noted before.
 pub fn note_unread(file: &std::path::Path) {
     UNREAD.with(|unread| {
-        unread
-            .borrow_mut()
-            .get_or_insert_with(|| file.to_string_lossy().into_owned());
+        let mut unread = unread.borrow_mut();
+        let known = unread
+            .as_deref()
+            .is_some_and(|known| is_config(known) || !is_config(&file.to_string_lossy()));
+        if !known {
+            *unread = Some(file.to_string_lossy().into_owned());
+        }
     });
 }
 
-/// The first side file a rule needed and could not read since the last call, if any.
+/// A side file a rule needed and could not read since the last call, if any: a TypeScript config, else the first.
 pub fn take_unread() -> Option<String> {
     UNREAD.with(|unread| unread.borrow_mut().take())
 }

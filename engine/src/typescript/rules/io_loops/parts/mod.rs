@@ -34,6 +34,9 @@ fn variables_of(scopes: &Scopes, pattern: Option<Node>) -> Vec<SymbolId> {
 /// `hasArrayType(node, false) === 'yes'`; `None` when the compiler refused.
 fn has_array_type(types: &RefCell<Types>, node: Node) -> Option<bool> {
     let mut types = types.borrow_mut();
+    if !types.asks_types() {
+        return Some(false);
+    }
     let Some(members) = types.non_nullable_members(node.start(), node.end()) else {
         types.refuse("the compiler gives no type for a part of a list");
         return None;

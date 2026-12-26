@@ -90,13 +90,16 @@ fn is_query_builder<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     while let Some(next) = builder_step(scopes, last).filter(|_| seen.insert(last.index)) {
         last = next;
     }
-    if last.is("Identifier") {
-        return last.name().is_some_and(|name| BUILDER_NAME.is_match(&name));
-    }
     let callee = last.node("callee").filter(|_| last.is("CallExpression")).map(unwrapped);
-    callee.is_some_and(|callee| {
+    let created = callee.is_some_and(|callee| {
         callee.is("MemberExpression") && member_name(callee).as_deref() == Some("createQueryBuilder")
-    })
+    });
+    let named = last.is("Identifier") && last.name().is_some_and(|name| BUILDER_NAME.is_match(&name));
+    created
+        || named
+        || scopes
+            .ask(|types| types.symbol_name(last))
+            .is_some_and(|name| name.ends_with("QueryBuilder"))
 }
 
 fn builder_sink<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, name: &Option<String>) -> Option<Sink> {

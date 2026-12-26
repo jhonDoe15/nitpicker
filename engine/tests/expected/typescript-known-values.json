@@ -1,0 +1,191 @@
+[
+ [
+  "src/no-dropped-log-arguments/missed.ts",
+  "nitpicker/no-dropped-log-arguments",
+  11,
+  1,
+  "pino drops `config`: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+  11,
+  38
+ ],
+ [
+  "src/no-falsy-error-check/missed.ts",
+  "nitpicker/no-falsy-error-check",
+  3,
+  59,
+  "`p.error` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+  3,
+  66
+ ],
+ [
+  "src/no-raw-http-value/missed.ts",
+  "nitpicker/no-raw-http-value",
+  1,
+  30,
+  "The `protocol` of a `URL` is already lower case, so a literal with capitals never matches. Compare with the lower-case text (`url.protocol === \"https:\"`).",
+  1,
+  53
+ ],
+ [
+  "src/no-sql-string-building/missed.ts",
+  "nitpicker/no-sql-string-building",
+  6,
+  53,
+  "SQL text built by a template literal lets a runtime value change the statement (SQL injection). Use a tagged template where the driver has one (`sql`... ${id}`` in drizzle-orm, kysely or postgres, `prisma.$queryRaw`...``), or bind parameters: `pool.query(\"SELECT * FROM users WHERE id = $1\", [id])` (pg), `?` with an array (mysql2, sqlite, knex.raw, knex.whereRaw), `:name` (sequelize, typeorm `.where(\"user.id = :id\", { id })`). Placeholder lists are built from placeholders alone: `ids.map(() => \"?\").join(\",\")`, rows as `rows.map(() => \"(?, ?)\").join(\", \")`, `$${i + 1}`, and optional filters as `conditions.push(\"name = ?\")` joined with `\" AND \"`. A table or column name comes from a fixed lookup (`const COLUMNS = { name: \"name\" } as const; COLUMNS[key]`) or a value typed as a union of literal names (`table: \"users\" | \"orders\"`). An exception fits only when the value is trusted and cannot be written that way.",
+  6,
+  65
+ ],
+ [
+  "src/no-string-length-as-byte-count/missed.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  52,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  75
+ ],
+ [
+  "src/no-surrogate-splitting-cut/missed.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  2,
+  27,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  2,
+  42
+ ],
+ [
+  "src/no-unbounded-query-array/missed.ts",
+  "nitpicker/no-unbounded-query-array",
+  1,
+  127,
+  "rows is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  1,
+  131
+ ],
+ [
+  "src/no-uncoerced-request-input/missed.ts",
+  "nitpicker/no-uncoerced-request-input",
+  2,
+  56,
+  "duration arrives from the query string as text, so z.int32() rejects every request that sets it. Convert the text where the field is declared: z.coerce.number().int().",
+  2,
+  85
+ ],
+ [
+  "src/no-sql-string-building/misfired.ts",
+  "nitpicker/no-unordered-query",
+  2,
+  51,
+  "LIMIT ? picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  2,
+  87
+ ],
+ [
+  "src/no-unordered-query/missed.ts",
+  "nitpicker/no-unordered-query",
+  1,
+  80,
+  "limit(10) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  1,
+  85
+ ],
+ [
+  "src/no-untrimmed-request-text/missed.ts",
+  "nitpicker/no-untrimmed-request-text",
+  4,
+  34,
+  "name comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
+  4,
+  67
+ ],
+ [
+  "src/no-wasted-collection-step/missed.ts",
+  "nitpicker/no-wasted-collection-step",
+  14,
+  143,
+  "This spread copies an array that is already new into a new array. Drop the spread and use the value itself.",
+  14,
+  156
+ ],
+ [
+  "src/promise-wait-deadline/missed.ts",
+  "nitpicker/promise-wait-deadline",
+  8,
+  74,
+  "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `peer`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.",
+  8,
+  97
+ ],
+ [
+  "src/require-abort-signal-forwarding/missed.ts",
+  "nitpicker/require-abort-signal-forwarding",
+  6,
+  47,
+  "This function has an AbortSignal, but `sleep` accepts one (`options.signal`) and does not get it, so the work goes on after cancellation. Pass the signal on: `sleep(..., { signal })`. An exception fits only when the call must finish even after cancellation.",
+  6,
+  56
+ ],
+ [
+  "src/require-error-listener/missed.ts",
+  "nitpicker/require-error-listener",
+  1,
+  115,
+  "`link` emits 'error' when its connection, file or process fails, and Node.js throws an 'error' event that has no listener, which stops the process. Attach one where it is created: `link.on('error', (error) => ...)`, or hand it to `pipeline(...)` or `finished(...)` from `node:stream/promises`, to `events.once(...)`, or read it with `for await`. An exception fits only when a crash of the process is the intended outcome.",
+  1,
+  125
+ ],
+ [
+  "src/require-http-timeout/missed.ts",
+  "nitpicker/require-http-timeout",
+  3,
+  70,
+  "http.get() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  3,
+  93
+ ],
+ [
+  "src/unbounded-reactive-fan-out/misfired.ts",
+  "nitpicker/require-http-timeout",
+  2,
+  85,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  2,
+  94
+ ],
+ [
+  "src/unbounded-reactive-fan-out/missed.ts",
+  "nitpicker/require-http-timeout",
+  2,
+  137,
+  "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+  2,
+  146
+ ],
+ [
+  "src/require-promise-reject/missed.ts",
+  "nitpicker/require-promise-reject",
+  8,
+  110,
+  "`resolve` is passed to `server.close` as a callback whose first argument is an error, so a failure resolves the promise with the error as its value. Pass `(error) => (error ? reject(error) : resolve())`, or use `util.promisify`, which rejects on the error by itself.",
+  8,
+  117
+ ],
+ [
+  "src/time-unit-mismatch/missed.ts",
+  "nitpicker/time-unit-mismatch",
+  1,
+  104,
+  "`waits[0]` takes milliseconds for `delayMs`, but `ttlSeconds` is in seconds (off by 1000x). Convert the argument once where it enters (`ttlSeconds * 1000`).",
+  1,
+  114
+ ],
+ [
+  "src/unbounded-reactive-fan-out/missed.ts",
+  "nitpicker/unbounded-reactive-fan-out",
+  2,
+  107,
+  "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  156
+ ]
+]

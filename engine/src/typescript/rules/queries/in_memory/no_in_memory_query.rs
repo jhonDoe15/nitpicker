@@ -47,7 +47,9 @@ pub fn check(context: &mut Context) {
         let Some(site) = result_site(scopes, node) else {
             continue;
         };
-        if let Some(found_use) = use_of(scopes, site) {
+        if let Some(found_use) =
+            use_of(scopes, site).filter(|_| !scopes.ask(|types| types.is_foreign_call(query.start(), query.end())))
+        {
             found.push((found_use.node.start(), found_use.node.end(), message(found_use.shape)));
         }
     }

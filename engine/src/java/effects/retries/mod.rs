@@ -61,16 +61,16 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         summaries,
         report,
     };
-    for flow in program.summarised() {
+    for flow in program.summarised().iter() {
         if flow.external || !flow.analyzed() {
             continue;
         }
-        rule.reactor(&flow);
-        rule.loops(&flow);
+        rule.reactor(flow);
+        rule.loops(flow);
     }
-    for flow in program.entries() {
-        if flow.analyzed() && rule.conflicts.conflicting(&flow) {
-            rule.annotated(&flow);
+    for flow in program.entries().iter() {
+        if flow.analyzed() && rule.conflicts.conflicting(flow) {
+            rule.annotated(flow);
         }
     }
 }
@@ -128,7 +128,7 @@ impl StaleRetry<'_> {
 
     fn flag(&mut self, flow: &MethodFlow, identity: &Identity, call: &Member, at: usize, scope: &str) {
         let name = name(flow, identity, at);
-        let detail = format!("{}|{scope}|{name}", flow.name);
+        let detail = format!("{}|{scope}|{name}", flow.name());
         let extra = vec![
             ("scope", scope.into()),
             ("object", name.into()),

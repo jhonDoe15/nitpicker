@@ -309,7 +309,7 @@ impl<'t> Flow<'_, 't> {
                     .context
                     .resolver
                     .call_formals(call)
-                    .map(|(call, _)| call.method.parameters);
+                    .map(|(call, _)| call.method.parameters.clone());
                 let formal = at.and_then(|at| {
                     formals
                         .as_ref()

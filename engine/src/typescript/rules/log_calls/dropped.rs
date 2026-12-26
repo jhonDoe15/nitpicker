@@ -5,6 +5,7 @@ use super::origins::{Library, Logger, Origins};
 use super::{each_log_call, is_object_argument, is_primitive_argument, message_text};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::clipped_points;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 pub const RULE: &str = "no-dropped-log-arguments";
@@ -38,12 +39,12 @@ fn values_text(text: &str, values: &[Node]) -> String {
     shown.join(", ")
 }
 
-fn structured(call: Node, logger: &Logger, text: &str) -> Option<String> {
+fn structured(scopes: &Scopes, call: Node, logger: &Logger, text: &str) -> Option<String> {
     let arguments: Vec<Node> = call.list("arguments").into_iter().flatten().collect();
     let first = *arguments.first()?;
     let index = if message_text(Some(first)).is_some() {
         0
-    } else if is_object_argument(first) {
+    } else if is_object_argument(scopes, first) {
         1
     } else {
         return None;
@@ -66,7 +67,7 @@ fn structured(call: Node, logger: &Logger, text: &str) -> Option<String> {
     })
 }
 
-fn winston(call: Node, logger: &Logger, text: &str) -> Option<String> {
+fn winston(scopes: &Scopes, call: Node, logger: &Logger, text: &str) -> Option<String> {
     let arguments: Vec<Node> = call.list("arguments").into_iter().flatten().collect();
     let message = message_text(arguments.first().copied())?;
     if arguments.len() < 2 || logger.splat != Splat::No {
@@ -76,9 +77,9 @@ fn winston(call: Node, logger: &Logger, text: &str) -> Option<String> {
     let meta = arguments[1];
     let dropped: &[Node] = if placeholders > 0 {
         &arguments[1..]
-    } else if is_object_argument(meta) {
+    } else if is_object_argument(scopes, meta) {
         &arguments[2..]
-    } else if is_primitive_argument(meta) {
+    } else if is_primitive_argument(scopes, meta) {
         &arguments[1..]
     } else {
         &[]
@@ -98,11 +99,11 @@ fn winston(call: Node, logger: &Logger, text: &str) -> Option<String> {
     })
 }
 
-fn visit(_origins: &Origins, call: Node, logger: Logger, text: &str) -> Option<(u32, u32, String)> {
+fn visit(origins: &Origins, call: Node, logger: &Logger, text: &str) -> Option<(u32, u32, String)> {
     let message = if logger.library == Library::Winston {
-        winston(call, &logger, text)
+        winston(origins.scopes, call, logger, text)
     } else {
-        structured(call, &logger, text)
+        structured(origins.scopes, call, logger, text)
     }?;
     Some((call.start(), call.end(), message))
 }
