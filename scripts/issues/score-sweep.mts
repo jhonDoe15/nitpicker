@@ -1,12 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { appendAll } from '../../shared/lists/lists.mts';
-import { scoreLabelChange, type LabelChange } from './score.mts';
+import {
+  fieldChanges,
+  SCORE_FIELD_ID,
+  storedScore,
+  writeScores,
+  type FieldChange,
+} from './field/score-field.mts';
 import { rank, type Node, type Ranked } from './share.mts';
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 100;
 const GH_TIMEOUT_MS = 120_000;
 const GH_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
+const WRITE_PAUSE_MS = 1000;
 
 export type Issue = {
   readonly number: number;
@@ -15,15 +22,13 @@ export type Issue = {
   readonly labels: readonly string[];
   readonly repositoryUrl: string;
   readonly blockedBy: number;
+  readonly storedScore: number | undefined;
 };
 
 export type Api = {
   readonly get: (path: string) => unknown;
-  readonly addLabels: (issue: number, labels: readonly string[]) => void;
-  readonly removeLabel: (issue: number, label: string) => void;
+  readonly writeScore: (change: FieldChange) => void;
 };
-
-export type Planned = LabelChange & Ranked;
 
 function field(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
@@ -54,6 +59,7 @@ export function toIssue(value: unknown): Issue | undefined {
     labels: labelNames(field(value, 'labels')),
     repositoryUrl: typeof repositoryUrl === 'string' ? repositoryUrl : '',
     blockedBy: typeof blockedBy === 'number' ? blockedBy : 0,
+    storedScore: storedScore(field(value, 'issue_field_values')),
   };
 }
 
@@ -84,76 +90,66 @@ function openBlockers(api: Api, repository: string, issue: Issue): number[] {
     .map((blocker) => blocker.number);
 }
 
-function nodes(api: Api, repository: string): Node[] {
-  return pages(api, `repos/${repository}/issues?state=open`)
-    .filter((issue) => !issue.pullRequest)
-    .map((issue) => ({
-      number: issue.number,
-      labels: issue.labels,
-      blockedBy: openBlockers(api, repository, issue),
-    }));
+function openIssues(api: Api, repository: string): Issue[] {
+  return pages(api, `repos/${repository}/issues?state=open`).filter((issue) => !issue.pullRequest);
 }
 
-export function plan(graph: readonly Node[], share?: number): Planned[] {
-  return [...rank(graph, share).values()].map((scored) => ({
-    ...scored,
-    ...scoreLabelChange(scored.labels, scored.score),
+function nodes(api: Api, repository: string, issues: readonly Issue[]): Node[] {
+  return issues.map((issue) => ({
+    number: issue.number,
+    labels: issue.labels,
+    blockedBy: openBlockers(api, repository, issue),
   }));
 }
 
-function notes(change: Planned): string[] {
+export function plan(graph: readonly Node[], share?: number): Ranked[] {
+  return [...rank(graph, share).values()];
+}
+
+function notes(ranked: Ranked): string[] {
   return [
-    change.boost > 0 ? `(${change.boost.toFixed(4)} from blocked issues)` : '',
-    change.add.length > 0 ? `add ${change.add.join(', ')}` : '',
-    change.remove.length > 0 ? `remove ${change.remove.join(', ')}` : '',
-    change.missing.length > 0 ? `missing ${change.missing.join(', ')}` : '',
-    change.conflicts.length > 0 ? `several ${change.conflicts.join(', ')} labels` : '',
+    ranked.boost > 0 ? `(${ranked.boost.toFixed(4)} from blocked issues)` : '',
+    ranked.missing.length > 0 ? `missing ${ranked.missing.join(', ')}` : '',
+    ranked.conflicts.length > 0 ? `several ${ranked.conflicts.join(', ')} labels` : '',
   ].filter((note) => note !== '');
 }
 
-function summary(change: Planned): string {
-  const score = change.score === undefined ? 'unscored' : change.score.toFixed(4);
-  return [`#${String(change.number)}`, score, ...notes(change)].join('  ');
+function summary(ranked: Ranked): string {
+  const score = ranked.score === undefined ? 'unscored' : ranked.score.toFixed(6);
+  return [`#${String(ranked.number)}`, score, ...notes(ranked)].join('  ');
 }
 
-function worthReporting(change: Planned): boolean {
-  return (
-    change.add.length + change.remove.length + change.missing.length + change.conflicts.length > 0
+function storedScores(issues: readonly Issue[]): Map<number, number> {
+  return new Map(
+    issues.flatMap((issue) =>
+      issue.storedScore === undefined ? [] : [[issue.number, issue.storedScore] as const],
+    ),
   );
-}
-
-function hasChange(change: Planned): boolean {
-  return change.add.length > 0 || change.remove.length > 0;
-}
-
-function apply(api: Api, change: Planned): void {
-  if (change.add.length > 0) {
-    api.addLabels(change.number, change.add);
-  }
-  for (const label of change.remove) {
-    api.removeLabel(change.number, label);
-  }
 }
 
 export type Options = { readonly repository: string; readonly apply: boolean };
 
-export function run(api: Api, options: Options, log: (line: string) => void): Planned[] {
-  const planned = plan(nodes(api, options.repository));
-  const changed = planned.filter(hasChange);
-  for (const change of planned.filter(worthReporting)) {
-    log(summary(change));
+export function run(api: Api, options: Options, log: (line: string) => void): Ranked[] {
+  const issues = openIssues(api, options.repository);
+  const planned = plan(nodes(api, options.repository, issues));
+  const changes = fieldChanges(planned, storedScores(issues));
+  const changed = new Set(changes.map((change) => change.number));
+  for (const ranked of planned) {
+    if (changed.has(ranked.number) || ranked.missing.length + ranked.conflicts.length > 0) {
+      log(summary(ranked));
+    }
   }
-  for (const change of options.apply ? changed : []) {
-    apply(api, change);
-  }
-  const verb = options.apply ? 'relabelled' : 'to relabel';
-  log(`${String(planned.length)} issues checked, ${String(changed.length)} ${verb}`);
+  const written = options.apply ? writeScores(changes, api.writeScore) : 0;
+  log(
+    `${String(planned.length)} issues checked, ${String(changes.length)} scores out of date, ${String(written)} written`,
+  );
   return planned;
 }
 
-function gh(args: readonly string[]): string {
+function gh(args: readonly string[], input?: string): string {
   return execFileSync('gh', ['api', ...args], {
     encoding: 'utf8',
+    input,
     maxBuffer: GH_MAX_BUFFER_BYTES,
     timeout: GH_TIMEOUT_MS,
   });
@@ -162,16 +158,15 @@ function gh(args: readonly string[]): string {
 export function ghApi(repository: string): Api {
   return {
     get: (path): unknown => JSON.parse(gh([path])),
-    addLabels: (issue, labels) => {
-      const fields = labels.flatMap((label) => ['-f', `labels[]=${label}`]);
-      gh(['-X', 'POST', `repos/${repository}/issues/${String(issue)}/labels`, ...fields]);
-    },
-    removeLabel: (issue, label) => {
-      gh([
-        '-X',
-        'DELETE',
-        `repos/${repository}/issues/${String(issue)}/labels/${encodeURIComponent(label)}`,
-      ]);
+    writeScore: ({ number, value }) => {
+      const path = `repos/${repository}/issues/${String(number)}/issue-field-values`;
+      if (value === undefined) {
+        gh(['-X', 'DELETE', `${path}/${String(SCORE_FIELD_ID)}`]);
+      } else {
+        const body = { issue_field_values: [{ field_id: SCORE_FIELD_ID, value }] };
+        gh(['-X', 'POST', path, '--input', '-'], JSON.stringify(body));
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_PAUSE_MS);
     },
   };
 }

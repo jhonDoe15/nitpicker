@@ -252,25 +252,27 @@ requests start fewer CI runs, and every change still passes the same checks.
   new-rule, speed, memory, bug, feature, ci, design, docs or tracking). `status: on-hold` and
   `status: waiting` mark issues not to start, and `framework: spring` or `framework: react` narrows
   rule issues further. The label descriptions say what each value means.
-- **Score labels.** Each open issue's `score:` label orders the work. The buckets step by about
-  the square root of two (`0.4+`, `0.28+`, `0.2+`, `0.14+`, `0.1+`, `0.07+`, `0.05+`, `0.035+`,
-  `0.025+`, `0.0175+` and `under 0.0175`, each a lower bound), so no bucket mixes scores more than
-  about 1.4 times apart. An issue's own score is impact x confidence /
-  effective size, with impact high 1, medium 0.4, small 0.1, negligible 0.025; confidence measured 1, estimated 0.7,
-  guess 0.4; size XS 1, S 2, M 4, L 8, XL 16. Effective size is size x (1 + log2(1 + open
-  blockers)), so an issue that waits on others sinks until they close. Each open issue then hands
-  half of its value (impact x confidence / size before that penalty, plus what it received) to its
-  open blockers in this repository, split evenly and settled over chains and cycles, so
-  the only blocker of an issue gets half of it and each of three blockers gets a sixth. Half is the
-  share that puts a sole blocker level with the issue it blocks, since one open blocker halves that
-  issue's score. The score label is the own score plus the shares received. Impact labels never
-  carry what an issue unblocks; the share does. `scripts/issues/score.mts` and
-  `scripts/issues/share.mts` hold the weights, the share and the buckets, and
-  `scripts/issues/score-labels-cli.mts` sweeps every open issue: it prints the changes, and applies
-  them with `--apply`. The `issue-score` workflow runs it when an impact, size, confidence or score
-  label changes, when an issue opens, closes or reopens, and every six hours, since a blocked-by link
-  change fires no workflow event. Like every issue workflow it runs the copy on the default branch,
-  `main`.
+- **Scores.** Each open issue's `Score`, a number issue field, orders the work. An issue's own
+  score is impact x confidence / effective size, with impact high 1, medium 0.4, small 0.1,
+  negligible 0.025; confidence measured 1, estimated 0.7, guess 0.4; size XS 1, S 2, M 4, L 8,
+  XL 16. Effective size is size x (1 + log2(1 + open blockers)), so an issue that waits on others
+  sinks until they close. Each open issue then hands half of its value (impact x confidence / size
+  before that penalty, plus what it received) to its open blockers in this repository, split evenly
+  and settled over chains and cycles, so the only blocker of an issue gets half of it and each of
+  three blockers gets a sixth. Half is the share that puts a sole blocker level with the issue it
+  blocks, since one open blocker halves that issue's score. The `Score` is the own score plus the
+  shares received. Impact labels never carry what an issue unblocks; the share does.
+  `scripts/issues/score.mts` and `scripts/issues/share.mts` hold the weights and the share, and
+  `scripts/issues/score-cli.mts` sweeps every open issue: it prints the changes, and writes them
+  with `--apply`, to six decimals, highest first and at most 100 a run, so a large backlog fills
+  over many runs. The field's id is a constant in `scripts/issues/field/score-field.mts`; change it
+  if the field is ever recreated. The `issue-score` workflow runs the sweep when an impact, size or
+  confidence label changes, when an issue opens, closes or reopens, and every six hours, since a
+  blocked-by link change fires no workflow event. Like every issue workflow it runs the copy on the
+  default branch, `main`.
+- **Filtering by score.** The issue list takes `issue_field_values=score:>=0.14`, or a range such
+  as `score:0.1..0.2`. Search takes `field.score:>=0.14` with `advanced_search=true`. Neither sorts
+  by the score, so sort the listed values yourself.
 - **Batches are filters.** A batch is the set of open issues that share a `lang:`, `tool:` and `kind:`
   value, such as `lang: java` + `tool: error-prone` + `kind: false-positive`, taken in score order.
   An issue with several `tool:` labels belongs to each of those filters.
