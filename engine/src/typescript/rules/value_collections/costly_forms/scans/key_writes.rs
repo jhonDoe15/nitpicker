@@ -1,4 +1,4 @@
-//! `key-writes.mts`: whether the repeats write the compared key of an item of the searched list.
+//! Whether the repeats write the compared key of an item of the searched list.
 use super::super::lookup::read_only::is_assignment_target;
 use super::super::runs::eslint_references;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node, unwrapped};

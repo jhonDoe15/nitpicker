@@ -1,12 +1,13 @@
 //! Whether a node of the PMD-shaped tree matches a compiled Java rule, and the finding it gives.
+mod related;
+
 use super::pattern::{Compare, Env};
-use super::{Compiled, M, Stop};
-use crate::custom::matcher::Relation;
-use crate::java::pmd::tree::ROOT;
+use super::{Compiled, M};
 use crate::java::pmd::xpath::attributes;
 use crate::java::pmd::xpath::eval::{Focus, Machine, Seen};
 use crate::java::pmd::xpath::parse::Expr;
 use crate::java::pmd::xpath::value::Item;
+use related::Asked;
 use std::cell::{OnceCell, RefCell};
 
 pub struct Eval<'r, 'e, 'a, 't> {
@@ -189,91 +190,18 @@ impl<'r> Eval<'r, '_, '_, '_> {
                 },
                 name,
             ),
-            M::Relation(relation, inner, stop) => self.related(*relation, inner.as_deref(), stop, node, env),
+            M::Relation(relation, inner, stop) => {
+                let asked = Asked {
+                    inner: inner.as_deref(),
+                    stop,
+                    node,
+                };
+                self.related(*relation, &asked, env)
+            }
         };
         if !found {
             env.truncate(mark);
         }
         found
-    }
-
-    fn stops(&self, stop: &'r Stop, node: u32) -> bool {
-        match stop {
-            Stop::Neighbor => true,
-            Stop::End => false,
-            Stop::At(boundary) => self.matches(boundary, node, &mut Env::new()),
-        }
-    }
-
-    fn related(&self, relation: Relation, inner: Option<&'r M>, stop: &'r Stop, node: u32, env: &mut Env<'r>) -> bool {
-        let tree = self.machine.tree;
-        let test = |candidate: u32, env: &mut Env<'r>| inner.is_none_or(|inner| self.matches(inner, candidate, env));
-        match relation {
-            Relation::Has => match stop {
-                Stop::Neighbor => tree.nodes[node as usize].children.iter().any(|kid| test(*kid, env)),
-                Stop::End => (node + 1..=tree.last[node as usize]).any(|below| test(below, env)),
-                Stop::At(_) => {
-                    let mut stack: Vec<u32> = tree.nodes[node as usize].children.iter().rev().copied().collect();
-                    while let Some(kid) = stack.pop() {
-                        if test(kid, env) {
-                            return true;
-                        }
-                        if !self.stops(stop, kid) {
-                            stack.extend(tree.nodes[kid as usize].children.iter().rev());
-                        }
-                    }
-                    false
-                }
-            },
-            Relation::Inside => {
-                let mut ancestor = tree.nodes[node as usize].parent;
-                while ancestor != ROOT {
-                    if test(ancestor, env) {
-                        return true;
-                    }
-                    if self.stops(stop, ancestor) {
-                        return false;
-                    }
-                    ancestor = tree.nodes[ancestor as usize].parent;
-                }
-                false
-            }
-            Relation::Precedes | Relation::Follows => {
-                let statement = |id: u32| {
-                    tree.nodes[id as usize].name == "ExpressionStatement" && tree.nodes[id as usize].children.len() == 1
-                };
-                let wrapped = |id: u32| {
-                    let parent = tree.nodes[id as usize].parent;
-                    if parent != ROOT && statement(parent) {
-                        parent
-                    } else {
-                        id
-                    }
-                };
-                let anchor = wrapped(node);
-                let parent = tree.nodes[anchor as usize].parent;
-                if parent == ROOT {
-                    return false;
-                }
-                let siblings = &tree.nodes[parent as usize].children;
-                let Some(at) = siblings.iter().position(|sibling| *sibling == anchor) else {
-                    return false;
-                };
-                let order: Box<dyn Iterator<Item = &u32>> = match relation {
-                    Relation::Precedes => Box::new(siblings[at + 1..].iter()),
-                    _ => Box::new(siblings[..at].iter().rev()),
-                };
-                for sibling in order {
-                    let inner_call = statement(*sibling).then(|| tree.nodes[*sibling as usize].children[0]);
-                    if test(*sibling, env) || inner_call.is_some_and(|call| test(call, env)) {
-                        return true;
-                    }
-                    if self.stops(stop, *sibling) {
-                        return false;
-                    }
-                }
-                false
-            }
-        }
     }
 }

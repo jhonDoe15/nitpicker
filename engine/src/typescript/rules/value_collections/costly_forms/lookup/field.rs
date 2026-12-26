@@ -1,4 +1,4 @@
-//! `field.mts`: whether a private field holds the same list while it is searched.
+//! Whether a private field holds the same list while it is searched.
 use super::super::scans::repetition::repeats_around;
 use super::read_only::{field_name_of, is_assignment_target, is_private_field, is_read_only_use};
 use super::receivers::{KEEPING_METHODS, MUTATORS, is_mutation};

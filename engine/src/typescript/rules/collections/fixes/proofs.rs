@@ -1,6 +1,5 @@
-//! The type proofs the `no-accumulator-concat` fixes ask before they rewrite
-//! (`fixes/collections/reduce/type-proofs.mts`):
-//! an array with no holes, a `concat` argument that `concat` takes as written, a property the value has.
+//! The type proofs the `no-accumulator-concat` fixes ask before they rewrite: an array with no holes, a `concat`
+//! argument that `concat` takes as written, a property the value has.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;

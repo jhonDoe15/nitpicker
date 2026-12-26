@@ -1,5 +1,5 @@
-//! `library-calls.mts`: luxon, date-fns, dayjs and moment calls that read the server's zone, unless the call
-//! names a zone or the chain after it settles one.
+//! Luxon, date-fns, dayjs and moment calls that read the server's zone, unless the call names a zone or the chain
+//! after it settles one.
 use super::bindings::{binding_of, library_path, property_name};
 use super::date_calls::object_keys;
 use super::tables::{

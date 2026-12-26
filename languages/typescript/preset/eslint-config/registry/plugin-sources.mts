@@ -1,4 +1,3 @@
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { type LazySource, pickField, pickHolder } from './lazy-loading.mts';
 
 type PackageEntry = { readonly field?: string };
@@ -27,11 +26,6 @@ export const PARSER_PACKAGES: Readonly<Record<string, PackageEntry>> = {
   'typescript-eslint': { field: 'parser' },
 };
 
-/** The registry key of nitpicker's own plugin, whose rules each live in a module of their own. */
-export const NITPICKER = 'nitpicker';
-
-const PLUGIN_FOLDER = new URL('../../eslint-plugin/', import.meta.url);
-
 function packageSource(key: string, entry: PackageEntry | undefined, holds: string): LazySource {
   const field = entry?.field;
   return {
@@ -46,12 +40,4 @@ export function pluginSource(key: string): LazySource {
 
 export function parserSource(key: string): LazySource {
   return packageSource(key, PARSER_PACKAGES[key], 'parseForESLint');
-}
-
-/** A nitpicker rule's module, from its path in the plugin folder as the packaged build has it (`.mjs`). */
-export function nitpickerRuleSource(file: string): LazySource {
-  return {
-    url: checkoutModuleUrl(new URL(file, PLUGIN_FOLDER)).href,
-    pick: (module) => pickField(module, 'rule'),
-  };
 }

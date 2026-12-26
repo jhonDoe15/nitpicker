@@ -41,38 +41,36 @@ fn spelled(words: &[Word]) -> Vec<Option<String>> {
 /// The command lines `words` stand for, one per call of the helper around `place` and per pass of a loop; `None` is a
 /// word nothing spells out. A helper called through more than `DEPTH` others gives none.
 pub fn alternatives<H: Helpers>(helpers: &H, words: &[Word], place: H::Place) -> Vec<Vec<Option<String>>> {
-    let mut lines = Vec::new();
-    follow(helpers, words, place, DEPTH, &mut { MOST }, &mut lines);
-    lines
+    let mut followed = Followed {
+        helpers,
+        left: MOST,
+        lines: Vec::new(),
+    };
+    followed.follow(words, place, DEPTH);
+    followed.lines
 }
 
-fn follow<H: Helpers>(
-    helpers: &H,
-    words: &[Word],
-    place: H::Place,
-    depth: usize,
-    left: &mut usize,
-    lines: &mut Vec<Vec<Option<String>>>,
-) {
-    for words in passes(words) {
-        if *left == 0 {
-            return;
-        }
-        *left -= 1;
-        let open = words.iter().any(|word| matches!(word, Word::Parameter(_)));
-        let calls = if open { helpers.calls(place) } else { Vec::new() };
-        if calls.is_empty() {
-            lines.push(spelled(&words));
-        } else if depth > 0 {
-            for call in calls.into_iter().take(*left) {
-                follow(
-                    helpers,
-                    &filled(helpers, &words, place, call),
-                    helpers.place(call),
-                    depth - 1,
-                    left,
-                    lines,
-                );
+struct Followed<'h, H> {
+    helpers: &'h H,
+    left: usize,
+    lines: Vec<Vec<Option<String>>>,
+}
+
+impl<H: Helpers> Followed<'_, H> {
+    fn follow(&mut self, words: &[Word], place: H::Place, depth: usize) {
+        for words in passes(words) {
+            if self.left == 0 {
+                return;
+            }
+            self.left -= 1;
+            let open = words.iter().any(|word| matches!(word, Word::Parameter(_)));
+            let calls = if open { self.helpers.calls(place) } else { Vec::new() };
+            if calls.is_empty() {
+                self.lines.push(spelled(&words));
+            }
+            for call in calls.into_iter().take(if depth > 0 { self.left } else { 0 }) {
+                let filled = filled(self.helpers, &words, place, call);
+                self.follow(&filled, self.helpers.place(call), depth - 1);
             }
         }
     }

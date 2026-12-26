@@ -82,139 +82,136 @@ impl Lower<'_> {
 
     pub(super) fn expression(&mut self, node: Node, out: &mut Vec<Step>) {
         match node.kind() {
-            "field_expression" => {
-                if let Some((field, object)) = self.field_of(node)
-                    && self.on_self(object)
-                {
-                    out.push(Step::Read(field));
-                    return;
-                }
-                node.child_by_field_name("value")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
-            }
+            "field_expression" => match self.field_of(node) {
+                Some((field, object)) if self.on_self(object) => out.push(Step::Read(field)),
+                _ => self.part(node, "value", out),
+            },
             "assignment_expression" | "compound_assignment_expr" => self.assign(node, out),
             "call_expression" => self.call(node, out),
             "binary_expression" if short_circuit(node.child_by_field_name("operator").map(|it| self.text(it))) => {
-                node.child_by_field_name("left")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
-                let right = node.child_by_field_name("right");
-                let skipped = self.arm(right, false);
+                self.part(node, "left", out);
+                let skipped = self.arm(node.child_by_field_name("right"), false);
                 out.push(Step::Branch(skipped, Vec::new()));
             }
             "struct_expression" => self.literal(node, out),
             "macro_invocation" => self.invoked(node, out),
-            "reference_expression" => {
-                let value = node.child_by_field_name("value");
-                let mutable = children(node).iter().any(|it| it.kind() == "mutable_specifier");
-                let lent = value
-                    .and_then(|it| Some((it.id(), self.field_of(it)?)))
-                    .filter(|_| mutable);
-                if let Some((id, (field, object))) = lent {
-                    if self.elsewhere(object) {
-                        self.accounted.insert(id);
-                    } else {
-                        self.opened.insert(field, Open::Borrowed);
-                    }
-                }
-                if let Some(it) = value {
-                    self.expression(it, out);
-                }
-            }
-            "let_declaration" => {
-                let value = node.child_by_field_name("value");
-                if let Some(it) = value {
-                    self.expression(it, out);
-                }
-                let kind = node.child_by_field_name("type").map(|it| self.text(it).to_string());
-                let made = value.and_then(|it| match it.kind() {
-                    "struct_expression" => it.child_by_field_name("name").map(|name| self.text(name).to_string()),
-                    _ => None,
-                });
-                if let Some(pattern) = node.child_by_field_name("pattern") {
-                    match pattern.kind() {
-                        "identifier" => self.declare(self.text(pattern), kind.or(made)),
-                        _ => self.pattern(pattern),
-                    }
-                }
-                if let Some(otherwise) = node.child_by_field_name("alternative") {
-                    let mut steps = Vec::new();
-                    self.expression(otherwise, &mut steps);
-                    out.push(Step::Branch(steps, Vec::new()));
-                }
-            }
+            "reference_expression" => self.lend(node, out),
+            "let_declaration" => self.bind(node, out),
             "block" => {
                 self.scopes.push(HashMap::new());
-                for child in children(node) {
-                    self.expression(child, out);
-                }
+                self.inside(node, out);
                 self.scopes.pop();
             }
             "let_condition" => {
-                node.child_by_field_name("value")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
-                node.child_by_field_name("pattern")
-                    .into_iter()
-                    .for_each(|it| self.pattern(it));
+                self.part(node, "value", out);
+                self.bound_pattern(node, "pattern");
             }
             "if_expression" => self.conditional(node, false, out),
             "match_expression" => self.matched(node, false, out),
-            "while_expression" | "loop_expression" | "for_expression" => {
-                self.scopes.push(HashMap::new());
-                let mut steps = Vec::new();
-                node.child_by_field_name("value")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
-                node.child_by_field_name("pattern")
-                    .into_iter()
-                    .for_each(|it| self.pattern(it));
-                for part in ["condition", "body"] {
-                    node.child_by_field_name(part)
-                        .into_iter()
-                        .for_each(|it| self.expression(it, &mut steps));
-                }
-                self.scopes.pop();
-                out.push(Step::Loop(steps));
-            }
+            "while_expression" | "loop_expression" | "for_expression" => self.repeated(node, out),
             "return_expression" => {
-                let value = node.named_child(0);
-                if let Some(it) = value {
-                    self.expression(it, out);
-                }
-                let failed = value.is_some_and(|it| self.text(it).starts_with("Err("));
+                self.first(node, out);
+                let failed = node.named_child(0).is_some_and(|it| self.text(it).starts_with("Err("));
                 out.push(if failed { Step::Throw } else { Step::Return });
             }
             "break_expression" => out.push(Step::Break),
             "continue_expression" => out.push(Step::Continue),
             "try_expression" => {
-                node.named_child(0).into_iter().for_each(|it| self.expression(it, out));
+                self.first(node, out);
                 out.push(Step::Branch(vec![Step::Throw], Vec::new()));
             }
             "await_expression" => {
-                node.named_child(0).into_iter().for_each(|it| self.expression(it, out));
+                self.first(node, out);
                 out.push(Step::Suspend);
             }
-            "closure_expression" => {
-                let name = format!("{}$closure@{}", self.method, self.file.line(node));
-                self.scopes.push(HashMap::new());
-                node.child_by_field_name("parameters")
-                    .into_iter()
-                    .for_each(|it| self.pattern(it));
-                let steps = self.arm(node.child_by_field_name("body"), false);
-                self.scopes.pop();
-                let line = self.file.line(node);
-                self.deferred.push(Body {
-                    name,
-                    line,
-                    deferred: true,
-                    steps,
-                    ..Body::default()
-                });
-            }
+            "closure_expression" => self.closure(node),
             "function_item" | "struct_item" | "impl_item" => {}
-            _ => children(node).into_iter().for_each(|child| self.expression(child, out)),
+            _ => self.inside(node, out),
         }
+    }
+
+    fn part(&mut self, node: Node, field: &str, out: &mut Vec<Step>) {
+        if let Some(part) = node.child_by_field_name(field) {
+            self.expression(part, out);
+        }
+    }
+
+    fn first(&mut self, node: Node, out: &mut Vec<Step>) {
+        if let Some(child) = node.named_child(0) {
+            self.expression(child, out);
+        }
+    }
+
+    fn inside(&mut self, node: Node, out: &mut Vec<Step>) {
+        for child in children(node) {
+            self.expression(child, out);
+        }
+    }
+
+    fn bound_pattern(&mut self, node: Node, field: &str) {
+        if let Some(pattern) = node.child_by_field_name(field) {
+            self.pattern(pattern);
+        }
+    }
+
+    fn lend(&mut self, node: Node, out: &mut Vec<Step>) {
+        let mutable = children(node).iter().any(|it| it.kind() == "mutable_specifier");
+        let lent = node.child_by_field_name("value").filter(|_| mutable);
+        if let Some((id, (field, object))) = lent.and_then(|it| Some((it.id(), self.field_of(it)?))) {
+            if self.elsewhere(object) {
+                self.accounted.insert(id);
+            } else {
+                self.opened.insert(field, Open::Borrowed);
+            }
+        }
+        self.part(node, "value", out);
+    }
+
+    fn bind(&mut self, node: Node, out: &mut Vec<Step>) {
+        self.part(node, "value", out);
+        let made = node
+            .child_by_field_name("value")
+            .filter(|value| value.kind() == "struct_expression")
+            .and_then(|value| value.child_by_field_name("name"));
+        let kind = node.child_by_field_name("type").or(made);
+        match node.child_by_field_name("pattern") {
+            Some(name) if name.kind() == "identifier" => {
+                self.declare(self.text(name), kind.map(|it| self.text(it).to_string()));
+            }
+            Some(pattern) => self.pattern(pattern),
+            None => {}
+        }
+        if let Some(otherwise) = node.child_by_field_name("alternative") {
+            let mut steps = Vec::new();
+            self.expression(otherwise, &mut steps);
+            out.push(Step::Branch(steps, Vec::new()));
+        }
+    }
+
+    fn repeated(&mut self, node: Node, out: &mut Vec<Step>) {
+        self.scopes.push(HashMap::new());
+        self.part(node, "value", out);
+        self.bound_pattern(node, "pattern");
+        let mut steps = Vec::new();
+        self.part(node, "condition", &mut steps);
+        self.part(node, "body", &mut steps);
+        self.scopes.pop();
+        out.push(Step::Loop(steps));
+    }
+
+    fn closure(&mut self, node: Node) {
+        let line = self.file.line(node);
+        let name = format!("{}$closure@{line}", self.method);
+        self.scopes.push(HashMap::new());
+        self.bound_pattern(node, "parameters");
+        let steps = self.arm(node.child_by_field_name("body"), false);
+        self.scopes.pop();
+        self.deferred.push(Body {
+            name,
+            line,
+            deferred: true,
+            steps,
+            ..Body::default()
+        });
     }
 }

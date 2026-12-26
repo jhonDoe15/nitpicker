@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { unwrapped } from '../../secrets/secret-nodes.mts';
+import { TYPE_ASSERTIONS, unwrapOf } from '../../typed/syntax-views.mts';
 
 export type OrmKind = 'read' | 'write';
 export type OrmSite = { readonly orm: string; readonly table: string | undefined };
@@ -20,6 +20,17 @@ type Found = {
 
 const CALL = AST_NODE_TYPES.CallExpression;
 const MEMBER = AST_NODE_TYPES.MemberExpression;
+
+const WRAPPERS = [
+  ...TYPE_ASSERTIONS,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.ChainExpression,
+  AST_NODE_TYPES.AwaitExpression,
+];
+
+function unwrapped(node: TSESTree.Node): TSESTree.Node {
+  return unwrapOf(node, WRAPPERS);
+}
 
 function memberName(member: TSESTree.MemberExpression): string | undefined {
   return member.computed ? stringValue(member.property) : member.property.name;
@@ -73,17 +84,6 @@ export function callChain(call: TSESTree.Node): CallChain {
     }
   }
   return { root, steps: steps.toReversed() };
-}
-
-export function rootNode(call: TSESTree.Node): TSESTree.Node | undefined {
-  const pending = [unwrapped(call)];
-  for (const current of pending) {
-    if (current.type !== CALL && current.type !== MEMBER) {
-      return current;
-    }
-    pending.push(unwrapped(current.type === CALL ? current.callee : current.object));
-  }
-  return undefined;
 }
 
 export function firstString(args: readonly TSESTree.Node[] | undefined): string | undefined {

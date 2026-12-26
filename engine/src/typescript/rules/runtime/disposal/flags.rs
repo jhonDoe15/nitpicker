@@ -1,4 +1,4 @@
-//! The flags a class sets when it is torn down. Ported from `disposal-flags.mts`.
+//! The flags a class sets when it is torn down.
 use crate::typescript::rules::runtime::walk::{name_of, without_nested};
 use crate::typescript::rules::support::view::Node;
 

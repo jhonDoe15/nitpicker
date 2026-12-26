@@ -1,4 +1,4 @@
-//! `purity/fresh-promises.mts`: which expressions build a new promise.
+//! Which expressions build a new promise.
 use super::async_exports::export_is_async_function;
 use crate::typescript::resolve::Modules;
 use crate::typescript::rules::react::state::is_write;

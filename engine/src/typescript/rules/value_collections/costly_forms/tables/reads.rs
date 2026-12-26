@@ -1,4 +1,4 @@
-//! `tables/reads.mts`: how a name is read, and the function it stands for.
+//! How a name is read, and the function it stands for.
 use crate::typescript::rules::repeated_runs::{is_function, outer_of};
 use crate::typescript::rules::repeated_work::{code_nodes, is_const_declarator};
 use crate::typescript::rules::support::scope::{Def, DefKind};

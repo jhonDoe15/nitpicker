@@ -60,24 +60,29 @@ fn finished_last_first<'a>(count: usize, skipped: &[bool], next: impl Fn(usize) 
     let mut seen = skipped.to_vec();
     let mut finished = Vec::new();
     for start in 0..count {
-        if std::mem::replace(&mut seen[start], true) {
-            continue;
-        }
-        let mut open = vec![(start, 0)];
-        while let Some((method, at)) = open.last_mut() {
-            if let Some(after) = next(*method).get(*at) {
-                *at += 1;
-                if !std::mem::replace(&mut seen[*after], true) {
-                    open.push((*after, 0));
-                }
-            } else {
-                finished.push(*method);
-                open.pop();
-            }
-        }
+        finish(start, &mut seen, &next, &mut finished);
     }
     finished.reverse();
     finished
+}
+
+/// Adds the methods first reached from `start`, each after the ones it calls.
+fn finish<'a>(start: usize, seen: &mut [bool], next: &impl Fn(usize) -> &'a [usize], finished: &mut Vec<usize>) {
+    if std::mem::replace(&mut seen[start], true) {
+        return;
+    }
+    let mut open = vec![(start, 0)];
+    while let Some((method, at)) = open.last_mut() {
+        let Some(after) = next(*method).get(*at) else {
+            finished.push(*method);
+            open.pop();
+            continue;
+        };
+        *at += 1;
+        if !std::mem::replace(&mut seen[*after], true) {
+            open.push((*after, 0));
+        }
+    }
 }
 
 #[cfg(test)]

@@ -5,7 +5,9 @@ use super::proofs::{has_dense_array_type, has_property, has_single_type, is_plai
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of, token_char_after, token_char_before};
+use crate::typescript::rules::support::fixes::edits::{
+    has_comment_in, is_closed_after, text_of, token_char_after, token_char_before,
+};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -115,7 +117,7 @@ fn is_plain_callback(scopes: &Scopes, callback: Node) -> bool {
         && !has_own_arguments(scopes, callback)
 }
 
-fn parenthesized_range(context: &Context, node: Node) -> (u32, u32) {
+pub fn parenthesized_range(context: &Context, node: Node) -> (u32, u32) {
     let mut range = (node.start(), node.end());
     while let (Some((open, '(')), Some((close, ')'))) =
         (token_char_before(context, range.0), token_char_after(context, range.1))
@@ -173,6 +175,7 @@ impl<'s> Facts<'_, '_, 's> {
         };
         if arguments.len() != 2
             || !empty_seed
+            || is_closed_after(self.context, callee)
             || !is_plain_callback(self.scopes, callback)
             || has_comment_in(self.context, call.start(), call.end())
         {

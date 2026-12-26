@@ -1,4 +1,4 @@
-//! `comparison.mts`: which keys of an item a callback compares with values from outside.
+//! Which keys of an item a callback compares with values from outside.
 use super::super::runs::{equality_sides, returned_expression};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::reads_name;

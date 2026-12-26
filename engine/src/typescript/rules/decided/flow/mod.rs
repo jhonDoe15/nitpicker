@@ -1,5 +1,4 @@
-//! `statement-flow.mts` and `flow/walk.mts`: walks the statements of one function body and gives every condition
-//! check with the facts known to hold there.
+//! Walks the statements of one function body and gives every condition check with the facts known to hold there.
 pub mod exits;
 pub mod known;
 pub mod sites;

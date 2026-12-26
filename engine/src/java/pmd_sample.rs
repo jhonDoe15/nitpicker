@@ -146,43 +146,34 @@ fn generic_package_name(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
 
 /// File-local stand-in for type attribution: the declared type of a name, nearest scope first.
 fn declared_type<'f>(file: &'f SourceFile, usage: Node, name: &str) -> Option<&'f str> {
+    let named = |node: Node| node.field("name").is_some_and(|written| file.text_of(written) == name);
     let mut scope = usage.up();
     while let Some(node) = scope {
-        let mut found = None;
-        for child in children(node) {
-            if child.start_byte() > usage.start_byte()
-                && !matches!(node.kind(), "class_body" | "enum_body_declarations")
-            {
-                break;
-            }
-            match child.kind() {
-                "local_variable_declaration" | "field_declaration" => {
-                    let named = declarators(child)
-                        .iter()
-                        .any(|d| d.field("name").is_some_and(|n| file.text_of(n) == name));
-                    if named {
-                        found = child.field("type").map(|t| file.text_of(t));
-                    }
-                }
-                "formal_parameters" => {
-                    for parameter in children(child) {
-                        if parameter.field("name").is_some_and(|n| file.text_of(n) == name) {
-                            found = parameter.field("type").map(|t| file.text_of(t));
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        if node.kind() == "enhanced_for_statement" && node.field("name").is_some_and(|n| file.text_of(n) == name) {
-            found = node.field("type").map(|t| file.text_of(t));
-        }
-        if found.is_some() {
-            return found;
+        let holder = if node.kind() == "enhanced_for_statement" && named(node) {
+            Some(node)
+        } else {
+            let in_order = !matches!(node.kind(), "class_body" | "enum_body_declarations");
+            let before = |child: &Node| !in_order || child.start_byte() <= usage.start_byte();
+            let written = children(node).into_iter().take_while(before);
+            written.filter_map(|child| declaration_in(child, &named)).last()
+        };
+        if let Some(kind) = holder.and_then(|holder| holder.field("type")) {
+            return Some(file.text_of(kind));
         }
         scope = node.up();
     }
     None
+}
+
+/// The last variable, field or parameter in `child` with the wanted name.
+fn declaration_in<'t>(child: Node<'t>, named: &dyn Fn(Node) -> bool) -> Option<Node<'t>> {
+    match child.kind() {
+        "local_variable_declaration" | "field_declaration" => {
+            declarators(child).into_iter().any(named).then_some(child)
+        }
+        "formal_parameters" => children(child).into_iter().rfind(|parameter| named(*parameter)),
+        _ => None,
+    }
 }
 
 const STRING_METHODS: &[&str] = &[

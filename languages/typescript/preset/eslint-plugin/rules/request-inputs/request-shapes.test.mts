@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -24,7 +23,7 @@ function queried(schema: string, setup = '') {
   return `${ZOD}${setup}export const list = (req) => ${schema}.parse(req.query);`;
 }
 
-tester.run('no-uncoerced-request-input on unusual schema shapes', rule, {
+tester.run('no-uncoerced-request-input on unusual schema shapes', {
   valid: [
     parsed("{ page: z.literal('a') }"),
     parsed('{ page: z.literal() }'),

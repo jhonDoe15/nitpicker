@@ -1,7 +1,6 @@
-//! The React store and memo rules on the engine against what their ESLint-plugin rules report for the same projects.
-//! The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rules>`. The engine leaves the
-//! question whether the project compiles its components to its caller and carries it as the eighth element of a row:
-//! the rows the plugin reports are the ones whose questions it answers yes.
+//! The React store and memo rules on the engine against what the ESLint version of the rules reported for the same
+//! projects. The engine leaves the question whether the project compiles its components to its caller and carries it
+//! as the eighth element of a row: the rows the preset reports are the ones whose questions it answers yes.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

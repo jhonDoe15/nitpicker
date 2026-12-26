@@ -1,7 +1,6 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/queries/no-in-memory-query.mts';
 
 const STORE = [
   'export class Order { id = 0; status = ""; total = 0; }',
@@ -66,6 +65,18 @@ const PRISMA_COUNTS: readonly (readonly [string, string])[] = [
     'return (await prisma.user.findMany({ select: { id: true } })).length;',
     'return await prisma.user.count();',
   ],
+  [
+    'return (await prisma.user.findMany({ select: { id: true } },)).length;',
+    'return await prisma.user.count();',
+  ],
+  [
+    'const rows = await prisma.user.findMany({ where: { email /* one */ }, select: { id: true } }); return rows.length;',
+    'const rows = await prisma.user.count({ where: { email /* one */ } }); return rows;',
+  ],
+  [
+    'const rows = await /* all */ prisma.user.findMany({ /* why */ where }); return rows.length;',
+    'const rows = await /* all */ prisma.user.count({ /* why */ where }); return rows;',
+  ],
   ['return (await prisma.user.findMany()).length;', 'return await prisma.user.count();'],
   [
     'return (await prisma.user.findMany({ where, relationLoadStrategy: "join" })).length;',
@@ -106,14 +117,21 @@ const PRISMA_COUNTS: readonly (readonly [string, string])[] = [
   ],
 ];
 
-current.tester.run('no-in-memory-query Prisma count suggestion', rule, {
+current.tester.run('no-in-memory-query Prisma count suggestion', {
   valid: [],
   invalid: PRISMA_COUNTS.map(([body, output]) => counted(body, output)),
 });
 
-current.tester.run('no-in-memory-query Prisma count declined', rule, {
+current.tester.run('no-in-memory-query Prisma count declined', {
   valid: [],
   invalid: [
+    declined(
+      'const rows = await prisma.user.findMany({ /* why */ select: { id: true } }); return rows.length;',
+    ),
+    declined('return (await prisma.user.findMany(({ select: { id: true } }))).length;'),
+    declined(
+      'const rows = await prisma.user.findMany({ /* why */ where, select: { id: true } }); return rows.length;',
+    ),
     declined('return (await prisma.user.findMany({ where, distinct: ["name"] })).length;'),
     declined('const args = { where }; return (await prisma.user.findMany(args)).length;'),
     declined('return (await prisma.user.findMany({ ...where })).length;'),
@@ -126,7 +144,7 @@ current.tester.run('no-in-memory-query Prisma count declined', rule, {
   ],
 });
 
-hooked.tester.run('no-in-memory-query count with query hooks', rule, {
+hooked.tester.run('no-in-memory-query count with query hooks', {
   valid: [],
   invalid: [
     declined(
@@ -142,7 +160,7 @@ hooked.tester.run('no-in-memory-query count with query hooks', rule, {
   ],
 });
 
-current.tester.run('no-in-memory-query TypeORM count suggestion', rule, {
+current.tester.run('no-in-memory-query TypeORM count suggestion', {
   valid: [],
   invalid: [
     counted(
@@ -208,9 +226,10 @@ current.tester.run('no-in-memory-query TypeORM count suggestion', rule, {
   ],
 });
 
-current.tester.run('no-in-memory-query TypeORM count declined', rule, {
+current.tester.run('no-in-memory-query TypeORM count declined', {
   valid: [],
   invalid: [
+    declined('return (await manager.find((Order), { relations: ["items"] })).length;'),
     declined('return (await orderRepo.find({ where, cache: true })).length;'),
     declined('return (await orderRepo.find({ where, transaction: true })).length;'),
     declined('return (await orderRepo.find({ where, relationLoadStrategy: "query" })).length;'),
@@ -228,7 +247,7 @@ current.tester.run('no-in-memory-query TypeORM count declined', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-in-memory-query count without type information', rule, {
+typescriptRuleTester().run('no-in-memory-query count without type information', {
   valid: [],
   invalid: [
     {

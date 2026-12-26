@@ -1,5 +1,4 @@
-//! `decoded-sources.mts` of the ESLint plugin: where bytes become text with silent replacement, a lenient UTF-8
-//! `TextDecoder` or a file read as `utf8`.
+//! Where bytes become text with silent replacement, a lenient UTF-8 `TextDecoder` or a file read as `utf8`.
 
 use crate::typescript::rules::security_values::{defs, member_name, property_named, resolve_constant, unwrapped};
 use crate::typescript::rules::support::nodes::callee_name;

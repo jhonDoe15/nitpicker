@@ -1,9 +1,5 @@
-import path from 'node:path';
-import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { displayedLibrary } from './container-apis.mts';
-import { rule } from './no-service-locator.mts';
 import { MAIL, createLocatorProject, lookup, wrapper } from './test-support/locator-project.mts';
 
 const { write, tester, typed, remove } = createLocatorProject();
@@ -24,7 +20,6 @@ write(
     'export class Quiet { readonly ready = true; }',
     'export function build() { return new Quiet; }',
     'export const again: (token: string) => Mailer = again;',
-    'export const rename = (token: string) => container.resolve<Mailer>(token);',
     '',
   ].join('\n'),
 );
@@ -33,7 +28,7 @@ write(
   "import { container } from 'tsyringe';\nexport const outsider = (token: string) => container.resolve(token);\n",
 );
 
-tester.run('no-service-locator on helpers written in unusual ways', rule, {
+tester.run('no-service-locator on helpers written in unusual ways', {
   valid: [
     typed('declare const anything: any; anything.get("mailer");'),
     typed('declare const mapped: Record<"get", (token: string) => void>; mapped.get("mailer");'),
@@ -94,7 +89,6 @@ const root = nested.slice(0, -'/nested/tsconfig.json'.length);
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: `${root}/nested` }).run(
   'no-service-locator names a helper outside the project folder by its full path',
-  rule,
   {
     valid: [],
     invalid: [
@@ -108,37 +102,7 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: `${root}/nes
 );
 
 describe('service locator support', () => {
-  it('names the declaring package when the project imports none of the packages of the api', () => {
-    const api = {
-      library: '@nestjs/common',
-      owner: 'INestApplicationContext',
-      member: 'get',
-      packages: ['@nestjs/common'],
-    };
-    expect(displayedLibrary(api, ['tsyringe'])).toBe('@nestjs/common');
-  });
-
   it('refuses to write a test project file outside its folder', () => {
     expect(() => write('..', '')).toThrow(new Error('.. is outside ' + root));
   });
-});
-
-const helperFile = path.join(root, FILE);
-const programCase = path.join(root, 'src/shared/program-case.ts');
-write(
-  'src/shared/program-case.ts',
-  "import { rename } from './edges';\nexport const made = rename('mailer');\n",
-);
-
-typescriptRuleTester({
-  programs: [ts.createProgram([programCase], { strict: true, noEmit: true })],
-}).runWithoutEngine('no-service-locator in a program made without a tsconfig', rule, {
-  valid: [],
-  invalid: [
-    {
-      filename: programCase,
-      code: "import { rename } from './edges';\nexport const made = rename('mailer');\n",
-      errors: wrapper('rename', MAIL, helperFile),
-    },
-  ],
 });

@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-utc-date-as-local-date.mts';
 
 const tester = typescriptRuleTester({ ecmaFeatures: { jsx: true } });
 const UTC = [{ messageId: 'utcDate' }];
 const TODAY = 'new Date().toISOString().split("T")[0]';
 const component = (body: string) => `function Filter() { ${body} return null; }`;
 
-tester.run('no-utc-date-as-local-date', rule, {
+tester.run('no-utc-date-as-local-date', {
   valid: [
     `const name = \`export_\${${TODAY}}.csv\`;`,
     `const today = ${TODAY}; const name = "visits-" + today + ".csv";`,

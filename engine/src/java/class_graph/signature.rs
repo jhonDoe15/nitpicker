@@ -31,16 +31,21 @@ impl Signature<'_> {
             self.identifier();
             while self.peek() == b':' {
                 self.at += 1;
-                if !matches!(self.peek(), b':' | 0) {
-                    let mut ignored = Found::default();
-                    self.kind(if self.bounds { found } else { &mut ignored });
-                }
+                self.bound(found);
             }
             if self.at == before {
                 self.at = self.text.len();
             }
         }
         self.at += 1;
+    }
+
+    fn bound(&mut self, found: &mut Found) {
+        if matches!(self.peek(), b':' | 0) {
+            return;
+        }
+        let mut ignored = Found::default();
+        self.kind(if self.bounds { found } else { &mut ignored });
     }
 
     fn arguments(&mut self, found: &mut Found) {

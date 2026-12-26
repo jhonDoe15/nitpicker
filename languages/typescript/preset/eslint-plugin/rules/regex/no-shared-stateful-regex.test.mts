@@ -1,4 +1,3 @@
-import { rule } from './no-shared-stateful-regex.mts';
 import { typedRegexProject } from './test-support/typed-project.mts';
 
 const { tester, typed, typedJs } = typedRegexProject('nitpicker-stateful-regex-');
@@ -7,7 +6,7 @@ function shared(name: string, method: string, flag = 'g') {
   return [{ messageId: 'sharedRegex', data: { name, method, flag } }];
 }
 
-tester.run('no-shared-stateful-regex', rule, {
+tester.run('no-shared-stateful-regex', {
   valid: [
     "export const rel = file.replace(this.baseDir, '');\nexport const ok = this.pattern.test(file);",
     'const ROUTE = /^\\/api\\//;\nexport function isApi(path: string) { return ROUTE.test(path); }',

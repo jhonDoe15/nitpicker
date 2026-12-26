@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-stderr-as-failure.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { exec, execFile, spawn, spawnSync } from 'node:child_process';";
@@ -10,7 +9,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'stderrAsFailure' }] };
 }
 
-tester.run('no-stderr-as-failure', rule, {
+tester.run('no-stderr-as-failure', {
   valid: [
     `${CP} const r = spawnSync('fmt', []); if (r.stderr) { return; }`,
     `${CP} const r = spawnSync('fmt', [], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr);`,
@@ -63,7 +62,7 @@ const ran = (body: string) => `${CP} export function f(expected: string) { ${bod
 const failingOnStderr = (declaration: string) =>
   ran(`${declaration} if (r.stderr) { throw new Error('x'); }`);
 
-tester.run('no-stderr-as-failure sources', rule, {
+tester.run('no-stderr-as-failure sources', {
   valid: [
     ran("const r = spawnSync('fmt', []); if (r.stderr !== expected) { throw new Error('x'); }"),
     ran("const r = spawnSync('fmt', []); if (r.stderr) { done(1); }"),

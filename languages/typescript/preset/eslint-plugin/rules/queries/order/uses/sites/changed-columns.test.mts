@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const DRIZZLE = `import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, jobs, activeOnly } from './db.ts';`;
@@ -21,7 +20,7 @@ const update = (data: string) =>
 const ROWS = 'const rows = await prisma.job.findMany({ where: { kind }, take: 100 });';
 const FOUND = 'const rows = await repo.find({ where: { name }, take: 100 });';
 
-typescriptRuleTester().run('no-unordered-query: updates that use up a batch', rule, {
+typescriptRuleTester().run('no-unordered-query: updates that use up a batch', {
   valid: [
     drizzle(`${batch('.where(eq(jobs.kind, kind))')} ${update('{ kind: "done" }')}`),
     drizzle(`${batch('.where(sql`seen_at is null`)')} ${update('{ seenAt: n }')}`),
@@ -111,7 +110,7 @@ typescriptRuleTester().run('no-unordered-query: updates that use up a batch', ru
   ],
 });
 
-typescriptRuleTester().run('no-unordered-query: functions that get a query', rule, {
+typescriptRuleTester().run('no-unordered-query: functions that get a query', {
   valid: [
     drizzle(`${batch('')} expect(rows).toHaveLength(1);`),
     kysely(

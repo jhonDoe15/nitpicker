@@ -1,5 +1,5 @@
-//! Rules about merging maps whose values are collections. Shared here: `collection-values.mts` of the ESLint
-//! plugin, whether a variable is declared as a map or record of collections.
+//! Rules about merging maps whose values are collections. Shared here: whether a variable is declared as a map or
+//! record of collections.
 pub mod replacing_merge;
 
 use crate::typescript::rules::security_values::variable_of;

@@ -1,4 +1,4 @@
-//! Whether a loop body or its function skips the special keys. Ported from `key-guards.mts`.
+//! Whether a loop body or its function skips the special keys.
 use super::loops::name_is;
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;

@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../unbounded-fan-out.mts';
 
 const tester = typescriptRuleTester();
 const unbounded = [{ messageId: 'unbounded' }];
 
-tester.run('unbounded-fan-out on work that already has a limit', rule, {
+tester.run('unbounded-fan-out on work that already has a limit', {
   valid: [
     {
       name: 'parts from a helper with a longer name',

@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../test-support/projects/orm-project.mts';
 import { typeormCases, prismaCases } from '../../../test-support/queries/batch-cases.mts';
 import { IOREDIS_HEAD, redisCases } from '../../../test-support/queries/redis-cases.mts';
@@ -19,7 +18,7 @@ const loop = (statement: string, head = '') =>
   run(`for (const id of ids) {\n${statement}\n}`, head);
 const lookup = 'const user = await repo.findOneBy({ id });\nconsole.log(user);';
 
-typeorm.project.tester.run('no-io-in-loop: typeorm lookups that stay one at a time', ioInLoop, {
+typeorm.project.tester.run('no-io-in-loop: typeorm lookups that stay one at a time', {
   valid: [],
   invalid: [
     typeorm.declines(
@@ -43,7 +42,7 @@ typeorm.project.tester.run('no-io-in-loop: typeorm lookups that stay one at a ti
   ],
 });
 
-prisma.project.tester.run('no-io-in-loop: prisma lookups that stay one at a time', ioInLoop, {
+prisma.project.tester.run('no-io-in-loop: prisma lookups that stay one at a time', {
   valid: [],
   invalid: [
     prisma.declines(loop('const user = await prisma.user.findUnique({ select: { id: true } });')),
@@ -52,7 +51,7 @@ prisma.project.tester.run('no-io-in-loop: prisma lookups that stay one at a time
 
 const get = 'const value = await redis.get(id);\nuse(value);';
 
-redis.project.tester.run('no-io-in-loop: redis reads that stay one at a time', ioInLoop, {
+redis.project.tester.run('no-io-in-loop: redis reads that stay one at a time', {
   valid: [],
   invalid: [
     redis.declines(loop(get, `${taken('keys')}\n`)),
@@ -63,7 +62,7 @@ redis.project.tester.run('no-io-in-loop: redis reads that stay one at a time', i
 const insert = (body: string, head = '') => `${INSERT_HEAD}${head}${run(body)}`;
 const inserting = (data: string) => `for (const row of rows) {\nawait repo.insert(${data});\n}`;
 
-writes.project.tester.run('no-io-in-loop: writes that stay one at a time', ioInLoop, {
+writes.project.tester.run('no-io-in-loop: writes that stay one at a time', {
   valid: [],
   invalid: [
     writes.declines(loop('await repo.delete(...[id]);')),
@@ -76,7 +75,7 @@ writes.project.tester.run('no-io-in-loop: writes that stay one at a time', ioInL
   ],
 });
 
-inserts.project.tester.run('no-io-in-loop: inserts that stay one at a time', ioInLoop, {
+inserts.project.tester.run('no-io-in-loop: inserts that stay one at a time', {
   valid: [],
   invalid: ['{ name: delete row.name }', '{ name: row.name }'].map((data, index) => ({
     ...inserts.project.typed(insert(inserting(data), index === 0 ? '' : `${taken('part')}\n`)),

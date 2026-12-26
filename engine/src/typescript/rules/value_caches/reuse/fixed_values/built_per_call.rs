@@ -1,4 +1,4 @@
-//! `fixed-values/built-per-call.mts`: a schema or a template built from fixed parts on every call.
+//! A schema or a template built from fixed parts on every call.
 use super::super::constants::constant_arguments;
 use super::super::per_call::{enclosing_function, in_catch, runs_once};
 use super::fixed_expression::is_fixed_schema;

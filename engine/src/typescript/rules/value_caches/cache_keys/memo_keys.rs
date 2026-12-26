@@ -1,4 +1,4 @@
-//! `memo-key-inputs.mts`: the parameters a cached value depends on that its cache key leaves out.
+//! The parameters a cached value depends on that its cache key leaves out.
 use super::entries::changed::{Inputs, is_changed_entry, is_computed};
 use super::entries::stores::{Store, receiver_text, stores_under};
 use super::memo_calls::{is_cleared_in_file, member_root, outlives_call, returns_cached};

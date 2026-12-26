@@ -1,5 +1,4 @@
 import { decidedTester } from '../../test-support/decided-tester.mts';
-import { rule } from '../../no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 const DECLARED =
@@ -11,7 +10,7 @@ function inConditional(value: string): string {
   return `${DECLARED}export function f(o: Box, y: boolean) { return o.n === 1 ? ${value} : false; }`;
 }
 
-tester.run('no-decided-condition after effects earlier in the same expression', rule, {
+tester.run('no-decided-condition after effects earlier in the same expression', {
   valid: [
     inConditional('(reset(), o.n === 1 || reset())'),
     inConditional('(reset(), o.n === 1 || y)'),

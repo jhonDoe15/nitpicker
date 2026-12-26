@@ -1,4 +1,3 @@
-//! `lengthCheck` of `array-steps.mts`.
 use super::method_call;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};

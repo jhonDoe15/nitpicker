@@ -1,11 +1,14 @@
-//! `web/RequestBodies.java` and `web/JacksonProperties.java`, rule `spring-typed-request-field`: a member a request
+//! `web/RequestBodies.java`, rule `spring-typed-request-field`: a member a request
 //! body binds (through the handlers of controllers, their project supertypes, field types, superclasses and the
 //! subtypes of polymorphic types) holds untyped data or collects unknown properties (`@JsonAnySetter`).
+mod jackson;
+
 use super::super::layers::Roles;
-use super::super::{Classes, Found, add, utf16_order};
-use super::types::{Scope, name};
+use super::super::{Classes, Report, utf16_order};
+use super::types::{Scope, Ty, name};
 use super::untyped::{Untyped, describe};
-use crate::java::types::compiled::{Annotation, CompiledClass, CompiledField, CompiledMethod, Value};
+use crate::java::types::compiled::{CompiledClass, CompiledField, CompiledMethod};
+use jackson::{collects_unknown, is_bound_field};
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
@@ -33,17 +36,8 @@ const POLYMORPHIC: [&str; 2] = [
     "com.fasterxml.jackson.annotation.JsonTypeInfo",
     "com.fasterxml.jackson.annotation.JsonSubTypes",
 ];
-const JACKSON: &str = "com.fasterxml.jackson.annotation.";
-const DESERIALIZERS: [&str; 2] = [
-    "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
-    "tools.jackson.databind.annotation.JsonDeserialize",
-];
-const ACC_PUBLIC: u16 = 0x0001;
-const ACC_STATIC: u16 = 0x0008;
-const ACC_TRANSIENT: u16 = 0x0080;
 const ACC_SYNTHETIC: u16 = 0x1000;
 const ACC_ENUM: u16 = 0x4000;
-const RECORD: &str = "java.lang.Record";
 const DEPTH: usize = 32;
 
 struct Bodies<'a> {
@@ -53,24 +47,19 @@ struct Bodies<'a> {
     visited: HashSet<String>,
 }
 
-pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
+pub fn check(roles: &Roles, report: &mut Report) {
+    let classes = report.classes;
     let mut bodies = Bodies {
         classes,
         types: Untyped { classes },
         found: BTreeMap::new(),
         visited: HashSet::new(),
     };
-    let mut controllers: Vec<&String> = classes
-        .main
-        .keys()
-        .filter(|name| roles.is_controller(classes, name))
-        .collect();
-    controllers.sort_by(|a, b| utf16_order(a, b));
-    for controller in controllers {
+    for controller in roles.controllers(classes) {
         bodies.controller(controller);
     }
     for (owner, detail) in bodies.found.into_values() {
-        add(sink, classes, RULE, &owner, &detail);
+        report.add(RULE, &owner, &detail);
     }
 }
 
@@ -118,20 +107,6 @@ pub fn parameter_annotations(method: &CompiledMethod, index: usize) -> Vec<Strin
         .collect()
 }
 
-fn values<'a>(annotations: &'a [Annotation], annotation: &str) -> Option<&'a Annotation> {
-    annotations.iter().find(|found| found.name == annotation)
-}
-
-/// `JacksonProperties.isEnabled`: annotated, with the switch not written as `false`.
-fn enabled(annotations: &[Annotation], annotation: &str, switch: &str) -> bool {
-    values(annotations, annotation).is_some_and(|found| {
-        !found
-            .elements
-            .iter()
-            .any(|(name, value)| name == switch && *value == Value::Boolean(false))
-    })
-}
-
 impl Bodies<'_> {
     fn project(&self, class: &str) -> bool {
         self.classes.main.contains_key(class)
@@ -147,23 +122,34 @@ impl Bodies<'_> {
             };
             for method in sorted_methods(self.classes, &owner, class) {
                 let handler = format!("{simple}.{}", method.name);
-                let message = MESSAGE_HANDLERS
-                    .iter()
-                    .any(|marker| self.classes.meta_in(&method.annotations, marker));
-                let raws = raw_parameters(self.classes, &method.descriptor);
-                for (index, ty) in self.classes.parameter_tys(&owner, method).iter().enumerate() {
-                    let raw = raws.get(index).cloned().unwrap_or_default();
-                    if self.is_bound(&parameter_annotations(method, index), &raw, message) {
-                        let mut held = Vec::new();
-                        self.types
-                            .project_types(ty, &scope, &mut |class, bound| held.push((class.to_string(), bound)));
-                        for (class, bound) in held {
-                            self.walk(&class, bound, &handler, 0);
-                        }
-                    }
+                for (class, bound) in self.bound_types(&owner, method, &scope) {
+                    self.walk(&class, bound, &handler, 0);
                 }
             }
         }
+    }
+
+    /// The project types that the parameters of a method bind from a request.
+    fn bound_types(&self, owner: &str, method: &CompiledMethod, scope: &Rc<Scope>) -> Vec<(String, Rc<Scope>)> {
+        let message = MESSAGE_HANDLERS
+            .iter()
+            .any(|marker| self.classes.meta_in(&method.annotations, marker));
+        let raws = raw_parameters(self.classes, &method.descriptor);
+        let mut held = Vec::new();
+        for (index, ty) in self.classes.parameter_tys(owner, method).iter().enumerate() {
+            let raw = raws.get(index).map_or("", String::as_str);
+            if self.is_bound(&parameter_annotations(method, index), raw, message) {
+                held.extend(self.held_types(ty, scope));
+            }
+        }
+        held
+    }
+
+    fn held_types(&self, ty: &Ty, scope: &Rc<Scope>) -> Vec<(String, Rc<Scope>)> {
+        let mut held = Vec::new();
+        self.types
+            .project_types(ty, scope, &mut |class, bound| held.push((class.to_string(), bound)));
+        held
     }
 
     fn declare(&self, class: &str, scope: &Rc<Scope>, sink: &mut Vec<(String, Rc<Scope>)>, depth: usize) {
@@ -228,26 +214,21 @@ impl Bodies<'_> {
         let mut fields: Vec<&CompiledField> = class.fields.iter().collect();
         fields.sort_by(|a, b| utf16_order(&a.name, &b.name));
         for field in fields {
-            if !self.is_bound_field(owner, class, field) {
+            if !is_bound_field(self.classes, owner, class, field) {
                 continue;
             }
             let ty = self.classes.field_ty(owner, field);
-            if enabled(&field.annotation_values, &format!("{JACKSON}JsonAnySetter"), "enabled") {
+            if collects_unknown(&field.annotation_values) {
                 self.record(owner, &field.name, "any-setter", handler);
             } else if self.types.is_untyped(&ty, scope) {
                 self.record(owner, &field.name, "field", handler);
             }
-            let mut held = Vec::new();
-            self.types
-                .project_types(&ty, scope, &mut |class, bound| held.push((class.to_string(), bound)));
-            for (class, bound) in held {
+            for (class, bound) in self.held_types(&ty, scope) {
                 self.walk(&class, bound, handler, depth + 1);
             }
         }
         for method in sorted_methods(self.classes, owner, class) {
-            if method.access & ACC_SYNTHETIC == 0
-                && enabled(&method.annotation_values, &format!("{JACKSON}JsonAnySetter"), "enabled")
-            {
+            if method.access & ACC_SYNTHETIC == 0 && collects_unknown(&method.annotation_values) {
                 self.record(owner, &method.name, "any-setter", handler);
             }
         }
@@ -260,53 +241,4 @@ impl Bodies<'_> {
             .entry(format!("{owner}#{member}"))
             .or_insert_with(|| (owner.to_string(), detail));
     }
-
-    /// `JacksonProperties.isBound`: Jackson binds the field from a request.
-    fn is_bound_field(&self, owner: &str, class: &CompiledClass, field: &CompiledField) -> bool {
-        let accessors = accessors(class, &field.name);
-        let visible = field.access & ACC_PUBLIC != 0
-            || class.superclass.as_deref() == Some(RECORD)
-            || !accessors.is_empty()
-            || self.classes.annotated(owner, &format!("{JACKSON}JsonAutoDetect"))
-            || field.annotations.iter().any(|found| found.starts_with(JACKSON));
-        let ignore = format!("{JACKSON}JsonIgnore");
-        let read_only = values(&field.annotation_values, &format!("{JACKSON}JsonProperty")).is_some_and(|property| {
-            property.elements.iter().any(|(name, value)| {
-                name == "access" && matches!(value, Value::Enum(_, constant) if constant == "READ_ONLY")
-            })
-        });
-        field.access & (ACC_STATIC | ACC_TRANSIENT | ACC_SYNTHETIC) == 0
-            && visible
-            && !enabled(&field.annotation_values, &ignore, "value")
-            && !accessors
-                .iter()
-                .any(|accessor| enabled(&accessor.annotation_values, &ignore, "value"))
-            && !ignored_by_owner(class, &field.name)
-            && !DESERIALIZERS
-                .iter()
-                .any(|deserializer| field.annotations.iter().any(|found| found == deserializer))
-            && !read_only
-    }
-}
-
-fn accessors<'a>(class: &'a CompiledClass, field: &str) -> Vec<&'a CompiledMethod> {
-    let mut letters = field.chars();
-    let capitalized = letters.next().map_or_else(String::new, |first| {
-        let upper: Vec<char> = first.to_uppercase().collect();
-        let first = if upper.len() == 1 { upper[0] } else { first };
-        std::iter::once(first).chain(letters).collect()
-    });
-    let names: Vec<String> = ["", "get", "is", "set"]
-        .iter()
-        .map(|prefix| format!("{prefix}{capitalized}"))
-        .collect();
-    declared_methods(class)
-        .filter(|method| method.access & ACC_STATIC == 0 && (method.name == field || names.contains(&method.name)))
-        .collect()
-}
-
-fn ignored_by_owner(class: &CompiledClass, field: &str) -> bool {
-    let ignored = values(&class.annotation_values, &format!("{JACKSON}JsonIgnoreProperties"));
-    let listed = ignored.and_then(|found| found.elements.iter().find(|(name, _)| name == "value"));
-    matches!(listed, Some((_, Value::Array(names))) if names.contains(&Value::Text(field.to_string())))
 }

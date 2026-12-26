@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './unbounded-fan-out.mts';
 
 const tester = typescriptRuleTester();
 
@@ -18,7 +17,7 @@ function reported(code: string, operation: string, more: Record<string, string> 
   };
 }
 
-tester.run('unbounded-fan-out clients', rule, {
+tester.run('unbounded-fan-out clients', {
   valid: [
     perUrl('a.get(url)', 'const a = makeFactory()();'),
     perUrl('create(url)', 'import { create } from "axios";'),
@@ -124,7 +123,7 @@ const LIMITED: readonly (readonly [string, string])[] = [
   ['import { RateLimiter } from "limiter";', 'new RateLimiter({ tokensPerInterval: 5 })'],
 ];
 
-typescriptRuleTester().run('unbounded-fan-out: libraries that limit the calls', rule, {
+typescriptRuleTester().run('unbounded-fan-out: libraries that limit the calls', {
   valid: LIMITED.map(([header, limiter]) =>
     perUrl('gate.runExclusive(() => fetch(url))', `${header} const gate = ${limiter};`),
   ),
@@ -139,12 +138,12 @@ typescriptRuleTester().run('unbounded-fan-out: libraries that limit the calls', 
   ],
 });
 
-typescriptRuleTester().run('unbounded-fan-out: a mapper that is a member of an object', rule, {
+typescriptRuleTester().run('unbounded-fan-out: a mapper that is a member of an object', {
   valid: ['import pMap from "p-map"; await tools.pMap(urls, (url) => fetch(url));'],
   invalid: [],
 });
 
-typescriptRuleTester().run('unbounded-fan-out: a client given as a default value', rule, {
+typescriptRuleTester().run('unbounded-fan-out: a client given as a default value', {
   valid: [],
   invalid: [
     reported(
@@ -155,7 +154,7 @@ typescriptRuleTester().run('unbounded-fan-out: a client given as a default value
   ],
 });
 
-typescriptRuleTester().run('unbounded-fan-out with Promise not declared as a global', rule, {
+typescriptRuleTester().run('unbounded-fan-out with Promise not declared as a global', {
   valid: [],
   invalid: [
     {

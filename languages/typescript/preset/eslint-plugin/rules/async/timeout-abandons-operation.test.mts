@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './timeout-abandons-operation.mts';
 
 const tester = typescriptRuleTester();
 const abandoned = (timeout: string, operation: string) => [
@@ -14,7 +13,7 @@ const REJECT_AFTER =
 const PROMISE = 'a `new Promise` around `setTimeout`';
 const REJECT_AFTER_CALL = '`rejectAfter(...)`';
 
-tester.run('timeout-abandons-operation', rule, {
+tester.run('timeout-abandons-operation', {
   valid: [
     `${REJECT_AFTER}export const run = (tasks) => Promise.race([Promise.all(tasks), rejectAfter(10)]);`,
     `${REJECT_AFTER}export const run = (executor) => Promise.race([new Promise(executor), rejectAfter(10)]);`,
@@ -217,7 +216,7 @@ tester.run('timeout-abandons-operation', rule, {
   ],
 });
 
-tester.run('timeout-abandons-operation: functions declared without a body', rule, {
+tester.run('timeout-abandons-operation: functions declared without a body', {
   valid: [
     'declare function deadline(ms: number): Promise<never>; export const run = () => Promise.race([sendPayment(), deadline(10)]);',
   ],

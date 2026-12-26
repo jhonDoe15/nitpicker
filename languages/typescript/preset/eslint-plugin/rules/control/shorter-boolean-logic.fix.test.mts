@@ -2,8 +2,9 @@ import { runInNewContext } from 'node:vm';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { ruleModule } from '../../test-support/rule-tester.mts';
-import { rule } from './shorter-boolean-logic.mts';
+import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+
+const rule = askedRule('shorter-boolean-logic');
 
 const NUMBERS = [-1, 0, 1, 3, 4, 5, 6, 9, 10, 15, 19, 20, 25];
 const VALUES = [...NUMBERS, true, false, '', 'a  b', null, undefined];
@@ -11,7 +12,7 @@ const CONFIG = [
   {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { nitpicker: { rules: { 'shorter-boolean-logic': ruleModule(rule) } } },
+    plugins: { nitpicker: { rules: { 'shorter-boolean-logic': rule } } },
     rules: { 'nitpicker/shorter-boolean-logic': 'error' as const },
   },
 ];

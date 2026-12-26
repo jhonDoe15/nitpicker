@@ -307,13 +307,9 @@ impl UnawaitedAsyncVerificationInTest {
         }
         let methods = declared(file);
         walk(file.tree.root_node(), |call| {
-            if call.kind() != "method_invocation" {
-                return;
-            }
-            let Some((field, method)) = verification(file, call) else {
+            let Some((class, method)) = verified(file, &mocks, call) else {
                 return;
             };
-            let Some(class) = mocks.get(field) else { return };
             let Some(test) = ancestor(call, "method_declaration") else {
                 return;
             };
@@ -322,19 +318,30 @@ impl UnawaitedAsyncVerificationInTest {
                 return;
             }
             let read = self.read.get_or_init(|| read(project, &is_test));
-            if read.replaced || read.sites.inline || !only_apart(project, &read.sites, class, method) {
-                return;
+            if !read.replaced && !read.sites.inline && only_apart(project, &read.sites, class, method) {
+                report(out, file, call, ID, message(class, method));
             }
-            let simple = class.rsplit(['.', '/', '$']).next().unwrap_or(class);
-            let message = format!(
-                "The code under test calls {simple}.{method} only from work it hands to another thread, and this \
-                 verify does not wait for it: it can run before the work does, so the test fails by timing, and \
-                 never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) \
-                 for never()."
-            );
-            report(out, file, call, ID, message);
         });
     }
+}
+
+/// The class of the mock and the method a call verifies at once.
+fn verified<'f>(file: &'f SourceFile, mocks: &'f HashMap<String, String>, call: Node) -> Option<(&'f str, &'f str)> {
+    if call.kind() != "method_invocation" {
+        return None;
+    }
+    let (field, method) = verification(file, call)?;
+    Some((mocks.get(field)?, method))
+}
+
+fn message(class: &str, method: &str) -> String {
+    let simple = class.rsplit(['.', '/', '$']).next().unwrap_or(class);
+    format!(
+        "The code under test calls {simple}.{method} only from work it hands to another thread, and this \
+         verify does not wait for it: it can run before the work does, so the test fails by timing, and \
+         never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) \
+         for never()."
+    )
 }
 
 impl FileRule for UnawaitedAsyncVerificationInTest {

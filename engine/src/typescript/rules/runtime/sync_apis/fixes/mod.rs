@@ -1,11 +1,12 @@
-//! `syncFsFix` (`fixes/async/sync-fs-fix.mts`): a synchronous file system call in an async function becomes an awaited
-//! call of its promise version, where nothing relies on the function finishing without a pause.
+//! A synchronous file system call in an async function becomes an awaited call of its promise version, where nothing
+//! relies on the function finishing without a pause.
 mod callee;
 mod sites;
 mod twins;
 
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_plain_object, key_name, text_of};
+use crate::typescript::rules::collections::fixes::reduce::expression_text;
+use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_closed_after, is_plain_object, key_name};
 use crate::typescript::rules::support::fixes::imports::Importer;
 use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::scope::Scopes;
@@ -43,9 +44,12 @@ fn arguments_fit<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, twin: Twin) -> boo
 fn rewritten(context: &Context, call: Node, callee: &ModuleCallee, twin: Twin) -> Option<(String, Vec<Edit>)> {
     let arguments = if twin == ACCESS_TWIN {
         let path = call.nodes("arguments").first().copied()?;
-        format!("({}){EXISTS_CHECK}", text_of(context, path))
+        format!("({}){EXISTS_CHECK}", expression_text(context, path))
     } else {
-        context.file.text[call.node("callee")?.end() as usize..call.end() as usize].to_string()
+        let written = call
+            .node("callee")
+            .filter(|callee| !is_closed_after(context, *callee))?;
+        context.file.text[written.end() as usize..call.end() as usize].to_string()
     };
     let name = twin.name;
     if let Some(object) = &callee.object {

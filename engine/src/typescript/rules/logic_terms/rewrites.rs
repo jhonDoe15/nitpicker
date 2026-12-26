@@ -1,5 +1,4 @@
-//! `shared/logic/rewrites/expressions.mts` and `ordering.mts`: one rewrite step of an expression, the first that
-//! applies, in the order the shared module lists them.
+//! One rewrite step of an expression, the first that applies, in the order the shared module lists them.
 use super::purity::{cannot_throw, is_side_effect_free};
 use super::{Term, flipped_equality, is_boolean_valued, js_order, key, logical, not};
 

@@ -1,13 +1,9 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unanchored-affix-replace.mts';
+import { prefixed } from './test-support/prefixed.mts';
 
 const ruleTester = typescriptRuleTester();
 
-function prefixed(codes: readonly string[]) {
-  return codes.map((code) => ({ code, errors: [{ messageId: 'prefix' as const }] }));
-}
-
-ruleTester.run('no-unanchored-affix-replace prefix names', rule, {
+ruleTester.run('no-unanchored-affix-replace prefix names', {
   valid: cases([
     "const text = name.replace(5, '');",
     "const text = name.replace(options[root], '');",

@@ -53,40 +53,39 @@ fn renews(view: &View, call: u32) -> bool {
     })
 }
 
-fn check_struct(view: &View, imports: &Serde, given: &Given, out: &mut Vec<Finding>) {
-    let mut measures = None;
-    for block in &given.impls {
-        let Some(body) = view.field(*block, "body") else {
+fn check_struct(view: &View, imports: &Serde, given: &Given) -> Vec<Finding> {
+    let measures = std::cell::LazyCell::new(|| timing::measures(view, &given.impls));
+    let mut found = Vec::new();
+    for (method, call) in calls_in_methods(view, given) {
+        let Some((kind, used)) = ambient(view, imports, call) else {
             continue;
         };
-        for method in view
-            .children(body)
-            .iter()
-            .copied()
-            .filter(|item| view.kind(*item) == "function_item" && has_self(view, *item))
-        {
-            for call in calls(view, method) {
-                let Some((kind, used)) = ambient(view, imports, call) else {
-                    continue;
-                };
-                let Some(field) = given.fields.iter().find(|field| field.kind == kind) else {
-                    continue;
-                };
-                if outer_function(view, call) != Some(method)
-                    || renews(view, call)
-                    || in_test(view, call)
-                    || kind == Kind::Clock && *measures.get_or_insert_with(|| timing::measures(view, &given.impls))
-                {
-                    continue;
-                }
-                let message = format!(
-                    "This type is given `{}` but calls `{used}` here. Use `self.{}`, so that what the caller passes in, a test's fake included, also applies to this call.",
-                    field.name, field.name
-                );
-                report(view, call, ID, message, out);
-            }
+        let Some(field) = given.fields.iter().find(|field| field.kind == kind) else {
+            continue;
+        };
+        let elsewhere = outer_function(view, call) != Some(method) || renews(view, call) || in_test(view, call);
+        if elsewhere || kind == Kind::Clock && *measures {
+            continue;
         }
+        let message = format!(
+            "This type is given `{}` but calls `{used}` here. Use `self.{}`, so that what the caller passes in, a \
+             test's fake included, also applies to this call.",
+            field.name, field.name
+        );
+        report(view, call, ID, message, &mut found);
     }
+    found
+}
+
+/// The calls in the methods of a type, each with its method.
+fn calls_in_methods(view: &View, given: &Given) -> Vec<(u32, u32)> {
+    let bodies = given.impls.iter().filter_map(|block| view.field(*block, "body"));
+    let methods = bodies
+        .flat_map(|body| view.children(body).to_vec())
+        .filter(|item| view.kind(*item) == "function_item" && has_self(view, *item));
+    methods
+        .flat_map(|method| calls(view, method).into_iter().map(move |call| (method, call)))
+        .collect()
 }
 
 impl FileRule for BypassedCollaborator {
@@ -100,7 +99,7 @@ impl FileRule for BypassedCollaborator {
         let view = View::of(file);
         let imports = Serde::of(&view);
         for given in fields::given(&view, &imports) {
-            check_struct(&view, &imports, &given, out);
+            out.extend(check_struct(&view, &imports, &given));
         }
     }
 }

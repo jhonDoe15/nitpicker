@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-client-timeout.mts';
 
 const tester = typescriptRuleTester();
 const database = (client: string) => [{ messageId: 'database', data: { client } }];
@@ -11,7 +10,7 @@ const TYPEORM = 'import { DataSource } from "typeorm";';
 const NEST = 'import { TypeOrmModule } from "@nestjs/typeorm";';
 const SEQUELIZE = 'import { Sequelize } from "sequelize";';
 
-tester.run('require-client-timeout', rule, {
+tester.run('require-client-timeout', {
   valid: [
     `${S3} export const s3 = new S3Client({ requestHandler: { requestTimeout: 30_000, connectionTimeout: 5_000 } });`,
     `${S3} ${HANDLER} export const s3 = new S3Client({ requestHandler: new NodeHttpHandler({ requestTimeout: 30_000 }) });`,
@@ -152,7 +151,7 @@ tester.run('require-client-timeout', rule, {
   ],
 });
 
-tester.run('require-client-timeout unresolved shapes', rule, {
+tester.run('require-client-timeout unresolved shapes', {
   valid: [
     `${S3} export const s3 = (make) => new (make())({});`,
     'import * as pg from "pg"; const { ...Rest } = pg; export const pool = new Rest();',

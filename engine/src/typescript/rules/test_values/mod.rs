@@ -1,4 +1,4 @@
-//! Test-code rules of the ESLint plugin on the values a test pins and the paths, delays and listings it depends on:
+//! Test-code rules on the values a test pins and the paths, delays and listings it depends on:
 //! `no-weak-assertion`, `no-float-equality-in-tests`, `no-unpinned-assertion`, `no-uninjectable-delay`,
 //! `no-listing-order-in-assertions` and `no-shared-temp-path-in-tests`.
 pub mod float_equality;

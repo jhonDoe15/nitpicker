@@ -1,4 +1,4 @@
-//! `pure-work.mts`: expressions built only from steps without effects, and the steps that cost something.
+//! Expressions built only from steps without effects, and the steps that cost something.
 use crate::typescript::rules::repeated_runs::{is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::calls::is_fs_call;
 use crate::typescript::rules::repeated_work::{is_global, plain};

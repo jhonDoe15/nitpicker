@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-stale-retry-after-conflict.mts';
 
 const HEAD = [
   "import { OptimisticLockVersionMismatchError } from 'typeorm';",
@@ -18,7 +17,7 @@ const LOOP = (
 
 const error = (messageId: string, entity: string) => [{ messageId, data: { entity } }];
 
-typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
+typescriptRuleTester().run('no-stale-retry-after-conflict', {
   valid: [
     {
       code: "import pRetry from 'p-retry';\nexport async function run(repo, order) { await pRetry(() => repo.save(order)); }",
@@ -147,7 +146,7 @@ typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-stale-retry-after-conflict: a transaction function', rule, {
+typescriptRuleTester().run('no-stale-retry-after-conflict: a transaction function', {
   valid: cases([
     inFunction(
       LOOP(

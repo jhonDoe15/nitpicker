@@ -1,5 +1,5 @@
-//! `winston-formats.mts`: whether a winston logger's options include `format.splat()`, so `%` placeholders are
-//! filled; `unknown` when a `format` or `transports` value cannot be followed.
+//! Whether a winston logger's options include `format.splat()`, so `%` placeholders are filled; `unknown` when a
+//! `format` or `transports` value cannot be followed.
 use super::origins::Origins;
 use crate::typescript::rules::security_values::{defs, unwrapped};
 use crate::typescript::rules::support::scope::DefKind;

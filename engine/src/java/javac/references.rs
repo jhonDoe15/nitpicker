@@ -1,7 +1,7 @@
 //! Method references the compiler cannot hand to the runtime as they are and compiles as a lambda instead, and
 //! lambdas that must be serializable. Both change how the lambdas of a class are numbered.
 use crate::engine::source::{children, parent};
-use crate::java::types::model::{Type, flag};
+use crate::java::types::model::{Method, Type, flag};
 use crate::java::types::scope::{Resolver, enclosing_types};
 use tree_sitter::Node;
 
@@ -64,47 +64,19 @@ pub fn becomes_lambda(resolver: &Resolver, reference: Node) -> bool {
     if receiver_text == "super" || receiver_text.ends_with(".super") || first.kind() == "array_type" {
         return true;
     }
-    let simple = if first.kind() == "generic_type" {
-        first.named_child(0).unwrap_or(first)
-    } else {
-        first
-    };
-    let written: String = file.text_of(simple).split_whitespace().collect();
-    let plain = written
-        .chars()
-        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'));
-    let qualified_this = first
-        .child_by_field_name("field")
-        .filter(|field| field.kind() == "this")
-        .and_then(|_| first.child_by_field_name("object"));
-    let class = if plain && first.kind() != "this" && qualified_this.is_none() {
-        resolver.class_name(reference, &written)
-    } else {
-        None
-    };
+    let on = Receiver::of(resolver, reference, first);
     if last.kind() == "new" {
-        return class.is_some_and(|class| is_local_class(&class) || inner_class(resolver, &class));
+        return on
+            .class
+            .is_some_and(|class| is_local_class(&class) || inner_class(resolver, &class));
     }
-    let name = file.text_of(last);
-    let variable = first.kind() == "identifier" && resolver.is_variable(first, &written);
-    let receiver = match (&class, first.kind()) {
-        (Some(class), _) if !variable => Some(Type::class(class)),
-        (_, "this") => enclosing_types(resolver.scope, reference)
-            .first()
-            .map(|own| Type::class(own)),
-        _ => match qualified_this {
-            Some(outer) => resolver
-                .class_name(reference, file.text_of(outer))
-                .map(|outer| Type::class(&outer)),
-            None => resolver.type_of(first),
-        },
-    };
-    if taken(resolver, reference)
-        .is_some_and(|taken| taken.iter().any(|kind| several_bounds(resolver, reference, kind)))
-    {
+    let taken = taken(resolver, reference);
+    let several = |kinds: &Vec<Type>| kinds.iter().any(|kind| several_bounds(resolver, reference, kind));
+    if taken.as_ref().is_some_and(several) {
         return true;
     }
-    let Some(receiver) = receiver else { return false };
+    let Some(receiver) = &on.kind else { return false };
+    let name = file.text_of(last);
     if matches!(receiver, Type::Array(_)) {
         return name == "clone";
     }
@@ -119,23 +91,72 @@ pub fn becomes_lambda(resolver: &Resolver, reference: Node) -> bool {
     {
         return true;
     }
-    if !candidates.iter().any(|(_, method)| method.varargs) {
+    let methods: Vec<&Method> = candidates.iter().map(|(_, method)| &**method).collect();
+    needs_array(&methods, taken.as_deref(), on.is_bound)
+}
+
+/// What stands before the `::`.
+struct Receiver {
+    class: Option<String>,
+    kind: Option<Type>,
+    /// Whether it is a value, which no argument stands for.
+    is_bound: bool,
+}
+
+impl Receiver {
+    fn of(resolver: &Resolver, reference: Node, first: Node) -> Receiver {
+        let file = resolver.file;
+        let simple = if first.kind() == "generic_type" {
+            first.named_child(0).unwrap_or(first)
+        } else {
+            first
+        };
+        let written: String = file.text_of(simple).split_whitespace().collect();
+        let plain = written
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'));
+        let qualified_this = first
+            .child_by_field_name("field")
+            .filter(|field| field.kind() == "this")
+            .and_then(|_| first.child_by_field_name("object"));
+        let named = plain && first.kind() != "this" && qualified_this.is_none();
+        let class = named.then(|| resolver.class_name(reference, &written)).flatten();
+        let variable = first.kind() == "identifier" && resolver.is_variable(first, &written);
+        let around = || enclosing_types(resolver.scope, reference).into_iter().next();
+        let kind = match (&class, first.kind()) {
+            (Some(class), _) if !variable => Some(Type::class(class)),
+            (_, "this") => around().map(|own| Type::class(&own)),
+            _ => match qualified_this {
+                Some(outer) => resolver
+                    .class_name(reference, file.text_of(outer))
+                    .map(|outer| Type::class(&outer)),
+                None => resolver.type_of(first),
+            },
+        };
+        Receiver {
+            is_bound: class.is_none() || variable,
+            class,
+            kind,
+        }
+    }
+}
+
+/// Whether javac collects arguments into an array: a method takes a variable number of them, and none is known to take
+/// them as they are given.
+fn needs_array(methods: &[&Method], taken: Option<&[Type]>, is_bound: bool) -> bool {
+    if !methods.iter().any(|method| method.varargs) {
         return false;
     }
-    let Some(taken) = taken(resolver, reference) else {
-        return candidates.iter().all(|(_, method)| method.varargs);
+    let Some(taken) = taken else {
+        return methods.iter().all(|method| method.varargs);
     };
-    let fits = |method: &crate::java::types::model::Method, count: usize| {
-        if !method.varargs {
-            return method.parameters.len() == count;
-        }
-        method.parameters.len() == count && matches!(taken.last(), Some(Type::Array(_)))
+    let fits = |method: &Method, count: usize| {
+        method.parameters.len() == count && (!method.varargs || matches!(taken.last(), Some(Type::Array(_))))
     };
-    let bound = class.is_none() || variable;
-    let direct = candidates.iter().any(|(_, method)| {
-        fits(method, taken.len()) || (!bound && !method.is_static && !taken.is_empty() && fits(method, taken.len() - 1))
-    });
-    !direct
+    !methods.iter().any(|method| {
+        let on_first = !is_bound && !method.is_static && !taken.is_empty();
+        fits(method, taken.len()) || (on_first && fits(method, taken.len() - 1))
+    })
 }
 
 /// Whether a lambda has to be serializable: its target type, or one of the types of the cast around it, is.

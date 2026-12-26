@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-recursion-entry.mts';
 
 const tester = typescriptRuleTester();
 
@@ -8,7 +7,7 @@ const SHAPES =
 const GUARDED_CALL =
   'const inProgress = new Set();\nexport function resolveCall(call) { if (!inProgress.add(call)) return undefined; try { return pick(call, shapes(call)); } finally { inProgress.delete(call); } }\n';
 
-tester.run('no-unguarded-recursion-entry', rule, {
+tester.run('no-unguarded-recursion-entry', {
   valid: [
     `const seen = new Set<string>(); function relation(n) { if (n.cmp) return comparison(n); if (seen.has(n.id)) return 0; seen.add(n.id); return walk(n); } function comparison(n) { return walk(n.left); } function walk(n) { return relation(n.left) || relation(n.right); }`,
     `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { if (!inProgress.add(created)) return undefined; try { return pick(created, shapes(created)); } finally { inProgress.delete(created); } }`,

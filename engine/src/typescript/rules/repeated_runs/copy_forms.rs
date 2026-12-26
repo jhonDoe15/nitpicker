@@ -1,4 +1,4 @@
-//! `copy-forms.mts`: the forms that copy a whole value, and whether the copy is kept past the pass that made it.
+//! The forms that copy a whole value, and whether the copy is kept past the pass that made it.
 use super::{called_member, is_function, member_name};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

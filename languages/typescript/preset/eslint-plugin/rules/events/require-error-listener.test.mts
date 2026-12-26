@@ -1,6 +1,5 @@
 import type { RuleTester } from 'eslint';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-error-listener.mts';
 
 type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 
@@ -150,7 +149,7 @@ const leaks: CaseRow[] = [
   ],
 ];
 
-tester.run('require-error-listener', rule, {
+tester.run('require-error-listener', {
   valid: [
     'import { createReadStream } from "node:fs"; export function read(path) { const stream = createReadStream(path); stream.on("error", (error) => log(error)); return 1; }',
     'import fs from "fs"; export function read(path) { const stream = fs.createReadStream(path); stream.once("error", fail); }',
@@ -201,7 +200,7 @@ tester.run('require-error-listener', rule, {
   invalid: leaks.map(([code, errors]) => ({ code, errors })),
 });
 
-tester.run('require-error-listener on a callback named like its socket parameter', rule, {
+tester.run('require-error-listener on a callback named like its socket parameter', {
   valid: [
     'import net from "net"; net.createServer(function s(s) { s.on("error", f); }).on("error", f).listen(1);',
     'import net from "net"; function s(s) { s.on("error", f); } net.createServer(s).on("error", f).listen(1);',

@@ -1,5 +1,5 @@
-//! `worker-loops.mts`: a loop that only an abort signal or a stop flag ends, and a call in it that takes the same
-//! input on every pass, such as the claim of the next task.
+//! A loop that only an abort signal or a stop flag ends, and a call in it that takes the same input on every pass,
+//! such as the claim of the next task.
 use super::steady_names::{reads_changing, unsteady_names};
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::loop_repeats::chains::{chain_start, inputs_so_far, outer_calls};

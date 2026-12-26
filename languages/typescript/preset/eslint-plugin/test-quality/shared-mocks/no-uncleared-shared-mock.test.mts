@@ -1,4 +1,3 @@
-import { rule } from './no-uncleared-shared-mock.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -13,7 +12,7 @@ const shared = (name: string, tests: string, form: string, reset = `${name}.mock
   data: { name, tests, form, reset },
 });
 
-tester.run('no-uncleared-shared-mock', rule, {
+tester.run('no-uncleared-shared-mock', {
   valid: [
     lines(IMPORTS, 'if (flag) { const send = vi.fn(); }', ...SEND_TESTS),
     lines(

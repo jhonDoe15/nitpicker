@@ -274,77 +274,72 @@ fn parameter_names<'f>(file: &'f SourceFile, method: Node) -> Vec<&'f str> {
 fn parameter_mutation(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<Finding>) {
     let file = resolver.file;
     for at in mutation_targets(resolver, node) {
-        let name = file.text_of(if at.kind() == "identifier" {
-            at
-        } else {
-            at.field("field").unwrap_or(at)
-        });
         let Some(method) = ancestor(at, &["method_declaration", "constructor_declaration"]) else {
             continue;
         };
-        if has_modifier(method, "private")
-            || annotation_names(file, method)
-                .iter()
-                .any(|n| n.rsplit('.').next() == Some("Override"))
-        {
-            continue;
-        }
-        let mut hidden = false;
-        let mut current = method.up();
-        while let Some(owner) = current {
-            let kind = owner.kind();
-            let local = super::types::scope::TYPE_DECLARATIONS.contains(&kind)
-                && owner
-                    .up()
-                    .is_some_and(|holder| !MEMBER_HOLDERS.contains(&holder.kind()));
-            let private =
-                matches!(kind, "class_declaration" | "interface_declaration") && has_modifier(owner, "private");
-            hidden |= kind == "object_creation_expression" || local || private;
-            current = owner.up();
-        }
-        if hidden {
-            continue;
-        }
-        let parameters = parameter_names(file, method);
-        let is_parameter = |value: Option<Node>| {
-            value
-                .map(unwrap)
-                .is_some_and(|value| value.kind() == "identifier" && parameters.contains(&file.text_of(value)))
-        };
-        let named = |holder: Node, field: &'static str| holder.field(field).is_some_and(|n| file.text_of(n) == name);
-        let mut aliased = at.kind() == "identifier" && parameters.contains(&name);
-        let mut replaced = false;
-        walk(method, |inner| match inner.kind() {
-            "variable_declarator" | "resource" => {
-                aliased |= named(inner, "name") && is_parameter(inner.field("value"));
-            }
-            "assignment_expression" if inner.field("operator").is_some_and(|o| file.text_of(o) == "=") => {
-                let Some(left) = inner.field("left").map(unwrap) else {
-                    return;
-                };
-                let Some(right) = inner.field("right").map(unwrap) else {
-                    return;
-                };
-                let onto = match left.kind() {
-                    "identifier" => file.text_of(left) == name,
-                    "field_access" => named(left, "field"),
-                    _ => false,
-                };
-                aliased |= onto && is_parameter(Some(right));
-                let fresh = matches!(right.kind(), "object_creation_expression" | "array_creation_expression")
-                    || (right.kind() == "method_invocation" && COPIES.contains(&call_name(file, right)));
-                if left.kind() == "identifier" && onto && fresh && inner.start_byte() < at.start_byte() {
-                    walk(right, |used| {
-                        replaced |= variable_use(used) && file.text_of(used) == name;
-                    });
-                }
-            }
-            _ => {}
-        });
-        if aliased && !replaced && !any_type(resolver, at, SHARED) {
+        if open_to_callers(file, method) && holds_an_argument(file, method, at) && !any_type(resolver, at, SHARED) {
             report(out, file, at, id, "Mutates an argument the caller still owns.".into());
         }
     }
+}
+
+/// Whether other code can call the method and no type above it asks for it: not private, no override, and not in an
+/// anonymous, local or private type.
+fn open_to_callers(file: &SourceFile, method: Node) -> bool {
+    let names = annotation_names(file, method);
+    if has_modifier(method, "private") || names.iter().any(|n| n.rsplit('.').next() == Some("Override")) {
+        return false;
+    }
+    let hides = |owner: Node| {
+        let kind = owner.kind();
+        let in_member = |holder: Node| MEMBER_HOLDERS.contains(&holder.kind());
+        let local = super::types::scope::TYPE_DECLARATIONS.contains(&kind)
+            && owner.up().is_some_and(|holder| !in_member(holder));
+        let private = matches!(kind, "class_declaration" | "interface_declaration") && has_modifier(owner, "private");
+        kind == "object_creation_expression" || local || private
+    };
+    !std::iter::successors(method.up(), Up::up).any(hides)
+}
+
+/// Whether the variable changed at `at` is a parameter or was given one, and not a copy of it by then.
+fn holds_an_argument(file: &SourceFile, method: Node, at: Node) -> bool {
+    let is_variable = at.kind() == "identifier";
+    let name = file.text_of(at.field("field").filter(|_| !is_variable).unwrap_or(at));
+    let parameters = parameter_names(file, method);
+    let is_parameter = |value: Node| value.kind() == "identifier" && parameters.contains(&file.text_of(value));
+    let named = |holder: Node, field: &'static str| holder.field(field).is_some_and(|n| file.text_of(n) == name);
+    let mut aliased = is_variable && parameters.contains(&name);
+    let mut replaced = false;
+    walk(method, |inner| match inner.kind() {
+        "variable_declarator" | "resource" => {
+            aliased |= named(inner, "name") && inner.field("value").map(unwrap).is_some_and(is_parameter);
+        }
+        "assignment_expression" if inner.field("operator").is_some_and(|o| file.text_of(o) == "=") => {
+            let sides = inner.field("left").zip(inner.field("right"));
+            let Some((left, right)) = sides.map(|(left, right)| (unwrap(left), unwrap(right))) else {
+                return;
+            };
+            let onto_variable = left.kind() == "identifier" && file.text_of(left) == name;
+            let onto_field = left.kind() == "field_access" && named(left, "field");
+            aliased |= (onto_variable || onto_field) && is_parameter(right);
+            replaced |= onto_variable && inner.start_byte() < at.start_byte() && copies(file, right, name);
+        }
+        _ => {}
+    });
+    aliased && !replaced
+}
+
+/// Whether the value is a new object made from the variable.
+fn copies(file: &SourceFile, value: Node, name: &str) -> bool {
+    let fresh = matches!(value.kind(), "object_creation_expression" | "array_creation_expression")
+        || (value.kind() == "method_invocation" && COPIES.contains(&call_name(file, value)));
+    let mut used = false;
+    if fresh {
+        walk(value, |inner| {
+            used |= variable_use(inner) && file.text_of(inner) == name;
+        });
+    }
+    used
 }
 
 const POSITIONAL: &[&str] = &[
@@ -418,81 +413,63 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
         return;
     };
     let name = file.text_of(object);
-    let mut current = node.up();
-    let mut found = None;
-    while let Some(scope) = current {
-        if matches!(scope.kind(), "block" | "constructor_body")
-            && let Some(declarator) = declared_in(file, scope, name)
-        {
-            found = Some((scope, declarator));
-            break;
-        }
-        current = scope.up();
-    }
+    let found = std::iter::successors(node.up(), Up::up)
+        .filter(|scope| matches!(scope.kind(), "block" | "constructor_body"))
+        .find_map(|scope| Some((scope, declared_in(file, scope, name)?)));
     let Some((block, declarator)) = found else { return };
     let created = declarator.field("value").map(unwrap).is_some_and(|value| {
         value.kind() == "object_creation_expression"
             && any_type(resolver, value, &["java.util.ArrayList", "java.util.LinkedList"])
     });
-    if !created || declarator.start_byte() >= node.start_byte() {
-        return;
-    }
-    let uses: Vec<Node> = calls_in(block)
-        .into_iter()
-        .filter(|call| receiver(*call).is_some_and(|o| o.kind() == "identifier" && file.text_of(o) == name))
-        .collect();
-    let adds = |count: usize| {
-        uses.iter()
-            .any(|call| call_name(file, *call) == "add" && arguments(*call).len() == count)
-    };
-    let by_index = uses.iter().any(|call| {
-        call_name(file, *call) == "remove"
-            && arguments(*call)
-                .first()
-                .is_some_and(|first| resolver.type_of(*first) == Some(Type::Primitive("int")))
-    });
-    let takes_head = uses
-        .iter()
-        .any(|call| call_name(file, *call) == "remove" && arguments(*call).is_empty());
-    if !adds(1)
-        || adds(2)
-        || by_index
-        || takes_head
-        || uses.iter().any(|call| POSITIONAL.contains(&call_name(file, *call)))
+    if created
+        && declarator.start_byte() < node.start_byte()
+        && only_collects(resolver, block, name)
+        && repeated_after(resolver, node, declarator)
     {
-        return;
+        let message = "List searched in a loop where a set would do.";
+        report(out, file, node, id, message.into());
     }
-    let mut repeated = false;
-    let mut current = node.up();
-    while let Some(outer) = current {
-        let iterates = outer.kind() == "lambda_expression"
-            && outer
-                .up()
-                .filter(|list| list.kind() == "argument_list")
-                .and_then(|list| list.up())
-                .is_some_and(|call| {
-                    call.kind() == "method_invocation"
-                        && ITERATING.contains(&call_name(file, call))
-                        && receiver(call).is_some_and(|source| {
-                            any_type(
-                                resolver,
-                                source,
-                                &["java.util.stream.BaseStream", "java.lang.Iterable", "java.util.Map"],
-                            )
-                        })
-                });
-        repeated |= (LOOPS.contains(&outer.kind()) || iterates) && outer.start_byte() > declarator.start_byte();
-        current = outer.up();
+}
+
+/// Whether the list is added to and never used by position.
+fn only_collects(resolver: &Resolver, block: Node, name: &str) -> bool {
+    let file = resolver.file;
+    let mut adds = false;
+    for call in calls_in(block) {
+        if !receiver(call).is_some_and(|o| o.kind() == "identifier" && file.text_of(o) == name) {
+            continue;
+        }
+        let given = arguments(call);
+        let positional = match call_name(file, call) {
+            "add" => {
+                adds |= given.len() == 1;
+                given.len() == 2
+            }
+            "remove" => given
+                .first()
+                .is_none_or(|first| resolver.type_of(*first) == Some(Type::Primitive("int"))),
+            other => POSITIONAL.contains(&other),
+        };
+        if positional {
+            return false;
+        }
     }
-    if repeated {
-        report(
-            out,
-            file,
-            node,
-            id,
-            "List searched in a loop where a set would do.".into(),
-        );
-    }
+    adds
+}
+
+/// Whether a loop or an iterating call that starts after the declaration runs the node again and again.
+fn repeated_after(resolver: &Resolver, node: Node, declarator: Node) -> bool {
+    let file = resolver.file;
+    let sources = &["java.util.stream.BaseStream", "java.lang.Iterable", "java.util.Map"];
+    let iterates = |lambda: Node| {
+        lambda_call(lambda).is_some_and(|call| {
+            ITERATING.contains(&call_name(file, call))
+                && receiver(call).is_some_and(|source| any_type(resolver, source, sources))
+        })
+    };
+    std::iter::successors(node.up(), Up::up)
+        .filter(|outer| outer.start_byte() > declarator.start_byte())
+        .any(|outer| LOOPS.contains(&outer.kind()) || (outer.kind() == "lambda_expression" && iterates(outer)))
 }
 
 const COLLECTION_MUTATORS: &[&str] = &[
@@ -608,80 +585,89 @@ fn lambda_call(lambda: Node<'_>) -> Option<Node<'_>> {
 }
 
 fn unbounded_wait(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<Finding>) {
-    let file = resolver.file;
     if node.kind() != "method_invocation" {
         return;
     }
-    let name = call_name(file, node);
+    let Some(object) = receiver(node) else { return };
+    if waits(resolver, node, object)
+        && !has_timeout(resolver.file, node, object)
+        && !needs_no_timeout(resolver, node, object)
+    {
+        report(out, resolver.file, node, id, "Waits without a time limit.".into());
+    }
+}
+
+/// Whether the call waits for as long as it takes.
+fn waits(resolver: &Resolver, node: Node, object: Node) -> bool {
+    let file = resolver.file;
     let given = arguments(node);
     let zero = given.len() == 1 && matches!(file.text_of(given[0]), "0" | "0L");
-    if !matches!(name, "get" | "join" | "await") || !(given.is_empty() || (name == "join" && zero)) {
-        return;
+    match call_name(file, node) {
+        "get" => given.is_empty() && any_type(resolver, object, FUTURES),
+        "join" => {
+            (given.is_empty() || zero)
+                && (any_type(resolver, object, FUTURES) || resolver.type_is(object, "java.lang.Thread"))
+        }
+        "await" => given.is_empty() && resolver.type_is(object, "java.util.concurrent.CountDownLatch"),
+        _ => false,
     }
-    let Some(object) = receiver(node) else { return };
-    let waits = (matches!(name, "get" | "join") && any_type(resolver, object, FUTURES))
-        || (name == "join" && resolver.type_is(object, "java.lang.Thread"))
-        || (name == "await" && resolver.type_is(object, "java.util.concurrent.CountDownLatch"));
+}
+
+/// Whether the future was given a time limit, where it is waited for or where its variable is declared.
+fn has_timeout(file: &SourceFile, node: Node, object: Node) -> bool {
     let timeouts = ["orTimeout", "completeOnTimeout"];
-    if !waits || calls_named(file, object, &timeouts) {
-        return;
+    if calls_named(file, object, &timeouts) {
+        return true;
     }
-    let variable = (object.kind() == "identifier").then(|| file.text_of(object));
-    let named = |holder: Node| holder.field("name").is_some_and(|n| Some(file.text_of(n)) == variable);
-    if let (Some(_), Some(method)) = (variable, ancestor(node, &["method_declaration"])) {
-        let mut bounded = false;
-        walk(method, |inner| {
-            if inner.kind() == "variable_declarator" && named(inner) {
-                bounded |= inner
-                    .field("value")
-                    .is_some_and(|value| calls_named(file, value, &timeouts));
-            }
-        });
-        if bounded {
-            return;
+    let Some(method) = ancestor(node, &["method_declaration"]).filter(|_| object.kind() == "identifier") else {
+        return false;
+    };
+    let mut bounded = false;
+    walk(method, |inner| {
+        if inner.kind() == "variable_declarator" && is_named(file, inner, object) {
+            let value = inner.field("value");
+            bounded |= value.is_some_and(|value| calls_named(file, value, &timeouts));
         }
-    }
-    if let Some(call) = ancestor(node, &["lambda_expression"]).and_then(lambda_call) {
-        let combined = receiver(call).is_some_and(|source| calls_named(file, source, &["allOf", "anyOf"]));
-        if CONTINUATIONS.contains(&call_name(file, call)) && combined {
-            return;
-        }
-    }
+    });
+    bounded
+}
+
+fn is_named(file: &SourceFile, declaration: Node, variable: Node) -> bool {
+    variable.kind() == "identifier"
+        && declaration
+            .field("name")
+            .is_some_and(|name| file.text_of(name) == file.text_of(variable))
+}
+
+/// Whether what is waited for has ended by then, or the wait is a reactive library's to bound.
+fn needs_no_timeout(resolver: &Resolver, node: Node, object: Node) -> bool {
+    let file = resolver.file;
+    let from = |call: Node, kinds: &[&str]| receiver(call).is_some_and(|source| any_type(resolver, source, kinds));
+    let after_all = |call: Node| {
+        CONTINUATIONS.contains(&call_name(file, call))
+            && receiver(call).is_some_and(|source| calls_named(file, source, &["allOf", "anyOf"]))
+    };
+    let around = ancestor(node, &["lambda_expression"]).and_then(lambda_call);
     let exits = object.kind() == "method_invocation"
         && call_name(file, object) == "onExit"
         && receiver(object).is_some_and(|process| resolver.type_is(process, "java.lang.Process"));
-    if exits {
-        return;
+    if exits || around.is_some_and(after_all) {
+        return true;
     }
-    let nearest = ancestor(node, &["lambda_expression", "method_declaration", "class_body"]);
-    let reactive = nearest
-        .filter(|scope| scope.kind() == "lambda_expression")
-        .and_then(lambda_call)
-        .is_some_and(|call| {
-            receiver(call).is_some_and(|source| {
-                any_type(
-                    resolver,
-                    source,
-                    &["reactor.core.publisher.Mono", "reactor.core.publisher.Flux"],
-                )
-            })
-        });
-    if reactive {
-        return;
+    let reactive = &["reactor.core.publisher.Mono", "reactor.core.publisher.Flux"];
+    let nearest = ancestor(node, &["lambda_expression", "method_declaration", "class_body"])
+        .filter(|scope| scope.kind() == "lambda_expression");
+    if nearest.and_then(lambda_call).is_some_and(|call| from(call, reactive)) {
+        return true;
     }
-    let mut current = node.up();
-    while let Some(outer) = current {
-        let invoked = outer.kind() == "enhanced_for_statement"
-            && named(outer)
+    let invoked = |outer: Node| {
+        outer.kind() == "enhanced_for_statement"
+            && is_named(file, outer, object)
             && outer
                 .field("value")
-                .is_some_and(|source| calls_named(file, source, &["invokeAll"]));
-        if invoked {
-            return;
-        }
-        current = outer.up();
-    }
-    report(out, file, node, id, "Waits without a time limit.".into());
+                .is_some_and(|source| calls_named(file, source, &["invokeAll"]))
+    };
+    std::iter::successors(node.up(), Up::up).any(invoked)
 }
 
 fn type_stats(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<Finding>) {

@@ -24,7 +24,6 @@ import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
 import { ignoredRulesNotes } from '../shared/custom-rules/settings.mts';
 import { printedInformation } from './command/information/printed-information.mts';
-import { languageCommand } from './languages/language-commands.mts';
 import { runMonorepo } from './projects/run/monorepo.mts';
 import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
@@ -57,7 +56,7 @@ export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
   const cli = withIndexFile(withCliDefaults(options, process), detached);
   const [name = ''] = cli.arguments_;
-  const checkCommand = checkCommandOf(name) ?? languageCommand(name);
+  const checkCommand = checkCommandOf(name);
   if (checkCommand !== undefined) {
     return checkCommand({
       commandArguments: cli.arguments_.slice(1),

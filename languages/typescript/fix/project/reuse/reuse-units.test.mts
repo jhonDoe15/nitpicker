@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLayoutFor } from '../../../preset/layout.mts';
 import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { inMemory, type MemoryFiles } from '../test-support/memory-project.mts';
 import type { Planned } from '../typed/project-types.mts';
-import {
-  fullLayoutOf,
-  withSymbol,
-  type ProjectGraph,
-  type ToolFinding,
-} from '../typed/reuse-views.mts';
+import { withSymbol, type ProjectGraph, type ToolFinding } from '../typed/reuse-views.mts';
 import { declarationOf, importInsertion } from './declarations.mts';
 import { canonicalOf, copyEdits } from './duplicate-definition.mts';
 import { planImporter } from './name-collision.mts';
@@ -80,14 +74,6 @@ describe('the reuse views', () => {
     };
 
     expect(withSymbol(unnamed)).toEqual([]);
-  });
-
-  it('refuses a layout without path matchers', () => {
-    const layout = { ...resolveLayoutFor(), isSourceUnderRoot: undefined };
-
-    expect(() => fullLayoutOf({ layout })).toThrow(
-      new TypeError('The project layout is missing its path matchers'),
-    );
   });
 
   it.each([

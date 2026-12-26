@@ -1,4 +1,4 @@
-//! `entity-relations.mts`: TypeORM and MikroORM many-to-one relations whose join column no index starts with.
+//! TypeORM and MikroORM many-to-one relations whose join column no index starts with.
 use crate::typescript::rules::persistence::orm_bindings::{
     Orm, merged_properties, object_of, orm_of, properties_of, static_key_name, value_of,
 };

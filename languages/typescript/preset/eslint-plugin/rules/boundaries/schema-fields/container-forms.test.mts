@@ -1,8 +1,7 @@
 import type { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-unvalidated-schema-field.mts';
-import { SCHEMA_FORMS } from './schema-forms.mts';
+import { SCHEMA_FORM_TEXTS } from './test-support/schema-form-texts.mts';
 
 type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 
@@ -11,9 +10,12 @@ const tester = configuredRuleTester({
 });
 const field = { messageId: 'unvalidatedField' };
 const fields = (count: number) => Array.from({ length: count }, () => field);
-const loose = (id: keyof typeof SCHEMA_FORMS, form: string) => ({
+const loose = (
+  id: 'ajv' | 'typebox' | 'valibot' | 'effect' | 'valita' | 'joi' | 'zod',
+  form: string,
+) => ({
   messageId: 'looseObject',
-  data: { form, allowed: SCHEMA_FORMS[id].allowed },
+  data: { form, allowed: SCHEMA_FORM_TEXTS[id].allowed },
 });
 const ajv = "import Ajv from 'ajv'; const ajv = new Ajv();";
 
@@ -56,7 +58,7 @@ const forms1: CaseRow[] = [
   ],
 ];
 
-tester.run('no-unvalidated-schema-field containers of every library', rule, {
+tester.run('no-unvalidated-schema-field containers of every library', {
   valid: [],
   invalid: forms1.map(([code, errors]) => ({ code, errors })),
 });
@@ -88,7 +90,7 @@ const forms2: CaseRow[] = [
   ],
 ];
 
-tester.run('no-unvalidated-schema-field loose forms name the allowed form', rule, {
+tester.run('no-unvalidated-schema-field loose forms name the allowed form', {
   valid: [],
   invalid: forms2.map(([code, errors]) => ({ code, errors })),
 });
@@ -111,13 +113,13 @@ const forms3: CaseRow[] = [
     [
       {
         messageId: 'unvalidatedField',
-        data: { factory: 'The JSON Schema true', example: SCHEMA_FORMS.ajv.example },
+        data: { factory: 'The JSON Schema true', example: SCHEMA_FORM_TEXTS.ajv.example },
       },
     ],
   ],
 ];
 
-tester.run('no-unvalidated-schema-field ajv calls and nesting', rule, {
+tester.run('no-unvalidated-schema-field ajv calls and nesting', {
   valid: [
     "const ajv = makeValidator(); const check = ajv.compile({ type: 'object', additionalProperties: true });",
     `${ajv} const base = { type: 'string' }; const check = ajv.compile({ ...base, properties: { ...shared, a: { ...base } } });`,
@@ -148,7 +150,7 @@ const forms4: CaseRow[] = [
   ],
 ];
 
-tester.run('no-unvalidated-schema-field class-validator and typia paths', rule, {
+tester.run('no-unvalidated-schema-field class-validator and typia paths', {
   valid: [
     "import typia from 'typia'; interface Item { name: string } const items = typia.assert<Item[] | null>(input);",
     "import { IsString, ValidateIf } from 'class-validator'; class Dto { @ValidateIf((o) => o.kind === 'a') @IsString() name?: string; }",
@@ -163,7 +165,7 @@ const forms5: CaseRow[] = [
   ],
 ];
 
-tester.run('no-unvalidated-schema-field arktype tuples and effect index signatures', rule, {
+tester.run('no-unvalidated-schema-field arktype tuples and effect index signatures', {
   valid: [
     "import { type } from 'arktype'; const s = type({ a: ['string', '=', 'any'], b: ['number', '|', 'unknown'] });",
   ],

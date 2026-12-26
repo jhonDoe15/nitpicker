@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-dynamic-import-of-path.mts';
 
 const tester = typescriptRuleTester();
 const PATH = "import path from 'node:path';\nimport { pathToFileURL } from 'node:url';\n";
@@ -14,7 +13,7 @@ function flagged(code: string) {
   return { code: `${PATH}${code}`, errors: [{ messageId: 'filePath' as const }] };
 }
 
-tester.run('no-dynamic-import-of-path', rule, {
+tester.run('no-dynamic-import-of-path', {
   valid: [
     `${PATH}const mod = await import(pathToFileURL(path.resolve(root, configFile)).href);`,
     `${PATH}const mod = await import(pathToFileURL(configPath));`,

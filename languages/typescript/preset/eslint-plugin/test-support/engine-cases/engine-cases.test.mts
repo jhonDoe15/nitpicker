@@ -4,7 +4,6 @@ import path from 'node:path';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { Linter, RuleTester } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { placed, withWritten } from './answers/case-files.mts';
 import { engineCases } from './answers/engine-case.mts';
 import { engineRule } from './engine-rule.mts';
@@ -78,17 +77,17 @@ describe('the message of a finding', () => {
 });
 
 it('refuses a title that does not start with the name of a rule', () => {
-  const run = { rule: { create: () => ({}) }, config, tests: { valid: [], invalid: [] } };
+  const run = { config, tests: { valid: [], invalid: [] }, offers: true };
   expect(() => {
     runOnEngine({ ...run, tester: new RuleTester(), title: 'some calls', policy: {} });
   }).toThrow('Start the title "some calls" with the name of the rule it tests.');
 });
 
-it.runIf(findEngine(process.env) !== undefined)('replays the findings of each case', () => {
+it('replays the findings of each case', () => {
   const name = 'no-accumulating-spread';
   const found = 'const c = names.reduce((all, name) => [...all, name], []);';
   const tests = { valid: ['a = b;'], invalid: [{ code: found, errors: 1 }] };
-  const rule = engineRule({ name, rule: { create: () => ({}) }, config, tests, policy: {} });
+  const rule = engineRule({ name, config, tests, policy: {}, offers: true });
   const linted = (code: string) =>
     new Linter().verify(code, {
       ...config,

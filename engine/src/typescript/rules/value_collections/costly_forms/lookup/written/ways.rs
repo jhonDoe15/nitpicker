@@ -1,4 +1,4 @@
-//! `written/ways.mts`: a question about a list, asked of every value or type the list may come from.
+//! A question about a list, asked of every value or type the list may come from.
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 use std::cell::RefCell;

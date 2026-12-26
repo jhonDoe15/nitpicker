@@ -1,4 +1,4 @@
-//! `forms/address-types.mts`: an argument that the file itself shows to be an address and no options.
+//! An argument that the file itself shows to be an address and no options.
 use crate::typescript::rules::security_values::{defs, unwrapped};
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;

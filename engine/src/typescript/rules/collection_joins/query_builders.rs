@@ -1,5 +1,5 @@
-//! `query-builders.mts`: the relations a TypeORM `createQueryBuilder` chain joins with `leftJoinAndSelect` or
-//! `innerJoinAndSelect`, followed through aliases and through a builder held in a variable of the same block.
+//! The relations a TypeORM `createQueryBuilder` chain joins with `leftJoinAndSelect` or `innerJoinAndSelect`,
+//! followed through aliases and through a builder held in a variable of the same block.
 use super::relation_types::{Joined, declared_in_package, instance_of, relation_named, type_argument_of};
 use super::{JoinSite, Joins, Orm};
 use crate::typescript::rules::security_values::{member_name, string_value, variable_of};

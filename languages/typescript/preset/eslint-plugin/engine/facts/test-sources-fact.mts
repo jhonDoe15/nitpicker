@@ -5,12 +5,19 @@ import { hasRepositoryMarker } from '../../../../../../shared/project-files/tree
 import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
-import { perLayout } from '../../../head-policy.mts';
-import { isTestSourceIn } from '../../rules/support/io/implementations.mts';
+import { perLayout, readLayout } from '../../../head-policy.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 
 const SEPARATOR = '\0';
 const CODE = /\.[cm]?[jt]sx?$/u;
+
+const TEST_PATH =
+  /(?:^|\/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)\/|\.(?:test|spec)\.[^/]+$/u;
+
+function isTestSourceIn(directory: string, fileName: string): boolean {
+  const relative = path.relative(directory, fileName).replaceAll('\\', '/');
+  return TEST_PATH.test(relative) || readLayout().isTestFile(relative);
+}
 
 function posix(file: string): string {
   return file.replaceAll('\\', '/');

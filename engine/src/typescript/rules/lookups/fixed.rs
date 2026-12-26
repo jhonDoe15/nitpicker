@@ -1,5 +1,5 @@
-//! `collections/fixed-collections.mts`: collections whose size the code fixes (literals, enums, chunks, slices of a
-//! constant size), followed through constants and size-keeping calls.
+//! Collections whose size the code fixes (literals, enums, chunks, slices of a constant size), followed through
+//! constants and size-keeping calls.
 use crate::typescript::rules::fan_out::resolve::{Env, member_name, name_of, skipped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};

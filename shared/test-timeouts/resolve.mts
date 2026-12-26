@@ -31,7 +31,7 @@ type Context = {
   readonly language?: string | undefined;
   readonly integration?: unknown;
 };
-export type ResolvedTimeouts = Tiers & { readonly language: string; readonly project?: string };
+type ResolvedTimeouts = Tiers & { readonly language: string; readonly project?: string };
 
 export const TEST_TIMEOUT_CEILING_MS = 10_000;
 export const INTEGRATION_TEST_TIMEOUT_MS = 180_000;

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-case-mixed-header-merge.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'mixedCase' as const }] };
 }
 
-tester.run('no-case-mixed-header-merge', rule, {
+tester.run('no-case-mixed-header-merge', {
   valid: [
     'const res = await fetch(url, { headers: new Headers(headers) });',
     'const res = await fetch(url, { headers: { ...headers } });',

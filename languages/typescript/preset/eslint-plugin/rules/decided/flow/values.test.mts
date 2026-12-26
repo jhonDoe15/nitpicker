@@ -1,9 +1,8 @@
-import { rule } from '../no-decided-condition.mts';
 import { decidedTester } from '../test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
 
-tester.run('no-decided-condition assignments', rule, {
+tester.run('no-decided-condition assignments', {
   valid: [
     'export function f(n: number) { let x = 0; if (n > 1) { x = n; } return x === 0 ? 1 : 2; }',
     'declare function bump(): void; let shared = 0; export function f() { shared = 0; bump(); return shared === 0 ? 1 : 2; }',

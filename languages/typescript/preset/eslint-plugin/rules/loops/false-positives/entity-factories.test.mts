@@ -1,10 +1,9 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { inLoop, onceFor } from './test-support/loop-cases.mts';
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-io-in-loop repository create', ioInLoop, {
+ruleTester.run('no-io-in-loop repository create', {
   valid: cases([
     'const entities = projects.map((project) => this.sharedCredentialsRepository.create({ projectId: project.id }));',
     `const entities = []; ${inLoop('entities.push(repo.create({ id }));')} await repo.save(entities);`,

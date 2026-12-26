@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-undefined-only-env-check.mts';
 
 const tester = typescriptRuleTester();
 
@@ -15,7 +14,7 @@ function allowed(code: string, filename = 'src/features/api/adapters/config.ts')
   return { code, filename };
 }
 
-tester.run('no-undefined-only-env-check', rule, {
+tester.run('no-undefined-only-env-check', {
   valid: [
     allowed('export const set = process.env.API_URL !== undefined && "" !== process.env.API_URL;'),
     allowed('export const enabled = Boolean(process.env.API_URL);'),

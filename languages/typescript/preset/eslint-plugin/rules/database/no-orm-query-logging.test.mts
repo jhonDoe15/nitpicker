@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-orm-query-logging.mts';
 
 const tester = typescriptRuleTester();
 const fixes = (form: string, output: string) => [
@@ -13,7 +12,7 @@ const MIKRO = 'import { defineConfig } from "@mikro-orm/postgresql";';
 const PRISMA = 'import { PrismaClient } from "@prisma/client";';
 const DRIZZLE = 'import { drizzle } from "drizzle-orm/node-postgres";';
 
-tester.run('no-orm-query-logging', rule, {
+tester.run('no-orm-query-logging', {
   valid: [
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: false, maxQueryExecutionTime: 500 });`,
     `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: ["error", "warn", "migration"] });`,

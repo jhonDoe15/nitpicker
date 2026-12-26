@@ -70,40 +70,29 @@ const JOINS: &[&str] = &["flatten", "concat", "join"];
 pub struct FilteredPositionalPairing;
 
 /// The names a function binds, which of them hold a filtered list, and the value each `let` was set from.
-fn lists(view: &View, function: u32) -> (HashSet<String>, HashSet<String>, Vec<(String, String)>) {
-    let (mut filtered, mut locals, mut derived) = (HashSet::new(), HashSet::new(), Vec::new());
+fn lists(view: &View, function: u32) -> Scope {
+    let mut scope = Scope::default();
     for node in view.below(function) {
         match view.kind(node) {
             "let_declaration" => {
-                let (Some(pattern), Some(value)) = (view.field(node, "pattern"), view.field(node, "value")) else {
-                    continue;
-                };
-                for name in bound(view, pattern) {
-                    let names: Vec<&str> = list_calls(view, value)
-                        .into_iter()
-                        .filter_map(|call| callee(view, call))
-                        .collect();
-                    if names.contains(&"collect") && names.iter().any(|name| FILTERS.contains(name)) {
-                        filtered.insert(name.clone());
-                    }
-                    derived.push((name.clone(), view.text(value).to_string()));
-                    locals.insert(name);
+                if let (Some(pattern), Some(value)) = (view.field(node, "pattern"), view.field(node, "value")) {
+                    scope.bind(view, bound(view, pattern), value);
                 }
             }
             "parameter" => {
                 if let Some(pattern) = view.field(node, "pattern") {
-                    locals.extend(bound(view, pattern));
+                    scope.locals.extend(bound(view, pattern));
                 }
             }
             "call_expression" if callee(view, node).is_some_and(|name| DROPS.contains(&name)) => {
                 if let Some(on) = receiver(view, node).filter(|on| view.kind(*on) == "identifier") {
-                    filtered.insert(view.text(on).to_string());
+                    scope.filtered.insert(view.text(on).to_string());
                 }
             }
             _ => {}
         }
     }
-    (filtered, locals, derived)
+    scope
 }
 
 /// The calls that decide the entries of the list `value` builds: not those in a `map` closure over an iterator,
@@ -156,6 +145,7 @@ fn chain_names<'f, 'v>(view: &'v View<'f>, chain: u32) -> impl Iterator<Item = &
         .map(|at| callee(view, at).unwrap_or_default())
 }
 
+#[derive(Default)]
 struct Scope {
     filtered: HashSet<String>,
     locals: HashSet<String>,
@@ -168,18 +158,32 @@ impl Scope {
         let mut seen: HashSet<&str> = HashSet::from([name]);
         let mut open = vec![name];
         while let Some(current) = open.pop() {
-            for (bound, value) in self.derived.iter().filter(|(bound, _)| bound == current) {
-                for word in value.split(|letter: char| !letter.is_alphanumeric() && letter != '_') {
-                    if word == other {
-                        return true;
-                    }
-                    if word != bound && self.locals.contains(word) && seen.insert(word) {
-                        open.push(word);
-                    }
+            let values = self.derived.iter().filter(|(bound, _)| bound == current);
+            let words =
+                values.flat_map(|(_, value)| value.split(|letter: char| !letter.is_alphanumeric() && letter != '_'));
+            for word in words {
+                if word == other {
+                    return true;
+                }
+                if word != current && self.locals.contains(word) && seen.insert(word) {
+                    open.push(word);
                 }
             }
         }
         false
+    }
+
+    fn bind(&mut self, view: &View, bound: Vec<String>, value: u32) {
+        let calls = list_calls(view, value).into_iter();
+        let names: Vec<&str> = calls.filter_map(|call| callee(view, call)).collect();
+        let filtered = names.contains(&"collect") && names.iter().any(|name| FILTERS.contains(name));
+        for name in bound {
+            if filtered {
+                self.filtered.insert(name.clone());
+            }
+            self.derived.push((name.clone(), view.text(value).to_string()));
+            self.locals.insert(name);
+        }
     }
 
     /// Whether `a` and `b` are a filtered and an unfiltered list that do not come one from the other.
@@ -357,12 +361,7 @@ impl crate::engine::FileRule for FilteredPositionalPairing {
             .filter(|node| view.kind(*node) == "function_item" && !in_test(&view, *node))
             .collect();
         for function in functions {
-            let (filtered, locals, derived) = lists(&view, function);
-            let scope = Scope {
-                filtered,
-                locals,
-                derived,
-            };
+            let scope = lists(&view, function);
             zips(&view, &scope, function, out);
             if !scope.filtered.is_empty() {
                 indexes(&view, &scope, function, out);

@@ -110,21 +110,29 @@ pub fn run(args: &[String]) {
     if signatures.is_empty() {
         hand_back("the signatures file holds no signature");
     }
-    let files = class_files(&folders);
+    crate::cli::args::write(&out, &rendered(&check_all(&folders, &classes, &signatures)));
+}
+
+fn check_all(folders: &[PathBuf], classes: &Classes, signatures: &signatures::Signatures) -> Vec<Checked> {
+    let files = class_files(folders);
     if files.is_empty() {
         hand_back("no class files in the folders");
     }
     let suppress: Vec<String> = SUPPRESS_ANNOTATIONS.iter().map(ToString::to_string).collect();
     let checked: Result<Vec<Checked>, String> = files
         .par_iter()
-        .map(|path| check(path, &classes, &signatures, &suppress))
+        .map(|path| check(path, classes, signatures, &suppress))
         .collect();
     let mut checked = checked.unwrap_or_else(|why| hand_back(&why));
     checked.sort_by(|first, second| first.name.cmp(&second.name));
     checked.dedup_by(|later, earlier| later.name == earlier.name);
+    checked
+}
+
+fn rendered(checked: &[Checked]) -> String {
     let errors: usize = checked.iter().map(|class| class.violations.len()).sum();
     let mut text = String::new();
-    for class in &checked {
+    for class in checked {
         for violation in &class.violations {
             text.push_str(&report::render(&class.name, class.source.as_deref(), violation));
         }
@@ -135,5 +143,5 @@ pub fn run(args: &[String]) {
         "{prefix}Scanned {} class file(s) for forbidden API invocations, {errors} error(s).",
         checked.len()
     );
-    crate::cli::args::write(&out, &text);
+    text
 }

@@ -1,4 +1,4 @@
-//! `keys/sql-facts.mts`: the conditions written as SQL text, each joined to the next with AND.
+//! The conditions written as SQL text, each joined to the next with AND.
 use super::{Fact, Kind, Tables, column_key, is_owned_by};
 use crate::typescript::rules::queries::order::texts::cooked;
 use crate::typescript::rules::support::view::Node;

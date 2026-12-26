@@ -1,4 +1,4 @@
-//! `forms/server-code.mts`: whether a file shows that it runs on a server and never in a browser.
+//! Whether a file shows that it runs on a server and never in a browser.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::module_values::loaded_modules;
 use crate::typescript::rules::security_values::member_name;

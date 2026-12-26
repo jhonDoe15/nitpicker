@@ -3,14 +3,13 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 const ZOD = "import { z } from 'zod';";
 const parsed = (schema: string) =>
   `${ZOD}\nexport function read(body: unknown) { return ${schema}.parse(body); }`;
 
-tester.run('reusable-object-per-call: parts that change between calls', rule, {
+tester.run('reusable-object-per-call: parts that change between calls', {
   valid: [
     silent('a date of now', parsed('z.object({ at: z.date().max(new Date()) })')),
     silent('a time of now', parsed('z.object({ at: z.number().max(Date.now()) })')),
@@ -71,7 +70,7 @@ const SCHEMA = '«z.object({ id: z.string() })';
 const PLAIN = SCHEMA.replace('«', '');
 const EXPRESS = "import type { Request, Response } from 'express';";
 
-tester.run('reusable-object-per-call: a schema where the file shows that it is built again', rule, {
+tester.run('reusable-object-per-call: a schema where the file shows that it is built again', {
   valid: [
     silent(
       'a function that nothing shows to be called twice',
@@ -173,7 +172,7 @@ const perItem = {
 };
 const PERCENT = "{ style: 'percent' }";
 
-tester.run('reusable-object-per-call: lists that stay short and calls that end a loop', rule, {
+tester.run('reusable-object-per-call: lists that stay short and calls that end a loop', {
   valid: [
     silent(
       'seven turns of a counted loop',
@@ -235,7 +234,7 @@ export const show = (all: DateTime[]) =>
 
 const template = (type: string) => ({ messageId: 'builtPerCall', data: { type } });
 
-tester.run('reusable-object-per-call: other ways to reach a template or a parser', rule, {
+tester.run('reusable-object-per-call: other ways to reach a template or a parser', {
   valid: [],
   invalid: [
     reported(

@@ -1,6 +1,6 @@
 //! `no-raised-test-timeout`: a test, hook or runner setting that declares a timeout past the ceilings of the test
-//! project, or one the file does not write as a number. Ported from `no-raised-test-timeout.mts`; the ceilings are
-//! the `test-ceiling` and `hook-ceiling` settings.
+//! project, or one the file does not write as a number. The ceilings are the `test-ceiling` and `hook-ceiling`
+//! settings.
 use super::raised_fix::raised_timeout_fix;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};

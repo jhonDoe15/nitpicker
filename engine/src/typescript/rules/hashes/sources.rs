@@ -1,5 +1,5 @@
-//! `hash-sources.mts` of the ESLint plugin: weak digest names, the packages that only compute weak digests, and the
-//! signs that a call or an options object is about HMAC.
+//! Weak digest names, the packages that only compute weak digests, and the signs that a call or an options object is
+//! about HMAC.
 use crate::typescript::rules::security_values::{call_name, static_key};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{SPACE, string_value};

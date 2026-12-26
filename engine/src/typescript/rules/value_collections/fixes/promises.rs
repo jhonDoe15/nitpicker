@@ -1,4 +1,4 @@
-//! `promise-fixes.mts`: drop the `await` of a promise in `Promise.all([...])`, and await a single promise itself.
+//! Drop the `await` of a promise in `Promise.all([...])`, and await a single promise itself.
 use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;

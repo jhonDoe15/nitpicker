@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-status-only-spawn-check.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawnSync } from 'node:child_process';";
@@ -8,7 +7,7 @@ function invalid(code: string, messageId: string, status = 'status') {
   return { code, errors: [{ messageId, data: { status } }] };
 }
 
-tester.run('no-status-only-spawn-check', rule, {
+tester.run('no-status-only-spawn-check', {
   valid: [
     `${CP} const r = spawnSync('tool', []); if (Number.isInteger(r.status) && r.status) { fail(); }`,
     `${CP} const r = spawnSync('tool', []); if (r.error) throw r.error; process.exit(r.status);`,
@@ -69,7 +68,7 @@ tester.run('no-status-only-spawn-check', rule, {
 const ran = (body: string) => `${CP} export function f(key: string) { ${body} }`;
 const held = (body: string) => ran(`const r = spawnSync('tool', []); ${body}`);
 
-tester.run('no-status-only-spawn-check result shapes', rule, {
+tester.run('no-status-only-spawn-check result shapes', {
   valid: [
     held('if (typeof r.status === "number") { process.exit(r.status); }'),
     held('if (isFinite(r.status)) { process.exit(r.status); }'),

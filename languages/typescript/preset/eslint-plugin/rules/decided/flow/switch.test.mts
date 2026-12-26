@@ -1,9 +1,8 @@
-import { rule } from '../no-decided-condition.mts';
 import { decidedTester } from '../test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
 
-tester.run('no-decided-condition switch', rule, {
+tester.run('no-decided-condition switch', {
   valid: [
     'export function f(n: number) { switch (n) { case 1: case 2: return n === 1 ? 1 : 0; default: return 0; } }',
     'export function f(n: number) { switch (n) { case 1: n = 5; case 2: return n === 2 ? 1 : 0; } return 0; }',

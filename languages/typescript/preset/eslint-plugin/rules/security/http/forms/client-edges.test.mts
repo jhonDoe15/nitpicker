@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { missing, timeoutRule as rule } from './test-support/timeout-rule.mts';
+import { missing } from './test-support/timeout-rule.mts';
 
 function superagent(body: string): string {
   return `import superagent from "superagent";\nexport async function run(url, limits, more) {\n  ${body}\n}`;
@@ -57,7 +57,7 @@ const REPORTED = [
   ],
 ] as const;
 
-typescriptRuleTester().run('require-http-timeout at the edges of each client', rule, {
+typescriptRuleTester().runWithoutFixes('require-http-timeout at the edges of each client', {
   valid: SILENT,
   invalid: REPORTED.map(([code, call]) => ({ code, errors: missing(call) })),
 });
@@ -67,7 +67,7 @@ const options = [{ fetch: 'server-code' }];
 const FILES = 'import fs from "fs";';
 const load = 'export const load = (url) => fetch(url);';
 
-typescriptRuleTester().run('require-http-timeout at the edges of server code', rule, {
+typescriptRuleTester().runWithoutFixes('require-http-timeout at the edges of server code', {
   valid: [
     `import { type Request } from "express";\nexport const load = (from: Request, url) => fetch(url);`,
     `import { Request } from "express";\nexport const load = (from: Request, url) => fetch(url);`,

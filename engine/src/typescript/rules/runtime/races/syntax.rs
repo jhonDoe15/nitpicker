@@ -1,4 +1,4 @@
-//! `syntax-nodes.mts`: the nodes under a node, and the globals a name or a member call stands for.
+//! The nodes under a node, and the globals a name or a member call stands for.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::walk;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, unwrapped};

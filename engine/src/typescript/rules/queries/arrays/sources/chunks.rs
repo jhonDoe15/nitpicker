@@ -1,4 +1,4 @@
-//! `arrays/sources/chunks.mts`: the callbacks, loops and decorated methods that get one chunk of a list at a time.
+//! The callbacks, loops and decorated methods that get one chunk of a list at a time.
 use crate::typescript::rules::security_values::{
     call_name, defs, is_function_node, member_name, resolve_constant, static_key, unwrapped,
 };

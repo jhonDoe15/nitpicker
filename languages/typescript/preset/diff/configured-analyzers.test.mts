@@ -65,7 +65,7 @@ describe('analyzer cache keys', () => {
         'languages/typescript/preset/architecture/strict-boundary-rules.mts',
         'languages/typescript/preset/architecture/strict-layout.mts',
         'languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts',
-        ...['no-dev-dependency-in-production.mts', 'package-manifest.mts', 'support-files.mts'].map(
+        ...['package-manifest.mts', 'support-files.mts'].map(
           (file) => `languages/typescript/preset/eslint-plugin/rules/dependencies/${file}`,
         ),
       ]),

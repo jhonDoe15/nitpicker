@@ -1,5 +1,5 @@
-//! `forms/superagent.mts`: a superagent request that the function sends without a limit. A request that is returned or
-//! handed on is left alone, because the receiver can still add one.
+//! A superagent request that the function sends without a limit. A request that is returned or handed on is left
+//! alone, because the receiver can still add one.
 use crate::typescript::rules::module_values::{Bindings, imported_function};
 use crate::typescript::rules::security_values::{member_name, variable_of};
 use crate::typescript::rules::support::nodes::is_declarator_id;

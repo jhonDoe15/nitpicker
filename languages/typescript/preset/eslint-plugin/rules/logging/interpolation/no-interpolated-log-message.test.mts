@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { noInterpolatedLogMessageRule, rule } from './no-interpolated-log-message.mts';
 
 const tester = typescriptRuleTester();
 const IMPORTS = {
@@ -47,7 +46,6 @@ for (const library of ['pino', 'bunyan', 'winston'] as const) {
     const banned = library === 'winston' ? BANNED : [...BANNED, ...BANNED_FIELDS_FIRST];
     tester.run(
       `no-interpolated-log-message for ${library} in ${extension}`,
-      noInterpolatedLogMessageRule({ validation: [], logger: [library] }),
       {
         valid: [...ALLOWED[library], ...COMMON_ALLOWED].map((code) => ({
           filename,
@@ -68,7 +66,6 @@ for (const library of ['pino', 'bunyan', 'winston'] as const) {
 
 tester.run(
   'no-interpolated-log-message without a logging library',
-  noInterpolatedLogMessageRule({ validation: [], logger: [] }),
   {
     valid: [
       { filename: '/repo/src/service.ts', code: `${IMPORTS.pino}log.info(\`loaded @{id}\`);` },
@@ -78,7 +75,7 @@ tester.run(
   { libraries: { validation: [], logger: [] } },
 );
 
-tester.run('no-interpolated-log-message with the libraries of the run', rule, {
+tester.run('no-interpolated-log-message with the libraries of the run', {
   valid: ['console.log(`loaded ${name}`);'],
   invalid: [],
 });

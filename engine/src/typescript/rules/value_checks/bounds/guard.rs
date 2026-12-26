@@ -1,4 +1,4 @@
-//! `guard-forms.mts` and `enclosing-unit.mts` of the flow support, with the scope lookups the three rules share.
+//! The forms of a guard and the unit around a node, with the scope lookups the three rules share.
 use crate::typescript::js_regex::JsRegex;
 use crate::typescript::rules::support::nodes::unwrap as unwrap_forms;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function};

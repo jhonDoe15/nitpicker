@@ -12,7 +12,6 @@ mod signals;
 /// Numbers, booleans and big integers, whose text holds no character a text format gives a meaning.
 const NUMERIC: u32 = type_flags::NUMBER_LIKE | type_flags::BOOLEAN_LIKE | type_flags::BIG_INT_LIKE;
 
-/// `ValueKind` of `value-kinds.mts`.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub enum ValueKind {
     Text,
@@ -100,6 +99,23 @@ impl Types {
         let kind = self.type_at(node.start(), node.end())?;
         let named = self.symbol(&kind).map(|symbol| symbol.name.clone());
         named.or_else(|| self.alias_name(&kind))
+    }
+
+    /// Whether the alias the value's type was written as, or else its symbol, is declared in one of the packages.
+    pub fn is_declared_in_package(&mut self, node: Node, packages: &[String]) -> bool {
+        let Some(kind) = self.type_at(node.start(), node.end()) else {
+            return false;
+        };
+        let declarations = if kind.alias_symbol.is_some() {
+            self.alias_symbol(&kind).map(|symbol| symbol.declarations)
+        } else {
+            self.symbol(&kind).map(|symbol| symbol.declarations.clone())
+        };
+        declarations.unwrap_or_default().iter().any(|declaration| {
+            packages
+                .iter()
+                .any(|name| declaration.contains(&format!("/node_modules/{name}/")))
+        })
     }
 
     /// Whether the value is an array or a tuple, and which; `None` where that is not known.

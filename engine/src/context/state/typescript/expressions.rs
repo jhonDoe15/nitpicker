@@ -1,3 +1,5 @@
+mod writes;
+
 use super::{Lower, ordered, written};
 use crate::context::state::facts::{Step, Value};
 use crate::typescript::rules::support::view::Node;
@@ -94,90 +96,15 @@ impl Lower<'_> {
         out.push(Step::Read(field));
     }
 
-    fn write(&mut self, node: Node, field: String, value: Value, other_instance: bool, out: &mut Vec<Step>) {
-        self.written.insert(field.clone());
-        out.push(Step::Write {
-            field,
-            line: self.line(node),
-            value,
-            other_instance,
-        });
-    }
-
-    fn assign(&mut self, node: Node, target: Node, value: Option<Node>, out: &mut Vec<Step>) {
-        if let Some(name) = target
-            .text("name")
-            .filter(|name| target.is("Identifier") && self.local(name))
-        {
-            out.push(Step::Forget(name.into_owned()));
-        }
-        let field = self.field_of(target);
-        if field.is_none() {
-            if target.flag("computed") && target.node("object").is_some_and(|it| it.is("ThisExpression")) {
-                self.reflective = true;
-            }
-            self.within(node, target, out);
-            self.expression(target, out);
-        }
-        let plain = node.text("operator").is_some_and(|it| it == "=");
-        if let Some((field, _)) = field.as_ref().filter(|_| !plain) {
-            out.push(Step::Read(field.clone()));
-        }
-        let operator = node.text("operator").unwrap_or_default();
-        let conditional = ["&&=", "||=", "??="].contains(&operator.as_ref());
-        let mut taken = Vec::new();
-        let steps = if conditional { &mut taken } else { &mut *out };
-        if let Some(value) = value {
-            self.expression(value, steps);
-        }
-        if let Some((field, other)) = field.filter(|_| !self.component) {
-            let value = value.filter(|_| plain).map_or(Value::Opaque, |value| self.value(value));
-            self.accounted.insert(target.index);
-            self.write(node, field, value, other, steps);
-        }
-        if conditional {
-            out.push(Step::Branch(taken, Vec::new()));
-        }
-    }
-
-    fn within(&mut self, node: Node, target: Node, out: &mut Vec<Step>) {
-        let mut current = target;
-        loop {
-            let holder = match current.kind() {
-                "MemberExpression" => current.node("object"),
-                kind if kind.starts_with("TS") || kind == "ParenthesizedExpression" => current.node("expression"),
-                _ => None,
-            };
-            let Some(holder) = holder else { return };
-            current = holder;
-            if let Some((field, other)) = self.field_of(current) {
-                self.accounted.insert(current.index);
-                let by = "=".to_string();
-                self.write(node, field, Value::Changed { by }, other, out);
-                return;
-            }
-        }
-    }
-
     fn call(&mut self, node: Node, out: &mut Vec<Step>) {
         let Some(callee) = node.node("callee") else { return };
         let arguments = node.nodes("arguments");
-        let name = callee.text("name").map(Cow::into_owned);
-        if let Some(field) = name
-            .as_ref()
-            .filter(|it| !self.local(it))
-            .and_then(|it| self.setters.get(it))
-            .cloned()
-        {
-            let value = arguments.first().map_or(Value::Null, |first| self.value(*first));
-            let updater = arguments
-                .first()
-                .is_some_and(|it| it.kind().ends_with("FunctionExpression"));
-            for argument in &arguments {
-                self.expression(*argument, out);
-            }
-            let value = if updater { Value::Opaque } else { value };
-            self.write(node, field, value, false, out);
+        let set = callee
+            .text("name")
+            .filter(|name| !self.local(name))
+            .and_then(|name| self.setters.get(&*name).cloned());
+        if let Some(field) = set {
+            self.set_state(node, field, out);
             return;
         }
         self.expression(callee, out);
@@ -185,35 +112,39 @@ impl Lower<'_> {
             self.expression(*argument, out);
         }
         let object = callee.node("object");
-        let property = callee
-            .node("property")
-            .and_then(|it| it.text("name"))
-            .map(Cow::into_owned);
-        let on_this = object.is_some_and(|it| it.is("ThisExpression"));
-        if object.is_some_and(|it| self.source(it) == "Object") && property.as_deref() == Some("assign") {
+        let property = callee.node("property").and_then(|it| it.text("name"));
+        let property = property.as_deref();
+        if object.is_some_and(|it| self.source(it) == "Object") && property == Some("assign") {
             self.reflective |= arguments.first().is_some_and(|it| it.is("ThisExpression"));
         }
-        let arity = arguments.len();
-        let own = if object.is_some_and(|it| it.is("Super")) && !self.foreign {
-            property.as_ref().map(|it| format!("super.{it}/{arity}"))
-        } else if on_this && !self.foreign {
-            property.as_ref().map(|it| format!("{it}/{arity}"))
-        } else {
-            name.filter(|it| self.functions.contains(it))
-                .map(|it| format!("{it}/{arity}"))
-        };
-        let harmless = property.as_deref().is_some_and(|it| HARMLESS.contains(&it));
+        let own = self
+            .own_function(callee)
+            .map(|name| format!("{name}/{}", arguments.len()));
+        let harmless = property.is_some_and(|it| HARMLESS.contains(&it));
         out.push(Step::Call {
             may_throw: own.is_some() || !harmless,
             own,
         });
-        let mutated = object.and_then(|object| self.field_of(object));
-        if let Some(object) = object.filter(|_| mutated.is_some()) {
-            self.accounted.insert(object.index);
+        let Some((object, (field, other))) = object.and_then(|object| Some((object, self.field_of(object)?))) else {
+            return;
+        };
+        self.accounted.insert(object.index);
+        if let Some(by) = property.filter(|it| MUTATING.contains(it)) {
+            self.write(node, field, Value::Changed { by: by.to_string() }, other, out);
         }
-        let by = property.filter(|it| MUTATING.contains(&it.as_str()));
-        if let (Some((field, other)), Some(by)) = (mutated, by) {
-            self.write(node, field, Value::Changed { by }, other, out);
+    }
+
+    /// The function or method of the owner that a call names.
+    fn own_function(&self, callee: Node) -> Option<String> {
+        let object = callee.node("object").filter(|_| !self.foreign);
+        let property = || callee.node("property")?.text("name").map(Cow::into_owned);
+        match object.map(|it| it.kind()) {
+            Some("Super") => property().map(|name| format!("super.{name}")),
+            Some("ThisExpression") => property(),
+            _ => callee
+                .text("name")
+                .map(Cow::into_owned)
+                .filter(|name| self.functions.contains(name)),
         }
     }
 
@@ -223,31 +154,49 @@ impl Lower<'_> {
         }
     }
 
+    fn computed(&mut self, node: Node, name: &str, out: &mut Vec<Step>) {
+        if node.flag("computed") {
+            self.part(node, name, out);
+        }
+    }
+
+    fn name(&mut self, node: Node, out: &mut Vec<Step>) {
+        let name = node.text("name").unwrap_or_default().into_owned();
+        if !self.component || self.local(&name) {
+            return;
+        }
+        if self.fields.contains(&name) {
+            self.read(node, name, out);
+        } else if let Some(field) = self.setters.get(&name) {
+            self.passed.insert(field.clone());
+        }
+    }
+
+    fn ternary(&mut self, node: Node, out: &mut Vec<Step>) {
+        let parts = ["test", "consequent", "alternate"].map(|it| node.node(it));
+        let [Some(test), Some(then), Some(otherwise)] = parts else {
+            return;
+        };
+        self.expression(test, out);
+        let mut yes = vec![Step::Assume(self.checks(test, true))];
+        let mut no = vec![Step::Assume(self.checks(test, false))];
+        self.expression(then, &mut yes);
+        self.expression(otherwise, &mut no);
+        out.push(Step::Branch(yes, no));
+    }
+
     pub(super) fn expression(&mut self, node: Node, out: &mut Vec<Step>) {
         match node.kind() {
-            "Identifier" => {
-                let name = node.text("name").unwrap_or_default().into_owned();
-                if self.component && !self.local(&name) {
-                    if self.fields.contains(&name) {
-                        self.read(node, name, out);
-                    } else if let Some(field) = self.setters.get(&name) {
-                        self.passed.insert(field.clone());
-                    }
-                }
-            }
+            "Identifier" => self.name(node, out),
             "MemberExpression" => match self.field_of(node) {
                 Some((field, false)) if !self.component => self.read(node, field, out),
                 _ => {
                     self.part(node, "object", out);
-                    if node.flag("computed") {
-                        self.part(node, "property", out);
-                    }
+                    self.computed(node, "property", out);
                 }
             },
             "Property" => {
-                if node.flag("computed") {
-                    self.part(node, "key", out);
-                }
+                self.computed(node, "key", out);
                 self.part(node, "value", out);
             }
             "AssignmentExpression" => {
@@ -268,10 +217,11 @@ impl Lower<'_> {
                 out.push(Step::Branch(skipped, Vec::new()));
             }
             "NewExpression" => {
-                node.nodes("arguments")
-                    .into_iter()
-                    .for_each(|it| self.expression(it, out));
-                let may_throw = !node.nodes("arguments").is_empty();
+                let arguments = node.nodes("arguments");
+                let may_throw = !arguments.is_empty();
+                for argument in arguments {
+                    self.expression(argument, out);
+                }
                 out.push(Step::Call { own: None, may_throw });
             }
             "AwaitExpression" | "YieldExpression" => {
@@ -279,22 +229,14 @@ impl Lower<'_> {
                 out.push(Step::Suspend);
             }
             "ArrowFunctionExpression" | "FunctionExpression" => self.later(node, None),
-            "ConditionalExpression" => {
-                let parts = ["test", "consequent", "alternate"].map(|it| node.node(it));
-                if let [Some(test), Some(then), Some(otherwise)] = parts {
-                    self.expression(test, out);
-                    let mut yes = vec![Step::Assume(self.checks(test, true))];
-                    let mut no = vec![Step::Assume(self.checks(test, false))];
-                    self.expression(then, &mut yes);
-                    self.expression(otherwise, &mut no);
-                    out.push(Step::Branch(yes, no));
+            "ConditionalExpression" => self.ternary(node, out),
+            kind if kind.starts_with("TS") => self.part(node, "expression", out),
+            "ClassExpression" => {}
+            _ => {
+                for child in ordered(node) {
+                    self.expression(child, out);
                 }
             }
-            kind if kind.starts_with("TS") => {
-                self.part(node, "expression", out);
-            }
-            "ClassExpression" => {}
-            _ => ordered(node).into_iter().for_each(|child| self.expression(child, out)),
         }
     }
 }

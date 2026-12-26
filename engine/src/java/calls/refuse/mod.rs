@@ -1,4 +1,5 @@
 mod family;
+mod names;
 
 pub use family::{Families, families};
 
@@ -11,93 +12,9 @@ use crate::java::types::index::simple_name;
 use crate::java::types::model::ClassInfo;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
+use names::{CLOSERS, HARMLESS, MARSHAL_CALLBACKS, OF_OBJECT, PERSISTED, SERIALIZATION, STEREOTYPES};
 use std::collections::HashMap;
 use tree_sitter::Node;
-
-const HARMLESS: &[&str] = &[
-    "Async",
-    "Beta",
-    "CacheEvict",
-    "CachePut",
-    "Cacheable",
-    "Caching",
-    "CanIgnoreReturnValue",
-    "CheckForNull",
-    "CheckReturnValue",
-    "Contract",
-    "Deprecated",
-    "FunctionalInterface",
-    "Generated",
-    "Immutable",
-    "Modifying",
-    "NonNull",
-    "Nonnull",
-    "NotNull",
-    "NotThreadSafe",
-    "Nullable",
-    "PostAuthorize",
-    "PreAuthorize",
-    "Pure",
-    "Query",
-    "Retryable",
-    "SafeVarargs",
-    "SuppressWarnings",
-    "ThreadSafe",
-    "Transactional",
-    "VisibleForTesting",
-];
-const STEREOTYPES: &[&str] = &[
-    "AllArgsConstructor",
-    "Component",
-    "ConditionalOnMissingBean",
-    "ConditionalOnProperty",
-    "Configuration",
-    "Controller",
-    "ControllerAdvice",
-    "Data",
-    "DependsOn",
-    "DependsOnDatabaseInitialization",
-    "Embeddable",
-    "Entity",
-    "Getter",
-    "Lazy",
-    "MappedSuperclass",
-    "Mapper",
-    "NoArgsConstructor",
-    "Order",
-    "Primary",
-    "Profile",
-    "Qualifier",
-    "Repository",
-    "RequestMapping",
-    "RequiredArgsConstructor",
-    "RestController",
-    "RestControllerAdvice",
-    "Scope",
-    "Service",
-    "Setter",
-    "Slf4j",
-    "Table",
-    "Transactional",
-    "Validated",
-    "Value",
-    "XmlRootElement",
-];
-const CLOSERS: &[&str] = &["close", "shutdown"];
-const SERIALIZATION: &[&str] = &[
-    "writeObject",
-    "readObject",
-    "readObjectNoData",
-    "writeReplace",
-    "readResolve",
-];
-const OF_OBJECT: &[(&str, usize)] = &[
-    ("equals", 1),
-    ("hashCode", 0),
-    ("toString", 0),
-    ("clone", 0),
-    ("finalize", 0),
-];
 
 pub type Subclasses = HashMap<String, Vec<String>>;
 
@@ -186,9 +103,6 @@ fn calling(resolver: &Resolver, declaration: Node) -> bool {
     })
 }
 
-const PERSISTED: &[&str] = &["Embeddable", "Entity", "MappedSuperclass"];
-const MARSHAL_CALLBACKS: &[&str] = &["afterMarshal", "afterUnmarshal", "beforeMarshal", "beforeUnmarshal"];
-
 fn annotated(resolver: &Resolver, declaration: Node, names: &[&str]) -> bool {
     resolver
         .annotation_names(declaration)
@@ -208,69 +122,81 @@ fn accessor(method: &Method, persisted: bool) -> bool {
         && (((after("get") || after("is")) && method.parameters == 0) || (after("set") && method.parameters == 1))
 }
 
-pub fn declaration(
-    project: &JavaProject,
-    request: &Request,
-    unit: &Unit,
-    resolver: &Resolver,
-    subclasses: &Subclasses,
-    method: &Method,
-) -> Option<&'static str> {
-    let node = method.node;
-    let private = has_modifier(node, "private");
-    if let Some(reason) = dispatch(project, subclasses, method) {
-        return Some(reason);
+/// A method and what it takes to tell whether calls to it can be missed.
+pub struct Declaration<'a, 't> {
+    pub project: &'a JavaProject,
+    pub request: &'a Request<'a>,
+    pub unit: &'a Unit,
+    pub resolver: &'a Resolver<'a>,
+    pub subclasses: &'a Subclasses,
+    pub method: &'a Method<'a, 't>,
+}
+
+impl Declaration<'_, '_> {
+    pub fn reason(&self) -> Option<&'static str> {
+        let Declaration { project, method, .. } = self;
+        let node = method.node;
+        if let Some(reason) = dispatch(project, self.subclasses, method) {
+            return Some(reason);
+        }
+        if annotated_override(self.resolver, node) && !overriding(project, method) {
+            return Some("overrides");
+        }
+        if unfamiliar(self.resolver, node) {
+            return Some("annotated");
+        }
+        if self.request.published.contains(&self.unit.relative) && visible(node, method.info.is_interface) {
+            return Some("published");
+        }
+        if self.request.entries.contains(&self.unit.relative) || self.named_entry() || self.called_through_type() {
+            return Some("called by a framework or tool");
+        }
+        accessor(method, self.within(PERSISTED)).then_some("bean accessor")
     }
-    let marked = resolver
-        .annotation_names(node)
-        .iter()
-        .any(|name| name.ends_with("Override"));
-    if marked && !overriding(project, method) {
-        return Some("overrides");
+
+    /// Whether a tool calls the method by its name.
+    fn named_entry(&self) -> bool {
+        let Method { node, info, name, .. } = *self.method;
+        let tested = || {
+            let lineage = self.project.index.lineage(&info.name);
+            lineage.iter().any(|ancestor| ancestor == "junit.framework.TestCase")
+        };
+        MARSHAL_CALLBACKS.contains(&name)
+            || (name == "main" && has_modifier(node, "static"))
+            || (SERIALIZATION.contains(&name) && has_modifier(node, "private"))
+            || (name.starts_with("test") && tested())
     }
-    if unfamiliar(resolver, node) {
-        return Some("annotated");
+
+    /// Whether an annotation on a type around it says that a framework calls the method.
+    fn called_through_type(&self) -> bool {
+        let Method {
+            node, name, parameters, ..
+        } = *self.method;
+        if has_modifier(node, "private") {
+            return false;
+        }
+        let closer = parameters == 0 && CLOSERS.contains(&name);
+        let written = node.child_by_field_name("body").is_some();
+        types_around(node).any(|at| calling(self.resolver, at))
+            || (closer && self.within(STEREOTYPES))
+            || (written && self.within(&["Mapper"]))
     }
-    if request.published.contains(&unit.relative) && visible(node, method.info.is_interface) {
-        return Some("published");
+
+    fn within(&self, names: &[&str]) -> bool {
+        types_around(self.method.node).any(|at| annotated(self.resolver, at, names))
     }
-    let mut enclosing = Vec::new();
-    let mut current = Some(node);
-    while let Some(at) = current {
-        enclosing.push(at);
-        current = crate::engine::source::parent(at);
-    }
-    let types = || {
-        enclosing
-            .iter()
-            .skip(1)
-            .filter(|at| at.kind().ends_with("_declaration"))
-    };
-    let closer = method.parameters == 0 && CLOSERS.contains(&method.name);
-    let framework = types().any(|at| calling(resolver, *at) || (closer && annotated(resolver, *at, STEREOTYPES)));
-    let written = node.child_by_field_name("body").is_some() && !private;
-    let generated = written && types().any(|at| annotated(resolver, *at, &["Mapper"]));
-    let called_back = MARSHAL_CALLBACKS.contains(&method.name);
-    let persisted = types().any(|at| annotated(resolver, *at, PERSISTED));
-    let launched = method.name == "main" && has_modifier(node, "static");
-    let tested = method.name.starts_with("test")
-        && project
-            .index
-            .lineage(&method.info.name)
-            .iter()
-            .any(|ancestor| ancestor == "junit.framework.TestCase");
-    let serialized = private && SERIALIZATION.contains(&method.name);
-    if request.entries.contains(&unit.relative)
-        || launched
-        || tested
-        || serialized
-        || called_back
-        || generated
-        || (framework && !private)
-    {
-        return Some("called by a framework or tool");
-    }
-    accessor(method, persisted).then_some("bean accessor")
+}
+
+fn types_around(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+    std::iter::successors(crate::engine::source::parent(node), |at| {
+        crate::engine::source::parent(*at)
+    })
+    .filter(|at| at.kind().ends_with("_declaration"))
+}
+
+fn annotated_override(resolver: &Resolver, node: Node) -> bool {
+    let names = resolver.annotation_names(node);
+    names.iter().any(|name| name.ends_with("Override"))
 }
 
 pub fn link(mut table: Table, found: Vec<Found>, mentioned: &HashMap<&str, &'static str>) -> Facts {

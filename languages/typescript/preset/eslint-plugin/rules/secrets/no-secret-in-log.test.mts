@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-secret-in-log.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
 
 const logged = (name: string) => ({ messageId: 'secretInLog', data: { name: `\`${name}\`` } });
 
-tester.run('no-secret-in-log', rule, {
+tester.run('no-secret-in-log', {
   valid: [
     'logger.info("token refreshed");',
     'logger.info({ hasToken: true });',
@@ -65,7 +64,7 @@ tester.run('no-secret-in-log', rule, {
   ].map((test) => ({ filename, ...test })),
 });
 
-tester.run('no-secret-in-log: values returned by calls on calls', rule, {
+tester.run('no-secret-in-log: values returned by calls on calls', {
   valid: ['logger.info(mask().hide(token));'],
   invalid: [],
 });

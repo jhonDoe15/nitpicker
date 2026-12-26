@@ -1,4 +1,4 @@
-//! `imported-names.mts` of the ESLint plugin: the names a file binds to a set of modules, by import, `require`,
+//! The names a file binds to a set of modules, by import, `require`,
 //! `import x = require()` or `await import()`, and the module function a callee calls through those names, aliases
 //! and `bind` included.
 use crate::typescript::rules::handlers::walk::first_def;

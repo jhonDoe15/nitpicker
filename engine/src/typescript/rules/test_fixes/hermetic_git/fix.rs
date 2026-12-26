@@ -1,5 +1,5 @@
-//! `hermeticFix` of `hermetic-git-fix.mts`: the `env` option added to the options object, or the missing git
-//! variables added to the `env` object written in place. An inherited `process.env` loses its `GIT_` variables.
+//! The `env` option added to the options object, or the missing git variables added to the `env` object written in
+//! place. An inherited `process.env` loses its `GIT_` variables.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{adding_property, is_plain_object, key_name};

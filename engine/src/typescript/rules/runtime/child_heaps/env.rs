@@ -1,4 +1,4 @@
-//! `optionValue` of `process-options.mts` and `envKeys` of `child-calls.mts`: the environment a call hands to a child.
+//! The environment a call hands to a child.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::calls::option_lookup::is_nothing;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;

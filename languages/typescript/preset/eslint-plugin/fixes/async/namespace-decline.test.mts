@@ -1,8 +1,7 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { declines, FS } from './test-support/sync-fs-cases.mts';
 
-typescriptRuleTester().run('no-sync-node-api-in-async: namespace fs declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: namespace fs declines', {
   valid: [],
   invalid: [
     declines(
@@ -47,6 +46,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: namespace fs declines', r
     declines(`${FS}export async function p(x: string) { return fs['readFileSync'](x); }`),
     declines(`${FS}export async function p(x: string) { return fs.realpathSync.native(x); }`),
     declines(`${FS}export async function p(x: string[]) { return fs.readFileSync(...x); }`),
+    declines(`${FS}export async function p() { return (fs.readFileSync)('a'); }`),
     declines(`${FS}export async function p(x: string) { return fs.readFileSync?.(x); }`),
     declines(`${FS}export async function p(x: string) { return fs.readFileSync<string>(x); }`),
     declines(

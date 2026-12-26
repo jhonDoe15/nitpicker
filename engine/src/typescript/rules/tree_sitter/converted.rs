@@ -1,4 +1,4 @@
-//! `converted-trees.mts`: a walk over a tree the project built itself, which holds no parser error nodes.
+//! A walk over a tree the project built itself, which holds no parser error nodes.
 use super::{grammar_packages_in_source, is_tree_sitter_binding};
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::declared::Module;

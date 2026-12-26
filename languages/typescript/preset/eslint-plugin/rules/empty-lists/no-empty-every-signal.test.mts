@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-empty-every-signal.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-empty-every-');
 afterAll(cleanup);
@@ -13,7 +12,7 @@ function found(list: string) {
   return [{ messageId: 'emptyEvery', data: { list } }];
 }
 
-tester.run('no-empty-every-signal', rule, {
+tester.run('no-empty-every-signal', {
   valid: [
     'export function f(tools: Tool[]) { const allCancelled = tools.length > 0 && tools.every((t) => t.status === ' +
       '"x"); return allCancelled; }',

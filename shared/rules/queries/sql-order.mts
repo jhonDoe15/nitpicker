@@ -4,7 +4,7 @@ import { DYNAMIC } from '../security/sql-text.mts';
 
 const PAGE = 'page';
 
-export const AGGREGATE_GAP = 'aggregate';
+const AGGREGATE_GAP = 'aggregate';
 
 export type SqlOrderGap = {
   kind: typeof PAGE | typeof AGGREGATE_GAP;

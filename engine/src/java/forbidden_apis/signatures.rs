@@ -118,50 +118,51 @@ fn add(signatures: &mut Signatures, classes: &Classes, line: &str, reading: &Rea
         Some(message) => format!("{signature} [{message}]"),
         None => signature.to_string(),
     };
-    let (class, member) = signature
-        .split_once('#')
-        .map_or((signature, None), |(class, member)| (class, Some(member)));
+    let class = signature.split_once('#').map_or(signature, |(class, _)| class);
     if class.contains(['*', '?']) {
         return Err(format!("class patterns are not read: {signature}"));
     }
-    let internal = class.replace('.', "/");
-    let Some(meta) = classes.meta(&internal) else {
+    let Some(meta) = classes.meta(&class.replace('.', "/")) else {
         if reading.ignore_missing_classes {
             return Ok(());
         }
         return unresolved(reading, &format!("Class '{class}' not found on classpath"), signature);
     };
-    let Some(member) = member else {
-        signatures.classes.insert(meta.name.to_string(), printout);
-        return Ok(());
-    };
-    let Some(open) = member.find('(') else {
-        if !meta.has_field(member) {
-            return unresolved(reading, "Field not found", signature);
+    match signature.split_once('#') {
+        None => {
+            signatures.classes.insert(meta.name.to_string(), printout);
         }
-        signatures.put_field(&meta.name, member, &printout);
-        return Ok(());
-    };
+        Some((_, method)) if method.contains('(') => {
+            let (name, wanted) = method_of(signature, method)?;
+
+            let found: Vec<_> = meta
+                .methods_named(&name)
+                .filter(|desc| wanted.as_deref().is_none_or(|wanted| argument_part(desc) == wanted))
+                .collect();
+            if found.is_empty() {
+                return unresolved(reading, "Method not found", signature);
+            }
+            for desc in found {
+                signatures.put_method(&meta.name, &name, desc, &printout);
+            }
+        }
+        Some((_, field)) if meta.has_field(field) => signatures.put_field(&meta.name, field, &printout),
+        Some(_) => return unresolved(reading, "Field not found", signature),
+    }
+    Ok(())
+}
+
+/// The name of a method signature and the argument types it wants, `None` for any.
+fn method_of(signature: &str, member: &str) -> Parsed<(String, Option<String>)> {
+    let open = member.find('(').ok_or("invalid method signature")?;
     if open == 0 {
         return Err(format!("Invalid method signature (method name missing): {signature}"));
     }
-    let (name, wanted) = if wildcard(&member[open..]) {
-        (member[..open].trim().to_string(), None)
-    } else {
-        let (name, arguments) = arguments_of(member)?;
-        (name, Some(arguments.concat()))
-    };
-    let found: Vec<_> = meta
-        .methods_named(&name)
-        .filter(|desc| wanted.as_deref().is_none_or(|wanted| argument_part(desc) == wanted))
-        .collect();
-    if found.is_empty() {
-        return unresolved(reading, "Method not found", signature);
+    if wildcard(&member[open..]) {
+        return Ok((member[..open].trim().to_string(), None));
     }
-    for desc in found {
-        signatures.put_method(&meta.name, &name, desc, &printout);
-    }
-    Ok(())
+    let (name, arguments) = arguments_of(member)?;
+    Ok((name, Some(arguments.concat())))
 }
 
 pub fn parse(text: &str, classes: &Classes) -> Parsed<Signatures> {

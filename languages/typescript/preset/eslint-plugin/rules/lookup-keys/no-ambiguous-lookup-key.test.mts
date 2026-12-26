@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-ambiguous-lookup-key.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-lookup-keys-');
 afterAll(cleanup);
@@ -14,7 +13,7 @@ function body(code: string) {
   return `${HEADER}export function run(${params}) {\n${code}\n}`;
 }
 
-tester.run('no-ambiguous-lookup-key', rule, {
+tester.run('no-ambiguous-lookup-key', {
   valid: [
     `let x = 1; export const y = \`\${x}-\${x}\`;`,
     body('cells.set(JSON.stringify([row, col]), 1);'),
@@ -63,7 +62,7 @@ tester.run('no-ambiguous-lookup-key', rule, {
   ].map((code) => typed(code, ERROR)),
 });
 
-tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, {
+tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', {
   valid: [
     body('cells.set(`${row}\\0${col}`, 1);'),
     body('seen.add([row, col].join("\\0"));'),
@@ -111,7 +110,7 @@ tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, 
   ].map((code) => typed(code, [{ messageId: 'ambiguousKey' }])),
 });
 
-typescriptRuleTester().run('no-ambiguous-lookup-key without types', rule, {
+typescriptRuleTester().run('no-ambiguous-lookup-key without types', {
   valid: [{ code: 'const groups = {}; groups[`${row}/${col}`] = 1;' }],
   invalid: [],
 });
@@ -143,7 +142,7 @@ function path(step: string, reader: string): string {
   return `${step}\n${reader}\n${CALLS}`;
 }
 
-tester.run('no-ambiguous-lookup-key on paths that their readers split', rule, {
+tester.run('no-ambiguous-lookup-key on paths that their readers split', {
   valid: [
     path(STEP, ROOTS),
     path(STEP, ROOTS.replace('[...flags]', '[...flags.keys()]').replace('[key]', 'key')),

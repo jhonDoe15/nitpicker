@@ -1,4 +1,4 @@
-use super::declared::Table;
+use super::declared::{Declared, Table};
 use super::{Request, Unit, uses, values};
 use crate::context::calls::{Call, LibraryCall};
 use crate::engine::nodes::sitter::code_children;
@@ -114,33 +114,34 @@ fn owners(site: &Site, object: Option<Node>, node: Node) -> Option<Vec<String>> 
     }
 }
 
-fn refuse(
-    site: &Site,
-    found: &mut Found,
-    name: &str,
+/// The methods a use may mean when it does not say which: by name, number of arguments and the types it may be on.
+struct Meant<'a> {
+    name: &'a str,
     count: Option<usize>,
-    owners: Option<&[String]>,
-    reason: &'static str,
-) {
-    if site.table.named(name).is_empty()
-        || !found
-            .asked
-            .insert((name.to_string(), count, owners.map(<[String]>::to_vec), reason))
-    {
-        return;
+    owners: Option<Vec<String>>,
+}
+
+impl Meant<'_> {
+    fn refuse(self, site: &Site, found: &mut Found, reason: &'static str) {
+        let named = site.table.named(self.name);
+        let question = (self.name.to_string(), self.count, self.owners.clone(), reason);
+        if named.is_empty() || !found.asked.insert(question) {
+            return;
+        }
+        let possible = named
+            .iter()
+            .copied()
+            .filter(|at| self.fits(site, &site.table.list[*at]));
+        found.refused.extend(possible.map(|at| (at, reason)));
     }
-    let fits = |at: &usize| {
-        let declared = &site.table.list[*at];
-        let arity = count.is_none_or(|count| {
+
+    fn fits(&self, site: &Site, declared: &Declared) -> bool {
+        let arity = self.count.is_none_or(|count| {
             declared.erased.len() == count || (declared.varargs && count + 1 >= declared.erased.len())
         });
-        arity
-            && owners
-                .as_ref()
-                .is_none_or(|owners| owners.iter().any(|owner| related(site, owner, &declared.class)))
-    };
-    let possible = site.table.named(name).iter().copied().filter(fits);
-    found.refused.extend(possible.map(|at| (at, reason)));
+        let owned = |owners: &Vec<String>| owners.iter().any(|owner| related(site, owner, &declared.class));
+        arity && self.owners.as_ref().is_none_or(owned)
+    }
 }
 
 fn library(site: &Site, resolved: &expr::Call, constructs: bool, call: impl FnOnce() -> Call) -> Option<LibraryCall> {
@@ -171,16 +172,12 @@ fn invocation(site: &Site, node: Node, found: &mut Found) {
     };
     let name = site.unit.file.text_of(name);
     let Some(resolved) = site.resolver.resolve_call(node) else {
-        let count = code_children(arguments).len();
-        let owners = owners(site, node.field("object"), node);
-        refuse(
-            site,
-            found,
+        let meant = Meant {
             name,
-            Some(count),
-            owners.as_deref(),
-            "a call to it does not resolve",
-        );
+            count: Some(code_children(arguments).len()),
+            owners: owners(site, node.field("object"), node),
+        };
+        meant.refuse(site, found, "a call to it does not resolve");
         return;
     };
     let erased: Vec<String> = resolved.method.parameters.iter().map(Type::name).collect();
@@ -213,7 +210,12 @@ fn reference(site: &Site, node: Node, found: &mut Found) {
         Type::Class(owner, _) => Some(vec![owner]),
         _ => None,
     });
-    refuse(site, found, name, None, owners.as_deref(), "used as a value");
+    let meant = Meant {
+        name,
+        count: None,
+        owners,
+    };
+    meant.refuse(site, found, "used as a value");
 }
 
 fn record_pattern(site: &Site, node: Node, found: &mut Found) {

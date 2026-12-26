@@ -1,4 +1,4 @@
-//! The steps of a cleanup block: the release calls and the state resets. Ported from `cleanup-steps.mts`.
+//! The steps of a cleanup block: the release calls and the state resets.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::view::Node;

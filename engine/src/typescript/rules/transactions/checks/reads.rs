@@ -1,5 +1,5 @@
-//! `check-then-write.mts`: the plain reads of a function, and the write a read decides: under a condition on the
-//! read's result, and not made atomic by its own text.
+//! The plain reads of a function, and the write a read decides: under a condition on the read's result, and not made
+//! atomic by its own text.
 use super::super::branches::ends_in_exit;
 use super::super::clients::opener_callback;
 use super::super::units::{OrmCall, in_held_transaction};

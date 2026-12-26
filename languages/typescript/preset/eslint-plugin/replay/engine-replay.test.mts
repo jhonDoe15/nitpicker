@@ -5,8 +5,7 @@ import * as tsParser from '@typescript-eslint/parser';
 import { Linter, type Rule } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
-import { engineCovers, replayedByEngine } from './engine-replay.mts';
-import { nitpickerRulesNamed, pluginRule, ruleModulesNamed } from '../plugin-rules.mts';
+import { answeredByEngine, engineCovers, replayedByEngine } from './engine-replay.mts';
 import { handBackKey, writeReplay } from './replay-file.mts';
 
 let folder: string;
@@ -16,6 +15,7 @@ beforeAll(() => {
   const file = path.join(folder, 'replay.jsonl');
   writeReplay(file, {
     file: ['a.ts', 'b.ts'],
+    ownFile: ['a.ts'],
     rule: ['asked', 'typed', 'handed'],
     typedFile: ['a.ts'],
     typedRule: ['typed'],
@@ -143,31 +143,37 @@ describe('rules replayed from the engine', () => {
   });
 });
 
-describe('plugin rule modules', () => {
-  const ENGINE_RULE = 'no-silent-catch';
-
-  it('loads the modules of the named rules and refuses a name that is not a rule', async () => {
-    const modules = await ruleModulesNamed([ENGINE_RULE]);
-
-    expect(Object.keys(modules)).toEqual([ENGINE_RULE]);
-    await expect(ruleModulesNamed(['not-a-rule'])).rejects.toThrow(
-      'not-a-rule is not a nitpicker rule',
+describe('rules that only the engine knows', () => {
+  const meta = { messages: { plain: 'plain' } };
+  const linted = (ruleId: string, file: string) =>
+    new Linter({ cwd: folder }).verify(
+      'const value = 1;\n',
+      [
+        {
+          files: ['**/*.ts'],
+          plugins: { own: { rules: { rule: answeredByEngine(ruleId, meta, () => true) } } },
+          rules: { 'own/rule': 'error' },
+        },
+      ],
+      path.join(folder, file),
     );
-    await expect(ruleModulesNamed(['toString'])).rejects.toThrow(
-      'toString is not a nitpicker rule',
-    );
+
+  it('replays what the engine found in a file it was asked about', () => {
+    expect(linted('asked', 'a.ts').map(({ message }) => message)).toEqual([
+      'plain',
+      'holds',
+      'fails',
+      'half',
+      'empty',
+    ]);
   });
 
-  it('replays only the rules the engine runs and refuses what is not a rule module', async () => {
-    const module = (await ruleModulesNamed([ENGINE_RULE]))[ENGINE_RULE];
-    const [, replayed] = pluginRule(ENGINE_RULE, module);
-    const [, kept] = pluginRule('not-an-engine-rule', module);
-
-    expect(replayed === module).toBe(false);
-    expect(kept).toBe(module);
-    expect(() => pluginRule('broken', 5)).toThrow(
-      'The nitpicker rule broken is not an ESLint rule module.',
+  it.each([
+    ['asked', 'b.ts'],
+    ['not-asked', 'a.ts'],
+  ])('refuses to call %s clean on %s when the engine was not asked', (ruleId, file) => {
+    expect(() => linted(ruleId, file)).toThrow(
+      `${ruleId} runs on nitpicker's engine, which was not asked about ${file}`,
     );
-    expect(Object.keys(await nitpickerRulesNamed([ENGINE_RULE]))).toEqual([ENGINE_RULE]);
   });
 });

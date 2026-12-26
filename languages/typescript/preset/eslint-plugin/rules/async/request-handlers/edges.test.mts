@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-sync-node-api-in-async.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import { readFileSync } from 'node:fs';";
@@ -13,7 +12,7 @@ const typed = (code: string) => `${FS}\n${code}`;
 const silent = (code: string) => code;
 const flagged = (code: string) => ({ code, errors: 1 });
 
-tester.run('no-sync-node-api-in-async: what a followed function keeps', rule, {
+tester.run('no-sync-node-api-in-async: what a followed function keeps', {
   valid: [
     silent(handled(`const cache = new Map();\nconst load = () => { cache.set('a', ${READ}); };`)),
     silent(handled(`class Store { load() {} }\nfunction load() { this.text = ${READ}; }`)),
@@ -24,7 +23,7 @@ tester.run('no-sync-node-api-in-async: what a followed function keeps', rule, {
   ],
 });
 
-tester.run('no-sync-node-api-in-async: how a handler type is written', rule, {
+tester.run('no-sync-node-api-in-async: how a handler type is written', {
   valid: [
     typed(`import express from 'express';
 export function page(a: express.core.Request, b: express.core.Response) { return ${READ}; }`),

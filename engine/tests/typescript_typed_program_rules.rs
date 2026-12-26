@@ -1,7 +1,7 @@
 //! Runs the rules that learn a convention from the whole program on fixture projects, one compiler program per
-//! subproject (its own `tsconfig.json`), and compares with what the ESLint-plugin rules reported for the same files
-//! with the JavaScript compiler. Every file of a subproject feeds the rule's index; the files named `case-` are linted.
-//! A `libraries` folder of a subproject becomes its `node_modules`.
+//! subproject (its own `tsconfig.json`), and compares with what the ESLint version of the rules reported for the same
+//! files with the JavaScript compiler. Every file of a subproject feeds the rule's index; the files named `case-` are
+//! linted. A `libraries` folder of a subproject becomes its `node_modules`.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

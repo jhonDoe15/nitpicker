@@ -1,79 +1,66 @@
-import { typescriptRuleTester, ruleModule } from '../../test-support/rule-tester.mts';
-import { rule as noBranchInCompositionRoot } from '../boundaries/no-branch-in-composition-root.mts';
-import { rule as noHandwrittenBoundaryGuard } from '../boundaries/no-handwritten-boundary-guard.mts';
-import { rule as noManagedResource } from '../boundaries/no-managed-resource-construction-outside-composition-roots.mts';
-import { rule as noSelfRecursion } from '../control/no-self-recursion.mts';
-import { rule as noUnknownInDomain } from '../boundaries/no-unknown-in-domain.mts';
-import { rule as noUnvalidatedSchemaField } from '../boundaries/no-unvalidated-schema-field.mts';
-import { rule as preserveErrorCause } from '../errors/preserve-error-cause.mts';
-import { rule as reportModuleLoadEffects } from '../modules/report-module-load-effects.mts';
-import { withoutFixes } from '../../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const root = '/repo/src/main/composition-root.ts';
 
-tester.run(
-  'preserve-error-cause for Error subclasses',
-  withoutFixes(ruleModule(preserveErrorCause)),
-  {
-    valid: [
-      'try { run(); } catch (error) { throw new AppError("failed", { cause: error }); }',
-      'try { run(); } catch (error) { throw new AppError("failed", 500, { cause: error }); }',
-      'try { run(); } catch (error) { throw new WrapError("failed", error); }',
-      'try { run(); } catch { return new AppError("failed"); }',
-      'try { run(); } catch (error) { const failure = new AppError("failed", { cause: error }); throw failure; }',
-      'try { run(); } catch (error) { return Promise.reject(new AppError("failed", { cause: error })); }',
-      'try { run(); } catch (error) { const failure = new AppError("failed"); return failure; }',
-      'try { run(); } catch (error) { throw new Wrapper(String(error)); }',
-      'try { run(); } catch (error) { throw new AggregateError([error, other], "run and close failed"); }',
-      'try { run(); } catch (error) { const cause = error; throw new AppError("bad", { cause }); }',
-    ],
-    invalid: [
-      {
-        code: 'try { run(); } catch (error) { throw new AggregateError([other], "failed"); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { const cause = String(error); throw new AppError("bad", { cause: other }); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { throw new AppError(String(error)); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { throw new AppError(`bad ${error instanceof Error ? error.message : "x"}`); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { throw new TypeError(String(error), { cause: other }); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { throw new Error(String(error)); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { log(error); throw new AppError("range"); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch { throw new AppError("failed"); }',
-        errors: [{ messageId: 'bindingLess' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { log(error); const failure = new AppError("failed"); throw failure; }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-      {
-        code: 'try { run(); } catch (error) { log(error); return Promise.reject(new AppError("failed")); }',
-        errors: [{ messageId: 'lostCause' }],
-      },
-    ],
-  },
-);
+tester.runWithoutFixes('preserve-error-cause for Error subclasses', {
+  valid: [
+    'try { run(); } catch (error) { throw new AppError("failed", { cause: error }); }',
+    'try { run(); } catch (error) { throw new AppError("failed", 500, { cause: error }); }',
+    'try { run(); } catch (error) { throw new WrapError("failed", error); }',
+    'try { run(); } catch { return new AppError("failed"); }',
+    'try { run(); } catch (error) { const failure = new AppError("failed", { cause: error }); throw failure; }',
+    'try { run(); } catch (error) { return Promise.reject(new AppError("failed", { cause: error })); }',
+    'try { run(); } catch (error) { const failure = new AppError("failed"); return failure; }',
+    'try { run(); } catch (error) { throw new Wrapper(String(error)); }',
+    'try { run(); } catch (error) { throw new AggregateError([error, other], "run and close failed"); }',
+    'try { run(); } catch (error) { const cause = error; throw new AppError("bad", { cause }); }',
+  ],
+  invalid: [
+    {
+      code: 'try { run(); } catch (error) { throw new AggregateError([other], "failed"); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { const cause = String(error); throw new AppError("bad", { cause: other }); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { throw new AppError(String(error)); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { throw new AppError(`bad ${error instanceof Error ? error.message : "x"}`); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { throw new TypeError(String(error), { cause: other }); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { throw new Error(String(error)); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { log(error); throw new AppError("range"); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch { throw new AppError("failed"); }',
+      errors: [{ messageId: 'bindingLess' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { log(error); const failure = new AppError("failed"); throw failure; }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+    {
+      code: 'try { run(); } catch (error) { log(error); return Promise.reject(new AppError("failed")); }',
+      errors: [{ messageId: 'lostCause' }],
+    },
+  ],
+});
 
-tester.run('no-self-recursion through references and cycles', noSelfRecursion, {
+tester.run('no-self-recursion through references and cycles', {
   valid: [
     'function a() { return b(); } function b() { return 1; }',
     'function walk(node) { return node.children; } const all = nodes.flatMap(walk);',
@@ -140,7 +127,7 @@ tester.run('no-self-recursion through references and cycles', noSelfRecursion, {
   ],
 });
 
-tester.run('no-unknown-in-domain through aliases', noUnknownInDomain, {
+tester.run('no-unknown-in-domain through aliases', {
   valid: [
     'type Raw = string; export function f(value: Raw) { return value; }',
     'type Raw = unknown; export function f(): Raw { return 1; }',
@@ -179,7 +166,7 @@ tester.run('no-unknown-in-domain through aliases', noUnknownInDomain, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field loose forms', noUnvalidatedSchemaField, {
+tester.run('no-unvalidated-schema-field loose forms', {
   valid: [
     'const Event = Base.extend({ payload: z.string(), tags: z.string().array() });',
     'const options = defaults.extend({ payload: unknownThing() });',
@@ -253,7 +240,7 @@ tester.run('no-unvalidated-schema-field loose forms', noUnvalidatedSchemaField, 
   ],
 });
 
-tester.run('no-handwritten-boundary-guard by input type', noHandwrittenBoundaryGuard, {
+tester.run('no-handwritten-boundary-guard by input type', {
   valid: [
     'const ok = results.filter((result: Result): result is Ok => result.kind === "ok");',
     'function isOk(result: Ok | Failed): result is Ok { return result.kind === "ok"; }',
@@ -346,71 +333,67 @@ tester.run('no-handwritten-boundary-guard by input type', noHandwrittenBoundaryG
   ],
 });
 
-tester.run(
-  'no-managed-resource-construction-outside-composition-roots: factories',
-  noManagedResource,
-  {
-    valid: [
-      { filename: '/repo/src/main/server.ts', code: 'const server = http.createServer();' },
-      { filename: '/repo/src/server.ts', code: 'const server = http.createServer();' },
-      { filename: '/repo/src/main.ts', code: 'const pool = createPool();' },
-      {
-        filename: '/repo/src/main/composition-root/wire.ts',
-        code: 'const client = createClient();',
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'const id = createId(); const m = new Map();',
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'const a = new AbortController();',
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'export function send(queue = new MessageQueue(), { cache = new UserCache() as Cache } = {}) {}',
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'class Billing { constructor(private readonly client: PaymentClient = new PaymentClient()) {} }',
-      },
-    ],
-    invalid: [
-      {
-        filename: '/repo/src/main/features/a/adapters/server.ts',
-        code: 'const client = new PaymentClient();',
-        errors: [{ messageId: 'outsideRoot' }],
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'const { cache = new UserCache() } = options;',
-        errors: [{ messageId: 'outsideRoot' }],
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'http.createServer().listen(3000);',
-        errors: [{ messageId: 'outsideRoot', data: { name: 'createServer' } }],
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'const api = axios.create({ baseURL: url }); const pool = mysql.createPool(options);',
-        errors: [{ messageId: 'outsideRoot' }, { messageId: 'outsideRoot' }],
-      },
-      {
-        filename: '/repo/src/main/features/a/adapters/x.ts',
-        code: 'const a = new EventEmitter(); const b = new Worker("./w.js"); const c = new Redis(); const d = new DatabaseSync(":memory:");',
-        errors: [
-          { messageId: 'outsideRoot' },
-          { messageId: 'outsideRoot' },
-          { messageId: 'outsideRoot' },
-          { messageId: 'outsideRoot' },
-        ],
-      },
-    ],
-  },
-);
+tester.run('no-managed-resource-construction-outside-composition-roots: factories', {
+  valid: [
+    { filename: '/repo/src/main/server.ts', code: 'const server = http.createServer();' },
+    { filename: '/repo/src/server.ts', code: 'const server = http.createServer();' },
+    { filename: '/repo/src/main.ts', code: 'const pool = createPool();' },
+    {
+      filename: '/repo/src/main/composition-root/wire.ts',
+      code: 'const client = createClient();',
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const id = createId(); const m = new Map();',
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const a = new AbortController();',
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'export function send(queue = new MessageQueue(), { cache = new UserCache() as Cache } = {}) {}',
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'class Billing { constructor(private readonly client: PaymentClient = new PaymentClient()) {} }',
+    },
+  ],
+  invalid: [
+    {
+      filename: '/repo/src/main/features/a/adapters/server.ts',
+      code: 'const client = new PaymentClient();',
+      errors: [{ messageId: 'outsideRoot' }],
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const { cache = new UserCache() } = options;',
+      errors: [{ messageId: 'outsideRoot' }],
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'http.createServer().listen(3000);',
+      errors: [{ messageId: 'outsideRoot', data: { name: 'createServer' } }],
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const api = axios.create({ baseURL: url }); const pool = mysql.createPool(options);',
+      errors: [{ messageId: 'outsideRoot' }, { messageId: 'outsideRoot' }],
+    },
+    {
+      filename: '/repo/src/main/features/a/adapters/x.ts',
+      code: 'const a = new EventEmitter(); const b = new Worker("./w.js"); const c = new Redis(); const d = new DatabaseSync(":memory:");',
+      errors: [
+        { messageId: 'outsideRoot' },
+        { messageId: 'outsideRoot' },
+        { messageId: 'outsideRoot' },
+        { messageId: 'outsideRoot' },
+      ],
+    },
+  ],
+});
 
-tester.run('no-branch-in-composition-root defaults and loops', noBranchInCompositionRoot, {
+tester.run('no-branch-in-composition-root defaults and loops', {
   valid: [
     { filename: root, code: 'const ready = left || right; const label = a && b();' },
     { filename: root, code: 'try { main(); } catch (error) { report(error); }' },
@@ -436,7 +419,7 @@ tester.run('no-branch-in-composition-root defaults and loops', noBranchInComposi
   ],
 });
 
-tester.run('report-module-load-effects in initialisers', reportModuleLoadEffects, {
+tester.run('report-module-load-effects in initialisers', {
   valid: [
     'export const schema = z.object({ a: z.string() });',
     'export const limit = Number("5"); const re = new RegExp("a"); const when = new Date(0);',

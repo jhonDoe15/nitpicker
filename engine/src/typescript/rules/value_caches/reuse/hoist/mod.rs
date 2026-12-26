@@ -1,6 +1,4 @@
-//! `hoistFormatterFix` (`fixes/reuse/hoist-formatter-fix.mts`): a formatter with written arguments moves to a
-//! constant of
-//! the module.
+//! A formatter with written arguments moves to a constant of the module.
 mod intl_options;
 mod literals;
 mod locales;

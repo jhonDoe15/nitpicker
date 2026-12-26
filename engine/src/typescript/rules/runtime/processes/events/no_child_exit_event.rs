@@ -1,5 +1,4 @@
-//! `no-child-exit-event`: waiting for a child process on `exit` when its output or exit code is used. Ported from
-//! `no-child-exit-event.mts`.
+//! `no-child-exit-event`: waiting for a child process on `exit` when its output or exit code is used.
 use super::child_events::{
     awaits_inside, child_of, collected_output, defaults_exit_code, discards_output, listener, listens_for,
     tests_signal, uses_any,

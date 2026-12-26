@@ -1,5 +1,5 @@
-//! `growth/closed-keys.mts`: whether the written key type of a collection allows only a few keys: a closed list of
-//! values, or the classes of the program.
+//! Whether the written key type of a collection allows only a few keys: a closed list of values, or the classes of
+//! the program.
 use super::collections::Binding;
 use crate::typescript::rules::support::declared::closed::has_fixed_values;
 use crate::typescript::rules::support::declared::{Declared, Module, annotation_of, constant_value, declaration_of};

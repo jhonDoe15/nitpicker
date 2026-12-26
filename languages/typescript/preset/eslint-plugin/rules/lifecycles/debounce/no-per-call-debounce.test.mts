@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-per-call-debounce.mts';
 
 const tester = typescriptRuleTester();
 const tsx = '/repo/src/ui/Form.tsx';
@@ -14,7 +13,7 @@ const ok = (filename: string, code: string) => ({ filename, code });
 const component = (body: string) =>
   `${LODASH}function ForgotPassword() { ${body} return <form onSubmit={submit} />; }`;
 
-tester.run('no-per-call-debounce', rule, {
+tester.run('no-per-call-debounce', {
   valid: [
     ok(
       ts,

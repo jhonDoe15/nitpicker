@@ -155,40 +155,11 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
     for node in view.nodes() {
         match node.kind() {
             "ClassDeclaration" | "ClassExpression" => {
-                let name = class_name(node);
-                let class = name
+                let class = class_name(node)
                     .and_then(|name| classes.named(at, &name))
                     .filter(|id| classes.list[*id].file == at);
-                let within = |hit: &Hit| hit.node.start() >= node.start() && hit.node.end() <= node.end();
-                let (inside, outside): (Vec<Hit>, Vec<Hit>) = class
-                    .and_then(|id| hits.remove(&id))
-                    .unwrap_or_default()
-                    .into_iter()
-                    .partition(within);
-                if let Some(id) = class.filter(|_| !outside.is_empty()) {
-                    hits.insert(id, outside);
-                }
-                let mut lower = lower(file, class.is_some());
-                lower.known = inside.iter().map(|hit| (hit.node.index, hit.other)).collect();
-                let (mut declared, assigned, mut shared, accounted) = owners::class_parts(lower, node);
-                for hit in &inside {
-                    let Some(name) = member_name(hit.node) else { continue };
-                    let probe = Lower::default();
-                    if probe.escapes(hit.node) {
-                        shared.insert(name.clone());
-                    }
-                    if written(hit.node) && !accounted.contains(&hit.node.index) {
-                        for field in declared.fields.iter_mut().filter(|field| field.name == name) {
-                            field.open.get_or_insert(Open::Unrecognised);
-                        }
-                    }
-                }
-                read.owners.push(Own {
-                    class,
-                    declared,
-                    written: assigned,
-                    shared,
-                });
+                let inside = class.map_or_default(|id| take_inside(&mut hits, id, node));
+                read.owners.push(own(file, node, class, &inside));
             }
             "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" => {
                 let component = owners::component(lower(file, true), node);
@@ -207,4 +178,38 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
         read.touched.push((owner, external(file, path, classes, owner, &hits)));
     }
     read
+}
+
+/// Takes the uses of a class's members that stand in the class itself.
+fn take_inside<'v>(hits: &mut Hits<'v>, id: usize, class: Node) -> Vec<Hit<'v>> {
+    let within = |hit: &Hit| hit.node.start() >= class.start() && hit.node.end() <= class.end();
+    let all = hits.remove(&id).unwrap_or_default();
+    let (inside, outside): (Vec<Hit>, Vec<Hit>) = all.into_iter().partition(within);
+    if !outside.is_empty() {
+        hits.insert(id, outside);
+    }
+    inside
+}
+
+fn own(file: &ParsedFile, node: Node, class: Option<usize>, inside: &[Hit]) -> Own {
+    let mut lower = lower(file, class.is_some());
+    lower.known = inside.iter().map(|hit| (hit.node.index, hit.other)).collect();
+    let mut parts = owners::class_parts(lower, node);
+    for hit in inside {
+        let Some(name) = member_name(hit.node) else { continue };
+        if Lower::default().escapes(hit.node) {
+            parts.shared.insert(name.clone());
+        }
+        let missed = written(hit.node) && !parts.accounted.contains(&hit.node.index);
+        let fields = parts.declared.fields.iter_mut();
+        for field in fields.filter(|field| missed && field.name == name) {
+            field.open.get_or_insert(Open::Unrecognised);
+        }
+    }
+    Own {
+        class,
+        declared: parts.declared,
+        written: parts.written,
+        shared: parts.shared,
+    }
 }

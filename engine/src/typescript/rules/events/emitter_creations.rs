@@ -1,4 +1,4 @@
-//! `emitter-creations.mts`: where an expression creates an emitter nobody listens to yet.
+//! Where an expression creates an emitter nobody listens to yet.
 use super::emitter_modules::{EMITTER_SOURCES, Modules, is_chainable_method, is_listen_method};
 use super::names::Env;
 use super::names::bindings::{imported_function, is_module_value};

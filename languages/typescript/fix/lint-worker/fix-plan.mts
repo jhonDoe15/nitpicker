@@ -38,14 +38,6 @@ function noting(configOf: ConfigOf, fixing: Fixing): ConfigOf {
   };
 }
 
-async function notingResolver(
-  projectRoot: string,
-  configPath: string,
-  fixing: Fixing,
-): Promise<ConfigOf> {
-  return noting(await configResolver(projectRoot, configPath), fixing);
-}
-
 export type FixPlanSource = {
   readonly projectRoot: string;
   readonly configPath: string;
@@ -58,13 +50,20 @@ export function fixPlanner({
   inJavaScript,
 }: FixPlanSource): (files: readonly string[]) => Promise<OxlintPlan> {
   const fixing: Fixing = new Map();
-  const resolver = notingResolver(projectRoot, configPath, fixing);
+  const loaded: { resolver: Promise<ConfigOf> | undefined } = { resolver: undefined };
+  async function notingResolver(): Promise<ConfigOf> {
+    return noting(await configResolver(projectRoot, configPath), fixing);
+  }
+  function resolver(): Promise<ConfigOf> {
+    loaded.resolver ??= notingResolver();
+    return loaded.resolver;
+  }
   function kept(ruleId: string): boolean {
     const offer = fixing.get(ruleId);
     return offer === undefined || !inJavaScript(ruleId, offer);
   }
   return async (files) => {
-    const planned = await listedFilePlan(projectRoot, files, () => resolver);
+    const planned = await listedFilePlan(projectRoot, files, resolver);
     return planOf({
       ...planned,
       groups: planned.groups.map((group) => ({

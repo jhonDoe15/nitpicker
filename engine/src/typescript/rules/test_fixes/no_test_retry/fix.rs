@@ -1,5 +1,4 @@
-//! `retryFix` of `test-retry-fix.mts`: the retry option dropped from the call that sets it, or the statement that
-//! only sets it.
+//! The retry option dropped from the call that sets it, or the statement that only sets it.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{removing_property, removing_statement};

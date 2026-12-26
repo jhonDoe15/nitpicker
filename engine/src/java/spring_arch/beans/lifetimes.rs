@@ -4,9 +4,9 @@
 //! beans made per use. A class the method builds of another type (a per-request value its lambda makes) is not one.
 use super::super::Classes;
 use super::super::web::Code;
-use super::scope::Scopes;
-use super::{NO_PROXY, bean_methods, component_scan_proxy, is_component, raw_return};
-use crate::java::types::compiled::Value;
+use super::super::world::listed_classes;
+use super::{Lives, bean_methods, is_component, raw_return};
+use crate::java::types::compiled::{CompiledClass, CompiledMethod};
 use std::collections::{BTreeSet, HashMap};
 
 const IMPORT: &str = "org.springframework.context.annotation.Import";
@@ -20,7 +20,7 @@ const SERVLET_COMPONENTS: [&str; 6] = [
 ];
 
 /// The run's classes by the class they extend or implement.
-fn children(classes: &Classes) -> HashMap<&str, Vec<&str>> {
+pub fn children(classes: &Classes) -> HashMap<&str, Vec<&str>> {
     let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
     for (name, class) in &classes.main {
         for parent in class.superclass.iter().chain(&class.interfaces) {
@@ -31,109 +31,102 @@ fn children(classes: &Classes) -> HashMap<&str, Vec<&str>> {
 }
 
 /// ArchUnit's `getAllSubclasses`: the run's classes that extend or implement a class, directly or not.
-fn subclasses<'c>(children: &HashMap<&str, Vec<&'c str>>, of: &str) -> BTreeSet<&'c str> {
+pub fn subclasses<'c>(children: &HashMap<&str, Vec<&'c str>>, of: &str) -> BTreeSet<&'c str> {
     let mut found = BTreeSet::new();
     let mut pending = vec![of];
     while let Some(current) = pending.pop() {
-        for child in children.get(current).into_iter().flatten() {
-            if found.insert(*child) {
-                pending.push(child);
-            }
+        let direct = children.get(current).into_iter().flatten().copied();
+        for child in direct.filter(|child| found.insert(*child)) {
+            pending.push(child);
         }
     }
     found
 }
 
 pub fn singletons(classes: &Classes) -> BTreeSet<String> {
-    let scopes = Scopes::new(classes);
-    let scan_proxy = component_scan_proxy(classes, &scopes);
-    let mut code: Option<Code> = None;
-    let children = children(classes);
-    let mut found = BTreeSet::new();
+    let mut singletons = Singletons {
+        classes,
+        lives: Lives::new(classes),
+        children: children(classes),
+        code: None,
+        found: BTreeSet::new(),
+    };
     for (name, class) in &classes.main {
-        if is_component(classes, class) && scopes.of(&class.annotation_values, &scan_proxy).is_singleton() {
-            found.insert(name.clone());
+        let component = singletons.lives.of_component(class);
+        if component.is_some_and(|scope| scope.is_singleton()) || is_servlet_component(class) {
+            singletons.found.insert(name.clone());
         }
-        if SERVLET_COMPONENTS
-            .iter()
-            .any(|servlet| class.annotations.iter().any(|found| found == servlet))
-        {
-            found.insert(name.clone());
-        }
-        for import in class
-            .annotation_values
-            .iter()
-            .filter(|annotation| annotation.name == IMPORT)
-        {
-            let Some((_, Value::Array(imported))) = import.elements.iter().find(|(element, _)| element == "value")
-            else {
-                continue;
-            };
-            for bean in imported.iter().filter_map(|value| {
-                if let Value::Class(bean) = value {
-                    Some(bean)
-                } else {
-                    None
-                }
-            }) {
-                let Some(imported) = classes.main.get(bean) else {
-                    continue;
-                };
-                if !is_component(classes, imported) && scopes.of(&imported.annotation_values, NO_PROXY).is_singleton() {
-                    found.insert(bean.clone());
-                }
-            }
-        }
+        singletons.add_imported(class);
         for method in bean_methods(classes, class) {
-            if !scopes.of(&method.annotation_values, NO_PROXY).is_singleton() {
-                continue;
-            }
-            let made = raw_return(&method.descriptor);
-            found.insert(made.clone());
-            let code = code.get_or_insert_with(|| Code::read(classes));
-            let key = (name.clone(), method.name.clone(), method.descriptor.clone());
-            for call in code
-                .unit(&key)
-                .map_or(&[][..], |unit| unit.constructor_calls.as_slice())
-            {
-                if classes
-                    .main
-                    .get(&call.owner)
-                    .is_some_and(|built| !is_component(classes, built))
-                    && classes.assignable(&call.owner, &made)
-                {
-                    found.insert(call.owner.clone());
-                }
-            }
-            if classes.main.contains_key(&made) {
-                for subclass in subclasses(&children, &made) {
-                    if classes
-                        .main
-                        .get(subclass)
-                        .is_some_and(|class| !is_component(classes, class))
-                    {
-                        found.insert(subclass.to_string());
-                    }
-                }
+            if singletons.lives.of_product(&method.annotation_values).is_singleton() {
+                singletons.add_product(name, method);
             }
         }
     }
-    found
+    singletons.found
+}
+
+fn is_servlet_component(class: &CompiledClass) -> bool {
+    class
+        .annotations
+        .iter()
+        .any(|found| SERVLET_COMPONENTS.contains(&found.as_str()))
+}
+
+struct Singletons<'a> {
+    classes: &'a Classes,
+    lives: Lives<'a>,
+    children: HashMap<&'a str, Vec<&'a str>>,
+    code: Option<Code>,
+    found: BTreeSet<String>,
+}
+
+impl Singletons<'_> {
+    /// A class of the run that no component scan finds.
+    fn plain(&self, name: &str) -> Option<&CompiledClass> {
+        let class = self.classes.main.get(name);
+        class.filter(|class| !is_component(self.classes, class))
+    }
+
+    fn add_imported(&mut self, class: &CompiledClass) {
+        let imports = class.annotation_values.iter().filter(|found| found.name == IMPORT);
+        for bean in imports.flat_map(listed_classes) {
+            let imported = self.plain(bean);
+            if imported.is_some_and(|found| self.lives.of_product(&found.annotation_values).is_singleton()) {
+                self.found.insert(bean.clone());
+            }
+        }
+    }
+
+    /// The product of a singleton `@Bean` method, what the method builds of that type, and its subclasses.
+    fn add_product(&mut self, owner: &str, method: &CompiledMethod) {
+        let classes = self.classes;
+        let made = raw_return(&method.descriptor);
+        self.found.insert(made.clone());
+        let key = (owner.to_string(), method.name.clone(), method.descriptor.clone());
+        let code = self.code.get_or_insert_with(|| Code::read(classes));
+        let calls = code
+            .unit(&key)
+            .map_or(&[][..], |unit| unit.constructor_calls.as_slice());
+        let mut held: Vec<String> = calls
+            .iter()
+            .map(|call| &call.owner)
+            .filter(|built| classes.assignable(built, &made))
+            .cloned()
+            .collect();
+        if classes.main.contains_key(&made) {
+            held.extend(subclasses(&self.children, &made).into_iter().map(str::to_string));
+        }
+        held.retain(|name| self.plain(name).is_some());
+        self.found.extend(held);
+    }
 }
 
 pub fn per_use_beans(classes: &Classes) -> BTreeSet<String> {
-    let scopes = Scopes::new(classes);
-    let scan_proxy = component_scan_proxy(classes, &scopes);
-    let mut found = BTreeSet::new();
-    for (name, class) in &classes.main {
-        if is_component(classes, class) && !scopes.of(&class.annotation_values, &scan_proxy).is_singleton() {
-            found.insert(name.clone());
-        }
-        for method in bean_methods(classes, class) {
-            if !scopes.of(&method.annotation_values, NO_PROXY).is_singleton() {
-                found.insert(raw_return(&method.descriptor));
-            }
-        }
-    }
-    found
+    let lives = Lives::new(classes);
+    super::beans(classes, &lives)
+        .into_iter()
+        .filter(|bean| !bean.scope.is_singleton())
+        .map(|bean| bean.kind)
+        .collect()
 }

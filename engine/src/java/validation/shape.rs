@@ -189,12 +189,23 @@ pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node:
             class.supers.extend(supertypes(file, resolver, part));
         }
     }
-    let getters: Vec<(String, Node)> = body
+    let methods: Vec<Node> = body
         .iter()
         .filter(|member| member.kind() == "method_declaration")
-        .filter_map(|member| Some((read_by(file, *member)?, *member)))
+        .copied()
         .collect();
-    class.cascading_getters = getters
+    let shape = Shape {
+        file,
+        scope,
+        resolver,
+        getters: methods
+            .iter()
+            .filter_map(|method| Some((read_by(file, *method)?, *method)))
+            .collect(),
+        methods,
+    };
+    class.cascading_getters = shape
+        .getters
         .iter()
         .filter(|(_, at)| cascades(file, scope, *at))
         .map(|(name, _)| name.clone())
@@ -207,40 +218,56 @@ pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node:
             grouped |= groups;
             constrained_beside_id |= member_name(file, *member) != Some("id");
         }
-        if !matches!(member.kind(), "formal_parameter" | "field_declaration") || has_modifier(*member, "static") {
-            continue;
-        }
-        let (Some(kind), Some(named)) = (member.child_by_field_name("type"), name_node(*member)) else {
-            continue;
-        };
-        let name = file.text_of(named).to_string();
-        let getter = getters.iter().find(|(read, _)| *read == name).map(|(_, at)| *at);
-        let around = std::iter::once(*member).chain(getter);
-        let setter = format!("set{name}");
-        let set_left_out = body.iter().any(|at| {
-            at.kind() == "method_declaration"
-                && member_name(file, *at).is_some_and(|found| found.eq_ignore_ascii_case(&setter))
-                && left_out(file, *at)
-        });
-        let cascaded = around.clone().any(|at| cascades(file, scope, at));
-        let kept_out = set_left_out || around.clone().any(|at| left_out(file, at));
-        let holds = held(file, resolver, kind);
-        let open = (!cascaded && !kept_out && !holds.is_empty()).then(|| {
-            let mut one = Vec::new();
-            report(&mut one, file, named, super::nested::ID, String::new());
-            one.pop()
-        });
-        let many = matches!(kind.kind(), "array_type" | "generic_type");
-        class.members.push(Member {
-            many,
-            holds,
-            cascaded,
-            open: open.flatten(),
-            name,
-        });
+        class.members.extend(shape.member(*member));
     }
     // A group is only checked when asked for, which is not read.
     class.constrained &= !grouped;
     class.identified = has_id && constrained_beside_id;
     class
+}
+
+/// What reading a member of a class needs: the class's file and its methods.
+struct Shape<'a, 't> {
+    file: &'a SourceFile,
+    scope: &'a FileScope,
+    resolver: &'a Resolver<'a>,
+    methods: Vec<Node<'t>>,
+    /// The methods that read a member, by its name.
+    getters: Vec<(String, Node<'t>)>,
+}
+
+impl Shape<'_, '_> {
+    /// The field or record component, when its value is part of an object.
+    fn member(&self, member: Node) -> Option<Member> {
+        if !matches!(member.kind(), "formal_parameter" | "field_declaration") || has_modifier(member, "static") {
+            return None;
+        }
+        let file = self.file;
+        let (kind, named) = (member.child_by_field_name("type")?, name_node(member)?);
+        let name = file.text_of(named).to_string();
+        let getter = self.getters.iter().find(|(read, _)| *read == name).map(|(_, at)| *at);
+        let around = std::iter::once(member).chain(getter);
+        let cascaded = around.clone().any(|at| cascades(file, self.scope, at));
+        let kept_out = self.set_left_out(&name) || around.clone().any(|at| left_out(file, at));
+        let holds = held(file, self.resolver, kind);
+        let open = (!cascaded && !kept_out && !holds.is_empty()).then(|| {
+            let mut one = Vec::new();
+            report(&mut one, file, named, super::nested::ID, String::new());
+            one.pop()
+        });
+        Some(Member {
+            many: matches!(kind.kind(), "array_type" | "generic_type"),
+            holds,
+            cascaded,
+            open: open.flatten(),
+            name,
+        })
+    }
+
+    /// Whether the member's setter is left out of what a request fills in.
+    fn set_left_out(&self, name: &str) -> bool {
+        let setter = format!("set{name}");
+        let sets = |at: Node| member_name(self.file, at).is_some_and(|found| found.eq_ignore_ascii_case(&setter));
+        self.methods.iter().any(|at| sets(*at) && left_out(self.file, *at))
+    }
 }

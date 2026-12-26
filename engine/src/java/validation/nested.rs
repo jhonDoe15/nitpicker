@@ -1,6 +1,6 @@
 //! `NestedConstraintsNotCascaded` (#5012): validation goes into a field's own type only where `@Valid` is written, so
 //! in a type that is validated, the constraints of a nested object or list element without it are never checked.
-use super::shape::{CASCADE, Class, class_of, held, marked};
+use super::shape::{CASCADE, Class, Member, class_of, held, marked};
 use super::{PROPERTIES, VALIDATED, names, simple};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, parent, walk};
@@ -26,6 +26,36 @@ struct Seen {
     entries: Vec<String>,
     /// Type and method names mentioned in a file that calls `validate` or implements a validator.
     by_hand: HashSet<String>,
+}
+
+impl Seen {
+    /// The classes validation reaches from an entry, in order.
+    fn validated(&self) -> Vec<&String> {
+        let mut open: Vec<&String> = self.entries.iter().collect();
+        let mut reached = HashSet::new();
+        while let Some(name) = open.pop() {
+            let Some(class) = self.classes.get(name).filter(|class| !class.ambiguous) else {
+                continue;
+            };
+            if reached.insert(name) {
+                let cascaded = class.members.iter().filter(|member| member.cascaded);
+                open.extend(class.supers.iter().chain(cascaded.flat_map(|member| &member.holds)));
+            }
+        }
+        let mut ordered: Vec<&String> = reached.into_iter().collect();
+        ordered.sort();
+        ordered
+    }
+
+    /// Whether the class has constraints that nothing else is seen to check. A type validated on its own endpoint is
+    /// often reused as a reference by id, so it is left out.
+    fn unchecked(&self, name: &String, own_input: &HashSet<&String>) -> bool {
+        self.classes
+            .get(name)
+            .is_some_and(|class| class.constrained && !class.entity && !class.identified)
+            && !own_input.contains(name)
+            && !self.by_hand.contains(simple(name))
+    }
 }
 
 #[derive(Default)]
@@ -145,70 +175,46 @@ impl FileRule for NestedConstraintsNotCascaded {
     }
     fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
         let Ok(mut held_back) = self.0.lock() else { return };
-        let mut seen = std::mem::take(&mut *held_back);
-        // A type validated on its own endpoint is often reused as a reference by id, so it is not reported.
-        let own_input: HashSet<String> = seen.entries.iter().cloned().collect();
-        let mut open = std::mem::take(&mut seen.entries);
-        let mut reached = HashSet::new();
-        while let Some(name) = open.pop() {
-            let Some(class) = seen.classes.get(&name).filter(|class| !class.ambiguous) else {
-                continue;
-            };
-            if !reached.insert(name.clone()) {
-                continue;
-            }
-            open.extend(class.supers.iter().cloned());
-            open.extend(
-                class
-                    .members
-                    .iter()
-                    .filter(|member| member.cascaded)
-                    .flat_map(|member| member.holds.clone()),
-            );
-        }
-        let checked = |name: &String| {
-            let found = seen.classes.get(name)?;
-            (found.constrained
-                && !found.entity
-                && !found.identified
-                && !own_input.contains(name)
-                && !seen.by_hand.contains(simple(name)))
-            .then(|| name.clone())
-        };
+        let seen = std::mem::take(&mut *held_back);
         let cascaded = cascaded_elsewhere(&seen.classes);
-        let mut ordered: Vec<&String> = reached.iter().collect();
-        ordered.sort();
-        for name in ordered {
-            if seen.by_hand.contains(simple(name)) {
-                continue;
-            }
-            let members = &seen.classes[name].members;
-            for member in members.iter().filter(|member| {
+        let own_input: HashSet<&String> = seen.entries.iter().collect();
+        let reached = seen.validated();
+        for name in reached.iter().filter(|name| !seen.by_hand.contains(simple(name))) {
+            let members = &seen.classes[*name].members;
+            for member in members {
                 let getter = format!("get{}", member.name);
-                !cascaded.contains(&(name, &member.name))
-                    && !seen.by_hand.iter().any(|called| called.eq_ignore_ascii_case(&getter))
-            }) {
-                let (Some(finding), Some(nested)) = (&member.open, member.holds.iter().find_map(checked)) else {
-                    continue;
-                };
-                // One value beside a checked list of the same class picks one of its elements.
-                let picked = !member.many
-                    && members
-                        .iter()
-                        .any(|list| list.many && list.cascaded && list.holds.contains(&nested));
-                if picked {
+                if cascaded.contains(&(*name, &member.name))
+                    || seen.by_hand.iter().any(|called| called.eq_ignore_ascii_case(&getter))
+                {
                     continue;
                 }
-                let mut finding = finding.clone();
-                finding.message = format!(
-                    "The constraints of `{}` are never checked through `{}`: `{}` is validated, and validation only \
-                     goes into a field that has `@Valid`.",
-                    simple(&nested),
-                    member.name,
-                    simple(name)
-                );
-                out.push(finding);
+                let nested = member.holds.iter().find(|held| seen.unchecked(held, &own_input));
+                let (Some(finding), Some(nested)) = (&member.open, nested) else {
+                    continue;
+                };
+                if member.many || !picked(members, nested) {
+                    let mut finding = finding.clone();
+                    finding.message = message(name, member, nested);
+                    out.push(finding);
+                }
             }
         }
     }
+}
+
+/// One value beside a checked list of the same class picks one of its elements.
+fn picked(members: &[Member], class: &String) -> bool {
+    members
+        .iter()
+        .any(|list| list.many && list.cascaded && list.holds.contains(class))
+}
+
+fn message(name: &str, member: &Member, nested: &str) -> String {
+    format!(
+        "The constraints of `{}` are never checked through `{}`: `{}` is validated, and validation only goes into a \
+         field that has `@Valid`.",
+        simple(nested),
+        member.name,
+        simple(name)
+    )
 }

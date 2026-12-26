@@ -1,19 +1,11 @@
-import { rule as noWaitFor } from '../rules/test-runtime/assertions/no-wait-for-with-fake-timers.mts';
-import { rule as noInternalMocks } from '../rules/test-runtime/assertions/no-internal-module-mocks.mts';
-import { rule as noPartialOutputAssertion } from '../rules/test-runtime/assertions/no-partial-output-assertion.mts';
-import { rule as noMockingSubjectUnderTest } from '../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
-import { rule as testTsconfigPinsLibAndTypes } from '../rules/test-runtime/types/test-tsconfig-pins-lib-and-types.mts';
-import { rule as testMustUseProductionRuntime } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
-import { rule as integrationTestUsesApprovedHarness } from '../rules/test-runtime/processes/integration-test-uses-approved-harness.mts';
-import { withoutFixes } from '../../eslint-config/rule-hints.mts';
-import { typescriptRuleTester, ruleModule } from '../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 
 const testFile = '/repo/tests/integration/repository.test.ts';
 const lines = (...parts: string[]) => parts.join('\n');
 const filename = '/repo/src/main/feature/__tests__/feature.test.ts';
-ruleTester.run('test-must-use-production-runtime', testMustUseProductionRuntime, {
+ruleTester.run('test-must-use-production-runtime', {
   valid: [
     {
       filename: '/repo/src/main/feature/__tests__/feature.test.ts',
@@ -107,7 +99,7 @@ ruleTester.run('test-must-use-production-runtime', testMustUseProductionRuntime,
     })),
   ],
 });
-ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
+ruleTester.run('no-mocking-subject-under-test', {
   valid: [
     {
       filename: '/repo/src/main/feature/__tests__/feature.test.ts',
@@ -188,7 +180,7 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
     })),
   ],
 });
-ruleTester.run('integration-test-uses-approved-harness', integrationTestUsesApprovedHarness, {
+ruleTester.run('integration-test-uses-approved-harness', {
   valid: [
     {
       filename: '/repo/src/main/feature.test.ts',
@@ -222,87 +214,83 @@ ruleTester.run('integration-test-uses-approved-harness', integrationTestUsesAppr
     },
   ],
 });
-ruleTester.run(
-  'test-tsconfig-pins-lib-and-types',
-  withoutFixes(ruleModule(testTsconfigPinsLibAndTypes)),
-  {
-    valid: [
-      {
-        filename: testFile,
-        code: "writeFileSync(file, JSON.stringify({ compilerOptions: { strict: true, lib: ['ES2022'], types: [] } }));",
-      },
-      {
-        filename: testFile,
-        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig)); writeFileSync(file, JSON.stringify(readConfig()));',
-      },
-      {
-        filename: testFile,
-        code: lines(
-          "const pinned = { lib: ['ES2022'], types: [] };",
-          'writeFileSync(file, JSON.stringify({ compilerOptions: { ...pinned, strict: true } }));',
-        ),
-      },
-      {
-        filename: testFile,
-        code: "import { base } from './base.js'; JSON.stringify({ compilerOptions: { ...base } });",
-      },
-      {
-        filename: testFile,
-        code: "writeFileSync(file, JSON.stringify({ name: 'fixture', private: true }));",
-      },
-      {
-        filename: testFile,
-        code: "spawnAPI({ '/tsconfig.json': JSON.stringify({ compilerOptions: { jsx: 'react' } }), '/src/main.ts': 'x' });",
-      },
-      {
-        filename: testFile,
-        code: 'writeFileSync(file, JSON.stringify({ compilerOptions: { noLib: true } }));',
-      },
-    ],
-    invalid: [
-      {
-        filename: '/repo/tests/integration/strict-adapters.test.ts',
-        code: lines(
-          'writeFileSync(',
-          "  path.join(root, 'tsconfig.json'),",
-          '  JSON.stringify({',
-          "    compilerOptions: { strict: true, target: 'ES2022', module: 'ESNext', lib: ['ES2022'] },",
-          "    include: ['src/**/*'],",
-          '  }),',
-          ');',
-        ),
-        errors: [{ messageId: 'unpinnedTsconfig', line: 4 }],
-      },
-      {
-        filename: '/repo/tests/integration/static-checks-diff-policy.test.ts',
-        code: lines(
-          'const typeScriptConfig = JSON.stringify({',
-          "  compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, skipLibCheck: true },",
-          "  include: ['src/**/*.ts'],",
-          '});',
-          "writeFiles(projectRoot, { 'tsconfig.json': `${typeScriptConfig}\\n` });",
-        ),
-        errors: [{ messageId: 'unpinnedTsconfig', line: 2 }],
-      },
-      {
-        filename: testFile,
-        code: 'const tsconfig = { compilerOptions: { types: [] } }; writeFileSync(file, JSON.stringify(tsconfig, undefined, 2));',
-        errors: [{ messageId: 'unpinnedTsconfig' }],
-      },
-      {
-        filename: testFile,
-        code: "fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: {} }));",
-        errors: [{ messageId: 'unpinnedTsconfig' }],
-      },
-      {
-        filename: testFile,
-        code: "writeFiles(dir, { 'tsconfig.json': JSON.stringify({ compilerOptions: {} }) });",
-        errors: [{ messageId: 'unpinnedTsconfig' }],
-      },
-    ],
-  },
-);
-ruleTester.run('no-partial-output-assertion', noPartialOutputAssertion, {
+ruleTester.runWithoutFixes('test-tsconfig-pins-lib-and-types', {
+  valid: [
+    {
+      filename: testFile,
+      code: "writeFileSync(file, JSON.stringify({ compilerOptions: { strict: true, lib: ['ES2022'], types: [] } }));",
+    },
+    {
+      filename: testFile,
+      code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig)); writeFileSync(file, JSON.stringify(readConfig()));',
+    },
+    {
+      filename: testFile,
+      code: lines(
+        "const pinned = { lib: ['ES2022'], types: [] };",
+        'writeFileSync(file, JSON.stringify({ compilerOptions: { ...pinned, strict: true } }));',
+      ),
+    },
+    {
+      filename: testFile,
+      code: "import { base } from './base.js'; JSON.stringify({ compilerOptions: { ...base } });",
+    },
+    {
+      filename: testFile,
+      code: "writeFileSync(file, JSON.stringify({ name: 'fixture', private: true }));",
+    },
+    {
+      filename: testFile,
+      code: "spawnAPI({ '/tsconfig.json': JSON.stringify({ compilerOptions: { jsx: 'react' } }), '/src/main.ts': 'x' });",
+    },
+    {
+      filename: testFile,
+      code: 'writeFileSync(file, JSON.stringify({ compilerOptions: { noLib: true } }));',
+    },
+  ],
+  invalid: [
+    {
+      filename: '/repo/tests/integration/strict-adapters.test.ts',
+      code: lines(
+        'writeFileSync(',
+        "  path.join(root, 'tsconfig.json'),",
+        '  JSON.stringify({',
+        "    compilerOptions: { strict: true, target: 'ES2022', module: 'ESNext', lib: ['ES2022'] },",
+        "    include: ['src/**/*'],",
+        '  }),',
+        ');',
+      ),
+      errors: [{ messageId: 'unpinnedTsconfig', line: 4 }],
+    },
+    {
+      filename: '/repo/tests/integration/static-checks-diff-policy.test.ts',
+      code: lines(
+        'const typeScriptConfig = JSON.stringify({',
+        "  compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, skipLibCheck: true },",
+        "  include: ['src/**/*.ts'],",
+        '});',
+        "writeFiles(projectRoot, { 'tsconfig.json': `${typeScriptConfig}\\n` });",
+      ),
+      errors: [{ messageId: 'unpinnedTsconfig', line: 2 }],
+    },
+    {
+      filename: testFile,
+      code: 'const tsconfig = { compilerOptions: { types: [] } }; writeFileSync(file, JSON.stringify(tsconfig, undefined, 2));',
+      errors: [{ messageId: 'unpinnedTsconfig' }],
+    },
+    {
+      filename: testFile,
+      code: "fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: {} }));",
+      errors: [{ messageId: 'unpinnedTsconfig' }],
+    },
+    {
+      filename: testFile,
+      code: "writeFiles(dir, { 'tsconfig.json': JSON.stringify({ compilerOptions: {} }) });",
+      errors: [{ messageId: 'unpinnedTsconfig' }],
+    },
+  ],
+});
+ruleTester.run('no-partial-output-assertion', {
   valid: [
     { filename: '/repo/test/report.test.ts', code: "expect(output).toEqual('a\\nb');" },
     { filename: '/repo/test/report.test.ts', code: "expect(output).toBe('a');" },
@@ -415,7 +403,7 @@ ruleTester.run('no-partial-output-assertion', noPartialOutputAssertion, {
     },
   ],
 });
-ruleTester.run('no-wait-for-with-fake-timers: fake clocks', noWaitFor, {
+ruleTester.run('no-wait-for-with-fake-timers: fake clocks', {
   valid: [
     "it('real clock', async () => { await vi.waitFor(check); });",
     "it.each([1])('fake %s', () => { vi.useFakeTimers(); }); it('real sibling', async () => { await vi.waitFor(check); });",
@@ -447,7 +435,7 @@ ruleTester.run('no-wait-for-with-fake-timers: fake clocks', noWaitFor, {
     },
   ],
 });
-ruleTester.run('no-internal-module-mocks: do not replace internal collaborators', noInternalMocks, {
+ruleTester.run('no-internal-module-mocks: do not replace internal collaborators', {
   valid: [
     { filename, code: "vi.mock('undici');" },
     { filename, code: 'const serverFactory = () => fakeServer; start({ serverFactory });' },

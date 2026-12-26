@@ -1,5 +1,4 @@
-//! The declaration scanners of `color-text.mts`: `property: value` pairs in CSS text, found the way the global
-//! regular expressions find them one after another.
+//! `property: value` pairs in CSS text, found the way the global regular expressions find them one after another.
 use super::text::{Text, at, exact_word, skip_spaces, until};
 
 const SIDES: [&str; 6] = ["top", "right", "bottom", "left", "block", "inline"];

@@ -1,5 +1,4 @@
-//! `insertionSlot` (`map-slot.mts`): the outermost statement around the lookup, after the list's declaration, that the
-//! table can be built before.
+//! The outermost statement around the lookup, after the list's declaration, that the table can be built before.
 use crate::typescript::rules::repeated_runs::{Role, callback_role, is_function};
 use crate::typescript::rules::support::view::Node;
 

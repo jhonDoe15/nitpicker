@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterAll } from 'vitest';
 import { temporaryProjects } from '../../../../eslint-config/react/test-support/react-projects.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-i18next-escape-value.mts';
 
 const tester = createReactRuleTester();
 const projects = temporaryProjects();
@@ -43,7 +42,7 @@ function invalid(code: string) {
   return { filename, code, errors: [{ messageId: 'doubleEscaped' as const }] };
 }
 
-tester.run('react-i18next-escape-value', rule, {
+tester.run('react-i18next-escape-value', {
   valid: [
     component(
       "return <h1 title={t('banner.title', 'Viewing {{title}}', { title, interpolation: { escapeValue: false } })} />;",
@@ -133,7 +132,7 @@ export const Banner = ({ title }) => {
   ],
 });
 
-tester.run('react-i18next-escape-value with formatted and unusual values', rule, {
+tester.run('react-i18next-escape-value with formatted and unusual values', {
   valid: [
     component("return <h1>{t('k', { total: Number(title) })}</h1>;"),
     component("return <h1>{t('k', { total: formatDate(title) })}</h1>;"),

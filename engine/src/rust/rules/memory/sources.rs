@@ -7,7 +7,7 @@ const ORDERS: &[&str] = &["BigEndian", "LittleEndian", "NetworkEndian", "BE", "L
 
 const FROM_BYTES: &[&str] = &["from_be_bytes", "from_le_bytes", "from_ne_bytes"];
 
-pub const DEPTH: usize = 12;
+const DEPTH: usize = 12;
 
 const NARROW: &[&str] = &["u8", "u16", "i8", "i16"];
 
@@ -71,83 +71,96 @@ fn source(view: &View, call: u32) -> Option<String> {
     (decoded || ordered).then(|| format!("{owner}::{name}"))
 }
 
-pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Option<Tainted> {
-    let depth = depth.checked_sub(1)?;
-    let inner = |at: u32| tainted(view, bindings, at, depth);
-    let first = view.children(node).first().copied();
-    match view.kind(node) {
-        "try_expression" | "await_expression" | "parenthesized_expression" => inner(first?),
-        "type_cast_expression" => {
-            let narrow = view
-                .field(node, "type")
-                .is_some_and(|kind| NARROW.contains(&view.text(kind)));
-            (!narrow).then(|| view.field(node, "value").and_then(inner)).flatten()
-        }
-        "binary_expression" => {
-            let operator = view.marks(node);
-            if !matches!(operator.trim(), "+" | "-" | "*" | "<<") {
-                return None;
-            }
-            let (left, right) = (view.field(node, "left")?, view.field(node, "right")?);
-            let mut found = inner(left).or_else(|| inner(right))?;
-            if operator.trim() == "-" {
-                found.subtracted.get_or_insert(node);
-            }
-            Some(found)
-        }
-        "call_expression" => {
-            if let Some(source) = source(view, node) {
-                return Some(Tainted {
-                    source,
-                    ..Tainted::default()
-                });
-            }
-            match callee(view, node)? {
-                name if CARRIES.contains(&name) => inner(receiver(view, node)?),
-                "try_from" | "from" => {
-                    let function = view.text(view.field(node, "function")?);
-                    let narrow = NARROW.iter().any(|kind| function.starts_with(&format!("{kind}::")));
-                    match arguments(view, node).as_slice() {
-                        [only] if !narrow => inner(*only),
-                        _ => None,
-                    }
-                }
+pub fn tainted(view: &View, bindings: &Bindings, size: u32) -> Option<Tainted> {
+    Walk { view, bindings }.tainted(size, DEPTH)
+}
+
+struct Walk<'v, 'f> {
+    view: &'v View<'f>,
+    bindings: &'v Bindings,
+}
+
+fn is_narrow(view: &View, holder: u32) -> bool {
+    view.field(holder, "type")
+        .is_some_and(|kind| NARROW.contains(&view.text(kind)))
+}
+
+/// The receiver or only argument that a call or macro gives back.
+fn carried(view: &View, node: u32) -> Option<u32> {
+    if view.kind(node) == "macro_invocation" {
+        let name = view.field(node, "macro").map_or("", |name| view.text(name));
+        let list = view.children(node).last().copied();
+        let list = list.filter(|list| view.kind(*list) == "token_tree")?;
+        return match view.children(list) {
+            [only] if !BUILDING.contains(&name) && !name.starts_with("assert") => Some(*only),
+            _ => None,
+        };
+    }
+    match callee(view, node)? {
+        name if CARRIES.contains(&name) => receiver(view, node),
+        "try_from" | "from" => {
+            let function = view.text(view.field(node, "function")?);
+            let narrow = NARROW.iter().any(|kind| function.starts_with(&format!("{kind}::")));
+            match arguments(view, node).as_slice() {
+                [only] if !narrow => Some(*only),
                 _ => None,
             }
-        }
-        "macro_invocation" => {
-            let name = view.field(node, "macro").map_or("", |name| view.text(name));
-            let list = view
-                .children(node)
-                .last()
-                .copied()
-                .filter(|list| view.kind(*list) == "token_tree")?;
-            match view.children(list) {
-                [only] if !BUILDING.contains(&name) && !name.starts_with("assert") => inner(*only),
-                _ => None,
-            }
-        }
-        "match_expression" => {
-            let found = inner(view.field(node, "value")?)?;
-            passes_through(view, node).then_some(found)
-        }
-        "identifier" => {
-            let binding = bindings.resolve(node)?;
-            let holder = binding.holder;
-            if view.kind(holder) != "let_declaration" || view.field(holder, "pattern") != Some(binding.node) {
-                return None;
-            }
-            if view
-                .field(holder, "type")
-                .is_some_and(|kind| NARROW.contains(&view.text(kind)))
-            {
-                return None;
-            }
-            let mut found = inner(view.field(holder, "value")?)?;
-            found.held.push(binding.node);
-            Some(found)
         }
         _ => None,
+    }
+}
+
+impl Walk<'_, '_> {
+    fn tainted(&self, node: u32, depth: usize) -> Option<Tainted> {
+        let view = self.view;
+        let depth = depth.checked_sub(1)?;
+        let inner = |at: u32| self.tainted(at, depth);
+        match view.kind(node) {
+            "try_expression" | "await_expression" | "parenthesized_expression" => {
+                inner(view.children(node).first().copied()?)
+            }
+            "type_cast_expression" if is_narrow(view, node) => None,
+            "type_cast_expression" => view.field(node, "value").and_then(inner),
+            "binary_expression" => {
+                let operator = view.marks(node).trim();
+                if !matches!(operator, "+" | "-" | "*" | "<<") {
+                    return None;
+                }
+                let (left, right) = (view.field(node, "left")?, view.field(node, "right")?);
+                let mut found = inner(left).or_else(|| inner(right))?;
+                if operator == "-" {
+                    found.subtracted.get_or_insert(node);
+                }
+                Some(found)
+            }
+            "call_expression" => match source(view, node) {
+                Some(source) => Some(Tainted {
+                    source,
+                    ..Tainted::default()
+                }),
+                None => carried(view, node).and_then(inner),
+            },
+            "macro_invocation" => carried(view, node).and_then(inner),
+            "match_expression" => {
+                let found = inner(view.field(node, "value")?)?;
+                passes_through(view, node).then_some(found)
+            }
+            "identifier" => self.named(node, depth),
+            _ => None,
+        }
+    }
+
+    fn named(&self, node: u32, depth: usize) -> Option<Tainted> {
+        let view = self.view;
+        let binding = self.bindings.resolve(node)?;
+        let holder = binding.holder;
+        let is_let = view.kind(holder) == "let_declaration" && view.field(holder, "pattern") == Some(binding.node);
+        if !is_let || is_narrow(view, holder) {
+            return None;
+        }
+        let mut found = self.tainted(view.field(holder, "value")?, depth)?;
+        found.held.push(binding.node);
+        Some(found)
     }
 }
 

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unatomic-writes.mts';
 
 const ALL = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize', 'mikro'];
 const forms = (orms: readonly string[], opensTransactions = true) => [{ orms, opensTransactions }];
@@ -12,7 +11,7 @@ function invalid(code: string, messageId: string, orms = ALL, opensTransactions 
   return { code, options: forms(orms, opensTransactions), errors: [{ messageId }] };
 }
 
-typescriptRuleTester().run('no-unatomic-writes escapes', rule, {
+typescriptRuleTester().run('no-unatomic-writes escapes', {
   valid: [
     valid(
       'class S { async run(o) { await this.prisma.$transaction(async (tx) => { const scoped = tx; const items = scoped.item; await items.create({ data: o }); await items.createMany({ data: o }); }); } }',
@@ -104,7 +103,7 @@ typescriptRuleTester().run('no-unatomic-writes escapes', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unatomic-writes separate writes', rule, {
+typescriptRuleTester().run('no-unatomic-writes separate writes', {
   valid: [
     valid(
       'class S { async run(o) { await this.orderRepository.save(o); await this.orderRepository.update(o.id, o); } }',
@@ -207,7 +206,7 @@ typescriptRuleTester().run('no-unatomic-writes separate writes', rule, {
 const WRITES = 'await this.orderRepository.save(o); await this.itemRepository.save(o);';
 const service = (body: string) => `class S { async run(o) { ${body} } }`;
 
-typescriptRuleTester().run('no-unatomic-writes branches', rule, {
+typescriptRuleTester().run('no-unatomic-writes branches', {
   valid: [
     { code: service(WRITES) },
     valid(

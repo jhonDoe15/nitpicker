@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-null-branch-fall-through.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -15,7 +14,7 @@ function write(value, format) {
   out.append(String(chosen));
 }`;
 
-ruleTester.run('no-null-branch-fall-through', rule, {
+ruleTester.run('no-null-branch-fall-through', {
   valid: cases([
     'function f(x) { if (x == null) { log("none"); return; } return x.name; }',
     'function f(x) { if (x === null) { throw new Error("none"); } return x.name; }',
@@ -79,7 +78,7 @@ ruleTester.run('no-null-branch-fall-through', rule, {
   ].map((code) => ({ code, errors: [{ messageId: 'fallsThrough' as const }] })),
 });
 
-ruleTester.run('no-null-branch-fall-through message', rule, {
+ruleTester.run('no-null-branch-fall-through message', {
   valid: [],
   invalid: [
     {
@@ -104,7 +103,7 @@ function fallsThrough(code: string) {
   return { code, errors: [{ messageId: 'fallsThrough' as const }] };
 }
 
-ruleTester.run('no-null-branch-fall-through later statements', rule, {
+ruleTester.run('no-null-branch-fall-through later statements', {
   valid: cases([
     inFunction('for (; x; ) { x.run(); }'),
     inFunction('({ x } = items); return x.name;'),
@@ -146,7 +145,7 @@ ruleTester.run('no-null-branch-fall-through later statements', rule, {
   ],
 });
 
-ruleTester.run('no-null-branch-fall-through: functions inside the branch', rule, {
+ruleTester.run('no-null-branch-fall-through: functions inside the branch', {
   valid: cases([
     'function f(x) { if (x == null) { later(() => { return; }); return; } return x.name; }',
   ]),

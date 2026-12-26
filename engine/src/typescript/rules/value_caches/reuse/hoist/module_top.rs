@@ -1,5 +1,4 @@
-//! `insertingAtModuleTop` (`fixes/reuse/hoist-point.mts`): a statement after the imports, or before the first
-//! statement.
+//! A statement after the imports, or before the first statement.
 use crate::typescript::hashbang;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
@@ -44,11 +43,19 @@ fn has_comment_above(context: &Context, statement: Node) -> bool {
         .any(touches)
 }
 
+/// `@Injectable() export class Prices {}`: the statement starts at `export`, behind its decorator.
+fn is_behind_decorator(statement: Node) -> bool {
+    let declared = statement.node("declaration");
+    let decorators = declared.map_or_default(|declared| declared.nodes("decorators"));
+    decorators.iter().any(|decorator| decorator.start() < statement.start())
+}
+
 pub fn at_module_top(context: &Context, program: Node, text: &str) -> Option<Edit> {
     let body = program.nodes("body");
     let Some(last) = body.iter().rposition(|statement| is_head(*statement)) else {
         let first = body.first().copied()?;
-        return (!has_comment_above(context, first)).then(|| Edit::insert(first.start(), format!("{text}\n\n")));
+        return (!has_comment_above(context, first) && !is_behind_decorator(first))
+            .then(|| Edit::insert(first.start(), format!("{text}\n\n")));
     };
     let headed = body[..=last].iter().all(|statement| is_head(*statement));
     (headed && !has_trailing_comment(context, body[last]))

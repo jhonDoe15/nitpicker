@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-fixed-port-in-tests.mts';
 
 const tester = typescriptRuleTester();
 
 const inTest = (body: string) => `it("serves", async () => { ${body} });`;
 const flagged = (code: string) => ({ code, errors: [{ messageId: 'fixedPort' as const }] });
 
-tester.run('no-fixed-port-in-tests', rule, {
+tester.run('no-fixed-port-in-tests', {
   valid: [
     inTest('const server = app.listen(0);'),
     inTest('const server = app.listen();'),

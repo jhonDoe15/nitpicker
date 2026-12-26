@@ -1,4 +1,4 @@
-//! `process-options-mutations.mts`: whether the options object a call is given may have been changed before it.
+//! Whether the options object a call is given may have been changed before it.
 use super::keys::variable_scope;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{defs_of, variable_references};

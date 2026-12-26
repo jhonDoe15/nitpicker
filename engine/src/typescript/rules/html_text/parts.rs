@@ -1,5 +1,5 @@
-//! `html-parts.mts` of the ESLint plugin: the texts and values of a template or a `+` chain, whether its text is
-//! HTML markup, and whether a value sits inside a tag or as a whole text run between tags.
+//! The texts and values of a template or a `+` chain, whether its text is HTML markup, and whether a value sits
+//! inside a tag or as a whole text run between tags.
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;

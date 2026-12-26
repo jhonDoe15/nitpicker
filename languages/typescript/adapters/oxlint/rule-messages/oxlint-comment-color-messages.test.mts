@@ -2,14 +2,11 @@ import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.m
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { rule as noComments } from '../../../preset/eslint-plugin/rules/modules/no-comments.mts';
-import { rule as noFixedSleep } from '../../../preset/eslint-plugin/rules/test-runtime/lifecycle/no-fixed-sleep-synchronization.mts';
-import { rule as noHardcodedColors } from '../../../preset/eslint-plugin/rules/react/theme/react-no-hardcoded-colors.mts';
+import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
 import { createProject, lintProject } from '../test-support/oxlint-project.mts';
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
 import { nitpickerRules } from ${JSON.stringify(checkoutModuleUrl(new URL('../../../preset/eslint-plugin/index.mjs', import.meta.url)).href)};
-
 export default [
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -34,32 +31,27 @@ const SOURCES = {
     "await expect(screen.findByRole('tooltip')).rejects.toThrow();\nawait page.waitForTimeout(500);\ncy.wait(500);\n",
 };
 
-type MessagedRule = { readonly meta: { readonly messages: Readonly<Record<string, string>> } };
 type MessageData = Readonly<Record<string, string | number>>;
 
-function textOf(rule: MessagedRule, messageId: string, data: MessageData = {}) {
-  return (rule.meta.messages[messageId] ?? '').replaceAll(/\{\{(\w+)\}\}/gu, (_, key: string) =>
+function textOf(rule: string, messageId: string, data: MessageData = {}) {
+  return (ruleMessages(rule)[messageId] ?? '').replaceAll(/\{\{(\w+)\}\}/gu, (_, key: string) =>
     String(data[key]),
   );
 }
 
-function finding(ruleId: string, rule: MessagedRule, messageId: string, data?: MessageData) {
-  return { ruleId, messageId, message: textOf(rule, messageId, data) };
+function finding(rule: string, messageId: string, data?: MessageData) {
+  return { ruleId: `nitpicker/${rule}`, messageId, message: textOf(rule, messageId, data) };
 }
 
 const EXPECTED = {
-  'src/orders.ts': [
-    finding('nitpicker/no-comments', noComments, 'restatingDocComment', { name: 'getOrderId' }),
-  ],
-  'src/rounding.ts': [
-    finding('nitpicker/no-comments', noComments, 'longDocComment', { lines: 11, limit: 10 }),
-  ],
+  'src/orders.ts': [finding('no-comments', 'restatingDocComment', { name: 'getOrderId' })],
+  'src/rounding.ts': [finding('no-comments', 'longDocComment', { lines: 11, limit: 10 })],
   'src/panel.tsx': ['#336699', 'red'].map((color) =>
-    finding('nitpicker/react-no-hardcoded-colors', noHardcodedColors, 'hardcodedColor', { color }),
+    finding('react-no-hardcoded-colors', 'hardcodedColor', { color }),
   ),
   'src/tooltip.test.ts': ['negativeTimeoutAssertion', 'playwrightTimeout', 'cypressWait'].map(
     (messageId) =>
-      finding('nitpicker/no-fixed-sleep-synchronization', noFixedSleep, messageId, {
+      finding('no-fixed-sleep-synchronization', messageId, {
         advanceFakeTime: 'vi.advanceTimersByTime',
       }),
   ),

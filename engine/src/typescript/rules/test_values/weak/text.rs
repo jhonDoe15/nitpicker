@@ -1,5 +1,5 @@
-//! `found-text.mts` and `narrowing.mts` of `no-weak-assertion`: the assertion as the message shows it, and whether
-//! the code after an `assert.ok(value != null)` uses the value, so the check only narrows its type.
+//! The assertion as the message shows it, and whether the code after an `assert.ok(value != null)` uses the value, so
+//! the check only narrows its type.
 use super::forms::{Expectation, length_name, non_empty_comparison, nullish_name};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;

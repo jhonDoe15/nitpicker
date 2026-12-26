@@ -1,6 +1,6 @@
-//! `http-origins.mts`, `header-tables.mts` and `receivers.mts` of the ESLint plugin: where a value comes from, a
-//! request header by its lowercase name or a file extension, followed back through `String`, trims, `??`, `||` and
-//! single-write names in the same function. A receiver is known by its name or by the name of its type.
+//! Where a value comes from, a request header by its lowercase name or a file extension, followed back through
+//! `String`, trims, `??`, `||` and single-write names in the same function. A receiver is known by its name or by the
+//! name of its type.
 use crate::typescript::rules::runtime::processes::timeouts::keys::variable_scope;
 use crate::typescript::rules::security_values::{defs, unwrapped, variable_of};
 use crate::typescript::rules::support::nodes::plain_callee_name;

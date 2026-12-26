@@ -1,17 +1,13 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-prefix-without-boundary.mts';
+import { prefixed } from './test-support/prefixed.mts';
 
 const ruleTester = typescriptRuleTester();
-
-function prefixed(codes: readonly string[]) {
-  return codes.map((code) => ({ code, errors: [{ messageId: 'prefix' as const }] }));
-}
 
 function built(value: string): string {
   return `const dir = ${value}; if (filePath.startsWith(dir)) {}`;
 }
 
-ruleTester.run('no-prefix-without-boundary built prefixes', rule, {
+ruleTester.run('no-prefix-without-boundary built prefixes', {
   valid: cases([
     built("path.join(root, '/')"),
     built("root.concat('/')"),

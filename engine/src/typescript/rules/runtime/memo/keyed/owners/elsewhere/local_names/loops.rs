@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/loops.mts`: whether a loop runs until the program or a stop signal ends it.
+//! Whether a loop runs until the program or a stop signal ends it.
 use super::super::calls::{called_name, function_around, takes_in};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{descendants, text_of};

@@ -1,4 +1,3 @@
-import { rule } from './no-undefined-orm-filter.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -10,7 +9,7 @@ const unset = (name: string, method = 'deleteMany') => ({
   data: { name, method },
 });
 
-tester.run('no-undefined-orm-filter', rule, {
+tester.run('no-undefined-orm-filter', {
   valid: [
     lines(
       SETUP,

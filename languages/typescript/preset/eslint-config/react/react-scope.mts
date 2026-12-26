@@ -31,7 +31,8 @@ import {
   storyGlobs,
   testsCleanUpAutomatically,
 } from '../scope-support.mts';
-import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 const ERROR = 'error';
 

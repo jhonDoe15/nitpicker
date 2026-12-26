@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-buffered-growing-output.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -14,7 +13,7 @@ function sized(code: string, method: string, limit: string) {
   return { code, errors: [{ messageId: 'sizedParse', data: { method, limit } }] };
 }
 
-tester.run('no-buffered-growing-output', rule, {
+tester.run('no-buffered-growing-output', {
   valid: [
     `${CP} export const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });`,
     `${CP} export const v = () => execFileSync('git', ['--version'], { encoding: 'utf8' });`,
@@ -108,7 +107,7 @@ tester.run('no-buffered-growing-output', rule, {
 const listed = (body: string) => `${CP} export async function f(rest, key) { ${body} }`;
 const ls = "'git', ['ls-files']";
 
-tester.run('no-buffered-growing-output options and reads', rule, {
+tester.run('no-buffered-growing-output options and reads', {
   valid: [
     listed("return execFileSync('git', ['ls-tree', '-d', 'HEAD']);"),
     listed("return execFileSync('npm', ['view', 'x']);"),

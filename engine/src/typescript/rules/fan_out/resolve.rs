@@ -1,5 +1,4 @@
-//! `constant-resolution.mts`, `skipped` of `io-origin.mts` and the node helpers the fan-out rules share, on the
-//! ESTree view. `findVariable` is ESLint's: the name looked up along the scope chain at the node.
+//! The name looked up along the scope chain at the node.
 pub use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};

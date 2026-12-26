@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-overlapping-typescript-programs.mts';
 
 const tester = typescriptRuleTester();
 const TS = "import ts from 'typescript';";
@@ -8,7 +7,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'overlappingPrograms' }] };
 }
 
-tester.run('no-overlapping-typescript-programs', rule, {
+tester.run('no-overlapping-typescript-programs', {
   valid: [
     `${TS} export function f(a, b, o) { const program = ts.createProgram(a, o); const unused = findUnused(program); const second = ts.createProgram(b, o); return { unused, facts: readFacts(second) }; }`,
     `${TS} export function f(a, o) { const program = ts.createProgram(a, o); return program.getSourceFiles().length; }`,

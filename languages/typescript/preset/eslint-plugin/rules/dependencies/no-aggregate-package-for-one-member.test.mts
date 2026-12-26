@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-aggregate-package-for-one-member.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'wholePackage' }] };
 }
 
-tester.run('no-aggregate-package-for-one-member', rule, {
+tester.run('no-aggregate-package-for-one-member', {
   valid: [
     "import tseslint from 'typescript-eslint'; export default tseslint.config({ languageOptions: { parser: tseslint.parser }, plugins: { x: tseslint.plugin } });",
     "import tseslint from 'typescript-eslint'; export default tseslint.config(base);",

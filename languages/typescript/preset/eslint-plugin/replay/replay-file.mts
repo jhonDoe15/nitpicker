@@ -1,6 +1,6 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 
-const SET_KINDS = ['file', 'rule', 'typedFile', 'typedRule', 'handBack'] as const;
+const SET_KINDS = ['file', 'ownFile', 'rule', 'typedFile', 'typedRule', 'handBack'] as const;
 export const FINDING_KIND = 'finding';
 
 export type SetKind = (typeof SET_KINDS)[number];

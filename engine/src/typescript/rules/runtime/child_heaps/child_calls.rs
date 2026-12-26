@@ -1,4 +1,4 @@
-//! `child-calls.mts`: the command, arguments and options of the calls that start a child process.
+//! The command, arguments and options of the calls that start a child process.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use crate::typescript::rules::runtime::processes::callees::callee_method;

@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../no-parameter-mutation.mts';
 
 const project = typedTsProject('nitpicker-parameter-aliases-', {
   typeScriptOnly: true,
@@ -24,7 +23,7 @@ const LET_ALIAS = [
   '}',
 ].join('\n');
 
-project.tester.run('no-parameter-mutation aliases', rule, {
+project.tester.run('no-parameter-mutation aliases', {
   valid: [
     typed(
       'export function f(items: string[]) { items = grow(items); return items; }\nfunction grow(list: string[]) { ' +

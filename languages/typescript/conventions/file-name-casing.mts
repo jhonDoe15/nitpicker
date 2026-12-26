@@ -26,7 +26,7 @@ const CASING_PATTERNS: Readonly<Record<string, RegExp>> = {
   snake_case: /^[a-z0-9]+(?:_[a-z0-9]+)*$/,
 };
 
-export const FILE_NAME_CASINGS = Object.keys(CASING_PATTERNS);
+const FILE_NAME_CASINGS = Object.keys(CASING_PATTERNS);
 
 export const FILE_NAME_CONVENTION = {
   id: 'typescript.fileNames',

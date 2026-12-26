@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-accumulator-concat.mts';
 import { reported, silent } from '../costly-forms/forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 const copied = (name: string, copy: string) => ({ messageId: 'loopCopy', data: { name, copy } });
 const bytes = (name: string) => ({ messageId: 'joinBytes', data: { name } });
 
-tester.run('no-accumulator-concat: a map or set copied to add one entry', rule, {
+tester.run('no-accumulator-concat: a map or set copied to add one entry', {
   valid: [
     silent(
       'each turn keeps its own snapshot',
@@ -75,7 +74,7 @@ tester.run('no-accumulator-concat: a map or set copied to add one entry', rule, 
   ],
 });
 
-tester.run('no-accumulator-concat: bytes joined for every chunk', rule, {
+tester.run('no-accumulator-concat: bytes joined for every chunk', {
   valid: [
     silent(
       'the chunks are joined once',

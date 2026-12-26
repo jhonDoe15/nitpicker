@@ -1,6 +1,5 @@
-//! `fan-out-io.mts`, `workerOf`/`callsOf` of `sites.mts` and `remoteIn` of `unbounded-fan-out.mts`: the calls a
-//! callback makes for each element, which go to a remote service or a broker by their client's origin, the helpers
-//! a call runs, and whether a worker reaches such a call outside a limiter.
+//! The calls a callback makes for each element, which go to a remote service or a broker by their client's origin,
+//! the helpers a call runs, and whether a worker reaches such a call outside a limiter.
 use super::bounds::Bounds;
 use super::origins::{Origin, Origins};
 use super::resolve::{Env, is_function_node, member_name, name_of, path_up, skipped, unwrapped};
@@ -197,7 +196,6 @@ impl<'s, 'a, 'v> Io<'s, 'a, 'v> {
         target.is("Identifier") && target.name().as_deref() == Some(FETCH) && self.env().undeclared(target, FETCH)
     }
 
-    /// `ioKind` of `fan-out-io.mts`.
     pub fn io_kind(&self, call: &Invocation<'v>) -> Option<Kind> {
         let callee = skipped(call.callee()?);
         if callee.is("ArrowFunctionExpression") || callee.is("FunctionExpression") {

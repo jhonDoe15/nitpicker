@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -10,7 +9,7 @@ function reported(messageId: string, count = 1) {
   });
 }
 
-ruleTester.run('no-io-in-loop polling and re-reads', ioInLoop, {
+ruleTester.run('no-io-in-loop polling and re-reads', {
   valid: cases([
     'const deadline = Date.now() + timeout; while (Date.now() < deadline) { const status = await client.getStatus(job); if (status.done) break; await sleep(500); }',
     "for (;;) { const current = await client.snapshot.get(name); if (current.state === 'active') { return true; } await new Promise((resolve) => setTimeout(resolve, 1000)); }",
@@ -53,7 +52,7 @@ ruleTester.run('no-io-in-loop polling and re-reads', ioInLoop, {
   ],
 });
 
-ruleTester.run('no-io-in-loop re-read after a conflict', ioInLoop, {
+ruleTester.run('no-io-in-loop re-read after a conflict', {
   valid: [],
   invalid: [
     ...[

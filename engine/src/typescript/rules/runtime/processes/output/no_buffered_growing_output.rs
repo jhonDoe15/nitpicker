@@ -1,5 +1,4 @@
-//! `no-buffered-growing-output`: output that grows with the project read through a fixed-size buffer. Ported from
-//! `no-buffered-growing-output.mts`.
+//! `no-buffered-growing-output`: output that grows with the project read through a fixed-size buffer.
 use super::growing_commands::growing_command;
 use super::limits::{Limit, limit_of};
 use super::output_uses::{OutputShape, Reads, output_reads, text_parsed_whole};

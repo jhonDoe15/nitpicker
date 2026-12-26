@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unversioned-orm-entity.mts';
 
 const STORE = [
   "import { Entity, Column } from 'typeorm';",
@@ -61,7 +60,7 @@ const bad = (body: string, messageId: string, entity: string) => ({
   errors: [{ messageId, data: { entity } }],
 });
 
-tester.run('no-unversioned-orm-entity', rule, {
+tester.run('no-unversioned-orm-entity', {
   valid: [
     inRun(
       'const row = await repo<Plain>()[pick()](1); row!.balance = 1; await repo<Plain>().save(row);',
@@ -138,7 +137,7 @@ tester.run('no-unversioned-orm-entity', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unversioned-orm-entity without types', rule, {
+typescriptRuleTester().run('no-unversioned-orm-entity without types', {
   valid: [
     {
       code: 'async function run() { const row = await repo.findOne(1); row.balance = 1; await repo.save(row); }',

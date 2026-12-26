@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-overflowing-backoff.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -47,7 +46,7 @@ const valid = [
   'function delay(attempt) { return 100 * 2 ** (Math.min(attempt, 10) - 1); }',
 ];
 
-ruleTester.run('no-overflowing-backoff', rule, {
+ruleTester.run('no-overflowing-backoff', {
   valid: cases(valid),
   invalid: [
     ...powers.map((code) => ({ code, errors: [{ messageId: 'unboundedPower' as const }] })),

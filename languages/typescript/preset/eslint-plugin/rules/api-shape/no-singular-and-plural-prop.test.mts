@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-singular-and-plural-prop.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/ui/panel.tsx';
@@ -8,7 +7,7 @@ function pair(singular: string, plural: string) {
   return { messageId: 'singularAndPlural', data: { singular, plural } };
 }
 
-tester.run('no-singular-and-plural-prop', rule, {
+tester.run('no-singular-and-plural-prop', {
   valid: [
     'function Panel({ fields }: { fields?: string[] }) { return <div />; }',
     'type PanelProps = { fields: string[] }; function Panel(props: PanelProps) { return <div />; }',

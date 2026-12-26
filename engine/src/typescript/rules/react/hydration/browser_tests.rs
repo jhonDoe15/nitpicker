@@ -1,5 +1,5 @@
-//! `browser-tests.mts`: whether an expression tests for the browser (`typeof window`, a flag built from such a test,
-//! or a hook that returns one).
+//! Whether an expression tests for the browser (`typeof window`, a flag built from such a test, or a hook that
+//! returns one).
 use super::browser_hooks::Hooks;
 use super::hook_returns::BROWSER_GLOBALS;
 use crate::typescript::rules::react::{name_of, own_nodes, string_of};

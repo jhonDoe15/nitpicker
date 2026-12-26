@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './unbounded-reactive-fan-out.mts';
 
 const RX =
   'import { forkJoin, from, merge, combineLatest, zip, of, mergeMap, mergeAll, concatMap, bufferCount, toArray, map, defer, flatMap } from "rxjs";\n';
@@ -46,7 +45,7 @@ function merged(output: string) {
   ];
 }
 
-tester.run('unbounded-reactive-fan-out', rule, {
+tester.run('unbounded-reactive-fan-out', {
   valid: [
     `${RX}from(ids).pipe(mergeMap((id) => from(fetch(id)), 8));`,
     `${RX}const LIMIT = 4; from(ids).pipe(mergeMap((id) => from(fetch(id)), LIMIT));`,
@@ -287,7 +286,6 @@ function typed(code: string, errors?: ReturnType<typeof operator>) {
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
   'unbounded-reactive-fan-out with types',
-  rule,
   {
     valid: [
       typed(

@@ -1,14 +1,8 @@
-import { boundaryGuardRule } from '../eslint-plugin/rules/boundaries/no-handwritten-boundary-guard.mts';
-import { unknownInDomainRule } from '../eslint-plugin/rules/boundaries/no-unknown-in-domain.mts';
-import { createTester } from './test-support/rule-tester.mts';
+import { guard, PREDICATE } from './test-support/guard-cases.mts';
+import { typescriptRuleTester } from '../eslint-plugin/test-support/rule-tester.mts';
 
-const tester = createTester();
+const tester = typescriptRuleTester();
 
-function guardRule(...validation: string[]) {
-  return boundaryGuardRule({ validation, logger: [] });
-}
-
-const PREDICATE = 'function isUser(value: unknown): value is User { return true; }';
 const UNION_NOTE =
   'A predicate over a union (`(result): result is Ok => result.kind === "ok"`) is fine.';
 const predicateMessage = (how: string) =>
@@ -20,7 +14,7 @@ const unparsed = (call: string) => ({
 const domainMessage = (library: string) =>
   `domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with ${library} schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as \`cause\` or \`error\`. An exception fits only when the value is genuinely opaque.`;
 
-tester.run('boundary guard with no validation library detected', guardRule(), {
+guard('with no validation library detected', [], {
   valid: ['const data = schema.parse(JSON.parse(text));'],
   invalid: [
     { code: PREDICATE, errors: [{ message: ZOD_PREDICATE_MESSAGE }] },
@@ -31,7 +25,7 @@ tester.run('boundary guard with no validation library detected', guardRule(), {
   ],
 });
 
-tester.run('boundary guard with valibot', guardRule('valibot'), {
+guard('with valibot', ['valibot'], {
   valid: [
     "import * as v from 'valibot'; const data = v.parse(Schema, JSON.parse(text));",
     "import { safeParse } from 'valibot'; const result = safeParse(Schema, JSON.parse(text));",
@@ -52,7 +46,7 @@ tester.run('boundary guard with valibot', guardRule('valibot'), {
   ],
 });
 
-tester.run('boundary guard with yup', guardRule('yup'), {
+guard('with yup', ['yup'], {
   valid: [
     'const data = schema.validateSync(JSON.parse(text));',
     "import * as yup from 'yup'; const schema = yup.object({}); const data = await schema.validate(JSON.parse(text));",
@@ -74,7 +68,7 @@ tester.run('boundary guard with yup', guardRule('yup'), {
   ],
 });
 
-tester.run('boundary guard with joi', guardRule('joi'), {
+guard('with joi', ['joi'], {
   valid: [
     "import Joi from 'joi'; const value = Joi.attempt(JSON.parse(text), Schema);",
     "import Joi from 'joi'; const schema = Joi.object({}); const result = schema.validate(JSON.parse(text));",
@@ -85,7 +79,7 @@ tester.run('boundary guard with joi', guardRule('joi'), {
   ],
 });
 
-tester.run('boundary guard with class-validator', guardRule('class-validator'), {
+guard('with class-validator', ['class-validator'], {
   valid: [
     "import { validateOrReject } from 'class-validator'; import { plainToInstance } from 'class-transformer'; const dto = plainToInstance(User, JSON.parse(text)); await validateOrReject(dto);",
     "import { validateSync } from 'class-validator'; validateSync(JSON.parse(text));",
@@ -100,7 +94,7 @@ tester.run('boundary guard with class-validator', guardRule('class-validator'), 
   ],
 });
 
-tester.run('boundary guard with ajv', guardRule('ajv'), {
+guard('with ajv', ['ajv'], {
   valid: [
     "import Ajv from 'ajv'; const ajv = new Ajv(); const ok = ajv.validate(schema, JSON.parse(text));",
     "import Ajv from 'ajv'; const ajv = new Ajv(); const validate = ajv.compile(schema); const ok = validate(JSON.parse(text));",
@@ -114,7 +108,7 @@ tester.run('boundary guard with ajv', guardRule('ajv'), {
   ],
 });
 
-tester.run('boundary guard with arktype', guardRule('arktype'), {
+guard('with arktype', ['arktype'], {
   valid: [
     "import { type } from 'arktype'; const User = type({ name: 'string' }); const user = User(JSON.parse(text));",
     "import { type } from 'arktype'; const User = type({ name: 'string' }); const user = User.assert(JSON.parse(text));",
@@ -125,7 +119,7 @@ tester.run('boundary guard with arktype', guardRule('arktype'), {
   ],
 });
 
-tester.run('boundary guard with typebox', guardRule('typebox'), {
+guard('with typebox', ['typebox'], {
   valid: [
     "import { Value } from '@sinclair/typebox/value'; const out = Value.Parse(Schema, JSON.parse(text));",
   ],
@@ -137,12 +131,12 @@ tester.run('boundary guard with typebox', guardRule('typebox'), {
   ],
 });
 
-tester.run('boundary guard with io-ts', guardRule('io-ts'), {
+guard('with io-ts', ['io-ts'], {
   valid: ['const decoded = User.decode(JSON.parse(text));'],
   invalid: [{ code: 'const decoded = User.encode(JSON.parse(text));', errors: 1 }],
 });
 
-tester.run('boundary guard with zod next to another library', guardRule('zod', 'joi'), {
+guard('with zod next to another library', ['zod', 'joi'], {
   valid: [
     'const a = schema.parse(JSON.parse(text));',
     "import Joi from 'joi'; const b = Joi.attempt(JSON.parse(text), Schema);",
@@ -153,8 +147,7 @@ tester.run('boundary guard with zod next to another library', guardRule('zod', '
 const DOMAIN_CODE = 'export function total(order: { id: unknown }) { return order; }';
 
 tester.run(
-  'unknown in domain names the validation library',
-  unknownInDomainRule({ validation: ['valibot'], logger: [] }),
+  'no-unknown-in-domain names the validation library',
   {
     valid: [],
     invalid: [
@@ -168,11 +161,11 @@ tester.run(
       },
     ],
   },
+  { libraries: { validation: ['valibot'], logger: [] } },
 );
 
 tester.run(
-  'unknown in domain names a library without a type helper',
-  unknownInDomainRule({ validation: ['joi'], logger: [] }),
+  'no-unknown-in-domain names a library without a type helper',
   {
     valid: [],
     invalid: [
@@ -186,38 +179,35 @@ tester.run(
       },
     ],
   },
+  { libraries: { validation: ['joi'], logger: [] } },
 );
 
-tester.run(
-  'boundary guard keeps its narrowing, copy and overload checks with valibot',
-  guardRule('valibot'),
-  {
-    valid: ['function isOk(result: Result): result is Ok { return result.kind === "ok"; }'],
-    invalid: [
-      {
-        code: 'function read(value: unknown) { return typeof value === "object"; }',
-        errors: [
-          {
-            message: `Do not hand-narrow an \`unknown\` value with \`typeof x === "object"\` or \`"key" in x\`: parse it once at the boundary with a valibot schema (v.parse or v.safeParse). A caught error is read with \`error instanceof Error\`. An exception fits only when the narrowing is genuinely needed.`,
-          },
-        ],
-      },
-      {
-        code: 'const copy = JSON.parse(JSON.stringify(value));',
-        errors: [
-          {
-            message: `Copy a value with \`structuredClone(value)\`, not \`JSON.parse(JSON.stringify(value))\`. An exception fits only when it is deliberate.`,
-          },
-        ],
-      },
-      {
-        code: 'function pick(a: string): string;\nfunction pick(a: number): number;\nfunction pick(a: unknown): unknown { return a; }',
-        errors: [
-          {
-            message: `This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.`,
-          },
-        ],
-      },
-    ],
-  },
-);
+guard('keeps its narrowing, copy and overload checks with valibot', ['valibot'], {
+  valid: ['function isOk(result: Result): result is Ok { return result.kind === "ok"; }'],
+  invalid: [
+    {
+      code: 'function read(value: unknown) { return typeof value === "object"; }',
+      errors: [
+        {
+          message: `Do not hand-narrow an \`unknown\` value with \`typeof x === "object"\` or \`"key" in x\`: parse it once at the boundary with a valibot schema (v.parse or v.safeParse). A caught error is read with \`error instanceof Error\`. An exception fits only when the narrowing is genuinely needed.`,
+        },
+      ],
+    },
+    {
+      code: 'const copy = JSON.parse(JSON.stringify(value));',
+      errors: [
+        {
+          message: `Copy a value with \`structuredClone(value)\`, not \`JSON.parse(JSON.stringify(value))\`. An exception fits only when it is deliberate.`,
+        },
+      ],
+    },
+    {
+      code: 'function pick(a: string): string;\nfunction pick(a: number): number;\nfunction pick(a: unknown): unknown { return a; }',
+      errors: [
+        {
+          message: `This overload implementation returns unknown or any, which makes its overload signatures a cast. Return a typed value, or split it into separate functions. An exception fits only when it is deliberate.`,
+        },
+      ],
+    },
+  ],
+});

@@ -1,12 +1,11 @@
 //! The module, naming, dependency, API-shape, boundary, module state, literal, layout, config lookup, error check,
 //! logging, path, shell command, syntax ban, placeholder, generated code, manifest, UI framework, source text,
-//! positional element, tree-sitter, compiler API and temporary staging rules on fixtures, against what their
-//! ESLint-plugin rules report for the same files. Each option variant of
-//! `expected/typescript-module-rules.settings.tsv` lists every fixture with the settings the plugin computes for it
+//! positional element, tree-sitter, compiler API and temporary staging rules on fixtures, against what the ESLint
+//! version of the rules reported for the same files. Each option variant of
+//! `expected/typescript-module-rules.settings.tsv` lists every fixture with the settings the caller computes for it
 //! (folder casing, the nearest package.json, the validation libraries, the loggers, the configured selectors, the
-//! frameworks reached through shared/); the expected rows of each variant come from running the JavaScript rules with
-//! that variant's options on the fixture folder. The tree-sitter grammars of the fixture projects are kept under
-//! `modules/` (git leaves `node_modules` out) and copied to `node_modules/` before the run.
+//! frameworks reached through shared/). The tree-sitter grammars of the fixture projects are kept under `modules/`
+//! (git leaves `node_modules` out) and copied to `node_modules/` before the run.
 mod lint_rows;
 use std::collections::BTreeMap;
 use std::path::Path;

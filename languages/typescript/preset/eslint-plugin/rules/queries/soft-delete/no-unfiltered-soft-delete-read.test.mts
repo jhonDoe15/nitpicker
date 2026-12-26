@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unfiltered-soft-delete-read.mts';
 import { softDeleteCases } from './test-support/soft-delete-cases.mts';
 
 const ORMS = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize', 'mikro'];
@@ -8,7 +7,7 @@ const HELPER = ['asset__helper__withDefaultVisibility'];
 
 const { valid, invalid } = softDeleteCases(ORMS, COLUMN);
 
-typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
+typescriptRuleTester().run('no-unfiltered-soft-delete-read', {
   valid: [
     valid(
       "async function f(db) { return db.selectFrom('asset').selectAll().where('asset.deletedAt', 'is', null).execute(); }",

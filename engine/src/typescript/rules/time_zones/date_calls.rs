@@ -1,5 +1,5 @@
-//! `date-calls.mts`: local-time methods of `Date`, `Intl.DateTimeFormat` without a zone, `new Date(...)` and
-//! `Date.parse(...)` on text that carries no offset.
+//! Local-time methods of `Date`, `Intl.DateTimeFormat` without a zone, `new Date(...)` and `Date.parse(...)` on text
+//! that carries no offset.
 use super::bindings::property_name;
 use super::tables::{
     DATE_ONLY, LOCAL_DATE_METHODS, LOCAL_STRING_METHODS, LOCALE_METHODS, NAMED_ZONE, OFFSET_METHOD, TRAILING_TIME,

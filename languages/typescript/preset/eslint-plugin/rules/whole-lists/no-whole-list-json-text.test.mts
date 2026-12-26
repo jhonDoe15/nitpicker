@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-whole-list-json-text.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';";
@@ -12,7 +11,7 @@ function read(code: string) {
   return { code: `${FS} ${code}`, errors: [{ messageId: 'wholeRead' }] };
 }
 
-tester.run('no-whole-list-json-text', rule, {
+tester.run('no-whole-list-json-text', {
   valid: [
     'export function f(files: string[], out: Stream) { const shownFiles = files.slice(0, 50); out.write(shownFiles.join("\\n")); }',
     'import { MAX } from "./limits"; export function f(findings: string[], out: Stream) { const lines = [...findings.slice(0, MAX).map(String), "more"]; out.write(lines.join("\\n")); }',

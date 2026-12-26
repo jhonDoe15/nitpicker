@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unbatched-heavy-run.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -9,7 +8,7 @@ function invalid(code: string) {
   return { code: `${CP} ${code}`, errors: [{ messageId: 'unbatchedRun' }] };
 }
 
-tester.run('no-unbatched-heavy-run', rule, {
+tester.run('no-unbatched-heavy-run', {
   valid: [
     `${CP} export async function f(files) { for (const batch of batchesOf(files, 500)) await spawn(linter, ['--type-aware', ...batch]); }`,
     `${CP} export function f(files) { return spawn('prettier', ['--check', ...files]); }`,

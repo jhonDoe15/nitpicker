@@ -1,4 +1,3 @@
-import { rule } from '../no-unpinned-assertion.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ASSERT = "const assert = require('node:assert');\n";
@@ -7,7 +6,7 @@ function reported(rows: readonly (readonly [string, string])[]) {
   return rows.map(([code, messageId]) => ({ code, errors: [{ messageId }] }));
 }
 
-typescriptRuleTester().run('no-unpinned-assertion bindings and verdicts', rule, {
+typescriptRuleTester().run('no-unpinned-assertion bindings and verdicts', {
   valid: [
     "const { [a + b]: check, nested: { inner } } = require('node:assert'); check(value);",
     "const [first] = require('node:assert'); first(value);",

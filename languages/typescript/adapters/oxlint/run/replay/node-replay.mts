@@ -20,6 +20,7 @@ export type NodeReplay = {
 
 type Sections = {
   readonly file: readonly string[];
+  readonly ownFile: readonly string[];
   readonly rule: readonly string[];
   readonly typedFile: readonly string[];
   readonly typedRule: readonly string[];

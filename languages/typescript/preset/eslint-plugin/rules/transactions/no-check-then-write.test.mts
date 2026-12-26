@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-check-then-write.mts';
 
 const ALL = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize'];
 
@@ -15,7 +14,7 @@ function invalid(code: string) {
   };
 }
 
-typescriptRuleTester().run('no-check-then-write', rule, {
+typescriptRuleTester().run('no-check-then-write', {
   valid: [
     {
       code: 'class S { async add(o) { const n = await this.projectRepository.count(); if (n >= 3) return; await this.projectRepository.insert(o); } }',

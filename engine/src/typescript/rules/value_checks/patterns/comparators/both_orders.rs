@@ -1,4 +1,4 @@
-//! `both-orders.mts`: a comparator whose first condition gives `(a, b)` and `(b, a)` the same sign.
+//! A comparator whose first condition gives `(a, b)` and `(b, a)` the same sign.
 use super::checks::{and_arms, missing_operand, or_arms, present_operand};
 use super::outcomes::{Branch, Comparator, first_decision, leaves, number_of};
 use crate::typescript::rules::react::is_property_name;

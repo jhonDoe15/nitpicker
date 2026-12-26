@@ -29,7 +29,7 @@ fn message(name: &str) -> String {
     )
 }
 
-/// `calleeName` of `call-text.mts`: an identifier, or the identifier property of a member that is not computed.
+/// An identifier, or the identifier property of a member that is not computed.
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(Cow::into_owned);

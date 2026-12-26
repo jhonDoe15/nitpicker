@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-unguarded-json-parse.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-imported-wrappers-'));
 const source = path.join(root, 'src');
@@ -40,7 +39,7 @@ function load(imported: string, wrapper: string): string {
   return `${imported} export function load(file: string) { return ${wrapper}(() => ${parse}); }`;
 }
 
-typescriptRuleTester().run('no-unguarded-json-parse guarded by an imported wrapper', rule, {
+typescriptRuleTester().run('no-unguarded-json-parse guarded by an imported wrapper', {
   valid: [
     load("import { attempt } from './attempt';", 'attempt'),
     load("import { attempt as safely } from './attempt';", 'safely'),

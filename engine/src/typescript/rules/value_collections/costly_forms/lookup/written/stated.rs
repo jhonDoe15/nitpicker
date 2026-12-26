@@ -1,4 +1,4 @@
-//! `written/stated-types.mts`: whether the type a list is stated with fixes how many items it has.
+//! Whether the type a list is stated with fixes how many items it has.
 use super::ways::{ANY_MEMBER, Asked, At, Next, Search, every_way};
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::declared::{Declared, Module, declaration_of};

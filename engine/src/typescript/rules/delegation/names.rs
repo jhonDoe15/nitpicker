@@ -1,4 +1,4 @@
-//! `enclosing-names.mts`: the names a function is known by, and which functions are hooks or accessors.
+//! The names a function is known by, and which functions are hooks or accessors.
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::borrow::Cow;

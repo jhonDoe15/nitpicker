@@ -1,4 +1,4 @@
-//! `isAwaited` of `process-completion.mts`: whether a call, or the child it holds, is awaited.
+//! Whether a call, or the child it holds, is awaited.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::references_of;
 use crate::typescript::rules::support::view::{Node, Value};

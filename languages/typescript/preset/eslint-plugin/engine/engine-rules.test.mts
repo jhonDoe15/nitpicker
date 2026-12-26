@@ -160,6 +160,7 @@ describe('facts the engine rules get from the project', () => {
       expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
       'no-ui-framework-in-domain.through-shared={}',
       'no-sequential-independent-reads.orms=[]',
+      'release-listeners-on-close.composition-root=false',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
       testSourcesSetting('unbounded-fan-out'),

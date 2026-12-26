@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import type TypeScript from 'typescript';
 import { programOf } from '../../../test-support/parser-program.mts';
-import { concatOperands, memberRoot, requiredLiteral } from '../../typed/node-views.mts';
+import { requiredLiteral } from '../../typed/node-views.mts';
 import { everyResolvedPart, ts } from '../../typed/typescript-views.mts';
 
 function expressionOf(code: string): TSESTree.Node {
@@ -58,21 +58,6 @@ describe('node views', () => {
         (code) => requiredLiteral(expressionOf(code)),
       ),
     ).toEqual(['a', undefined, undefined, undefined, undefined, undefined]);
-  });
-
-  it('lists the operands a string is built from', () => {
-    expect(
-      [`\`\${a}b\${c}\``, 'a + b', 'a - b', 'a'].map(
-        (code) => concatOperands(expressionOf(code))?.length,
-      ),
-    ).toEqual([2, 2, 0, undefined]);
-  });
-
-  it('finds the object a member chain starts from', () => {
-    const root = memberRoot(expressionOf('first.second.third'));
-
-    expect([root.type, root.range]).toEqual(['Identifier', [1, 6]]);
-    expect(memberRoot(expressionOf('call()')).type).toBe('CallExpression');
   });
 });
 

@@ -1,4 +1,4 @@
-//! `sites/counted-source.mts`: the subquery in `select({ n: count() }).from(rows)`, which reads no row of it.
+//! The subquery in `select({ n: count() }).from(rows)`, which reads no row of it.
 use crate::typescript::rules::queries::chains::{Step, chain_steps, outermost_call};
 use crate::typescript::rules::queries::order::uses::{first_argument, named};
 use crate::typescript::rules::security_values::call_name;

@@ -1,6 +1,6 @@
-//! `path-containment.mts`: a sink argument guarded by a containment check on the same variable: inside an
-//! `if (full.startsWith(base + sep))`, or after an `if` that leaves when `path.relative(...)` starts with `..` (or
-//! equals `..` or starts with `..` and a separator).
+//! A sink argument guarded by a containment check on the same variable: inside an `if (full.startsWith(base + sep))`,
+//! or after an `if` that leaves when `path.relative(...)` starts with `..` (or equals `..` or starts with `..` and a
+//! separator).
 mod bases;
 
 use super::guard_calls::calls_throwing_guard;

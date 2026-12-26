@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { inClass } from '../../../test-support/lifecycle-cases.mts';
-import { rule } from './no-per-call-registration.mts';
 
 const tester = typescriptRuleTester();
 const bad = (body: string, messageId: string) => ({ ...inClass(body), errors: [{ messageId }] });
 const STORE = 'private readonly store = new DisposableStore();';
 
-tester.run('no-per-call-registration', rule, {
+tester.run('no-per-call-registration', {
   valid: [
     inClass('constructor() { this._register(new Monitor()); }'),
     inClass('private readonly monitor = this._register(new Monitor());'),

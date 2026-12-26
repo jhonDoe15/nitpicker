@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-truncating-pair-split.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, separator = ':') {
   return { code, errors: [{ messageId: 'truncatedPair', data: { separator } }] };
 }
 
-tester.run('no-truncating-pair-split', rule, {
+tester.run('no-truncating-pair-split', {
   valid: [
     'export const artifact = (row: Row) => row.coordinates.split(":")[1];',
     'export const artifact = (coordinates: string) => coordinates.split(":")[1];',

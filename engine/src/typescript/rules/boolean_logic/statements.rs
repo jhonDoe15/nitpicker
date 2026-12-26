@@ -1,6 +1,5 @@
-//! The statement rewrites `simpler-boolean-logic` applies (`shared/logic/rewrites/statements.mts` as
-//! `simplify/simpler-rewrites.mts` checks them): an `if` returning two boolean literals, an `if` holding only an
-//! `if`, and an `if` with a negated test and an `else`.
+//! An `if` returning two boolean literals, an `if` holding only an `if`, and an `if` with a negated test and an
+//! `else`.
 use super::simplify::adds_double_negation;
 use crate::typescript::rules::logic_terms::{Term, is_boolean_valued, logical, not};
 

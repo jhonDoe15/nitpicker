@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 import { importedQueries, on, query, TABLES } from './test-support/one-row-queries.mts';
 
 const page = [{ messageId: 'page', data: { form: 'limit(1)' } }];
@@ -17,7 +16,7 @@ const COMPARE = 'const same = (column, value) => eq(column, value);';
 const MANY_STEPS = 'function byCode(code) { log(code); return eq(invites.code, code); }';
 const NESTED = `${BY_CODE}\nconst a1 = (v) => byCode(v);\nconst a2 = (v) => a1(v);\nconst a3 = (v) => a2(v);`;
 
-typescriptRuleTester().run('no-unordered-query: a filter that a function returns', rule, {
+typescriptRuleTester().run('no-unordered-query: a filter that a function returns', {
   valid: [
     ...(
       [
@@ -107,7 +106,7 @@ const both = (v) => [v, 1];
 const hash = (v) => makeHash('x').update(v).digest('hex');
 ${BY_CODE}`;
 
-typescriptRuleTester().run('no-unordered-query: what a call gives to a function', rule, {
+typescriptRuleTester().run('no-unordered-query: what a call gives to a function', {
   valid: (
     [
       [`const byCode = (code = 1) => ${GIVEN};`, 'byCode()'],
@@ -172,7 +171,7 @@ const owned = ([helper, where]: readonly [string, string]) =>
   query(`${TABLES}\n${helper}`, `db.query.invites.findMany({ where: ${where}, limit: 1 })`);
 const OWN = 'const own = (id) => ({ id });\nconst orNone = (value) => value ?? undefined;';
 
-typescriptRuleTester().run('no-unordered-query: a filter object without a value', rule, {
+typescriptRuleTester().run('no-unordered-query: a filter object without a value', {
   valid: [
     [OWN, 'own(id)'],
     [OWN, 'own(id ?? 1)'],
@@ -195,7 +194,7 @@ const jobs = pgTable('jobs', { key: text('key'), kind: text('kind'), state: text
     on('jobs', `and(eq(jobs.key, id), ${filter})`),
   );
 
-typescriptRuleTester().run('no-unordered-query: a partial index that leaves values out', rule, {
+typescriptRuleTester().run('no-unordered-query: a partial index that leaves values out', {
   valid: [
     partial("sql`${t.kind} <> 'export'`", "eq(jobs.kind, 'delete')"),
     partial(
@@ -237,7 +236,7 @@ import * as schema from './schema';
 import { invites, teams, teams as T } from './schema';`;
 const ofJoined = (team: string) =>
   `db.select().from(invites).innerJoin(${team}, eq(${team}.slug, invites.code)).where(ofTeam()).limit(1)`;
-typescriptRuleTester().run('no-unordered-query: a filter from another file', rule, {
+typescriptRuleTester().run('no-unordered-query: a filter from another file', {
   valid: importedQueries(HEAD, [
     on('invites', 'inviteSlot(id, n)'),
     on('invites', 'filters.inviteSlot(id, n)'),

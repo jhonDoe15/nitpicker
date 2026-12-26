@@ -1,4 +1,4 @@
-//! `item-loops.mts`: the work a job loop does for each item, and whether the item's failure is caught.
+//! The work a job loop does for each item, and whether the item's failure is caught.
 use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};

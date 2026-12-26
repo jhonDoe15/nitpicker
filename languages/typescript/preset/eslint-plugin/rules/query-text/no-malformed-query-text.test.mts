@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-malformed-query-text.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'malformed' as const }] }));
 }
 
-ruleTester.run('no-malformed-query-text', rule, {
+ruleTester.run('no-malformed-query-text', {
   valid: cases([
     "const sql = 'SELECT * FROM t WHERE a = ?';",
     "let where = ' WHERE 1 = 1'; if (group) { where += ' AND group_id LIKE ?'; params.push(group); }",
@@ -47,7 +46,7 @@ ruleTester.run('no-malformed-query-text', rule, {
   ]),
 });
 
-ruleTester.run('no-malformed-query-text: a tagged query with an invalid escape', rule, {
+ruleTester.run('no-malformed-query-text: a tagged query with an invalid escape', {
   valid: cases(['const q = sql`SELECT * FROM t WHERE a = \\u${id}`;']),
   invalid: [],
 });

@@ -55,12 +55,11 @@ function caseFor(javascript: boolean, extension: string, banned: string, allowed
 
 describeEngineParity({
   title: 'operand slips',
-  itTitle: 'reports each slip in production and test files on both engines',
+  itTitle: 'reports each slip in production and test files',
   rule: 'nitpicker/no-operand-slip',
   prefix: 'nitpicker-operand-slip-',
   policy: 'logic',
   environment: process.env,
-  typeAwareFallback: false,
   cases: [
     caseFor(false, 'ts', BANNED, ALLOWED),
     caseFor(true, 'mjs', BANNED_JAVASCRIPT, ALLOWED_JAVASCRIPT),

@@ -8,27 +8,20 @@ impl Parser<'_> {
             if self.inline.get() > 0 && self.ch(at) == Some('}') {
                 break;
             }
-            if self.nameless_end_at(at) {
-                return Err(self.end_tag_error(at, false));
+            if let Some((inner, next)) = self.nested(at)? {
+                flush(&mut text, &mut nodes);
+                nodes.extend(inner);
+                at = next;
+                continue;
             }
             let tok = &self.toks[at];
-            match tok.ch() {
-                None => {
-                    flush(&mut text, &mut nodes);
-                    nodes.push(tok.node());
-                    at += 1;
-                }
-                Some('{') if self.ch(at + 1) == Some('@') => {
-                    flush(&mut text, &mut nodes);
-                    let (node, next) = self.inline_tag(at)?;
-                    nodes.push(node);
-                    at = next;
-                }
-                Some(c) => {
-                    push_char(&mut text, tok, c);
-                    at += 1;
-                }
+            if let Some(c) = tok.ch() {
+                push_char(&mut text, tok, c);
+            } else {
+                flush(&mut text, &mut nodes);
+                nodes.push(tok.node());
             }
+            at += 1;
         }
         flush(&mut text, &mut nodes);
         Ok((nodes, at))

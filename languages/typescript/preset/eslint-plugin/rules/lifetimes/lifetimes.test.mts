@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as noTaskOutlivingResource } from './no-task-outliving-resource.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -32,7 +31,7 @@ const texts = {
   returned: `This returns the promise without awaiting it, so the finally block disposes db before the task finishes. Write return await ..., or ${AWAIT}.${ROUTE}`,
 };
 
-tester.run('no-task-outliving-resource', noTaskOutlivingResource, {
+tester.run('no-task-outliving-resource', {
   valid: [
     using('await db.query();'),
     using('await Promise.all([run(db), run(db)]);'),

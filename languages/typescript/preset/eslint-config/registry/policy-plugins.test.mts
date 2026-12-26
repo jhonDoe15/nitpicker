@@ -5,7 +5,6 @@ import jest from 'eslint-plugin-jest';
 import { describe, expect, it } from 'vitest';
 import { importedFiles } from '../../../../../shared/import-closure.mts';
 import {
-  nitpickerRules,
   policyPlugin,
   policyRule,
   policySharedConfig,
@@ -13,7 +12,6 @@ import {
   preloadUnlessMetadataOnly,
   tseslint,
 } from './policy-plugins.mts';
-import { ruleModulesNamed } from '../../eslint-plugin/plugin-rules.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { loadedValue } from './lazy-loading.mts';
 import { lazyRule, policyLazyParser, ruleDataOf, withLazySourceOf } from './lazy-rules.mts';
@@ -30,15 +28,12 @@ const PACKAGE_IMPORT = /^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s*['"]([^.'
 const PLUGIN_PACKAGE =
   /^(?:typescript-eslint|@typescript-eslint\/.+|(?:@[^/]+\/)?eslint-plugin.*)$/u;
 const FIX_GUARD_PACKAGES = new Set(['@typescript-eslint/utils']);
-const LAZY_RULE_MAP = /^languages\/typescript\/preset\/eslint-plugin\/registry\/lazy\//u;
-const EAGER_PLUGIN =
-  /^languages\/typescript\/preset\/eslint-plugin\/(?:index|eager-rules\.generated|registry\/eager\/)/u;
 
 function runtimeClosure(entries: readonly string[]): Map<string, string> {
   const sources = new Map<string, string>();
   const pending = [...entries];
   for (const file of pending) {
-    if (!(sources.has(file) || LAZY_RULE_MAP.test(file))) {
+    if (!sources.has(file)) {
       const source = readFileSync(`${REPOSITORY_ROOT}${file}`, 'utf8').replaceAll(
         TYPE_ONLY_STATEMENT,
         '',
@@ -63,7 +58,7 @@ function lintedWith(plugin: ESLint.Plugin, code: string): string[] {
 }
 
 describe('the lint policy registry', () => {
-  it('lets the shipped policies load without any ESLint plugin package or the eager nitpicker plugin', () => {
+  it('lets the shipped policies load without any ESLint plugin package', () => {
     const closure = runtimeClosure(POLICY_ENTRIES);
     const packages = [...closure.values()].flatMap((source) =>
       [...source.matchAll(PACKAGE_IMPORT)].map((match) => match[1] ?? ''),
@@ -74,7 +69,6 @@ describe('the lint policy registry', () => {
         (name) => PLUGIN_PACKAGE.test(name) && !FIX_GUARD_PACKAGES.has(name),
       ),
     ).toEqual([]);
-    expect([...closure.keys()].filter((file) => EAGER_PLUGIN.test(file))).toEqual([]);
   });
 
   it('gives one plugin object per key, with the meta of the real rules', () => {
@@ -89,13 +83,6 @@ describe('the lint policy registry', () => {
 
     expect(lintedWith(policyPlugin('eslint-plugin-jest'), code)).toEqual(lintedWith(jest, code));
     expect(lintedWith(policyPlugin('eslint-plugin-jest'), code)).toHaveLength(1);
-  });
-
-  it("holds nitpicker's rules by name with their modules' meta", async () => {
-    const [name = ''] = Object.keys(nitpickerRules.rules);
-    const modules = await ruleModulesNamed([name]);
-
-    expect(nitpickerRules.rules[name]?.meta).toEqual(Reflect.get(Object(modules[name]), 'meta'));
   });
 
   it('keeps the shared configurations and parser the policy spreads, pointing at its own objects', () => {

@@ -1,4 +1,4 @@
-//! `error-handling.mts`: what happens to an emitter at each place it is used.
+//! What happens to an emitter at each place it is used.
 use super::emitter_creations::{called_name, imported_name, listens_for_errors};
 use super::emitter_modules::{
     HANDLING_CALLS, HANDLING_STATICS, Handler, INPUT_READERS, is_chainable_method, is_consuming_method,

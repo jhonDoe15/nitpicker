@@ -1,5 +1,5 @@
 //! `no-pipe-dropping-errors`: a `.pipe()` chain whose earlier streams have no error listener, so a failure of the
-//! source or of a middle stream is never reported. Ported from `no-pipe-dropping-errors.mts` and `pipe-origins.mts`.
+//! source or of a middle stream is never reported.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::runtime::stream_rows::sources::unwrapped;
 use crate::typescript::rules::support::nodes::literal_text;

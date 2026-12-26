@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-runtime-exclusive-props-check.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/ui/panel.tsx';
@@ -15,7 +14,7 @@ function exclusive(...props: string[]) {
   };
 }
 
-tester.run('no-runtime-exclusive-props-check', rule, {
+tester.run('no-runtime-exclusive-props-check', {
   valid: [
     component('{ a, b }', 'if (a && b) { return <span />; }'),
     component('{ a, b }', 'if (a) { throw new Error("x"); }'),

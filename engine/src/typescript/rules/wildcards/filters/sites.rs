@@ -1,5 +1,5 @@
-//! `filter-sites.mts`: the values that go into a LIKE, `contains`, `startsWith` or regex filter, and the name of
-//! the filter, in Prisma, Mongo-style, Sequelize, Knex, Drizzle, TypeORM and SQL tagged templates.
+//! The values that go into a LIKE, `contains`, `startsWith` or regex filter, and the name of the filter, in Prisma,
+//! Mongo-style, Sequelize, Knex, Drizzle, TypeORM and SQL tagged templates.
 use crate::typescript::rules::escaping::is_js_word;
 use crate::typescript::rules::support::nodes::callee_name;
 

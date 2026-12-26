@@ -1,4 +1,4 @@
-//! `null-targets.mts`: the names a null test is about and the node walks the rule uses.
+//! The names a null test is about and the node walks the rule uses.
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;

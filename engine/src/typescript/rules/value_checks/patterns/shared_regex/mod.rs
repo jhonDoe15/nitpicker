@@ -1,5 +1,5 @@
-//! `no-shared-stateful-regex`: a regex with the `g` or `y` flag reused across `test()`, `exec()` or sticky `match()` calls.
-//! Ported from `no-shared-stateful-regex.mts` and `regex-bindings.mts`.
+//! `no-shared-stateful-regex`: a regex with the `g` or `y` flag reused across `test()`, `exec()` or sticky `match()`
+//! calls.
 mod flow;
 mod held;
 

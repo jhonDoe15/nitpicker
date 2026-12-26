@@ -28,59 +28,59 @@ pub fn type_ranges(file: &SourceFile) -> Vec<(usize, usize, bool)> {
     if !in_test_source_set(&file.path) {
         return Vec::new();
     }
-    let mut types: Vec<(String, Node)> = Vec::new();
-    let mut variables: Vec<(String, String)> = Vec::new();
-    let mut arguments: Vec<Node> = Vec::new();
-    walk(file.tree.root_node(), |node| match node.kind() {
-        "class_declaration" | "record_declaration" => {
-            if let Some(name) = node.field("name") {
-                types.push((file.text_of(name).to_string(), node));
-            }
-        }
-        "local_variable_declaration" | "field_declaration" => {
-            if let Some(kind) = node.field("type") {
-                for declarator in declarators(node) {
-                    if let Some(name) = declarator.field("name") {
-                        variables.push((file.text_of(name).to_string(), file.text_of(kind).to_string()));
-                    }
-                }
-            }
-        }
-        "formal_parameter" => {
-            if let (Some(kind), Some(name)) = (node.field("type"), node.field("name")) {
-                variables.push((file.text_of(name).to_string(), file.text_of(kind).to_string()));
-            }
-        }
-        "method_invocation" => {
-            if let (Some(name), Some(args)) = (node.field("name"), node.field("arguments"))
-                && SERIALIZER_CALLS.contains(&file.text_of(name))
-            {
-                arguments.push(args);
-            }
-        }
-        _ => {}
-    });
+    let mut seen = Seen::default();
+    walk(file.tree.root_node(), |node| seen.read(file, node));
     let mut used = HashSet::new();
-    for args in arguments {
-        walk(args, |node| {
+    for args in &seen.arguments {
+        walk(*args, |node| {
             let qualifier = node
                 .parent()
                 .is_some_and(|parent| matches!(parent.kind(), "method_invocation" | "field_access"));
             if matches!(node.kind(), "identifier" | "type_identifier") && !qualifier {
-                used.insert(file.text_of(node).to_string());
+                used.insert(file.text_of(node));
             }
         });
     }
-    types
-        .into_iter()
-        .map(|(name, node)| {
-            let fixture = used.contains(&name)
-                || variables
-                    .iter()
-                    .any(|(variable, kind)| kind == &name && used.contains(variable));
-            (file.line(node), node.end_position().row + 1, fixture)
-        })
-        .collect()
+    let through_variable = |name: &str| {
+        let mut variables = seen.variables.iter();
+        variables.any(|(variable, kind)| *kind == name && used.contains(variable))
+    };
+    let range = |(name, node): &(&str, Node)| {
+        let fixture = used.contains(name) || through_variable(name);
+        (file.line(*node), node.end_position().row + 1, fixture)
+    };
+    seen.types.iter().map(range).collect()
+}
+
+#[derive(Default)]
+struct Seen<'t> {
+    types: Vec<(&'t str, Node<'t>)>,
+    /// The name and the written type of every variable.
+    variables: Vec<(&'t str, &'t str)>,
+    /// The argument lists of the calls that serialize.
+    arguments: Vec<Node<'t>>,
+}
+
+impl<'t> Seen<'t> {
+    fn read(&mut self, file: &'t SourceFile, node: Node<'t>) {
+        let text = |field: &'static str| node.field(field).map(|part| file.text_of(part));
+        match node.kind() {
+            "class_declaration" | "record_declaration" => {
+                self.types.extend(text("name").map(|name| (name, node)));
+            }
+            "local_variable_declaration" | "field_declaration" => {
+                let names = declarators(node).into_iter().filter_map(|one| one.field("name"));
+                let kind = text("type");
+                self.variables
+                    .extend(names.filter_map(|name| Some((file.text_of(name), kind?))));
+            }
+            "formal_parameter" => self.variables.extend(text("name").zip(text("type"))),
+            "method_invocation" if text("name").is_some_and(|name| SERIALIZER_CALLS.contains(&name)) => {
+                self.arguments.extend(node.field("arguments"));
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Whether the innermost type around a line is a fixture, so a production type nested in a fixture still reports.

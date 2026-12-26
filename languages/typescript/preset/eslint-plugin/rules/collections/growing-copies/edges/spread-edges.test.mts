@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-accumulating-spread.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulating-spread: edge forms', rule, {
+tester.run('no-accumulating-spread: edge forms', {
   valid: [
     {
       name: 'growth in the loop test',
@@ -58,7 +57,7 @@ tester.run('no-accumulating-spread: edge forms', rule, {
   ],
 });
 
-tester.run('no-accumulating-spread: a helper that fills a field', rule, {
+tester.run('no-accumulating-spread: a helper that fills a field', {
   valid: [
     `const add = (acc: O, k: string) => ({ ...acc, [k]: 1 }); for (const k of keys) { this.acc = add(this.acc, k); }`,
   ],

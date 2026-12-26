@@ -3,7 +3,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
 import { ts } from '../../../../typed/typescript-views.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 import {
   fixed,
   HEAD,
@@ -113,7 +112,7 @@ const suggested = (test: FixCase) => ({
   ],
 });
 
-tester.run('no-costly-collection-form reduce suggestion', rule, {
+tester.run('no-costly-collection-form reduce suggestion', {
   valid: [],
   invalid: FIXES.map(suggested),
 });
@@ -129,7 +128,7 @@ describe('the reduce suggestion', () => {
   );
 });
 
-tester.run('no-costly-collection-form reduce suggestion of a split string', rule, {
+tester.run('no-costly-collection-form reduce suggestion of a split string', {
   valid: [],
   invalid: [
     {
@@ -166,7 +165,7 @@ tester.run('no-costly-collection-form reduce suggestion of a split string', rule
   ],
 });
 
-unchecked.tester.run('no-costly-collection-form reduce suggestion with unchecked indexes', rule, {
+unchecked.tester.run('no-costly-collection-form reduce suggestion with unchecked indexes', {
   valid: [],
   invalid: [
     {
@@ -197,7 +196,7 @@ unchecked.tester.run('no-costly-collection-form reduce suggestion with unchecked
   ],
 });
 
-typescriptRuleTester().run('no-costly-collection-form reduce suggestion without types', rule, {
+typescriptRuleTester().run('no-costly-collection-form reduce suggestion without types', {
   valid: [],
   invalid: [
     {

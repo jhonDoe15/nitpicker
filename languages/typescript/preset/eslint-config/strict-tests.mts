@@ -4,7 +4,7 @@ import { promiseChainRule, testControlFlowSelectors } from './strict/strict-cont
 import { typeAssertionSelectors } from './strict/strict-escape-hatches.mts';
 import type { ScopeLayout } from './typed/config-types.mts';
 import { testHonestySelectors } from './test-honesty/selectors.mts';
-import { nitpickerRules } from './registry/policy-plugins.mts';
+import { nitpickerRules } from '../eslint-plugin/index.mts';
 
 const processTimeoutRules: Linter.RulesRecord = {
   'nitpicker/require-test-process-timeout': 'error',

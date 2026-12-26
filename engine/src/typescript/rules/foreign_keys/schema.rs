@@ -1,5 +1,5 @@
-//! `schema-source.mts`: the dependencies of every package.json above a file, and whether the top one's project keeps
-//! migrations (then the schema comes from them and the rule stays quiet).
+//! The dependencies of every package.json above a file, and whether the top one's project keeps migrations (then the
+//! schema comes from them and the rule stays quiet).
 use super::migrations::is_migration_file;
 use crate::typescript::rules::tree_sitter::grammar::ancestor_directories;
 use crate::typescript::rules::tree_sitter::json::{Json, parse};

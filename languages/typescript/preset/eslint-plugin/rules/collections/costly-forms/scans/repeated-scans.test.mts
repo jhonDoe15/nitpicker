@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ const SCAN = (name: string, method: string, value: string) => ({
 });
 const GROUP = (name: string, key: string) => ({ messageId: 'groupInLoop', data: { name, key } });
 
-tester.run('no-costly-collection-form repeated scans', rule, {
+tester.run('no-costly-collection-form repeated scans', {
   valid: [
     'export function f(xs: string[], rs: R[], o: R) { for (const x of xs) { use(x, rs.filter((r) => r.id === o.id)); } }\ndeclare function use(a: unknown, b: unknown): void;\ntype R = { id: string };',
     'export class C { id = "a"; f(os: R[], rs: R[]) { return os.map(() => rs.filter((r) => r.id === this.id)); } }\ntype R = { id: string };',

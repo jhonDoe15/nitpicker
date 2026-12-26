@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterAll } from 'vitest';
 import { temporaryProjects } from '../../../../eslint-config/react/test-support/react-projects.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-mutation-drops-failure.mts';
 
 const tester = createReactRuleTester();
 const projects = temporaryProjects();
@@ -61,7 +60,7 @@ function centrallyHandled() {
   });
 }
 
-tester.run('react-mutation-drops-failure', rule, {
+tester.run('react-mutation-drops-failure', {
   valid: [
     valid('const total = compute(values); log(total);'),
     valid(`const { mutate } = client.useMutation({ mutationFn: save, onError: show });
@@ -175,7 +174,7 @@ function unhandled(code: string) {
   return invalid(code);
 }
 
-tester.run('react-mutation-drops-failure with unusual bindings and calls', rule, {
+tester.run('react-mutation-drops-failure with unusual bindings and calls', {
   valid: [
     valid(
       'const save = await useMutation({ mutationFn: update }); save.mutate(1, { onSuccess: onClose });',
@@ -206,7 +205,7 @@ tester.run('react-mutation-drops-failure with unusual bindings and calls', rule,
   ],
 });
 
-tester.run('react-mutation-drops-failure: members that say nothing about a failure', rule, {
+tester.run('react-mutation-drops-failure: members that say nothing about a failure', {
   valid: [],
   invalid: [
     unhandled(

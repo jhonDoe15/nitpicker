@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../unbounded-fan-out.mts';
 
 const FILES = {
   'send-mail.ts': [
@@ -70,7 +69,7 @@ function reported(name: string, [operation, via]: [string, string], lines: strin
   return { ...silent(name, lines), errors: [{ messageId: 'unbounded', data }] };
 }
 
-tester.run('unbounded-fan-out through a helper in another file', rule, {
+tester.run('unbounded-fan-out through a helper in another file', {
   valid: [
     silent('limited in the helper', [
       'import { sendPolitely } from "./polite-mail";',

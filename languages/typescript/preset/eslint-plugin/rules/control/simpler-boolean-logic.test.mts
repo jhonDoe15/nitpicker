@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './simpler-boolean-logic.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-simpler-logic-')));
 writeFileSync(
@@ -123,7 +122,7 @@ function typed(code: string, ...forms: string[]): TypedCase | TypedReported {
   return { filename, ...(forms.length === 0 ? { code } : reported(code, ...forms)) };
 }
 
-untyped.run('simpler-boolean-logic', rule, {
+untyped.run('simpler-boolean-logic', {
   valid: [
     'function f(a, b) { return a < b; }',
     'function f(ready) { if (ready) { return true; } return false; }',
@@ -200,7 +199,7 @@ untyped.run('simpler-boolean-logic', rule, {
   ],
 });
 
-typedTester.run('simpler-boolean-logic with types', rule, {
+typedTester.run('simpler-boolean-logic with types', {
   valid: [
     typed('export function f(name: string) { if (name) { return true; } return false; }'),
     typed('export function f(count: number) { return count ? true : false; }'),

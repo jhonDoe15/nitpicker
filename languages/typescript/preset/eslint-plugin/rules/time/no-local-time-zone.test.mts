@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-local-time-zone.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-local-time-zone-')));
 writeFileSync(
@@ -52,7 +51,7 @@ function typed(code: string, messageId?: string, data?: Record<string, string>, 
   };
 }
 
-typedTester.run('no-local-time-zone on Date values', rule, {
+typedTester.run('no-local-time-zone on Date values', {
   valid: [
     'export const year = (date: Date) => date.getUTCFullYear();',
     'export const start = (date: Date) => { date.setUTCHours(0, 0, 0, 0); return date; };',
@@ -158,7 +157,7 @@ typedTester.run('no-local-time-zone on Date values', rule, {
   ],
 });
 
-untypedTester.run('no-local-time-zone without type information', rule, {
+untypedTester.run('no-local-time-zone without type information', {
   valid: [
     'export const month = (calendar) => calendar.getMonth();',
     'export const label = (value) => value.toLocaleString();',

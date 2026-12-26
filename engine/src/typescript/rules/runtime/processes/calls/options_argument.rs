@@ -1,4 +1,4 @@
-//! `optionsArgument` of `process-timeout-options.mts`: the options argument of a child process call.
+//! The options argument of a child process call.
 use super::option_lookup::{is_null_literal, resolved_through};
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
 use crate::typescript::rules::support::view::Node;

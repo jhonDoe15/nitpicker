@@ -1,6 +1,6 @@
-//! `chain-execution.mts`: the call chain a call is a link of (`a.where(...).take(10).getMany()`), and whether
-//! the chain is run (awaited, chained with `then`, ended by an executing method, passed to `Promise.all`), left
-//! unexecuted (a builder handed to another call), or unknown.
+//! The call chain a call is a link of (`a.where(...).take(10).getMany()`), and whether the chain is run (awaited,
+//! chained with `then`, ended by an executing method, passed to `Promise.all`), left unexecuted (a builder handed to
+//! another call), or unknown.
 use super::names::{is_function, name_of};
 use crate::typescript::rules::effects::flow::is_terminal_method;
 use crate::typescript::rules::support::nodes::{assignment_target, called_method};

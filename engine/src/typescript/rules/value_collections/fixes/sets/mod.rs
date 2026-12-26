@@ -1,6 +1,6 @@
-//! `setFix` (`costly-forms/fixes/set/set-fix.mts`): a `const` empty array with an element type becomes a
-//! `Set`, its guarded `push` calls `add`, its `includes` tests `has`, its `length` `size` and its final return a copy.
-//! A strict test (`some` or `indexOf`) needs the element type to exclude `NaN`.
+//! A `const` empty array with an element type becomes a `Set`, its guarded `push` calls `add`, its `includes` tests
+//! `has`, its `length` `size` and its final return a copy. A strict test (`some` or `indexOf`) needs the element type
+//! to exclude `NaN`.
 mod guards;
 mod membership;
 
@@ -8,7 +8,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::outer_of;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_declared, text_of};
+use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_closed_after, is_declared, text_of};
 use crate::typescript::rules::support::nodes::{enclosing_function, unparenthesized_type};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -104,7 +104,9 @@ fn method_change(context: &Context, name: &str, reference: Node, references: &[N
         .filter(|method| method.name.as_deref() == Some("push"))
         .and_then(|method| method.call)
     {
-        let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+        let callee = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
         let guarded = call.list("arguments").len() == 1 && is_guarded_push(context, call, references);
         let property = callee.node("property").filter(|_| guarded)?;
         return Some(Change::of(property, "add".to_string(), false));
@@ -115,7 +117,9 @@ fn method_change(context: &Context, name: &str, reference: Node, references: &[N
     let member = method
         .filter(|method| method.name.as_deref() == Some("length"))
         .and_then(|method| method.member)?;
-    let property = member.node("property").filter(|_| !is_assignment_target(member))?;
+    let property = member
+        .node("property")
+        .filter(|_| !member.flag("computed") && !is_assignment_target(member))?;
     Some(Change::of(property, "size".to_string(), false))
 }
 
@@ -187,6 +191,7 @@ pub fn set_fix(context: &Context, declarator: Node) -> Option<Vec<Edit>> {
     let declaration = declarator.parent()?;
     if declaration.text("kind").as_deref() != Some("const")
         || declaration.flag("declare")
+        || is_closed_after(context, init)
         || is_declared(scopes, declarator, "Set")
     {
         return None;

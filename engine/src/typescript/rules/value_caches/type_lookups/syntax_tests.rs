@@ -1,5 +1,4 @@
 //! What counts as a syntax-only test: a few levels of names, literals, members and cheap method calls.
-//! Ported from `type-lookups/syntax-tests.mts`.
 use super::walks::Walk;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

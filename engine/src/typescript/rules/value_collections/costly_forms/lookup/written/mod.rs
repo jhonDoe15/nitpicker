@@ -1,4 +1,4 @@
-//! `short-lists.mts`: a list written out in the file, or a few items cut from one.
+//! A list written out in the file, or a few items cut from one.
 pub mod growth;
 mod passed;
 mod stated;

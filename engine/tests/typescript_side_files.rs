@@ -1,7 +1,6 @@
-//! A rule that reads an imported file on the side reads it only when it parses cleanly, as the compiler would read
-//! it; else what the imported file exports is unknown, and the linted file is still checked. The expected rows are what
-//! the ESLint rule, whose parser recovers, reports (`parity/typescript-lint-expected.mts <list> <out>
-//! react-no-uncached-use-promise`).
+//! A rule that reads an imported file on the side reads it only when it parses cleanly, as the compiler would read it;
+//! else what the imported file exports is unknown, and the linted file is still checked. The expected rows are what
+//! the ESLint version of the rule, whose parser recovered, reported.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

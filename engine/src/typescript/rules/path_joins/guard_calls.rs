@@ -1,5 +1,5 @@
-//! `guard-calls.mts`: a call of a function of this file that throws when the checked argument is outside its
-//! base guards the sink as the same `if` written in front of it would.
+//! A call of a function of this file that throws when the checked argument is outside its base guards the sink as the
+//! same `if` written in front of it would.
 use super::Scope;
 use super::containment::Check;
 use super::references::write_count;

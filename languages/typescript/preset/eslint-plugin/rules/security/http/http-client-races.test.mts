@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../async/timeout-abandons-operation.mts';
 
 const tester = typescriptRuleTester();
 const abandoned = (operation: string) => [
@@ -14,7 +13,7 @@ const REJECT_AFTER =
 const GOT = `${REJECT_AFTER}import got from "got"; const client = got.extend({}); `;
 const race = (operation: string) => `Promise.race([${operation}, rejectAfter(10)])`;
 
-tester.run('timeout-abandons-operation leaves HTTP client calls to require-http-timeout', rule, {
+tester.run('timeout-abandons-operation leaves HTTP client calls to require-http-timeout', {
   valid: [`${GOT}export const run = (url) => ${race('client.get(url)')};`],
   invalid: [
     {

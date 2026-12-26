@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-uncleared-timeout.mts';
 
 const tester = typescriptRuleTester();
 const tsx = { filename: '/repo/src/ui/Copy.tsx' };
@@ -26,7 +25,7 @@ const COPY = `function CopyButton() {
 }`;
 const copy = (body: string) => COPY.replace('BODY', body);
 
-tester.run('no-uncleared-timeout', rule, {
+tester.run('no-uncleared-timeout', {
   valid: [
     ok(
       ts,

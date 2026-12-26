@@ -1,6 +1,5 @@
 import { createReactRuleTester } from '../test-support/tester.mts';
 import { invalid, SEEN, valid } from './test-support/panel-cases.mts';
-import { rule } from './react-no-unstable-hook-dependency.mts';
 
 const tester = createReactRuleTester();
 const PLAIN = 'function useFilters() { return { a: 1 }; }';
@@ -15,7 +14,7 @@ function linked(length: number): string {
   return `function useFilters() { const v0 = {}; ${links.join(' ')} return v${String(length)}; }`;
 }
 
-tester.run('react-no-unstable-hook-dependency what a hook returns', rule, {
+tester.run('react-no-unstable-hook-dependency what a hook returns', {
   valid: [
     valid('function useFilters() { if (useFlag()) { return; } return {}; }'),
     valid('function useFilters() { return SHARED[0]; }'),
@@ -54,7 +53,7 @@ tester.run('react-no-unstable-hook-dependency what a hook returns', rule, {
   ],
 });
 
-tester.run('react-no-unstable-hook-dependency how the value is bound', rule, {
+tester.run('react-no-unstable-hook-dependency how the value is bound', {
   valid: [
     valid(PLAIN, 'let filters = useFilters(); useEffect(() => { fetch(filters); }, [filters]);'),
     valid(PLAIN, 'useEffect(() => { fetch(missing); }, [missing]);'),
@@ -67,7 +66,7 @@ tester.run('react-no-unstable-hook-dependency how the value is bound', rule, {
   invalid: [],
 });
 
-tester.run('react-no-unstable-hook-dependency which effects act', rule, {
+tester.run('react-no-unstable-hook-dependency which effects act', {
   valid: [
     ...[
       'log(filters);',
@@ -94,7 +93,7 @@ tester.run('react-no-unstable-hook-dependency which effects act', rule, {
   ],
 });
 
-tester.run('react-no-unstable-hook-dependency effects that stop after one run', rule, {
+tester.run('react-no-unstable-hook-dependency effects that stop after one run', {
   valid: [
     ...[
       'if (seen.current.has(filters)) { return; } seen.current.add(filters); fetch(filters);',

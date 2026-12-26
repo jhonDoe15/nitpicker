@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-add-only-collection.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/shop.ts';
@@ -8,7 +7,7 @@ function grows(name: string, adder: string) {
   return [{ messageId: 'grows', data: { name, adder, bound: 'size' } }];
 }
 
-tester.run('no-add-only-collection on closed keys and on what lives as long as the process', rule, {
+tester.run('no-add-only-collection on closed keys and on what lives as long as the process', {
   valid: [
     {
       name: 'keys from a written list',

@@ -12,14 +12,6 @@ type NodeReference = {
   readonly reexport?: true;
 };
 
-export function isExported(statement: TypeScript.Node): boolean {
-  return (
-    (ts.canHaveModifiers(statement) &&
-      ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)) ||
-    false
-  );
-}
-
 function literalSource(node: TSESTree.Node | undefined): string | undefined {
   return hasKind(node, 'Literal') && typeof node.value === 'string' ? node.value : undefined;
 }
@@ -44,7 +36,7 @@ function hasSourceField(
   );
 }
 
-export function moduleSourceOf(node: TSESTree.Node): string | undefined {
+function moduleSourceOf(node: TSESTree.Node): string | undefined {
   if (hasSourceField(node)) {
     return literalSource(node.source ?? undefined);
   }

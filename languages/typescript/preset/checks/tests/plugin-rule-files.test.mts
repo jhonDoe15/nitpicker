@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { importClosure } from '../../../../../shared/import-closure.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { PLUGIN_RULE_FILES } from '../plugin-rules/plugin-rule-files.mts';
+import { PLUGIN_FILES, POLICY_FILES } from '../policy-files.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 
@@ -71,11 +71,11 @@ describe('the plugin files a stored result depends on', () => {
   it('cover every module the plugin loads', () => {
     const entry = 'languages/typescript/preset/eslint-plugin/index.mjs';
 
-    expect(unhashed(entry, PLUGIN_RULE_FILES, packageRoot)).toEqual([]);
+    expect(unhashed(entry, PLUGIN_FILES, packageRoot)).toEqual([]);
   });
 
   it('are all still there', () => {
-    const gone = PLUGIN_RULE_FILES.filter(
+    const gone = POLICY_FILES.filter(
       (file) => !existsSync(checkoutModulePath(path.join(packageRoot, file))),
     );
 

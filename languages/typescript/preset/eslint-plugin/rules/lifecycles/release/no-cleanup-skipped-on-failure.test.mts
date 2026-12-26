@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-cleanup-skipped-on-failure.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -15,7 +14,7 @@ const invalid = (build: Build, body: string, errors: { messageId: string }[]) =>
 });
 const ROUTE = ' An exception fits only when a failed release should abort the remaining ones.';
 
-tester.run('no-cleanup-skipped-on-failure', rule, {
+tester.run('no-cleanup-skipped-on-failure', {
   valid: [
     inClass('if (this.ready) { this.a.log(); this.b.log(); }'),
     inClass('await this.producer.disconnect();'),
@@ -153,7 +152,7 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
   ],
 });
 
-tester.run('no-cleanup-skipped-on-failure: assignments between the releases', rule, {
+tester.run('no-cleanup-skipped-on-failure: assignments between the releases', {
   valid: [inClass('await this.a.close(); this.state = next();')],
   invalid: [
     invalid(inClass, 'await this.a.close(); this.state = next(); await this.b.close();', [

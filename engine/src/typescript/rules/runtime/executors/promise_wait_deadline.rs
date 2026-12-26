@@ -1,5 +1,4 @@
 //! `promise-wait-deadline`: a `new Promise` that waits only on network stream or socket events with no deadline.
-//! Ported from `promise-wait-deadline.mts`.
 use super::nodes::{any_inside, is_function_expression};
 use super::sources::{Kind, PromiseExecutor, Source, is_listener_call, member_name, promise_executor, short_text};
 use crate::typescript::rules::Context;

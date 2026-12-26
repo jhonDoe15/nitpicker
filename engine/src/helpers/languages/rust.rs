@@ -1,8 +1,11 @@
+mod around;
+
 use super::Listing;
 use crate::engine::Language;
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::helpers::{Declared, Source, Traits, Visibility};
-use crate::rust::{Rust, attributes, is_test};
+use crate::rust::{Rust, attributes};
+use around::around;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -80,74 +83,43 @@ fn conditional(marks: &[&str]) -> bool {
     marks.iter().any(|mark| mark.contains("cfg") && !mark.contains("test"))
 }
 
+/// Whether attributes tie an item to something outside the code that calls it.
+fn wired(marks: &[&str]) -> bool {
+    let plain = ["#[inline", "#[must_use", "#[doc", "#[allow"];
+    !marks
+        .iter()
+        .all(|mark| plain.iter().any(|known| mark.starts_with(known)))
+}
+
 fn declared(file: &SourceFile, item: Node, unit: String, seen: &Seen) -> Option<Declared> {
     let name = file.text_of(item.child_by_field_name("name")?).to_string();
-    let mut visibility = public(file, item).unwrap_or(Visibility::File);
-    let (mut test, mut variant, mut instance, mut owner) = (seen.test_file, false, false, Vec::new());
-    let mut hidden = false;
-    let mut at = Some(item);
-    while let Some(node) = at {
-        let marks = attributes(file, node);
-        test |= is_test(&marks);
-        variant |= conditional(&marks);
-        match node.kind() {
-            "impl_item" => {
-                instance |= node.child_by_field_name("trait").is_some();
-                let kind = node.child_by_field_name("type").map(|kind| file.text_of(kind));
-                hidden |= kind.is_some_and(|kind| !seen.public_types.contains(kind.split('<').next().unwrap_or(kind)));
-                owner.extend(kind);
-            }
-            "trait_item" => instance = true,
-            "mod_item" => {
-                owner.extend(node.child_by_field_name("name").map(|name| file.text_of(name)));
-                if public(file, node).is_none() {
-                    hidden |= visibility != Visibility::Public;
-                    visibility = Visibility::File;
-                }
-            }
-            "function_item" if node != item => return None,
-            _ => {}
-        }
-        at = crate::engine::source::parent(node);
-    }
-    if hidden {
-        visibility = Visibility::Restricted;
-    }
+    let around = around(file, item, seen)?;
     let parameters = item.child_by_field_name("parameters")?;
-    instance |= named_children(parameters)
+    let bound = named_children(parameters)
         .iter()
         .any(|child| child.kind() == "self_parameter");
-    owner.reverse();
     let head = &file.text[item.start_byte()..parameters.start_byte()];
     let traits = Traits {
-        test,
-        variant,
-        instance,
+        test: around.test,
+        variant: around.variant,
+        instance: around.instance || bound,
         generator: false,
         generic: item.child_by_field_name("type_parameters").is_some(),
         is_async: head.split_whitespace().any(|word| word == "async"),
-        wired: !attributes(file, item).iter().all(|mark| {
-            mark.starts_with("#[inline")
-                || mark.starts_with("#[must_use")
-                || mark.starts_with("#[doc")
-                || mark.starts_with("#[allow")
-        }),
+        wired: wired(&attributes(file, item)),
         identity: matches!(name.as_str(), "eq" | "hash" | "fmt" | "cmp"),
         generated: file.text.lines().take(5).any(|line| line.contains("@generated")),
         guard: None,
     };
-    let owner = (!owner.is_empty()).then(|| owner.join("::"));
-    let line = item.start_position().row as u32 + 1;
-    let extra = signature(file, item);
     Some(Declared {
         unit,
-        line,
+        line: item.start_position().row as u32 + 1,
         name,
-        visibility,
+        visibility: around.visibility,
         exported_as: Vec::new(),
-        owner,
+        owner: (!around.owner.is_empty()).then(|| around.owner.join("::")),
         traits,
-        extra,
+        extra: signature(file, item),
     })
 }
 

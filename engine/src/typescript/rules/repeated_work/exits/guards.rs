@@ -1,5 +1,4 @@
-//! `early-guards.mts` and `type-queries.mts`: an `if` that leaves early without reading a name, and the checker
-//! queries a guard can skip.
+//! An `if` that leaves early without reading a name, and the checker queries a guard can skip.
 use crate::typescript::rules::repeated_runs::{is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::{first_def, plain, reads_name, reads_only_fixed};
 use crate::typescript::rules::support::scope::Scopes;

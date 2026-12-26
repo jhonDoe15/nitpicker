@@ -107,10 +107,9 @@ pub fn owner(declared: Declared) -> Owner {
         let first = walk.writes.len();
         methods.push(method(body, &mut walk));
         if walk.overflow {
-            for write in &walk.writes[first..] {
-                for field in fields.iter_mut().filter(|field| field.name == write.field) {
-                    field.open.get_or_insert(Open::TooManyPaths);
-                }
+            let unsure: BTreeSet<&String> = walk.writes[first..].iter().map(|write| &write.field).collect();
+            for field in fields.iter_mut().filter(|field| unsure.contains(&field.name)) {
+                field.open.get_or_insert(Open::TooManyPaths);
             }
         }
     }

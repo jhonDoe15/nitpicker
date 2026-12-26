@@ -2,7 +2,6 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../memo-props/react-no-unstable-memo-props.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
@@ -29,7 +28,7 @@ const page = (body: string) => `${imports}export function Page({ user, tags, lim
 const inTsx = <Case extends object>(cases: readonly Case[]) =>
   cases.map((example) => ({ ...example, filename }));
 
-tester.run('react-no-unstable-memo-props: lists worked out while rendering', rule, {
+tester.run('react-no-unstable-memo-props: lists worked out while rendering', {
   valid: inTsx([
     silent(
       'the list is kept by useMemo',

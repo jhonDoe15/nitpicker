@@ -1,5 +1,5 @@
 use super::{INTERFACE, PRIVATE, PUBLIC_OR_PROTECTED, Planned, STATIC, User, View};
-use crate::java::index::store::Index;
+use crate::java::index::store::{Index, Module};
 use crate::java::index::summary::{Kind, Reference, Role, Symbol};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -124,8 +124,7 @@ impl View<'_> {
     pub(super) fn relate_overrides(&mut self) {
         let mut cache: HashMap<Symbol, Slots> = HashMap::new();
         let mut pairs = Vec::new();
-        let types: Vec<Symbol> = self.types.keys().copied().collect();
-        for name in types {
+        for name in self.types.keys().copied() {
             let mut merged = Slots::new();
             for at in std::iter::once(name).chain(self.above(name)) {
                 for (slot, found) in cache.entry(at).or_insert_with(|| self.slots(at)) {
@@ -134,23 +133,27 @@ impl View<'_> {
             }
             let chain = self.class_chain(name);
             for declarations in merged.values() {
-                let nearest = chain
-                    .iter()
-                    .find_map(|at| declarations.iter().find(|(owner, ..)| owner == at));
-                let Some((_, implementation, _)) = nearest else {
-                    continue;
-                };
-                for (owner, method, package_private) in declarations {
-                    if method != implementation && (!package_private || self.same_package(*owner, *implementation)) {
-                        pairs.push((*implementation, *method));
-                    }
-                }
+                pairs.extend(self.implemented(&chain, declarations));
             }
         }
         for (implementation, method) in pairs {
             self.overrides.entry(implementation).or_default().insert(method);
             self.overriders.entry(method).or_default().insert(implementation);
         }
+    }
+
+    /// The nearest declaration of a slot in a class and its superclasses, with each one it overrides.
+    fn implemented(&self, chain: &[Symbol], declarations: &[(Symbol, Symbol, bool)]) -> Vec<(Symbol, Symbol)> {
+        let nearest = chain
+            .iter()
+            .find_map(|at| declarations.iter().find(|(owner, ..)| owner == at));
+        let Some((_, implementation, _)) = nearest else {
+            return Vec::new();
+        };
+        let overridden = declarations.iter().filter(|(owner, method, package_private)| {
+            method != implementation && (!package_private || self.same_package(*owner, *implementation))
+        });
+        overridden.map(|(_, method, _)| (*implementation, *method)).collect()
     }
 
     fn same_package(&self, owner: Symbol, method: Symbol) -> bool {
@@ -167,32 +170,23 @@ impl View<'_> {
         let mut referring: HashMap<Symbol, HashSet<Symbol>> = HashMap::new();
         let mut resolved = HashMap::new();
         for module in self.index.modules.values() {
-            let types: HashMap<Symbol, (Role, Option<Symbol>)> = module
-                .types
-                .iter()
-                .map(|found| {
-                    let file = found
-                        .source
-                        .as_ref()
-                        .and_then(|path| self.index.names.find(&path.to_string_lossy()));
-                    (found.name, (found.role, file))
-                })
-                .collect();
+            let types = self.written_in(module);
             for Reference { target, from, kind } in &module.references {
                 let owner = self.owner_of(*from);
                 let Some((role, file)) = owner.and_then(|owner| types.get(&owner).copied()) else {
                     continue;
                 };
                 let target = *resolved.entry(*target).or_insert_with(|| self.declared(*target));
-                if owner != Some(target) {
-                    users.entry(target).or_default().push(User {
-                        from: *from,
-                        kind: *kind,
-                        role,
-                    });
-                    if let Some(file) = file {
-                        referring.entry(target).or_default().insert(file);
-                    }
+                if owner == Some(target) {
+                    continue;
+                }
+                users.entry(target).or_default().push(User {
+                    from: *from,
+                    kind: *kind,
+                    role,
+                });
+                if let Some(file) = file {
+                    referring.entry(target).or_default().insert(file);
                 }
             }
         }
@@ -203,6 +197,16 @@ impl View<'_> {
         }
         self.users = users;
         self.referring = referring;
+    }
+
+    /// The role and source file of each type of a module.
+    fn written_in(&self, module: &Module) -> HashMap<Symbol, (Role, Option<Symbol>)> {
+        let written = module.types.iter().map(|found| {
+            let source = found.source.as_ref();
+            let file = source.and_then(|path| self.index.names.find(&path.to_string_lossy()));
+            (found.name, (found.role, file))
+        });
+        written.collect()
     }
 
     fn dispatch(&self, users: &mut HashMap<Symbol, Vec<User>>) {

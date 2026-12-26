@@ -1,5 +1,5 @@
 //! `no-repeated-call`: a costly call tested and then made again to use its result, and recursion that repeats a
-//! sub-result. Ported from `no-repeated-call.mts`.
+//! sub-result.
 use super::Tokens;
 use super::recursion::repeated_recursion;
 use super::tested::tested_then_used;

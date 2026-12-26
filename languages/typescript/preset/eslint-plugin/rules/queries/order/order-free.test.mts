@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unordered-query.mts';
 
 const DRIZZLE = `import { and, eq, inArray, not, notInArray } from 'drizzle-orm';
 import { db, messages, sessions, users } from './db.ts';`;
@@ -23,7 +22,7 @@ export async function f(db, id, n) { return db.select().from(seats).where(${filt
 
 const OF_USER = 'db.select().from(sessions).where(eq(sessions.userId, id))';
 
-typescriptRuleTester().run('no-unordered-query: rows that are only counted', rule, {
+typescriptRuleTester().run('no-unordered-query: rows that are only counted', {
   valid: [
     drizzle(`const [row] = await ${OF_USER}.limit(1); return row === undefined;`),
     drizzle(`const [row] = await ${OF_USER}.limit(1); if (!row) throw new Error('none');`),
@@ -87,7 +86,7 @@ typescriptRuleTester().run('no-unordered-query: rows that are only counted', rul
   ],
 });
 
-typescriptRuleTester().run('no-unordered-query: one id', rule, {
+typescriptRuleTester().run('no-unordered-query: one id', {
   valid: [
     drizzle('return db.select().from(sessions).where(eq(id, sessions.id)).limit(1);'),
     drizzle('return db.select().from(sessions).where(eq(sessions.id, id)).limit(2);'),
@@ -173,7 +172,7 @@ const EXPIRED =
   'db.select({ id: sessions.id }).from(sessions).where(eq(sessions.state, "old")).limit(500)';
 const VERSIONS = 'const rows = await prisma.version.findMany({ where: { on: false }, take: 500 });';
 
-typescriptRuleTester().run('no-unordered-query: a batch that is used up', rule, {
+typescriptRuleTester().run('no-unordered-query: a batch that is used up', {
   valid: [
     drizzle(
       `const rows = await ${EXPIRED}; await db.delete(sessions).where(inArray(sessions.id, rows.map((row) => row.id))); return rows.length;`,
@@ -250,7 +249,7 @@ typescriptRuleTester().run('no-unordered-query: a batch that is used up', rule, 
 
 const MODEL = `${MONGOOSE}\nconst User = mongoose.models.User ?? mongoose.model('User', schema);`;
 
-typescriptRuleTester().run('no-unordered-query: named options and Mongoose models', rule, {
+typescriptRuleTester().run('no-unordered-query: named options and Mongoose models', {
   valid: [
     prisma(
       'const paging = { take: n }; paging["orderBy"] = { id: "asc" }; return prisma.a.findMany(paging);',

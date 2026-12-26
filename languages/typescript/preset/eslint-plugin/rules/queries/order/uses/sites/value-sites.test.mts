@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const DRIZZLE = `import { eq, inArray } from 'drizzle-orm';
 import { db, jobs } from './db.ts';`;
@@ -8,7 +7,7 @@ const drizzle = (body: string) => `${DRIZZLE}\nexport async function f(id, n) { 
 const invalid = (form: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: [{ messageId: 'page' as const, data: { form } }] }));
 
-typescriptRuleTester().run('no-unordered-query: the places where a result goes', rule, {
+typescriptRuleTester().run('no-unordered-query: the places where a result goes', {
   valid: [
     drizzle(`const [row] = await ${OPEN}.limit(1); return row && n;`),
     drizzle(`const [row] = await ${OPEN}.limit(1); return (n || row) && true;`),

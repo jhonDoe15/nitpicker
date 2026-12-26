@@ -88,6 +88,61 @@ impl<'a> Source<'a> {
     }
 }
 
+/// What the class of a test file declares.
+#[derive(Default)]
+struct Class<'a> {
+    /// Every field, with whether it always holds a mock.
+    fields: HashMap<&'a str, bool>,
+    injected: Vec<&'a str>,
+    methods: Vec<Node<'a>>,
+    assigned: Vec<Node<'a>>,
+    inherits: bool,
+}
+
+impl<'a> Class<'a> {
+    fn read(source: &Source<'a>, root: Node<'a>) -> Class<'a> {
+        let mut class = Class::default();
+        Source::walk(root, 0, &mut |node| match node.kind() {
+            "field_declaration" => class.field(source, node),
+            "class_declaration" => class.inherits |= node.child_by_field_name("superclass").is_some(),
+            "method_declaration" => class.methods.push(node),
+            "assignment_expression" => class.assigned.push(node),
+            _ => {}
+        });
+        for assignment in &class.assigned {
+            let name = source.field(*assignment, "left");
+            let name = name.strip_prefix("this.").unwrap_or(name);
+            let value = assignment.child_by_field_name("right");
+            if let Some(known) = class.fields.get_mut(name) {
+                *known = value.is_some_and(|value| source.creates_mock(value));
+            }
+        }
+        class
+    }
+
+    fn field(&mut self, source: &Source<'a>, node: Node<'a>) {
+        if source.marks(node).iter().any(|(name, _)| *name == "InjectMocks") {
+            let declarators = children(node).into_iter();
+            let declarators = declarators.filter(|part| part.kind() == "variable_declarator");
+            self.injected.extend(declarators.map(|part| source.field(part, "name")));
+        }
+        let mut declared = HashMap::new();
+        source.declare(node, &mut declared);
+        for (name, mock) in declared {
+            *self.fields.entry(name).or_insert(mock) &= mock;
+        }
+    }
+}
+
+/// The body of a test that expects no exception.
+fn test_body<'a>(source: &Source<'a>, method: Node<'a>) -> Option<Node<'a>> {
+    let marks = source.marks(method);
+    let test = marks
+        .iter()
+        .any(|(name, arguments)| name.ends_with("Test") && !arguments.contains("expected"));
+    method.child_by_field_name("body").filter(|_| test)
+}
+
 pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
     let mut parser = Parser::new();
     if !["@Mock", "mock("].iter().any(|mark| text.contains(mark))
@@ -100,63 +155,24 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         return Vec::new();
     };
     let source = Source { text };
-    let mut fields = HashMap::new();
-    let mut methods = Vec::new();
-    let mut assigned = Vec::new();
-    let mut inherited = false;
-    let mut injected = Vec::new();
-    Source::walk(tree.root_node(), 0, &mut |node| match node.kind() {
-        "field_declaration" => {
-            if source.marks(node).iter().any(|(name, _)| *name == "InjectMocks") {
-                injected.extend(
-                    children(node)
-                        .into_iter()
-                        .filter(|part| part.kind() == "variable_declarator")
-                        .map(|part| source.field(part, "name")),
-                );
-            }
-            let mut declared = HashMap::new();
-            source.declare(node, &mut declared);
-            for (name, mock) in declared {
-                *fields.entry(name).or_insert(mock) &= mock;
-            }
-        }
-        "class_declaration" => inherited |= node.child_by_field_name("superclass").is_some(),
-        "method_declaration" => methods.push(node),
-        "assignment_expression" => assigned.push(node),
-        _ => {}
-    });
-    if inherited {
+    let class = Class::read(&source, tree.root_node());
+    if class.inherits {
         return Vec::new();
     }
-    for assignment in assigned {
-        let name = source.field(assignment, "left");
-        let name = name.strip_prefix("this.").unwrap_or(name);
-        let value = assignment.child_by_field_name("right");
-        if let Some(known) = fields.get_mut(name) {
-            *known = value.is_some_and(|value| source.creates_mock(value));
-        }
-    }
     let stubs = source.stubs(tree.root_node());
-    let mocked: HashSet<&str> = fields.iter().filter_map(|(name, mock)| mock.then_some(*name)).collect();
-    if source.hands_out(tree.root_node(), &mocked, &injected) {
+    let mocks = class.fields.iter().filter(|(_, mock)| **mock);
+    let mocked: HashSet<&str> = mocks.map(|(name, _)| *name).collect();
+    if source.hands_out(tree.root_node(), &mocked, &class.injected) {
         return Vec::new();
     }
     let mut found = Vec::new();
-    for method in methods {
-        let test = source
-            .marks(method)
-            .iter()
-            .any(|(name, arguments)| name.ends_with("Test") && !arguments.contains("expected"));
-        if let Some(body) = method.child_by_field_name("body").filter(|_| test) {
-            let parameters: Vec<&str> = method
-                .child_by_field_name("parameters")
-                .map_or_default(children)
-                .into_iter()
-                .map(|one| source.field(one, "name"))
-                .collect();
-            found.extend(source.method(body, &parameters, &fields, &stubs, &injected));
-        }
+    for method in &class.methods {
+        let Some(body) = test_body(&source, *method) else {
+            continue;
+        };
+        let parameters = method.child_by_field_name("parameters").map_or_default(children);
+        let parameters: Vec<&str> = parameters.into_iter().map(|one| source.field(one, "name")).collect();
+        found.extend(source.method(body, &parameters, &class.fields, &stubs, &class.injected));
     }
     found.into_iter().map(|(line, mock)| (line, mock.to_string())).collect()
 }

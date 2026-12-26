@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 import { group, lookup, reported, scan } from './test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: where the searched list comes from', rule, {
+tester.run('no-costly-collection-form: where the searched list comes from', {
   valid: [],
   invalid: [
     reported(
@@ -99,7 +98,7 @@ export function useSuggestions(users: User[], pending: Invite[]) {
   ],
 });
 
-tester.run('no-costly-collection-form: how the key is compared', rule, {
+tester.run('no-costly-collection-form: how the key is compared', {
   valid: [],
   invalid: [
     reported(
@@ -154,7 +153,7 @@ tester.run('no-costly-collection-form: how the key is compared', rule, {
   ],
 });
 
-tester.run('no-costly-collection-form: which code repeats or searches', rule, {
+tester.run('no-costly-collection-form: which code repeats or searches', {
   valid: [],
   invalid: [
     reported(

@@ -1,5 +1,6 @@
 use oxc_ast::ast::{
     BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, Function, FunctionBody, Statement,
+    VariableDeclarator,
 };
 use oxc_span::{GetSpan, Span};
 
@@ -126,57 +127,61 @@ fn is_hook(name: &str) -> bool {
 pub fn members(body: &FunctionBody) -> (Vec<Member>, Vec<Rest>) {
     let setters = setters(body);
     let (mut found, mut rest) = (Vec::new(), Vec::new());
+    let mut keep = |read: Result<Member, Rest>| match read {
+        Ok(held) => found.push(held),
+        Err(other) => rest.push(other),
+    };
     for statement in &body.statements {
-        match statement {
-            Statement::VariableDeclaration(declaration) => {
-                for declarator in &declaration.declarations {
-                    let init = declarator.init.as_ref();
-                    if let Some(held) = init.and_then(|init| member(init, declarator.span, &setters)) {
-                        found.push(held);
-                    } else {
-                        let hook = init.is_some_and(hook_call);
-                        let other = if hook { Other::Hook } else { Other::Declared };
-                        rest.push(Rest {
-                            other,
-                            span: declarator.span,
-                        });
-                    }
-                }
-            }
-            Statement::ExpressionStatement(written)
-                if matches!(callee(&written.expression), Some("useEffect" | "useLayoutEffect")) =>
-            {
-                found.push(Member {
-                    kind: Kind::Effect,
-                    span: written.span,
-                    substantial: true,
-                });
-            }
-            Statement::FunctionDeclaration(function) => {
-                let substantial = function.body.as_deref().is_some_and(|body| long(body, &setters));
-                found.push(Member {
-                    kind: Kind::Handler,
-                    span: function.span,
-                    substantial,
-                });
-            }
-            Statement::ReturnStatement(written) => rest.push(Rest {
-                other: Other::Return,
-                span: written.span,
-            }),
-            Statement::ExpressionStatement(written) if hook_call(&written.expression) => {
-                rest.push(Rest {
-                    other: Other::Hook,
-                    span: written.span,
-                });
-            }
-            other => rest.push(Rest {
-                other: Other::Statement,
-                span: other.span(),
-            }),
+        if let Statement::VariableDeclaration(declaration) = statement {
+            let declarators = declaration.declarations.iter();
+            declarators
+                .map(|declarator| declared(declarator, &setters))
+                .for_each(&mut keep);
+        } else {
+            keep(stated(statement, &setters));
         }
     }
     (found, rest)
+}
+
+fn declared(declarator: &VariableDeclarator, setters: &[&str]) -> Result<Member, Rest> {
+    let init = declarator.init.as_ref();
+    let held = init.and_then(|init| member(init, declarator.span, setters));
+    held.ok_or_else(|| Rest {
+        other: if init.is_some_and(hook_call) {
+            Other::Hook
+        } else {
+            Other::Declared
+        },
+        span: declarator.span,
+    })
+}
+
+/// The member a statement other than a variable declaration holds.
+fn stated(statement: &Statement, setters: &[&str]) -> Result<Member, Rest> {
+    let span = statement.span();
+    let other = match statement {
+        Statement::ExpressionStatement(written)
+            if matches!(callee(&written.expression), Some("useEffect" | "useLayoutEffect")) =>
+        {
+            return Ok(Member {
+                kind: Kind::Effect,
+                span,
+                substantial: true,
+            });
+        }
+        Statement::FunctionDeclaration(function) => {
+            return Ok(Member {
+                kind: Kind::Handler,
+                span,
+                substantial: function.body.as_deref().is_some_and(|body| long(body, setters)),
+            });
+        }
+        Statement::ReturnStatement(_) => Other::Return,
+        Statement::ExpressionStatement(written) if hook_call(&written.expression) => Other::Hook,
+        _ => Other::Statement,
+    };
+    Err(Rest { other, span })
 }
 
 pub fn unit_name(name: &str) -> bool {

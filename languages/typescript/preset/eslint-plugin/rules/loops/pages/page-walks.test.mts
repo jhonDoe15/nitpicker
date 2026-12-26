@@ -1,7 +1,6 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 
-typescriptRuleTester().run('no-io-in-loop page walks of a for statement', ioInLoop, {
+typescriptRuleTester().run('no-io-in-loop page walks of a for statement', {
   valid: cases([
     'for (let page = first; page; page = await client.get(page.next)) { use(page); }',
     'for (let page = first; page; page = await client.get(page.next)) { await repository.saveAll(page.items); }',

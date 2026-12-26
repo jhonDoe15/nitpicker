@@ -3,7 +3,7 @@
 use super::proofs::{
     has_dense_array_type, has_dense_definite_array_type, has_property, has_single_type, is_primitive_key,
 };
-use super::reduce::{Facts, Site, expression_text};
+use super::reduce::{Facts, Site, expression_text, parenthesized_range};
 use crate::typescript::rules::repeated_runs::unwrapped;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::is_declared;
@@ -49,7 +49,9 @@ impl<'s> Facts<'_, '_, 's> {
     /// `rewriteOf`: the method that gives the same list, and what its callback returns.
     fn rewrite_of(&self, site: &Site, tail: &[Node]) -> Option<(&'static str, String)> {
         if let (Some(first), Some(last), true) = (tail.first(), tail.last(), tail.len() > 1) {
-            let items = &self.context.file.text[first.start() as usize..last.end() as usize];
+            let start = parenthesized_range(self.context, *first).0;
+            let end = parenthesized_range(self.context, *last).1;
+            let items = &self.context.file.text[start as usize..end as usize];
             let flat = has_property(self.types, site.receiver, FLAT_MAP);
             return flat.then(|| (FLAT_MAP, format!("[{items}]")));
         }

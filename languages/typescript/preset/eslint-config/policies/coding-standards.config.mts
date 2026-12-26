@@ -3,7 +3,8 @@ import { scriptTolerantParser } from '../../syntax/diagnostics/script-parser.mts
 import { errorWrappingPolicy } from './error-wrapping-policy.mts';
 import { applyMatchingRuleExceptions } from '../exceptions.mts';
 import { readHeadPolicy, readLayout } from '../../head-policy.mts';
-import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 export function codingStandardsConfig(): ReturnType<typeof linterConfigs> {
   const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();

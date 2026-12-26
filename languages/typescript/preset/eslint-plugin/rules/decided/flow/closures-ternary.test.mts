@@ -1,10 +1,9 @@
 import { decidedTester } from '../test-support/decided-tester.mts';
-import { rule } from '../no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 const ALWAYS_TRUE = 'alwaysTrue';
 
-tester.run('no-decided-condition flow', rule, {
+tester.run('no-decided-condition flow', {
   valid: [
     'export function f(n: number) { return n > 5 ? 1 : n > 3 ? 2 : 3; }',
     'export function f(n: number) { let m = n; m = n + 1; if (m > 5) { return () => (m > 3 ? 1 : 0); } return null; }',

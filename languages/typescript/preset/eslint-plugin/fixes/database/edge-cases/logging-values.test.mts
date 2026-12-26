@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/database/no-orm-query-logging.mts';
 
 const TYPEORM = 'import { DataSource } from "typeorm";';
 const SEQUELIZE = 'import { Sequelize } from "sequelize";';
@@ -14,7 +13,7 @@ const prisma = (options: string) =>
   `${PRISMA} export const prisma = new PrismaClient({ ${options} });`;
 const declined = (code: string, form: string) => ({ code, errors: [report(form)] });
 
-typescriptRuleTester().run('no-orm-query-logging: logging values that have no safe rewrite', rule, {
+typescriptRuleTester().run('no-orm-query-logging: logging values that have no safe rewrite', {
   valid: [],
   invalid: [
     declined(typeorm('logging: ["query", , "error"]'), 'logging'),

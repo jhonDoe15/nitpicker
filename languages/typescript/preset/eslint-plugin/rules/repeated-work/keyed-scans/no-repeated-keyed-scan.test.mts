@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-repeated-keyed-scan.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
 
 const SCAN = (scan: string, key: string) => ({ messageId: 'scanPerKey', data: { scan, key } });
 
-tester.run('no-repeated-keyed-scan', rule, {
+tester.run('no-repeated-keyed-scan', {
   valid: cases(`
 export function f(xs: Row[], byKey: Map<string, string[]>) { const seen = new Set<string>(); for (const x of xs) {
   if (byKey.get(x.key)?.some((s) => seen.has(s))) continue; seen.add(x.id); } }

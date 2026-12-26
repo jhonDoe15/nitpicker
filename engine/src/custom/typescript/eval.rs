@@ -31,6 +31,14 @@ impl Siblings {
     }
 }
 
+/// A node, what a node related to it must match, the field that one is in, and where the search for it ends.
+struct Asked<'p, 'v> {
+    inner: Option<&'p M>,
+    stop: &'p Stop,
+    field: Option<&'p str>,
+    node: Node<'v>,
+}
+
 const LONGEST: usize = 80;
 
 impl<'r> Eval<'r, '_> {
@@ -128,7 +136,13 @@ impl<'r> Eval<'r, '_> {
                 .is_some_and(|types| super::types::matches(types, node, name, *exact)),
             M::Imports(module, name) => super::imports::matches(self.scopes, node, module, name.as_deref()),
             M::Relation(relation, inner, stop, field) => {
-                self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env)
+                let asked = Asked {
+                    inner: inner.as_deref(),
+                    stop,
+                    field: field.as_deref(),
+                    node,
+                };
+                self.related(*relation, &asked, env)
             }
         };
         if !found {
@@ -137,82 +151,103 @@ impl<'r> Eval<'r, '_> {
         found
     }
 
-    fn related<'p>(
-        &self,
-        relation: Relation,
-        inner: Option<&'p M>,
-        stop: &'p Stop,
-        field: Option<&str>,
-        node: Node,
-        env: &mut Env<'p>,
-    ) -> bool
+    fn related<'p>(&self, relation: Relation, asked: &Asked<'p, '_>, env: &mut Env<'p>) -> bool
     where
         'r: 'p,
     {
-        let test = |candidate: Node, env: &mut Env<'p>| inner.is_none_or(|inner| self.matches(inner, candidate, env));
-        match (relation, field) {
-            (Relation::Has, Some(field)) => in_field(node, field).into_iter().any(|child| test(child, env)),
-            (Relation::Has, None) => match stop {
-                Stop::Neighbor => node.children().into_iter().any(|child| test(child, env)),
-                Stop::End => node.subtree().any(|child| test(child, env)),
-                Stop::At(boundary) => {
-                    let mut stack = node.children();
-                    while let Some(child) = stack.pop() {
-                        if test(child, env) {
-                            return true;
-                        }
-                        if !self.matches(boundary, child, &mut Env::new()) {
-                            stack.extend(child.children());
-                        }
-                    }
-                    false
-                }
-            },
-            (Relation::Inside, _) => {
-                let within = |ancestor: Node| {
-                    field.is_none_or(|field| in_field(ancestor, field).iter().any(|child| child.contains(node)))
-                };
-                for ancestor in node.ancestors().filter(|ancestor| !ancestor.kind().is_empty()) {
-                    if within(ancestor) && test(ancestor, env) {
+        match relation {
+            Relation::Has => self.has(asked, env),
+            Relation::Inside => self.is_inside(asked, env),
+            Relation::Precedes | Relation::Follows => self.is_beside(relation, asked, env),
+        }
+    }
+
+    fn fits<'p>(&self, asked: &Asked<'p, '_>, candidate: Node, env: &mut Env<'p>) -> bool
+    where
+        'r: 'p,
+    {
+        asked.inner.is_none_or(|inner| self.matches(inner, candidate, env))
+    }
+
+    fn stops(&self, stop: &Stop, node: Node) -> bool {
+        match stop {
+            Stop::Neighbor => true,
+            Stop::End => false,
+            Stop::At(boundary) => self.matches(boundary, node, &mut Env::new()),
+        }
+    }
+
+    fn has<'p>(&self, asked: &Asked<'p, '_>, env: &mut Env<'p>) -> bool
+    where
+        'r: 'p,
+    {
+        if let Some(field) = asked.field {
+            return in_field(asked.node, field)
+                .into_iter()
+                .any(|child| self.fits(asked, child, env));
+        }
+        let mut children = asked.node.children();
+        match asked.stop {
+            Stop::Neighbor => children.into_iter().any(|child| self.fits(asked, child, env)),
+            Stop::End => asked.node.subtree().any(|child| self.fits(asked, child, env)),
+            Stop::At(_) => {
+                while let Some(child) = children.pop() {
+                    if self.fits(asked, child, env) {
                         return true;
                     }
-                    let stops = match stop {
-                        Stop::Neighbor => true,
-                        Stop::End => false,
-                        Stop::At(boundary) => self.matches(boundary, ancestor, &mut Env::new()),
-                    };
-                    if stops {
-                        return false;
-                    }
-                }
-                false
-            }
-            (Relation::Precedes | Relation::Follows, _) => {
-                let Some(parent) = node.parent() else { return false };
-                let siblings = self.siblings.of(parent);
-                let Ok(at) = siblings.binary_search(&(node.start(), node.index)) else {
-                    return false;
-                };
-                let order: Box<dyn Iterator<Item = &(u32, u32)>> = match relation {
-                    Relation::Precedes => Box::new(siblings[at + 1..].iter()),
-                    _ => Box::new(siblings[..at].iter().rev()),
-                };
-                for sibling in order.map(|(_, index)| node.view.at(*index)) {
-                    if test(sibling, env) {
-                        return true;
-                    }
-                    let stops = match stop {
-                        Stop::Neighbor => true,
-                        Stop::End => false,
-                        Stop::At(boundary) => self.matches(boundary, sibling, &mut Env::new()),
-                    };
-                    if stops {
-                        return false;
+                    if !self.stops(asked.stop, child) {
+                        children.extend(child.children());
                     }
                 }
                 false
             }
         }
+    }
+
+    fn is_inside<'p>(&self, asked: &Asked<'p, '_>, env: &mut Env<'p>) -> bool
+    where
+        'r: 'p,
+    {
+        let is_within = |ancestor: Node| {
+            asked
+                .field
+                .is_none_or(|field| in_field(ancestor, field).iter().any(|child| child.contains(asked.node)))
+        };
+        for ancestor in asked.node.ancestors().filter(|ancestor| !ancestor.kind().is_empty()) {
+            if is_within(ancestor) && self.fits(asked, ancestor, env) {
+                return true;
+            }
+            if self.stops(asked.stop, ancestor) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// `precedes` and `follows`: a later or earlier sibling, the nearest first.
+    fn is_beside<'p>(&self, relation: Relation, asked: &Asked<'p, '_>, env: &mut Env<'p>) -> bool
+    where
+        'r: 'p,
+    {
+        let node = asked.node;
+        let Some(parent) = node.parent() else { return false };
+        let siblings = self.siblings.of(parent);
+        let Ok(at) = siblings.binary_search(&(node.start(), node.index)) else {
+            return false;
+        };
+        let order: Box<dyn Iterator<Item = &(u32, u32)>> = match relation {
+            Relation::Precedes => Box::new(siblings[at + 1..].iter()),
+            _ => Box::new(siblings[..at].iter().rev()),
+        };
+        for sibling in order.map(|(_, index)| node.view.at(*index)) {
+            if self.fits(asked, sibling, env) {
+                return true;
+            }
+            if self.stops(asked.stop, sibling) {
+                return false;
+            }
+        }
+        false
     }
 }
 

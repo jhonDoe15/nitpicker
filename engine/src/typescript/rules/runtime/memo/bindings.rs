@@ -1,4 +1,4 @@
-//! `cache-bindings.mts` (first half): the assignments that cache a value and the guards that make them a cache.
+//! The assignments that cache a value and the guards that make them a cache.
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::support::nodes::unwrap_expression;

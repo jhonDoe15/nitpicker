@@ -1,4 +1,4 @@
-//! `written/growth/handed-on.mts`: the other names that a list, or a part of it, gets.
+//! The other names that a list, or a part of it, gets.
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
 use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of, unwrapped};
 use crate::typescript::rules::security_values::defs;

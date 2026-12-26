@@ -1,4 +1,4 @@
-//! `built-queries.mts`: a helper that only builds a query: what it gives back is extended or run somewhere else.
+//! A helper that only builds a query: what it gives back is extended or run somewhere else.
 use super::chains::{Execution, chain_top, execution_of, outer_calls, stored_in};
 use super::names::{callee_name, is_function, name_of};
 use crate::typescript::rules::effects::callees::declarations::declaration_package;

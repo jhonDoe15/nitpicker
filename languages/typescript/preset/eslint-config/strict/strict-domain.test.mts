@@ -3,12 +3,17 @@ import { ESLint, Linter } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { nitpickerRules, tseslint } from '../registry/policy-plugins.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { strictDomainConfig } from '../test-support/strict-scopes.mts';
 import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
+import {
+  lintTextOnEngine,
+  verifyOnEngine,
+} from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
 
 function messagesFor(filename: string, code: string) {
   return lintFixture({ config: strictDomainConfig, filename, code })
@@ -120,9 +125,9 @@ export function total(lines: readonly Line[]) {
   });
 
   it('keeps JSX out of domain/, also with the automatic runtime and no import', () => {
-    const jsx = new Linter().verify(
-      'export const Badge = () => <span><b>{1}</b></span>;\nexport const List = () => <>{[]}</>;',
-      linterConfigs([
+    const jsx = verifyOnEngine(new Linter({ cwd: typed.root }), {
+      code: 'export const Badge = () => <span><b>{1}</b></span>;\nexport const List = () => <>{[]}</>;',
+      config: linterConfigs([
         {
           files: ['**/*.tsx'],
           languageOptions: {
@@ -133,8 +138,8 @@ export function total(lines: readonly Line[]) {
           rules: { 'nitpicker/no-ui-framework-in-domain': 'error' },
         },
       ]),
-      'src/main/features/billing/domain/badge.tsx',
-    );
+      filename: path.join(typed.root, 'src/main/features/billing/domain/badge.tsx'),
+    });
 
     expect(jsx.map(({ line, message }) => `${String(line)} ${message.slice(0, 24)}`)).toEqual([
       '1 domain/ does not render:',
@@ -155,12 +160,13 @@ export function total(lines: readonly Line[]) {
       writeFileSync(path.join(root, file), text);
     }
     const linted = (code: string) =>
-      new Linter({ cwd: root })
-        .verify(
-          code,
-          linterConfigs(strictDomainConfig.map((entry) => ({ ...entry, files: ['**/*.ts'] }))),
-          path.join(root, domainFile),
-        )
+      verifyOnEngine(new Linter({ cwd: root }), {
+        code,
+        config: linterConfigs(
+          strictDomainConfig.map((entry) => ({ ...entry, files: ['**/*.ts'] })),
+        ),
+        filename: path.join(root, domainFile),
+      })
         .filter(({ ruleId }) => ruleId === 'nitpicker/no-ui-framework-in-domain')
         .map(({ message }) => message.split(':')[0]);
 
@@ -227,6 +233,13 @@ const typed: { root: string; eslint: ESLint | undefined } = { root: '', eslint: 
 
 beforeAll(() => {
   typed.root = mkdtempSync(path.join(tmpdir(), 'nitpicker-domain-typed-'));
+  writeFileSync(
+    path.join(typed.root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: { strict: true, lib: ['ES2022', 'DOM'], types: [] },
+      include: ['*.ts'],
+    }),
+  );
   typed.eslint = new ESLint({
     cwd: typed.root,
     overrideConfigFile: true,
@@ -237,7 +250,7 @@ beforeAll(() => {
         languageOptions: {
           parser: tseslint.parser,
           parserOptions: {
-            projectService: { allowDefaultProject: ['*.ts'] },
+            projectService: true,
             tsconfigRootDir: typed.root,
           },
         },
@@ -273,10 +286,16 @@ describe('unknown through an imported alias', () => {
 
 async function typedFindings(code: string) {
   const filePath = path.join(typed.root, 'invoice.ts');
-  const results = (await typed.eslint?.lintText(code, { filePath })) ?? [];
-  return results.flatMap((result) =>
-    result.messages.map(({ line, ruleId, message }) => ({ line, ruleId, message })),
-  );
+  if (typed.eslint === undefined) {
+    return [];
+  }
+  writeFileSync(filePath, code);
+  const messages = await lintTextOnEngine(typed.eslint, {
+    cwd: typed.root,
+    code,
+    filename: filePath,
+  });
+  return messages.map(({ line, ruleId, message }) => ({ line, ruleId, message }));
 }
 
 const lineAndRule = ({ line, ruleId }: { line: number; ruleId: string | null }) =>

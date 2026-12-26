@@ -204,55 +204,40 @@ impl Walk<'_, '_> {
     }
 
     fn on_failure(&mut self, node: u32, name: &str, value: Value) -> Value {
-        let given = arguments(self.view, node);
+        if STAYS_FAILED.contains(&name) {
+            return value;
+        }
+        let first = arguments(self.view, node).first().copied();
         let field = self.view.field(node, "function").and_then(|function| {
             let inner = self.view.field(function, "function").unwrap_or(function);
             self.view.field(inner, "field")
         });
         let at = field.unwrap_or(node);
-        if STAYS_FAILED.contains(&name) {
-            return value;
-        }
-        match name {
-            "ok" | "is_ok" | "is_ok_and" | "iter" | "into_iter" => {
-                self.drops(at, name != "iter" && name != "into_iter");
-                Value::due(What::Empty)
-            }
-            "is_err" => {
-                self.drops(at, true);
-                Value::due(What::Full)
-            }
-            "unwrap" | "expect" => {
-                self.state.is_over = true;
-                OTHER
-            }
-            "unwrap_or_default" => {
-                self.drops(at, false);
-                Value::due(What::Empty)
-            }
-            "unwrap_or" | "map_or" => {
-                let is_certain = given.first().is_some_and(|first| self.view.text(*first) == "None");
-                self.drops(at, is_certain);
-                self.fallback(node, given.first().copied())
-            }
+        let is_certain = match name {
+            "ok" | "is_ok" | "is_ok_and" | "is_err" => true,
+            "iter" | "into_iter" | "unwrap_or_default" | "or" => false,
+            "unwrap_or" | "map_or" => first.is_some_and(|first| self.view.text(first) == "None"),
             "unwrap_or_else" | "map_or_else" | "or_else" => {
-                let first = given.first().copied();
                 if first.is_some_and(|first| self.is_option_closure(first)) {
                     self.keeps();
                     return OTHER;
                 }
-                let is_closure = first.is_some_and(|first| self.view.kind(first) == "closure_expression");
-                self.drops(at, is_closure);
-                self.fallback(node, first)
+                first.is_some_and(|first| self.view.kind(first) == "closure_expression")
             }
-            "or" => {
-                self.drops(at, false);
-                self.fallback(node, given.first().copied())
+            "unwrap" | "expect" => {
+                self.state.is_over = true;
+                return OTHER;
             }
             _ => {
                 self.keeps();
-                OTHER
+                return OTHER;
             }
+        };
+        self.drops(at, is_certain);
+        match name {
+            "ok" | "is_ok" | "is_ok_and" | "iter" | "into_iter" | "unwrap_or_default" => Value::due(What::Empty),
+            "is_err" => Value::due(What::Full),
+            _ => self.fallback(node, first),
         }
     }
 

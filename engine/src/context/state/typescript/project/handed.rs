@@ -94,19 +94,29 @@ pub fn destructured(classes: &Classes, bindings: &Bindings, node: Node, read: &m
         None => return,
     };
     for property in pattern.nodes("properties") {
-        if property.is("RestElement") {
-            if let Receiver::This(class) | Receiver::Exact(class) | Receiver::Typed(class) = receiver {
-                for name in &classes.list[class].fields {
-                    read.loose.entry((class, name.clone())).or_default().shared = true;
-                }
-            }
-            continue;
-        }
-        let Some(name) = text(property, "key") else { continue };
-        for &owner in classes.holders.get(name.as_str()).into_iter().flatten() {
-            if judge(classes, &receiver, owner) != Verdict::NotOurs {
-                read.loose.entry((owner, name.clone())).or_default().shared = true;
-            }
+        for (owner, name) in taken_fields(classes, &receiver, property) {
+            read.loose.entry((owner, name)).or_default().shared = true;
         }
     }
+}
+
+/// The fields a property of an object pattern can take, each with its class.
+fn taken_fields(classes: &Classes, receiver: &Receiver, property: Node) -> Vec<(usize, String)> {
+    if property.is("RestElement") {
+        return match receiver {
+            Receiver::This(class) | Receiver::Exact(class) | Receiver::Typed(class) => {
+                let fields = classes.list[*class].fields.iter();
+                fields.map(|name| (*class, name.clone())).collect()
+            }
+            _ => Vec::new(),
+        };
+    }
+    let Some(name) = text(property, "key") else {
+        return Vec::new();
+    };
+    let holders = classes.holders.get(name.as_str()).into_iter().flatten();
+    holders
+        .filter(|owner| judge(classes, receiver, **owner) != Verdict::NotOurs)
+        .map(|owner| (*owner, name.clone()))
+        .collect()
 }

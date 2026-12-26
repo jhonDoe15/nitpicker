@@ -1,5 +1,5 @@
-//! `query-calls.mts`: the awaited ORM list query whose rows a file loads whole, recognised without type information
-//! by the receiver's names and the ORMs the file imports.
+//! The awaited ORM list query whose rows a file loads whole, recognised without type information by the receiver's
+//! names and the ORMs the file imports.
 use crate::typescript::rules::database::modules::{Family, ModuleScope};
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::{is_function_node, static_key, unwrapped};

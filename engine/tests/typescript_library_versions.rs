@@ -1,5 +1,5 @@
-//! The rules without types whose answer depends on the version of a library, on small projects that name a version. The
-//! ESLint rules are tested with the same cases in `library-versions.test.mts`.
+//! The rules without types whose answer depends on the version of a library, on small projects that name a version.
+//! `library-versions.test.mts` holds the same cases for a run of the preset.
 mod lint_rows;
 use serde::Deserialize;
 use serde_json::Value;

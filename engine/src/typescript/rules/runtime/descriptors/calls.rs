@@ -1,4 +1,4 @@
-//! How a file descriptor or `FileHandle` is opened, closed and handed on. Ported from `descriptor-calls.mts`.
+//! How a file descriptor or `FileHandle` is opened, closed and handed on.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{

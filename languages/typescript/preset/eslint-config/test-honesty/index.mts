@@ -7,7 +7,8 @@ import { testAreaGlobsFor } from '../strict-tests.mts';
 import { restrictedMatchers } from './restricted-matchers.mts';
 import { browserTestPlugins, browserTestRuleIds } from './browser-tests/browser-test-rules.mts';
 import type { MockClearingScope } from './mock-clearing/mock-clearing.mts';
-import { nitpickerRules, policyPlugin } from '../registry/policy-plugins.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 const vitest = policyPlugin('@vitest/eslint-plugin');
 const jest = policyPlugin('eslint-plugin-jest');

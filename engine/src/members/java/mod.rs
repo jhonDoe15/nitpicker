@@ -15,6 +15,21 @@ fn children(node: Node) -> Vec<Node> {
         .collect()
 }
 
+/// The method, constructor or lambda around a node, else the whole file.
+fn function_around(node: Node) -> Node {
+    let mut around = node;
+    while let Some(parent) = around.up() {
+        around = parent;
+        if matches!(
+            parent.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression"
+        ) {
+            break;
+        }
+    }
+    around
+}
+
 pub struct Source<'a> {
     text: &'a str,
     file: &'a str,
@@ -136,19 +151,7 @@ impl<'a> Source<'a> {
                 .collect();
             let mut is_default = false;
             for label in &labels {
-                let listed = children(*label);
-                let whole = self.of(*label).trim_end();
-                is_default |= whole.starts_with("default") || whole.ends_with("default");
-                let guarded = listed.iter().any(|value| value.kind() == "guard");
-                for value in listed.into_iter().filter(|value| !guarded && value.kind() != "guard") {
-                    match value.kind() {
-                        "identifier" => found.named.push(self.of(value).to_string()),
-                        "field_access" => found.named.push(last(self.of(value)).to_string()),
-                        "null_literal" => {}
-                        "pattern" | "type_pattern" | "record_pattern" => found.named.push(self.pattern(value)?),
-                        _ => return None,
-                    }
-                }
+                is_default |= self.label(*label, &mut found.named)?;
             }
             if is_default {
                 has_default = true;
@@ -159,17 +162,7 @@ impl<'a> Source<'a> {
                 found.fallback = body.map(|part| self.of(*part)).collect::<Vec<_>>().join(" ");
             }
         }
-        let mut around = node;
-        while let Some(parent) = around.up() {
-            around = parent;
-            if matches!(
-                parent.kind(),
-                "method_declaration" | "constructor_declaration" | "lambda_expression"
-            ) {
-                break;
-            }
-        }
-        found.around = self.of(around).to_string();
+        found.around = self.of(function_around(node)).to_string();
         let statement = node
             .up()
             .filter(|parent| parent.kind() == "expression_statement")
@@ -178,6 +171,27 @@ impl<'a> Source<'a> {
             .next_named_sibling()
             .map_or_default(|next| self.of(next).to_string());
         has_default.then_some(found)
+    }
+
+    /// Adds the names a label lists, unless a guard narrows them, and says whether it is the default; none for a
+    /// label with something else than a name.
+    fn label(&self, label: Node, named: &mut Vec<String>) -> Option<bool> {
+        let whole = self.of(label).trim_end();
+        let is_default = whole.starts_with("default") || whole.ends_with("default");
+        let listed = children(label);
+        if listed.iter().any(|value| value.kind() == "guard") {
+            return Some(is_default);
+        }
+        for value in listed {
+            match value.kind() {
+                "identifier" => named.push(self.of(value).to_string()),
+                "field_access" => named.push(last(self.of(value)).to_string()),
+                "null_literal" => {}
+                "pattern" | "type_pattern" | "record_pattern" => named.push(self.pattern(value)?),
+                _ => return None,
+            }
+        }
+        Some(is_default)
     }
 }
 

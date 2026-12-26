@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as noUnsafePathJoin } from './no-unsafe-path-join.mts';
 
 const tester = typescriptRuleTester();
 const HEAD = 'import fs from "node:fs"; import path from "node:path"; ';
@@ -8,7 +7,7 @@ function inFunction(body: string, parameters = 'dir') {
   return `${HEAD}export function f(${parameters}) { ${body} }`;
 }
 
-tester.run('no-unsafe-path-join with directory listings', noUnsafePathJoin, {
+tester.run('no-unsafe-path-join with directory listings', {
   valid: [
     {
       code: `${HEAD}const NAMES = ['a.json', 'b.json']; export function f(dir) { return NAMES.map((name) => fs.readFileSync(path.join(dir, name))); }`,

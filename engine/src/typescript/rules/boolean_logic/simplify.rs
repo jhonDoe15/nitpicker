@@ -1,5 +1,5 @@
-//! `simplerForms` of `shared/logic/simplify/simpler-forms.mts`: normalize a term with the simpler rewrites, factor
-//! negations out of `&&`/`||` chains, repeat, and list the parts that changed with their printed simpler form.
+//! Normalize a term with the simpler rewrites, factor negations out of `&&`/`||` chains, repeat, and list the parts
+//! that changed with their printed simpler form.
 use super::factoring::factor_negations;
 use super::statements::{STATEMENT_REWRITES, rewrite_block, same_range};
 use crate::typescript::rules::logic_terms::normalize::child_context;

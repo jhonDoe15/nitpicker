@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../unbounded-fan-out.mts';
 
 const unbounded = { messageId: 'unbounded' };
 
@@ -131,7 +130,7 @@ const REPORTED = [
   inLoop('for (const [host, rows] of groups)', 'rows'),
 ];
 
-typescriptRuleTester().run('unbounded-fan-out at the edges of each limit', rule, {
+typescriptRuleTester().run('unbounded-fan-out at the edges of each limit', {
   valid: SILENT,
   invalid: REPORTED.map((code) => ({
     code,

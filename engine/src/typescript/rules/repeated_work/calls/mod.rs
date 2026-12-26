@@ -1,5 +1,4 @@
-//! `no-repeated-call` and `call-shapes.mts`: calls that look costly and pure, the same call by its tokens, and calls
-//! into the file system.
+//! Calls that look costly and pure, the same call by its tokens, and calls into the file system.
 pub mod recursion;
 pub mod repeated_call;
 pub mod tested;

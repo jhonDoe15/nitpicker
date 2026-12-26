@@ -1,5 +1,5 @@
-//! `subscription-handles.mts` of the ESLint plugin: which calls subscribe, which receivers end on their own, and
-//! whether what a call returns is something that releases the subscription.
+//! Which calls subscribe, which receivers end on their own, and whether what a call returns is something that
+//! releases the subscription.
 pub mod release_handle;
 
 use crate::typescript::rules::runtime::lifecycles::close::is_close_name;

@@ -1,10 +1,8 @@
-import { rule } from '../no-test-retry.mts';
-import { withoutFixes } from '../../../eslint-config/rule-hints.mts';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const filename = '/repo/tests/unit/service.test.ts';
 
-typescriptRuleTester().run('no-test-retry options', withoutFixes(ruleModule(rule)), {
+typescriptRuleTester().runWithoutFixes('no-test-retry options', {
   valid: [
     { filename, code: 'vi.setConfig();' },
     { filename, code: "it('runs', { [a + b]: 2 }, () => {});" },

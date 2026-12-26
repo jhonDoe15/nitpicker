@@ -1,4 +1,4 @@
-//! `lookups/case-keys.mts`: the case a normalized key was put in, and the literal keys a collection holds.
+//! The case a normalized key was put in, and the literal keys a collection holds.
 use crate::typescript::rules::patterns::syntax::{resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

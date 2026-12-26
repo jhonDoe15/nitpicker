@@ -1,4 +1,4 @@
-//! `stores/store-hooks.mts`: which store hook a called name is.
+//! Which store hook a called name is.
 use crate::typescript::rules::react::module_values::{
     Callee, DEFAULT_EXPORT, Facts, ImportedName, Resolved, Shape, callee_binding, module_value_of,
 };

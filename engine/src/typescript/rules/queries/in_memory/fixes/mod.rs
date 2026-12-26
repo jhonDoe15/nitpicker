@@ -1,4 +1,4 @@
-//! `countFix` (`fixes/queries/count/count-fix.mts`): the rows whose `length` is read are counted in the database.
+//! The rows whose `length` is read are counted in the database.
 mod finders;
 
 use crate::typescript::rules::Context;

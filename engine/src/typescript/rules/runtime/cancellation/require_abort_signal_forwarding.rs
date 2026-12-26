@@ -1,6 +1,5 @@
 //! `require-abort-signal-forwarding`: an endless loop that awaits and never reads the abort signal in scope, and an
-//! awaited call that takes a signal and does not get the one in scope. Ported from `loop-check.mts` and
-//! `forwarding-check.mts`.
+//! awaited call that takes a signal and does not get the one in scope.
 use super::signals::{Signal, references_of, signals_in_scope};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

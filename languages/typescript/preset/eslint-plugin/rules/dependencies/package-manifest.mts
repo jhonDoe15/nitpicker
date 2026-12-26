@@ -143,11 +143,3 @@ function isBundledApp(directory: string, manifest: ManifestObject): boolean {
     )
   );
 }
-
-export function packageNameOf(specifier: string): string | undefined {
-  if (/^(?:[./#]|node:)/u.test(specifier)) {
-    return undefined;
-  }
-  const parts = specifier.split('/');
-  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
-}

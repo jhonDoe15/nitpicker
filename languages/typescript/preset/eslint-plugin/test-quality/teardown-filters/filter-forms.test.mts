@@ -1,4 +1,3 @@
-import { rule } from './no-undefined-orm-filter.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -14,7 +13,7 @@ const flagged = (...parts: string[]) => ({
   errors: [{ messageId: 'unsetFilter', data: { name: 'id', method: 'deleteMany' } }],
 });
 
-tester.run('no-undefined-orm-filter reads the filter', rule, {
+tester.run('no-undefined-orm-filter reads the filter', {
   valid: [
     lines(DECLARED, SEEDED, teardown('await db.a.deleteMany({ data: { id } });')),
     lines(DECLARED, SEEDED, teardown('await db.a.deleteMany({ where: filters });')),
@@ -36,7 +35,7 @@ tester.run('no-undefined-orm-filter reads the filter', rule, {
   ],
 });
 
-tester.run('no-undefined-orm-filter reads a condition about something else', rule, {
+tester.run('no-undefined-orm-filter reads a condition about something else', {
   valid: [],
   invalid: [
     flagged(DECLARED, SEEDED, teardown(`if (enabled) { ${DELETED} }`)),
@@ -46,7 +45,7 @@ tester.run('no-undefined-orm-filter reads a condition about something else', rul
   ],
 });
 
-tester.run('no-undefined-orm-filter follows the suite that sets the value', rule, {
+tester.run('no-undefined-orm-filter follows the suite that sets the value', {
   valid: [suite('outer', DECLARED, SEEDED, suite('inner', teardown(DELETED)))],
   invalid: [
     flagged(DECLARED, suite('first', SEEDED), suite('second', teardown(DELETED))),

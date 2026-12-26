@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unencoded-url-part.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: string) {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unencoded-url-part', rule, {
+tester.run('no-unencoded-url-part', {
   valid: [
     `const link = \`\${base}/items?page=\${page}&limit=\${limit}\`;`,
     'const empty = ``;',

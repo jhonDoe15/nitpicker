@@ -423,8 +423,8 @@ describe('tracing the files that fall back to ESLint', () => {
 
   it('names one line per marker row and skips the findings of rules', () => {
     expect(fallbackLines(findings)).toEqual([
-      'nitpicker: a.ts falls back to ESLint (!parse): the parser gave up\n',
-      'nitpicker: b.ts falls back to ESLint (!types): the file is not in the TypeScript project\n',
+      'nitpicker: the engine has no answer for a.ts (!parse): the parser gave up\n',
+      'nitpicker: the engine has no answer for b.ts (!types): the file is not in the TypeScript project\n',
     ]);
     expect(fallbackLines(findings, () => true)[1]).toBe(
       'nitpicker: b.ts is not in the TypeScript project, so no rule that cannot answer without types runs on it\n',

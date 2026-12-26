@@ -1,5 +1,4 @@
-//! `temp-path-parts.mts` and the path helpers of `time-values.mts`: what a path is built from, followed through
-//! joins, concatenations, templates and `const` names.
+//! What a path is built from, followed through joins, concatenations, templates and `const` names.
 pub use crate::typescript::rules::runtime::unique_names::time_values::is_join;
 use crate::typescript::rules::runtime::unique_names::time_values::is_tmpdir_call;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};

@@ -153,7 +153,7 @@ reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so do
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
 `commands`, `recipes`, `describeProject`, `headFacts` and `doctor` are for languages that need them. A command also needs its
-preset in `core/languages/language-commands.mts`. `nitpicker init` does not find `describeProject` by itself:
+preset in `core/command/checks/check-names.mts`. `nitpicker init` does not find `describeProject` by itself:
 `core/init/detection/detect-project.mts` names the languages it describes.
 
 Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
@@ -172,7 +172,7 @@ Python and Rust do:
 - `analyzers/runner-analyzer.mts`: the `RunnerLanguageAnalyzer` shape, the timeouts and `mutationRun` for a mutation
   analyzer that runs after the tests.
 - `analyzers/language-files.mts`: `configurationHash` (over the language folder and everything the runner imports),
-  `probeVersion` and `PACKAGE_CLI`.
+  `probeVersion` and `PACKAGE_ENTRY`.
 - `configured-analyzer.mts`: `configuredRunnerAnalyzer` passes the config to the runner as arguments and hash inputs.
   Call it from `configureAnalyzer`.
 - `runner/runner-parts.mts`: tool-error rows, temporary report folders and the runner's own options.
@@ -610,13 +610,6 @@ needs `cargo` on the `PATH` with the `clippy` and `rustfmt` components
 `python3` 3.10 or newer on the `PATH` (that test file is skipped, with its reason in the name,
 without one). The Python end-to-end suite (`npm run test:python`) needs more tools and the
 network; see [docs/python-preset.md](docs/python-preset.md).
-
-A pull request that adds or changes a rule of the ESLint plugin runs `npm run rules:cost` as well. It
-lints a sample of this repository with every rule of the plugin and lists the time each rule takes. It
-fails when a rule takes fifteen times the mean of all the rules or more and is not one of the known
-costly rules in `scripts/rule-cost/rule-cost.mts`: make the rule cheaper, or add it there with the
-reason. `npm run rules:cost -- 800` samples more files than the default 400. It first builds and type-checks the sample and reports that time on its own line, so the rule times
-show rule logic and not type resolution. It needs about 6 GB of memory.
 
 ## Licenses
 

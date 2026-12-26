@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-memo-props.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-memo-props-'));
 const compiled = path.join(root, 'compiled');
@@ -84,7 +83,7 @@ const ARRAY = 'array: move it to module level or build it with `useMemo`';
 const FUNCTION = 'function: wrap it in `useCallback`';
 const ELEMENT = 'element: build it with `useMemo`';
 
-tester.run('react-no-unstable-memo-props', rule, {
+tester.run('react-no-unstable-memo-props', {
   valid: [
     'return <Row item={items[0]} style={rowStyle} onPick={noop} />;',
     'const onPick = useCallback((id) => pick(id), [pick]); return <Row onPick={onPick} />;',
@@ -192,7 +191,7 @@ tester.run('react-no-unstable-memo-props', rule, {
   ],
 });
 
-tester.run('react-no-unstable-memo-props with unusual attribute values', rule, {
+tester.run('react-no-unstable-memo-props with unusual attribute values', {
   valid: ['return <Row style={/* none */} />;', 'return <Row style={globalStyle} />;'].map(
     (body) => ({ filename, code: inList(body) }),
   ),
@@ -203,7 +202,7 @@ const broken = path.join(root, 'broken');
 mkdirSync(path.join(broken, 'src/ui'), { recursive: true });
 writeFileSync(path.join(broken, 'package.json'), '{ not json');
 
-tester.run('react-no-unstable-memo-props beside an unreadable manifest', rule, {
+tester.run('react-no-unstable-memo-props beside an unreadable manifest', {
   valid: [],
   invalid: [
     {

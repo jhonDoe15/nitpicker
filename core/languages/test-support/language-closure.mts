@@ -15,19 +15,22 @@ function runtimeImportsOf(file: string): string[] {
     .map((specifier) => path.resolve(path.dirname(file), specifier));
 }
 
-/**
- * The Java, Python, Go and Rust files outside their catalogs and descriptors that a module loads
- * through static runtime imports, as paths relative to the package root. The language table loads the rest through
- * import(), which this does not follow, so a command that runs no such preset loads none of them.
- */
-export function eagerLanguageFiles(packageRoot: string, start: string): string[] {
+/** The files that a module loads through static runtime imports, as paths relative to the package root. */
+export function eagerFiles(packageRoot: string, start: string): string[] {
   const seen = new Set([path.resolve(packageRoot, start)]);
   for (const file of seen) {
     for (const target of runtimeImportsOf(file)) {
       seen.add(target);
     }
   }
-  return [...seen]
-    .map((file) => path.relative(packageRoot, file).split(path.sep).join('/'))
-    .filter((file) => LAZY_LANGUAGE.test(file));
+  return [...seen].map((file) => path.relative(packageRoot, file).split(path.sep).join('/'));
+}
+
+/**
+ * The Java, Python, Go and Rust files outside their catalogs and descriptors that a module loads
+ * through static runtime imports, as paths relative to the package root. The language table loads the rest through
+ * import(), which this does not follow, so a command that runs no such preset loads none of them.
+ */
+export function eagerLanguageFiles(packageRoot: string, start: string): string[] {
+  return eagerFiles(packageRoot, start).filter((file) => LAZY_LANGUAGE.test(file));
 }

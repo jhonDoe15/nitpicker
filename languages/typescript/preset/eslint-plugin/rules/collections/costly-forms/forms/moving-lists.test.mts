@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 import { listAsMap, lookup, reported, silent } from './test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: a list or a key that changes meanwhile', rule, {
+tester.run('no-costly-collection-form: a list or a key that changes meanwhile', {
   valid: [
     silent(
       'the found item gets another key',
@@ -112,7 +111,7 @@ tester.run('no-costly-collection-form: a list or a key that changes meanwhile', 
   ],
 });
 
-tester.run('no-costly-collection-form: only a change that reaches the searched list', rule, {
+tester.run('no-costly-collection-form: only a change that reaches the searched list', {
   valid: [
     silent(
       'the found item gets the key',

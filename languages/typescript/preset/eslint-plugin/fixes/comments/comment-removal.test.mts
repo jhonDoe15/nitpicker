@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/modules/no-comments.mts';
 
 const tester = typescriptRuleTester();
 const comment = [{ messageId: 'comment' }];
 
-tester.run('no-comments fixes', rule, {
+tester.run('no-comments fixes', {
   valid: [],
   invalid: [
     {

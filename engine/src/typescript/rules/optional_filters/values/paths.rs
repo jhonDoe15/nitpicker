@@ -1,4 +1,4 @@
-//! `value-paths.mts`: the access path a value is written with, and what the variable at its start was read from.
+//! The access path a value is written with, and what the variable at its start was read from.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::text_of;
 use crate::typescript::rules::typed::types::Types;

@@ -1,5 +1,5 @@
-//! `stale-saves.mts`: a `save` call of a TypeORM receiver, the entity it saves, and whether that entity was
-//! loaded before the retried region (`stale`) or re-read inside it and saved without a change (`lost`).
+//! A `save` call of a TypeORM receiver, the entity it saves, and whether that entity was loaded before the retried
+//! region (`stale`) or re-read inside it and saved without a change (`lost`).
 use super::no_stale_retry_after_conflict::Check;
 use super::receivers::{is_repository_like, receiver_names};
 use crate::typescript::rules::effects::callees::written::{callee_package, effects_of};

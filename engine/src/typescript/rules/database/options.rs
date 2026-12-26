@@ -1,5 +1,5 @@
-//! `orm-options.mts`: whether an object literal configures an ORM or a query builder, and whether a value turns
-//! an option on (`true`, a condition, an environment read).
+//! Whether an object literal configures an ORM or a query builder, and whether a value turns an option on (`true`, a
+//! condition, an environment read).
 use super::modules::{ModuleScope, callee_label, constructed_name};
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{

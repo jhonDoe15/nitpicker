@@ -1,4 +1,4 @@
-//! `output-uses.mts`: how the output of a child process is read, and whether it is parsed whole.
+//! How the output of a child process is read, and whether it is parsed whole.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::calls::outer::{outer_text, outer_value};
 use crate::typescript::rules::runtime::processes::resolve::references_of;

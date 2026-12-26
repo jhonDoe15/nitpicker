@@ -1,5 +1,5 @@
 //! `no-replacing-collection-merge`: maps of collections merged by replacing the collection of a key that an earlier
-//! source already filled. Ported from `no-replacing-collection-merge.mts`.
+//! source already filled.
 use super::{collection_valued_target, nullish_unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, innermost_repeat};

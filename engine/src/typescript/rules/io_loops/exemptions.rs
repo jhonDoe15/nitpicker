@@ -1,5 +1,5 @@
-//! `concurrent-batches.mts` and `unexecuted-calls.mts`: a callback or a pushed promise that runs concurrently under
-//! `Promise.all`, and a query builder that is only built, not run, in the loop.
+//! A callback or a pushed promise that runs concurrently under `Promise.all`, and a query builder that is only built,
+//! not run, in the loop.
 use crate::typescript::rules::held_scopes::estree_calls::call_view;
 use crate::typescript::rules::loop_repeats::chains::{
     Execution, execution_of, inner_calls, is_combinator_call, outer_calls,

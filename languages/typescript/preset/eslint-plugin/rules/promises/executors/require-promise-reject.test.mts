@@ -4,8 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../../../adapters/eslint/normalize.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as deadlineRule } from './promise-wait-deadline.mts';
-import { rule } from './require-promise-reject.mts';
 
 const tester = typescriptRuleTester();
 const missing = [{ messageId: 'missingReject' }];
@@ -13,7 +11,7 @@ const ignored = (name: string) => [
   { messageId: 'ignoredError', data: { name, callee: 'form.parse' } },
 ];
 
-tester.run('require-promise-reject', rule, {
+tester.run('require-promise-reject', {
   valid: [
     'import { spawn } from "node:child_process"; export function run(out) { return new Promise((resolve) => { const child = spawn("x"); child.on("error", (error) => { out.push(error); }); child.on("close", () => resolve(out)); }); }',
     'import * as cp from "child_process"; const child = cp.fork("x"); export function run(out) { return new Promise((resolve) => { child.on("error", (error) => { out.push(error); }); child.on("close", resolve); }); }',
@@ -120,7 +118,7 @@ tester.run('require-promise-reject', rule, {
   ],
 });
 
-tester.run('promise-wait-deadline', deadlineRule, {
+tester.run('promise-wait-deadline', {
   valid: [
     'export function read(stream) { return new Promise((resolve, reject) => { stream.on("end", resolve); stream.on("error", reject); }); }',
     'export function read(socket, ms) { const timer = setTimeout(() => socket.destroy(), ms); return new Promise((resolve, reject) => { socket.on("end", resolve); socket.on("error", reject); }); }',

@@ -2,7 +2,6 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unhandled-request-passthrough.mts';
 
 const tester = typescriptRuleTester();
 
@@ -38,7 +37,7 @@ const flagged = (code: string) => ({
   errors: [{ messageId: 'passthrough' as const }],
 });
 
-tester.run('no-unhandled-request-passthrough', rule, {
+tester.run('no-unhandled-request-passthrough', {
   valid: [
     `${local}server.listen({ onUnhandledRequest: 'error' });`,
     `${local}server.listen({ onUnhandledRequest(request, print) { print.error(); } });`,

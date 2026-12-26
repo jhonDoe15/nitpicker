@@ -1,5 +1,5 @@
-//! `project-reads/read-only-functions.mts`: whether a call is of a function that only reads, a function of this file
-//! or one imported from a project file, followed through at most four re-exports.
+//! Whether a call is of a function that only reads, a function of this file or one imported from a project file,
+//! followed through at most four re-exports.
 use super::exported_functions::{Found, exported_function};
 use super::read_calls::{Env, is_read_call};
 use super::read_only_bodies::is_read_only_body;

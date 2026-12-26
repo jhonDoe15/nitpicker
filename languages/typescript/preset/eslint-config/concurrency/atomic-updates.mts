@@ -1,5 +1,5 @@
 import type { ScopeLayout } from '../typed/config-types.mts';
-import { nitpickerRules } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 const atomicUpdateRules = {
   'nitpicker/require-atomic-updates': ['error', { allowProperties: false }],

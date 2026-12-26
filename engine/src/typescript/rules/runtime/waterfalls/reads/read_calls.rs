@@ -1,4 +1,4 @@
-//! `read-calls.mts`: the `const x = await read(...)` statements of a block, and the checks that keep one out of a run.
+//! The `const x = await read(...)` statements of a block, and the checks that keep one out of a run.
 use super::super::super::walk::name_of;
 use super::project_reads::calls_read_only_function;
 use crate::typescript::rules::orm_sites::{OrmKind, call_chain, orm_site};

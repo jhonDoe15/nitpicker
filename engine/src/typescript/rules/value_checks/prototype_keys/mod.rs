@@ -1,5 +1,4 @@
-//! `no-prototype-key-access`: merges written by input keys and `in` lookups on plain objects. Ported from
-//! `no-prototype-key-access.mts`.
+//! `no-prototype-key-access`: merges written by input keys and `in` lookups on plain objects.
 mod guards;
 mod lookups;
 mod loops;

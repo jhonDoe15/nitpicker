@@ -1,9 +1,8 @@
 import { decidedTester } from './test-support/decided-tester.mts';
-import { rule } from './no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 
-tester.run('no-decided-condition through helpers', rule, {
+tester.run('no-decided-condition through helpers', {
   valid: [
     'function ok(n: number) { return n > 0; } export function f(n: number, m: number) { if (!ok(n)) return 0; return m <= 0 ? 1 : 2; }',
     'let limit = 3; function under(n: number) { return n < limit; } export function f(n: number) { if (!under(n)) return 0; limit = 1; return under(n) ? 1 : 2; }',

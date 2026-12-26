@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-placeholder-implementation.mts';
 
 const tester = typescriptRuleTester();
 const PLACEHOLDER = [{ messageId: 'placeholder' }];
@@ -7,7 +6,7 @@ const lines = (...parts: readonly string[]) => parts.join('\n');
 const rate = (...body: readonly string[]) =>
   lines('async function exchangeRate(from: string, to: string) {', ...body, '}');
 
-tester.run('no-placeholder-implementation', rule, {
+tester.run('no-placeholder-implementation', {
   valid: [
     rate(
       '// In a real implementation, this would call the rates API',

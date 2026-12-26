@@ -1,6 +1,6 @@
 //! typescript-estree leaves the value of a regular expression literal that `new RegExp` rejects null, so rules that
 //! test `node.value === null` treat it as the `null` literal. The engine's rules ask the view the same question. The
-//! expected rows come from `parity/typescript-lint-expected.mts <list> <out> <RULES>` over the fixtures folder.
+//! expected rows were written by the ESLint versions of the rules over the fixtures folder.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

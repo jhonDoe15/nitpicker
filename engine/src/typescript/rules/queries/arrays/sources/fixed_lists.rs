@@ -1,4 +1,4 @@
-//! `arrays/sources/fixed-lists.mts`: lists whose size the code fixes, in this file or as a constant of another one.
+//! Lists whose size the code fixes, in this file or as a constant of another one.
 use super::super::fixed::is_fixed_collection;
 use super::super::grown::{growths_of, is_named_constant};
 use super::chunk_callers::sole_definition;

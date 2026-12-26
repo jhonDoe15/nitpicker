@@ -142,7 +142,7 @@ fn function(file: &SourceFile, item: Node, name: &str, test: bool, found: &mut V
         max_control: 0,
     };
     if let Some(body) = item.child_by_field_name("body") {
-        counter.visit(body, 0, 0, None);
+        counter.visit(body, counter::Depth::default(), None);
     }
     let (start, end) = (item.start_position().row as u32 + 1, item.end_position().row as u32 + 1);
     found.push(Function {

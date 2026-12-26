@@ -1,4 +1,4 @@
-//! `batch-functions.mts`: the batch function of a `new DataLoader(...)` and the values it returns.
+//! The batch function of a `new DataLoader(...)` and the values it returns.
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

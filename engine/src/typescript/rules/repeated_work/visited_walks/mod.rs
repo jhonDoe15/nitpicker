@@ -1,5 +1,5 @@
 //! `no-recursive-walk-per-visited-node`: a function that runs for every node of a tree and walks the whole subtree
-//! under the node, or climbs every ancestor, again. Ported from `no-recursive-walk-per-visited-node.mts`.
+//! under the node, or climbs every ancestor, again.
 pub mod sites;
 
 use crate::typescript::rules::Context;

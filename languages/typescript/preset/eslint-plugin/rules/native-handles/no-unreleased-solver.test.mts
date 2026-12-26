@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unreleased-solver.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'unreleasedSolver' }] };
 }
 
-tester.run('no-unreleased-solver', rule, {
+tester.run('no-unreleased-solver', {
   valid: [
     // released in a finally
     'async function sat(z3, a) { const solver = new z3.Solver(); try { solver.add(...a); return await solver.check(); } finally { solver.release(); } } export const f = async (qs) => { for (const q of qs) await sat(z3, q); };',

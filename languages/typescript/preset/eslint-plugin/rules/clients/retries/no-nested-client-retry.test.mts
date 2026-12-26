@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-nested-client-retry.mts';
 
 const tester = typescriptRuleTester();
 const OPENAI = 'import OpenAI from "openai"; const client = new OpenAI({ apiKey: key });';
@@ -41,7 +40,7 @@ const LOOP = 'this retry loop';
 const P_RETRY = '`pRetry`';
 const RETURNED = `return await ${CREATE};`;
 
-tester.run('no-nested-client-retry', rule, {
+tester.run('no-nested-client-retry', {
   valid: [
     `${QUIET} ${RETRY} ${RETRIED}`,
     `${OPENAI} ${RETRY} await pRetry(() => client.chat.completions.create({ model }, { maxRetries: 0 }));`,

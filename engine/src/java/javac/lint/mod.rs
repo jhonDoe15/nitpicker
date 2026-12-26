@@ -20,6 +20,7 @@ use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, enclosing_types};
 use std::cell::RefCell;
 use tree_sitter::Node;
+use uses::found::Deprecated;
 
 pub struct JavacLint;
 
@@ -144,33 +145,31 @@ impl Lint<'_> {
         node.start_position().row + 1
     }
 
-    /// javac's check of a use of a deprecated symbol at `user`: nothing inside the same outermost class, a removal
+    /// javac's check of a use of a deprecated symbol of `owner`: nothing inside the same outermost class, a removal
     /// warning always, a deprecation warning unless a deprecated declaration holds the use.
-    pub fn deprecated_use(
-        &self,
-        line: usize,
-        user: Node,
-        owner: &str,
-        removal: bool,
-        symbol: String,
-        location: String,
-    ) {
-        if self.user_outermost_is(user, owner) {
-            return;
+    pub fn deprecated_use(&self, used: &Deprecated, owner: &str) {
+        if !self.user_outermost_is(used.at.node, owner) {
+            self.warn(used);
         }
-        self.warn(line, user, removal, &symbol, &location);
     }
 
     /// Reports a deprecated symbol as javac words it.
-    pub fn warn(&self, line: usize, user: Node, removal: bool, symbol: &str, location: &str) {
-        if removal {
+    pub fn warn(&self, used: &Deprecated) {
+        let Deprecated {
+            at, symbol, location, ..
+        } = used;
+        if used.removal {
             self.report(
-                line,
+                at.line,
                 REMOVAL,
                 format!("{symbol} in {location} has been deprecated and marked for removal"),
             );
-        } else if !self.quiet(user) {
-            self.report(line, DEPRECATION, format!("{symbol} in {location} has been deprecated"));
+        } else if !self.quiet(at.node) {
+            self.report(
+                at.line,
+                DEPRECATION,
+                format!("{symbol} in {location} has been deprecated"),
+            );
         }
     }
 

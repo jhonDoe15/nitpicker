@@ -1,5 +1,5 @@
 //! `no-unhandled-url-parse`: `new URL(text)` and `decodeURI(Component)(text)` on runtime text outside a `try`, a
-//! `URL.canParse` check or a percent test. Ported from `no-unhandled-url-parse.mts` and `handled-contexts.mts`.
+//! `URL.canParse` check or a percent test.
 mod forms;
 mod handled;
 

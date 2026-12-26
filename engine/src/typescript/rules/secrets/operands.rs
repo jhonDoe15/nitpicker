@@ -1,4 +1,4 @@
-//! `secret-operands.mts`: the names and properties in a value given to a log call that name a secret.
+//! The names and properties in a value given to a log call that name a secret.
 use super::nodes::{env_key, member_name, unwrapped};
 use super::words::is_secret_name;
 use crate::typescript::rules::escaping::is_valid_regex;

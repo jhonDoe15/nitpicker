@@ -1,5 +1,5 @@
 //! `no-subtree-search-per-ancestor`: a search of every child or the whole subtree at each step of a walk up a parent
-//! chain. Ported from `no-subtree-search-per-ancestor.mts`.
+//! chain.
 use super::searches::{climbing_name, search_shown, subtree_searches};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{Role, callback_role, is_function, some_node};

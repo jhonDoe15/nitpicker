@@ -1,3 +1,4 @@
+use super::methods::Held;
 use super::methods::reach::Methods;
 use super::takes::Library;
 use super::{Files, finding};
@@ -10,6 +11,22 @@ const ID: &str = "no-lock-taken-twice";
 
 #[derive(Default)]
 pub struct LockTakenTwice(pub Files);
+
+/// The places that take a held lock again, each with its message.
+fn taken_again(methods: &Methods, held: &Held) -> Vec<((usize, usize), String)> {
+    let library = methods.library(&held.holder, &held.take);
+    let Some(library) = library.filter(|library| held.take.holds(*library)) else {
+        return Vec::new();
+    };
+    let told = |through| message(&held.take.path, held.take.line, through, library);
+    let direct = held.takes.iter().filter(|again| again.clashes(&held.take, library));
+    let direct = direct.map(|again| ((again.line, again.column), told(None)));
+    let called = held.calls.iter().filter_map(|call| {
+        let through = methods.locks_again(call, &held.take, library)?;
+        Some(((call.line, call.column), told(Some((call.name.as_str(), through)))))
+    });
+    direct.chain(called).collect()
+}
 
 impl FileRule for LockTakenTwice {
     fn id(&self) -> &'static str {
@@ -28,29 +45,9 @@ impl FileRule for LockTakenTwice {
                 continue;
             };
             let mut seen = BTreeSet::new();
-            for held in &facts.held {
-                let Some(library) = methods.library(&held.holder, &held.take) else {
-                    continue;
-                };
-                if !held.take.holds(library) {
-                    continue;
-                }
-                for again in &held.takes {
-                    if again.clashes(&held.take, library) && seen.insert((again.line, again.column)) {
-                        let message = message(&held.take.path, held.take.line, None, library);
-                        out.push(finding(ID, file, (again.line, again.column), message));
-                    }
-                }
-                for call in &held.calls {
-                    let Some(through) = methods.locks_again(call, &held.take, library) else {
-                        continue;
-                    };
-                    if seen.insert((call.line, call.column)) {
-                        let message = message(&held.take.path, held.take.line, Some((&call.name, through)), library);
-                        out.push(finding(ID, file, (call.line, call.column), message));
-                    }
-                }
-            }
+            let again = facts.held.iter().flat_map(|held| taken_again(methods, held));
+            let new = again.filter(|(at, _)| seen.insert(*at));
+            out.extend(new.map(|(at, message)| finding(ID, file, at, message)));
         }
     }
 }

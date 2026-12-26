@@ -1,4 +1,4 @@
-//! `keys/drizzle-keys.mts`: the columns that name one row of a Drizzle table, as its declaration states them.
+//! The columns that name one row of a Drizzle table, as its declaration states them.
 use super::super::tables::{Listed, listed_answer};
 use super::{Fact, Tables, column_key, condition_facts};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;

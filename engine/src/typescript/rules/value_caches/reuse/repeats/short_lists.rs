@@ -1,4 +1,4 @@
-//! `repeats/short-lists.mts`: lists and counted loops that stay short.
+//! Lists and counted loops that stay short.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::security_values::member_name;
 use crate::typescript::rules::support::scope::Scopes;

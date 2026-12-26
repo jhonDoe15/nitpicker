@@ -1,4 +1,4 @@
-//! Ported from `keyed/kept-maps.mts`: whether only this file adds to a map and nothing removes its entries.
+//! Whether only this file adds to a map and nothing removes its entries.
 use super::makers::{HandedOut, is_lasting_owner};
 use super::owners::removals::removes_only_at_the_end;
 use crate::typescript::rules::lifecycles::collections::{

@@ -1,5 +1,5 @@
 //! `unbounded-fan-out`: `Promise.all`, `Promise.allSettled` or `pMap` that start a remote call for every element of a
-//! collection at once. Ported from `unbounded-fan-out.mts`.
+//! collection at once.
 use super::fixes::{limit_wrap_fix, map_to_p_map_fix, p_map_fix};
 use super::project_functions::ProjectFunctions;
 use super::report::{Group, Reporting, Scope, report_sites};

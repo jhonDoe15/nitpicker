@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { rule } from './contract-infrastructure-type.mts';
 import { typedProject } from './test-support/typed-project.mts';
 
 const { write, tester, folder, root } = typedProject('nitpicker-contract-shapes-');
@@ -54,7 +53,7 @@ it('keeps a test file inside the project folder', () => {
   expect(() => write('../outside.ts', '')).toThrow(`../outside.ts is outside ${root}`);
 });
 
-tester.run('contract-infrastructure-type export shapes', rule, {
+tester.run('contract-infrastructure-type export shapes', {
   valid: [
     valid(PRIVATE),
     valid('export declare const flags: Record<"on" | "off", () => void>;'),

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-selector-result.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-selector-results-'));
 mkdirSync(path.join(root, 'src/state'), { recursive: true });
@@ -45,6 +44,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCalendarStore, usePlainStore, useShallowStore, useWrappedStore, useAppSelector, useTypedSelector, useShallowSelector, useRenamedStore } from '../state/stores';
 import { useCalendar, useShallowStore as useBarrelShallow } from '../state';
 import { useOtherStore } from 'store-kit';
+import { askedRule } from '../../../test-support/engine-cases/asked-rule.mts';
+
+const rule = askedRule('react-no-unstable-selector-result');
 const useLocalStore = create((set) => ({ items: [] }));
 const useLocalSelector = useSelector.withTypes<RootState>();`;
 
@@ -56,7 +58,7 @@ function selector(body: string, messageId: 'reduxSelector' | 'zustandSelector', 
   return { filename, code: inPanel(body), errors: [{ messageId, data: { what } }] };
 }
 
-tester.run('react-no-unstable-selector-result', rule, {
+tester.run('react-no-unstable-selector-result', {
   valid: [
     'const todos = useSelector((state) => state.todos);',
     'const count = useSelector((state) => state.todos.length);',
@@ -201,7 +203,7 @@ function fromShapes(name: string, module = 'shapes') {
   };
 }
 
-tester.run('react-no-unstable-selector-result with stores it may not recognise', rule, {
+tester.run('react-no-unstable-selector-result with stores it may not recognise', {
   valid: [
     fromShapes('useIndexed'),
     fromShapes('useNamespaced'),
@@ -220,12 +222,7 @@ tester.run('react-no-unstable-selector-result with stores it may not recognise',
   invalid: [],
 });
 
-tester.runWithoutEngine('react-no-unstable-selector-result, unparsed store', rule, {
-  valid: [],
-  invalid: [{ ...fromShapes('useParenthesized'), errors: [{ messageId: 'zustandSelector' }] }],
-});
-
-tester.run('react-no-unstable-selector-result on calls that build nothing new', rule, {
+tester.run('react-no-unstable-selector-result on calls that build nothing new', {
   valid: [
     'const one = useSelector((state) => build(state));',
     'const two = useSelector((state) => state.items[method]());',

@@ -6,8 +6,7 @@ import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, objectOf } from '../../../../../shared/values/readers.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
-import { readHeadPolicy } from '../../head-policy.mts';
-import { lintWithEngine } from './engine-lint.mts';
+import { type EngineLinted, lintWithEngine } from './engine-lint.mts';
 import { parseOutcome } from './parse-failures.mts';
 import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
 
@@ -19,15 +18,8 @@ type PolicyLint = {
   readonly files: readonly string[];
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
-  readonly routes?: Routes;
+  readonly engine?: typeof lintWithEngine;
 };
-
-type Routes = {
-  readonly engine: typeof lintWithEngine;
-  readonly headPolicy: typeof readHeadPolicy;
-};
-
-const ROUTES: Routes = { engine: lintWithEngine, headPolicy: readHeadPolicy };
 
 const POLICY_CONFIG =
   'languages/typescript/preset/eslint-config/policies/coding-standards.config.mjs';
@@ -49,19 +41,6 @@ function isConfigBuilder(value: unknown): value is () => unknown {
   return typeof value === 'function';
 }
 
-function plainMessage(message: Linter.LintMessage): LintMessage {
-  return {
-    ruleId: message.ruleId ?? undefined,
-    message: message.message,
-    severity: message.severity,
-    line: message.line,
-    column: message.column,
-    ...(message.fatal === true ? { fatal: true } : {}),
-    ...(message.endLine === undefined ? {} : { endLine: message.endLine }),
-    ...(message.endColumn === undefined ? {} : { endColumn: message.endColumn }),
-  };
-}
-
 async function policyEslint({ root, policyRoot }: PolicyLint): Promise<ESLint> {
   return new ESLint({
     cwd: root,
@@ -71,41 +50,33 @@ async function policyEslint({ root, policyRoot }: PolicyLint): Promise<ESLint> {
   });
 }
 
-async function lintWithEslint(request: PolicyLint): Promise<LintResult[]> {
-  const { files } = request;
-  const eslint = await policyEslint(request);
-  const results = await eslint.lintFiles([...files]);
-  return results.map((result) => ({
-    filePath: result.filePath,
-    messages: result.messages.map(plainMessage),
-  }));
-}
-
 function byFile(left: LintResult, right: LintResult): number {
   return left.filePath.localeCompare(right.filePath);
 }
 
-async function engineResults(request: PolicyLint): Promise<LintResult[]> {
-  const { root, files, environment, trace, routes = ROUTES } = request;
-  const eslint = await policyEslint(request);
-  const linted = await routes.engine({ eslint, root, files, environment, trace });
-  if (linted === undefined) {
-    return lintWithEslint(request);
-  }
-  const outcomes = await Promise.all(linted.unparsed.map((file) => parseOutcome(eslint, file)));
-  const refused = outcomes.flatMap((outcome) => (outcome.parsed ? [] : [outcome.result]));
-  const accepted = outcomes.flatMap((outcome) => (outcome.parsed ? [outcome.file] : []));
-  const relinted =
-    accepted.length === 0 ? [] : await lintWithEslint({ ...request, files: accepted });
-  return [...linted.results, ...refused, ...relinted].sort(byFile);
+async function unreadResult(
+  eslint: ESLint,
+  { file, reason }: EngineLinted['unparsed'][number],
+): Promise<LintResult> {
+  const outcome = await parseOutcome(eslint, file);
+  return outcome.parsed ? refusedByEngine(file, reason) : outcome.result;
+}
+
+function refusedByEngine(file: string, reason: string): LintResult {
+  const message = `nitpicker's engine cannot read this file: ${reason}`;
+  return {
+    filePath: file,
+    messages: [{ ruleId: undefined, fatal: true, severity: 2, message, line: 0, column: 0 }],
+  };
 }
 
 export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
-  if (request.files.length === 0) {
+  const { root, files, environment, trace, engine = lintWithEngine } = request;
+  if (files.length === 0) {
     return [];
   }
-  if ((request.routes ?? ROUTES).headPolicy().tools.eslint?.engine === 'eslint') {
-    return lintWithEslint(request);
-  }
-  return engineResults(request);
+  const eslint = await policyEslint(request);
+  const linted = await engine({ eslint, root, files, environment, trace });
+  const unread = await Promise.all(linted.unparsed.map((each) => unreadResult(eslint, each)));
+  return [...linted.results, ...unread].sort(byFile);
 }

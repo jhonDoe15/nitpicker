@@ -1,4 +1,4 @@
-//! The regions in which a resource is disposed when they end. Ported from `resource-regions.mts`.
+//! The regions in which a resource is disposed when they end.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

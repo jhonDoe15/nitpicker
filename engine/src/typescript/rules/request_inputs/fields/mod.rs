@@ -1,4 +1,4 @@
-//! `schema-fields.mts` and `problem-types.mts`: the fields of a schema whose leaf rejects or misreads request text.
+//! The fields of a schema whose leaf rejects or misreads request text.
 pub mod dto;
 pub mod libraries;
 pub mod shapes;

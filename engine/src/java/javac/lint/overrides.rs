@@ -2,7 +2,7 @@
 //! a deprecated one, a constructor that calls a deprecated superclass constructor without writing `super()`, and
 //! `@Deprecated` on a local variable or parameter, where it has no effect.
 use super::shown::{annotated_parameters, class_shown, method_shown};
-use super::uses::method_use;
+use super::uses::found::{Deprecated, Found, Place};
 use super::{DEPRECATION, Lint, status};
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
@@ -68,37 +68,51 @@ fn is_abstract(method: &Method) -> bool {
     method.is_abstract || method.flags & flag::ABSTRACT != 0
 }
 
-/// Whether `method` of `class` has the signature of a method `name(parameters)` declared in `origin`.
-fn same_signature(lint: &Lint, origin: &str, class: &str, method: &Method, name: &str, parameters: &[Type]) -> bool {
-    if method.name != name || method.parameters.len() != parameters.len() || method.is_static || method.is_private {
-        return false;
-    }
-    if method.parameters == parameters {
-        return true;
-    }
-    let own = lint.index.get(origin).map_or_default(|info| {
-        info.type_parameters
-            .iter()
-            .map(|(name, _)| Type::Variable(name.clone()))
-            .collect()
-    });
-    let map = lint.index.member_map(&Type::Class(origin.to_string(), own), class);
-    method
-        .generic_parameters
-        .iter()
-        .map(|kind| kind.substitute(&map).erased())
-        .collect::<Vec<_>>()
-        == parameters
+/// The name and erased parameters of a method declared in the class `origin`.
+#[derive(Clone, Copy)]
+struct Signature<'a> {
+    origin: &'a str,
+    name: &'a str,
+    parameters: &'a [Type],
 }
 
-/// The method a class has or inherits from its superclasses for `name(parameters)`: javac's `implementation`.
-fn implementation<'a>(
-    lint: &'a Lint,
-    origin: &str,
-    start: &str,
-    name: &str,
-    parameters: &[Type],
-) -> Option<(&'a ClassInfo, &'a Method)> {
+impl<'a> Signature<'a> {
+    fn of(origin: &'a str, method: &'a Method) -> Signature<'a> {
+        Signature {
+            origin,
+            name: &method.name,
+            parameters: &method.parameters,
+        }
+    }
+
+    /// Whether `method`, declared in `class`, has the signature as a type of the origin class sees it.
+    fn fits(&self, lint: &Lint, class: &str, method: &Method) -> bool {
+        let Signature {
+            origin,
+            name,
+            parameters,
+        } = *self;
+        if method.name != name || method.parameters.len() != parameters.len() || method.is_static || method.is_private {
+            return false;
+        }
+        if method.parameters == parameters {
+            return true;
+        }
+        let own = lint.index.get(origin).map_or_default(|info| {
+            info.type_parameters
+                .iter()
+                .map(|(name, _)| Type::Variable(name.clone()))
+                .collect()
+        });
+        let map = lint.index.member_map(&Type::Class(origin.to_string(), own), class);
+        let generic = method.generic_parameters.iter();
+        let erased: Vec<Type> = generic.map(|kind| kind.substitute(&map).erased()).collect();
+        erased == parameters
+    }
+}
+
+/// The method a class has or inherits from its superclasses with a signature: javac's `implementation`.
+fn implementation<'a>(lint: &'a Lint, start: &str, signature: Signature) -> Option<(&'a ClassInfo, &'a Method)> {
     let mut chain = lint.index.superclasses(start);
     if !chain.iter().any(|class| class == OBJECT) {
         chain.push(OBJECT.to_string());
@@ -108,7 +122,7 @@ fn implementation<'a>(
         let found: Vec<&Method> = info
             .methods
             .iter()
-            .filter(|method| same_signature(lint, origin, &class, method, name, parameters))
+            .filter(|method| signature.fits(lint, &class, method))
             .collect();
         if let Some(method) = found.iter().find(|method| !is_abstract(method)).or(found.first()) {
             return Some((info, method));
@@ -124,7 +138,8 @@ fn ignorable(lint: &Lint, origin: &ClassInfo, declaring: &ClassInfo, method: &Me
         return true;
     }
     let superclass = origin.superclass.clone().unwrap_or(OBJECT.to_string());
-    let found = implementation(lint, &origin.name, &superclass, &method.name, &method.parameters);
+    let signature = Signature::of(&origin.name, method);
+    let found = implementation(lint, &superclass, signature);
     if declaring.is_interface {
         return !origin.interfaces.contains(&declaring.name) && found.is_some();
     }
@@ -143,7 +158,11 @@ fn overriding(lint: &Lint, origin: &str, declaration: Node) {
         return;
     };
     let name_text = lint.file.text_of(name);
-    let parameters = lint.resolver.parameters(declaration.field("parameters")).0;
+    let signature = Signature {
+        origin,
+        name: name_text,
+        parameters: &lint.resolver.parameters(declaration.field("parameters")).0,
+    };
     for class in lint.index.lineage(origin).iter().skip(1) {
         let Some(declaring) = lint.index.get(class) else {
             lint.hand_back(
@@ -153,16 +172,26 @@ fn overriding(lint: &Lint, origin: &str, declaration: Node) {
             );
             continue;
         };
-        for method in declaring.methods.iter().filter(|method| {
-            !is_abstract(method) && same_signature(lint, origin, class, method, name_text, &parameters)
-        }) {
+        for method in declaring
+            .methods
+            .iter()
+            .filter(|method| !is_abstract(method) && signature.fits(lint, class, method))
+        {
             let Some(removal) = status(method.flags, &method.detail.annotations) else {
                 continue;
             };
             if lint.outermost(class) == lint.outermost(origin) || ignorable(lint, info, declaring, method) {
                 continue;
             }
-            report(lint, Lint::line(name), declaration, removal, class, method);
+            report(
+                lint,
+                Place {
+                    line: Lint::line(name),
+                    node: declaration,
+                },
+                removal,
+                Found::new(class, method),
+            );
         }
     }
 }
@@ -191,7 +220,15 @@ fn hiding(lint: &Lint, origin: &str, declaration: Node) {
             if let Some(removal) = status(method.flags, &method.detail.annotations)
                 && lint.outermost(&class) != lint.outermost(origin)
             {
-                report(lint, Lint::line(name), declaration, removal, &class, method);
+                report(
+                    lint,
+                    Place {
+                        line: Lint::line(name),
+                        node: declaration,
+                    },
+                    removal,
+                    Found::new(&class, method),
+                );
             }
             return;
         }
@@ -218,8 +255,7 @@ fn implementing(lint: &Lint, origin: &str, declaration: Node, methods: &[Node]) 
             let Some(removal) = status(method.flags, &method.detail.annotations) else {
                 continue;
             };
-            let Some((implementer, found)) = implementation(lint, origin, origin, &method.name, &method.parameters)
-            else {
+            let Some((implementer, found)) = implementation(lint, origin, Signature::of(origin, method)) else {
                 continue;
             };
             if (implementer.name == holder.name && std::ptr::eq(found, method))
@@ -238,24 +274,17 @@ fn implementing(lint: &Lint, origin: &str, declaration: Node, methods: &[Node]) 
             let own = (implementer.name == origin)
                 .then(|| methods.iter().find(|node| declares(lint, **node, found)))
                 .flatten();
-            match own {
-                Some(node) => report(
-                    lint,
-                    node.field("name").map_or(Lint::line(*node), Lint::line),
-                    *node,
-                    removal,
-                    &holder.name,
-                    method,
-                ),
-                None => report(
-                    lint,
-                    keyword_line(declaration),
-                    declaration,
-                    removal,
-                    &holder.name,
-                    method,
-                ),
-            }
+            let at = match own {
+                Some(node) => Place {
+                    line: node.field("name").map_or(Lint::line(*node), Lint::line),
+                    node: *node,
+                },
+                None => Place {
+                    line: keyword_line(declaration),
+                    node: declaration,
+                },
+            };
+            report(lint, at, removal, Found::new(&holder.name, method));
         }
     }
 }
@@ -266,15 +295,21 @@ fn declares(lint: &Lint, node: Node, method: &Method) -> bool {
         && lint.resolver.parameters(node.field("parameters")).0 == method.parameters
 }
 
-fn report(lint: &Lint, line: usize, at: Node, removal: bool, class: &str, method: &Method) {
-    let shown = if annotated_parameters(lint.index, class, method) {
+fn report(lint: &Lint, at: Place, removal: bool, found: Found) {
+    let Found { declaring, method } = found;
+    let shown = if annotated_parameters(lint.index, declaring, method) {
         None
     } else {
-        method_shown(lint.index, class, method, &[])
+        method_shown(lint.index, declaring, method, &[])
     };
     match shown {
-        Some(symbol) => lint.warn(line, at, removal, &symbol, &class_shown(lint.index, class)),
-        None => lint.hand_back(&[DEPRECATION, super::REMOVAL], at, "parameter types not known"),
+        Some(symbol) => lint.warn(&Deprecated {
+            at,
+            removal,
+            symbol,
+            location: class_shown(lint.index, declaring),
+        }),
+        None => lint.hand_back(&[DEPRECATION, super::REMOVAL], at.node, "parameter types not known"),
     }
 }
 
@@ -319,7 +354,7 @@ pub fn default_constructor(lint: &Lint, declaration: Node) {
 
 fn super_call(lint: &Lint, at: Node, line: usize, user: Node) {
     if let Some(found) = lint.resolver.resolve_implicit_super(at) {
-        method_use(lint, line, user, &found.declaring, &found.method, &[]);
+        Found::of(&found).used(lint, Place { line, node: user }, &[]);
         return;
     }
     let own = crate::java::types::scope::enclosing_types(lint.scope, at)

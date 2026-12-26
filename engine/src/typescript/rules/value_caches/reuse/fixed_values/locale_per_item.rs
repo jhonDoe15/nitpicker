@@ -1,4 +1,4 @@
-//! `fixed-values/locale-per-item.mts`: a locale method with options, which builds a formatter for every element.
+//! A locale method with options, which builds a formatter for every element.
 use super::super::constants::constant_list;
 use super::super::per_call::enclosing_function;
 use super::super::repeats::loops::repeater_of;

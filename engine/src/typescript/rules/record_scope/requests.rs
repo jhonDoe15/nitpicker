@@ -1,5 +1,5 @@
-//! `request-values.mts`: whether a value comes from the request, following the compiler's symbols from the
-//! value's root identifier through variables and destructuring to a request parameter.
+//! Whether a value comes from the request, following the compiler's symbols from the value's root identifier through
+//! variables and destructuring to a request parameter.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::text_of;
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};

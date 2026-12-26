@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-directory-passing-existence-check.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import fs from 'node:fs';\n";
@@ -8,7 +7,7 @@ function flagged(code: string) {
   return { code: `${FS}${code}`, errors: [{ messageId: 'directory' as const }] };
 }
 
-tester.run('no-directory-passing-existence-check', rule, {
+tester.run('no-directory-passing-existence-check', {
   valid: [
     'const st = fs.statSync(p, { throwIfNoEntry: false }); if (st?.isFile()) { fs.readFileSync(p, "utf8"); }',
     'if (fs.existsSync(options.file) && fs.statSync(options.file).isFile()) { fs.readFileSync(options.file, "utf8"); }',

@@ -1,6 +1,5 @@
 import { fixCases, typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/collections/no-accumulating-spread.mts';
 
 const header = [
   'type Row = { id: string; label: string; n: number; tags: string[] };',
@@ -21,7 +20,7 @@ const ERR = [{ messageId: 'reduceObject' }];
 
 const { fixes, declines } = fixCases({ typed, header, errors: ERR });
 
-tester.run('no-accumulating-spread object fixes', rule, {
+tester.run('no-accumulating-spread object fixes', {
   valid: [],
   invalid: [
     fixes(
@@ -189,7 +188,7 @@ tester.run('no-accumulating-spread object fixes', rule, {
   ],
 });
 
-lowLib.tester.run('no-accumulating-spread object fixes without fromEntries', rule, {
+lowLib.tester.run('no-accumulating-spread object fixes without fromEntries', {
   valid: [],
   invalid: [
     {
@@ -202,7 +201,7 @@ lowLib.tester.run('no-accumulating-spread object fixes without fromEntries', rul
   ],
 });
 
-typescriptRuleTester().run('no-accumulating-spread object fixes without types', rule, {
+typescriptRuleTester().run('no-accumulating-spread object fixes without types', {
   valid: [],
   invalid: [
     {

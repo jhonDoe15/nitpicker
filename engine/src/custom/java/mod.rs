@@ -2,23 +2,19 @@
 //! nodes of the kinds it can match, and each `xpath` query runs once per file.
 mod eval;
 pub mod pattern;
+mod run;
 
 use super::language::Language;
 use super::matcher::{self, Matcher, Relation};
 use super::rule::Rule;
-use crate::custom::plugin::host::{Lines, Tree};
-use crate::custom::plugin::rules::Session;
-use crate::engine::finding::Finding;
 use crate::engine::request::cache::Kept;
-use crate::engine::source::SourceFile;
-use crate::java::pmd::tree::{PmdTree, ROOT, Value};
-use crate::java::pmd::xpath::eval::Machine;
 use crate::java::pmd::xpath::parse::{Expr, Parser};
 use pattern::Pat;
+pub use run::run;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 
 pub enum M {
     Kind(String),
@@ -246,139 +242,6 @@ pub fn active(active: Option<&Active>) -> bool {
 
 fn applies(rule: &Compiled, path: &str) -> bool {
     super::applies(&rule.include, &rule.exclude, path)
-}
-
-/// Where the whole node ends, after its last character: a declaration is reported at its keyword, but its code runs on.
-fn node_end(tree: &PmdTree, file: &SourceFile, id: u32) -> (usize, usize) {
-    let node = &tree.nodes[id as usize];
-    if node.parent == ROOT && node.end > 0 {
-        let (line, column) = tree.place(file, node.end - 1);
-        return (line, column + 1);
-    }
-    tree.place(file, node.end)
-}
-
-/// The nodes a plugin rule's plugin reports on a node its match accepts, with their messages, or none once the
-/// plugin has stopped on this file.
-fn plugin_reports(
-    eval: &eval::Eval,
-    session: &mut Session,
-    (tree, lines): (&dyn Tree, &Lines),
-    node: u32,
-) -> Vec<(u32, String)> {
-    let Some(env) = eval.matched(node) else {
-        return Vec::new();
-    };
-    let captures: Vec<(String, Vec<u32>)> = env
-        .iter()
-        .map(|(name, taken)| (name.to_string(), taken.nodes.clone()))
-        .collect();
-    let Some(reports) = session.check(tree, lines, &captures, node) else {
-        return Vec::new();
-    };
-    reports
-        .iter()
-        .map(|report| (report.node, eval.message(&env, &report.captures)))
-        .collect()
-}
-
-/// Runs every Java custom rule that applies to the file on its PMD-shaped tree. A rule whose query cannot be
-/// answered, or whose plugin stops, takes back its findings on the file and leaves one `!custom/<id>` row.
-pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
-    let Some(active) = active.filter(|active| !active.rules.is_empty()) else {
-        return;
-    };
-    let compiled = compiled(active);
-    let (tree, file) = (machine.tree, machine.file);
-    let path = super::shown_in(&file.path, &active.roots);
-    let selected: Vec<std::cell::OnceCell<Result<Vec<u32>, String>>> =
-        compiled.queries.iter().map(|_| Default::default()).collect();
-    let lines = std::cell::OnceCell::new();
-    let pmd = crate::custom::plugin::java::Pmd { machine };
-    for (index, rule) in compiled
-        .rules
-        .iter()
-        .enumerate()
-        .filter(|(_, rule)| applies(rule, &path))
-    {
-        let started = active.stats.as_ref().map(|_| std::time::Instant::now());
-        let eval = eval::Eval {
-            rule,
-            machine,
-            queries: &compiled.queries,
-            selected: &selected,
-            trouble: Default::default(),
-        };
-        let nodes: Vec<u32> = match &rule.visit {
-            Visit::Kinds(kinds) => {
-                let mut nodes: Vec<u32> = kinds
-                    .iter()
-                    .filter_map(|kind| tree.named.get(kind.as_str()))
-                    .flatten()
-                    .copied()
-                    .collect();
-                nodes.sort_unstable();
-                nodes
-            }
-            Visit::Query(query) => eval.selected(*query).unwrap_or_default(),
-            Visit::Anywhere => (0..tree.nodes.len() as u32).collect(),
-        };
-        let mut session = rule.plugin.as_deref().map(Session::begin);
-        let before = out.len();
-        for node in nodes {
-            let reports = match &mut session {
-                Some(session) => plugin_reports(
-                    &eval,
-                    session,
-                    (&pmd, lines.get_or_init(|| Lines::of(&file.text))),
-                    node,
-                ),
-                None => eval.report(node).into_iter().collect(),
-            };
-            for (at, message) in reports {
-                let place = |key: &str| match tree.attribute(file, at, key) {
-                    Some(Value::Whole(whole)) => whole as usize,
-                    _ => 0,
-                };
-                let end = Some(node_end(tree, file, at));
-                out.push(Finding {
-                    file: file.path.clone(),
-                    line: place("BeginLine"),
-                    column: place("BeginColumn"),
-                    rule: rule.id.clone(),
-                    message,
-                    symbol: None,
-                    priority: None,
-                    arguments: None,
-                    end,
-                });
-            }
-        }
-        if let Some(trouble) = eval
-            .trouble
-            .take()
-            .or_else(|| session.and_then(|mut session| session.stopped.take()))
-        {
-            out.truncate(before);
-            out.push(Finding {
-                file: file.path.clone(),
-                line: 0,
-                column: 0,
-                rule: format!("!{}", rule.id),
-                message: trouble,
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end: None,
-            });
-        }
-        if let (Some(stats), Some(started)) = (&active.stats, started) {
-            stats[index]
-                .0
-                .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-            stats[index].1.fetch_add((out.len() - before) as u64, Ordering::Relaxed);
-        }
-    }
 }
 
 /// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.

@@ -1,5 +1,5 @@
-//! `http-config.mts`: whether the options a call gets set a timeout, leave it out, or cannot be read, with the
-//! callbacks and local URLs that are no options.
+//! Whether the options a call gets set a timeout, leave it out, or cannot be read, with the callbacks and local URLs
+//! that are no options.
 use super::http::address_types::is_written_address;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{

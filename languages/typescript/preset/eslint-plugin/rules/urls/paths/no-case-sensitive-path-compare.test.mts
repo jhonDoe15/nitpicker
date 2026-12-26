@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-case-sensitive-path-compare.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function authority(code: string) {
   return { code, errors: [{ messageId: 'authority' as const }] };
 }
 
-tester.run('no-case-sensitive-path-compare', rule, {
+tester.run('no-case-sensitive-path-compare', {
   valid: [
     'export const a = (projects: { path: string }[], owner?: { path: string }) => projects.filter((project) => project.path !== owner?.path);',
     'if (path.relative(a, b) === "") {}',
@@ -75,7 +74,7 @@ tester.run('no-case-sensitive-path-compare', rule, {
   ],
 });
 
-tester.run('no-case-sensitive-path-compare: folding helpers', rule, {
+tester.run('no-case-sensitive-path-compare: folding helpers', {
   valid: ['if (paths.normalizeCase(workspaceRoot) === paths.normalizeCase(other.root)) {}'],
   invalid: [],
 });

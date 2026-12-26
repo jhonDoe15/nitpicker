@@ -1,5 +1,4 @@
-//! `no-head-cut-error-output`: only the start of the output of a tool kept in an error. Ported from
-//! `no-head-cut-error-output.mts`.
+//! `no-head-cut-error-output`: only the start of the output of a tool kept in an error.
 use super::text_base::text_base;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

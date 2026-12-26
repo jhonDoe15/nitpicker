@@ -51,9 +51,3 @@ export function unitDescription(kind: string, values: Values): string {
 export function unitAllowedForm(kind: string, values: Values): string {
   return renderMessage(messageParts(kind).allowed, values);
 }
-
-export function eslintUnitMessage(kind: string, values: Values = {}): string {
-  return unitMessageTemplate(kind).replaceAll(/\{(\w+)\}/gu, (_whole: string, key: string) =>
-    Object.hasOwn(values, key) ? String(values[key]) : `{{ ${key} }}`,
-  );
-}

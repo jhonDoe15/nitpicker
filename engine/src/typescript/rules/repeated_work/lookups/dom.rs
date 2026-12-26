@@ -1,4 +1,4 @@
-//! `dom-quiet.mts`: a lookup of an element in the document, and a loop that leaves the page alone.
+//! A lookup of an element in the document, and a loop that leaves the page alone.
 use crate::typescript::rules::repeated_runs::{member_chain, member_name, some_node};
 use crate::typescript::rules::repeated_work::{first_def, is_global, plain};
 use crate::typescript::rules::security_values::variable_of;

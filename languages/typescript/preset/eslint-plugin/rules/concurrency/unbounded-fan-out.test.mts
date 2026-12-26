@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './unbounded-fan-out.mts';
 
 const tester = typescriptRuleTester();
 const unbounded = [{ messageId: 'unbounded' }];
@@ -17,7 +16,7 @@ function suggesting(data: Record<string, string>, messageId: string, output: str
   return [{ ...error(data)[0], suggestions: [{ messageId, output }] }];
 }
 
-tester.run('unbounded-fan-out', rule, {
+tester.run('unbounded-fan-out', {
   valid: [
     'await Promise.race(urls.map((url) => globalThis.fetch(url)));',
     'import { default as http } from "axios"; await Promise.any(ids.map((id) => http.post("/x", id)));',

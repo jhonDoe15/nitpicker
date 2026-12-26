@@ -1,4 +1,4 @@
-//! `picked-items.mts`: whether a call takes the item of the pass, itself or through a variable of the pass.
+//! Whether a call takes the item of the pass, itself or through a variable of the pass.
 use crate::typescript::rules::loop_repeats::names::{
     descendants, is_consuming_call, is_function, name_of, pattern_names,
 };

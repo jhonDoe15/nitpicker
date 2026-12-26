@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { resolveLayoutFor } from '../../../preset/layout.mts';
 import { memoryContext } from '../test-support/memory-project.mts';
 import { answered } from '../test-support/memory-project.mts';
 import type { FixLayout } from '../typed/project-types.mts';
 import { fileNameCasingRecipe, planMessage } from './file-name-casing.mts';
 import { helperOptions, helperTarget, integrationTarget, testRootOf } from './test-placement.mts';
+
+const scratchTree = scratchTrees('nitpicker-placement-');
 
 function contextWith(layout: Partial<FixLayout>) {
   return memoryContext({}, { inputs: { layout: { ...resolveLayoutFor(), ...layout } } });
@@ -40,7 +43,10 @@ describe('the file name plan', () => {
   );
 
   it('checks a test file too', () => {
-    const plan = fileNameCasingRecipe.plan(memoryContext({ 'tests/myThing.test.ts': '' }));
+    const files = { 'tests/myThing.test.ts': '' };
+    const plan = fileNameCasingRecipe.plan(
+      memoryContext(files, { projectRoot: scratchTree(files) }),
+    );
 
     expect(plan.fixes.map(({ finding }) => finding.path)).toEqual(['tests/myThing.test.ts']);
   });

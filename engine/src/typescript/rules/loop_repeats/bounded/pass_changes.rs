@@ -1,4 +1,4 @@
-//! `pass-changes.mts`: the nodes a loop runs each pass, and the names whose value differs from pass to pass.
+//! The nodes a loop runs each pass, and the names whose value differs from pass to pass.
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::names::{
     body_declared_names, callee_name, descendants, is_function, item_names, pass_roots, pattern_names,

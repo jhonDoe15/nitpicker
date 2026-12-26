@@ -35,6 +35,13 @@ impl Path {
             && self.checks.is_subset(&other.checks)
     }
 
+    fn wrote(&mut self, field: &str, index: usize) {
+        self.checks.retain(|check| !check.mentions(field));
+        self.segment.insert(field.to_string(), index);
+        self.done.insert(index);
+        self.written.insert(field.to_string());
+    }
+
     fn throwing(&self) -> Path {
         Path {
             flow: Flow::Throw,
@@ -137,70 +144,73 @@ impl Walk {
                 for path in &mut paths {
                     let held = self.before.entry(index).or_insert_with(|| path.checks.clone());
                     held.retain(|check| path.checks.contains(check));
-                    path.checks.retain(|check| !check.mentions(field));
-                    path.segment.insert(field.clone(), index);
-                    path.done.insert(index);
-                    path.written.insert(field.clone());
+                    path.wrote(field, index);
                 }
+                paths
             }
             Step::Read(field) => {
                 let early = paths.iter().any(|path| !path.written.contains(field));
                 *self.reads.entry(field.clone()).or_default() |= early;
+                paths
             }
-            Step::Call { own, may_throw } => {
-                self.calls.extend(own.clone());
-                if let Some(own) = own {
-                    let changed = self.callees.get(own).map_or(&self.fields[..], |_| &[]);
-                    let mut stale: Vec<&String> = changed.iter().collect();
-                    stale.extend(self.callees.get(own).into_iter().flatten());
-                    for path in &mut paths {
-                        path.checks
-                            .retain(|check| !stale.iter().any(|field| check.mentions(field)));
-                    }
-                }
-                if *may_throw {
-                    for path in &paths {
-                        self.leave(path, Leave::Call);
-                    }
-                    let thrown: Vec<Path> = paths.iter().map(Path::throwing).collect();
-                    paths.extend(thrown);
-                }
+            Step::Call { own, may_throw } => self.call(own.as_deref(), *may_throw, paths),
+            Step::Suspend => self.suspend(paths),
+            Step::Forget(name) => {
+                forget(&mut paths, &[name]);
+                paths
             }
-            Step::Suspend => {
+            Step::Assume(checks) => {
                 for path in &mut paths {
-                    self.leave(path, Leave::Suspend);
-                    path.segment.clear();
-                    path.checks
-                        .retain(|check| !self.fields.iter().any(|field| check.mentions(field)));
+                    path.checks.extend(checks.iter().cloned());
                 }
-                let rejected: Vec<Path> = paths.iter().map(Path::throwing).collect();
-                paths.extend(rejected);
+                paths
             }
-            Step::Forget(name) => paths
-                .iter_mut()
-                .for_each(|path| path.checks.retain(|check| !check.mentions(name))),
-            Step::Assume(checks) => paths
-                .iter_mut()
-                .for_each(|path| path.checks.extend(checks.iter().cloned())),
             Step::Branch(then, otherwise) => {
                 let mut out = self.all(then, paths.clone());
                 out.extend(self.all(otherwise, paths));
-                return out;
+                out
             }
             Step::Choice(arms) => {
-                let mut out = Vec::new();
-                for arm in arms {
-                    out.extend(self.all(arm, paths.clone()));
-                }
-                return resume(out, Flow::Break);
+                let out = arms.iter().flat_map(|arm| self.all(arm, paths.clone())).collect();
+                resume(out, Flow::Break)
             }
-            Step::Loop(body) => return self.repeat(body, paths),
-            Step::Try { body, handlers, last } => return self.attempt(body, handlers, last, paths),
-            Step::Return => paths.iter_mut().for_each(|path| path.flow = Flow::Return),
-            Step::Throw => paths.iter_mut().for_each(|path| path.flow = Flow::Throw),
-            Step::Break => paths.iter_mut().for_each(|path| path.flow = Flow::Break),
-            Step::Continue => paths.iter_mut().for_each(|path| path.flow = Flow::Continue),
+            Step::Loop(body) => self.repeat(body, paths),
+            Step::Try { body, handlers, last } => self.attempt(body, handlers, last, paths),
+            Step::Return => stopped(paths, Flow::Return),
+            Step::Throw => stopped(paths, Flow::Throw),
+            Step::Break => stopped(paths, Flow::Break),
+            Step::Continue => stopped(paths, Flow::Continue),
         }
+    }
+
+    /// A call of the owner's own method can change what that method writes, one of an unknown method every field.
+    fn call(&mut self, own: Option<&str>, may_throw: bool, mut paths: Vec<Path>) -> Vec<Path> {
+        if let Some(own) = own {
+            self.calls.insert(own.to_string());
+            let stale: Vec<&String> = match self.callees.get(own) {
+                Some(changed) => changed.iter().collect(),
+                None => self.fields.iter().collect(),
+            };
+            forget(&mut paths, &stale);
+        }
+        if may_throw {
+            for path in &paths {
+                self.leave(path, Leave::Call);
+            }
+            let thrown: Vec<Path> = paths.iter().map(Path::throwing).collect();
+            paths.extend(thrown);
+        }
+        paths
+    }
+
+    fn suspend(&mut self, mut paths: Vec<Path>) -> Vec<Path> {
+        for path in &mut paths {
+            self.leave(path, Leave::Suspend);
+            path.segment.clear();
+        }
+        forget(&mut paths, &self.fields.iter().collect::<Vec<_>>());
+        let rejected: Vec<Path> = paths.iter().map(Path::throwing).collect();
+        paths.extend(rejected);
         paths
     }
 
@@ -263,4 +273,19 @@ fn resume(mut paths: Vec<Path>, from: Flow) -> Vec<Path> {
         path.flow = Flow::On;
     }
     paths
+}
+
+fn stopped(mut paths: Vec<Path>, flow: Flow) -> Vec<Path> {
+    for path in &mut paths {
+        path.flow = flow;
+    }
+    paths
+}
+
+/// Drops the checks that mention a changed field.
+fn forget(paths: &mut [Path], changed: &[&String]) {
+    for path in paths {
+        path.checks
+            .retain(|check| !changed.iter().any(|field| check.mentions(field)));
+    }
 }

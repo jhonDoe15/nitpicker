@@ -1,5 +1,5 @@
-//! `drizzle-tables.mts`: Drizzle `pgTable` foreign keys (`.references(...)`, `foreignKey(...)`) that no index,
-//! unique column or primary key starts with.
+//! Drizzle `pgTable` foreign keys (`.references(...)`, `foreignKey(...)`) that no index, unique column or primary key
+//! starts with.
 use crate::typescript::rules::persistence::orm_bindings::{
     names_own_class, object_of, properties_of, static_key_name, value_of,
 };

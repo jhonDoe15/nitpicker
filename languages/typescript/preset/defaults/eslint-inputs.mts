@@ -7,7 +7,7 @@ import type {
   PresetPolicy,
   StrictOptions,
 } from './typed/eslint-input-types.mts';
-import { nitpickerRules as untypedNitpickerRules } from '../eslint-config/registry/policy-plugins.mts';
+import { nitpickerRules as untypedNitpickerRules } from '../eslint-plugin/index.mts';
 export { carriedPolicyConfigFor } from '../eslint-config/policies/base.mts';
 export { literalGlob } from '../layout/tool-inputs/lint-ignores.mts';
 import { strictPresetConfig as untypedStrictPresetConfig } from '../eslint-config/strict.mts';

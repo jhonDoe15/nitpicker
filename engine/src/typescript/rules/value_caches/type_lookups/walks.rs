@@ -1,5 +1,4 @@
 //! The tree walks a lookup can sit in: lint listeners on broad selectors, visitor callbacks and `for...of` loops.
-//! Ported from `type-lookups/walk-contexts.mts`.
 use crate::typescript::rules::support::nodes::{called_name, function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

@@ -1,20 +1,7 @@
+import type { Layout } from '../../typed/fix-views.mts';
 import type TypeScript from 'typescript';
 
-export type FixLayout = {
-  readonly javascript: boolean;
-  readonly colocatedTests: boolean;
-  readonly sourceRoots: readonly string[];
-  readonly testRoots: readonly string[];
-  readonly sourceGlobs: readonly string[];
-  readonly excludedGlobs: readonly string[];
-  readonly unitTestGlobs: readonly string[];
-  readonly testGlobs: readonly string[];
-  readonly sourceTestDirectoryGlobs: readonly string[];
-  readonly isSourceFile: (name: string) => boolean;
-  readonly isTestFile: (name: string) => boolean;
-  readonly isTestFixture: (file: string, name?: string) => boolean;
-  readonly isExcluded: (name: string) => boolean;
-};
+export type FixLayout = Layout;
 
 type FixHeadPolicy = {
   readonly react?: { readonly enabled?: true; readonly [field: string]: unknown };

@@ -138,39 +138,47 @@ fn kills(view: &View, body: u32, state: &str) -> bool {
 }
 
 fn check_push(view: &View, work: &Worklist, push: u32, out: &mut Vec<Finding>) {
-    let mut at = view.parent(push);
-    while let Some(node) = at.filter(|node| *node != work.body) {
-        if view.kind(node) == "if_expression" {
-            let condition = view.field(node, "condition");
-            if let Some(join) = condition.and_then(|condition| {
-                calls(view, condition)
-                    .into_iter()
-                    .find(|call| callee(view, *call).is_some_and(|name| JOINS.contains(&name)))
-            }) {
-                let state = receiver(view, join)
-                    .and_then(|on| first_name(view, on))
-                    .unwrap_or_default();
-                if kills(view, work.body, state) {
-                    let message = format!(
-                        "`{}` joins into the stored state, but the transfer removes facts from a copy of that state depending on what it holds, and a join cannot take back what an earlier pass sent: keep the last output per edge and recompute the input from all of them.",
-                        view.text(join)
-                    );
-                    report(view, join, ID, message, out);
-                }
-                return;
-            }
-            let store = replacing_store(view, node, work)
-                .filter(|(_, state)| condition.is_some_and(|condition| changed(view, condition, state)));
-            if let Some((store, _)) = store {
-                let message = format!(
-                    "`{}` replaces the stored state of a successor with this node's output, and the loop queues it again only when that changed, so a later, smaller contribution overwrites a larger one from another predecessor: join it with the stored state.",
-                    view.text(store)
-                );
-                report(view, store, ID, message, out);
-                return;
-            }
+    let up = std::iter::successors(view.parent(push), |node| view.parent(*node));
+    let guards = up
+        .take_while(|node| *node != work.body)
+        .filter(|node| view.kind(*node) == "if_expression");
+    for guard in guards {
+        let condition = view.field(guard, "condition");
+        if let Some(join) = condition.and_then(|condition| joining(view, condition)) {
+            check_join(view, work, join, out);
+            return;
         }
-        at = view.parent(node);
+        let store = replacing_store(view, guard, work)
+            .filter(|(_, state)| condition.is_some_and(|condition| changed(view, condition, state)));
+        if let Some((store, _)) = store {
+            let message = format!(
+                "`{}` replaces the stored state of a successor with this node's output, and the loop queues it again \
+                 only when that changed, so a later, smaller contribution overwrites a larger one from another \
+                 predecessor: join it with the stored state.",
+                view.text(store)
+            );
+            report(view, store, ID, message, out);
+            return;
+        }
+    }
+}
+
+fn joining(view: &View, condition: u32) -> Option<u32> {
+    let mut calls = calls(view, condition).into_iter();
+    calls.find(|call| callee(view, *call).is_some_and(|name| JOINS.contains(&name)))
+}
+
+/// Reports a join into the stored state when the transfer takes facts out of a copy of that state.
+fn check_join(view: &View, work: &Worklist, join: u32, out: &mut Vec<Finding>) {
+    let state = receiver(view, join).and_then(|on| first_name(view, on));
+    if kills(view, work.body, state.unwrap_or_default()) {
+        let message = format!(
+            "`{}` joins into the stored state, but the transfer removes facts from a copy of that state depending on \
+             what it holds, and a join cannot take back what an earlier pass sent: keep the last output per edge and \
+             recompute the input from all of them.",
+            view.text(join)
+        );
+        report(view, join, ID, message, out);
     }
 }
 

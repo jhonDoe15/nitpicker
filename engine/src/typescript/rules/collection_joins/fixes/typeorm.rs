@@ -1,5 +1,4 @@
-//! `typeorm-strategy.mts`: `relationLoadStrategy: 'query'` in the options of a find that reads a bounded number of
-//! rows.
+//! `relationLoadStrategy: 'query'` in the options of a find that reads a bounded number of rows.
 use super::Query;
 use super::options::{avoids_relations, has_only_keys, is_eager_type, option_accepts, value_of};
 use crate::typescript::rules::Context;

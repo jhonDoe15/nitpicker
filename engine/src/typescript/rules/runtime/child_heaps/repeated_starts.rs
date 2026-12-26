@@ -1,4 +1,4 @@
-//! `repeated-starts.mts`: whether a call runs once for each of many items, in a loop or a fan-out.
+//! Whether a call runs once for each of many items, in a loop or a fan-out.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use crate::typescript::rules::support::nodes::{function_binding, is_function};

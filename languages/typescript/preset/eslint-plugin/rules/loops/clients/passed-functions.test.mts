@@ -1,5 +1,4 @@
-import { GENERIC_FORM } from '../advice/batch-forms.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
+import { GENERIC_FORM } from '../test-support/batch-form-texts.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
 const STORE = [
@@ -90,7 +89,7 @@ function cased([name = '', statement = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}\n${run}`) };
 }
 
-tester.run('no-io-in-loop with functions passed by name', ioInLoop, {
+tester.run('no-io-in-loop with functions passed by name', {
   valid: SILENT.map(cased),
   invalid: REPORTED.map((row) => ({
     ...cased(row),

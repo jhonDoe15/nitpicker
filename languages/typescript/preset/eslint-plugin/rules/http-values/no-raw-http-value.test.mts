@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases, type CaseError } from '../../test-support/typed-cases.mts';
-import { rule } from './no-raw-http-value.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/web/negotiate.ts';
@@ -13,7 +12,7 @@ function handSplit(header: string): CaseError {
   return { messageId: 'handSplit', data: { header } };
 }
 
-tester.run('no-raw-http-value', rule, {
+tester.run('no-raw-http-value', {
   valid: [
     "const type = request.headers.get('content-type')?.toLowerCase(); if (type === 'application/json') { run(); }",
     "if (headers.get('content-type')?.toLowerCase().startsWith('application/json')) { run(); }",
@@ -192,7 +191,7 @@ const {
 });
 afterAll(cleanup);
 
-typedTester.run('no-raw-http-value with types', rule, {
+typedTester.run('no-raw-http-value with types', {
   valid: [
     typed("export const f = (u: URL) => u.protocol === 'https:';"),
     typed("export const f = (h: Headers) => h.get('content-type')?.toLowerCase() === 'text/html';"),
@@ -222,7 +221,7 @@ typedTester.run('no-raw-http-value with types', rule, {
   ],
 });
 
-tester.run('no-raw-http-value: a variable declared twice is not traced', rule, {
+tester.run('no-raw-http-value: a variable declared twice is not traced', {
   valid: [
     {
       filename,

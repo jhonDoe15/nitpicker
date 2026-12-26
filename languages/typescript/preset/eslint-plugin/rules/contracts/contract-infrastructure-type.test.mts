@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { featureOf, rule } from './contract-infrastructure-type.mts';
+import { featureOf } from '../../engine/facts/contract-feature.mts';
 import { typedProject, writeCustomPrismaClient } from './test-support/typed-project.mts';
 
 const { write, tester, folder } = typedProject('nitpicker-contract-types-');
@@ -43,7 +43,7 @@ it('names the feature of a feature index file', () => {
   expect(featureOf('src/main/features/orders/service.ts')).toBe('');
 });
 
-tester.run('contract-infrastructure-type', rule, {
+tester.run('contract-infrastructure-type', {
   valid: [
     feature(
       `${PRISMA}export function createOrders(db: PrismaClient) { return { list: (): Promise<string[]> => Promise.resolve([String(db)]) }; }`,

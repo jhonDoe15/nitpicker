@@ -1,6 +1,5 @@
 //! Rules about cutting text: splits on a separator, cuts at a length, limits counted in the wrong unit. Shared here:
-//! `split-calls.mts` of the ESLint plugin (`splitCallOf`, `unchained`, `constantText`) and the scope text the rules
-//! search for words that show the code already handles the hard case.
+//! the split calls and the scope text the rules search for words that show the code already handles the hard case.
 pub mod byte_count;
 pub mod concepts;
 pub mod pair_split;

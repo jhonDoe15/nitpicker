@@ -1,5 +1,5 @@
-//! Rules about lists that grow with the input and are held whole: turned into one string, or copied only to be
-//! walked once. Shared here: `unbounded-lists.mts` of the ESLint plugin.
+//! Rules about lists that grow with the input and are held whole: turned into one string, or copied only to be walked
+//! once. Shared here: which lists are unbounded.
 pub mod json_text;
 pub mod single_pass;
 

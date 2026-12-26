@@ -1,4 +1,4 @@
-import { jsonFacts, optionFacts } from './fact-builders.mts';
+import { compositionRootFacts, jsonFacts, optionFacts } from './fact-builders.mts';
 import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
@@ -40,7 +40,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-wall-clock-elapsed', {}],
   ['no-wrapper-only-timeout', {}],
   ['promise-wait-deadline', {}],
-  ['release-listeners-on-close', {}],
+  ['release-listeners-on-close', { facts: compositionRootFacts }],
   ['require-abort-signal-forwarding', {}],
   ['require-go-collector-setting', {}],
   ['require-jvm-heap-goal', {}],

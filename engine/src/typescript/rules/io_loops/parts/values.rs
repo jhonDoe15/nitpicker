@@ -1,4 +1,4 @@
-//! `part-values.mts`: what still is the whole part of a list, and the variables that hold a value made from one.
+//! What still is the whole part of a list, and the variables that hold a value made from one.
 use super::has_array_type;
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, never};

@@ -1,4 +1,4 @@
-use super::sources::{DEPTH, tainted};
+use super::sources::tainted;
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 
@@ -59,7 +59,7 @@ pub fn bounded(view: &View, bindings: &Bindings, body: u32, sink: u32, held: &[u
             continue;
         };
         let computed = view.kind(*node) == "let_declaration"
-            && tainted(view, bindings, value, DEPTH).is_some_and(|found| found.held.iter().any(|id| held.contains(id)));
+            && tainted(view, bindings, value).is_some_and(|found| found.held.iter().any(|id| held.contains(id)));
         if computed {
             derived.push(pattern);
         }

@@ -1,5 +1,5 @@
-//! `cache-clients.mts`: a call that writes a cache client (by the package its receiver comes from, or a cache-like
-//! name) or sets an in-memory `Map`, `WeakMap`, `Set` or `WeakSet`.
+//! A call that writes a cache client (by the package its receiver comes from, or a cache-like name) or sets an
+//! in-memory `Map`, `WeakMap`, `Set` or `WeakSet`.
 use super::super::clients::root_node;
 use crate::typescript::rules::effects::packages::is_cache_package;
 use crate::typescript::rules::secrets::nodes::unwrapped;

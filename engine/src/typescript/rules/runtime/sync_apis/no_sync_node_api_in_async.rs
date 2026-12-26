@@ -1,5 +1,4 @@
 //! `no-sync-node-api-in-async`: a synchronous Node API called inside an async function or a request handler.
-//! Ported from `no-sync-node-api-in-async.mts`.
 use super::contexts::{
     HandlerFacts, enclosing_context, is_directly_in, is_request_handler, is_startup_function, is_worker_branch,
 };

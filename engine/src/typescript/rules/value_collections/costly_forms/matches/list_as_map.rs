@@ -1,4 +1,4 @@
-//! `list-as-map.mts`: a list that is searched by key while it is collected.
+//! A list that is searched by key while it is collected.
 use super::super::lookup::is_dedupe;
 use super::super::lookup::read_only::is_assignment_target;
 use super::super::runs::{eslint_references, method_call_on};

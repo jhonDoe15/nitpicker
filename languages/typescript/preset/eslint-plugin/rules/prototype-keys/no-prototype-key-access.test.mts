@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-prototype-key-access.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function lookup(code: string) {
   return { code, errors: [{ messageId: 'lookup' }] };
 }
 
-tester.run('no-prototype-key-access', rule, {
+tester.run('no-prototype-key-access', {
   valid: [
     'import name from "./name"; const table = { a: 1 }; export const has = () => name in table;',
     'for (const { a } of Object.keys(source)) { target[a] = 1; }',

@@ -125,9 +125,9 @@ notice outside a scope (a standalone script such as `coding-standards/check.mjs`
 Rust runners collect theirs in a scope (`reportWithEngineNotices`), and each finding keeps the step's own tool, so a
 failed helper step does not stop the comparison of the analyzer's other checks. When only the base has a failed step,
 findings of that tool that the change did not edit are not counted as new. Processes that run the project's code or
-build tools get an environment without the engine's log, `NITPICKER_ENGINE_CRASHES` (`withoutEngineLog`). The `--fix` replay opens its own scope and, when the engine failed, fixes in
-JavaScript as before. `lintWithOxlint`'s `parityOracle: 'javascript-rules'` skips the engine and runs its rules in
-the JavaScript host and residual ESLint: the parity tests use it as their oracle, and no run sets it. The other steps share one
+build tools get an environment without the engine's log, `NITPICKER_ENGINE_CRASHES` (`withoutEngineLog`). The `--fix` replay opens its own scope and, when the engine failed, leaves our own rules out.
+`lintWithOxlint`'s `parityOracle: 'original-plugins'` skips the engine and runs the rules
+ported from other tools in those tools: the parity tests use it as their oracle, and no run sets it. The other steps share one
 oracle: `withJavascriptOracle(run)` (`shared/engine/notices/javascript-oracle.mts`, an `AsyncLocalStorage` kept on
 `globalThis` like the notice scope) makes the typed checks, the structure engine and the near-duplicate search hand
 everything back to their JavaScript implementations while `run` runs; the parity tests compare the engine with it,

@@ -1,9 +1,4 @@
-import { typescriptRuleTester, ruleModule } from '../../../test-support/rule-tester.mts';
-import { withoutFixes } from '../../../../eslint-config/rule-hints.mts';
-import { rule as boundedTeardown } from './bounded-container-teardown.mts';
-import { rule as chargedSetup } from './no-first-test-charged-setup.mts';
-import { rule as fixedSleep } from './no-fixed-sleep-synchronization.mts';
-import { rule as uninjectableDelay } from './no-uninjectable-delay.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/tests/integration/repository.test.ts';
@@ -11,7 +6,7 @@ const source = '/repo/src/service.ts';
 const lines = (...parts: string[]) => parts.join('\n');
 const inTest = (...parts: string[]) => ({ filename, code: lines(...parts) });
 
-tester.run('bounded-container-teardown edges', withoutFixes(ruleModule(boundedTeardown)), {
+tester.runWithoutFixes('bounded-container-teardown edges', {
   valid: [
     inTest("import { cache } from './cache';", 'afterAll(async () => { await cache.stop(); });'),
     inTest('function cache() {}', 'afterAll(async () => { await cache.stop(); });'),
@@ -37,7 +32,7 @@ function charged(...load: string[]) {
   return { ...lazy(...load), errors: [{ messageId: 'chargedSetup' }] };
 }
 
-tester.run('no-first-test-charged-setup edges', chargedSetup, {
+tester.run('no-first-test-charged-setup edges', {
   valid: [
     lazy('warm(); cache = build(); return cache;'),
     lazy('if (other) warm(); cache = build();'),
@@ -56,7 +51,7 @@ tester.run('no-first-test-charged-setup edges', chargedSetup, {
   ],
 });
 
-tester.run('no-fixed-sleep-synchronization edges', fixedSleep, {
+tester.run('no-fixed-sleep-synchronization edges', {
   valid: [
     inTest('await new Promise((resolve) => setTimeout());'),
     inTest('await expect(pending).rejects.toThrow();'),
@@ -72,7 +67,7 @@ const uninjectable = (owner: string) => ({
   data: { timer: 'setTimeout', name: 'DELAY', value: '1000', owner },
 });
 
-tester.run('no-uninjectable-delay edges', uninjectableDelay, {
+tester.run('no-uninjectable-delay edges', {
   valid: [
     inSource('setTimeout(tick, DELAY);'),
     inSource('register(() => setTimeout(tick, DELAY));'),

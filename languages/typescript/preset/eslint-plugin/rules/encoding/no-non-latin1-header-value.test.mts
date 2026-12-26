@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-non-latin1-header-value.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId: 'encodeHeader' })) };
 }
 
-tester.run('no-non-latin1-header-value', rule, {
+tester.run('no-non-latin1-header-value', {
   valid: [
     { code: 'res.setHeader("x-file-path", encodeURI(file.relative));' },
     { code: 'res.setHeader("content-type", "text/html");' },

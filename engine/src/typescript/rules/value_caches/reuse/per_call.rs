@@ -1,4 +1,4 @@
-//! Whether an object is built on every call of its function, or kept. Ported from `reuse/reusable-object-per-call.mts`.
+//! Whether an object is built on every call of its function, or kept.
 use crate::typescript::rules::support::nodes::{is_called, is_function};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

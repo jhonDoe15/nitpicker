@@ -1,4 +1,4 @@
-//! `fixed-sources.mts`: whether a scanned collection is set up once and never changed afterwards.
+//! Whether a scanned collection is set up once and never changed afterwards.
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{is_assignment_left, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

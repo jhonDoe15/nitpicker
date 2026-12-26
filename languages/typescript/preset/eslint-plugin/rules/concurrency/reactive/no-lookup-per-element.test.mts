@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-lookup-per-element.mts';
 
 const RX =
   'import { from, of, defer, mergeMap, concatMap, switchMap, flatMap, bufferCount, toArray, map, take, tap, filter } from "rxjs";\n';
@@ -26,7 +25,7 @@ const error = (operator: string, callee: string, collection = 'ids') => [
 const ownersCall = '`owners.findOneBy()`';
 const serviceCall = '`service.ownerOf()`, which calls `this.ownerRepository.findOneBy()`';
 
-tester.run('no-lookup-per-element', rule, {
+tester.run('no-lookup-per-element', {
   valid: [
     `${TYPED_HEADER}from(ids).pipe(mergeMap((id) => from(owners.findBy({ id: ids }))));`,
     `${TYPED_HEADER}from(new Set([ids[0]])).pipe(concatMap((id) => from(owners.findOneBy({ id }))));`,
@@ -97,7 +96,7 @@ tester.run('no-lookup-per-element', rule, {
   ],
 });
 
-untyped.run('no-lookup-per-element without types', rule, {
+untyped.run('no-lookup-per-element without types', {
   valid: [
     `${RX}from(ids).pipe(bufferCount(20), mergeMap((batch) => orderRepository.findByIds(batch)));`,
     `${RX}from(ids).pipe(mergeMap((id) => from(fetch(id))));`,

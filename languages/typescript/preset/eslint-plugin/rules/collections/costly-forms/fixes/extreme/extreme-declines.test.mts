@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 import { wrapped } from './test-support/extreme-cases.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-extreme-declines-', { lib: ['ES2023'] });
@@ -40,7 +39,7 @@ function comparing(comparator: string, end = '.at(0)') {
   return declines(`${COPY}.sort(${comparator})${end}`);
 }
 
-tester.run('no-costly-collection-form reduce suggestion declines', rule, {
+tester.run('no-costly-collection-form reduce suggestion declines', {
   valid: [],
   invalid: [
     declines(`${COPY}.sort(byTime)[0].id`),

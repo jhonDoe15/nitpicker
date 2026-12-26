@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { missing, timeoutRule as rule } from './test-support/timeout-rule.mts';
+import { missing } from './test-support/timeout-rule.mts';
 
 const HEAD = 'import https from "node:https";\nconst read = (res) => res.resume();';
 
@@ -60,7 +60,7 @@ const REPORTED = [
   `${HEAD}\nexport function send(url: string) {\n  this.req = https.get(url, read);\n}`,
 ];
 
-typescriptRuleTester().run('require-http-timeout with a request ended in another way', rule, {
+typescriptRuleTester().run('require-http-timeout with a request ended in another way', {
   valid: SILENT,
   invalid: REPORTED.map((code) => ({
     code,

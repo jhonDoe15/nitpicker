@@ -1,12 +1,11 @@
 import { nativeRuleIndex, PARITY_BRIDGED_RULES, translateRule } from '../oxlint-translation.mts';
+import { isOwnRule } from '../run/replay/decorations/replayed-rules.mts';
 import type { OxlintPlan, PlanGroup } from './oxlint-shapes.mts';
 
 export type TypedCoverage = {
   readonly rules: ReadonlySet<string>;
   readonly files: ReadonlySet<string>;
 };
-
-export type TypedMode = string | undefined;
 
 export function residualRulesOf(plan: OxlintPlan): (group: PlanGroup) => string[] {
   const typed = new Set(plan.typedPluginRules);
@@ -22,18 +21,14 @@ export function residualRulesOf(plan: OxlintPlan): (group: PlanGroup) => string[
   ];
 }
 
-export function typedGroups(
-  plan: OxlintPlan,
-  mode: TypedMode,
-  typed: ReadonlySet<string>,
-): PlanGroup[] {
+export function typedGroups(plan: OxlintPlan, typed: ReadonlySet<string>): PlanGroup[] {
   const residualRules = residualRulesOf(plan);
   return plan.groups.filter((group) => {
-    const residual = residualRules(group);
-    if (mode === 'off' || !residual.some((ruleId) => typed.has(ruleId))) {
-      return false;
-    }
-    return mode === 'always' || residual.every((ruleId) => typed.has(ruleId));
+    const onEngine = residualRules(group).filter((ruleId) => typed.has(ruleId));
+    return (
+      onEngine.some(isOwnRule) ||
+      (onEngine.length > 0 && onEngine.length === residualRules(group).length)
+    );
   });
 }
 
@@ -50,11 +45,11 @@ function splitByCoverage(group: PlanGroup, coverage: TypedCoverage): PlanGroup[]
 }
 
 export function withTypedCoverage(plan: OxlintPlan, coverage: TypedCoverage): OxlintPlan {
-  return coverage.rules.size === 0
-    ? plan
-    : {
-        ...plan,
-        groups: plan.groups.flatMap((group) => splitByCoverage(group, coverage)),
-        typedPluginRules: plan.typedPluginRules.filter((ruleId) => !coverage.rules.has(ruleId)),
-      };
+  return {
+    ...plan,
+    groups: plan.groups.flatMap((group) => splitByCoverage(group, coverage)),
+    typedPluginRules: plan.typedPluginRules.filter(
+      (ruleId) => !(coverage.rules.has(ruleId) || isOwnRule(ruleId)),
+    ),
+  };
 }

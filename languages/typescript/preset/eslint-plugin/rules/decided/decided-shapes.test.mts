@@ -1,18 +1,17 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-decided-condition.mts';
 import { decidedTester } from './test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
 const ALWAYS_FALSE = 'alwaysFalse';
 
-typescriptRuleTester().run('no-decided-condition without type information', rule, {
+typescriptRuleTester().run('no-decided-condition without type information', {
   valid: ['export function f(n: number) { if (n > 1) return 1; return n > 1 ? 2 : 3; }'],
   invalid: [],
 });
 
 const REPEATED = 'export function f(n: number) { if (big(n)) return 1; return big(n) ? 2 : 3; }';
 
-tester.run('no-decided-condition same-file helpers', rule, {
+tester.run('no-decided-condition same-file helpers', {
   valid: [
     `const big = makeCheck(); declare function makeCheck(): (n: number) => boolean; ${REPEATED}`,
     `let big = (n: number) => n > 10; ${REPEATED}`,
@@ -33,7 +32,7 @@ const PLAIN = 'declare const box: { value: number }; ';
 const READ_TWICE =
   'export function f() { if (box["value"] > 1) return 1; return box["value"] > 1 ? 2 : 3; }';
 
-tester.run('no-decided-condition element access reads', rule, {
+tester.run('no-decided-condition element access reads', {
   valid: [typed(`${BOX}${READ_TWICE}`)],
   invalid: [
     typed(`${PLAIN}${READ_TWICE}`, [
@@ -42,7 +41,7 @@ tester.run('no-decided-condition element access reads', rule, {
   ],
 });
 
-tester.run('no-decided-condition lengths and sizes', rule, {
+tester.run('no-decided-condition lengths and sizes', {
   valid: [
     'export function f(x: any) { return x.size < 0 ? 1 : 2; }',
     'export function f(x: number) { return (x as any).length < 0 ? 1 : 2; }',

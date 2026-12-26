@@ -1,11 +1,10 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-accumulating-spread.mts';
 import { reported, silent } from '../costly-forms/forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 const property = (name: string) => ({ messageId: 'loopProperty', data: { name } });
 
-tester.run('no-accumulating-spread: a copy written into a property', rule, {
+tester.run('no-accumulating-spread: a copy written into a property', {
   valid: [
     silent(
       'the property belongs to the element',
@@ -87,7 +86,7 @@ tester.run('no-accumulating-spread: a copy written into a property', rule, {
   ],
 });
 
-tester.run('no-accumulating-spread: a copy made by a callback or a named function', rule, {
+tester.run('no-accumulating-spread: a copy made by a callback or a named function', {
   valid: [
     silent(
       'forEach starts the list again',
@@ -171,7 +170,7 @@ export function byId(users: User[]) {
   ],
 });
 
-tester.run('no-accumulating-spread: loops with a few fixed turns', rule, {
+tester.run('no-accumulating-spread: loops with a few fixed turns', {
   valid: [
     silent(
       'layers listed in the file',

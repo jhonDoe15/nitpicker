@@ -1,5 +1,5 @@
-//! `guards/known-facts.mts`: the comparisons that hold at a place, from the conditions around it and from the earlier
-//! statements that leave or throw otherwise.
+//! The comparisons that hold at a place, from the conditions around it and from the earlier statements that leave or
+//! throw otherwise.
 use super::statements_before;
 use crate::typescript::rules::repeated_work::plain;
 use crate::typescript::rules::support::nodes::called_name;
