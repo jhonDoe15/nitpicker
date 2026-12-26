@@ -7,8 +7,7 @@ import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
 import { textOf } from '../../values/readers.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { foldTree } from '../../traversal.mts';
-import { NO_EFFECTS, afterEffectsWith, mergedEffects } from './effect-merge.mts';
-import type { AfterEffects } from './effect-merge.mts';
+import { NO_EFFECTS, mergedEffects } from './effect-merge.mts';
 import { isOpaqueComparison } from './flow/values/opaque.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import type { Memo } from './typed/memo.mts';
@@ -182,8 +181,6 @@ export function effectsOf(nodes: readonly (FlowNode | undefined)[], flow: Flow):
   const kept = nodes.filter((node): node is FlowNode => node !== undefined && node.kind !== 'none');
   return mergedEffects(kept.map((root) => effectTree(root, flow)));
 }
-
-export const afterEffects: AfterEffects = afterEffectsWith(true);
 
 export function mutableNames(tree: FlowNode): Set<string> {
   const free = nodesOf(tree)

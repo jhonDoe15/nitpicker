@@ -1,6 +1,7 @@
 import { appendAll } from '../../../lists/lists.mts';
 import { chainOf } from '../../../traversal.mts';
-import { afterEffects, effectsOf, fact } from '../facts.mts';
+import { afterEffects } from '../effect-merge.mts';
+import { effectsOf, fact } from '../facts.mts';
 import { chainOperands } from '../flow/sites.mts';
 import type { Fact, Flow, FlowNode } from '../typed/decided-types.mts';
 

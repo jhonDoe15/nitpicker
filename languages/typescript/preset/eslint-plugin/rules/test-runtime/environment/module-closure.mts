@@ -10,7 +10,6 @@ import { scanDomEvidence, type DomEvidence } from './dom-evidence.mts';
 
 export type { ModuleAlias };
 
-type Signal = 'usesDom' | 'touchesDom';
 type Verdict = boolean | undefined;
 type StampedCache<Value> = Map<string, { readonly stamp: string; readonly value: Value }>;
 
@@ -30,12 +29,12 @@ function scannedEvidence(file: string): DomEvidence | undefined {
   return SCANNED_MODULE.test(file) && !file.endsWith('.d.ts') ? evidenceOf(file) : undefined;
 }
 
-function domVerdict(file: string, signal: Signal): Verdict {
-  if (signal === 'usesDom' && COMPONENT_MODULE.test(file)) {
+function domVerdict(file: string, componentsUseDom: boolean): Verdict {
+  if (componentsUseDom && COMPONENT_MODULE.test(file)) {
     return true;
   }
   const evidence = scannedEvidence(file);
-  if (evidence?.[signal] === true) {
+  if (evidence?.touchesDom === true) {
     return true;
   }
   return evidence?.opaque === true ? undefined : false;
@@ -46,18 +45,18 @@ function closureVerdict(
   {
     entrySpecifiers,
     aliases,
-    signal,
+    componentsUseDom,
   }: {
     readonly entrySpecifiers: readonly string[];
     readonly aliases: readonly ModuleAlias[];
-    readonly signal: Signal;
+    readonly componentsUseDom: boolean;
   },
 ): Verdict {
   function specifiersOf(file: string): readonly string[] {
     return file === entryFile ? entrySpecifiers : (scannedEvidence(file)?.specifiers ?? []);
   }
   for (const step of reachableModules(entryFile, specifiersOf, { ...LIMITS, aliases })) {
-    const verdict = step.file === undefined ? undefined : domVerdict(step.file, signal);
+    const verdict = step.file === undefined ? undefined : domVerdict(step.file, componentsUseDom);
     if (verdict !== false) {
       return verdict;
     }
@@ -70,7 +69,7 @@ export function closureUsesDom(
   entrySpecifiers: readonly string[],
   aliases: readonly ModuleAlias[] = [],
 ): Verdict {
-  return closureVerdict(entryFile, { entrySpecifiers, aliases, signal: 'usesDom' });
+  return closureVerdict(entryFile, { entrySpecifiers, aliases, componentsUseDom: true });
 }
 
 const SETUP_ENTRY = '__nitpicker_setup_entry__.ts';
@@ -97,7 +96,7 @@ function setupFileVerdict(
   return closureVerdict(syntheticFile, {
     entrySpecifiers: specifiers,
     aliases,
-    signal: 'touchesDom',
+    componentsUseDom: false,
   });
 }
 

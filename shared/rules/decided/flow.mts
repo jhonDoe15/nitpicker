@@ -1,4 +1,5 @@
-import { afterEffects, effectsOf, fact } from './facts.mts';
+import { afterEffects } from './effect-merge.mts';
+import { effectsOf, fact } from './facts.mts';
 import { exitOf, statementsOf, nodeText } from './flow/exits.mts';
 import { walkConditionChecks } from './flow/walk.mts';
 import { loopEntry } from './flow/loops.mts';

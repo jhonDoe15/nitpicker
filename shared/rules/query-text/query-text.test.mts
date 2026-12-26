@@ -64,6 +64,8 @@ describe('runTogether', () => {
   });
 
   it('formats a message that shows the text', () => {
+    expect(queryProblemMessage({ kind: 'count', columns: 3, values: 2 })).toContain('3 columns');
+    expect(queryProblemMessage({ kind: 'operand', snippet: 'a =' })).toContain('`...a =...`');
     expect(queryProblemMessage({ kind: 'joined', snippet: 'tWHERE' })).toBe(
       'The query parts join into `...tWHERE...`, which runs two words together. ' +
         'Start each appended fragment with a space.',

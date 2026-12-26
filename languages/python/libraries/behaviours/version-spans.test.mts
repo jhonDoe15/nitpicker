@@ -14,6 +14,13 @@ describe('behaviourSpans', () => {
 });
 
 describe('answerWithin', () => {
+  it('reads a caret on zeros as the last part written', () => {
+    const below = behaviourSpans('<0.0.1');
+
+    expect(answerWithin(below, '^0.0.0')).toBe('holds');
+    expect(answerWithin(below, '^0.0')).toBe('unknown');
+  });
+
   it.each([
     '==2.5.1',
     '== 2.5.1+cu121',

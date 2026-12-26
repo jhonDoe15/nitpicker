@@ -584,11 +584,6 @@
       "reason": "Test support writes fixture files into a temporary folder; the names are literals in the tests (#5108)."
     },
     {
-      "rule": "nitpicker/no-parameter-mutation",
-      "paths": ["languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"],
-      "reason": "It fills a collector that the caller creates for this purpose and reads after the walk."
-    },
-    {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
       "reason": "The next character is checked, so a longer name such as /foobar or /foo-x is rejected; in a regex source a slash is not the only valid boundary, so the check cannot be a prefix that ends in one."

@@ -6,7 +6,7 @@ import { MODULE_ENGINE_RULES } from './module-rules/module-rule-facts.mts';
 import { REACT_ENGINE_RULES } from './react-rules/react-engine-rules.mts';
 import { RUNTIME_ENGINE_RULES } from './runtime-rules.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
-import { productionModulePath } from '../test-isolation/production-source.mts';
+import { loadsProductionModule } from '../test-isolation/production-source.mts';
 import { stylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
 import {
@@ -89,8 +89,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'no-internal-module-mocks',
     {
       conditions: {
-        'production-module': (value, filename) =>
-          productionModulePath(value, filename) !== undefined,
+        'production-module': loadsProductionModule,
       },
     },
   ],

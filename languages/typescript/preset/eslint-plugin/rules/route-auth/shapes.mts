@@ -1,10 +1,9 @@
 import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { stringValue } from '../analysis/constant-resolution.mts';
+import { stringValue } from '../security/security-values.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 
 export type DecoratorInfo = {
-  readonly name: string | undefined;
   readonly shape: string;
   readonly isAuth: boolean;
   readonly isPublic: boolean;
@@ -64,20 +63,17 @@ function isPublicName(name: string | undefined): boolean {
   return bypass || words.some((word) => PUBLIC_WORDS.has(word));
 }
 
-export function keyName(property: TSESTree.Node): string | undefined {
-  if (property.type !== AST_NODE_TYPES.Property) {
-    return undefined;
-  }
+export function keyName(property: TSESTree.Property): string | undefined {
   return property.key.type === AST_NODE_TYPES.Identifier
     ? property.key.name
     : stringValue(property.key);
 }
 
-function optionProperties(
-  call: TSESTree.CallExpression | undefined,
-): TSESTree.ObjectExpression['properties'] {
+function optionProperties(call: TSESTree.CallExpression | undefined): TSESTree.Property[] {
   const options = call?.arguments[0];
-  return options?.type === AST_NODE_TYPES.ObjectExpression ? options.properties : [];
+  return options?.type === AST_NODE_TYPES.ObjectExpression
+    ? options.properties.filter((each) => each.type === AST_NODE_TYPES.Property)
+    : [];
 }
 
 export function decoratorInfo(decorator: TSESTree.Decorator): DecoratorInfo {
@@ -91,13 +87,11 @@ export function decoratorInfo(decorator: TSESTree.Decorator): DecoratorInfo {
     .sort();
   const disabled = properties.some(
     (property) =>
-      property.type === AST_NODE_TYPES.Property &&
       isAuthName(keyName(property)) &&
       property.value.type === AST_NODE_TYPES.Literal &&
       property.value.value === false,
   );
   return {
-    name,
     shape: [name, ...keys].join(SEPARATOR),
     isAuth: isAuthName(name) && !isPublicName(name) && !guardsOnlyThrottling(name, call),
     isPublic: isPublicName(name) || disabled,

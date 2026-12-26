@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { probed } from '../../test-support/probes/probe.mts';
-import { stringValue } from './constant-resolution.mts';
+import { stringValue } from './security-values.mts';
 
 it.each([
   ["'a'", 'a'],

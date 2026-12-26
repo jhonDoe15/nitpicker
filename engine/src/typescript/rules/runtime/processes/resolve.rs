@@ -1,4 +1,4 @@
-//! The scope lookups the process rules make: `referencesOf` of `constant-resolution.mts` and `wrappedExpression`
+//! The scope lookups the process rules make: the references to a name and `wrappedExpression`
 //! of `syntax-views.mts`, over the ESTree view.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::variable_references;

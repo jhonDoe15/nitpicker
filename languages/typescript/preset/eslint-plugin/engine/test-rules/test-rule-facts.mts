@@ -4,7 +4,7 @@ import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../../head-policy.mts';
 import path from 'node:path';
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
-import { productionModulePath } from '../../test-isolation/production-source.mts';
+import { loadsProductionModule } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
 import { kebab } from '../fact-builders.mts';
 import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
@@ -116,8 +116,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     'no-production-imports-in-setup-files',
     {
       conditions: {
-        'production-module': (value, filename) =>
-          productionModulePath(value, filename) !== undefined,
+        'production-module': loadsProductionModule,
       },
     },
   ],

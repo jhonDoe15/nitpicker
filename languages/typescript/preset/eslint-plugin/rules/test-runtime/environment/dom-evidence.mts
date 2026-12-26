@@ -18,7 +18,6 @@ type Declaration =
 type MemberAccess = { readonly object: TypeScript.Expression; readonly name: string };
 
 export type DomEvidence = {
-  usesDom: boolean;
   touchesDom: boolean;
   opaque: boolean;
   readonly specifiers: string[];
@@ -168,7 +167,6 @@ export function scanDomEvidence(text: string, fileName: string): DomEvidence {
   const testApis = testApiNames(sourceFile);
   const specifiers: string[] = [];
   const evidence: DomEvidence = {
-    usesDom: false,
     touchesDom: false,
     opaque: false,
     specifiers,
@@ -202,10 +200,7 @@ function noteEvidence(
     isDomMember(node) ||
     isDomGlobalReference(node, context.declared);
   evidence.opaque = evidence.opaque || isOpaqueModuleCall(node) || stubbed === 'opaque';
-  if (touches) {
-    evidence.usesDom = true;
-    evidence.touchesDom = true;
-  }
+  evidence.touchesDom = evidence.touchesDom || touches;
   noteSpecifier(evidence, imported);
 }
 

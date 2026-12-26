@@ -73,7 +73,7 @@ pub fn write_expressions<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> V
     found
 }
 
-/// `resolveConstant` of `analysis/constant-resolution.mts`, which looks names up along the scope chain.
+/// The constant a name stands for, looked up along the scope chain.
 pub fn resolve_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Node<'v> {
     crate::typescript::rules::security_values::resolve_constant(scopes, Some(node)).unwrap_or(node)
 }

@@ -8,6 +8,16 @@ describe('the script tolerant parser', () => {
     );
   });
 
+  it('parses a sloppy script the TypeScript parser refuses, but no module', () => {
+    const code = 'var mode = 0777;';
+
+    expect(scriptTolerantParser.parseForESLint(code, { filePath: 'a.js' })).toHaveProperty(
+      'ast.sourceType',
+      'script',
+    );
+    expect(() => scriptTolerantParser.parseForESLint(code, { filePath: 'a.ts' })).toThrow('Octal');
+  });
+
   it('refuses a parser module without a parse function', () => {
     expect(() => espreeFrom({})).toThrow(
       new TypeError('espree, the parser ESLint ships, has no parse function'),

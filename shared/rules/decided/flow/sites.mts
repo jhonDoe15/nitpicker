@@ -1,4 +1,5 @@
-import { afterEffects, effectsOf, fact } from '../facts.mts';
+import { afterEffects } from '../effect-merge.mts';
+import { effectsOf, fact } from '../facts.mts';
 import { isArm } from './arms/arms.mts';
 import { nodeText } from './exits.mts';
 import { textOf } from '../../../values/readers.mts';

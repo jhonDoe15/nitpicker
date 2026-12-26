@@ -1,4 +1,4 @@
-//! The small node readers of `test-code-analysis.mts` and `constant-resolution.mts` the process rules use:
+//! The small node readers the process rules use:
 //! property and member names, null literals and the scope that holds a node's variables.
 use crate::typescript::rules::support::view::{Node, Value};
 use std::borrow::Cow;

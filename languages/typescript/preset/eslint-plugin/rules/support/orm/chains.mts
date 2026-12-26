@@ -1,14 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { stringValue } from '../../analysis/constant-resolution.mts';
+import { stringValue } from '../../security/security-values.mts';
 import { TYPE_ASSERTIONS, unwrapOf } from '../../typed/syntax-views.mts';
 
-export type OrmKind = 'read' | 'write';
-export type OrmSite = { readonly orm: string; readonly table: string | undefined };
+export type OrmSite = { readonly table: string | undefined };
 export type ChainStep = {
   readonly name: string | undefined;
   readonly args: readonly TSESTree.Node[] | undefined;
-  readonly node: TSESTree.Node;
-  readonly isRootCall: boolean;
 };
 export type CallChain = { readonly root: string | undefined; readonly steps: ChainStep[] };
 
@@ -46,16 +43,13 @@ function rootName(node: TSESTree.Node): string | undefined {
 function callStep(current: TSESTree.CallExpression): Found {
   const callee = unwrapped(current.callee);
   if (callee.type === MEMBER) {
-    const step = {
-      name: memberName(callee),
-      args: current.arguments,
-      node: current,
-      isRootCall: false,
+    return {
+      step: { name: memberName(callee), args: current.arguments },
+      next: unwrapped(callee.object),
     };
-    return { step, next: unwrapped(callee.object) };
   }
   const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
-  return { step: { name, args: current.arguments, node: current, isRootCall: true }, root: name };
+  return { step: { name, args: current.arguments }, root: name };
 }
 
 function stepOf(current: TSESTree.Node): Found {
@@ -63,8 +57,10 @@ function stepOf(current: TSESTree.Node): Found {
     return callStep(current);
   }
   if (current.type === MEMBER) {
-    const step = { name: memberName(current), args: undefined, node: current, isRootCall: false };
-    return { step, next: unwrapped(current.object) };
+    return {
+      step: { name: memberName(current), args: undefined },
+      next: unwrapped(current.object),
+    };
   }
   return { root: rootName(current) };
 }
@@ -87,5 +83,5 @@ export function callChain(call: TSESTree.Node): CallChain {
 }
 
 export function firstString(args: readonly TSESTree.Node[] | undefined): string | undefined {
-  return args === undefined || args.length === 0 ? undefined : stringValue(args[0]);
+  return stringValue(args?.[0]);
 }

@@ -1,20 +1,24 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { rootIdentifier } from './root-identifier.mts';
 import { importedBindings } from '../security/imported-names.mts';
 import { nameOf, type VisitorKeys } from '../typed/node-views.mts';
-import { isCallback } from '../typed/syntax-views.mts';
+import { isCallback, unwrapOf } from '../typed/syntax-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 import { middlewareIn } from './middleware-names.mts';
 import { walk, type Bindings, type Facts, type MaybeNode, type MemberCall } from './nest-facts.mts';
 import { isAuthName } from './shapes.mts';
 
 export { nestFacts } from './nest-facts.mts';
-export type Route = Facts & { readonly node: TSESTree.CallExpression };
-
 type RouteState = {
   readonly receivers: Set<string>;
   readonly scoped: Map<string, string[]>;
 };
 
+const ROOT_WRAPPERS = [
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.ChainExpression,
+];
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'all', 'options', 'head']);
 const ROUTER_MODULES = ['express', 'fastify', 'koa-router', '@koa/router', 'restify', 'hono'];
 const SCOPE_METHODS = new Set(['use', 'addHook']);
@@ -61,28 +65,22 @@ function isFrameworkModule(module: string): boolean {
   return ROUTER_MODULES.includes(module) || module.startsWith('@fastify/');
 }
 
-function unwrapped(node: MaybeNode): MaybeNode {
-  const pending = [node];
-  for (const current of pending) {
-    if (current?.type === AST_NODE_TYPES.TSAsExpression) {
-      pending.push(current.expression);
-    }
-  }
-  return pending.at(-1);
-}
-
 function calleeLeaf(callee: TSESTree.Node): string | undefined {
   return callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : nameOf(callee);
 }
 
 function isFrameworkCallee(callee: TSESTree.Node, bindings: Bindings): boolean {
-  const root = rootIdentifier(callee);
-  const module = root === undefined ? undefined : bindings.get(root.name)?.module;
+  const root = chainEnd(unwrapOf(callee, ROOT_WRAPPERS), (current) =>
+    current.type === AST_NODE_TYPES.MemberExpression
+      ? unwrapOf(current.object, ROOT_WRAPPERS)
+      : undefined,
+  );
+  const module = bindings.get(nameOf(root) ?? '')?.module;
   return module !== undefined && isFrameworkModule(module);
 }
 
 function isRouterFactory(init: MaybeNode, bindings: Bindings): boolean {
-  const call = unwrapped(init);
+  const call = unwrapOf(init, [AST_NODE_TYPES.TSAsExpression]);
   if (call?.type !== AST_NODE_TYPES.CallExpression && call?.type !== AST_NODE_TYPES.NewExpression) {
     return false;
   }
@@ -143,11 +141,7 @@ function registersPlugin(call: MemberCall, receivers: ReadonlySet<string>): stri
 }
 
 function isRouteHandler(node: MaybeNode): boolean {
-  return (
-    node !== undefined &&
-    node.type !== AST_NODE_TYPES.Literal &&
-    node.type !== AST_NODE_TYPES.ObjectExpression
-  );
+  return node?.type !== AST_NODE_TYPES.Literal && node?.type !== AST_NODE_TYPES.ObjectExpression;
 }
 
 function isOpenPath(node: MaybeNode): boolean {
@@ -163,7 +157,7 @@ function isRegistration(node: MemberCall, method: string): boolean {
   );
 }
 
-function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | undefined {
+function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Facts | undefined {
   const { callee } = node;
   const receiver = receiverName(callee);
   const method = String(nameOf(callee.property));
@@ -182,7 +176,6 @@ function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | u
     return undefined;
   }
   return {
-    node,
     shapes: new Set([...names, ...shared]),
     isAuth: names.length + shared.length > 0,
     isPublic: isOpenPath(node.arguments[0]),
@@ -192,7 +185,7 @@ function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | u
 export function routeFacts(
   program: TSESTree.Program,
   visitorKeys: VisitorKeys,
-): { readonly routes: Route[] } {
+): { readonly routes: Facts[] } {
   const bindings = importedBindings(program);
   if (![...bindings.values()].some(({ module }) => isFrameworkModule(module))) {
     return { routes: [] };
@@ -203,7 +196,7 @@ export function routeFacts(
     (node): node is MemberCall =>
       node.callee.type === AST_NODE_TYPES.MemberExpression && !node.callee.computed,
   );
-  const routes: (Route | undefined)[] = [];
+  const routes: (Facts | undefined)[] = [];
   for (const node of members) {
     const plugin = registersPlugin(node, receivers);
     if (plugin !== undefined) {

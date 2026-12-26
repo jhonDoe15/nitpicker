@@ -3,8 +3,7 @@ import path from 'node:path';
 import { reachableModules } from '../../../modules/module-resolution.mts';
 import { moduleSourcesOf, statementSources } from '../../../modules/module-sources.mts';
 import { isBrowserEndToEndTest } from '../analysis/test-code-analysis.mts';
-import { moduleMocks } from '../runner-apis/module-mocks.mts';
-import { type RunnerApis, runnerApisOf } from '../runner-apis/runner-apis.mts';
+import { mockedModules, mockKindsOf, type MockKinds } from '../runner-apis/module-mocks.mts';
 import { readLayout } from '../../../head-policy.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 
@@ -71,19 +70,19 @@ function topLevelCalls(statement: TSESTree.ProgramStatement): (TSESTree.Node | u
 }
 
 function mockedSources(
-  apis: RunnerApis,
+  kinds: MockKinds,
   statement: TSESTree.ProgramStatement,
 ): (string | undefined)[] {
   return topLevelCalls(statement)
     .filter((node) => node?.type === AST_NODE_TYPES.CallExpression)
-    .flatMap((call) => moduleMocks(apis, call).map(({ name }) => name));
+    .flatMap((call) => mockedModules(kinds, call));
 }
 
 function topLevelSources(program: TSESTree.Program): (string | undefined)[] {
-  const apis = runnerApisOf(program);
+  const kinds = mockKindsOf(program);
   return program.body.flatMap((statement) => [
     ...statementSources(statement),
-    ...mockedSources(apis, statement),
+    ...mockedSources(kinds, statement),
   ]);
 }
 

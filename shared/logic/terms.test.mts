@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBooleanValued, term } from './terms.mts';
+import { isBooleanLiteral, isBooleanValued, term } from './terms.mts';
 import { and, binary, boolean, name, number, or } from './test-support/build.mts';
 import type { Term } from './typed/term-types.mts';
 
@@ -18,4 +18,11 @@ describe('whether a term is always a boolean', () => {
   ])('answers for %s', (_case, node, expected) => {
     expect(isBooleanValued(node)).toBe(expected);
   });
+});
+
+it('tells one boolean literal from the other', () => {
+  const yes = term('literal', 'true');
+
+  expect([isBooleanLiteral(yes, 'true'), isBooleanLiteral(yes, 'false')]).toEqual([true, false]);
+  expect(isBooleanLiteral(name('true'), 'true')).toBe(false);
 });
