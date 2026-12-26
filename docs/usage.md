@@ -263,7 +263,7 @@ A Java, Kotlin, Python, Go or Rust project can run the tarball through `npx`. It
 newer:
 
 ```sh
-npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.6/nitpicker-0.1.0-rc.6.tgz init
 ```
 
 `init` writes `nitpicker.config.json` and names what is still missing. Run the same command without `init`
@@ -282,7 +282,7 @@ npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
 
 Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
 it from the release tag of your version, for example
-`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.6 --skill nitpicker-python`. `npx nitpicker init` prints
 the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
 from the default branch, which can describe rules your version does not run yet. `skills` asks which
 agents to install for and whether to install into this project (commit the result to share it) or

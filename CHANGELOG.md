@@ -11,6 +11,84 @@ about your code is explained in [troubleshooting](https://github.com/jhonDoe15/n
 
 ## [Unreleased]
 
+## [0.1.0-rc.6] - 2026-12-26
+
+### Added
+
+- Design rules for code that a change makes harder to work with: modules and classes that only pass
+  work on, steps every caller repeats, parameters, props, settings and result fields nobody uses,
+  a helper, condition, conversion or block of logic written again, and a second library for the same
+  job (#4831, #5152, #5180, #5218, #5350, #5404, #5572, #5687, #6523, #6643). Most only report and
+  do not fail a change yet.
+- Rules for failures that go unnoticed: a failed read taken for "nothing found", a request that was
+  refused but still runs, validation that never runs, a failure swallowed inside a transaction and
+  work that goes on after its timeout (#5361, #6243, #6348, #6359, #6393, #6412, #6527).
+- Rules for slow code: list rows that each fetch their own data, repeated searches in loops, stream
+  text read again for every chunk and text copied on every step (#5316, #6308, #6447, #6504).
+- Spring, NestJS, Express and Next.js rules for security matchers that never match, clients built
+  without their settings, middleware in the wrong place and server actions without an access check
+  (#5212, #5303, #5518, #5767, #5839).
+- `nitpicker doctor` shows what a run would find, replace or skip, before the first run (#4961).
+- A `rules` section in `nitpicker.config.json` for the settings of single rules. The first one lets
+  a project accept a logged default in `failed-read-as-empty` (#6510).
+- Support for TypeScript 5.0 to 5.6, Gradle 7.5 and 7.6, Kotlin below 2.4, Stryker with Vitest 5,
+  and older, minimal, Alpine and arm64 Linux (#4742, #4915, #4933, #5234, #5536).
+
+### Changed
+
+- **Breaking:** each member of a Cargo workspace is a project of its own, with its own report and
+  thresholds (#5626).
+- **Breaking:** a run fails when the native engine cannot run or cannot read a file, and names what
+  was not checked. The JavaScript copies of the TypeScript rules that used to answer instead are gone
+  (#6983).
+- **Breaking:** an exception for a rule that the preset never runs is refused, and so is
+  `coupling/<rule>` for a design rule, which is printed as `structure/<rule>` (#5946).
+- **Breaking:** a TypeScript run can be split into 12 shards at most, so `--shard-count 13` fails
+  (#6527).
+- **Breaking for direct use of `nitpicker-engine`:** `--format legacy` is gone, and settings come
+  from flags only, no longer from environment variables (#6782, #6876).
+- The run summary lists what to change by file and function instead of by rule (#6752, #6821).
+- The type-aware lint rules run in the linter inside tsrs by default, with about 70% less CPU time
+  than tsgolint. Windows stays on tsgolint. `"compiler": "tsgo"` or `"typedLinter": "tsgolint"` goes
+  back (#5786, #6089).
+- The engine decides conditions alone, so Z3 is no longer installed: 35 MB less on disk (#6923).
+- A Gradle module with Kotlin next to Java no longer runs SpotBugs by default; the engine checks its
+  Java classes (#6869).
+- `--quick` leaves out the tests of Rust projects (#6953).
+- Copies are reported once per group instead of once per pair, and copies that nobody can merge are
+  left out (#6513, #6672, #6891).
+- Runs take less time and CPU in every language: warm tool processes for Gradle, Maven and Kotlin,
+  one listing of the project after a Java build, one clippy run for crates that build alike, and
+  cheaper Java, TypeScript, Rust and Python rules (#6464, #6469, #6497, #6717, #6853, #6928, #7002).
+
+### Fixed
+
+- Rust checks run from the installed package. Up to rc.5 a file they need was missing from it
+  (#6401).
+- Installing nitpicker with npm no longer replaces the project's `tsc` (#5337).
+- Several hundred false positives in the Java, Spring, TypeScript, React, Kotlin and Rust rules,
+  found on large open-source projects and in nitpicker's own code (#4429, #4888, #5096, #5124, #5131,
+  #5856, #6519).
+- A crash in one rule keeps the findings of the others, and Java checks that did not run are named
+  instead of passing silently (#6693, #6725).
+- The engine no longer hangs or crashes on long comment runs, glob imports, broken Java and values
+  that refer to themselves (#6446, #6520, #6864).
+
+### Upgrade notes
+
+- npm can leave a project without a `tsc` command when it upgrades nitpicker from rc.5 or older. Run
+  `npm rebuild` or `npm ci` once.
+- To keep a Cargo workspace one project, set `"projects": []` in the top `nitpicker.config.json`.
+  That turns off every other workspace kind too, so a repository that also has npm, pnpm, uv or other
+  workspace members lists its earlier projects instead, such as `"projects": [".", "packages/*"]`.
+- Each Cargo workspace member needs tests of its own: a test in one member no longer covers the code
+  of another. The feature boundary rules no longer see a use of another member.
+- A repository of another language with a Cargo workspace at its top gets a Rust project per member
+  and needs the Rust tools for them. `"projects": []` turns that off.
+- Remove exceptions for rules your preset does not run. They never had an effect.
+- Findings about copies and findings that quote a very long type get a new identity, so a list of
+  accepted findings can show them once more. Exceptions by rule and path keep working.
+
 ## [0.1.0-rc.5] - 2026-12-18
 
 ### Added
@@ -601,7 +679,8 @@ Other changes:
 - One agent skill per preset, shipped in the package.
 - Install from an attached tarball with a checksum, for versions that are not on npm.
 
-[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.5...HEAD
+[Unreleased]: https://github.com/jhonDoe15/nitpicker/compare/v0.1.0-rc.6...HEAD
+[0.1.0-rc.6]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.6
 [0.1.0-rc.5]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.5
 [0.1.0-rc.4]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.4
 [0.1.0-rc.3]: https://github.com/jhonDoe15/nitpicker/releases/tag/v0.1.0-rc.3
