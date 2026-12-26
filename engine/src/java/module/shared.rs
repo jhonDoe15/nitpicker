@@ -1,18 +1,21 @@
 //! One visit for the source families of a module request that read the same parse: the `java` families (one lens
 //! each: its files, rules, settings and class path) and `java-structure`. Each file is outlined once for every lens
-//! that needs a project, and parsed once for every lens's rules and the structure collector. Each lens keeps its own
-//! project, so its findings are those of its own call.
+//! that needs a project, and parsed for every lens's rules and the structure collector, unless the outline pass kept
+//! it. Each lens keeps its own project, so its findings are those of its own call.
 use crate::cli::java::Call;
 use crate::engine::encoding::Charset;
+use crate::engine::runner::kept::{KeptFiles, Room};
 use crate::engine::runner::{self, Checked, RunResult};
 use crate::engine::source::SourceFile;
 use crate::engine::stop::{self, Stop};
 use crate::engine::{FileRule, Language, Project, guard};
 use crate::java::Java;
 use crate::java::structure::{self, Described};
+use crate::java::types::project::JavaProject;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -47,13 +50,33 @@ pub struct Answers {
 /// What a lens or the structure collector got from one file: a stop there ends that family alone.
 type Answer<T> = Result<T, Stop>;
 
+/// The rules a lens selects, and whether one of them needs the project.
+type Selected = (Vec<Box<dyn FileRule>>, bool);
+
+/// A file's outline, and the parsed file when it is kept.
+type Outlined = (SourceFile, Option<(PathBuf, Arc<SourceFile>)>);
+
+/// Where the rules get a parsed file from.
+struct Parses<'a> {
+    kept: &'a KeptFiles,
+    encoding: Option<Charset>,
+}
+
+impl Parses<'_> {
+    fn of(&self, path: &PathBuf) -> Option<Arc<SourceFile>> {
+        self.kept
+            .get(path)
+            .or_else(|| runner::parse_in(path, &Java, self.encoding).map(Arc::new))
+    }
+}
+
 /// Runs the lenses of `calls`, which read their files in `encoding`, and the structure call when given (it reads
 /// files as UTF-8, so only with no `encoding`).
 pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding: Option<Charset>) -> Answers {
     let started = Instant::now();
     crate::engine::request::cache::keep_at_least(calls.len());
     let entries = entries(calls, structure);
-    let mut lenses: Vec<Result<(Vec<Box<dyn FileRule>>, bool), Stop>> = calls
+    let mut lenses: Vec<Result<Selected, Stop>> = calls
         .iter()
         .map(|call| {
             stop::family(|| {
@@ -63,18 +86,7 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
             })
         })
         .collect();
-    let outlined: Vec<Option<SourceFile>> = entries
-        .par_iter()
-        .map(|entry| {
-            let needed = entry
-                .lenses
-                .iter()
-                .any(|(lens, _)| matches!(&lenses[*lens], Ok((_, true))));
-            needed
-                .then(|| runner::outline_of(&entry.path, &Java, &calls[entry.lenses[0].0].call.options))
-                .flatten()
-        })
-        .collect();
+    let (outlined, kept) = outlines(&entries, calls, &lenses);
     let outline_ms = started.elapsed().as_secs_f64() * 1e3;
     let mut positions: Vec<Vec<Option<usize>>> = calls.iter().map(|call| vec![None; call.files.len()]).collect();
     for (at, entry) in entries.iter().enumerate() {
@@ -94,7 +106,10 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
                 } else {
                     Vec::new()
                 };
-                let project = Java.project(&outlines, &call.call.options, needed);
+                let mut project = Java.project(&outlines, &call.call.options, needed);
+                if let Some(project) = project.downcast_mut::<JavaProject>() {
+                    project.kept = kept.clone();
+                }
                 rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
                 Lens { call, rules, project }
             })
@@ -107,7 +122,7 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         Option<(usize, Answer<Described>)>,
     )> = entries
         .par_iter()
-        .map(|entry| visit_entry(entry, &built, structure, encoding))
+        .map(|entry| visit_entry(entry, &built, structure, &Parses { kept: &kept, encoding }))
         .collect();
     let mut per_lens: Vec<Vec<Answer<Option<Checked>>>> = calls
         .iter()
@@ -153,6 +168,33 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
     Answers { java, structure }
 }
 
+/// The outline of each file some lens needs a project for, and the parsed files that fit in memory until the rules run.
+fn outlines(
+    entries: &[Entry],
+    calls: &[&JavaLens],
+    lenses: &[Result<Selected, Stop>],
+) -> (Vec<Option<SourceFile>>, Arc<KeptFiles>) {
+    let room = Room::default();
+    let read: Vec<Option<Outlined>> = entries
+        .par_iter()
+        .map(|entry| {
+            if !entry
+                .lenses
+                .iter()
+                .any(|(lens, _)| matches!(lenses[*lens], Ok((_, true))))
+            {
+                return None;
+            }
+            let options = &calls[entry.lenses[0].0].call.options;
+            let (outline, file) = runner::outline_and_file(&entry.path, &Java, options)?;
+            Some((outline, room.keep(file).map(|file| (entry.path.clone(), file))))
+        })
+        .collect();
+    let kept = read.iter().flatten().filter_map(|(_, file)| file.clone()).collect();
+    let outlined = read.into_iter().map(|read| Some(read?.0)).collect();
+    (outlined, Arc::new(kept))
+}
+
 /// The files of every lens and of the structure list, once each: a lens's file by its path as written, and a
 /// structure file with the lens file it is when both name the same absolute path.
 fn entries(calls: &[&JavaLens], structure: Option<&structure::Call>) -> Vec<Entry> {
@@ -196,7 +238,7 @@ fn visit_entry(
     entry: &Entry,
     lenses: &[Result<Lens, Stop>],
     structure: Option<&structure::Call>,
-    encoding: Option<Charset>,
+    reading: &Parses,
 ) -> (
     Vec<(usize, usize, Answer<Option<Checked>>)>,
     Option<(usize, Answer<Described>)>,
@@ -205,7 +247,7 @@ fn visit_entry(
     let parsed = if entry.lenses.is_empty() {
         Ok(None)
     } else {
-        guard::file("rules", &shown, || runner::parse_in(&entry.path, &Java, encoding))
+        guard::file("rules", &shown, || reading.of(&entry.path))
     };
     let checked = entry
         .lenses

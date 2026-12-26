@@ -1,7 +1,7 @@
 //! Numbers for local and anonymous classes (`Outer$1`, `Outer$1Local`), in the order the compiler gives them.
 mod callee;
 
-use crate::engine::nodes::sitter::code_children;
+use crate::engine::nodes::sitter::{code_children, each_child};
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use callee::Callee;
@@ -44,7 +44,7 @@ pub(crate) fn diamond(file: &SourceFile, creation: Node) -> bool {
         .child_by_field_name("type")
         .filter(|written| written.kind() == "generic_type");
     written.is_some_and(|written| {
-        children(written).into_iter().any(|part| {
+        each_child(written).any(|part| {
             part.kind() == "type_arguments" && part.named_child_count() == 0 && file.text_of(part).starts_with('<')
         })
     })
@@ -67,7 +67,7 @@ fn unwrapped(argument: Node) -> Node {
 /// An anonymous class written with `<>`.
 fn inferred_class(file: &SourceFile, written: Node) -> bool {
     written.kind() == "object_creation_expression"
-        && children(written).iter().any(|part| part.kind() == "class_body")
+        && each_child(written).any(|part| part.kind() == "class_body")
         && diamond(file, written)
 }
 
@@ -92,7 +92,7 @@ impl ClassNamer<'_, '_> {
     }
 
     fn inside(&mut self, node: Node, enclosing: &str, top: bool) {
-        for child in children(node) {
+        for child in each_child(node) {
             self.visit(node, child, enclosing, top);
         }
     }
@@ -108,10 +108,10 @@ impl ClassNamer<'_, '_> {
                 continue;
             }
             let written = unwrapped(argument);
-            let parts = children(written);
             if let Some(awaited) = callee.awaited(position, argument).filter(|_| late) {
                 waiting.push((awaited, argument));
             } else if late && inferred_class(self.file, written) {
+                let parts = children(written);
                 self.creation_arguments(written, &parts, enclosing, top);
                 if callee.infers {
                     inferred.push((position, written, parts));
@@ -194,7 +194,7 @@ impl ClassNamer<'_, '_> {
             self.creation_arguments(child, &parts, enclosing, top);
             self.anonymous(child, &parts, enclosing);
         } else if matches!(kind, "object_creation_expression" | "enum_constant")
-            && children(child).iter().any(|part| part.kind() == "class_body")
+            && each_child(child).any(|part| part.kind() == "class_body")
         {
             let parts = children(child);
             let callee = Callee::of(self.file, child);

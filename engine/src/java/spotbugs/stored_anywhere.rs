@@ -5,7 +5,6 @@ use super::values::conditions;
 use super::{Context, fields, nulls};
 use crate::engine::guard;
 use crate::engine::source::{named_children, parent, walk};
-use crate::java::Java;
 use crate::java::types::expr::unwrap;
 use crate::java::types::project::{FieldStores, JavaProject};
 use crate::java::types::scope::{FileScope, Resolver};
@@ -102,7 +101,7 @@ fn merged(files: Vec<Stored>) -> FieldStores {
 /// A store through an unknown class is kept under the class `?`. `(counted)++` changes a field but does not count as
 /// a store into it.
 fn in_file(path: &str, project: &JavaProject, elsewhere: &nulls::Elsewhere) -> Option<Stored> {
-    let file = crate::engine::runner::parse(&path.into(), &Java)?;
+    let file = project.source(path)?;
     let scope = FileScope::of(&file);
     let resolver = Resolver::new(&project.index, &file, &scope);
     let (context, _) = Context::of(&resolver, project, elsewhere, Some(Vec::new()));

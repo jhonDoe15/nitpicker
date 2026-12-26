@@ -189,17 +189,20 @@ family, and a family that repeats one must give the same value. Each family writ
 in the same format, so nothing that reads them changes.
 
 The `java` families are lenses over one visit: each file of their union is outlined once for every lens that needs a
-project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
-tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
-project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
-class path entry is listed and read once for all the lenses that name it (`types::index::entries`): its look-up by
-name and what the class scan learned from its bytes stay with the listing. Each lens looks a name up in the order of
-its own class path, and lenses that name the same entries in the same order share that look-up
-(`types::index::layer`). Lenses
-share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
-lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at least `request::cache::KEPT`),
-so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
-`java-design-facts` (every tree held at once) and `spring-arch` (class files) run after the visit, each as its own
+project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same tree
+(a file the lenses do not list is parsed for it alone). The outline pass keeps up to 32 MB of parsed files for the rules
+(`src/engine/runner/kept.rs`), and for SpotBugs checks that read another file in a run without `--encoding`; any other
+file is parsed again. Each lens keeps its own rules, settings, class path
+and project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
+class path entry is listed and read once for all the lenses that name it (`types::index::entries`): its look-up by name
+and what the class scan learned from its bytes stay with the listing. The families of one request ask the file system
+about an entry once (`types::index::entries::Looked`); the next request asks again. Each lens looks a name up in the
+order of its own class path, and lenses that name the same entries in the same order share that look-up
+(`types::index::layer`). Lenses share a visit only when they read files in the same character set; `java-structure`
+reads UTF-8, so it joins the lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at
+least `request::cache::KEPT`), so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer),
+`java-reuse` (the tree of the raw text), `java-design-facts` (every tree held at once) and `spring-arch` (class files)
+run after the visit, each as its own
 command would. stderr has one line per visit:
 `java-module: <n> files, each outlined once and parsed once for <k> lenses ...`.
 
@@ -240,21 +243,22 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.answer.json`            | session    | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it                                                                                                                                                                                                                       |
 | `finish`                      | the build  | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0                                                                                                                                                                               |
 
-The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, also with a unit
-running, so a build that dies leaves no process behind. A request whose caller ended is dropped while it waits. Once it
-runs, its unit stops before the next file it checks or writes (`src/engine/cancel.rs`), its result is not answered, and
-it holds up neither other units, whatever the budget, nor the end of the session; one that hangs inside a file ends with
-the process. While a unit still waits for another it stays six times as long, since a build can take long
-between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
-keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them, and removes the
-folder when it gives up. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
-and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
-in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
-entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
-the listings and decoded classes of earlier ones. A jar is kept under its canonical path, size and time; a class
-folder under the bytes, the count and the latest time of the files under it, so a folder that the build recompiles
-between two units is listed again. The scheduler and the inbox (`src/engine/session/`) know no language: a kind of
-unit (`session::Units`, here `src/java/module/unit.rs`) says how to estimate, serve and keep what its units share.
+The session lists the folder when its time changed, and every 100 ms in any case. It ends when nothing arrives for
+`--idle-seconds` (600) or the folder is removed, also with a unit running, so a build that dies leaves no process
+behind. A request whose caller ended is dropped while it waits. Once it runs, its unit stops before the next file it
+checks or writes (`src/engine/cancel.rs`), its result is not answered, and it holds up neither other units, whatever the
+budget, nor the end of the session; one that hangs inside a file ends with the process. While a unit still waits for
+another it stays six times as long, since a build can take long between a module's compile and its request. A build that
+writes `finish` waits 30 s for the session; one still serving keeps its folder, and whoever needs its answers (the
+effects read of a Gradle run) waits for them, and removes the folder when it gives up. Each unit runs on a thread and a
+worker pool of its own, so thread caches never cross units, and its files are those of a `java-module` process of its
+own (`tests/java_session.rs` checks the bytes, with units in a shuffled order, several in flight, and two class paths
+that order a shadowed class differently). Class path entries are listed once for the session (`types::index::entries`)
+and kept between units, so later source sets reuse the listings and decoded classes of earlier ones. A jar is kept under
+its canonical path, size and time; a class folder under the bytes, the count and the latest time of the files under it,
+so a folder that the build recompiles between two units is listed again. The scheduler and the inbox
+(`src/engine/session/`) know no language: a kind of unit (`session::Units`, here `src/java/module/unit.rs`) says how to
+estimate, serve and keep what its units share.
 The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine/module/session/`) makes one folder per
 run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
 `java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the

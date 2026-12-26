@@ -226,7 +226,7 @@ pub fn only_spreads_load(context: &Context, node: Node) -> bool {
         return false;
     };
     let local = ancestor(node, &["variable_declarator"]).filter(|_| ancestor(node, &["field_declaration"]).is_none());
-    let Some(declarator) = local.or_else(|| field_named(context, node, &variable)) else {
+    let Some(declarator) = local.or_else(|| field_named(context, node, variable)) else {
         return false;
     };
     let Some(declared) = declarator.child_by_field_name("name") else {
@@ -245,7 +245,7 @@ pub fn only_spreads_load(context: &Context, node: Node) -> bool {
         ),
     };
     let Some(scope) = scope else { return false };
-    every_use(context, scope, &variable, declared, |used| {
+    every_use(context, scope, variable, declared, |used| {
         drawn(context, used).is_some_and(|call| spreads(context, call))
     })
 }
