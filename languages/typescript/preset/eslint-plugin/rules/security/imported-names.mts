@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { moduleBindings } from '../analysis/node/subprocess-bindings.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 import { chainOf } from '../../../../../../shared/traversal.mts';
 import { memberName, staticKey, unwrapped } from './security-values.mts';
@@ -8,7 +7,6 @@ import { memberName, staticKey, unwrapped } from './security-values.mts';
 type ModuleBindings = {
   readonly named: Map<string, string>;
   readonly namespaces: Set<string>;
-  readonly modules: ReadonlySet<string>;
 };
 export type ImportedBinding = { readonly module: string; readonly name: string };
 type MaybeNode = TSESTree.Node | undefined;
@@ -51,6 +49,36 @@ function importEqualsModule(statement: TSESTree.Node): string | undefined {
     statement.moduleReference.type === AST_NODE_TYPES.TSExternalModuleReference
     ? stringValue(statement.moduleReference.expression)
     : undefined;
+}
+
+function addSpecifier(specifier: TSESTree.ImportClause, bindings: ModuleBindings): void {
+  const name = importedNameOf(specifier);
+  if (name === DEFAULT) {
+    bindings.namespaces.add(specifier.local.name);
+  } else {
+    bindings.named.set(specifier.local.name, name);
+  }
+}
+
+function importedNameOf(specifier: TSESTree.ImportClause): string {
+  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
+    return DEFAULT;
+  }
+  const { imported } = specifier;
+  return imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
+}
+
+function addImportBindings(
+  statement: TSESTree.ImportDeclaration,
+  modules: ReadonlySet<string>,
+  bindings: ModuleBindings,
+): void {
+  if (statement.importKind === 'type' || !modules.has(statement.source.value)) {
+    return;
+  }
+  for (const specifier of statement.specifiers) {
+    addSpecifier(specifier, bindings);
+  }
 }
 
 function addPatternBindings(pattern: TSESTree.ObjectPattern, bindings: ModuleBindings): void {
@@ -101,20 +129,11 @@ function addLoadedBindings(
 }
 
 function bindingsOf(program: TSESTree.Program, modules: ReadonlySet<string>): ModuleBindings {
-  const base = moduleBindings(program, modules);
-  const bindings: ModuleBindings = {
-    named: new Map(),
-    namespaces: new Set(base.namespaces),
-    modules,
-  };
-  for (const [local, imported] of base.named) {
-    if (imported === DEFAULT) {
-      bindings.namespaces.add(local);
-    } else {
-      bindings.named.set(local, imported);
-    }
-  }
+  const bindings: ModuleBindings = { named: new Map(), namespaces: new Set() };
   for (const statement of program.body) {
+    if (statement.type === AST_NODE_TYPES.ImportDeclaration) {
+      addImportBindings(statement, modules, bindings);
+    }
     addLoadedBindings(statement, modules, bindings);
   }
   return bindings;

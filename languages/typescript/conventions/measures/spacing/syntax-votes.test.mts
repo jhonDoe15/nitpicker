@@ -18,6 +18,14 @@ const CASES: Record<string, { readonly text: string; readonly votes: readonly st
     text: 'export function f(a: string): void;\nexport function f(a: number): void;\nexport function f(a: unknown): void {\n  run(a);\n}\nfunction g(): void;\nfunction h(): void {\n}\n',
     votes: ['declaration', 'declaration'],
   },
+  nestedOverloads: {
+    text: 'namespace N {\n  function f(a: string): void;\n  function f(a: unknown): void {\n    run(a);\n  }\n}\n',
+    votes: [],
+  },
+  nestedBindings: {
+    text: 'function f() {\n  const a = {\n    b: 1,\n  };\n  run(a);\n}\n',
+    votes: ['multilineBinding'],
+  },
   commented: {
     text: '// one\nconst a = 1;\n// two\nconst b = 2;\n\n/* c */\ntype T = string;\ntype U = T;\n',
     votes: ['declaration', 'declaration with a blank line'],

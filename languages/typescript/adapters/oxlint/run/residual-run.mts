@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { RunEslintCli } from '../../lint-engine/typed/tools.mts';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
-import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
+import { findingsEnvironment } from '../../../../../shared/engine/engine-findings-file.mts';
 import {
   type LintResult,
   type ResidualGroup,
@@ -35,7 +35,7 @@ export async function residualResults(
   const results = lintResultsOf(
     await runEslintCli(files, {
       NITPICKER_DIFF_ESLINT_ONLY_RULES: JSON.stringify(rules),
-      ...(replay === undefined ? {} : { [ENGINE_FINDINGS_FILE]: replay }),
+      ...findingsEnvironment(replay),
     }),
   );
   return results.map((result) => {

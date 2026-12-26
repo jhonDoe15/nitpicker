@@ -62,6 +62,13 @@ function configFor({ id, setting }: RuleLint): Linter.Config[] {
   ];
 }
 
+type SourceFile = { readonly name: string; readonly text: string };
+
+function readFile(project: Project, name: string): SourceFile[] {
+  const text = project.read(name);
+  return text === undefined ? [] : [{ name, text }];
+}
+
 function listedFile(project: Project, name: string, { id, setting }: RuleLint): string {
   const filename = project.absolute(name);
   const settings = engineSettings({
@@ -124,9 +131,8 @@ function engineRows(
   return readEngineFindings(out).filter((row) => !isParseFailure(row));
 }
 
-function messagesOf(project: Project, name: string, lint: RuleLint): LintMessage[] {
-  const text = project.read(name) ?? '';
-  const messages = nitpickerRules.rules[lint.id.replace('nitpicker/', '')]?.meta?.messages ?? {};
+function messagesOf(project: Project, { name, text }: SourceFile, lint: RuleLint): LintMessage[] {
+  const messages = nitpickerRules.rules[lint.id.replace('nitpicker/', '')]?.meta?.messages;
   const messageIdOf = messageIdResolver({ [lint.id]: messages });
   return new Linter({ cwd: project.projectRoot })
     .verify(text, configFor(lint), { filename: project.absolute(name) })
@@ -150,21 +156,27 @@ export function lintRule(
   { ruleId, options = [], typesFor }: LintSettings,
 ): ReadonlyMap<string, readonly LintMessage[]> {
   const lint = { id: `nitpicker/${ruleId}`, setting: ['error', ...options] };
-  const files = names.filter((name) => project.read(name) !== undefined);
+  const files = names.flatMap((name) => readFile(project, name));
   if (files.length === 0) {
     return new Map();
   }
   const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-fix-lint-'));
   try {
-    const lines = files.map((name) => listedFile(project, name, lint));
+    const lines = files.map(({ name }) => listedFile(project, name, lint));
     const findings = withTypes(project, typesFor, (types) =>
       engineRows(directory, lint, { lines, types }),
     );
     const replay = path.join(directory, 'replay.jsonl');
-    const sections = { file: [], ownFile: files, rule: [lint.id], typedFile: [], typedRule: [] };
+    const sections = {
+      file: [],
+      ownFile: files.map(({ name }) => name),
+      rule: [lint.id],
+      typedFile: [],
+      typedRule: [],
+    };
     writtenReplay(replay, { findings, sections }, conditionsHold);
     replayEngineFindingsFrom(replay);
-    return new Map(files.map((name) => [name, messagesOf(project, name, lint)]));
+    return new Map(files.map((file) => [file.name, messagesOf(project, file, lint)]));
   } finally {
     replayEngineFindingsFrom(undefined);
     rmSync(directory, { recursive: true, force: true });

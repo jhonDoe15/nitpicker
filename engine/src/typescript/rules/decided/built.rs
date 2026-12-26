@@ -88,7 +88,7 @@ pub fn any(root: &Built, test: &dyn Fn(&Built) -> bool) -> bool {
     test(root) || root.children.iter().any(|child| any(child, test))
 }
 
-/// `toTerm` of `analysis/logic/estree-terms.mts`, each term with the range of its node.
+/// The term of an expression, each part with the range of its node.
 pub fn to_built(node: Node, source: &str) -> Built {
     let parts = estree::parts(node);
     if estree::is_transparent(node) {

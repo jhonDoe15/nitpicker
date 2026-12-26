@@ -26,7 +26,7 @@ export function term(kind: string, value?: string, children: Term[] = []): Term 
   return { kind, value, children, range: undefined };
 }
 
-export function withRange(node: Term, range: Range | undefined): Term {
+function withRange(node: Term, range: Range | undefined): Term {
   return { ...node, range };
 }
 
