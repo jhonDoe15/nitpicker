@@ -136,7 +136,8 @@ unless `CARGO_TARGET_DIR` is a relative path: it starts at the project, so keep 
 `.gitignore`. Each project has its own folder there, named after the project's path and not after the
 temporary checkout a comparison run analyzes, so the dependencies build in the first run and are
 reused in the next ones. The members of a workspace share one folder for the clippy build and one for
-the test build, and so do the merge base and head, so what they have in common builds once.
+the test build, and so do the merge base and head, so what they have in common builds once. Each
+member that a change touches has a folder of its own for mutation testing.
 
 - The workspace members build again in each comparison run. Cargo decides freshness by file times,
   and could otherwise replay the diagnostics or the coverage of an earlier checkout.
@@ -424,6 +425,8 @@ error.
 The `mutation` analyzer runs after `rust-tests`, on head only: `cargo mutants --in-diff` with the
 diff from the merge base, so only the lines the change added or edited are mutated (every line
 when there is no base). cargo-mutants copies the project and runs the tests against each mutant.
+The dependencies it built stay in the cache folder for the next run, except with
+`CARGO_MUTANTS_JOBS`, where copies that build at the same time keep their own.
 A mutant no test catches is `mutation/mutant-survived`, a mutant whose tests time out is
 `mutation/mutant-timeout` (a note, not a failure), and when the tests already fail without a mutant one
 `mutation/mutation-skipped` note says so. cargo-mutants does not tell an uncovered mutant from a

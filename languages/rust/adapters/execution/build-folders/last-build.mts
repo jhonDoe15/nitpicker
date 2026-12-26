@@ -4,10 +4,9 @@ import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { parseJson, textsOf } from '../../../../../shared/values/readers.mts';
 import type { CargoWorkspace } from '../../rust-types.mts';
 
-const BUILD_FOLDER = 'llvm-cov-target';
 const TEST_FILES = 'tmp';
 const OWNER_ONLY = 0o700;
-const MEMBERS_FILE = 'workspace-members.json';
+const MEMBERS_FILE = 'members.json';
 
 function foldersIn(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true })
@@ -35,11 +34,10 @@ function removeTestFiles(build: string): void {
   }
 }
 
-export function forgetLastBuild(targetDirectory: string, { packages }: CargoWorkspace): void {
-  const membersFile = path.join(targetDirectory, MEMBERS_FILE);
+export function forgetLastBuild(build: string, { packages }: CargoWorkspace): void {
+  const membersFile = `${build}-${MEMBERS_FILE}`;
   const members = packages.map(({ name }) => name);
   const last = valueOr(() => textsOf(parseJson(readFileSync(membersFile, 'utf8'))), []);
-  const build = path.join(targetDirectory, BUILD_FOLDER);
   if (existsSync(build)) {
     removeTestFiles(build);
   }

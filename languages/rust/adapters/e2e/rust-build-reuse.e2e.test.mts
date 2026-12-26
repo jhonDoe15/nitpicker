@@ -191,6 +191,21 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     expect(builtDependencies(own)).toEqual(built);
   });
 
+  it('share the dependencies of the mutation testing, and mutate their own code', () => {
+    const own = project();
+    const survivors = (root: string) =>
+      new Set(analyze(own, root, { part: 'mutation' }).filter((row) => row.includes('lookup')));
+
+    const untested = survivors(checkout(UNTESTED_LOOKUP));
+    const built = builtDependencies(own);
+    const tested = survivors(checkedOutEarlier(TESTED_LOOKUP));
+
+    expect([...untested]).toEqual(['mutation/mutant-survived src/lookup.rs']);
+    expect([...tested]).toEqual([]);
+    expect(built.size).toBe(1);
+    expect(builtDependencies(own)).toEqual(built);
+  });
+
   it('stay apart when the project builds on a package outside its workspace', () => {
     const own = project();
     function withHelper(helper: string): string {
