@@ -217,55 +217,13 @@ impl<I: Interpreter> Analyzer<'_, I> {
     /// One round of the main loop of `Analyzer.analyze` for the node at `index`.
     fn step(&mut self, index: usize, returns: Option<&I::Value>, kinds: &[String]) -> Analysed<()> {
         let code = self.code;
-        let mut current = self.frames[index]
-            .clone()
-            .ok_or(Unanalyzable("queued node without a frame"))?;
+        let before = self.frames[index].clone();
+        let mut current = before.ok_or(Unanalyzable("queued node without a frame"))?;
         let mut subroutine = self.subroutines[index].clone();
         match &code.nodes[index] {
             Node::Insn(insn) => {
                 current.execute(index, insn, self.interpreter, returns)?;
-                match &insn.operand {
-                    Operand::Jump(target) if insn.opcode == JSR => {
-                        let called = Subroutine::new(Some(*target), usize::from(code.max_locals), Some(index as u32));
-                        self.merge(*target as usize, &current, Some(&called))?;
-                    }
-                    Operand::Jump(target) => {
-                        if insn.opcode != GOTO {
-                            self.merge(index + 1, &current, subroutine.as_ref())?;
-                        }
-                        self.merge(*target as usize, &current, subroutine.as_ref())?;
-                    }
-                    Operand::Switch(switch) => {
-                        self.merge(switch.default as usize, &current, subroutine.as_ref())?;
-                        for target in &switch.targets {
-                            self.merge(*target as usize, &current, subroutine.as_ref())?;
-                        }
-                    }
-                    _ if insn.opcode == RET => {
-                        let Some(returning) = &subroutine else {
-                            return Err(Unanalyzable("RET instruction outside of a subroutine"));
-                        };
-                        for caller in &returning.callers {
-                            self.merge_after_ret(*caller as usize, &mut current, &returning.locals_used)?;
-                        }
-                    }
-                    _ if insn.opcode != ATHROW && !(IRETURN..=RETURN).contains(&insn.opcode) => {
-                        if let Some(subroutine) = &mut subroutine {
-                            match insn.operand {
-                                Operand::Var(var) => {
-                                    let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
-                                    subroutine.uses(usize::from(var), wide)?;
-                                }
-                                Operand::Iinc { var, .. } if insn.opcode == IINC => {
-                                    subroutine.uses(usize::from(var), false)?;
-                                }
-                                _ => {}
-                            }
-                        }
-                        self.merge(index + 1, &current, subroutine.as_ref())?;
-                    }
-                    _ => {}
-                }
+                self.follow(index, insn, &mut current, &mut subroutine)?;
             }
             _ => self.merge(index + 1, &current, subroutine.as_ref())?,
         }
@@ -285,5 +243,59 @@ impl<I: Interpreter> Analyzer<'_, I> {
             self.merge(block.handler as usize, &handler, subroutine.as_ref())?;
         }
         Ok(())
+    }
+
+    /// Merges the frame after an instruction into the nodes control goes to from it.
+    fn follow(
+        &mut self,
+        index: usize,
+        insn: &Insn,
+        current: &mut Frame<I::Value>,
+        subroutine: &mut Option<Subroutine>,
+    ) -> Analysed<()> {
+        match &insn.operand {
+            Operand::Jump(target) if insn.opcode == JSR => {
+                let max_locals = usize::from(self.code.max_locals);
+                let called = Subroutine::new(Some(*target), max_locals, Some(index as u32));
+                self.merge(*target as usize, current, Some(&called))?;
+            }
+            Operand::Jump(target) => {
+                if insn.opcode != GOTO {
+                    self.merge(index + 1, current, subroutine.as_ref())?;
+                }
+                self.merge(*target as usize, current, subroutine.as_ref())?;
+            }
+            Operand::Switch(switch) => {
+                for target in std::iter::once(&switch.default).chain(&switch.targets) {
+                    self.merge(*target as usize, current, subroutine.as_ref())?;
+                }
+            }
+            _ if insn.opcode == RET => {
+                let outside = Unanalyzable("RET instruction outside of a subroutine");
+                let returning = subroutine.as_ref().ok_or(outside)?;
+                for caller in &returning.callers {
+                    self.merge_after_ret(*caller as usize, current, &returning.locals_used)?;
+                }
+            }
+            _ if insn.opcode != ATHROW && !(IRETURN..=RETURN).contains(&insn.opcode) => {
+                if let Some(subroutine) = subroutine {
+                    uses(subroutine, insn)?;
+                }
+                self.merge(index + 1, current, subroutine.as_ref())?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+fn uses(subroutine: &mut Subroutine, insn: &Insn) -> Analysed<()> {
+    match insn.operand {
+        Operand::Var(var) => {
+            let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
+            subroutine.uses(usize::from(var), wide)
+        }
+        Operand::Iinc { var, .. } if insn.opcode == IINC => subroutine.uses(usize::from(var), false),
+        _ => Ok(()),
     }
 }

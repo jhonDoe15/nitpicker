@@ -95,7 +95,21 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
         at += 8;
     }
     let tables = attributes(pool, at + 2, options, &mut labels)?;
-    emit(pool, start, decoded, tables, options, &mut labels, &mut code)?;
+    if let Some(map) = &tables.stack_map {
+        map.uninitialized_labels(pool, start, &mut labels)?;
+    }
+    let variables_at = (tables.variables, tables.variable_types);
+    let mut emitter = Emitter {
+        pool,
+        labels: &mut labels,
+        nodes: &mut code.nodes,
+        lines: tables.lines.into_iter().filter(|_| !options.skip_debug).peekable(),
+        stack_map: tables.stack_map,
+    };
+    emitter.emit(decoded)?;
+    if let (Some(table), types) = variables_at {
+        code.locals = variables(pool, table, types)?;
+    }
     resolve(&mut code, &labels)?;
     Ok(code)
 }
@@ -140,65 +154,60 @@ fn attributes(pool: &Pool, at: usize, options: Options, labels: &mut Labels) -> 
 }
 
 /// The second pass of `readCode`: for each instruction its label and lines, then its frames, then the instruction.
-fn emit(
-    pool: &Pool,
-    start: usize,
-    decoded: Vec<(usize, super::Insn)>,
-    mut tables: Tables,
-    options: Options,
-    labels: &mut Labels,
-    code: &mut Code,
-) -> Read<()> {
-    if let Some(map) = &tables.stack_map {
-        map.uninitialized_labels(pool, start, labels)?;
-    }
-    let mut next_line = 0;
-    for (offset, insn) in decoded {
-        if labels.nodes[offset].is_some() {
-            let label = code.nodes.len() as u32;
-            labels.nodes[offset] = Some(label);
-            code.nodes.push(Node::Label);
-            while next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) < offset {
-                next_line += 1;
+struct Emitter<'a, L: Iterator<Item = (u16, u16)>> {
+    pool: &'a Pool<'a>,
+    labels: &'a mut Labels,
+    nodes: &'a mut Vec<Node>,
+    lines: std::iter::Peekable<L>,
+    stack_map: Option<StackMap>,
+}
+
+impl<L: Iterator<Item = (u16, u16)>> Emitter<'_, L> {
+    fn emit(&mut self, decoded: Vec<(usize, super::Insn)>) -> Read<()> {
+        for (offset, insn) in decoded {
+            if self.labels.nodes[offset].is_some() {
+                self.label(offset);
             }
-            let mut lined = false;
-            while !options.skip_debug
-                && next_line < tables.lines.len()
-                && usize::from(tables.lines[next_line].0) == offset
-            {
-                let line = tables.lines[next_line].1;
-                lined |= line != 0;
-                if lined {
-                    code.nodes.push(Node::Line { line, start: label });
-                }
-                next_line += 1;
+            self.frames(offset)?;
+            self.nodes.push(Node::Insn(insn));
+        }
+        let end = self.labels.code_length();
+        if self.labels.nodes[end].is_some() {
+            self.labels.nodes[end] = Some(self.nodes.len() as u32);
+            self.nodes.push(Node::Label);
+        }
+        Ok(())
+    }
+
+    /// The label at an offset, then its lines from the first that is not zero on.
+    fn label(&mut self, offset: usize) {
+        let start = self.nodes.len() as u32;
+        self.labels.nodes[offset] = Some(start);
+        self.nodes.push(Node::Label);
+        while self.lines.next_if(|(at, _)| usize::from(*at) < offset).is_some() {}
+        let mut lined = false;
+        while let Some((_, line)) = self.lines.next_if(|(at, _)| usize::from(*at) == offset) {
+            lined |= line != 0;
+            if lined {
+                self.nodes.push(Node::Line { line, start });
             }
         }
-        while let Some(map) = tables
-            .stack_map
-            .as_mut()
-            .filter(|map| map.offset == offset as i64 || map.offset == -1)
-        {
+    }
+
+    fn frames(&mut self, offset: usize) -> Read<()> {
+        let due = |map: &&mut StackMap| map.offset == offset as i64 || map.offset == -1;
+        while let Some(map) = self.stack_map.as_mut().filter(due) {
             if map.offset != -1 {
-                code.nodes.push(Node::Frame { kind: map.kind() });
+                self.nodes.push(Node::Frame { kind: map.kind() });
             }
             if map.exhausted() {
-                tables.stack_map = None;
+                self.stack_map = None;
             } else {
-                map.advance(pool, labels)?;
+                map.advance(self.pool, self.labels)?;
             }
         }
-        code.nodes.push(Node::Insn(insn));
+        Ok(())
     }
-    let end = labels.code_length();
-    if labels.nodes[end].is_some() {
-        labels.nodes[end] = Some(code.nodes.len() as u32);
-        code.nodes.push(Node::Label);
-    }
-    if let Some(table) = tables.variables {
-        code.locals = variables(pool, table, tables.variable_types)?;
-    }
-    Ok(())
 }
 
 /// The `LocalVariableTable` entries; the signature comes from the last matching `LocalVariableTypeTable` entry.
