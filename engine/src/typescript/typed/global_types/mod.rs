@@ -1,4 +1,5 @@
 //! Whether a type check has to ask for global diagnostics, which makes the compiler check every file of the program.
+use crate::typescript::support::kept::Kept;
 use crate::typescript::with_parsed;
 use oxc_ast::ast::VariableDeclaration;
 use oxc_ast_visit::Visit;
@@ -55,6 +56,8 @@ pub(super) fn decoded(bytes: &[u8]) -> String {
     }
 }
 
+static KEPT: Kept<bool> = Kept::new();
+
 struct Using(bool);
 
 impl<'a> Visit<'a> for Using {
@@ -67,8 +70,12 @@ impl<'a> Visit<'a> for Using {
 /// Whether the file declares a `using`; a file that cannot be read or parsed counts as one that does. The keyword
 /// cannot be written with escapes, so a text without the word is not parsed.
 pub(super) fn declares_using(file: &str) -> bool {
-    let Ok(bytes) = std::fs::read(file) else { return true };
-    let text = decoded(&bytes);
+    KEPT.of(file, || std::fs::read(file).ok().map(|bytes| holds_using(file, &bytes)))
+        .unwrap_or(true)
+}
+
+fn holds_using(file: &str, bytes: &[u8]) -> bool {
+    let text = decoded(bytes);
     text.contains("using")
         && with_parsed(file, &text, |parsed| {
             let mut using = Using(false);

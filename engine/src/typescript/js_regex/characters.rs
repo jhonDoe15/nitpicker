@@ -2,6 +2,7 @@
 //! the `Canonicalize` of the specification, with and without the `u` or `v` flag.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
 /// Simple case foldings that upper then lower case do not reach.
@@ -10,9 +11,13 @@ const FOLDINGS: [(u32, u32); 3] = [(0x1fd3, 0x390), (0x1fe3, 0x3b0), (0xfb05, 0x
 /// For each canonical character, the other characters with the same canonical form.
 type Orbits = HashMap<u32, Vec<u32>>;
 
+/// Where every character with another canonical form is: outside them are the ideographs, the Hangul syllables, the
+/// private use areas and the planes without letters that have a case.
+const CASED: [RangeInclusive<u32>; 4] = [0..=0x2fff, 0xa000..=0xabff, 0xf900..=0xffff, 0x10000..=0x1ffff];
+
 fn orbits(unicode: bool) -> Orbits {
     let mut found: Orbits = HashMap::new();
-    for code in 0..=0x10ffff {
+    for code in CASED.into_iter().flatten() {
         let key = canonical(code, unicode);
         if key != code {
             found.entry(key).or_default().push(code);
@@ -95,4 +100,20 @@ pub fn is_word(code: u32, unicode_ignore_case: bool) -> bool {
 
 pub fn is_line_terminator(code: u32) -> bool {
     matches!(code, 0x0a | 0x0d | 0x2028 | 0x2029)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CASED, canonical};
+
+    #[test]
+    fn every_character_with_another_canonical_form_is_in_a_cased_range() {
+        for code in (0..=0x10ffff).filter(|code| !CASED.iter().any(|range| range.contains(code))) {
+            assert_eq!(
+                (canonical(code, true), canonical(code, false)),
+                (code, code),
+                "{code:x}"
+            );
+        }
+    }
 }

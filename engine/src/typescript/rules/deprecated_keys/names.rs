@@ -2,9 +2,10 @@
 //! asked about object literals with such a key. A name this misses leaves a report in place, and one too many
 //! costs a question. The compiler's own libraries are left out: their unions are not written as object literals.
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::support::kept::Kept;
 use regex::bytes::Regex;
 use std::collections::HashSet;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 /// The rest of the comment, further comments, and what stands before the `:`, `(` or `=` of the declaration.
 static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
@@ -12,6 +13,8 @@ static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static WORD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""([^"\n]+)"|'([^'\n]+)'|([\p{ID_Continue}$]+)"#).expect("pattern"));
+
+static KEPT: Kept<Arc<[String]>> = Kept::new();
 
 #[derive(Default)]
 pub struct Names {
@@ -38,6 +41,11 @@ fn names_in(text: &[u8]) -> impl Iterator<Item = String> + '_ {
         .map(|word| String::from_utf8_lossy(word.as_bytes()).into_owned())
 }
 
+fn names_of(file: &str) -> Arc<[String]> {
+    KEPT.of(file, || Some(names_in(&std::fs::read(file).ok()?).collect()))
+        .unwrap_or_default()
+}
+
 impl Names {
     pub fn read(&mut self, types: &Types) {
         if self.read {
@@ -45,8 +53,7 @@ impl Names {
         }
         self.read = true;
         for file in types.session.files.iter().filter(|file| !is_library(file)) {
-            let text = std::fs::read(file).unwrap_or_default();
-            self.found.extend(names_in(&text));
+            self.found.extend(names_of(file).iter().cloned());
         }
     }
 

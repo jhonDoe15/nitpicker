@@ -14,7 +14,7 @@ use oxc_ast::ast::Program;
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
-use table::{Field, NONE, NodeData, Table};
+use table::{NONE, NodeData, Table};
 use text::{kept_unescape, unescape_utf16};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -165,8 +165,7 @@ impl<'v> Node<'v> {
     }
 
     pub fn kind(&self) -> &'v str {
-        let (start, end) = self.data().kind;
-        self.view.slice(start, end)
+        self.data().kind
     }
 
     pub fn is(&self, kind: &str) -> bool {
@@ -190,6 +189,7 @@ impl<'v> Node<'v> {
         std::iter::successors(self.parent(), Node::parent)
     }
 
+    #[inline]
     pub fn get(&self, key: &str) -> Value {
         let (start, end) = self.data().fields;
         self.view.table.fields[start as usize..end as usize]
@@ -215,6 +215,7 @@ impl<'v> Node<'v> {
         )
     }
 
+    #[inline]
     pub fn has(&self, key: &str) -> bool {
         let (start, end) = self.data().fields;
         self.view.table.fields[start as usize..end as usize]
@@ -223,6 +224,7 @@ impl<'v> Node<'v> {
     }
 
     /// The field when it is a node with a type.
+    #[inline]
     pub fn node(&self, key: &str) -> Option<Node<'v>> {
         match self.get(key) {
             Value::Node(index) => Some(self.view.at(index)).filter(|node| !node.kind().is_empty()),
@@ -246,10 +248,12 @@ impl<'v> Node<'v> {
         self.list(key).into_iter().flatten().collect()
     }
 
+    #[inline]
     pub fn text(&self, key: &str) -> Option<Cow<'v, str>> {
         self.view.text(self.get(key))
     }
 
+    #[inline]
     pub fn flag(&self, key: &str) -> bool {
         self.get(key) == Value::Bool(true)
     }
@@ -258,22 +262,15 @@ impl<'v> Node<'v> {
     /// order of typescript-estree's nodes (fields sorted by name, lists in order). oxc emits fields in its own order,
     /// so a rule that reports the first node found must walk this order to pick the node its JS original picks.
     pub fn children(&self) -> Vec<Node<'v>> {
-        let (start, end) = self.data().fields;
-        let mut fields: Vec<&Field> = self.view.table.fields[start as usize..end as usize].iter().collect();
-        fields.sort_by_key(|field| field.key);
-        let mut found = Vec::new();
-        for field in fields {
-            match field.value {
-                Value::Node(index) => found.push(self.view.at(index)),
-                Value::List(..) => found.extend(self.view.items(field.value).iter().filter_map(|item| match item {
-                    Value::Node(index) => Some(self.view.at(*index)),
-                    _ => None,
-                })),
-                _ => {}
-            }
-        }
-        found.retain(|node| !node.kind().is_empty());
-        found
+        self.held().collect()
+    }
+
+    fn held(&self) -> impl DoubleEndedIterator<Item = Node<'v>> + use<'v> {
+        let (start, end) = self.data().children;
+        let view = self.view;
+        view.table.children[start as usize..end as usize]
+            .iter()
+            .map(move |index| view.at(*index))
     }
 
     /// The node and everything under it, parents before children, in `children` order.
@@ -282,7 +279,7 @@ impl<'v> Node<'v> {
         let mut pending = vec![*self];
         while let Some(node) = pending.pop() {
             found.push(node);
-            pending.extend(node.children().into_iter().rev());
+            pending.extend(node.held().rev());
         }
         found
     }
@@ -306,6 +303,7 @@ impl<'v> Node<'v> {
     }
 
     /// `nameOf` of the ESLint helpers: the `name` of any node that has one as a string.
+    #[inline]
     pub fn name(&self) -> Option<Cow<'v, str>> {
         self.text("name")
     }

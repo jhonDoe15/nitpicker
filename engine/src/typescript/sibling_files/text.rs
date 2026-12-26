@@ -2,29 +2,32 @@
 //! `String.prototype.replace` with a string pattern, and `path.posix.matchesGlob` for the globs it can match.
 use std::cmp::Ordering;
 
-/// JavaScript's default sort order: UTF-16 code units.
+/// JavaScript's default sort order: UTF-16 code units. An ASCII text sorts the same by its bytes.
 pub fn utf16_order(left: &str, right: &str) -> Ordering {
+    if left.is_ascii() || right.is_ascii() {
+        return left.cmp(right);
+    }
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
 /// `path.resolve(base, specifier)` for an absolute `base`: no trailing slash, `.` and `..` folded.
 pub fn resolve(base: &str, specifier: &str) -> String {
-    let joined = if specifier.starts_with('/') {
-        specifier.to_string()
-    } else {
-        format!("{base}/{specifier}")
-    };
-    let mut parts: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
+    let base = if specifier.starts_with('/') { "" } else { base };
+    let mut path = String::with_capacity(base.len() + specifier.len() + 1);
+    for part in base.split('/').chain(specifier.split('/')) {
         match part {
             "" | "." => {}
-            ".." => {
-                parts.pop();
+            ".." => path.truncate(path.rfind('/').unwrap_or(0)),
+            other => {
+                path.push('/');
+                path.push_str(other);
             }
-            other => parts.push(other),
         }
     }
-    format!("/{}", parts.join("/"))
+    if path.is_empty() {
+        path.push('/');
+    }
+    path
 }
 
 pub fn dirname(path: &str) -> &str {
@@ -37,16 +40,15 @@ pub fn dirname(path: &str) -> &str {
 
 /// `path.relative(from, to)` for two resolved absolute paths, with `/` between segments.
 pub fn relative(from: &str, to: &str) -> String {
-    let split = |path: &'_ str| -> Vec<String> {
-        path.split('/')
-            .filter(|part| !part.is_empty())
-            .map(String::from)
-            .collect()
-    };
-    let (from, to) = (split(from), split(to));
-    let shared = from.iter().zip(&to).take_while(|(left, right)| left == right).count();
-    let ups = std::iter::repeat_n("..".to_string(), from.len() - shared);
-    ups.chain(to[shared..].iter().cloned()).collect::<Vec<_>>().join("/")
+    fn parts(path: &str) -> impl Iterator<Item = &str> {
+        path.split('/').filter(|part| !part.is_empty())
+    }
+    let shared = parts(from)
+        .zip(parts(to))
+        .take_while(|(left, right)| left == right)
+        .count();
+    let ups = std::iter::repeat_n("..", parts(from).count() - shared);
+    ups.chain(parts(to).skip(shared)).collect::<Vec<&str>>().join("/")
 }
 
 /// `target.replace('*', middle)`: the first `*` only, with the `$` patterns of a replacement string.

@@ -1,8 +1,9 @@
 use super::reach::{Package, Resolution, relevant_files};
+use super::scans::scans_of;
 use super::text::{glob_is_supported, glob_matches, relative, replace_first_star, resolve};
 use super::walk::Walk;
 use crate::typescript::import_scan::Scanned;
-use std::collections::HashMap;
+use std::sync::Arc;
 
 #[test]
 fn matches_globs_like_node() {
@@ -94,14 +95,15 @@ fn follows_names_aliases_relative_paths_and_reexports() {
     ]
     .map(String::from)
     .to_vec();
-    let scans = HashMap::from([
-        (files[0].clone(), scan(&["app/thing"], true)),
-        (files[1].clone(), scan(&["@w/core"], false)),
-        (files[2].clone(), scan(&["~app/deep"], true)),
-        (files[3].clone(), scan(&["../app/src/q"], false)),
-        (files[4].clone(), scan(&["app2"], false)),
-        (files[5].clone(), scan(&["ui/n"], false)),
-    ]);
+    let scans = [
+        scan(&["app/thing"], true),
+        scan(&["@w/core"], false),
+        scan(&["~app/deep"], true),
+        scan(&["../app/src/q"], false),
+        scan(&["app2"], false),
+        scan(&["ui/n"], false),
+    ]
+    .map(|scan| Some(Arc::new(scan)));
     assert_eq!(
         relevant_files(&resolution, &files, &scans),
         [
@@ -111,6 +113,63 @@ fn follows_names_aliases_relative_paths_and_reexports() {
             "/w/lib/x.ts",
             "/w/lib/z.ts"
         ]
+    );
+}
+
+#[test]
+fn leads_a_path_to_the_closest_package_and_a_name_to_the_longest_match() {
+    let package = |dir: &str, name: &str| Package {
+        dir: dir.into(),
+        name: name.into(),
+    };
+    let packages = [
+        package("/w/app", "app"),
+        package("/w/core", "@w/core"),
+        package("/w/core/sub", "@w/core/sub"),
+        package("/w/twin", "@w/core"),
+    ];
+    let aliases = [
+        ("ab*b".to_string(), vec!["/w/app/*".to_string()]),
+        ("zz".to_string(), vec!["/w/core".to_string()]),
+    ];
+    let files = ["/w/lib/a.ts".to_string()];
+    let reached = |project: &str, name: &str| {
+        let resolution = Resolution {
+            project_root: project,
+            packages: &packages,
+            aliases: &aliases,
+            base_url: None,
+        };
+        !relevant_files(&resolution, &files, &[Some(Arc::new(scan(&[name], false)))]).is_empty()
+    };
+    let cases = [
+        ("/w/core/sub", "@w/core/sub/x", true),
+        ("/w/core/sub", "../core/sub", true),
+        ("/w/core/sub", "../core/subs", false),
+        ("/w/core/sub", "@w/core/subs", false),
+        ("/w/twin", "@w/core", false),
+        ("/w/app", "abb", true),
+        ("/w/app", "ab", true),
+        ("/w/core", "zz", true),
+        ("/w/core", "zzz", false),
+        ("/w/app", "/w/app/x", false),
+        ("/w/app", "../../../w/app/./x/", true),
+    ];
+    for (project, name, expected) in cases {
+        assert_eq!(reached(project, name), expected, "{name} in {project}");
+    }
+    assert!(
+        relevant_files(
+            &Resolution {
+                project_root: "/w/app",
+                packages: &packages,
+                aliases: &[],
+                base_url: None
+            },
+            &files,
+            &[None]
+        )
+        .is_empty()
     );
 }
 
@@ -192,4 +251,67 @@ fn skips_the_report_folder_of_a_package_but_not_a_folder_that_only_shares_its_na
     std::fs::remove_dir_all(root).unwrap();
     let expected = ["own", "src"].map(|folder| format!("{sibling}/{folder}/reports/quality/a.ts"));
     assert_eq!(found, expected);
+}
+
+#[test]
+fn takes_the_recorded_scan_of_an_unchanged_file_and_reads_the_others() {
+    let root = std::env::temp_dir().join(format!("sibling-scans-{}", std::process::id()));
+    let folder = root.join("scans");
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut lines = Vec::new();
+    let mut files = Vec::new();
+    let mut written = |name: &str, line: &dyn Fn(&str, &str) -> String| {
+        let file = root.join(name);
+        std::fs::write(&file, "import 'read';").unwrap();
+        let time = file.metadata().unwrap().modified().unwrap();
+        let time = time.duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let file = file.to_string_lossy().to_string();
+        lines.push(line(&file, &time.to_string()));
+        files.push(file);
+    };
+    written("kept.ts", &|file, time| {
+        format!(r#"{{"file":"{file}","size":14,"mtime":"{time}","imports":["a","\u0062\"c"],"reexports":true}}"#)
+    });
+    written("other-size.ts", &|file, time| {
+        format!(r#"{{"file":"{file}","size":15,"mtime":"{time}","imports":["a"],"reexports":true}}"#)
+    });
+    written("gone.ts", &|_, _| String::new());
+    written("other-time.ts", &|file, time| {
+        format!(r#"{{"file":"{file}","size":14,"mtime":"{time}0","imports":["a"],"reexports":true}}"#)
+    });
+    written("no-time.ts", &|file, _| {
+        format!(r#"{{"file":"{file}","size":14,"imports":["a"],"reexports":true}}"#)
+    });
+    written("odd-names.ts", &|file, time| {
+        format!(r#"{{"file":"{file}","size":14,"mtime":"{time}","imports":[1,"a"]}}"#)
+    });
+    written("list.ts", &|file, time| format!(r#"["{file}",14,"{time}",["a"],true]"#));
+    written("cut.ts", &|file, time| {
+        format!(r#"{{"file":"{file}","size":14,"mtime":"{time}","#)
+    });
+    std::fs::remove_file(&files[2]).unwrap();
+    std::fs::write(folder.join("one.jsonl"), lines.join("\n")).unwrap();
+    let imports_of = |folder| -> Vec<Option<(String, bool)>> {
+        let scans = scans_of(&files, folder).unwrap();
+        let shown = scans
+            .iter()
+            .map(|scan| scan.as_ref().map(|scan| (scan.imports.join(" "), scan.reexports)));
+        shown.collect()
+    };
+    let read = || Some(("read".to_string(), false));
+    let expected = vec![
+        Some(("a b\"c".to_string(), true)),
+        read(),
+        None,
+        read(),
+        read(),
+        Some(("a".to_string(), false)),
+        read(),
+        read(),
+    ];
+    assert_eq!(imports_of(Some(&folder)), expected);
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+    assert_eq!(imports_of(Some(&folder)), expected);
+    assert_eq!(imports_of(None)[0], read());
+    std::fs::remove_dir_all(root).unwrap();
 }

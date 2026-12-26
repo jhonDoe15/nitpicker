@@ -76,13 +76,13 @@ pub fn referenced_function(types: &mut Types, node: &At) -> Option<At> {
 }
 
 impl State {
-    /// The run's test sources, read from the first file that names the listing: a file whose settings name
+    /// The run's test sources, from the first file that names the listing: a file whose settings name
     /// none leaves the next file free to name it, and the index it builds is not kept for the run.
     pub fn with_tests(&mut self, path: Option<&str>) -> Option<Rc<TestSources>> {
         if self.tests.is_none()
             && let Some(path) = path
         {
-            self.tests = Some(Rc::new(TestSources::read(path).unwrap_or_default()));
+            self.tests = Some(Rc::new(TestSources::at(path)));
         }
         self.tests.clone()
     }
