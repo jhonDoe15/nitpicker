@@ -248,7 +248,7 @@ impl<'t> Node<'t> {
 
     #[inline]
     pub fn child_by_field_name(&self, name: &str) -> Option<Node<'t>> {
-        self.in_field(|field| self.tree.grammar.field(field) == name)
+        self.in_field(self.tree.grammar.field_is(name))
     }
 
     pub fn field_name_for_child(&self, index: u32) -> Option<&'static str> {

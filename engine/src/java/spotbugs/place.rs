@@ -2,7 +2,8 @@
 //! (`function`), a field (`member`), a local variable (`variable`, `method#name`, `#?` for a value without one) or a
 //! class (`type`). A place may end in `@class`: the SARIF name then drops the package when it is that class's package.
 use super::{Context, names};
-use crate::engine::source::{ancestor, children, parent};
+use crate::engine::nodes::sitter::each_child;
+use crate::engine::source::{ancestor, parent};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -132,12 +133,10 @@ pub fn methods(context: &Context, node: Node) -> Vec<String> {
 
 /// The members of a class body, with those after an enum's constants in place of the part that holds them.
 pub fn members(body: Node) -> Vec<Node> {
-    let after = children(body)
-        .into_iter()
+    let after = each_child(body)
         .filter(|part| part.kind() == "enum_body_declarations")
-        .flat_map(children);
-    children(body)
-        .into_iter()
+        .flat_map(each_child);
+    each_child(body)
         .filter(|part| part.kind() != "enum_body_declarations")
         .chain(after)
         .collect()

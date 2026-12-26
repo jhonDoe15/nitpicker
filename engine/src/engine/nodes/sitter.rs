@@ -1,12 +1,17 @@
 //! Navigation questions about tree-sitter nodes that rules of every grammar ask.
-use crate::engine::source::{SourceFile, named_children, parent};
+use crate::engine::source::{SourceFile, parent};
 use std::hash::{Hash, Hasher};
 use tree_sitter::Node;
 
+/// The children one after another, for a caller that needs no list of them.
+pub fn each_child(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+    node.children(&mut node.walk())
+}
+
 /// The named children that are code: comments left out.
 pub fn code_children(node: Node) -> Vec<Node> {
-    named_children(node)
-        .into_iter()
+    each_child(node)
+        .filter(Node::is_named)
         .filter(|part| !part.kind().ends_with("comment"))
         .collect()
 }
