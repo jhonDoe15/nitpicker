@@ -46,8 +46,12 @@ const DYNAMIC_PROPERTIES: &str = "org.springframework.test.context.DynamicProper
 pub type TestClasses = HashMap<String, CompiledClass>;
 
 pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &mut Vec<Found>) {
+    let holders = nested_holders(classes, unit);
     for (name, class) in unit {
-        if is_concrete_class(class) && !is_fixture(classes, unit, class) && starts_context(classes, unit, name) {
+        if is_concrete_class(class)
+            && !is_fixture(classes, unit, &holders, (name, class))
+            && starts_context(classes, unit, name)
+        {
             add(sink, classes, unit, PLACEMENT, name);
         }
     }
@@ -60,23 +64,46 @@ pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &
     }
 }
 
-fn is_fixture(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
-    class.outer.is_some() && !classes.meta_in(&class.annotations, NESTED) && !has_tests(classes, tests, class)
+/// The classes a `@Nested` class of the group is declared in.
+fn nested_holders<'a>(classes: &Classes, tests: &'a TestClasses) -> HashSet<&'a str> {
+    tests
+        .values()
+        .filter_map(|nested| Some((nested.outer.as_deref()?, &nested.annotations)))
+        .filter(|(_, annotations)| classes.meta_in(annotations, NESTED))
+        .map(|(outer, _)| outer)
+        .collect()
+}
+
+fn is_fixture<'a>(
+    classes: &'a Classes,
+    tests: &'a TestClasses,
+    holders: &HashSet<&str>,
+    (name, class): (&'a str, &'a CompiledClass),
+) -> bool {
+    class.outer.is_some()
+        && !classes.meta_in(&class.annotations, NESTED)
+        && !has_tests(classes, tests, holders, (name, class))
 }
 
 /// Test methods or fields of the class, its superclasses or interfaces, or a `@Nested` class inside one of them.
-fn has_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
-    let mut pending = vec![class];
+fn has_tests<'a>(
+    classes: &'a Classes,
+    tests: &'a TestClasses,
+    holders: &HashSet<&str>,
+    start: (&'a str, &'a CompiledClass),
+) -> bool {
+    let mut pending = vec![start];
     let mut seen = HashSet::new();
-    while let Some(class) = pending.pop() {
-        if declares_tests(classes, class) || nests_tests(classes, tests, class) {
+    while let Some((name, class)) = pending.pop() {
+        let nests_tests = holders.contains(name) && tests.contains_key(name);
+        if declares_tests(classes, class) || nests_tests {
             return true;
         }
         let parents = class.superclass.iter().chain(&class.interfaces);
         pending.extend(
             parents
                 .filter(|next| seen.insert((*next).clone()))
-                .filter_map(|next| lookup(classes, tests, next)),
+                .filter_map(|next| Some((next.as_str(), lookup(classes, tests, next)?))),
         );
     }
     false
@@ -87,21 +114,6 @@ fn declares_tests(classes: &Classes, class: &CompiledClass) -> bool {
     is_test(&class.annotations)
         || world::methods(class).any(|method| is_test(&method.annotations))
         || class.fields.iter().any(|field| is_test(&field.annotations))
-}
-
-fn nests_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
-    tests.values().any(|nested| {
-        nested.outer.is_some()
-            && nested.outer == class_name(tests, class)
-            && classes.meta_in(&nested.annotations, NESTED)
-    })
-}
-
-fn class_name(tests: &TestClasses, class: &CompiledClass) -> Option<String> {
-    tests
-        .iter()
-        .find(|(_, candidate)| std::ptr::eq(*candidate, class))
-        .map(|(name, _)| name.clone())
 }
 
 /// `Found.add` for a test class: the outermost class around it, looked up in its group first, with that class's

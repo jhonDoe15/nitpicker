@@ -1,5 +1,6 @@
 use crate::java::bytecode::annotations::{Annotation, Element};
 use crate::java::bytecode::class::{ClassFile, Options};
+use memchr::memmem;
 use serde_json::{Map, Value, json};
 
 const ANNOTATION_FLAG: u32 = 0x2000;
@@ -17,10 +18,7 @@ pub(super) struct Facts {
 }
 
 fn holds(bytes: &[u8], needle: &str) -> bool {
-    let needle = needle.as_bytes();
-    bytes
-        .windows(needle.len())
-        .any(|window| window[0] == needle[0] && window == needle)
+    memmem::find(bytes, needle.as_bytes()).is_some()
 }
 
 fn type_of(annotation: &Annotation) -> &str {

@@ -6,10 +6,11 @@
 use crate::engine::stop::Stop;
 use callers::Caller;
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub mod callers;
 
@@ -23,9 +24,27 @@ const STALE: Duration = Duration::from_secs(10);
 /// a caller that serves a request the session also serves writes the same files at the same time.
 const STALE_RUNNING: Duration = Duration::from_secs(120);
 
+/// How long after a change of the folder a file may still arrive without a new time of the folder: the clock that
+/// stamps files stands still for some milliseconds.
+const SETTLED: Duration = Duration::from_millis(20);
+/// How often the folder is listed when its time does not change, for systems that stamp folders late or roughly.
+const RELISTED: Duration = Duration::from_millis(100);
+
 pub struct Inbox {
     folder: PathBuf,
     beating: Arc<AtomicBool>,
+    listed: Cell<Option<(SystemTime, Instant)>>,
+    seen: Cell<Look>,
+    finish: Cell<bool>,
+}
+
+/// What a look at the inbox folder tells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Look {
+    Same,
+    /// Files may have come or gone since the last time this was the answer.
+    Changed,
+    Gone,
 }
 
 fn now_ms() -> u128 {
@@ -63,7 +82,50 @@ impl Inbox {
         Ok(Inbox {
             folder: folder.to_path_buf(),
             beating,
+            listed: Cell::new(None),
+            seen: Cell::new(Look::Changed),
+            finish: Cell::new(false),
         })
+    }
+
+    /// Whether the folder is worth listing again: one question to the file system, where a listing takes several.
+    fn look(&self) -> Look {
+        let Ok(folder) = std::fs::metadata(&self.folder) else {
+            return Look::Gone;
+        };
+        if !folder.is_dir() {
+            return Look::Gone;
+        }
+        let Ok(changed) = folder.modified() else {
+            return Look::Changed;
+        };
+        let settled = changed.elapsed().is_ok_and(|age| age > SETTLED);
+        let same = |(known, listed): (SystemTime, Instant)| known == changed && listed.elapsed() < RELISTED;
+        if settled && self.listed.get().is_some_and(same) {
+            return Look::Same;
+        }
+        self.listed.set(settled.then(|| (changed, Instant::now())));
+        Look::Changed
+    }
+
+    /// Claims the requests that arrived (see `take`), and notes whether the build finished or removed the folder.
+    pub fn arrived(&self, suffixes: &[&str]) -> Vec<(usize, String, PathBuf)> {
+        self.seen.set(self.look());
+        if self.seen.get() != Look::Changed {
+            return Vec::new();
+        }
+        self.finish.set(self.finishing());
+        self.take(suffixes)
+    }
+
+    /// Whether the build had finished when `arrived` last listed the folder.
+    pub fn finished(&self) -> bool {
+        self.finish.get()
+    }
+
+    /// Whether the folder was gone at the last `arrived`.
+    pub fn is_gone(&self) -> bool {
+        self.seen.get() == Look::Gone
     }
 
     /// Claims the requests that arrived, by kind (the place of their suffix in `suffixes`) and oldest first: their
@@ -208,40 +270,4 @@ fn read_answer(answer: &Path) -> Option<Result<(), String>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn requests_are_taken_by_kind_and_then_by_age() {
-        let folder = std::env::temp_dir().join(format!("np-inbox-take-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).expect("folder");
-        let inbox = Inbox {
-            folder: folder.clone(),
-            beating: Arc::new(AtomicBool::new(false)),
-        };
-        for (age, name) in [
-            "x.two.json",
-            "b.one.json",
-            "a.one.json",
-            "a.answer.json",
-            "c.one.json.part",
-        ]
-        .iter()
-        .enumerate()
-        {
-            let file = std::fs::File::create(folder.join(name)).expect("file");
-            file.set_modified(UNIX_EPOCH + Duration::from_secs(1000 + age as u64))
-                .expect("time");
-        }
-        let suffixes = ["one.json", "two.json"];
-        let taken: Vec<(usize, String)> = inbox
-            .take(&suffixes)
-            .into_iter()
-            .map(|(kind, id, _)| (kind, id))
-            .collect();
-        assert_eq!(taken, [(0, "b".into()), (0, "a".into()), (1, "x".into())]);
-        assert!(inbox.take(&suffixes).is_empty());
-        let _ = std::fs::remove_dir_all(folder);
-    }
-}
+mod tests;

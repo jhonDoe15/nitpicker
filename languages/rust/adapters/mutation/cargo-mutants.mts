@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { execute, failure } from '../execution/cargo-process.mts';
+import { forgetLastBuild } from '../execution/build-folders/last-build.mts';
 import { packageArguments } from '../execution/cargo-scope.mts';
 import {
   fieldOf,
@@ -33,6 +34,9 @@ export type MutationRun = {
 const SKIPPED = 'skipped';
 const MUTANTS_RULE = 'cargo-mutants-failed';
 const OUTPUT_FOLDER = 'mutants.out';
+const BUILD_FOLDER = 'mutants-target';
+const CLEAN_COMMAND = ['cargo', 'clean', '--workspace'];
+const PARALLEL_COPIES = 'CARGO_MUTANTS_JOBS';
 const DIFF_FILE = 'mutants.diff';
 const RUST_FILE_HEADER = /^\+\+\+ b\/.+\.rs$/mu;
 const FINISHED_STATUSES = new Set([0, 2, 3, 4]);
@@ -111,6 +115,24 @@ function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: s
   ];
 }
 
+function executeKeepingBuild(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  command: readonly string[],
+): ProcessResult {
+  if (context.environment[PARALLEL_COPIES] !== undefined) {
+    return execute(context, command, { targetDirectory: 'own' });
+  }
+  const targetDirectory = path.join(context.targetDirectory, BUILD_FOLDER);
+  forgetLastBuild(targetDirectory, workspace);
+  const environment = { ...context.environment, CARGO_BUILD_BUILD_DIR: targetDirectory };
+  const build = { ...context, targetDirectory, environment };
+  if (existsSync(targetDirectory) && execute(build, CLEAN_COMMAND).status !== 0) {
+    rmSync(targetDirectory, { recursive: true, force: true });
+  }
+  return execute(build, command);
+}
+
 function finishedRun(result: ProcessResult, outcomes: string): MutationRun | undefined {
   if (result.error !== undefined || !FINISHED_STATUSES.has(result.status ?? -1)) {
     return undefined;
@@ -133,7 +155,7 @@ export function runMutants(context: RustContext, workspace: CargoWorkspace): Mut
   const outcomes = path.join(context.targetDirectory, OUTPUT_FOLDER, 'outcomes.json');
   rmSync(path.dirname(outcomes), { recursive: true, force: true });
   const command = mutantsCommand(context, workspace, diff);
-  const result = execute(context, command, { targetDirectory: 'own' });
+  const result = executeKeepingBuild(context, workspace, command);
   const run = finishedRun(result, outcomes);
   if (run === undefined) {
     throw failure(context, { command, result, rule: MUTANTS_RULE });

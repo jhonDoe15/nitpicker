@@ -6,6 +6,8 @@
 //! their own.
 //! A build session (`engine::session`) keeps the listings between its units and drops the ones used longest ago,
 //! outside the JDK and not named by a unit running or waiting, when its memory budget runs short (`evict`).
+mod looked;
+
 use super::super::model::ClassInfo;
 use super::Origin;
 use super::noted::Noted;
@@ -17,6 +19,8 @@ use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
+
+pub use looked::Looked;
 
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
 /// and whether its manifest names more entries with `Class-Path`. No name stands for one of the last two.
@@ -165,8 +169,8 @@ pub fn keep() {
     let _ = STORE.set(Mutex::new(Store::default()));
 }
 
-fn key(path: &Path, kind: Kind) -> Key {
-    let path = canonical(path);
+/// The key of an entry by its canonical path.
+fn key(path: PathBuf, kind: Kind) -> Key {
     if kind == Kind::Folder {
         let (size, modified, files) = folder_stamp(&path);
         return Key {
@@ -215,8 +219,8 @@ pub fn canonical(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// The listing of an entry: the kept one, else `list`'s, kept when the store is on.
-pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> Archived) -> Arc<Archived> {
+/// The listing of the entry at a canonical path: the kept one, else `list`'s, kept when the store is on.
+pub(super) fn listed(path: PathBuf, kind: Kind, jdk: bool, list: impl FnOnce() -> Archived) -> Arc<Archived> {
     let Some(store) = STORE.get() else {
         return Arc::new(list());
     };

@@ -2,12 +2,11 @@
 //! stores put there. An initializer counts as a store; an instance field without one also holds `null` when a
 //! constructor that does not call `this(...)` (or the default one) and the instance initializers leave it unset. A
 //! public or `volatile` field, a field of a class outside the run, a field Lombok may write and a field nothing is
-//! stored in give nothing, and so does a store of another field's value. The files are parsed again the first time a
-//! field read asks.
+//! stored in give nothing, and so does a store of another field's value. The files are read again the first time a
+//! field read asks, unless the visit kept them.
 use super::super::Context;
 use super::locals;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::Java;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::flag;
@@ -53,10 +52,7 @@ pub fn value(context: &Context, node: Node) -> Option<String> {
         paths.dedup();
         let mut stores = Stores::new();
         GATHERING.set(true);
-        for file in paths
-            .iter()
-            .filter_map(|path| crate::engine::runner::parse(&(*path).into(), &Java))
-        {
+        for file in paths.iter().filter_map(|path| project.source(path)) {
             let scope = FileScope::of(&file);
             let resolver = Resolver::new(&project.index, &file, &scope);
             let (other, _) = Context::of(&resolver, project, elsewhere, Some(Vec::new()));

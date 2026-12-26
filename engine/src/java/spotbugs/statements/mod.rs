@@ -8,6 +8,7 @@ mod switches;
 mod volatile;
 
 use super::{Context, names, place};
+use crate::engine::nodes::sitter::each_child;
 use crate::engine::source::{children, named_children};
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -35,7 +36,7 @@ pub fn member_label(context: &Context, own: &str, class: Node, member: Node) -> 
 /// Every node of a member's code that is not in a class declared inside, nor in a lambda, which javac makes a
 /// method of its own: the lambdas go to `lambdas`.
 pub fn own_nodes<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>, lambdas: &mut Vec<Node<'t>>) {
-    for part in children(node) {
+    for part in each_child(node) {
         if part.kind() == "class_body" || TYPE_DECLARATIONS.contains(&part.kind()) {
             continue;
         }
