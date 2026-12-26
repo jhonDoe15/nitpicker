@@ -55,22 +55,15 @@ pub fn container_of(function: Node) -> Option<Node> {
         .find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
 }
 
-fn walk<'v>(root: Node<'v>, found: &mut Vec<Node<'v>>) {
-    found.push(root);
-    let children = if root.is("Program") {
-        root.nodes("body")
-    } else {
-        root.children()
-    };
-    for child in children {
-        walk(child, found);
-    }
-}
-
 pub fn closers_of(container: Node) -> Vec<Node> {
-    let mut all = Vec::new();
-    walk(container, &mut all);
-    all.into_iter()
+    let roots = if container.is("Program") {
+        container.nodes("body")
+    } else {
+        vec![container]
+    };
+    roots
+        .into_iter()
+        .flat_map(|root| root.descendants())
         .filter(|node| {
             is_function(*node)
                 && is_close_name(function_name(*node).as_deref())
