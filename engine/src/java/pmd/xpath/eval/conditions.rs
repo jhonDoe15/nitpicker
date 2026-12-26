@@ -34,7 +34,7 @@ impl Machine<'_, '_> {
     fn any(&self, expr: &Expr, focus: &Focus, env: &mut Env) -> bool {
         match expr {
             Expr::Step(axis, test, predicates) if let Some(item) = focus.item => {
-                let in_turn = self.any_in_turn(item, *axis, test, predicates, env);
+                let in_turn = self.any_in_turn(item, (*axis, test), predicates, env);
                 in_turn.unwrap_or_else(|| self.any_reached(item, (*axis, test), predicates, env))
             }
             Expr::Path(left, right) => {
@@ -49,9 +49,9 @@ impl Machine<'_, '_> {
         }
     }
 
-    fn any_reached(&self, from: &Item, (axis, test): (Axis, &Test), predicates: &Predicates, env: &mut Env) -> bool {
+    fn any_reached(&self, from: &Item, step: (Axis, &Test), predicates: &Predicates, env: &mut Env) -> bool {
         let mut reached = Vec::new();
-        self.reach(from, axis, test, &mut reached);
+        self.reach(from, step, &mut reached);
         let Some((last, earlier)) = predicates.split_last() else {
             return !reached.is_empty();
         };

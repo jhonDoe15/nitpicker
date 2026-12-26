@@ -1,9 +1,9 @@
-//! What a guarded section may ask of a value (`lock_sections.rs`, #4437): a collection lookup, a string joined with `+`
+//! What a guarded section may ask of a value (`locks/sections/mod.rs`, #4437): a collection lookup, a string joined with `+`
 //! and the methods of `Objects` run the `equals`, `hashCode` or `toString` of what they are given, which
 //! may wait for anything. They keep the finding unless the value's static type shows that no such code of a stranger
 //! runs: a primitive, a value class of the JDK, an enum, an array, a class or interface that leaves the method to
 //! `Object` with everything below it, or a record of such values.
-use super::super::super::eval::Machine;
+use crate::java::pmd::xpath::eval::Machine;
 use crate::java::types::identity;
 use crate::java::types::model::{Method, OBJECT, Type, flag};
 

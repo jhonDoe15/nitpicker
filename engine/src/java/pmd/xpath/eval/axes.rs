@@ -15,15 +15,16 @@ impl Machine<'_, '_> {
             Axis::Ancestor | Axis::AncestorOrSelf | Axis::PrecedingSibling | Axis::Preceding
         );
         for item in from {
-            if self.reach_in_turn(item, axis, test, predicates, env, &mut all) {
+            if let Some(mut kept) = self.reach_in_turn(item, (axis, test), predicates, env) {
+                all.append(&mut kept);
                 continue;
             }
             if predicates.is_empty() {
-                self.reach(item, axis, test, &mut all);
+                self.reach(item, (axis, test), &mut all);
                 continue;
             }
             let mut reached = Vec::new();
-            self.reach(item, axis, test, &mut reached);
+            self.reach(item, (axis, test), &mut reached);
             for predicate in predicates.iter() {
                 reached = self.filter(reached, predicate, env);
             }
@@ -50,7 +51,7 @@ impl Machine<'_, '_> {
     }
 
     /// The nodes an axis reaches from one item, nearest first on the axes that look backwards.
-    pub fn reach(&self, from: &Item, axis: Axis, test: &Test, out: &mut Vec<Item>) {
+    pub fn reach(&self, from: &Item, (axis, test): (Axis, &Test), out: &mut Vec<Item>) {
         let is_attribute = axis == Axis::Attribute;
         if is_attribute && let Item::Node(id) = from {
             self.note_attribute(*id, test);
@@ -61,7 +62,7 @@ impl Machine<'_, '_> {
             out.extend((first..=self.tree.last[*id as usize]).map(Item::Node));
             return;
         }
-        let direct = self.visit(from, axis, test, |id| {
+        let direct = self.visit(from, (axis, test), |id| {
             out.push(Item::Node(id));
             ControlFlow::Continue(())
         });
